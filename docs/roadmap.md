@@ -7,10 +7,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 4: implementacja.** Sesja 136 zrobiła poprawki właściciela z sesji 135, G5, G6a, G7, A7, A8a i A9
-   ([notatka](sessions/2026-12-01-phase4-charts-sounds-playlist.md)). Dalej: G6b (wykresy w `game`, mapowanie
-   gotowe: [g6-map](design/mission-goals-recon/g6-map.md)), A8b i A8c ([a8-map](design/sound-recon/a8-map.md)), A10,
-   G8, IG3–IG6
+1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
+   taby, wspólny layout) i przyspieszenie testów
+   ([notatka](sessions/2026-12-01-phase4-alerts-goals-side-panel.md)). Dalej: IG3–IG6, A8c
+   ([a8-map](design/sound-recon/a8-map.md)), potem audyt ryzyk na koniec fazy
    ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
    [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Zrobione plasterki mają ✓.
 
@@ -33,9 +33,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | G4 ✓ | Ekran wyników, Restart, „Misja przerwana” z Wyjdź | ~250 |
    | G5 ✓ | Liczniki i wiersze wyników | ~200 |
    | G6a ✓ | Wykresy w `sim`: próbkowanie, historia w zapisie (wersja 80), jeden tryb walki w składaniu meczu | ~180 |
-   | G6b | Wykresy w `game`: kolory towarów, kontrolka wykresu, cztery zakładki, reguła spoilera | ~220 |
+   | G6b ✓ | Wykresy w `game`: kolory towarów, kontrolka wykresu, cztery zakładki, reguła spoilera | ~220 |
    | G7 ✓ | Statystyki w trakcie gry, Powrót do gry, autozapis na końcu | ~100 |
-   | G8 | Cele i postęp w grze ([#57](design/deviations.md#d57)) | ~150 |
+   | G8 ✓ | Cele i postęp w grze ([#57](design/deviations.md#d57)) | ~150 |
    | IG3 | `SaveCatalog`, strona Wczytaj w grze, wczytanie z meczu | ~300 |
    | IG4 | Pole tekstowe, podstawowa strona Zapisz | ~300 |
    | IG5 | Reguły zapisu: nadpisanie, nazwy, brak szablonu | ~200 |
@@ -48,10 +48,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | A6 ✓ | Głosy jednostek | ~300 |
    | A7m ✓, A7 ✓ | Mapowanie; zdarzenia i dźwięki walki | mapowanie, ~250 |
    | A8m ✓, A8a ✓ | Mapowanie; dźwięki pracy w domach, dzwonek szkoły | mapowanie, ~280 |
-   | A8b | Dźwięki kroków pracy jednostek | ~250 |
+   | A8b ✓ | Dźwięki kroków pracy jednostek | ~250 |
    | A8c | Odgłosy zwierząt, handel na targu (opcjonalne) | ~150 |
    | A9 ✓ | Playlista, następny i poprzedni, przerwa; wyciszanie tylko jako API (wywoła je A10) | ~250 |
-   | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
+   | A10m ✓, A10 ✓ | Mapowanie; alarmy ataku, powiadomienie o wiadomości | ~150 |
    | H1 ✓ | Drzewo odblokowań ([ADR-0026](decisions/0026-house-unlock.md)): import pliku blokad z `.dat` i skryptu TSK20, blokady startowe widoczne w menu budowy | ~250 |
    | H2 ✓ | Mapowanie pól blokad, zapisu i tabel scenariuszy | mapowanie |
    | H3 ✓ | Słownik scenariuszy `houseLock`, `unlockRule`, `houseUnlocked` | ~130 |
@@ -100,5 +100,7 @@ nagłówku zapisu; z sesji 132 pauza (bramka symulacji, kolejka rozkazów w pauz
 import blokad `tools/asset_import` (testy parsera i formatu); z sesji 134 cele misji w `sim` (wersja zapisu 78,
 scenariusze celów), wspólne stosowanie rozkazów domu, reguły odblokowań w imporcie 22 misji i stan okna; z sesji 135 liczniki wyników w `sim` (wersja zapisu 79, scenariusze liczników), przejście `restart`, parser `voices.json` i cele domyślne w składaniu meczu; z sesji 136 historia wykresów w zapisie
 (wersja 80, skrót hasha tylko z najnowszej próbki), jeden tryb walki w `assembleMatch` (czyta `.dat` każdej mapy),
-parser `house_work.json` w odcisku reguł i zdarzenia `ProjectileFired`, `ProjectileNear`, `HouseWorkSound`. Kolejny
+parser `house_work.json` w odcisku reguł i zdarzenia `ProjectileFired`, `ProjectileNear`, `HouseWorkSound`; z sesji 137
+parser `worker_steps.json` i kolory towarów w `wares.json`, zdarzenia `WorkerStepSound` i `HandAttacked`, zapytanie
+`World::idleWorkers` oraz podział testu scenariuszy na części. Kolejny
 audyt na koniec fazy.
