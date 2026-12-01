@@ -7,7 +7,8 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Poprawki po kontroli właściciela (sesja 135), najpierw.**
+1. **Poprawki po kontroli właściciela (sesja 135), najpierw.** Każdą poprawkę wygląd i zachowanie najpierw krótko
+   sprawdzić w Remake'u (który sprite, który tekst, kiedy pojawia się efekt), dopiero potem poprawiać; bez zgadywania.
    - Przyciski dodane w sesji 135 na stronie Menu w grze (Wczytaj, Zapisz, Ustawienia, Zakończ grę) mają tło z
      menu głównego, a powinny mieć tło przycisków z rozgrywki, jak zakładki budowy, statystyk i proporcji. To samo
      sprawdzić na popupie końca misji i stronie Wyjdź.
