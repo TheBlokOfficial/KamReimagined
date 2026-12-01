@@ -15,7 +15,7 @@
 | `feat/content-house-lock-sets` | H5: the unlock importer handles all 22 scripted TSK/TPR missions; the other 12 have no `LockBuildings` and keep their `.dat` locks |
 | `fix/platform-window-state` | Window: leaving borderless restores the placement and maximized state (`Get/SetWindowPlacement`); settings save the position and maximized flag; the window is created hidden and shown once in place; `tools/window_spike` (off by default, `-DKR_BUILD_WINDOW_SPIKE=ON`) |
 
-**Window maximize animation.** A game window launched from CLion snaps on maximize. The bare `window_spike` animates, and so did the game launched from PowerShell with each of four bisect toggles (branch `spike/maximize-animation` c21da08, not merged). Since every toggle animates, the CLion launch (probably the debugger) is the likely cause, not our code. One check remains: the plain `main` build launched from PowerShell with no toggle. If it animates, delete the spike branch. Borderless fullscreen stays instant by design, as in browsers on F11 and in games.
+**Window maximize animation.** The plain `main` build launched from PowerShell animates on maximize. Only a launch from CLion snaps, so our code needs no fix. The bisect spike branch was deleted. Borderless fullscreen stays instant by design, as in browsers on F11 and in games.
 
 **Decisions (orchestrator).**
 - Goals are hooked in `buildWorld`, not `populateWorld`.
