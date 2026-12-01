@@ -4,6 +4,7 @@
 #include <kr/game/panel_layout.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
+#include <kr/sim/hand_stats.hpp>
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/build_panel.hpp>
 #include <kr/ui/house_panel.hpp>
@@ -119,6 +120,20 @@ namespace kr::game {
     inline constexpr std::uint32_t kResultsCanceledText = 280;
     inline constexpr std::uint32_t kResultsRestartText = 239;
     inline constexpr std::uint32_t kResultsBackText = 232;
+    // The left panel of ten rows (Remake: panel at 20,146; label 20 / number right-aligned in 260..340).
+    inline constexpr std::int32_t kResultsRowCount = 10;
+    inline constexpr std::int32_t kResultsBackplateSprite = 18;
+    inline constexpr std::int32_t kResultsRowsX = 20;
+    inline constexpr std::int32_t kResultsRowsY = 146;
+    inline constexpr std::int32_t kResultsBackplateWidth = 385;
+    inline constexpr std::int32_t kResultsBackplateHeight = 399;
+    inline constexpr std::int32_t kResultsRowLabelWidth = 240;
+    inline constexpr std::int32_t kResultsRowValueX = 260;
+    inline constexpr std::int32_t kResultsRowValueWidth = 80;
+    inline constexpr std::int32_t kResultsRowHeight = 20;
+    // Text ids of the row labels; the last is Mission completed in.
+    inline constexpr std::array<std::uint32_t, kResultsRowCount> kResultsRowTexts = {
+        245, 1604, 246, 247, 248, 249, 250, 251, 252, 253};
     inline constexpr float kResultsDimAlpha = 0.625F; // Remake's $A0000000 shape
 
     // The Menu tab's pages (gui-ingame-menu.md section 1): a 180 wide sub-panel at the group page's origin.
@@ -209,9 +224,9 @@ namespace kr::game {
 
         // Shows the results screen for `kind` and makes it the modal, or hides it for none. The header adds
         // the map name set by setMatchInfo; Restart shows only for a lost or canceled match when
-        // `restartable`.
-        void showResults(std::optional<ResultsKind> kind, bool restartable, std::int32_t width,
-                         std::int32_t height);
+        // `restartable`. The rows show `stats` of the local hand and the game time of setMatchInfo.
+        void showResults(std::optional<ResultsKind> kind, bool restartable, const sim::HandStats& stats,
+                         std::int32_t width, std::int32_t height);
 
         // The results button clicked since the last call, once.
         [[nodiscard]] ResultsChoice takeResultsChoice() noexcept {
@@ -304,6 +319,7 @@ namespace kr::game {
         ui::ControlId m_resultsDim = ui::kNoControl;
         ui::ControlId m_resultsLayout = ui::kNoControl; // the 1024 x 768 area the rows are placed in
         ui::ControlId m_resultsHeader = ui::kNoControl;
+        std::array<ui::ControlId, kResultsRowCount> m_resultsValues{}; // the right-aligned numbers, then time
         ui::ControlId m_resultsRestart = ui::kNoControl;
         ui::ControlId m_resultsBack = ui::kNoControl;
         ResultsChoice m_resultsChoice = ResultsChoice::None;

@@ -100,6 +100,22 @@ namespace kr::game {
         m_resultsHeader =
             m_tree.addLabel({kResultsHeaderX, kResultsHeaderY, kResultsHeaderWidth, kResultsHeaderHeight}, {},
                             ui::FontId::Metal, m_resultsLayout, ui::TextAlign::Center);
+        // Remake: a backplate at -10,-10 of the panel, then per row a label and a right-aligned number. Rows
+        // 4, 7 and 8 start 15 px lower, the time row 45.
+        const ui::ControlId backplate = m_tree.addImage(
+            {kResultsRowsX - 10, kResultsRowsY - 10, kResultsBackplateWidth, kResultsBackplateHeight},
+            m_tree.guiMain(kResultsBackplateSprite), m_resultsLayout);
+        m_tree.control(backplate).anchors = {true, true, true, true};
+        std::int32_t rowY = kResultsRowsY;
+        for (std::int32_t row = 1; row <= kResultsRowCount; ++row) {
+            rowY += 25 + (row == 4 || row == 7 || row == 8 ? 15 : 0) + (row == kResultsRowCount ? 45 : 0);
+            m_tree.addLabel({kResultsRowsX + 20, rowY, kResultsRowLabelWidth, kResultsRowHeight},
+                            m_texts.text(kResultsRowTexts[static_cast<std::size_t>(row - 1)]),
+                            ui::FontId::Metal, m_resultsLayout);
+            m_resultsValues[static_cast<std::size_t>(row - 1)] = m_tree.addLabel(
+                {kResultsRowsX + kResultsRowValueX, rowY, kResultsRowValueWidth, kResultsRowHeight}, {},
+                ui::FontId::Metal, m_resultsLayout, ui::TextAlign::Right);
+        }
         m_resultsRestart =
             m_tree.addMenuButton({kResultsButtonX, kResultsRestartY, kResultsButtonWidth, kMenuButtonHeight},
                                  m_texts.text(kResultsRestartText), m_resultsLayout);
@@ -109,8 +125,8 @@ namespace kr::game {
         relayout(0);
     }
 
-    void PanelUi::showResults(std::optional<ResultsKind> kind, bool restartable, std::int32_t width,
-                              std::int32_t height) {
+    void PanelUi::showResults(std::optional<ResultsKind> kind, bool restartable, const sim::HandStats& stats,
+                              std::int32_t width, std::int32_t height) {
         m_tree.control(m_resultsRoot).visible = kind.has_value();
         if (!kind) {
             if (m_tree.modal() == m_resultsRoot) {
@@ -130,6 +146,21 @@ namespace kr::game {
                                                                     : kResultsCanceledText;
         m_tree.control(m_resultsHeader).text =
             m_texts.text(headline) + (m_mapName.empty() ? std::string{} : " - " + m_mapName);
+        // Citizens dismissed (row 2) stays 0: nothing dismisses citizens.
+        const std::array<std::uint32_t, kResultsRowCount - 1> counts = {stats.citizensLost +
+                                                                            stats.warriorsLost,
+                                                                        0,
+                                                                        stats.unitsKilled,
+                                                                        stats.housesLost,
+                                                                        stats.housesDestroyed,
+                                                                        stats.housesBuilt,
+                                                                        stats.citizensTrained,
+                                                                        stats.warfareProduced,
+                                                                        stats.warriorsEquipped};
+        for (std::size_t row = 0; row < counts.size(); ++row) {
+            m_tree.control(m_resultsValues[row]).text = std::to_string(counts[row]);
+        }
+        m_tree.control(m_resultsValues.back()).text = formatGameTime(m_tickCount);
         m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won;
         m_tree.setModal(m_resultsRoot);
     }
