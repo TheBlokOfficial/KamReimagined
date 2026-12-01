@@ -7,6 +7,12 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
+0. **Poprawki właściciela po sesji 137 (najpierw).** Cztery przyciski tabów w grze mają inne tło niż w Remake'u
+   (wciskane taby, [#61](design/deviations.md#d61)), mają dostać teksturę z Remake'a. Strona Celów (G8) pokazuje surowy
+   tekst: dla drzew celów All/Any `describeGoals` wypisuje „...”, więc przy czterech graczach są cztery wiersze kropek
+   (jeden wpada pod tekst); treść ma opisać każdy warunek czytelnie i z porządnym układem. Przycisk Cele zajął lukę
+   przed „Wyjdź”, która w Remake'u jest celowym marginesem; „Wyjdź” ma znów stać z odstępem pod resztą przycisków
+   (Wczytaj, Zapisz, Ustawienia, Cele).
 1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
    taby, wspólny layout) i przyspieszenie testów
    ([notatka](sessions/2026-12-01-phase4-alerts-goals-side-panel.md)). Dalej: IG3–IG6, A8c
