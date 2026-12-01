@@ -1174,6 +1174,12 @@ namespace kr::ui {
                                          : render::UiRect{x0, y0 + at, 1, dash, grid});
             }
         };
+        // The time labels are thinned out to every n-th step so that neighbours never touch.
+        const UiFont& timeFont = m_assets.fonts[static_cast<std::size_t>(FontId::Grey)];
+        const int timeWidth =
+            timeFont.font != nullptr ? measureText(*timeFont.font, timeFont.atlasSet, "0:00:00").width : 60;
+        const int stepWidth = std::max(width / kGridSteps, 1);
+        const int timeStride = std::min((timeWidth + 12 + stepWidth - 1) / stepWidth, kGridSteps);
         for (int step = 0; step <= kGridSteps; ++step) {
             const int y = top + height - height * step / kGridSteps;
             dashes(left, y, width, true);
@@ -1186,7 +1192,9 @@ namespace kr::ui {
             const std::uint32_t seconds = state.maxSeconds * static_cast<std::uint32_t>(step) / kGridSteps;
             char time[16];
             std::snprintf(time, sizeof time, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60, seconds % 60);
-            text(FontId::Grey, time, x - 30, top + height + 6, TextAlign::Center, 60);
+            if (step % timeStride == 0) {
+                text(FontId::Grey, time, x - 30, top + height + 6, TextAlign::Center, 60);
+            }
         }
         int legendY = abs.y + kTop;
         for (const ChartLine& line : state.lines) {
