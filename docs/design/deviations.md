@@ -53,6 +53,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [58](#d58) | Wynik misji bez opóźnienia | Techniczne | Menu i ekrany | Przyjęte |
 | [59](#d59) | Aktywna pauza | Techniczne | Menu i ekrany | Przyjęte |
 | [60](#d60) | Wolni tragarze i budowniczowie na stronie statystyk | Techniczne | Menu i ekrany | Przyjęte |
+| [61](#d61) | Wciśnięte zakładki zamiast strzałki powrotu | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -355,6 +356,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Remake:** tragarz i budowniczy mają po jednym kafelku 26 px w wierszu magazynu, szkoły, karczmy i targu, z samą liczbą jednostek.
 **U nas:** tragarz i budowniczy mają własny wiersz z kafelkami podwójnej szerokości i napisem `wolni/wszyscy` (np. `5/15`); wolny to jednostka czekająca na zadanie (tragarz bez dostawy, budowniczy bez budowy). Wszystkie cztery zakładki panelu mają wspólną szerokość, wysokość i górny margines treści; przycisk szczegółowych statystyk stoi na prawym końcu ostatniej linii.
 **Dlaczego:** gracz od razu widzi, czy brakuje mu tragarzy lub budowniczych. Przyjęte przez właściciela (sesja 137), do oceny w grze.
+
+<a id="d61"></a>
+### #61 Wciśnięte zakładki zamiast strzałki powrotu
+
+**Remake:** wejście w zakładkę (Budowa, Podział towarów, Statystyki, Menu) chowa cztery przyciski i pokazuje strzałkę powrotu z tytułem strony; Esc i strzałka wracają do widoku z czterema przyciskami.
+**U nas:** cztery zakładki stoją w swoim pasku cały czas, a otwarta jest narysowana jako wciśnięta (jak zakładki towarów w podziale). Ponowne kliknięcie wciśniętej zakładki zamyka stronę; na podstronie menu (Wyjście, Cele) wraca do głównej strony menu. Esc cofa o jeden poziom (podstrona, strona menu, zamknięte). Prawy przycisk na panelu nic nie robi (dalej anuluje tryb budowy). Bez strzałki i bez tytułu strony; nowa grafika niepotrzebna.
+**Dlaczego:** jedna reguła dla wszystkich czterech zakładek i przełączanie stron jednym kliknięciem.
+**Status:** Przyjęte (decyzja właściciela, sesja 137).
 
 <a id="d51"></a>
 ### #51 Napis pod logo i wersja

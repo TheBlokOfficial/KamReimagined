@@ -11,14 +11,15 @@ namespace kr::ui {
         // Relative to the page (economy-g2-build-ui.md 1).
         constexpr Box kPageBox{0, 0, kBuildPageWidth, kBuildPageHeight};
         constexpr Box kTitleBox{0, kSidePageTop, kBuildPageWidth, kSidePageTitleHeight};
-        constexpr Box kSelectedBox{0, 40, 32, 32};
-        constexpr Box kWoodIconBox{67, 40, 32, 32};
-        constexpr Box kWoodCountBox{97, 50, 20, 20};
-        constexpr Box kStoneIconBox{122, 40, 32, 32};
-        constexpr Box kStoneCountBox{152, 50, 20, 20};
         constexpr int kButtonSize = kSidePageIconSize;
         constexpr int kButtonStep = kSidePageIconStepX;
-        constexpr int kModeTop = 80;
+        constexpr int kInfoTop = kSidePageTop + kSidePageTitleHeight + kSidePageGap;
+        constexpr Box kSelectedBox{0, kInfoTop, 32, 32};
+        constexpr Box kWoodIconBox{67, kInfoTop, 32, 32};
+        constexpr Box kWoodCountBox{97, kInfoTop + 10, 20, 20};
+        constexpr Box kStoneIconBox{122, kInfoTop, 32, 32};
+        constexpr Box kStoneCountBox{152, kInfoTop + 10, 20, 20};
+        constexpr int kModeTop = kInfoTop + kButtonSize + kSidePageGap;
         constexpr GridSpec kHouseGrid{0, 120, kButtonStep, kSidePageIconStepY, kButtonSize, kButtonSize, 5};
 
         constexpr std::int32_t kWoodSprite = 353;

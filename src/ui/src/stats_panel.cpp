@@ -104,24 +104,29 @@ namespace kr::ui {
         std::size_t cellIndex = 0;
         const auto putCell = [&](int x, int y, int width, std::int32_t sprite, const std::string& hint,
                                  int wip, const std::string& quantity, std::uint32_t quantityColor,
-                                 const std::optional<data::Rgb8>& tint, bool clickable) {
+                                 const std::optional<data::Rgb8>& tint, bool clickable, bool wide = false) {
             if (cellIndex >= m_cells.size()) {
                 return;
             }
             const Cell& cell = m_cells[cellIndex++];
             Control& icon = tree.control(cell.icon);
-            icon.box = {x, y, width, kStatsBlockHeight};
+            // A wide tile keeps its icon where a single tile draws it; the right half holds "idle/total",
+            // starting right after the icon.
+            const int iconWidth = wide ? kStatsUnitWidth : width;
+            icon.box = {x, y, iconWidth, kStatsBlockHeight};
             icon.sprite = tree.gui(sprite);
             icon.hint = hint;
             icon.teamColor = tint;
             icon.interactive = clickable; // hover lift and the click
             icon.visible = true;
             Control& top = tree.control(cell.wip);
-            top.box = {x, y, width, kLabelHeight};
+            top.box = {x, y, iconWidth, kLabelHeight};
             top.text = wipText(wip);
             top.visible = true;
             Control& bottom = tree.control(cell.quantity);
-            bottom.box = {x, y + kQuantityLabelY, width - kQuantityInset, kLabelHeight};
+            bottom.align = wide ? TextAlign::Left : TextAlign::Right;
+            bottom.box = wide ? Box{x + iconWidth, y + kQuantityLabelY, width - iconWidth, kLabelHeight}
+                              : Box{x, y + kQuantityLabelY, width - kQuantityInset, kLabelHeight};
             bottom.text = quantity;
             bottom.textColor = quantityColor;
             bottom.visible = true;
@@ -154,7 +159,8 @@ namespace kr::ui {
                     : orange  ? "0"
                               : quantityText(unit.quantity);
                 putCell(x, y, unitWidth(unit), unit.icon, unit.name, unit.training, quantity,
-                        orange ? kStatsShortageColor : kWhite, model->teamColor, false);
+                        orange ? kStatsShortageColor : kWhite, model->teamColor, false,
+                        unit.idle.has_value());
                 first = false;
                 x += unitWidth(unit);
             }
