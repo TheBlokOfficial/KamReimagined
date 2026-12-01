@@ -41,14 +41,6 @@ namespace kr::game {
         m_stats = ui::StatsPanel(m_tree);
         m_ratios = ui::RatiosPanel(m_tree);
         m_tree.control(m_stats.showButton()).hint = m_texts.text(kStatsShowHintText);
-        m_back = m_tree.addButton(tabBox(kBuildTab, 0), m_tree.gui(kBackButtonSprite));
-        m_tree.control(m_back).hint = m_texts.text(kBackHintText);
-        m_tree.control(m_back).visible = false;
-        m_buildTitle = m_tree.addLabel({}, m_texts.text(kBuildTitleText), ui::FontId::Metal);
-        ui::Control& title = m_tree.control(m_buildTitle);
-        title.wrap = true;
-        title.middle = true;
-        title.visible = false;
         // The menu page and the quit page: sub-panels under the tab row, shown one at a time.
         m_menuRoot = m_tree.addPanel({});
         m_quitRoot = m_tree.addPanel({});
@@ -71,9 +63,10 @@ namespace kr::game {
         m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
         m_goalsRoot = m_tree.addPanel({});
         for (std::size_t i = 0; i < m_goalLabels.size(); ++i) {
-            m_goalLabels[i] = m_tree.addLabel(
-                {0, static_cast<std::int32_t>(i) * kGoalSlotStep, kMenuPageWidth, kGoalSlotHeight}, {},
-                ui::FontId::Grey, m_goalsRoot);
+            m_goalLabels[i] =
+                m_tree.addLabel({0, ui::kSidePageTop + static_cast<std::int32_t>(i) * kGoalSlotStep,
+                                 kMenuPageWidth, kGoalSlotHeight},
+                                {}, ui::FontId::Grey, m_goalsRoot);
             m_tree.control(m_goalLabels[i]).wrap = true;
         }
         addLine(m_menuRoot, kMenuTimeLabelY, ui::FontId::Outline, m_texts.text(kMenuGameTimeText));
@@ -82,15 +75,15 @@ namespace kr::game {
         m_menuMap = addLine(m_menuRoot, kMenuMapValueY, ui::FontId::Grey, {});
         // The music player: title, then the track name between the stone arrows (Remake's Panel_Track).
         addLine(m_menuRoot, kMenuTrackY, ui::FontId::Outline, m_texts.text(kMenuTrackText));
-        m_trackTitle = m_tree.addLabel({kMenuTrackArrowWidth + 3, kMenuTrackY + 21,
+        m_trackTitle = m_tree.addLabel({kMenuTrackArrowWidth + 3, kMenuTrackRowY + 6,
                                         kMenuPageWidth - 2 * (kMenuTrackArrowWidth + 3), kMenuButtonHeight},
                                        "-", ui::FontId::Grey, m_menuRoot, ui::TextAlign::Center);
         m_tree.control(m_trackTitle).wrap = true;
-        m_trackPrevious = m_tree.addGameButton({0, kMenuTrackY + 15, kMenuTrackArrowWidth, kMenuButtonHeight},
+        m_trackPrevious = m_tree.addGameButton({0, kMenuTrackRowY, kMenuTrackArrowWidth, kMenuButtonHeight},
                                                "<", m_menuRoot);
-        m_trackNext = m_tree.addGameButton({kMenuPageWidth - kMenuTrackArrowWidth, kMenuTrackY + 15,
-                                            kMenuTrackArrowWidth, kMenuButtonHeight},
-                                           ">", m_menuRoot);
+        m_trackNext = m_tree.addGameButton(
+            {kMenuPageWidth - kMenuTrackArrowWidth, kMenuTrackRowY, kMenuTrackArrowWidth, kMenuButtonHeight},
+            ">", m_menuRoot);
         m_tree.control(m_trackPrevious).hint = m_texts.text(kMenuTrackPreviousHintText);
         m_tree.control(m_trackNext).hint = m_texts.text(kMenuTrackNextHintText);
         m_quitAsk = m_tree.addLabel({0, kQuitQuestionY, kMenuPageWidth, kQuitQuestionHeight},
@@ -322,10 +315,6 @@ namespace kr::game {
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_stats.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_ratios.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
-        const ui::Box back = tabBox(kBuildTab, windowHeight);
-        m_tree.control(m_back).box = back;
-        m_tree.control(m_buildTitle).box = {back.x + kBuildTitleOffsetX, back.y, kBuildTitleWidth,
-                                            kBuildTitleHeight};
         const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth,
                               kMenuTrackY + kMenuTrackHeight};
         m_tree.control(m_menuRoot).box = page;
@@ -333,17 +322,25 @@ namespace kr::game {
         m_tree.control(m_goalsRoot).box = page;
     }
 
-    void PanelUi::applyChrome() {
-        const bool chrome = m_buildShown || m_menuPage != MenuPage::None;
-        m_tree.control(m_back).visible = chrome;
-        m_tree.control(m_buildTitle).visible = chrome;
-        const std::string title =
-            m_texts.text(m_menuPage != MenuPage::None ? kMenuTitleText : kBuildTitleText);
-        if (m_tree.control(m_buildTitle).text != title) {
-            m_tree.control(m_buildTitle).text = title;
+    // The one tab whose page is open, -1 with none (a selection's page or an empty panel).
+    std::int32_t PanelUi::activeTab() const {
+        if (m_buildShown) {
+            return kBuildTab;
         }
-        for (const ui::ControlId id : m_tabs) {
-            m_tree.control(id).visible = !chrome;
+        if (m_ratiosShown != nullptr) {
+            return kRatiosTab;
+        }
+        if (m_statsShown != nullptr) {
+            return kStatsTab;
+        }
+        return m_menuPage != MenuPage::None ? kMenuTab : -1;
+    }
+
+    // The four tabs stay in their strip; the open one is drawn pressed, whichever page it is.
+    void PanelUi::applyChrome() {
+        const std::int32_t active = activeTab();
+        for (std::int32_t i = 0; i < kTabCount; ++i) {
+            m_tree.control(tab(i)).down = i == active;
         }
         m_tree.control(m_menuRoot).visible = m_menuPage == MenuPage::Menu;
         m_tree.control(m_quitRoot).visible = m_menuPage == MenuPage::Quit;
@@ -386,6 +383,14 @@ namespace kr::game {
         return wasOpen;
     }
 
+    bool PanelUi::backMenuPage() {
+        if (m_menuPage == MenuPage::Quit || m_menuPage == MenuPage::Goals) {
+            openMenuPage(MenuPage::Menu);
+            return true;
+        }
+        return closeMenuPage();
+    }
+
     void PanelUi::showBuild(const ui::BuildPanelModel* model) {
         const bool open = model != nullptr;
         if (open) {
@@ -407,6 +412,7 @@ namespace kr::game {
         }
         m_stats.apply(m_tree, model);
         m_statsShown = model;
+        applyChrome();
     }
 
     void PanelUi::showRatios(const ui::RatiosPanelModel* model) {
@@ -417,6 +423,7 @@ namespace kr::game {
         }
         m_ratios.apply(m_tree, model);
         m_ratiosShown = model;
+        applyChrome();
     }
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
@@ -477,15 +484,23 @@ namespace kr::game {
         PanelUpdate result;
         result.captured = update.captured || (input.pointerInside() && input.pointer().x < kPanelWidth);
         for (const ui::UiClick& click : update.clicks) {
-            result.tabClicked = result.tabClicked || std::ranges::find(m_tabs, click.control) != m_tabs.end();
-            result.buildTabClicked = result.buildTabClicked || click.control == tab(kBuildTab);
-            result.statsTabClicked = result.statsTabClicked || click.control == tab(kStatsTab);
-            result.ratiosTabClicked = result.ratiosTabClicked || click.control == tab(kRatiosTab);
-            result.backClicked = result.backClicked || click.control == m_back;
-            if (click.control == tab(kMenuTab)) {
-                openMenuPage(MenuPage::Menu);
-            } else if (click.control == m_back && m_menuPage != MenuPage::None) {
-                closeMenuPage();
+            const auto clicked = std::ranges::find(m_tabs, click.control);
+            if (clicked != m_tabs.end()) {
+                // One rule for the four tabs: a tab opens its page; the pressed one closes it, except a menu
+                // sub-page, which goes back to the menu root. The game side learns only which tab opened.
+                const auto index = static_cast<std::int32_t>(clicked - m_tabs.begin());
+                const bool wasOpen = index == activeTab();
+                const bool toRoot = wasOpen && index == kMenuTab && m_menuPage != MenuPage::Menu;
+                result.tabClicked = true;
+                result.tabClosed = result.tabClosed || (wasOpen && !toRoot);
+                result.buildTabClicked = result.buildTabClicked || (index == kBuildTab && !wasOpen);
+                result.statsTabClicked = result.statsTabClicked || (index == kStatsTab && !wasOpen);
+                result.ratiosTabClicked = result.ratiosTabClicked || (index == kRatiosTab && !wasOpen);
+                if (index == kMenuTab && !(wasOpen && !toRoot)) {
+                    openMenuPage(MenuPage::Menu);
+                } else {
+                    closeMenuPage();
+                }
             }
             if (click.button == platform::MouseButton::Left) {
                 if (click.control == m_menuQuit) {

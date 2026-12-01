@@ -46,10 +46,10 @@ namespace kr::game {
         // or a press that began on a control is going on.
         bool captured = false;
         bool tabClicked = false;        // a tab was clicked with either button
-        bool buildTabClicked = false;   // ... and it was the Build tab
-        bool statsTabClicked = false;   // ... and it was the Stats tab
-        bool ratiosTabClicked = false;  // ... and it was the Ratios tab
-        bool backClicked = false;       // the Back button of the build page
+        bool tabClosed = false;         // ... and it was the pressed one, so its page closes
+        bool buildTabClicked = false;   // ... and it opens the Build page
+        bool statsTabClicked = false;   // ... and it opens the Stats page
+        bool ratiosTabClicked = false;  // ... and it opens the Ratios page
         bool scrollClicked = false;     // the unit picture of the unit or group page, left button
         bool joinCancelClicked = false; // the Cancel button of the join page
         // What the player asked of the build page by click, in the order they happened.
@@ -69,18 +69,10 @@ namespace kr::game {
     // The group page's origin below the tab row: (9, Top + 44) (ADR-0010 point 4).
     inline constexpr std::int32_t kGroupPageX = 9;
     inline constexpr std::int32_t kGroupPageOffsetY = 44;
-    // The Build tab is the first of the four; its page replaces the tab row with a Back button (GUI 443,
-    // hint 106) in the box of tab 0 (economy-g2-build-ui.md B11).
+    // The four tabs stay in their strip; the open one is drawn pressed (deviations.md, no Remake back arrow).
     inline constexpr std::int32_t kBuildTab = 0;
     inline constexpr std::int32_t kRatiosTab = 1;
     inline constexpr std::int32_t kStatsTab = 2;
-    inline constexpr std::int32_t kBackButtonSprite = 443;
-    inline constexpr std::uint32_t kBackHintText = 106;
-    // Label_MenuTitle: text 107 beside Back, 45 px right of its box (Remake 54,4 against 9), 138 x 36.
-    inline constexpr std::uint32_t kBuildTitleText = 107;
-    inline constexpr std::int32_t kBuildTitleOffsetX = 45;
-    inline constexpr std::int32_t kBuildTitleWidth = 138;
-    inline constexpr std::int32_t kBuildTitleHeight = 36;
     // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
     inline constexpr float kFlagFrameSeconds = 0.1F;
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
@@ -172,7 +164,6 @@ namespace kr::game {
     inline constexpr std::int32_t kMenuTab = 3;
     inline constexpr std::int32_t kMenuPageWidth = ui::kSidePageWidth;
     inline constexpr std::int32_t kMenuButtonHeight = ui::kSidePageButtonHeight;
-    inline constexpr std::uint32_t kMenuTitleText = 110;
     inline constexpr std::uint32_t kMenuLoadText = 111;
     inline constexpr std::uint32_t kMenuSaveText = 112;
     inline constexpr std::uint32_t kMenuQuestionText = 113;
@@ -183,32 +174,38 @@ namespace kr::game {
     inline constexpr std::uint32_t kMenuMapText = 1102;
     // Button and label rows of the menu page, then of the quit page, from the sub-panel's top.
     inline constexpr std::int32_t kMenuLoadY = ui::kSidePageTop;
-    inline constexpr std::int32_t kMenuSaveY = 60;
-    inline constexpr std::int32_t kMenuSettingsY = 100;
-    inline constexpr std::int32_t kMenuQuitY = 160;
-    inline constexpr std::int32_t kMenuTimeLabelY = 190;
-    inline constexpr std::int32_t kMenuTimeValueY = 208;
-    inline constexpr std::int32_t kMenuMapLabelY = 226;
-    inline constexpr std::int32_t kMenuMapValueY = 244;
-    inline constexpr std::int32_t kMenuLabelHeight = 20;
-    // The music player at the foot of the page (a 60 px panel, ending inside the page height).
-    inline constexpr std::int32_t kMenuTrackY = 268;
-    inline constexpr std::int32_t kMenuTrackHeight = 60;
+    // The five buttons step by the shared button step; each label block (name, value) follows after the
+    // shared gap, and the music player closes the page (all spacing from panel_kit.hpp).
+    inline constexpr std::int32_t kMenuSaveY = kMenuLoadY + ui::kSidePageButtonStep;
+    inline constexpr std::int32_t kMenuSettingsY = kMenuSaveY + ui::kSidePageButtonStep;
+    inline constexpr std::int32_t kMenuGoalsY = kMenuSettingsY + ui::kSidePageButtonStep;
+    inline constexpr std::int32_t kMenuQuitY = kMenuGoalsY + ui::kSidePageButtonStep;
+    inline constexpr std::int32_t kMenuTimeLabelY = kMenuQuitY + kMenuButtonHeight + ui::kSidePageGap;
+    inline constexpr std::int32_t kMenuTimeValueY = kMenuTimeLabelY + ui::kSidePageLabelStep;
+    inline constexpr std::int32_t kMenuMapLabelY =
+        kMenuTimeValueY + ui::kSidePageLabelHeight + ui::kSidePageGap;
+    inline constexpr std::int32_t kMenuMapValueY = kMenuMapLabelY + ui::kSidePageLabelStep;
+    inline constexpr std::int32_t kMenuLabelHeight = ui::kSidePageLabelHeight;
+    // The music player at the foot of the page: its title, then the stone arrows under it (a 30 px row).
+    inline constexpr std::int32_t kMenuTrackY = kMenuMapValueY + ui::kSidePageLabelHeight + ui::kSidePageGap;
+    inline constexpr std::int32_t kMenuTrackRowY = kMenuTrackY + ui::kSidePageLabelStep;
+    inline constexpr std::int32_t kMenuTrackHeight = ui::kSidePageLabelStep + kMenuButtonHeight;
     inline constexpr std::int32_t kMenuTrackArrowWidth = 20;
     inline constexpr std::uint32_t kMenuTrackText = 124;
     inline constexpr std::uint32_t kMenuTrackPreviousHintText = 125;
     inline constexpr std::uint32_t kMenuTrackNextHintText = 126;
     inline constexpr std::int32_t kQuitQuestionY = 30;
-    inline constexpr std::int32_t kQuitQuestionHeight = 70;
+    // Remake stacks Quit and Back at y 100 and 190 with a hidden button between; here Back follows the Quit
+    // button after the shared gap, and the question ends a gap above Quit.
     inline constexpr std::int32_t kQuitYesY = 100;
-    inline constexpr std::int32_t kQuitBackY = 190;
+    inline constexpr std::int32_t kQuitQuestionHeight = kQuitYesY - kQuitQuestionY - ui::kSidePageGap;
+    inline constexpr std::int32_t kQuitBackY = kQuitYesY + ui::kSidePageButtonStep;
 
-    // The Goals button fills the gap between Settings and Quit; the goals page lists the local hand's goals
-    // (deviations #57) in a few wrapped labels, text only.
-    inline constexpr std::int32_t kMenuGoalsY = 130;
+    // The Goals button sits between Settings and Quit; the goals page lists the local hand's goals
+    // (deviations #57) in a few wrapped labels, text only, from the shared content top.
     inline constexpr std::int32_t kGoalSlots = 5;
-    inline constexpr std::int32_t kGoalSlotStep = 64;
-    inline constexpr std::int32_t kGoalSlotHeight = 62;
+    inline constexpr std::int32_t kGoalSlotStep = 62;
+    inline constexpr std::int32_t kGoalSlotHeight = kGoalSlotStep - ui::kSidePageGap;
 
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
@@ -290,8 +287,11 @@ namespace kr::game {
         // The lines the goals page shows (describeGoals); called every frame, assigns only what changed.
         void setGoalLines(const std::vector<std::string>& lines);
 
-        // Closes an open menu page for the tab row (Esc, Back); false when none was open.
+        // Closes an open menu page whole; false when none was open.
         bool closeMenuPage();
+        // One level back (Esc): a sub-page returns to the menu root, the root closes; false when none was
+        // open.
+        bool backMenuPage();
 
         // The Quit page's Yes since the last call, once.
         [[nodiscard]] MenuChoice takeMenuChoice() noexcept {
@@ -331,8 +331,9 @@ namespace kr::game {
         [[nodiscard]] ui::ControlId bottom() const noexcept { return m_bottom; }
 
     private:
-        // Shows the tab row or, for a build or menu page, Back and the title; and the page's sub-panel.
+        // Presses the tab of the open page and shows the menu's sub-panel.
         void applyChrome();
+        [[nodiscard]] std::int32_t activeTab() const;
         void openMenuPage(MenuPage page);
 
         ui::UiTree m_tree;
@@ -345,8 +346,6 @@ namespace kr::game {
         const ui::StatsPanelModel* m_statsShown = nullptr; // the model last shown, to name a clicked icon
         ui::RatiosPanel m_ratios;
         const ui::RatiosPanelModel* m_ratiosShown = nullptr; // likewise, to name a moved bar
-        ui::ControlId m_back = ui::kNoControl;
-        ui::ControlId m_buildTitle = ui::kNoControl;
         // The menu pages are made before the overlay and the popup, so those draw over them.
         ui::ControlId m_menuRoot = ui::kNoControl;
         ui::ControlId m_quitRoot = ui::kNoControl;

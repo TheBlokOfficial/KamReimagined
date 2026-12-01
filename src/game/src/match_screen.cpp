@@ -149,7 +149,7 @@ namespace kr::game {
         // closes the game.
         if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
             if (m_ui != nullptr) {
-                m_ui->panel().closeMenuPage();
+                m_ui->panel().backMenuPage();
             } else {
                 m_window.requestClose();
             }

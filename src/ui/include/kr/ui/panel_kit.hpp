@@ -22,8 +22,17 @@ namespace kr::ui {
     inline constexpr int kSidePageIconSize = 32;
     inline constexpr int kSidePageIconStepX = 37;
     inline constexpr int kSidePageIconStepY = 36; // six rows of the build grid end at the page height
+    // Text rows and the spacing between things. A label is kSidePageLabelHeight tall; its own content (the
+    // value under it) follows after kSidePageLabelPad, and every other neighbour (a button, the next block,
+    // the row after the title) keeps kSidePageGap, so no label sits glued to what is above or below it.
+    inline constexpr int kSidePageLabelHeight = 16;
+    inline constexpr int kSidePageLabelPad = 2;
+    inline constexpr int kSidePageGap = 6;
     // The title line of a page, centred over the full width, directly under the content top.
-    inline constexpr int kSidePageTitleHeight = 20;
+    inline constexpr int kSidePageTitleHeight = kSidePageLabelHeight;
+    // A full-width button's row step, and the y just under a label with its own content.
+    inline constexpr int kSidePageButtonStep = kSidePageButtonHeight + kSidePageGap;
+    inline constexpr int kSidePageLabelStep = kSidePageLabelHeight + kSidePageLabelPad;
 
     [[nodiscard]] inline ControlId addPage(UiTree& tree, Box box) {
         const ControlId page = tree.addPanel(box);

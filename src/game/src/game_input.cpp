@@ -316,6 +316,12 @@ namespace kr::game {
             m_joining = false;
             showSelection(*panel, session, 0.0F);
         }
+        if ((m_statsOpen || m_ratiosOpen) && input.wasPressed(platform::Key::Escape)) {
+            m_statsOpen = false; // Esc steps back from a tab's page like the menu's
+            m_ratiosOpen = false;
+            showStats(*panel, session);
+            showRatios(*panel, session);
+        }
         if (update.tabClicked) {
             m_selection.reset();
             m_joining = false;
@@ -810,7 +816,7 @@ namespace kr::game {
         const ui::BuildMode modeBefore = m_buildMode;
         const std::uint8_t houseBefore = m_buildHouse;
         // Right click leaves too and is not consumed: the normal order follows in updateMarch.
-        if (m_buildOpen && (update.backClicked || input.wasPressed(platform::Key::Escape) ||
+        if (m_buildOpen && (update.tabClicked || input.wasPressed(platform::Key::Escape) ||
                             input.wasPressed(platform::MouseButton::Right))) {
             leaveBuild();
         } else if (update.buildTabClicked) {
