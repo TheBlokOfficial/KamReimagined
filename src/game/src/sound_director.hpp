@@ -4,6 +4,7 @@
 #include <kr/data/house_work_sounds.hpp>
 #include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_voices.hpp>
+#include <kr/data/worker_step_sounds.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_event.hpp>
@@ -59,6 +60,9 @@ namespace kr::game {
         // Turns on the house work sounds (ADR-0028) of `table`, registering its effects from `bank`.
         void setHouseWork(data::HouseWorkSoundTable table, const data::SoundBank& bank);
 
+        // Turns on the worker step sounds (ADR-0028) of `table`, registering its effects from `bank`.
+        void setWorkerSteps(data::WorkerStepSoundTable table, const data::SoundBank& bank);
+
         // The local hand's group orders in `commands` speak with the voice of the group's first member.
         void onOrders(std::span<const sim::Command> commands, const sim::World& world);
 
@@ -79,6 +83,7 @@ namespace kr::game {
         void play(std::size_t ordinal, Spot at, float gain);
         void loadEffect(const data::SoundBank& bank, std::size_t ordinal);
         void playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound);
+        void playWorkerStep(const sim::World& world, const sim::WorkerStepSound& sound);
         void playStrike(bool hit, std::uint32_t tick, std::uint32_t attacker, sim::TilePos tile);
         // Remake's MakeSound: the 1-in-20 battle cry of `attacker`, then its draw sound (a ranged unit) or
         // the strike (`strike` set: hit or miss), at `tile` and all mute in its fog.
@@ -97,6 +102,7 @@ namespace kr::game {
         std::filesystem::path m_speechDir;
         data::UnitVoiceTable m_voices;
         data::HouseWorkSoundTable m_houseWork;
+        data::WorkerStepSoundTable m_workerSteps;
         std::map<std::pair<std::string, Speech>, std::vector<audio::SoundId>> m_voiceClips;
         // Picks the variant of a voice; presentation only, never the sim's RNG.
         std::uint32_t m_voiceRandom = 0x2545f491U;

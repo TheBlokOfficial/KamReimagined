@@ -216,10 +216,22 @@ namespace kr::sim {
 
         friend bool operator==(const HouseWorkSound&, const HouseWorkSound&) = default;
     };
+    // A unit's animated stay reached a step of UnitDefinitions::soundSteps (ADR-0028, Remake
+    // TKMUnitActionStay.MakeSound); `step` is the step mod the animation's frame count.
+    struct WorkerStepSound {
+        EntityId<Unit> unit;
+        TilePos tile;
+        UnitType type{};
+        data::UnitAction anim = data::UnitAction::Work;
+        std::uint8_t step = 0;
+        Direction direction = Direction::N;
+
+        friend bool operator==(const WorkerStepSound&, const WorkerStepSound&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
                      PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
-                     HandLost, ProjectileFired, ProjectileNear, HouseWorkSound>;
+                     HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound>;
 
 }

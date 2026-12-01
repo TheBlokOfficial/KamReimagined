@@ -4,6 +4,7 @@
 #include <kr/data/house_work_sounds.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/data/worker_step_sounds.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 
@@ -216,6 +217,28 @@ namespace kr::content {
             return out;
         }
         units.houseMaxHealth = std::move(health.maxHealth);
+
+        // As house_work.json: the sim gets the trigger columns only.
+        const auto stepSoundsPath = dataDir / "sound" / "worker_steps.json";
+        const auto stepSounds = data::readWorkerStepSounds(stepSoundsPath);
+        if (!stepSounds.ok()) {
+            out.error = stepSounds.error.toString();
+            return out;
+        }
+        units.soundSteps.assign(units.types.types.size(), {});
+        for (const auto& [key, sounds] : stepSounds.table.units) {
+            const auto type = units.types.idOfKey(key);
+            if (!type) {
+                out.error = "cannot load '" + stepSoundsPath.string() + "': unknown unit '" + key + "'";
+                return out;
+            }
+            for (const data::WorkerStepSound& sound : sounds) {
+                for (const std::uint8_t step : sound.steps) {
+                    units.soundSteps[*type].push_back(
+                        {.anim = sound.anim, .step = step, .directions = sound.directions});
+                }
+            }
+        }
 
         const auto waresPath = dataDir / "wares" / "wares.json";
         auto wares = data::readWares(waresPath);

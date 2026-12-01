@@ -36,6 +36,33 @@ namespace kr::sim {
                    (walk->flags & WalkAction::kDoExchange) == 0;
         }
 
+        // Remake's TKMUnitActionStay.MakeSound: the step is checked before the tick's increment, against the
+        // loop's frame count in the unit's facing; a loop without frames is silent.
+        void emitWorkerStepSounds(const UnitDefinitions& definitions, EntityId<Unit> id, const Unit& unit,
+                                  data::UnitAction anim, std::vector<WorldEvent>& events) {
+            const auto type = static_cast<std::size_t>(unit.type);
+            if (type >= definitions.soundSteps.size() || definitions.soundSteps[type].empty() ||
+                type >= definitions.combatTraits.size()) {
+                return;
+            }
+            const auto facing = static_cast<data::UnitDirection>(unit.direction);
+            const std::uint32_t frames = definitions.combatTraits[type].frames(anim, facing);
+            if (frames == 0) {
+                return;
+            }
+            const auto step = static_cast<std::uint8_t>(unit.animStep % frames);
+            for (const data::WorkerSoundStep& entry : definitions.soundSteps[type]) {
+                if (entry.matches(anim, step, facing)) {
+                    events.emplace_back(WorkerStepSound{.unit = id,
+                                                        .tile = unit.tile,
+                                                        .type = unit.type,
+                                                        .anim = anim,
+                                                        .step = step,
+                                                        .direction = unit.direction});
+                }
+            }
+        }
+
     }
 
     bool World::walkUnit(EntityId<Unit> id, std::span<const Direction> route) {
@@ -340,6 +367,7 @@ namespace kr::sim {
             }
         }
         if (animated) {
+            emitWorkerStepSounds(m_unitDefinitions, id, unit, stay->anim, m_events);
             ++unit.animStep;
         }
         if (finishEntry(id, unit)) {
