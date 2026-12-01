@@ -23,10 +23,30 @@ namespace kr::game {
     inline constexpr std::uint32_t kGoalVictoryText = 330;
     inline constexpr std::uint32_t kGoalDefeatText = 333;
 
-    // One line per goal of `hand`, led by Victory or Defeat once the hand is decided. A goal that waits for
-    // buildings or units to be destroyed ends with how many are left; sim keeps no start count, so there is
-    // no "N of M". Trees with All / Any show a "..." line.
-    [[nodiscard]] std::vector<std::string> describeGoals(const sim::World& world, std::uint8_t hand,
-                                                         const data::LocalizedTexts& texts);
+    // Victory goals come first on the page, then Survive goals (the Defeat group).
+    enum class GoalGroup : std::uint8_t { Victory, Defeat };
+
+    // One row of the goals page (side-pages-layout.md 1). A `heading` row is a sub-heading ("One of:") with
+    // no progress; the others are a goal leaf, or leaves of several hands merged into one. `depth` indents
+    // the rows under an Any heading. `progress` is the short right-hand column ("3 left", "2/5", "done").
+    struct GoalRow {
+        std::string text;
+        std::string progress;
+        std::uint8_t depth = 0;
+        GoalGroup group = GoalGroup::Victory;
+        bool met = false;
+        bool heading = false;
+    };
+
+    // "Victory!" or "Defeat" once `hand` is decided, else empty: the page's title row shows it.
+    [[nodiscard]] std::string describeGoalsBanner(const sim::World& world, std::uint8_t hand,
+                                                  const data::LocalizedTexts& texts);
+
+    // The rows of `hand`'s goals, each group ordered own hand, allies, enemies. An All root becomes separate
+    // rows, an Any gets a sub-heading and indented rows, deeper trees one "..." row; leaves that differ only
+    // in hand merge into one row. A goal that waits for buildings or units to be destroyed shows how many are
+    // left; sim keeps no start count, so there is no "N of M".
+    [[nodiscard]] std::vector<GoalRow> describeGoals(const sim::World& world, std::uint8_t hand,
+                                                     const data::LocalizedTexts& texts);
 
 }

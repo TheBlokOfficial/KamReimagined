@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/game/goal_text.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
@@ -202,10 +203,15 @@ namespace kr::game {
     inline constexpr std::int32_t kQuitBackY = kQuitYesY + ui::kSidePageButtonStep;
 
     // The Goals button sits between Settings and Quit; the goals page lists the local hand's goals
-    // (deviations #57) in a few wrapped labels, text only, from the shared content top.
-    inline constexpr std::int32_t kGoalSlots = 5;
-    inline constexpr std::int32_t kGoalSlotStep = 62;
-    inline constexpr std::int32_t kGoalSlotHeight = kGoalSlotStep - ui::kSidePageGap;
+    // (deviations #57) as bevelled rows under a title and the Victory / Defeat headings (side-pages-layout.md
+    // 1): at most kGoalSlots rows fit, the last one then reads "+N more".
+    inline constexpr std::int32_t kGoalSlots = 8;
+    inline constexpr std::int32_t kGoalRowHeight = 34;
+    inline constexpr std::int32_t kGoalRowStep = kGoalRowHeight + 2;
+    inline constexpr std::int32_t kGoalHeadingStep = ui::kSidePageLabelHeight + 2;
+    inline constexpr std::int32_t kGoalTitleStep = ui::kSidePageLabelHeight + ui::kSidePageGap;
+    inline constexpr std::int32_t kGoalIndent = 8;
+    inline constexpr std::int32_t kGoalProgressWidth = 48;
 
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
@@ -284,8 +290,9 @@ namespace kr::game {
             m_tickCount = tickCount;
         }
 
-        // The lines the goals page shows (describeGoals); called every frame, assigns only what changed.
-        void setGoalLines(const std::vector<std::string>& lines);
+        // The rows the goals page shows (describeGoals) and the title (the decided banner, else "Goals");
+        // called every frame, assigns only what changed.
+        void setGoalRows(const std::vector<GoalRow>& rows, const std::string& banner);
 
         // Closes an open menu page whole; false when none was open.
         bool closeMenuPage();
@@ -355,7 +362,14 @@ namespace kr::game {
         ui::ControlId m_menuQuit = ui::kNoControl;
         ui::ControlId m_menuGoals = ui::kNoControl;
         ui::ControlId m_goalsRoot = ui::kNoControl;
-        std::array<ui::ControlId, kGoalSlots> m_goalLabels{};
+        struct GoalSlot {
+            ui::ControlId bevel = ui::kNoControl;
+            ui::ControlId text = ui::kNoControl;
+            ui::ControlId progress = ui::kNoControl;
+        };
+        ui::ControlId m_goalTitle = ui::kNoControl;
+        std::array<ui::ControlId, 2> m_goalHeadings{}; // Victory, Defeat
+        std::array<GoalSlot, kGoalSlots> m_goalSlots{};
         ui::ControlId m_menuTime = ui::kNoControl;
         ui::ControlId m_menuMap = ui::kNoControl;
         MenuPage m_menuPage = MenuPage::None;
