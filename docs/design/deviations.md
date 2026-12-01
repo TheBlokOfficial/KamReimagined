@@ -12,7 +12,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [10](#d10) | AI przeciwnika | Rozgrywka | | Przyjęte |
 | [11](#d11) | Edytor map | Rozgrywka | | Kierunek |
 | [12](#d12) | Mgła wojny | Rozgrywka | | Przyjęte |
-| [16](#d16) | Skala UI w opcjach | Rozgrywka | | Proponowane |
+| [16](#d16) | Skala UI w opcjach | Rozgrywka | | Przyjęte |
 | [27](#d27) | Szturm: przycisk w trakcie biegu | Rozgrywka | | Przyjęte |
 | [34](#d34) | Kolejność prac robotników | Rozgrywka | | Przyjęte |
 | [41](#d41) | Przycisk szczegółowych statystyk | Rozgrywka | | Przyjęte |
@@ -106,9 +106,9 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 ### #16 Skala UI w opcjach
 
 **Remake:** UI 1:1, bez ustawienia skali.
-**U nas:** ustawienie w opcjach: całkowita skala UI 1–4 (nearest), domyślnie 1.
+**U nas:** ustawienie w opcjach: całkowita skala UI ×1, ×2 albo ×3 (nearest), domyślnie ×1, wspólna dla menu głównego i interfejsu w grze.
 **Dlaczego:** na 4K panel 1:1 jest mały. Remake wydaje się większy tylko dlatego, że nie obsługuje DPI (Windows przy 150% rozciąga i rozmywa okno); przy 100% panel ma ten sam rozmiar co nasz (sprawdzone przez użytkownika, sesja 26).
-**Status:** Proponowane (użytkownik, sesja 26); niski priorytet.
+**Status:** Przyjęte (użytkownik, sesja 26; zakres ×1–×3: sesja 139).
 
 <a id="d27"></a>
 ### #27 Szturm: przycisk w trakcie biegu
