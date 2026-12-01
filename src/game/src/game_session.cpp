@@ -4,7 +4,6 @@
 
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
-#include <kr/game/group_march.hpp>
 #include <kr/game/pending_view.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/sim/world_save.hpp>
@@ -186,7 +185,6 @@ namespace kr::game {
         // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.
         addPlanTablets(terrain, filter.unitClip, hand);
         addRallyFlag(terrain, selectedHouse);
-        addOrderGhosts(terrain, hand);
         addCursorMarks(terrain, marks);
         m_sprites->finishFrame();
     }
@@ -284,58 +282,6 @@ namespace kr::game {
             .sprite = render::spriteWithTeam(slot, static_cast<std::uint8_t>(house->owner + 1)),
             .sortKey = centreY * kScale};
         m_sprites->addSprites({&flag, 1});
-    }
-
-    // Ghosts of the march and attack orders `hand` queued (the active pause holds them until resume): the
-    // march direction image (GUI.rxx 511 + Direction, 519 without one) on the target tile, the Attack cursor
-    // image (GUI.rxx 457) on the target unit's tile or the house's entrance. Placed like the rally flag. They
-    // are read from the command queue, so they vanish when it flushes.
-    void GameSession::addOrderGhosts(const sim::TerrainView& terrain, std::uint8_t hand) {
-        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
-        constexpr std::int32_t kScale = render::kSortKeyScale;
-        constexpr std::int32_t kAttackSprite = 457;
-        const std::span<const render::SpriteGeometry> geometry =
-            m_sprites->geometry(render::WorldArchive::Gui);
-        const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
-        std::vector<render::SpriteInstance> ghosts;
-        const auto add = [&](std::int32_t number, sim::TilePos tile) {
-            if (number <= 0 || static_cast<std::size_t>(number) > geometry.size() || tile.x < 0 ||
-                tile.x >= terrain.width || tile.y < 0 || tile.y >= terrain.height) {
-                return;
-            }
-            const render::SpriteGeometry& sprite = geometry[static_cast<std::size_t>(number - 1)];
-            if (sprite.width == 0) {
-                return;
-            }
-            const std::int32_t centreY = tile.y * kTile + kTile / 2;
-            ghosts.push_back(
-                {.x = tile.x * kTile + kTile / 2 + sprite.pivotX,
-                 .y = liftedPixelY(terrain, (tile.x * kTile + kTile / 2) * kScale, centreY * kScale) +
-                      sprite.pivotY,
-                 .sprite = base + static_cast<std::uint32_t>(number - 1),
-                 .sortKey = centreY * kScale});
-        };
-        for (const sim::IssuedCommand& issued : m_world.pendingCommands()) {
-            if (issued.hand != hand) {
-                continue;
-            }
-            if (const auto* walk = std::get_if<sim::OrderGroupWalk>(&issued.command)) {
-                add(marchSprite(walk->direction), walk->tile);
-            } else if (const auto* attack = std::get_if<sim::OrderGroupAttackUnit>(&issued.command)) {
-                if (const auto point = unitMapPoint(attack->target)) {
-                    add(kAttackSprite, {static_cast<std::int32_t>(std::floor(point->first)),
-                                        static_cast<std::int32_t>(std::floor(point->second))});
-                }
-            } else if (const auto* strike = std::get_if<sim::OrderGroupAttackHouse>(&issued.command)) {
-                if (const sim::House* house = m_world.houses().get(strike->house);
-                    house != nullptr && m_world.houses().isAlive(strike->house)) {
-                    const data::FootprintTile entrance =
-                        data::entranceTile(m_world.houseTypes().types[house->type], house->x, house->y);
-                    add(kAttackSprite, {entrance.x, entrance.y});
-                }
-            }
-        }
-        m_sprites->addSprites(ghosts);
     }
 
     // The dotted connector from the entrance to the rally tile in the owner's colour, on the terrain under
