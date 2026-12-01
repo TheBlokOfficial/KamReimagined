@@ -163,7 +163,9 @@ namespace kr::game {
                 won = m_session.matchOutcome() == sim::HandOutcome::Won;
             }
             m_ui->panel().showHold(won, size.width, size.height);
-            m_ui->panel().showResults(m_results, m_restart.has_value(), size.width, size.height);
+            m_ui->panel().showResults(m_results, m_restart.has_value(),
+                                      m_session.world().handStats(m_input.localHand()), size.width,
+                                      size.height);
         }
         const auto selectedBefore = m_input.selection();
         const auto citizenBefore = m_input.unitSelection();
