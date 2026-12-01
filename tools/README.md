@@ -4,6 +4,8 @@ Narzędzia pomocnicze projektu.
 
 ## Narzędzia
 
+`check.ps1`: build i testy jednego katalogu budowania, w kolejce na całą maszynę (mutex) i z obniżonym priorytetem, żeby równoległe worktree nie dzieliły procesora; uruchomienie: `tools/check.ps1` (główny checkout, szybki zestaw), `-BuildDir build/<nazwa>` w worktree, `-Target`, `-NoTests`, `-Full`.
+
 `code_metrics.py` (`tools/agent_usage/`): mierzy modularność kodu i koszt kontekstu pracy w danym miejscu (rozmiary plików i funkcji, domknięcie includów każdego `.cpp`, fan-in/fan-out, dokumentacja interfejsów, historia gita); uruchomienie: `python tools/agent_usage/code_metrics.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
 
 `heat_map.py` (`tools/heat_map/`): mapa cieplna kodu `src/` do ustalania kolejności refaktoryzacji (długość i złożoność cyklomatyczna funkcji oraz duplikaty z `lizard`, macierz dostępu do stanu `World`/`House`/`Unit` per plik `.cpp`, churn, współzmiany i hotspoty z gita); narzędzie deweloperskie, poza budową gry; instalacja `lizard`: `python -m pip install -r tools/heat_map/requirements.txt`; uruchomienie: `python tools/heat_map/heat_map.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
