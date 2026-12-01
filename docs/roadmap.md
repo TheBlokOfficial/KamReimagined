@@ -10,11 +10,12 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 0. **Poprawki właściciela po sesji 137 (najpierw).** Cztery przyciski tabów w grze mają inne tło niż w Remake'u
    (wciskane taby, [#61](design/deviations.md#d61)), mają dostać teksturę z Remake'a. Strona Celów (G8) pokazuje surowy
    tekst: dla drzew celów All/Any `describeGoals` wypisuje „...”, więc przy czterech graczach są cztery wiersze kropek
-   (jeden wpada pod tekst); treść ma opisać każdy warunek czytelnie i z porządnym układem. Przycisk Cele zajął lukę
+   (jeden wpada pod tekst); najpierw agent projektuje wygląd i treść strony (co pokazać, jak opisać każdy warunek, układ),
+   potem implementacja. Przycisk Cele zajął lukę
    przed „Wyjdź”, która w Remake'u jest celowym marginesem; „Wyjdź” ma znów stać z odstępem pod resztą przycisków
    (Wczytaj, Zapisz, Ustawienia, Cele). Ekran wyników z wykresami (G6b) jest prowizoryczny: ikony zakładek nachodzą na
    ich podpisy, zakładki, pole wykresu i pergamin z wierszami nie mają wspólnych marginesów ani tła, a tytuł wykresu
-   „Wyprodukowane surowce” stoi także na zakładce Armia. Ekran nie musi być 1:1 z Remake'iem, ma być uporządkowany
+   „Wyprodukowane surowce” stoi także na zakładce Armia, a etykiety osi czasu nachodzą na siebie. Ekran nie musi być 1:1 z Remake'iem, ma być uporządkowany
    i spójny z resztą interfejsu.
 1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
    taby, wspólny layout) i przyspieszenie testów
