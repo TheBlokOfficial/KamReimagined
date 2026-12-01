@@ -16,7 +16,7 @@ namespace kr::ui {
     }
 
     RatiosPanel::RatiosPanel(UiTree& tree) {
-        m_page = addPage(tree, {0, 0, kRatiosPageWidth, kRatiosPageHeight});
+        m_page = addSidePage(tree, {0, 0, kRatiosPageWidth, kRatiosPageHeight});
         for (std::size_t i = 0; i < m_tabs.size(); ++i) {
             m_tabs[i] = tree.addButton(
                 {static_cast<int>(i) * kRatiosTabStep, kRatiosTabY, kRatiosTabSize, kRatiosTabSize},

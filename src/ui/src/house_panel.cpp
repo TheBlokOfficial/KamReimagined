@@ -171,7 +171,7 @@ namespace kr::ui {
     }
 
     HousePanel::HousePanel(UiTree& tree) {
-        m_page = addPage(tree, kPageBox);
+        m_page = addSidePage(tree, kPageBox);
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
         tree.control(m_flag).interactive = true; // the hint needs the pointer
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);

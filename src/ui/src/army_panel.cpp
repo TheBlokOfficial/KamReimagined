@@ -87,7 +87,7 @@ namespace kr::ui {
     }
 
     ArmyPanel::ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts) {
-        m_page = addPage(tree, {0, 0, kArmyPageWidth, kArmyPanelY + 172});
+        m_page = addSidePage(tree, {0, 0, kArmyPageWidth, kArmyPanelY + 172});
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_scroll = tree.addImage(kScrollBox, render::kNoUiSprite, m_page);

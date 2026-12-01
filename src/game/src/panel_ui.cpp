@@ -18,9 +18,11 @@ namespace kr::game {
         ui::Control& bottom = m_tree.control(m_bottom);
         bottom.tileY = true;
         bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
-        // One parent for the four tabs: the stone background is windowed by the position under the page's
-        // root, so as separate roots each tab restarted the pattern instead of continuing it as in Remake.
+        // One parent for the four tabs. Like every side panel root it windows the stone by screen position
+        // as Remake does: windowed from its own top the tabs took the light top rows of 402, not the
+        // darker middle Remake shows at y 372.
         m_tabRow = m_tree.addPanel(tabRowBox(0));
+        m_tree.control(m_tabRow).screenStone = true;
         for (std::int32_t i = 0; i < kTabCount; ++i) {
             const ui::ControlId tab = m_tree.addButton(tabInRow(i), m_tree.gui(kTabIconSprite + i), m_tabRow);
             m_tree.control(tab).hint = m_texts.text(static_cast<std::uint32_t>(kTabHintText + i));
@@ -62,6 +64,9 @@ namespace kr::game {
         m_menuLoad = addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, true);
         m_loadRoot = m_tree.addPanel({});
         m_loadPage = menu::LoadSidebar(m_tree, m_loadRoot, m_texts);
+        for (const ui::ControlId root : {m_menuRoot, m_quitRoot, m_loadRoot}) {
+            m_tree.control(root).screenStone = true;
+        }
         addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, false);
         addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false);
         m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);

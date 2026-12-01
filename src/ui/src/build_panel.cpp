@@ -57,7 +57,7 @@ namespace kr::ui {
     }
 
     BuildPanel::BuildPanel(UiTree& tree) {
-        m_page = addPage(tree, kPageBox);
+        m_page = addSidePage(tree, kPageBox);
         m_title = tree.addLabel(kTitleBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_selected = addIcon(tree, kSelectedBox, m_page);
         m_woodIcon = addIcon(tree, kWoodIconBox, m_page);
