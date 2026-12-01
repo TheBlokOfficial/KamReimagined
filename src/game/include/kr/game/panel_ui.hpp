@@ -102,7 +102,8 @@ namespace kr::game {
     // The results screen (mission-goals-end.md): a 1024 x 768 layout centred in the window over a dimmed
     // rxGuiMain 7. Texts 243, 244 and 280 head it; Restart (239, y 620) and Back to Menu (232, y 670) are
     // 280 x 30 buttons at x 30. The rows and charts of G5 and G6 go in the empty area.
-    enum class ResultsKind : std::uint8_t { Won, Lost, Canceled };
+    // Playing is the statistics opened during a running match: no header, "Mission time" and Back to game.
+    enum class ResultsKind : std::uint8_t { Won, Lost, Canceled, Playing };
     enum class ResultsChoice : std::uint8_t { None, Restart, Back };
     inline constexpr std::int32_t kResultsBackgroundSprite = 7;
     inline constexpr std::int32_t kResultsWidth = 1024;
@@ -134,6 +135,9 @@ namespace kr::game {
     // Text ids of the row labels; the last is Mission completed in.
     inline constexpr std::array<std::uint32_t, kResultsRowCount> kResultsRowTexts = {
         245, 1604, 246, 247, 248, 249, 250, 251, 252, 253};
+    inline constexpr std::uint32_t kResultsMissionTimeText = 1512; // the time row while the match goes on
+    inline constexpr std::uint32_t kResultsBackToGameText = 1171;
+    inline constexpr std::uint32_t kStatsShowHintText = 1172;
     inline constexpr float kResultsDimAlpha = 0.625F; // Remake's $A0000000 shape
 
     // The Menu tab's pages (gui-ingame-menu.md section 1): a 180 wide sub-panel at the group page's origin.
@@ -166,8 +170,8 @@ namespace kr::game {
     inline constexpr std::int32_t kQuitBackY = 190;
 
     enum class MenuPage : std::uint8_t { None, Menu, Quit };
-    // What the player confirmed on a menu page, once.
-    enum class MenuChoice : std::uint8_t { None, Quit };
+    // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
+    enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
 
     // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
     // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
@@ -320,6 +324,8 @@ namespace kr::game {
         ui::ControlId m_resultsLayout = ui::kNoControl; // the 1024 x 768 area the rows are placed in
         ui::ControlId m_resultsHeader = ui::kNoControl;
         std::array<ui::ControlId, kResultsRowCount> m_resultsValues{}; // the right-aligned numbers, then time
+        ui::ControlId m_resultsTimeLabel =
+            ui::kNoControl; // the time row's label: its text depends on the kind
         ui::ControlId m_resultsRestart = ui::kNoControl;
         ui::ControlId m_resultsBack = ui::kNoControl;
         ResultsChoice m_resultsChoice = ResultsChoice::None;

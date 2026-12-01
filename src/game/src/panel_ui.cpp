@@ -38,6 +38,7 @@ namespace kr::game {
         m_build = ui::BuildPanel(m_tree);
         m_stats = ui::StatsPanel(m_tree);
         m_ratios = ui::RatiosPanel(m_tree);
+        m_tree.control(m_stats.showButton()).hint = m_texts.text(kStatsShowHintText);
         m_back = m_tree.addButton(tabBox(kBuildTab, 0), m_tree.gui(kBackButtonSprite));
         m_tree.control(m_back).hint = m_texts.text(kBackHintText);
         m_tree.control(m_back).visible = false;
@@ -109,9 +110,13 @@ namespace kr::game {
         std::int32_t rowY = kResultsRowsY;
         for (std::int32_t row = 1; row <= kResultsRowCount; ++row) {
             rowY += 25 + (row == 4 || row == 7 || row == 8 ? 15 : 0) + (row == kResultsRowCount ? 45 : 0);
-            m_tree.addLabel({kResultsRowsX + 20, rowY, kResultsRowLabelWidth, kResultsRowHeight},
-                            m_texts.text(kResultsRowTexts[static_cast<std::size_t>(row - 1)]),
-                            ui::FontId::Metal, m_resultsLayout);
+            const ui::ControlId label =
+                m_tree.addLabel({kResultsRowsX + 20, rowY, kResultsRowLabelWidth, kResultsRowHeight},
+                                m_texts.text(kResultsRowTexts[static_cast<std::size_t>(row - 1)]),
+                                ui::FontId::Metal, m_resultsLayout);
+            if (row == kResultsRowCount) {
+                m_resultsTimeLabel = label;
+            }
             m_resultsValues[static_cast<std::size_t>(row - 1)] = m_tree.addLabel(
                 {kResultsRowsX + kResultsRowValueX, rowY, kResultsRowValueWidth, kResultsRowHeight}, {},
                 ui::FontId::Metal, m_resultsLayout, ui::TextAlign::Right);
@@ -141,11 +146,18 @@ namespace kr::game {
         m_tree.control(m_resultsLayout).box = {std::max((width - kResultsWidth) / 2, 0),
                                                std::max((height - kResultsHeight) / 2, 0), kResultsWidth,
                                                kResultsHeight};
+        const bool playing = *kind == ResultsKind::Playing;
         const std::uint32_t headline = *kind == ResultsKind::Won    ? kResultsWonText
                                        : *kind == ResultsKind::Lost ? kResultsLostText
                                                                     : kResultsCanceledText;
+        // Remake leaves the header empty while the game continues.
         m_tree.control(m_resultsHeader).text =
-            m_texts.text(headline) + (m_mapName.empty() ? std::string{} : " - " + m_mapName);
+            playing ? std::string{}
+                    : m_texts.text(headline) + (m_mapName.empty() ? std::string{} : " - " + m_mapName);
+        m_tree.control(m_resultsTimeLabel).text =
+            m_texts.text(playing ? kResultsMissionTimeText : kResultsRowTexts.back());
+        m_tree.control(m_resultsBack).text =
+            m_texts.text(playing ? kResultsBackToGameText : kResultsBackText);
         // Citizens dismissed (row 2) stays 0: nothing dismisses citizens.
         const std::array<std::uint32_t, kResultsRowCount - 1> counts = {stats.citizensLost +
                                                                             stats.warriorsLost,
@@ -161,7 +173,7 @@ namespace kr::game {
             m_tree.control(m_resultsValues[row]).text = std::to_string(counts[row]);
         }
         m_tree.control(m_resultsValues.back()).text = formatGameTime(m_tickCount);
-        m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won;
+        m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won && !playing;
         m_tree.setModal(m_resultsRoot);
     }
 
@@ -355,6 +367,8 @@ namespace kr::game {
                     openMenuPage(MenuPage::Menu);
                 } else if (click.control == m_quitYes) {
                     m_menuChoice = MenuChoice::Quit;
+                } else if (click.control == m_stats.showButton()) {
+                    m_menuChoice = MenuChoice::Statistics;
                 }
                 if (click.control == m_holdContinue) {
                     m_holdChoice = HoldChoice::Continue;

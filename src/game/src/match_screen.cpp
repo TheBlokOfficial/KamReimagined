@@ -112,6 +112,10 @@ namespace kr::game {
     void MatchScreen::openResults(ResultsKind kind) {
         m_results = kind;
         m_pauseSources.set(static_cast<std::size_t>(PauseSource::Results));
+        // Remake's GameFinished: a decided match is autosaved once its results open.
+        if (m_autosave && (kind == ResultsKind::Won || kind == ResultsKind::Lost)) {
+            m_autosave(m_session, m_input.camera());
+        }
         if (m_ui != nullptr) {
             m_ui->panel().closeMenuPage();
         }
@@ -173,11 +177,14 @@ namespace kr::game {
                        m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
         // Quit Yes: the results screen, "Mission canceled" unless the match was decided (Remake's
         // GameResult).
-        if (m_ui != nullptr && m_ui->panel().takeMenuChoice() == MenuChoice::Quit) {
+        const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
+        if (menuChoice == MenuChoice::Quit) {
             const std::optional<sim::HandOutcome> outcome = m_session.matchOutcome();
             openResults(outcome == sim::HandOutcome::Won    ? ResultsKind::Won
                         : outcome == sim::HandOutcome::Lost ? ResultsKind::Lost
                                                             : ResultsKind::Canceled);
+        } else if (menuChoice == MenuChoice::Statistics) {
+            openResults(ResultsKind::Playing);
         }
         if (m_ui != nullptr && m_results) {
             switch (m_ui->panel().takeResultsChoice()) {
@@ -185,6 +192,11 @@ namespace kr::game {
                 m_restarting = m_restart.has_value();
                 break;
             case ResultsChoice::Back:
+                if (*m_results == ResultsKind::Playing) { // Back to game: the match goes on
+                    m_results.reset();
+                    m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Results));
+                    break;
+                }
                 m_ended = *m_results == ResultsKind::Won    ? MatchResult::Won
                           : *m_results == ResultsKind::Lost ? MatchResult::Lost
                                                             : MatchResult::Quit;
