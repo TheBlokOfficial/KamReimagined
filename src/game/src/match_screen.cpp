@@ -107,6 +107,9 @@ namespace kr::game {
         if (m_restarting && m_restart) {
             return *m_restart;
         }
+        if (!m_loadPath.empty()) {
+            return Transition::loadSave(std::move(m_loadPath)); // the shell closes this match silently
+        }
         return m_ended ? Transition::endMatch(*m_ended) : Transition::none();
     }
 
@@ -191,6 +194,9 @@ namespace kr::game {
                        m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
         // Quit Yes: the results screen, "Mission canceled" unless the match was decided (Remake's
         // GameResult).
+        if (m_ui != nullptr && m_loadPath.empty()) {
+            m_loadPath = m_ui->panel().takeLoadRequest();
+        }
         const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
         if (menuChoice == MenuChoice::Quit) {
             const std::optional<sim::HandOutcome> outcome = m_session.matchOutcome();

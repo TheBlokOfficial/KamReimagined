@@ -74,6 +74,7 @@ namespace kr::game {
                         const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                         std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                         const std::string& description, std::optional<RestoredStart> restored);
+        void closeMatch();
         void endMatch();
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
         void autosave(const GameSession& session, const Camera& camera);

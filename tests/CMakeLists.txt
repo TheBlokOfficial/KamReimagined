@@ -193,7 +193,8 @@ kr_add_tests(ui
 
 kr_add_tests(menu
     SOURCES
-        menu/options_layout_kam_remake_test.cpp)
+        menu/options_layout_kam_remake_test.cpp
+        menu/save_catalog_test.cpp)
 
 add_test(NAME ui.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DMODULE_DIR=${PROJECT_SOURCE_DIR}/src/ui -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)

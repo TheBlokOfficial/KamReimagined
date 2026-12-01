@@ -2,6 +2,7 @@
 
 #include <kr/content/save_file.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/menu/save_catalog.hpp>
 #include <kr/ui/popup.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -44,12 +45,7 @@ namespace kr::menu {
         [[nodiscard]] const std::string& lastSave() const noexcept { return m_lastSave; }
 
     private:
-        struct Entry {
-            std::filesystem::path path;
-            std::string name;
-            content::SaveStatus status = content::SaveStatus::Unreadable;
-            std::optional<content::SaveHeader> header;
-        };
+        using Entry = SaveEntry;
 
         void scan(ui::UiTree& tree);
         void sortBy(ui::UiTree& tree, int column);

@@ -360,7 +360,11 @@ namespace kr::game {
                 }
                 break;
             case Transition::Kind::LoadSave:
-                // The loading page is drawn by the next menu frame, which then loads the save.
+                // From a running match (the sidebar Load page) the match closes silently first. The loading
+                // page is drawn by the next menu frame, which then loads the save.
+                if (m_match) {
+                    closeMatch();
+                }
                 m_menu->showLoading();
                 m_pendingLoad = transition.path;
                 break;
@@ -461,7 +465,8 @@ namespace kr::game {
         }
     }
 
-    void Shell::endMatch() {
+    // Drops the match with no menu page change; endMatch and the in-match Load share it.
+    void Shell::closeMatch() {
         m_match.reset();
         m_saveTemplate.reset();
         m_window.setCursorConfined(std::nullopt);
@@ -470,6 +475,10 @@ namespace kr::game {
         if (!m_menu) {
             openMenu(); // the match came from the command line
         }
+    }
+
+    void Shell::endMatch() {
+        closeMatch();
         m_menu->onMatchEnded();
     }
 
@@ -616,6 +625,9 @@ namespace kr::game {
             inputOptions.startCamera = Camera{.centreX = restored->camera.centreX,
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};
+        }
+        if (m_ui) {
+            m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
         }
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
                                   m_soundDirector ? &*m_soundDirector : nullptr,

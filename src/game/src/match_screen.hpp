@@ -143,7 +143,8 @@ namespace kr::game {
         std::optional<ResultsKind> m_results; // the results screen is up with this headline
         std::optional<Transition> m_restart;  // empty: no Restart button
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
-        std::optional<MatchResult> m_ended;   // Back (or no UI to show the popup) ended the match
+        std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave
+        std::optional<MatchResult> m_ended; // Back (or no UI to show the popup) ended the match
     };
 
 }
