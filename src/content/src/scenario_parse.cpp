@@ -147,8 +147,9 @@ namespace kr::content::scenario_parse {
         int format = 0;
         if (!isObject(root, "the file") ||
             !keys(root, "",
-                  {"format", "description", "seed", "localHand", "terrain", "roads", "fields", "players",
-                   "houses", "units", "groups", "orders", "expect", "checks", "slow", "knownBug"}) ||
+                  {"format", "description", "seed", "localHand", "defaultGoals", "terrain", "roads", "fields",
+                   "players", "houses", "units", "groups", "orders", "expect", "checks", "slow",
+                   "knownBug"}) ||
             !integerMember(root, "format", "", format)) {
             return false;
         }
@@ -167,6 +168,19 @@ namespace kr::content::scenario_parse {
             (root.find("localHand").valid() && !integerMember(root, "localHand", "", m_file.localHand)) ||
             !required(root, "terrain", "", terrainValue) || !readTerrain(terrainValue)) {
             return false;
+        }
+        if (const JsonValue goals = root.find("defaultGoals"); goals.valid()) {
+            std::string_view text;
+            if (!readString(goals, "defaultGoals", text, m_error)) {
+                return false;
+            }
+            if (text == "build") {
+                m_file.defaultGoals = DefaultGoals::Build;
+            } else if (text == "fight") {
+                m_file.defaultGoals = DefaultGoals::Fight;
+            } else if (text != "none") {
+                return fail(goals, "defaultGoals", "must be \"none\", \"build\" or \"fight\"");
+            }
         }
         if (const JsonValue slow = root.find("slow");
             slow.valid() && !readBool(slow, "slow", m_file.slow, m_error)) {

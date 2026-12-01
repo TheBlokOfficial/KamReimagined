@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/unit_dat.hpp>
@@ -506,6 +507,7 @@ namespace kr::content {
         std::string description;
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
+        DefaultGoals defaultGoals = DefaultGoals::None; // the mission flags' default goals (OriginalMap)
         ScenarioTerrain terrain;
         std::vector<ScenarioPoint> roads;       // tiles laid with a road before the houses are placed
         std::vector<ScenarioFieldSetup> fields; // in file order
