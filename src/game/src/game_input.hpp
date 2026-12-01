@@ -225,7 +225,7 @@ namespace kr::game {
         ui::BuildMode m_buildMode = ui::BuildMode::None;
         std::uint8_t m_buildHouse = 0;
         // A house plan was queued at this world tick; the switch to Road waits until the tick has run.
-        std::optional<std::uint32_t> m_roadSwitchTick;
+        bool m_roadSwitchPending = false;
         ui::BuildPanelModel m_buildModel;
         bool m_statsOpen = false; // the statistics tab is open; closes like the build tab does
         ui::StatsPanelModel m_statsModel;

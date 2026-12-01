@@ -121,7 +121,7 @@ namespace kr::game {
         if (m_sprites) {
             drawGroundDecals(camera, map.size, hand, pending);
             drawRallyLine(camera, map.size, selectedHouse);
-            drawWorldSprites(map.size, camera, tick, selectedGroup, selectedHouse, marks, hand);
+            drawWorldSprites(map.size, camera, tick, selectedGroup, selectedHouse, marks, hand, pending);
         }
         m_quadTiles.clear();
         for (const CursorMark& mark : marks) {
@@ -168,7 +168,8 @@ namespace kr::game {
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
                                        std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup,
                                        sim::EntityId<sim::House> selectedHouse,
-                                       std::span<const CursorMark> marks, std::uint8_t hand) {
+                                       std::span<const CursorMark> marks, std::uint8_t hand,
+                                       const PendingPlans& pending) {
         const sim::TerrainView terrain = m_world.terrainView();
         const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
                                      .visibleTiles = {}};
@@ -186,7 +187,7 @@ namespace kr::game {
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
         // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.
-        addPlanTablets(terrain, filter.unitClip, hand);
+        addPlanTablets(terrain, filter.unitClip, hand, pending);
         addRallyFlag(terrain, selectedHouse);
         addCursorMarks(terrain, marks);
         m_sprites->finishFrame();
@@ -216,7 +217,7 @@ namespace kr::game {
     // at its ground point, which also gives the sort key (unlifted, like a unit's foot) so objects and units
     // cover or hide it by depth.
     void GameSession::addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
-                                     std::uint8_t hand) {
+                                     std::uint8_t hand, const PendingPlans& pending) {
         constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
         constexpr std::int32_t kScale = render::kSortKeyScale;
         const std::span<const render::SpriteGeometry> geometry =
@@ -224,7 +225,7 @@ namespace kr::game {
         const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
         const auto& types = m_world.houseTypes().types;
         m_tabletSprites.clear();
-        m_world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
+        const auto tabletOf = [&](const sim::HousePlan& plan) {
             if (plan.hand != hand || plan.type >= types.size() || types[plan.type].guiIcon <= 50) {
                 return;
             }
@@ -250,7 +251,16 @@ namespace kr::game {
                                        .y = entrance.y * kTile - 22 + sprite.pivotY - lift,
                                        .sprite = base + static_cast<std::uint32_t>(number - 1),
                                        .sortKey = groundY * kScale});
+        };
+        // The queue counts as planned, so a plan placed in pause shows its sign at once.
+        m_world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
+            if (std::ranges::find(pending.removedHouses(), plan) == pending.removedHouses().end()) {
+                tabletOf(plan);
+            }
         });
+        for (const sim::HousePlan& plan : pending.addedHouses()) {
+            tabletOf(plan);
+        }
         m_sprites->addSprites(m_tabletSprites);
     }
 
