@@ -24,9 +24,15 @@ endforeach ()
 # Remake installation, as the maps are; a mission with no file there simply has no lock rules.
 include(KrMaps)
 if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
-    set(KR_UNLOCK_MISSIONS TSK20)
+    # The 22 TSK and TPR missions whose script locks hand 0's houses; the others (TSK03, TPR01, ...) have none.
+    set(KR_UNLOCK_MISSIONS TSK01 TSK02 TSK04 TSK05 TSK07 TSK08 TSK09 TSK11 TSK12 TSK14 TSK15 TSK16 TSK18 TSK20
+            TPR03 TPR04 TPR06 TPR07 TPR09 TPR10 TPR12 TPR14)
     set(unlock_stamp "${CMAKE_CURRENT_BINARY_DIR}/data/unlocks/imported.stamp")
-    file(GLOB_RECURSE unlock_scripts "${KR_KAM_REMAKE_DIR}/Campaigns/*/TSK20/TSK20.script")
+    set(unlock_scripts)
+    foreach (mission IN LISTS KR_UNLOCK_MISSIONS)
+        file(GLOB_RECURSE mission_scripts "${KR_KAM_REMAKE_DIR}/Campaigns/*/${mission}/${mission}.script")
+        list(APPEND unlock_scripts ${mission_scripts})
+    endforeach ()
     add_custom_command(OUTPUT "${unlock_stamp}"
             COMMAND asset_import "${KR_KAM_REMAKE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/data" ${KR_UNLOCK_MISSIONS}
             COMMAND ${CMAKE_COMMAND} -E touch "${unlock_stamp}"
