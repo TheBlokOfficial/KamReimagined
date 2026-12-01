@@ -7,9 +7,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 4: implementacja.** Sesja 134 zrobiła G1a–G1c, G1t, CF2, A3, H3, H5, część IG1c (duchy planów) i
-   zapamiętywanie stanu okna przy wyjściu z pełnego ekranu ([notatka](sessions/2026-12-01-phase4-goals-cf2-window.md)).
-   Dalej: IG1d, G2, IG2, A4, równolegle H6
+1. **Faza 4: implementacja.** Sesja 135 zrobiła IG1d, G2, G3, G4, IG2, A4, A5, A6, H6 i część `sim` plasterka G5
+   ([notatka](sessions/2026-12-01-phase4-results-sound-menu.md)). Dalej: wiersze G5 na ekranie wyników, A7 (mapowanie
+   gotowe: [a7-map](design/sound-recon/a7-map.md)), G6, G7, A8m
    ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
    [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Zrobione plasterki mają ✓.
 
@@ -20,17 +20,17 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | CF1 ✓ | Widok oczekujących rozkazów: panele domów od razu, zawsze, bez osobnej logiki SP i MP | ~250 |
    | CF2 ✓ | Wspólna funkcja `sim` stosująca rozkaz do domu zamiast kopii reguł; proporcje, wybór jednostki, punkt zbiórki | ~150 |
    | IG1c ✓ | Duchy planów domów i pól na widoku CF, sprawdzanie nowych rozkazów względem kolejki | ~200 |
-   | IG1d | Duchy celów marszu i ataku w kolejce (wybór istniejącego sprite'a) | ~100 |
+   | IG1d ✓ | Duchy celów marszu i ataku w kolejce (wybór istniejącego sprite'a) | ~100 |
    | G1m ✓ | Mapowanie celów ([g1-map](design/mission-goals-recon/g1-map.md)) | mapowanie |
    | G1a ✓ | `goal_sets.json`, parser w `data`, `ADD_GOAL` i `ADD_LOST_GOAL` w `content` | ~130 |
    | G1b ✓ | `GoalSystem` w `sim`, wynik ręki, zdarzenia, zapis | ~110 |
    | G1c ✓ | Zatrzymanie partii w `GameSession`, koniec do strony Single Player | ~60 |
    | G1t ✓ | Słownik scenariuszy i scenariusze celów | testy |
-   | G2 | Popup końca misji z pauzą, Kontynuuj, przycisk wyników | ~200 |
-   | IG2 | Strona menu w grze, strona Wyjdź, reguły Esc | ~250 |
-   | G3 | Cele domyślne: flagi mapy, tryb, koop | ~120 |
-   | G4 | Ekran wyników, Restart, „Misja przerwana” z Wyjdź | ~250 |
-   | G5 | Liczniki i wiersze wyników | ~200 |
+   | G2 ✓ | Popup końca misji z pauzą, Kontynuuj, przycisk wyników | ~200 |
+   | IG2 ✓ | Strona menu w grze, strona Wyjdź, reguły Esc | ~250 |
+   | G3 ✓ | Cele domyślne: flagi mapy, tryb, koop | ~120 |
+   | G4 ✓ | Ekran wyników, Restart, „Misja przerwana” z Wyjdź | ~250 |
+   | G5 | Liczniki i wiersze wyników (liczniki w `sim` ✓, wiersze w `game` zostały) | ~200 |
    | G6 | Wykresy: próbkowanie, zakładki, reguła spoilera | ~300 |
    | G7 | Statystyki w trakcie gry, Powrót do gry, autozapis na końcu | ~100 |
    | G8 | Cele i postęp w grze ([#57](design/deviations.md#d57)) | ~150 |
@@ -41,10 +41,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | A1 ✓ | Muzyka w menu, miniaudio, MP2 | ~250 |
    | A2 ✓ | Głośność, wyłączenie muzyki, zapis ustawień | ~250 |
    | A3 ✓ | Bank efektów, kliknięcia UI | ~300 |
-   | A4 | Dźwięki w świecie, 32 sloty, odcięcie 32 pól | ~300 |
-   | A5 | Reguły 3/4 i 1/2, mgła, debounce | ~200 |
-   | A6 | Głosy jednostek | ~300 |
-   | A7m, A7 | Mapowanie; zdarzenia i dźwięki walki | mapowanie, ~250 |
+   | A4 ✓ | Dźwięki w świecie, 32 sloty, odcięcie 32 pól | ~300 |
+   | A5 ✓ | Reguły 3/4 i 1/2, mgła, debounce | ~200 |
+   | A6 ✓ | Głosy jednostek | ~300 |
+   | A7m ✓, A7 | Mapowanie; zdarzenia i dźwięki walki | mapowanie, ~250 |
    | A8m, A8 | Mapowanie; zdarzenia i dźwięki gospodarki | mapowanie, ~300 |
    | A9 | Playlista, następny i poprzedni, przerwa, wyciszanie | ~250 |
    | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
@@ -53,7 +53,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | H3 ✓ | Słownik scenariuszy `houseLock`, `unlockRule`, `houseUnlocked` | ~130 |
    | H4 ✓ | Reguły „ukończenie X → Y Granted albo Default” w `sim`, zapis, scenariusze | ~140 |
    | H5 ✓ | Pozostałe 12 zestawów blokad, wszystkie misje TSK i TPR | ~90 |
-   | H6 | Wygląd blokady na stronie proporcji, wiersz statystyk | ~70 |
+   | H6 ✓ | Wygląd blokady na stronie proporcji, wiersz statystyk | ~70 |
 
    Plasterki dźwięku i drzewa odblokowań idą równolegle z resztą, gdy nie dotykają tych samych plików; A9 czeka na IG1,
    G1 i G2.
@@ -94,5 +94,5 @@ ma testy determinizmu), oraz z sesji 129 kolejka komend w zapisie (wersja 76), k
 (symulacja biegnie z tego samego akumulatora); z sesji 131 nakładka własnych tekstów (testy parsera) i tryb misji w
 nagłówku zapisu; z sesji 132 pauza (bramka symulacji, kolejka rozkazów w pauzie z testem hasha), moduł `audio` i
 import blokad `tools/asset_import` (testy parsera i formatu); z sesji 134 cele misji w `sim` (wersja zapisu 78,
-scenariusze celów), wspólne stosowanie rozkazów domu, reguły odblokowań w imporcie 22 misji i stan okna. Kolejny
+scenariusze celów), wspólne stosowanie rozkazów domu, reguły odblokowań w imporcie 22 misji i stan okna; z sesji 135 liczniki wyników w `sim` (wersja zapisu 79, scenariusze liczników), przejście `restart`, parser `voices.json` i cele domyślne w składaniu meczu. Kolejny
 audyt na koniec fazy.
