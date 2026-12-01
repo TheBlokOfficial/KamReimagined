@@ -80,6 +80,8 @@ namespace kr::platform {
         // The client area in screen coordinates (the size to remember and to create a window with); it
         // differs from framebufferSize() on a scaled display.
         [[nodiscard]] WindowSize size() const noexcept;
+        // The system's display scale of the monitor the window is on (1.5 for Windows' 150%), horizontal.
+        [[nodiscard]] float contentScale() const noexcept;
         void setTitle(std::string_view title);
         void swapBuffers() noexcept;
         // The smallest size the user can drag the window to, in screen coordinates.

@@ -3,5 +3,6 @@
   "10002": { "eng": "Reimagined", "pol": "Reimagined" },
   "10003": { "eng": "Incompatible save", "pol": "Niezgodny zapis" },
   "10004": { "eng": "Unreadable or damaged file", "pol": "Nieczytelny lub uszkodzony plik" },
-  "10005": { "eng": "Interface scale", "pol": "Skala interfejsu" }
+  "10005": { "eng": "Interface scale", "pol": "Skala interfejsu" },
+  "10006": { "eng": "Auto", "pol": "Auto" }
 }

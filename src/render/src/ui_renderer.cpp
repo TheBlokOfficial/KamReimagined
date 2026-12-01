@@ -21,6 +21,25 @@ namespace kr::render {
 
         constexpr const char* kVersion = "#version 460 core\n";
 
+        // One triangle over the whole framebuffer that shows the offscreen UI texture, filtered.
+        constexpr const char* kCompositeVertex = R"glsl(
+out vec2 vUv;
+void main() {
+    vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+    vUv = corner;
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+)glsl";
+
+        constexpr const char* kCompositeFragment = R"glsl(
+in vec2 vUv;
+layout(binding = 0) uniform sampler2D uImage;
+out vec4 oColour;
+void main() {
+    oColour = texture(uImage, vUv);
+}
+)glsl";
+
         // Positions are screen pixels (y down), `aUv` atlas or page texels; the pieces of one quad share
         // everything but the position and uv, so they are flat.
         constexpr const char* kUiVertex = R"glsl(
@@ -371,6 +390,13 @@ void main() {
         std::optional<UiAtlasMap> map;
         std::vector<FontPage> fonts;
         GLint viewportLocation = -1;
+        // The offscreen target of a scale above 100 and the pass that filters it onto the framebuffer.
+        GlProgram compositeProgram;
+        GlVertexArray emptyVao;
+        GlTexture offscreen;
+        GlFramebuffer offscreenFrame;
+        std::int32_t offscreenWidth = 0;
+        std::int32_t offscreenHeight = 0;
         // The frame's batch, kept so a frame allocates nothing once the buffers have grown.
         std::vector<Vertex> batchVertices;
         std::vector<Run> batchRuns;
@@ -405,6 +431,14 @@ void main() {
             return result;
         }
         impl->viewportLocation = glGetUniformLocation(impl->program.get(), "uViewportSize");
+        impl->compositeProgram = linkProgram("ui composite", {kVersion, kCompositeVertex},
+                                             {kVersion, kCompositeFragment}, result.error);
+        if (impl->compositeProgram.get() == 0) {
+            return result;
+        }
+        GLuint emptyName = 0;
+        glCreateVertexArrays(1, &emptyName);
+        impl->emptyVao.reset(emptyName);
 
         GLuint name = 0;
         glCreateBuffers(1, &name);
@@ -464,7 +498,7 @@ void main() {
         }
     }
 
-    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer, std::int32_t scale) const {
+    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer, std::int32_t percent) const {
         Impl& impl = *m_impl;
         if (list.commands().empty() || framebuffer.width <= 0 || framebuffer.height <= 0) {
             return;
@@ -481,17 +515,46 @@ void main() {
                           static_cast<GLsizeiptr>(batch.vertices.size() * sizeof(Vertex)),
                           batch.vertices.data(), GL_STREAM_DRAW);
 
-        glViewport(0, 0, framebuffer.width, framebuffer.height);
+        // The commands are in logical pixels, `framebuffer * 100 / percent` of them. 100 draws them one to
+        // one straight into the framebuffer; above it they go at the integer factor 2 into an offscreen
+        // texture, which is then filtered down to the framebuffer, so the pixels stay even (sharp bilinear).
+        const std::int32_t logicalWidth = framebuffer.width * 100 / std::max(percent, 100);
+        const std::int32_t logicalHeight = framebuffer.height * 100 / std::max(percent, 100);
+        const bool offscreen = percent > 100;
+        const std::int32_t scale = offscreen ? 2 : 1;
+        const std::int32_t targetWidth = logicalWidth * scale;
+        const std::int32_t targetHeight = logicalHeight * scale;
+        glDisable(GL_SCISSOR_TEST);
+        if (offscreen) {
+            if (impl.offscreenWidth != targetWidth || impl.offscreenHeight != targetHeight) {
+                GLuint name = 0;
+                glCreateTextures(GL_TEXTURE_2D, 1, &name);
+                glTextureStorage2D(name, 1, GL_RGBA8, targetWidth, targetHeight);
+                glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTextureParameteri(name, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTextureParameteri(name, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                impl.offscreen.reset(name);
+                if (impl.offscreenFrame.get() == 0) {
+                    glCreateFramebuffers(1, &name);
+                    impl.offscreenFrame.reset(name);
+                }
+                glNamedFramebufferTexture(impl.offscreenFrame.get(), GL_COLOR_ATTACHMENT0,
+                                          impl.offscreen.get(), 0);
+                impl.offscreenWidth = targetWidth;
+                impl.offscreenHeight = targetHeight;
+            }
+            glBindFramebuffer(GL_FRAMEBUFFER, impl.offscreenFrame.get());
+            glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        glViewport(0, 0, targetWidth, targetHeight);
         glEnable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
         glUseProgram(impl.program.get());
-        // The commands are in logical pixels: the shader maps them over the framebuffer divided by the scale,
-        // so a logical pixel covers exactly `scale` framebuffer pixels.
-        const auto factor = static_cast<float>(scale);
-        glProgramUniform2f(impl.program.get(), impl.viewportLocation,
-                           static_cast<float>(framebuffer.width) / factor,
-                           static_cast<float>(framebuffer.height) / factor);
+        glProgramUniform2f(impl.program.get(), impl.viewportLocation, static_cast<float>(logicalWidth),
+                           static_cast<float>(logicalHeight));
         glBindVertexArray(impl.vao.get());
         glBindTextureUnit(0, impl.atlas.atlas.get());
         glBindTextureUnit(1, impl.atlas.masks.get());
@@ -510,7 +573,7 @@ void main() {
             if (run.scissor) {
                 glEnable(GL_SCISSOR_TEST);
                 glScissor(run.scissor->x * scale,
-                          framebuffer.height - (run.scissor->y + run.scissor->height) * scale,
+                          targetHeight - (run.scissor->y + run.scissor->height) * scale,
                           run.scissor->width * scale, run.scissor->height * scale);
             } else {
                 glDisable(GL_SCISSOR_TEST);
@@ -521,6 +584,15 @@ void main() {
             glDrawArrays(GL_TRIANGLES, static_cast<GLint>(run.first), static_cast<GLsizei>(run.count));
         }
         glDisable(GL_SCISSOR_TEST);
+        if (offscreen) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glViewport(0, 0, framebuffer.width, framebuffer.height);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // the texture holds premultiplied colour
+            glUseProgram(impl.compositeProgram.get());
+            glBindVertexArray(impl.emptyVao.get());
+            glBindTextureUnit(0, impl.offscreen.get());
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
         glBindVertexArray(0);
         glUseProgram(0);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // the state the passes before this one left

@@ -530,8 +530,8 @@ namespace kr::ui {
 
         // Whole logical pixels: the framebuffer pixel is floored first, so the scale divides an integer.
         const platform::PointerPosition pointer = input.pointer();
-        const int pointerX = static_cast<int>(std::floor(pointer.x)) / m_pointerScale;
-        const int pointerY = static_cast<int>(std::floor(pointer.y)) / m_pointerScale;
+        const int pointerX = static_cast<int>(std::floor(pointer.x)) * 100 / m_pointerScale;
+        const int pointerY = static_cast<int>(std::floor(pointer.y)) * 100 / m_pointerScale;
         m_hovered = input.pointerInside() ? hitTest(pointerX, pointerY) : kNoControl;
 
         // Track bars: a left press in the bar strip starts a drag, the value follows the pointer while the

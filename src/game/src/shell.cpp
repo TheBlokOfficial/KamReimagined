@@ -396,10 +396,11 @@ namespace kr::game {
             switchLanguage(std::exchange(m_pendingLanguage, {}));
         }
         const platform::FramebufferSize size = m_window.framebufferSize();
-        const int scale = m_ui->frameScale(size); // before the cursor: a change rebuilds it
+        // before the cursor: a change rebuilds it
+        const int scale = m_ui->frameScale(size, m_window.contentScale());
         m_ui->showCursor(m_window, CursorKind::Default);
         const menu::MenuRequest request =
-            m_menu->update(m_window.input(), {size.width / scale, size.height / scale}, scale);
+            m_menu->update(m_window.input(), {size.width * 100 / scale, size.height * 100 / scale}, scale);
         applyLive(); // the Options page changes it live
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:

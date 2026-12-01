@@ -663,8 +663,9 @@ namespace kr::game {
             m_settingsClosed = true;
         }
         PanelUpdate result;
-        result.captured = update.captured || (input.pointerInside() &&
-                                              input.pointer().x < static_cast<float>(kPanelWidth * m_scale));
+        result.captured =
+            update.captured ||
+            (input.pointerInside() && input.pointer().x < static_cast<float>(kPanelWidth * m_scale / 100));
         for (const ui::UiClick& click : update.clicks) {
             const auto clicked = std::ranges::find(m_tabs, click.control);
             if (clicked != m_tabs.end()) {

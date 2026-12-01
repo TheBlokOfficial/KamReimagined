@@ -43,6 +43,9 @@ namespace kr::render {
     inline void deleteVertexArray(GLuint name) {
         glDeleteVertexArrays(1, &name);
     }
+    inline void deleteFramebuffer(GLuint name) {
+        glDeleteFramebuffers(1, &name);
+    }
     inline void deleteProgram(GLuint name) {
         glDeleteProgram(name);
     }
@@ -56,6 +59,7 @@ namespace kr::render {
     using GlTexture = GlHandle<&deleteTexture>;
     using GlBuffer = GlHandle<&deleteBuffer>;
     using GlVertexArray = GlHandle<&deleteVertexArray>;
+    using GlFramebuffer = GlHandle<&deleteFramebuffer>;
     using GlProgram = GlHandle<&deleteProgram>;
     using GlShader = GlHandle<&deleteShader>;
 

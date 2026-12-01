@@ -106,9 +106,9 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 ### #16 Skala UI w opcjach
 
 **Remake:** UI 1:1, bez ustawienia skali.
-**U nas:** ustawienie w opcjach: całkowita skala UI ×1, ×2 albo ×3 (nearest), domyślnie ×1, wspólna dla menu głównego i interfejsu w grze.
+**U nas:** ustawienie w opcjach: skala UI ×1 albo ×1,5 (ostre skalowanie: ×2 nearest, potem liniowo do ×1,5), domyślnie Auto: skala Windows 150% i więcej daje ×1,5, wspólna dla menu głównego i interfejsu w grze.
 **Dlaczego:** na 4K panel 1:1 jest mały. Remake wydaje się większy tylko dlatego, że nie obsługuje DPI (Windows przy 150% rozciąga i rozmywa okno); przy 100% panel ma ten sam rozmiar co nasz (sprawdzone przez użytkownika, sesja 26).
-**Status:** Przyjęte (użytkownik, sesja 26; zakres ×1–×3: sesja 139).
+**Status:** Przyjęte (użytkownik, sesja 26; zakres ×1–×3: sesja 139; ×1 i ×1,5 oraz Auto: sesja 139 po próbie na 4K).
 
 <a id="d27"></a>
 ### #27 Szturm: przycisk w trakcie biegu

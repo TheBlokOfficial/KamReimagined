@@ -49,10 +49,10 @@ namespace kr::menu {
         [[nodiscard]] const std::string& language() const noexcept { return m_options.language(); }
 
         // One frame: places the page for `framebuffer`, then reads the mouse from `input`. With the UI scale
-        // `framebuffer` is the logical size (framebuffer / scale) and the pointer, in framebuffer pixels, is
-        // divided by `scale`.
+        // `framebuffer` is the logical size (framebuffer * 100 / scale) and the pointer, in framebuffer
+        // pixels, is mapped by the same percent `scale`.
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer,
-                                         int scale = 1);
+                                         int scale = 100);
 
         // The click sound of the buttons pressed in the last frames, once; the shell plays it.
         [[nodiscard]] ui::ClickSound takeClickSound() noexcept {

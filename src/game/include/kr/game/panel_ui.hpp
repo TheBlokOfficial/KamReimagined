@@ -247,8 +247,8 @@ namespace kr::game {
         // unchanged.
         void relayout(std::int32_t windowHeight);
 
-        // The UI scale of the frame: the pointer reaches the tree divided by it, and the panel's capture
-        // test uses its on-screen width. Every size here is logical (framebuffer / scale).
+        // The UI scale of the frame in percent: the pointer reaches the tree mapped by it, and the panel's
+        // capture test uses its on-screen width. Every size here is logical (framebuffer * 100 / scale).
         void setScale(int scale) noexcept {
             m_scale = scale;
             m_tree.setPointerScale(scale);
@@ -501,7 +501,7 @@ namespace kr::game {
         ui::ControlId m_tabRow = ui::kNoControl;
         std::array<ui::ControlId, kTabCount> m_tabs{};
         std::int32_t m_height = -1;
-        int m_scale = 1;
+        int m_scale = 100;
     };
 
 }

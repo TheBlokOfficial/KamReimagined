@@ -190,7 +190,7 @@ namespace kr::game {
 
     void GameUi::draw(render::Viewport framebuffer, const std::optional<MarchImage>& march) {
         m_list.clear();
-        const std::int32_t height = framebuffer.height / m_scale; // logical, the UI's pixels
+        const std::int32_t height = framebuffer.height * 100 / m_scale; // logical, the UI's pixels
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
         if (march) {
@@ -198,7 +198,7 @@ namespace kr::game {
             render::UiSprite image;
             image.sprite = m_renderer.atlas().gui(march->sprite);
             // `at` is a framebuffer position; the sprite and its pivot are logical pixels.
-            const auto factor = static_cast<float>(m_scale);
+            const auto factor = static_cast<float>(m_scale) / 100.0F;
             image.x = static_cast<std::int32_t>(std::lround(march->at.x / factor)) + pivot[0];
             image.y = static_cast<std::int32_t>(std::lround(march->at.y / factor)) + pivot[1];
             m_list.sprite(image);
@@ -206,8 +206,9 @@ namespace kr::game {
         m_renderer.draw(m_list, framebuffer, m_scale);
     }
 
-    int GameUi::frameScale(platform::FramebufferSize framebuffer) {
-        const int scale = ui::effectiveUiScale(m_chosenScale, framebuffer.width, framebuffer.height);
+    int GameUi::frameScale(platform::FramebufferSize framebuffer, float contentScale) {
+        const int scale =
+            ui::effectiveUiScale(m_chosenScale, contentScale, framebuffer.width, framebuffer.height);
         if (scale != m_scale) {
             m_scale = scale;
             m_cursorsBuilt = false; // rebuilt at this size by the next showCursor
@@ -249,7 +250,7 @@ namespace kr::game {
 
     void GameUi::drawMenu(const menu::Menu& menu, render::Viewport framebuffer) {
         m_list.clear();
-        menu.draw(m_list, framebuffer.height / m_scale);
+        menu.draw(m_list, framebuffer.height * 100 / m_scale);
         m_renderer.draw(m_list, framebuffer, m_scale);
     }
 
@@ -263,17 +264,19 @@ namespace kr::game {
             if (!sprite.present || sprite.width == 0 || sprite.height == 0) {
                 continue; // a missing sprite leaves the system arrow, like Remake
             }
-            const auto scale = static_cast<std::size_t>(m_scale);
+            // The whole part of the scale: at 150 the cursor stays 1x, a 2x cursor would be too big.
+            const int cursorScale = m_scale / 100;
+            const auto scale = static_cast<std::size_t>(cursorScale);
             const std::vector<std::uint8_t> pixels = cursorPixels(sprite, scale);
             const CursorSpec& spec = cursorSpec(static_cast<CursorKind>(i));
             // The hotspot is a sprite pixel: its scaled position is the top-left of the scaled texel, so the
             // pointer stays on the same texel.
             m_cursors[i] =
-                window.createCursor({.width = sprite.width * m_scale,
-                                     .height = sprite.height * m_scale,
+                window.createCursor({.width = sprite.width * cursorScale,
+                                     .height = sprite.height * cursorScale,
                                      .rgba = pixels,
-                                     .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX) * m_scale,
-                                     .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY) * m_scale});
+                                     .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX) * cursorScale,
+                                     .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY) * cursorScale});
         }
         m_cursorsBuilt = true;
         m_shownCursor.reset();

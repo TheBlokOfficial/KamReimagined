@@ -41,7 +41,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.display.windowMode = WindowMode::BorderlessFullscreen;
     settings.display.vsync = false;
     settings.display.loadFullFonts = true;
-    settings.display.uiScale = 3;
+    settings.display.uiScale = 150;
     settings.input.scrollSpeed = 17;
     settings.audio = {.sfxVolume = 3, .musicVolume = kMaxVolume, .musicEnabled = false, .shuffle = true};
     settings.menu.mapRadio = 2;
@@ -55,15 +55,21 @@ TEST_CASE("settings round trip", "[data][settings]") {
     CHECK_FALSE(std::filesystem::exists(dir.path / "settings.json.tmp"));
 }
 
-TEST_CASE("settings: an invalid UI scale falls back to 1", "[data][settings]") {
+TEST_CASE("settings: the UI scale reads 100 and 150, old values map, the rest is Auto", "[data][settings]") {
     TempDir dir("kr_settings_test_uiscale");
     const auto file = dir.path / "settings.json";
-    for (const char* bad : {"0", "4", "-2", "\"x2\""}) {
-        writeFile(file, std::string("{\"display\":{\"uiScale\":") + bad + "}}");
-        CHECK(readSettings(file).display.uiScale == 1);
+    const auto read = [&](const char* value) {
+        writeFile(file, std::string("{\"display\":{\"uiScale\":") + value + "}}");
+        return readSettings(file).display.uiScale;
+    };
+    CHECK(read("150") == 150);
+    CHECK(read("100") == 100);
+    CHECK(read("1") == 100); // the first version's x1
+    CHECK(read("2") == 0);   // its x2 and x3 asked for "bigger": Auto
+    CHECK(read("3") == 0);
+    for (const char* bad : {"0", "4", "-2", "125", "\"x2\""}) {
+        CHECK(read(bad) == 0);
     }
-    writeFile(file, "{\"display\":{\"uiScale\":2}}");
-    CHECK(readSettings(file).display.uiScale == 2);
 }
 
 TEST_CASE("settings: missing file gives defaults and creates nothing", "[data][settings]") {
