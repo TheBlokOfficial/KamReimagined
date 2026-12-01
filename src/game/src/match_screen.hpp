@@ -4,6 +4,7 @@
 #include "game_session.hpp"
 #include "game_ui.hpp"
 #include "map_view.hpp"
+#include "sound_director.hpp"
 #include "transition.hpp"
 
 #include <kr/game/application.hpp>
@@ -51,6 +52,7 @@ namespace kr::game {
         TitleStats& title;
         GameUi* ui; // null: a UI file is missing, the world has the whole window
         const ApplicationOptions& options;
+        SoundDirector* sound = nullptr; // null: silent run or no sound bank
     };
 
     // One running match with its input: the frame of the match phases (moved from the former Application).
@@ -115,6 +117,7 @@ namespace kr::game {
         platform::Clock& m_clock;
         TitleStats& m_title;
         GameUi* m_ui;
+        SoundDirector* m_sound;
         const ApplicationOptions& m_options;
         GameSession m_session;
         MapRect m_map; // the map view, set every frame

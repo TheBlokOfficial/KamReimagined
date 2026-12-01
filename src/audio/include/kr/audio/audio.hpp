@@ -1,17 +1,20 @@
 #pragma once
 
+#include <kr/audio/spatial.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
+#include <utility>
 
 namespace kr::audio {
 
     using SoundId = std::uint32_t;
-    // Remake's 32 sound slots (docs/research/kam-remake/sound.md section 2).
-    inline constexpr std::size_t kMaxVoices = 32;
+    inline constexpr std::size_t kMaxVoices = kSlotCount;
 
     struct AudioConfig {
         // No sound device: nothing is played, and the caller pulls the mix with Audio::mixFrames. Used by
@@ -57,6 +60,14 @@ namespace kr::audio {
         // Remake.
         void playSound(SoundId sound);
 
+        // Where world sounds are heard from: the viewport centre in tiles, kListenerHeight above the ground.
+        void setListener(float tileX, float tileY);
+        // Plays a stored sound at a tile with falloff and pan, gain 0..kMaxGain. Not started (false) when the
+        // tile is kCutDistance or more from the listener, or when no slot is free; there is no stealing.
+        bool playSoundAt(SoundId sound, float tileX, float tileY, float gain = 1.0F);
+        // Sounds still playing, finished ones not counted; at most kMaxVoices.
+        [[nodiscard]] std::size_t activeSounds();
+
         // Gain 0..1 (clamped) of the music and effects buses; applies to what already plays.
         void setMusicVolume(float gain);
         void setSfxVolume(float gain);
@@ -69,6 +80,7 @@ namespace kr::audio {
 
     private:
         struct Impl;
+        bool startVoice(SoundId sound, const std::optional<std::pair<float, float>>& at, float gain);
         explicit Audio(std::unique_ptr<Impl> impl);
 
         std::unique_ptr<Impl> m_impl;

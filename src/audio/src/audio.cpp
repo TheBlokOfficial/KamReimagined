@@ -78,6 +78,8 @@ namespace kr::audio {
         bool musicLoaded = false;
         bool musicEnabled = true;
         bool groupsReady = false;
+        float listenerX = 0.0F;
+        float listenerY = 0.0F;
 
         void unloadMusic() {
             if (musicLoaded) {
@@ -127,6 +129,10 @@ namespace kr::audio {
                         std::string("audio groups failed to start: ") + ma_result_description(groupResult)};
             }
         }
+        // The buses are not placed in the world: only the voices on them are, and a moving listener must not
+        // pan or fade the music or the clicks through their group.
+        ma_sound_group_set_spatialization_enabled(&impl->musicGroup, MA_FALSE);
+        ma_sound_group_set_spatialization_enabled(&impl->sfxGroup, MA_FALSE);
         impl->groupsReady = true;
         return {std::unique_ptr<Audio>(new Audio(std::move(impl))), {}};
     }
@@ -137,8 +143,9 @@ namespace kr::audio {
             return "cannot decode music file " + file.string();
         }
         // The decoder is the data source, so the file is streamed, not loaded whole.
-        const ma_result result = ma_sound_init_from_data_source(&m_impl->engine, &m_impl->decoder, 0,
-                                                                &m_impl->musicGroup, &m_impl->music);
+        const ma_result result =
+            ma_sound_init_from_data_source(&m_impl->engine, &m_impl->decoder, MA_SOUND_FLAG_NO_SPATIALIZATION,
+                                           &m_impl->musicGroup, &m_impl->music);
         if (result != MA_SUCCESS) {
             ma_decoder_uninit(&m_impl->decoder);
             return std::string("cannot play music file ") + file.string() + ": " +
@@ -174,15 +181,22 @@ namespace kr::audio {
         return static_cast<SoundId>(m_impl->sounds.size() - 1);
     }
 
-    void Audio::playSound(SoundId sound) {
-        if (sound >= m_impl->sounds.size() || m_impl->sounds[sound].samples.empty()) {
-            return;
-        }
+    std::size_t Audio::activeSounds() {
         std::erase_if(m_impl->voices, [](const std::unique_ptr<Voice>& voice) {
             return ma_sound_at_end(&voice->sound) != MA_FALSE;
         });
-        if (m_impl->voices.size() >= kMaxVoices) {
-            return;
+        return m_impl->voices.size();
+    }
+
+    // `at` set: a world sound with falloff and pan; empty: a click, with neither.
+    bool Audio::startVoice(SoundId sound, const std::optional<std::pair<float, float>>& at, float gain) {
+        if (sound >= m_impl->sounds.size() || m_impl->sounds[sound].samples.empty()) {
+            return false;
+        }
+        const float distance =
+            at ? distance2d(at->first, at->second, m_impl->listenerX, m_impl->listenerY) : 0.0F;
+        if (!admit(activeSounds(), at.has_value(), distance)) {
+            return false;
         }
         const StoredSound& stored = m_impl->sounds[sound];
         auto voice = std::make_unique<Voice>();
@@ -190,18 +204,45 @@ namespace kr::audio {
                                                                     stored.samples.data(), nullptr);
         config.sampleRate = static_cast<ma_uint32>(stored.sampleRate);
         if (ma_audio_buffer_init(&config, &voice->buffer) != MA_SUCCESS) {
-            return;
+            return false;
         }
         voice->bufferReady = true;
-        // Not spatialised: a click has no position and no falloff.
-        if (ma_sound_init_from_data_source(&m_impl->engine, &voice->buffer, MA_SOUND_FLAG_NO_SPATIALIZATION,
-                                           &m_impl->sfxGroup, &voice->sound) != MA_SUCCESS) {
-            return;
+        if (ma_sound_init_from_data_source(&m_impl->engine, &voice->buffer,
+                                           at ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION, &m_impl->sfxGroup,
+                                           &voice->sound) != MA_SUCCESS) {
+            return false;
         }
         voice->soundReady = true;
-        if (ma_sound_start(&voice->sound) == MA_SUCCESS) {
-            m_impl->voices.push_back(std::move(voice));
+        if (at) {
+            // Tile x is X, tile y is Y, the ground is Z = 0 (the listener looks down from kListenerHeight).
+            ma_sound_set_attenuation_model(&voice->sound, ma_attenuation_model_inverse);
+            ma_sound_set_rolloff(&voice->sound, kRolloff);
+            ma_sound_set_min_distance(&voice->sound, kReferenceDistance);
+            ma_sound_set_max_distance(&voice->sound, kMaxDistance);
+            ma_sound_set_min_gain(&voice->sound, 0.0F);
+            ma_sound_set_max_gain(&voice->sound, kMaxGain);
+            ma_sound_set_position(&voice->sound, at->first, at->second, 0.0F);
         }
+        ma_sound_set_volume(&voice->sound, gain);
+        if (ma_sound_start(&voice->sound) != MA_SUCCESS) {
+            return false;
+        }
+        m_impl->voices.push_back(std::move(voice));
+        return true;
+    }
+
+    void Audio::playSound(SoundId sound) {
+        startVoice(sound, std::nullopt, 1.0F);
+    }
+
+    void Audio::setListener(float tileX, float tileY) {
+        m_impl->listenerX = tileX;
+        m_impl->listenerY = tileY;
+        ma_engine_listener_set_position(&m_impl->engine, 0, tileX, tileY, kListenerHeight);
+    }
+
+    bool Audio::playSoundAt(SoundId sound, float tileX, float tileY, float gain) {
+        return startVoice(sound, std::pair{tileX, tileY}, std::clamp(gain, 0.0F, kMaxGain));
     }
 
     void Audio::setMusicVolume(float gain) {

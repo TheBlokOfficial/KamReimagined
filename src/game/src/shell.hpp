@@ -88,10 +88,11 @@ namespace kr::game {
         void switchLanguage(const std::string& code);
 
         ApplicationOptions m_options;
-        audio::Audio* m_audio;                       // not owned; null without sound
-        data::AudioSettings m_appliedAudio;          // what m_audio has been given
-        std::optional<audio::SoundId> m_flatClick;   // the original click (flat buttons)
-        std::optional<audio::SoundId> m_buttonClick; // the stone buttons' click
+        audio::Audio* m_audio;                        // not owned; null without sound
+        data::AudioSettings m_appliedAudio;           // what m_audio has been given
+        std::optional<audio::SoundId> m_flatClick;    // the original click (flat buttons)
+        std::optional<audio::SoundId> m_buttonClick;  // the stone buttons' click
+        std::optional<SoundDirector> m_soundDirector; // empty: no sound or no sound bank
         data::Settings
             m_settings; // the one copy; applyDisplay puts window mode and VSync from it on the window
         platform::Window m_window; // first: it must outlive the renderers' GL objects

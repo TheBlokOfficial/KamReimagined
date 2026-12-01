@@ -23,6 +23,7 @@ kr_add_module(game
         src/pending_view.cpp
         src/panel_ui.cpp
         src/shell.cpp
+        src/sound_director.cpp
         src/startup_assets.cpp
         src/terrain_editor.cpp
         src/unit_pick.cpp
