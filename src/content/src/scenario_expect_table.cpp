@@ -1044,6 +1044,10 @@ namespace kr::content {
              [](C& c) {
                  handCounter<&HandE::warfareProduced, &sim::HandStats::warfareProduced>(c, "warfareProduced");
              }},
+            {"chartSamples", kHand, parseInt<hd, &HandE::chartSamples>,
+             [](C& c) {
+                 number(c, "chartSamples", c.world.handChart(c.entry.hand.hand).size(), c.entry.hand.chartSamples);
+             }},
         };
         return kTable;
     }
