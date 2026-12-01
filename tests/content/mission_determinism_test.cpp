@@ -17,6 +17,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -33,7 +34,10 @@ namespace {
     constexpr std::uint32_t kTicks = 9000;   // 15 in-game minutes at 10 ticks per second
     constexpr std::uint32_t kHashEvery = 50; // a hash every 5 in-game seconds
     constexpr std::uint32_t kSaveAt = kTicks / 2;
+    constexpr std::uint32_t kSplitAt = 1500;
+    constexpr std::uint32_t kLinkAt = 6000;
     constexpr std::uint8_t kStoreType = 11; // houses.json ids
+    constexpr std::uint8_t kFarmType = 8;
     constexpr std::uint8_t kWoodcutterType = 9;
     constexpr std::uint8_t kQuarryType = 14;
     constexpr std::uint8_t kSchoolType = 13;
@@ -118,7 +122,87 @@ namespace {
                 {orderTick + 600, group.owner, kr::sim::OrderGroupWalk{id, leader.tile, std::nullopt}});
             orderTick += 37;
         });
+
+        // A split and a link between groups of one owner: the split is early (before the save), the link late
+        // (after it), so the save holds the split's group and the run after the load makes the link.
+        struct GroupInfo {
+            kr::sim::EntityId<kr::sim::Group> id;
+            std::uint8_t owner;
+            std::size_t members;
+            kr::sim::UnitType type;
+        };
+        std::vector<GroupInfo> groups;
+        world.groups().forEach([&](auto id, const kr::sim::Group& group) {
+            if (group.members.empty()) {
+                return;
+            }
+            groups.push_back(
+                {id, group.owner, group.members.size(), world.units().get(group.members.front())->type});
+        });
+        for (const GroupInfo& a : groups) {
+            if (a.members < 2) {
+                continue;
+            }
+            const auto partner = std::find_if(groups.begin(), groups.end(), [&](const GroupInfo& b) {
+                return b.owner == a.owner && b.type == a.type && b.id != a.id;
+            });
+            if (partner == groups.end()) {
+                continue;
+            }
+            script.push_back({kSplitAt, a.owner, kr::sim::OrderGroupSplit{a.id, false}});
+            script.push_back({kSplitAt + 300, a.owner, kr::sim::OrderGroupSplit{a.id, true}});
+            script.push_back({kLinkAt, a.owner, kr::sim::OrderGroupLink{partner->id, a.id}});
+            break;
+        }
+
+        // House and distribution commands on what the hand owns from the start.
+        kr::sim::EntityId<kr::sim::House> farmId;
+        bool haveFarm = false;
+        kr::sim::EntityId<kr::sim::House> storeId;
+        world.houses().forEach([&](auto id, const kr::sim::House& house) {
+            if (house.owner != kPlayerHand) {
+                return;
+            }
+            if (house.type == kStoreType && storeId.empty()) {
+                storeId = id;
+            }
+            if (house.type == kFarmType && !haveFarm) {
+                farmId = id;
+                haveFarm = true;
+            }
+        });
+        REQUIRE_FALSE(storeId.empty());
+        const auto issue = [&](std::uint32_t when, kr::sim::Command command) {
+            script.push_back({when, kPlayerHand, std::move(command)});
+        };
+        issue(2000, kr::sim::SetHouseAccept{storeId, 1, false, false});
+        issue(3000, kr::sim::SetDeliveryMode{storeId, kr::sim::DeliveryMode::Closed});
+        issue(3500, kr::sim::SetWareDistribution{0, 0, 1});
+        issue(5000, kr::sim::SetHouseAccept{storeId, 1, true, false});
+        issue(5500, kr::sim::SetDeliveryMode{storeId, kr::sim::DeliveryMode::Delivery});
+        issue(6500, kr::sim::SetWareDistribution{1, 0, 2});
+        if (haveFarm) {
+            issue(2500, kr::sim::SetClosedForWorker{farmId});
+            issue(6200, kr::sim::SetClosedForWorker{farmId});
+        }
+        // Issued at the save tick itself, so they are still in the queue when the world is saved.
+        issue(kSaveAt, kr::sim::SetWareDistribution{0, 1, 3});
+        issue(kSaveAt, kr::sim::SetHouseAccept{storeId, 2, false, false});
+        issue(kSaveAt, kr::sim::SetDeliveryMode{storeId, kr::sim::DeliveryMode::TakeOut});
+        issue(kSaveAt + 600, kr::sim::SetDeliveryMode{storeId, kr::sim::DeliveryMode::Delivery});
+        if (!groups.empty()) {
+            script.push_back({kSaveAt, groups.front().owner, kr::sim::OrderGroupHalt{groups.front().id}});
+        }
         return script;
+    }
+
+    // Issues the script's commands due at `tick` (the save tick's go through issueAtSave instead).
+    void issueDue(kr::sim::World& world, const std::vector<ScheduledCommand>& script, std::uint32_t tick) {
+        for (const ScheduledCommand& item : script) {
+            if (item.tick == tick) {
+                world.enqueue(item.hand, item.command);
+            }
+        }
     }
 
     // Ticks the world to `until`, issuing the script's commands due at each tick and recording the hash after
@@ -126,10 +210,9 @@ namespace {
     void runTo(kr::sim::World& world, const std::vector<ScheduledCommand>& script, std::uint32_t until,
                Hashes& hashes) {
         while (world.tickCount() < until) {
-            for (const ScheduledCommand& item : script) {
-                if (item.tick == world.tickCount()) {
-                    world.enqueue(item.hand, item.command);
-                }
+            // The save tick's commands are issued by the caller, before the save, so they are still queued.
+            if (world.tickCount() != kSaveAt) {
+                issueDue(world, script, world.tickCount());
             }
             world.tick();
             if (world.tickCount() % kHashEvery == 0) {
@@ -164,8 +247,14 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     kr::sim::World worldA = loadMission();
     const std::vector<ScheduledCommand> script = makeScript(worldA);
     const std::size_t housesAtStart = worldA.houses().size();
+    const std::size_t groupsAtStart = worldA.groups().size();
     Hashes hashesA;
     runTo(worldA, script, kSaveAt, hashesA);
+    const std::size_t groupsAtSave = worldA.groups().size();
+    issueDue(worldA, script, kSaveAt);
+    hashesA[kSaveAt] = kr::content::testing::stateHash(worldA); // the queue is part of the hash
+    const std::size_t pendingAtSave = worldA.pendingCommands().size();
+    REQUIRE(pendingAtSave >= 4);
     const std::vector<std::byte> savedA = kr::content::testing::saveToMemory(worldA);
     runTo(worldA, script, kTicks, hashesA);
     REQUIRE(hashesA.size() == kTicks / kHashEvery);
@@ -173,10 +262,18 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     CHECK(worldA.houses().size() > housesAtStart);
     CHECK(hashesA.at(kSaveAt) != hashesA.at(kHashEvery));
     CHECK(hashesA.at(kTicks) != hashesA.at(kSaveAt));
+    // The split made a group before the save and the link took one away after it (ui-gaps.md section 1).
+    CHECK(groupsAtSave > groupsAtStart);
+    CHECK(worldA.groups().size() < groupsAtSave);
+    // A distribution value set by a command stays (economy-g5-market-panel.md R2).
+    CHECK(worldA.wareDistribution(kPlayerHand, 1, 0) == 2);
 
     // Run B: the same mission, seed and commands from the start.
     kr::sim::World worldB = loadMission();
     Hashes hashesB;
+    runTo(worldB, script, kSaveAt, hashesB);
+    issueDue(worldB, script, kSaveAt);
+    hashesB[kSaveAt] = kr::content::testing::stateHash(worldB);
     runTo(worldB, script, kTicks, hashesB);
     INFO("run B: first differing tick " << firstDifference(hashesA, hashesB));
     CHECK(hashesB == hashesA);
@@ -185,6 +282,7 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     kr::sim::World worldC = loadMission();
     REQUIRE(kr::sim::loadWorld(savedA, worldC) == kr::core::ReadError::None);
     CHECK(worldC.tickCount() == kSaveAt);
+    CHECK(worldC.pendingCommands().size() == pendingAtSave);
     CHECK(kr::content::testing::stateHash(worldC) == hashesA.at(kSaveAt));
     CHECK(kr::content::testing::saveToMemory(worldC) == savedA);
     Hashes hashesC;
