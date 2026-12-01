@@ -369,15 +369,18 @@ namespace kr::ui {
         // Top-left of the control in the window.
         [[nodiscard]] Box absoluteBox(ControlId id) const;
 
-        // Reads this frame's mouse. The pointer is in framebuffer pixels, which are the UI's pixels
-        // (ADR-0010), truncated to whole ones. A click happens on the release of the left or right button
-        // over the control the press began on; a disabled control cannot start a press, a lost window focus
-        // cancels one. Middle button and presses begun elsewhere are ignored. A track bar is not clicked: a
-        // left press in its bar strip sets the value, it follows the pointer while the button is held and the
-        // pointer is in the strip, and the wheel over it steps by one (up raises); `changes` lists the new
-        // values.
-        // The double-click window is measured on the UI's own real-time clock; the overload takes the time
-        // in milliseconds so a test can drive it.
+        // The UI scale of the frame (ui_scale.hpp): the pointer, in framebuffer pixels, is divided by it to
+        // reach the tree's logical pixels. 1 until set.
+        void setPointerScale(int scale) noexcept { m_pointerScale = scale; }
+
+        // Reads this frame's mouse. The pointer is in framebuffer pixels, divided by the pointer scale to the
+        // UI's pixels (ADR-0010), truncated to whole ones. A click happens on the release of the left or
+        // right button over the control the press began on; a disabled control cannot start a press, a lost
+        // window focus cancels one. Middle button and presses begun elsewhere are ignored. A track bar is not
+        // clicked: a left press in its bar strip sets the value, it follows the pointer while the button is
+        // held and the pointer is in the strip, and the wheel over it steps by one (up raises); `changes`
+        // lists the new values. The double-click window is measured on the UI's own real-time clock; the
+        // overload takes the time in milliseconds so a test can drive it.
         [[nodiscard]] UiUpdate update(const platform::Input& input);
         [[nodiscard]] UiUpdate update(const platform::Input& input, std::int64_t nowMs);
 
@@ -464,6 +467,7 @@ namespace kr::ui {
         ControlId m_modal = kNoControl;
         platform::Clock m_clock;
         std::int64_t m_nowMs = 0;
+        int m_pointerScale = 1;
         ControlId m_lastClickList = kNoControl; // the last row press, for the double-click
         int m_lastClickKey = kNoListKey;
         std::int64_t m_lastClickMs = 0;

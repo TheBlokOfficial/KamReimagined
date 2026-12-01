@@ -137,7 +137,8 @@ namespace kr::game {
         std::string m_mapName; // the Menu page's "Map:" line
         const ApplicationOptions& m_options;
         GameSession m_session;
-        MapRect m_map; // the map view, set every frame
+        int m_uiScale = 1; // the UI scale of the frame (ui_scale.hpp); the panel is that many times wider
+        MapRect m_map;     // the map view, set every frame
         GameInput m_input;
         Autosave m_autosave; // empty: this match is never autosaved
         SaveAs m_saveAs;     // empty: no hand-made saves

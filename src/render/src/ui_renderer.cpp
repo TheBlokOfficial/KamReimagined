@@ -464,7 +464,7 @@ void main() {
         }
     }
 
-    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer) const {
+    void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer, std::int32_t scale) const {
         Impl& impl = *m_impl;
         if (list.commands().empty() || framebuffer.width <= 0 || framebuffer.height <= 0) {
             return;
@@ -486,8 +486,12 @@ void main() {
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
         glUseProgram(impl.program.get());
-        glProgramUniform2f(impl.program.get(), impl.viewportLocation, static_cast<float>(framebuffer.width),
-                           static_cast<float>(framebuffer.height));
+        // The commands are in logical pixels: the shader maps them over the framebuffer divided by the scale,
+        // so a logical pixel covers exactly `scale` framebuffer pixels.
+        const auto factor = static_cast<float>(scale);
+        glProgramUniform2f(impl.program.get(), impl.viewportLocation,
+                           static_cast<float>(framebuffer.width) / factor,
+                           static_cast<float>(framebuffer.height) / factor);
         glBindVertexArray(impl.vao.get());
         glBindTextureUnit(0, impl.atlas.atlas.get());
         glBindTextureUnit(1, impl.atlas.masks.get());
@@ -505,8 +509,9 @@ void main() {
             }
             if (run.scissor) {
                 glEnable(GL_SCISSOR_TEST);
-                glScissor(run.scissor->x, framebuffer.height - run.scissor->y - run.scissor->height,
-                          run.scissor->width, run.scissor->height);
+                glScissor(run.scissor->x * scale,
+                          framebuffer.height - (run.scissor->y + run.scissor->height) * scale,
+                          run.scissor->width * scale, run.scissor->height * scale);
             } else {
                 glDisable(GL_SCISSOR_TEST);
             }

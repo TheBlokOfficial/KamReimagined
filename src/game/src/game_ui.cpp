@@ -23,15 +23,18 @@ namespace kr::game {
 
         // The cursor image of `sprite` with binary alpha like the Remake's cursors (a pixel is either
         // clear or opaque).
-        std::vector<std::uint8_t> cursorPixels(const data::RxxSprite& sprite) {
-            const auto texels =
-                static_cast<std::size_t>(sprite.width) * static_cast<std::size_t>(sprite.height);
-            std::vector<std::uint8_t> pixels(texels * 4);
-            for (std::size_t i = 0; i < texels; ++i) {
-                const std::uint8_t* from = &sprite.rgba[i * 4];
-                std::uint8_t* to = &pixels[i * 4];
-                std::copy_n(from, 3, to);
-                to[3] = from[3] == 0 ? 0 : 255;
+        // The sprite as cursor pixels, each texel repeated `scale` x `scale` times (the UI scale).
+        std::vector<std::uint8_t> cursorPixels(const data::RxxSprite& sprite, std::size_t scale) {
+            const auto width = static_cast<std::size_t>(sprite.width);
+            const auto height = static_cast<std::size_t>(sprite.height);
+            std::vector<std::uint8_t> pixels(width * height * scale * scale * 4);
+            for (std::size_t y = 0; y < height * scale; ++y) {
+                for (std::size_t x = 0; x < width * scale; ++x) {
+                    const std::uint8_t* from = &sprite.rgba[((y / scale) * width + x / scale) * 4];
+                    std::uint8_t* to = &pixels[(y * width * scale + x) * 4];
+                    std::copy_n(from, 3, to);
+                    to[3] = from[3] == 0 ? 0 : 255;
+                }
             }
             return pixels;
         }
@@ -187,17 +190,29 @@ namespace kr::game {
 
     void GameUi::draw(render::Viewport framebuffer, const std::optional<MarchImage>& march) {
         m_list.clear();
-        m_panel.relayout(framebuffer.height);
-        m_panel.draw(m_list, framebuffer.height);
+        const std::int32_t height = framebuffer.height / m_scale; // logical, the UI's pixels
+        m_panel.relayout(height);
+        m_panel.draw(m_list, height);
         if (march) {
             const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
             render::UiSprite image;
             image.sprite = m_renderer.atlas().gui(march->sprite);
-            image.x = static_cast<std::int32_t>(std::lround(march->at.x)) + pivot[0];
-            image.y = static_cast<std::int32_t>(std::lround(march->at.y)) + pivot[1];
+            // `at` is a framebuffer position; the sprite and its pivot are logical pixels.
+            const auto factor = static_cast<float>(m_scale);
+            image.x = static_cast<std::int32_t>(std::lround(march->at.x / factor)) + pivot[0];
+            image.y = static_cast<std::int32_t>(std::lround(march->at.y / factor)) + pivot[1];
             m_list.sprite(image);
         }
-        m_renderer.draw(m_list, framebuffer);
+        m_renderer.draw(m_list, framebuffer, m_scale);
+    }
+
+    int GameUi::frameScale(platform::FramebufferSize framebuffer) {
+        const int scale = ui::effectiveUiScale(m_chosenScale, framebuffer.width, framebuffer.height);
+        if (scale != m_scale) {
+            m_scale = scale;
+            m_cursorsBuilt = false; // rebuilt at this size by the next showCursor
+        }
+        return scale;
     }
 
     void GameUi::setFontPages() {
@@ -234,8 +249,8 @@ namespace kr::game {
 
     void GameUi::drawMenu(const menu::Menu& menu, render::Viewport framebuffer) {
         m_list.clear();
-        menu.draw(m_list, framebuffer.height);
-        m_renderer.draw(m_list, framebuffer);
+        menu.draw(m_list, framebuffer.height / m_scale);
+        m_renderer.draw(m_list, framebuffer, m_scale);
     }
 
     void GameUi::buildCursors(platform::Window& window) {
@@ -248,13 +263,17 @@ namespace kr::game {
             if (!sprite.present || sprite.width == 0 || sprite.height == 0) {
                 continue; // a missing sprite leaves the system arrow, like Remake
             }
-            const std::vector<std::uint8_t> pixels = cursorPixels(sprite);
+            const auto scale = static_cast<std::size_t>(m_scale);
+            const std::vector<std::uint8_t> pixels = cursorPixels(sprite, scale);
             const CursorSpec& spec = cursorSpec(static_cast<CursorKind>(i));
-            m_cursors[i] = window.createCursor({.width = sprite.width,
-                                                .height = sprite.height,
-                                                .rgba = pixels,
-                                                .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX),
-                                                .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY)});
+            // The hotspot is a sprite pixel: its scaled position is the top-left of the scaled texel, so the
+            // pointer stays on the same texel.
+            m_cursors[i] =
+                window.createCursor({.width = sprite.width * m_scale,
+                                     .height = sprite.height * m_scale,
+                                     .rgba = pixels,
+                                     .hotspotX = cursorHotspot(sprite.pivotX, spec.offsetX) * m_scale,
+                                     .hotspotY = cursorHotspot(sprite.pivotY, spec.offsetY) * m_scale});
         }
         m_cursorsBuilt = true;
         m_shownCursor.reset();

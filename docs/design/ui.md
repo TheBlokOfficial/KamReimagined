@@ -34,7 +34,7 @@ Oznaczenia: **O** = obserwowalne (specyfikacja z researchu), **I** = wybór wewn
 
 ### E2. Skala UI (O, odstępstwo #15 — wycofane)
 
-**Wycofane w sesji 24:** odstępstwo #15 wycofane; ADR-0010 bez skalowania. Treść poniżej zostaje jako tło.
+**Wycofane w sesji 24:** odstępstwo #15 wycofane; ADR-0010 bez skalowania. Treść poniżej zostaje jako tło. Odstępstwo #16 wprowadza skalę jako opcję gracza (x1 do x3, domyślnie x1, wiersz „Interface scale” w Opcjach, `kr/ui/ui_scale.hpp`); `--ui-scale` nie istnieje, a wiersz U5 poniżej opisuje stan historyczny.
 
 - Współczynnik całkowity `S = max(1, min(floor(H / 768), floor(W / 1024)))` dla okna `W × H` pikseli bufora ramki;
   opcja `--ui-scale N` (N ≥ 1) nadpisuje wartość automatyczną. Przeliczany co klatkę (brak zdarzenia zmiany rozmiaru).

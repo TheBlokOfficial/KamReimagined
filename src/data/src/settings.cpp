@@ -68,6 +68,11 @@ namespace kr::data {
                 *mode == kBorderlessName ? WindowMode::BorderlessFullscreen : WindowMode::Windowed;
         }
         readBool(display, "vsync", settings.display.vsync);
+        // An out-of-range scale is a damaged file, not a wish to clamp: back to the default.
+        if (const auto scale = display.find("uiScale").asInt64();
+            scale && *scale >= kMinUiScale && *scale <= kMaxUiScale) {
+            settings.display.uiScale = static_cast<int>(*scale);
+        }
         readBool(display, "loadFullFonts", settings.display.loadFullFonts);
 
         readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
@@ -113,6 +118,7 @@ namespace kr::data {
                                            ? kBorderlessName
                                            : kWindowedName);
         writer.addBool("vsync", settings.display.vsync);
+        writer.addInt("uiScale", settings.display.uiScale);
         writer.addBool("loadFullFonts", settings.display.loadFullFonts);
         writer.endObject();
         writer.beginObject("input");

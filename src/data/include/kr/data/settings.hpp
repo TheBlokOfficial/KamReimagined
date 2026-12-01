@@ -17,6 +17,8 @@ namespace kr::data {
     inline constexpr int kMinWindowWidth = 1024;
     inline constexpr int kMinWindowHeight = 768;
     inline constexpr int kMaxWindowSize = 16384;
+    inline constexpr int kMinUiScale = 1;
+    inline constexpr int kMaxUiScale = 3;
     inline constexpr int kMaxScrollSpeed =
         20; // slider position; the camera maps it to a speed (position x 2.5)
     inline constexpr std::size_t kMapRadioCount = 4; // Scenario, Mission, Tactic, Special
@@ -32,6 +34,8 @@ namespace kr::data {
         bool windowMaximized = false;
         WindowMode windowMode = WindowMode::Windowed;
         bool vsync = true;
+        // The integer UI scale (deviation #16), kMinUiScale..kMaxUiScale; the window can force it lower.
+        int uiScale = kMinUiScale;
         // Remake's LoadFullFonts: all font atlases (Asian glyphs) even for a locale that does not need them.
         bool loadFullFonts = false;
 

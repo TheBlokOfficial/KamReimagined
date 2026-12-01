@@ -60,6 +60,8 @@ namespace kr::menu {
         graphics.checkbox(texts.text(1526), false);
         m_vsync = graphics.checkbox(texts.text(307), true, display.vsync);
         graphics.checkbox(texts.text(311), false);
+        m_uiScale = graphics.dropdown(texts.text(data::kTextUiScale), {"x1", "x2", "x3"},
+                                      display.uiScale - data::kMinUiScale);
         graphics.slider(texts.text(306), kSliderRange, 1, false);
         const ui::Box graphicsBox = graphics.end();
 
@@ -164,6 +166,11 @@ namespace kr::menu {
                 m_audio.sfxVolume = change.value;
             } else if (change.control == m_musicVolume) {
                 m_audio.musicVolume = change.value;
+            }
+        }
+        for (const ui::UiDropChange& change : update.dropChanges) {
+            if (change.control == m_uiScale) {
+                m_display.uiScale = data::kMinUiScale + change.index;
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {

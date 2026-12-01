@@ -51,6 +51,7 @@ namespace kr::menu {
         ui::ControlId m_fullscreen = ui::kNoControl;
         ui::ControlId m_autosave = ui::kNoControl;
         ui::ControlId m_vsync = ui::kNoControl;
+        ui::ControlId m_uiScale = ui::kNoControl;
         ui::ControlId m_scrollSpeed = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_fullFonts = ui::kNoControl;

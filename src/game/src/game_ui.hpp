@@ -13,6 +13,7 @@
 #include <kr/render/ui_atlas.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/render/ui_renderer.hpp>
+#include <kr/ui/ui_scale.hpp>
 
 #include <array>
 #include <cstddef>
@@ -71,6 +72,12 @@ namespace kr::game {
         [[nodiscard]] static std::optional<GameUi> create(UiFiles assets,
                                                           std::span<const data::RxxSprite> houses);
 
+        // The UI scale the player chose (DisplaySettings::uiScale); takes effect at the next frameScale().
+        void setChosenScale(int scale) noexcept { m_chosenScale = scale; }
+        // The scale in force for a framebuffer (ui_scale.hpp), the one draw, drawMenu and the cursors use
+        // until the next call. Call it once per frame, after the window events.
+        [[nodiscard]] int frameScale(platform::FramebufferSize framebuffer);
+
         // Draws the UI over the whole framebuffer after the world; sets its own viewport. `march` is the
         // direction image of a group march, drawn last.
         void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt);
@@ -125,6 +132,8 @@ namespace kr::game {
         std::array<std::array<std::int32_t, 2>, kMarchSpriteCount> m_marchPivots{};
         bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
+        int m_chosenScale = 1; // the setting
+        int m_scale = 1;       // in force for the last frameScale(); draw and the cursors use it
     };
 
 }

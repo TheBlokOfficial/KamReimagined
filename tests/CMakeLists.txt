@@ -190,7 +190,8 @@ kr_add_tests(ui
         ui/army_panel_test.cpp
         ui/army_panel_spec_test.cpp
         ui/house_panel_test.cpp
-        ui/stats_panel_test.cpp)
+        ui/stats_panel_test.cpp
+        ui/ui_scale_test.cpp)
 
 kr_add_tests(menu
     SOURCES
