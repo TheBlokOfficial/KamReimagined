@@ -19,7 +19,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    „Wyprodukowane surowce” stoi także na zakładce Armia, a etykiety osi czasu nachodzą na siebie. Ekran nie musi być 1:1 z Remake'iem, ma być uporządkowany
    i spójny z resztą interfejsu. Tło ekranu wyników po wygranej lub porażce rozciąga obraz na cały ekran w złych
    proporcjach; obraz ma być mniejszym prostokątem na środku, a resztę ekranu wypełnia kamienny mur z menu głównego
-   (najpierw szybko sprawdzić w Remake'u).
+   (najpierw szybko sprawdzić w Remake'u). Kafle pomocnika i budowniczego na stronie statystyk: liczba `idle/total` ma
+   zaczynać się w tym samym miejscu co liczba w zwykłym kaflu (lewy dolny róg pod ikoną) i biec w prawo na drugi kafel,
+   a nie stać na środku podwójnego kafla; każdy podwójny kafel ma pokrywać dokładnie dwie kolumny siatki rzędów nad
+   nim (kolumny 1–2 i 3–4), z tym samym odstępem co między zwykłymi blokami.
 1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
    taby, wspólny layout) i przyspieszenie testów
    ([notatka](sessions/2026-12-01-phase4-alerts-goals-side-panel.md)). Dalej: IG3–IG6, A8c
