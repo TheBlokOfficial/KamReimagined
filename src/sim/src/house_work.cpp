@@ -308,10 +308,14 @@ namespace kr::sim {
         }
 
         // G5 W1, W2: the results' "weapons produced" counts every arms ware made, horses included; the
-        // set is the wares.json `arms` group, what a barracks takes.
-        void countWarfare(HandStats& stats, const data::WareTable& wares, std::uint8_t ware,
-                          std::int8_t count) noexcept {
-            if (isArmsWare(wares, ware) && count > 0) {
+        // set is the wares.json `arms` group, what a barracks takes. Every ware also counts for the charts.
+        void countProduced(HandStats& stats, const data::WareTable& wares, std::uint8_t ware,
+                           std::int8_t count) noexcept {
+            if (count <= 0 || ware >= kWareCount) {
+                return;
+            }
+            stats.waresProduced[ware] += static_cast<std::uint32_t>(count);
+            if (isArmsWare(wares, ware)) {
                 stats.warfareProduced += static_cast<std::uint32_t>(count);
             }
         }
@@ -888,7 +892,8 @@ namespace kr::sim {
             out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
             markLogisticsDirty();
             if (slot < economy.outputs.size()) {
-                countWarfare(m_handStats[house.owner], m_wares, economy.outputs[slot], economy.resProduction);
+                countProduced(m_handStats[house.owner], m_wares, economy.outputs[slot],
+                              economy.resProduction);
             }
         };
         // D4: the ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
@@ -1096,7 +1101,7 @@ namespace kr::sim {
                     std::uint16_t& out = house.wareOut[slot];
                     out = static_cast<std::uint16_t>(std::clamp(out + economy.resProduction, 0, 0xFFFF));
                     markLogisticsDirty();
-                    countWarfare(m_handStats[house.owner], m_wares, *work->product, economy.resProduction);
+                    countProduced(m_handStats[house.owner], m_wares, *work->product, economy.resProduction);
                 }
             }
             house.workState = HouseWorkState::Idle;

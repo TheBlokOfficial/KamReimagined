@@ -200,6 +200,19 @@ namespace kr::sim {
             return m_handStats[hand];
         }
 
+        // The results charts' sampling period in ticks (ADR-0025 G6): the mission mode decides it and sim
+        // does not know the mode, so setup passes it. 0, a world's start, takes no samples. State: saved and
+        // hashed.
+        void setChartPeriod(std::uint32_t period) noexcept { m_chartPeriod = period; }
+        [[nodiscard]] std::uint32_t chartPeriod() const noexcept { return m_chartPeriod; }
+        // The samples taken so far, one on tick 1 and one on every tick divisible by chartPeriod(), after the
+        // goals, until kMaxChartSamples; the same for every charted hand.
+        [[nodiscard]] std::uint32_t chartSampleCount() const noexcept { return m_chartSampleCount; }
+        // `hand`'s chart history, chartSampleCount() entries per series for a hand that had a house, a site
+        // or a unit on tick 1, empty for any other. State: saved, hashed by its newest sample (append-only,
+        // so each older one was hashed when it was new). Precondition: hand < kMaxPlayers.
+        [[nodiscard]] const HandChart& handChart(std::uint8_t hand) const noexcept { return m_charts[hand]; }
+
         // The order gate's view of a group (ADR-0009 pkt 7), for command execution and UI; all false for a
         // group that is not alive. Ranged comes from the leader's units.json groupType.
         [[nodiscard]] GroupOrderContext groupOrderContext(EntityId<Group> id) const noexcept;
@@ -946,6 +959,8 @@ namespace kr::sim {
         void updateLogistics();
         // ADR-0025: decides the undecided hands from their goals (goal.cpp).
         void updateGoals();
+        // ADR-0025 G6: appends a chart sample on a sampling tick (goal.cpp).
+        void sampleCharts();
         // Whether the subtree of `nodes` rooted at `index` holds now; `nodes` passed isValidGoal.
         [[nodiscard]] bool conditionHolds(std::span<const ConditionNode> nodes,
                                           std::size_t index) const noexcept;
@@ -1398,6 +1413,11 @@ namespace kr::sim {
         std::array<DistributionValues, kMaxPlayers> m_distribution{};
         // handStats()
         std::array<HandStats, kMaxPlayers> m_handStats;
+        // The chart history is not recountable from the entities, so it is state of its own; one period and
+        // one count for all hands keep their series aligned on a shared time axis.
+        std::uint32_t m_chartPeriod = 0;
+        std::uint32_t m_chartSampleCount = 0;
+        std::array<HandChart, kMaxPlayers> m_charts;
         // Per hand (ADR-0025): the mission's goals, set once at setup, and what they decided.
         std::array<std::vector<Goal>, kMaxPlayers> m_goals;
         std::array<HandOutcome, kMaxPlayers> m_outcomes{};

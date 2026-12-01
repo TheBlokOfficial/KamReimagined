@@ -988,6 +988,8 @@ namespace kr::sim {
         }
         // ADR-0025: after every change to the hand statistics, so a goal is decided in the tick it is met.
         updateGoals();
+        // ADR-0025 G6: the charts read the tick's final statistics.
+        sampleCharts();
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests

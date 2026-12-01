@@ -1,5 +1,10 @@
 #pragma once
 
+#include <kr/sim/house.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -32,6 +37,8 @@ namespace kr::sim {
     // hand's destruction is also that hand's housesDestroyed. housesBuilt counts completed sites, not
     // placed houses; citizensTrained the school's graduates; warriorsEquipped the barracks' warriors; and
     // warfareProduced every `arms` ware (wares.json) a house makes. Nothing dismisses citizens yet.
+    // waresProduced counts every ware a house makes, by ware id, for the Resources chart (ADR-0025 G6);
+    // market trades are not production.
     struct HandStats {
         std::vector<HouseStats> houses; // by house type id, one per type of the world
         std::vector<UnitStats> units;   // by unit type id, one per type of the world
@@ -45,6 +52,7 @@ namespace kr::sim {
         std::uint32_t housesDestroyed = 0;
         std::uint32_t housesSelfDemolished = 0;
         std::uint32_t warfareProduced = 0;
+        std::array<std::uint32_t, kWareCount> waresProduced{};
 
         friend bool operator==(const HandStats&, const HandStats&) = default;
 
@@ -70,7 +78,36 @@ namespace kr::sim {
             ar.value(self.housesDestroyed);
             ar.value(self.housesSelfDemolished);
             ar.value(self.warfareProduced);
+            for (auto& produced : self.waresProduced) {
+                ar.value(produced);
+            }
         }
+    };
+
+    // Whether the hand has a house, a site or a unit: on tick 1, the mission's "enabled hand"
+    // (mission-goals.md P3) that goals count and the charts follow.
+    [[nodiscard]] inline bool hasHousesOrUnits(const HandStats& stats) noexcept {
+        return std::ranges::any_of(stats.houses,
+                                   [](const HouseStats& house) { return house.quantity + house.wip > 0; }) ||
+               std::ranges::any_of(stats.units, [](const UnitStats& unit) { return unit.quantity > 0; });
+    }
+
+    // The most chart samples a world takes: 54 hours of play at the 30-tick period. Bounds what a corrupt
+    // save can allocate; sampling stops there.
+    inline constexpr std::uint32_t kMaxChartSamples = 65536;
+
+    // A hand's results-chart history (ADR-0025 G6): one entry per sample in every series, appended by World
+    // and never changed. Empty for a hand World does not chart.
+    struct HandChart {
+        std::vector<std::uint32_t> army;     // alive warriors
+        std::vector<std::uint32_t> citizens; // alive citizens but recruits
+        std::vector<std::uint32_t> houses;   // finished houses
+        // HandStats::waresProduced at each sample: kWareCount entries per sample, sample after sample.
+        std::vector<std::uint32_t> wares;
+
+        [[nodiscard]] std::size_t size() const noexcept { return army.size(); }
+
+        friend bool operator==(const HandChart&, const HandChart&) = default;
     };
 
 }

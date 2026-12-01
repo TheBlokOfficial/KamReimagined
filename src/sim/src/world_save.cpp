@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -111,6 +112,16 @@ namespace kr::sim {
             }
         }
 
+        // Precondition: sample < chart.size().
+        template <class Ar, class Chart> void visitChartSample(Ar& ar, Chart& chart, std::size_t sample) {
+            ar.value(chart.army[sample]);
+            ar.value(chart.citizens[sample]);
+            ar.value(chart.houses[sample]);
+            for (std::size_t ware = 0; ware < kWareCount; ++ware) {
+                ar.value(chart.wares[sample * kWareCount + ware]);
+            }
+        }
+
     }
 
     std::uint64_t worldSchemaFingerprint(const World& world) {
@@ -133,6 +144,13 @@ namespace kr::sim {
         Pool<Projectile> shots(1);
         static_cast<void>(shots.create(Projectile{}));
         Pool<Projectile>::visit(archive, std::as_const(shots));
+        // A chart sample, which a world that never ran does not hold.
+        HandChart chart;
+        chart.army.assign(1, 0);
+        chart.citizens.assign(1, 0);
+        chart.houses.assign(1, 0);
+        chart.wares.assign(kWareCount, 0);
+        visitChartSample(archive, std::as_const(chart), 0);
         return archive.fingerprint();
     }
 
@@ -197,6 +215,38 @@ namespace kr::sim {
         }
         for (auto& stats : self.m_handStats) {
             HandStats::visit(ar, stats);
+        }
+        ar.marker("charts");
+        ar.value(self.m_chartPeriod);
+        ar.count(self.m_chartSampleCount, kMaxChartSamples);
+        // One sample on tick 1 and one per period after it; no period, no samples.
+        ar.check(self.m_chartPeriod == 0 ? self.m_chartSampleCount == 0
+                                         : self.m_chartSampleCount <= self.m_tick / self.m_chartPeriod + 1);
+        for (std::uint32_t hand = 0; hand < kMaxPlayers && ar.ok(); ++hand) {
+            auto& chart = self.m_charts[hand];
+            const std::uint32_t count = self.m_chartSampleCount;
+            bool charted = count > 0 && chart.size() == count;
+            ar.value(charted);
+            ar.check(!charted || count > 0);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    break;
+                }
+                const std::size_t samples = charted ? count : 0;
+                chart.army.assign(samples, 0);
+                chart.citizens.assign(samples, 0);
+                chart.houses.assign(samples, 0);
+                chart.wares.assign(samples * kWareCount, 0);
+            }
+            if (!charted) {
+                continue;
+            }
+            // History is append-only and each sample was hashed when it was the newest, so the hash takes
+            // only that one and stays O(1) in the match length (G6 F7).
+            const std::uint32_t first = std::is_same_v<Ar, core::HashArchive> ? count - 1 : 0;
+            for (std::uint32_t sample = first; sample < count && ar.ok(); ++sample) {
+                visitChartSample(ar, chart, sample);
+            }
         }
         ar.marker("goals");
         for (std::uint32_t hand = 0; hand < kMaxPlayers && ar.ok(); ++hand) {

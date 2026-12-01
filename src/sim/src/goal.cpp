@@ -2,6 +2,7 @@
 #include <kr/sim/house.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -161,6 +162,48 @@ namespace kr::sim {
                 m_events.emplace_back(HandLost{owner});
             }
         }
+    }
+
+    // g6-map.md R1, R2: Remake samples on tick 1 and every period-th tick. Citizens leave out the barracks'
+    // residents (recruits), whose count swings with peacetime; houses are the finished ones.
+    void World::sampleCharts() {
+        if (m_chartPeriod == 0 || (m_tick % m_chartPeriod != 0 && m_tick != 1) ||
+            m_chartSampleCount >= kMaxChartSamples) {
+            return;
+        }
+        const auto& unitTypes = m_unitDefinitions.types.types;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            const HandStats& stats = m_handStats[hand];
+            HandChart& chart = m_charts[hand];
+            // The hands charted are those with anything at the first sample, as the goals' placed hands.
+            const bool charted =
+                m_chartSampleCount == 0 ? hasHousesOrUnits(stats) : chart.size() == m_chartSampleCount;
+            if (!charted) {
+                continue;
+            }
+            std::uint32_t army = 0;
+            std::uint32_t citizens = 0;
+            for (std::size_t type = 0; type < stats.units.size() && type < unitTypes.size(); ++type) {
+                const std::uint32_t quantity = stats.units[type].quantity;
+                if (unitTypes[type].kind == data::UnitKind::Warrior) {
+                    army += quantity;
+                } else if (unitTypes[type].kind == data::UnitKind::Citizen &&
+                           std::ranges::none_of(m_houseEconomy, [type](const data::HouseEconomy& economy) {
+                               return economy.resident == static_cast<std::uint8_t>(type);
+                           })) {
+                    citizens += quantity;
+                }
+            }
+            std::uint32_t houses = 0;
+            for (const HouseStats& house : stats.houses) {
+                houses += house.quantity;
+            }
+            chart.army.push_back(army);
+            chart.citizens.push_back(citizens);
+            chart.houses.push_back(houses);
+            chart.wares.insert(chart.wares.end(), stats.waresProduced.begin(), stats.waresProduced.end());
+        }
+        ++m_chartSampleCount;
     }
 
 }
