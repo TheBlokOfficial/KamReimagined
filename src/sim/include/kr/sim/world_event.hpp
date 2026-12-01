@@ -175,9 +175,21 @@ namespace kr::sim {
 
         friend bool operator==(const GroupSplit&, const GroupSplit&) = default;
     };
-    using WorldEvent =
-        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
-                     HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
-                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit>;
+    // ADR-0025: `hand`'s goals decided it, in the tick the deciding condition was met; it is never judged
+    // again. sim only reports it: stopping the match is the game's.
+    struct HandWon {
+        std::uint8_t hand = 0;
+
+        friend bool operator==(const HandWon&, const HandWon&) = default;
+    };
+    struct HandLost {
+        std::uint8_t hand = 0;
+
+        friend bool operator==(const HandLost&, const HandLost&) = default;
+    };
+    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged,
+                                    HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
+                                    PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained,
+                                    MarketTraded, GroupSplit, HandWon, HandLost>;
 
 }

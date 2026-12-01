@@ -123,6 +123,25 @@ namespace {
             .wine = {{.tile = 20, .object = 54, .fromAge = 1}, {.tile = 21, .object = 55, .fromAge = 255}}};
     }
 
+    // ADR-0025's import of a Remake ADD_LOST_GOAL: hand 0 survives while it has a completed store (type 0).
+    kr::sim::Goal survivingGoal() {
+        return {.kind = kr::sim::GoalKind::Survive,
+                .nodes = {{.kind = kr::sim::ConditionKind::Count,
+                           .op = kr::sim::CompareOp::AtLeast,
+                           .hand = 0,
+                           .value = 1,
+                           .houses = 1}}};
+    }
+
+    // ADR-0025's import of a Remake ADD_GOAL: hand 1 wins once hand 0 has no soldier or has lost.
+    kr::sim::Goal defeatGoal() {
+        using kr::sim::ConditionKind;
+        return {.kind = kr::sim::GoalKind::Victory,
+                .nodes = {{.kind = ConditionKind::Any, .size = 3},
+                          {.kind = ConditionKind::Count, .op = kr::sim::CompareOp::Equal, .units = 1},
+                          {.kind = ConditionKind::Outcome, .outcome = kr::sim::HandOutcome::Lost}}};
+    }
+
     World makeWorld(Terrain terrain = Terrain(16, 16)) {
         return World(std::move(terrain), kSeed, houseTypes(), unitDefinitions(), passabilityRules(),
                      treeRules());
@@ -138,7 +157,8 @@ namespace {
 
     // Never ticked, so what it holds does not follow simulation behaviour: a tree, a store and a house with
     // an input, a delivery between them, a group with members and an order past the map edge, a unit, a
-    // field and a hand controller. worldSchemaFingerprint() adds the unit variants and free slots itself.
+    // field, a hand controller and a goal. worldSchemaFingerprint() adds the unit variants and free slots
+    // itself.
     World schemaWorld() {
         Terrain terrain(16, 16);
         terrain.setTileObject(1, 10, 88);
@@ -168,6 +188,7 @@ namespace {
         REQUIRE_FALSE(world.insertUnit(kWolf, kr::sim::kNatureOwner, {3, 3}, Direction::S, 0).empty());
         REQUIRE_FALSE(world.placeHousePlan(0, 0, 10, 9).empty());
         REQUIRE_FALSE(world.addFieldPlan(0, {2, 14}, kr::sim::PlanKind::Road).empty());
+        REQUIRE(world.setGoals(0, {survivingGoal()}));
         return world;
     }
 
@@ -335,6 +356,7 @@ namespace {
         SaveVersion{75, 0x4AAD'DC3B'CE8A'40E7ULL}, // No MemberOrderTask traded (#28 reverted to KaM Remake)
         SaveVersion{76, 0xB0EE'4349'9E18'F1FAULL}, // World m_pending command queue (ADR-0024)
         SaveVersion{77, 0xB309'0C99'C09A'F4FAULL}, // World m_unlockRules (ADR-0026)
+        SaveVersion{78, 0x3FA9'EAE1'194C'4BDAULL}, // World m_goals and m_outcomes (ADR-0025)
     };
 }
 
@@ -603,6 +625,39 @@ TEST_CASE("The unlock rules are saved and hashed and a rule for an unknown type 
     auto pastTable = ruledBytes; // the default mask of type 1, past the one-type table
     pastTable[mask + 8 + 4] |= std::byte{0b1};
     CHECK(kr::sim::loadWorld(pastTable, target) == ReadError::InvalidValue);
+}
+
+TEST_CASE("Goals and hand outcomes are saved, loaded and hashed (ADR-0025)", "[sim][save]") {
+    using kr::sim::HandOutcome;
+    World goalless = makeWorld();
+    World world = makeWorld();
+    REQUIRE_FALSE(goalless.insertBuiltHouse(0, 0, 14, 14).empty());
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+    CHECK_FALSE(world.setGoals(0, {{.kind = kr::sim::GoalKind::Survive, .nodes = {}}})); // no root node
+    REQUIRE(world.setGoals(0, {survivingGoal()}));
+    REQUIRE(world.setGoals(1, {defeatGoal()}));
+    CHECK(stateHash(world) != stateHash(goalless));
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    REQUIRE(loaded.goals(1).size() == 1);
+    CHECK(loaded.goals(1)[0] == defeatGoal());
+
+    // Hand 0 has its store but no soldier: it plays on, and hand 1 wins in the first tick, in both copies.
+    world.tick();
+    loaded.tick();
+    CHECK(world.handOutcome(0) == HandOutcome::Playing);
+    CHECK(world.handOutcome(1) == HandOutcome::Won);
+    CHECK(std::ranges::count(world.lastEvents(), kr::sim::WorldEvent{kr::sim::HandWon{1}}) == 1);
+    CHECK(stateHash(loaded) == stateHash(world));
+
+    World decided = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), decided) == ReadError::None);
+    CHECK(decided.handOutcome(1) == HandOutcome::Won);
+    CHECK(stateHash(decided) == stateHash(world));
+    decided.tick(); // a decided hand is not judged again
+    CHECK(std::ranges::count(decided.lastEvents(), kr::sim::WorldEvent{kr::sim::HandWon{1}}) == 0);
 }
 
 TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {

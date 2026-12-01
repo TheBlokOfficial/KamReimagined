@@ -6,9 +6,15 @@
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kr::content {
 
@@ -27,6 +33,66 @@ namespace kr::content {
                               sim::PassabilityRules(data.terrainKinds, data.mapElements, data.deposits),
                               data.treeRules, data.houseEconomy, data.fieldStages, data.wares,
                               data.marketRatios, data.wareDistribution);
+        }
+
+        // A hand counts for goals only if the mission gave it a house, a site or a unit at start (the
+        // "enabled hand" of mission-goals.md P3); a goal of or about any other hand would decide at once.
+        bool handPlaced(const sim::World& world, std::uint8_t hand) {
+            const sim::HandStats& stats = world.handStats(hand);
+            return std::ranges::any_of(
+                       stats.houses,
+                       [](const sim::HouseStats& house) { return house.quantity + house.wip > 0; }) ||
+                   std::ranges::any_of(stats.units,
+                                       [](const sim::UnitStats& unit) { return unit.quantity > 0; });
+        }
+
+        // ADR-0025 "Remake conditions as instances": a victory goal on target t is any[count(t, set, ==, 0),
+        // outcome(t, lost)], a survive goal count(t, set, >=, 1). A goal whose set is missing or names a
+        // type past the masks is dropped with a warning.
+        void setMissionGoals(sim::World& world, const std::vector<MissionGoal>& goals,
+                             const data::GoalSets& sets) {
+            std::array<std::vector<sim::Goal>, kMaxPlayers> byHand;
+            for (const MissionGoal& goal : goals) {
+                if (goal.hand >= kMaxPlayers || goal.target >= kMaxPlayers || !handPlaced(world, goal.hand) ||
+                    !handPlaced(world, goal.target)) {
+                    continue;
+                }
+                const data::GoalSet* set = sets.find(goal.condition);
+                sim::ConditionNode count{.kind = sim::ConditionKind::Count, .hand = goal.target};
+                const auto addBits = [](std::uint64_t& mask, const std::vector<std::uint8_t>& types) {
+                    for (const std::uint8_t type : types) {
+                        mask |= type < sim::kMaxGoalTypes ? std::uint64_t{1} << type : 0U;
+                    }
+                };
+                if (set != nullptr) {
+                    addBits(count.houses, set->houses);
+                    addBits(count.units, set->unitTypes);
+                }
+                if (set == nullptr || std::popcount(count.houses) != std::ssize(set->houses) ||
+                    std::popcount(count.units) != std::ssize(set->unitTypes)) {
+                    std::fprintf(stderr,
+                                 "warning: goal condition %u of player %u is not supported, dropped\n",
+                                 unsigned{goal.condition}, unsigned{goal.hand});
+                    continue;
+                }
+                if (goal.kind == MissionGoalKind::Survive) {
+                    count.op = sim::CompareOp::AtLeast;
+                    count.value = 1;
+                    byHand[goal.hand].push_back({.kind = sim::GoalKind::Survive, .nodes = {count}});
+                } else {
+                    const sim::ConditionNode lost{.kind = sim::ConditionKind::Outcome,
+                                                  .hand = goal.target,
+                                                  .outcome = sim::HandOutcome::Lost};
+                    byHand[goal.hand].push_back(
+                        {.kind = sim::GoalKind::Victory,
+                         .nodes = {{.kind = sim::ConditionKind::Any, .size = 3}, count, lost}});
+                }
+            }
+            for (std::uint8_t hand = 0; hand < kMaxPlayers; ++hand) {
+                if (!byHand[hand].empty() && !world.setGoals(hand, std::move(byHand[hand]))) {
+                    std::fprintf(stderr, "warning: the goals of player %u were rejected\n", unsigned{hand});
+                }
+            }
         }
 
     }
@@ -317,6 +383,8 @@ namespace kr::content {
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
         sim::World world = makeWorld(std::move(map.terrain), data, matchSeed);
         const PopulateFailures failures = populateWorld(world, map, ids);
+        // After populating: which hands the mission gave anything decides which goals count.
+        setMissionGoals(world, map.goals, data.goalSets);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
                          "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "
