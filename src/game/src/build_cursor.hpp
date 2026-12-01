@@ -15,13 +15,6 @@ namespace kr::game {
     // a cyan wire quad and GUI 481, 479, 482, 480.
     enum class CursorMarkKind : std::uint8_t { OkQuad, Entrance, Block, BlockEntrance, BlockMine };
 
-    // A road, field or wine plan command the sim has not run yet: the tile draws as planned (kind) or, with
-    // no kind, as if its plan were already gone.
-    struct QueuedPlan {
-        sim::TilePos tile;
-        std::optional<sim::PlanKind> kind;
-    };
-
     struct CursorMark {
         sim::TilePos tile;
         CursorMarkKind kind = CursorMarkKind::OkQuad;
@@ -29,13 +22,13 @@ namespace kr::game {
         friend bool operator==(const CursorMark&, const CursorMark&) = default;
     };
 
-    // The marks the cursor on `tile` shows in `mode` for `hand`; `eraseDrag` is a road, field or wine drag
-    // that is in erase mode (a removable plan is marked Block there). House: the sim's marker query for the
-    // house whose entrance is on `tile`; the other modes: one mark on `tile`. Empty for None and an unknown
-    // house.
-    [[nodiscard]] std::vector<CursorMark> cursorOverlay(const sim::World& world, std::uint8_t hand,
-                                                        ui::BuildMode mode, std::uint8_t houseType,
-                                                        sim::TilePos tile, bool eraseDrag);
+    // The marks the cursor on `tile` shows in `mode` for `hand`, with `inputs` (the queued plans,
+    // PendingPlans); `eraseDrag` is a road, field or wine drag that is in erase mode (a removable plan is
+    // marked Block there). House: the sim's marker query for the house whose entrance is on `tile`; the other
+    // modes: one mark on `tile`. Empty for None and an unknown house.
+    [[nodiscard]] std::vector<CursorMark>
+    cursorOverlay(const sim::World& world, const sim::BuildQueryInputs& inputs, std::uint8_t hand,
+                  ui::BuildMode mode, std::uint8_t houseType, sim::TilePos tile, bool eraseDrag);
 
     // The house anchor, as the sim's House uses it, for a house of `type` whose entrance is on `tile`;
     // nullopt for an unknown type.
@@ -46,22 +39,26 @@ namespace kr::game {
     [[nodiscard]] std::optional<sim::PlanKind> planKindOf(ui::BuildMode mode) noexcept;
 
     // True when `hand` has a plan of `kind` on `tile`, or a plan of any kind when `kind` is empty.
-    [[nodiscard]] bool hasOwnPlan(const sim::World& world, std::uint8_t hand, sim::TilePos tile,
+    [[nodiscard]] bool hasOwnPlan(const sim::BuildQueryInputs& inputs, std::uint8_t hand, sim::TilePos tile,
                                   std::optional<sim::PlanKind> kind);
 
+    // The three command builders below check `inputs` (PendingPlans) so a plan already queued counts.
     // Place command for a click in house mode; nullopt when the footprint is not valid (play cantPlace).
-    [[nodiscard]] std::optional<sim::Command> placeHouseCommand(const sim::World& world, std::uint8_t hand,
-                                                                std::uint8_t type, sim::TilePos tile);
+    [[nodiscard]] std::optional<sim::Command> placeHouseCommand(const sim::World& world,
+                                                                const sim::BuildQueryInputs& inputs,
+                                                                std::uint8_t hand, std::uint8_t type,
+                                                                sim::TilePos tile);
 
     // The command one tile of a road, field or wine drag sends: add when `erase` is false and the tile can
     // take the plan, remove when `erase` is true and it holds the hand's plan of that kind; else nullopt.
-    [[nodiscard]] std::optional<sim::Command> fieldDragCommand(const sim::World& world, std::uint8_t hand,
-                                                               sim::PlanKind kind, sim::TilePos tile,
-                                                               bool erase);
+    [[nodiscard]] std::optional<sim::Command> fieldDragCommand(const sim::World& world,
+                                                               const sim::BuildQueryInputs& inputs,
+                                                               std::uint8_t hand, sim::PlanKind kind,
+                                                               sim::TilePos tile, bool erase);
 
     // The command one tile of an erase-mode drag sends: remove the hand's house plan or field plan there
     // (never a house); nullopt when there is none.
-    [[nodiscard]] std::optional<sim::Command> eraseDragCommand(const sim::World& world, std::uint8_t hand,
-                                                               sim::TilePos tile);
+    [[nodiscard]] std::optional<sim::Command> eraseDragCommand(const sim::BuildQueryInputs& inputs,
+                                                               std::uint8_t hand, sim::TilePos tile);
 
 }

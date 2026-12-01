@@ -150,12 +150,6 @@ namespace kr::game {
         [[nodiscard]] ui::BuildMode buildMode() const noexcept { return m_buildMode; }
         [[nodiscard]] std::uint8_t buildHouse() const noexcept { return m_buildHouse; }
         [[nodiscard]] bool dragErase() const noexcept { return m_dragErase; }
-        // A plan command for `tile` is queued and the sim has not run it yet: the tile counts as planned.
-        [[nodiscard]] bool planQueued(sim::TilePos tile) const noexcept {
-            return std::any_of(m_queuedPlans.begin(), m_queuedPlans.end(),
-                               [tile](const QueuedPlan& plan) { return plan.tile == tile; });
-        }
-        [[nodiscard]] std::span<const QueuedPlan> queuedPlans() const noexcept { return m_queuedPlans; }
         [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
@@ -184,7 +178,6 @@ namespace kr::game {
         [[nodiscard]] bool updateBuild(const platform::Input& input, const PanelUpdate& update);
         // Forgets the drag in progress and its sent tiles (M4, M6).
         void resetBuildDrag() noexcept;
-        void queuePlan(const sim::World& world, const sim::Command& command);
         // The left button in the map while the build tab is open: house click, road, field and wine drags,
         // the eraser (M5-M10).
         void updateBuildClick(const platform::Input& input, bool mouseCaptured, GameSession& session);
@@ -247,9 +240,6 @@ namespace kr::game {
         bool m_dragRemoved = false;
         sim::TilePos m_pressTile;
         std::vector<sim::TilePos> m_dragSent;
-        // Plan commands queued at world tick m_queuedTick that have not run yet.
-        std::vector<QueuedPlan> m_queuedPlans;
-        std::uint32_t m_queuedTick = 0;
         bool m_overOwnUnit = false;
         bool m_overOwnHouse = false;
         bool m_overEnemy = false;

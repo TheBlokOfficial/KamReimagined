@@ -98,13 +98,13 @@ namespace kr::game {
                            const std::optional<render::TerrainPick>& hover,
                            sim::EntityId<sim::Group> selectedGroup, sim::EntityId<sim::House> selectedHouse,
                            std::span<const CursorMark> marks, std::uint8_t hand,
-                           std::span<const QueuedPlan> queued) {
+                           const PendingPlans& pending) {
         glViewport(map.x, 0, map.size.width, map.size.height);
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
-            drawGroundDecals(camera, map.size, hand, queued);
+            drawGroundDecals(camera, map.size, hand, pending);
             drawRallyLine(camera, map.size, selectedHouse);
             drawWorldSprites(map.size, camera, tick, selectedGroup, selectedHouse, marks, hand);
         }
@@ -121,13 +121,13 @@ namespace kr::game {
     }
 
     void GameSession::drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view,
-                                       std::uint8_t hand, std::span<const QueuedPlan> queued) {
+                                       std::uint8_t hand, const PendingPlans& pending) {
         const sim::TerrainView terrain = m_world.terrainView();
         const render::TileRect visible = render::visibleTiles(camera, view, terrain.width, terrain.height);
         const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
         const std::size_t guiCount = m_sprites->geometry(render::WorldArchive::Gui).size();
         m_decals.clear();
-        appendGroundDecals(m_world, hand, visible, base, guiCount, queued, m_decals);
+        appendGroundDecals(m_world, hand, visible, base, guiCount, pending, m_decals);
         m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
     }
 

@@ -265,17 +265,17 @@ namespace kr::game {
         if (size.width > 0 && size.height > 0) {
             // The hover highlight is an editor aid; the original has none.
             // The build cursor under the mouse, from the tile the build click uses.
+            const PendingPlans pending(m_session.world());
             std::vector<CursorMark> marks;
             if (m_input.buildOpen() && m_input.hover()) {
                 const sim::TilePos tile{m_input.hover()->tileX, m_input.hover()->tileY};
-                marks = cursorOverlay(m_session.world(), m_input.localHand(), m_input.buildMode(),
-                                      m_input.buildHouse(), tile,
-                                      m_input.dragErase() || m_input.planQueued(tile));
+                marks = cursorOverlay(m_session.world(), pending, m_input.localHand(), m_input.buildMode(),
+                                      m_input.buildHouse(), tile, m_input.dragErase());
             }
             m_session.draw(m_map, m_input.camera().terrainCamera(),
                            m_options.terrainEditor ? m_input.hover() : std::nullopt,
                            m_input.selection() ? m_input.selection()->group : sim::EntityId<sim::Group>{},
-                           m_input.houseSelection(), marks, m_input.localHand(), m_input.queuedPlans());
+                           m_input.houseSelection(), marks, m_input.localHand(), pending);
             // After the world, with its own whole-window viewport.
             if (m_ui) {
                 m_ui->draw({size.width, size.height}, m_input.march().image());

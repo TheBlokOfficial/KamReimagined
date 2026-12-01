@@ -219,9 +219,6 @@ namespace kr::game {
     void GameInput::afterTicks(const GameSession& session, PanelUi* panel) {
         // The placed plan appears at the next tick; the house cursor stays until then. The switch runs right
         // after the ticks so the frame that first shows the plan already draws the road cursor and button.
-        if (!m_queuedPlans.empty() && session.world().tickCount() > m_queuedTick) {
-            m_queuedPlans.clear(); // the sim has applied or rejected them
-        }
         if (!m_buildOpen || !m_roadSwitchTick || session.world().tickCount() <= *m_roadSwitchTick) {
             return;
         }
@@ -697,22 +694,6 @@ namespace kr::game {
         m_dragSent.clear();
     }
 
-    void GameInput::queuePlan(const sim::World& world, const sim::Command& command) {
-        // The sim applies it at the next tick; until then the tile draws as the command will leave it.
-        QueuedPlan plan;
-        if (const auto* add = std::get_if<sim::AddFieldPlan>(&command)) {
-            plan = {add->tile, add->kind};
-        } else if (const auto* remove = std::get_if<sim::RemoveFieldPlan>(&command)) {
-            plan = {remove->tile, std::nullopt};
-        } else {
-            return;
-        }
-        if (m_queuedPlans.empty()) {
-            m_queuedTick = world.tickCount();
-        }
-        m_queuedPlans.push_back(plan);
-    }
-
     void GameInput::visitDragTile(sim::TilePos tile, bool first, GameSession& session) {
         if (std::find(m_dragSent.begin(), m_dragSent.end(), tile) != m_dragSent.end()) {
             return;
@@ -720,21 +701,21 @@ namespace kr::game {
         m_dragSent.push_back(tile); // a rejected tile is not retried while the drag continues
         const sim::World& world = session.world();
         const std::uint8_t hand = m_options.localHand;
+        const PendingPlans plans(world); // the queue counts as planned, also during the active pause
         std::optional<sim::Command> command;
         if (const auto kind = planKindOf(m_buildMode)) {
             if (first) {
                 // The first tile decides: erase only when it holds our plan of this type and takes no new
                 // one.
-                m_dragErase = !sim::canPlanField(world, sim::WorldBuildInputs(world), hand, tile, *kind) &&
-                              hasOwnPlan(world, hand, tile, kind);
+                m_dragErase = !sim::canPlanField(world, plans, hand, tile, *kind) &&
+                              hasOwnPlan(plans, hand, tile, kind);
             }
-            command = fieldDragCommand(world, hand, *kind, tile, m_dragErase);
+            command = fieldDragCommand(world, plans, hand, *kind, tile, m_dragErase);
         } else {
-            command = eraseDragCommand(world, hand, tile);
+            command = eraseDragCommand(plans, hand, tile);
         }
         if (command) {
             session.enqueue(hand, *command);
-            queuePlan(world, *command);
             m_dragRemoved = m_dragRemoved || std::holds_alternative<sim::RemoveFieldPlan>(*command) ||
                             std::holds_alternative<sim::RemoveHousePlan>(*command);
         }
@@ -777,7 +758,7 @@ namespace kr::game {
             if (m_roadSwitchTick) {
                 return; // the plan is not in the world yet, a second click would queue it twice
             }
-            if (const auto place = placeHouseCommand(world, hand, m_buildHouse, *tile)) {
+            if (const auto place = placeHouseCommand(world, PendingPlans(world), hand, m_buildHouse, *tile)) {
                 session.enqueue(hand, *place);
                 // M13 sound hook: placeMarker.
                 if (!input.isDown(platform::Key::Shift)) {
@@ -796,9 +777,8 @@ namespace kr::game {
                     m_confirmDemolish = true;
                     leaveBuild();
                 }
-            } else if (const auto command = eraseDragCommand(world, hand, *tile)) {
+            } else if (const auto command = eraseDragCommand(PendingPlans(world), hand, *tile)) {
                 session.enqueue(hand, *command);
-                queuePlan(world, *command);
             } else {
                 // M13 sound hook: cantPlace.
             }
