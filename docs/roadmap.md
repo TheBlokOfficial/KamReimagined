@@ -7,23 +7,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Poprawki po kontroli właściciela (sesja 135), najpierw.** Każdą poprawkę wygląd i zachowanie najpierw krótko
-   sprawdzić w Remake'u (który sprite, który tekst, kiedy pojawia się efekt), dopiero potem poprawiać; bez zgadywania.
-   - Przyciski dodane w sesji 135 na stronie Menu w grze (Wczytaj, Zapisz, Ustawienia, Zakończ grę) mają tło z
-     menu głównego, a powinny mieć tło przycisków z rozgrywki, jak zakładki budowy, statystyk i proporcji. To samo
-     sprawdzić na popupie końca misji i stronie Wyjdź.
-   - Duchy rozkazów marszu i ataku (IG1d) usunąć w całości: koło wyboru kierunku jako znacznik jest zbędne, a bez
-     pauzy mignie na ułamek sekundy do następnego ticka.
-   - Postawienie planu domu: plan pojawia się od razu, ale w tej samej chwili wszystkie pola pod kursorem dostają
-     krzyżyki „zajęte”, a tryb budowy przełącza się z domu na drogę dopiero po chwili, więc krzyżyki migają. Ma być
-     bez migania: plan od razu (albo w następnym ticku lub kroku lockstepu), kursor przechodzi na drogę od razu.
-     Wcześniej działało to poprawnie, więc przed poprawką ustalić przyczynę: który commit to zepsuł i dlaczego
-     (podejrzany IG1c, duchy planów).
-   - W pauzie plan domu się stawia, ale bez tabliczki z ikoną domu; tabliczka pojawia się dopiero po wznowieniu.
-     Duch planu ma ją mieć od razu.
-2. **Faza 4: implementacja.** Sesja 135 zrobiła IG1d, G2, G3, G4, IG2, A4, A5, A6, H6 i część `sim` plasterka G5
-   ([notatka](sessions/2026-12-01-phase4-results-sound-menu.md)). Dalej: wiersze G5 na ekranie wyników, A7 (mapowanie
-   gotowe: [a7-map](design/sound-recon/a7-map.md)), G6, G7, A8m
+1. **Faza 4: implementacja.** Sesja 136 zrobiła poprawki właściciela z sesji 135, G5, G6a, G7, A7, A8a i A9
+   ([notatka](sessions/2026-12-01-phase4-charts-sounds-playlist.md)). Dalej: G6b (wykresy w `game`, mapowanie
+   gotowe: [g6-map](design/mission-goals-recon/g6-map.md)), A8b i A8c ([a8-map](design/sound-recon/a8-map.md)), A10,
+   G8, IG3–IG6
    ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
    [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Zrobione plasterki mają ✓.
 
@@ -34,7 +21,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | CF1 ✓ | Widok oczekujących rozkazów: panele domów od razu, zawsze, bez osobnej logiki SP i MP | ~250 |
    | CF2 ✓ | Wspólna funkcja `sim` stosująca rozkaz do domu zamiast kopii reguł; proporcje, wybór jednostki, punkt zbiórki | ~150 |
    | IG1c ✓ | Duchy planów domów i pól na widoku CF, sprawdzanie nowych rozkazów względem kolejki | ~200 |
-   | IG1d ✓ | Duchy celów marszu i ataku w kolejce (wybór istniejącego sprite'a) | ~100 |
+   | IG1d ✗ | Duchy celów marszu i ataku w kolejce; usunięte w sesji 136 na prośbę właściciela | ~100 |
    | G1m ✓ | Mapowanie celów ([g1-map](design/mission-goals-recon/g1-map.md)) | mapowanie |
    | G1a ✓ | `goal_sets.json`, parser w `data`, `ADD_GOAL` i `ADD_LOST_GOAL` w `content` | ~130 |
    | G1b ✓ | `GoalSystem` w `sim`, wynik ręki, zdarzenia, zapis | ~110 |
@@ -44,9 +31,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | IG2 ✓ | Strona menu w grze, strona Wyjdź, reguły Esc | ~250 |
    | G3 ✓ | Cele domyślne: flagi mapy, tryb, koop | ~120 |
    | G4 ✓ | Ekran wyników, Restart, „Misja przerwana” z Wyjdź | ~250 |
-   | G5 | Liczniki i wiersze wyników (liczniki w `sim` ✓, wiersze w `game` zostały) | ~200 |
-   | G6 | Wykresy: próbkowanie, zakładki, reguła spoilera | ~300 |
-   | G7 | Statystyki w trakcie gry, Powrót do gry, autozapis na końcu | ~100 |
+   | G5 ✓ | Liczniki i wiersze wyników | ~200 |
+   | G6a ✓ | Wykresy w `sim`: próbkowanie, historia w zapisie (wersja 80), jeden tryb walki w składaniu meczu | ~180 |
+   | G6b | Wykresy w `game`: kolory towarów, kontrolka wykresu, cztery zakładki, reguła spoilera | ~220 |
+   | G7 ✓ | Statystyki w trakcie gry, Powrót do gry, autozapis na końcu | ~100 |
    | G8 | Cele i postęp w grze ([#57](design/deviations.md#d57)) | ~150 |
    | IG3 | `SaveCatalog`, strona Wczytaj w grze, wczytanie z meczu | ~300 |
    | IG4 | Pole tekstowe, podstawowa strona Zapisz | ~300 |
@@ -58,9 +46,11 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | A4 ✓ | Dźwięki w świecie, 32 sloty, odcięcie 32 pól | ~300 |
    | A5 ✓ | Reguły 3/4 i 1/2, mgła, debounce | ~200 |
    | A6 ✓ | Głosy jednostek | ~300 |
-   | A7m ✓, A7 | Mapowanie; zdarzenia i dźwięki walki | mapowanie, ~250 |
-   | A8m, A8 | Mapowanie; zdarzenia i dźwięki gospodarki | mapowanie, ~300 |
-   | A9 | Playlista, następny i poprzedni, przerwa, wyciszanie | ~250 |
+   | A7m ✓, A7 ✓ | Mapowanie; zdarzenia i dźwięki walki | mapowanie, ~250 |
+   | A8m ✓, A8a ✓ | Mapowanie; dźwięki pracy w domach, dzwonek szkoły | mapowanie, ~280 |
+   | A8b | Dźwięki kroków pracy jednostek | ~250 |
+   | A8c | Odgłosy zwierząt, handel na targu (opcjonalne) | ~150 |
+   | A9 ✓ | Playlista, następny i poprzedni, przerwa; wyciszanie tylko jako API (wywoła je A10) | ~250 |
    | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
    | H1 ✓ | Drzewo odblokowań ([ADR-0026](decisions/0026-house-unlock.md)): import pliku blokad z `.dat` i skryptu TSK20, blokady startowe widoczne w menu budowy | ~250 |
    | H2 ✓ | Mapowanie pól blokad, zapisu i tabel scenariuszy | mapowanie |
@@ -108,5 +98,7 @@ ma testy determinizmu), oraz z sesji 129 kolejka komend w zapisie (wersja 76), k
 (symulacja biegnie z tego samego akumulatora); z sesji 131 nakładka własnych tekstów (testy parsera) i tryb misji w
 nagłówku zapisu; z sesji 132 pauza (bramka symulacji, kolejka rozkazów w pauzie z testem hasha), moduł `audio` i
 import blokad `tools/asset_import` (testy parsera i formatu); z sesji 134 cele misji w `sim` (wersja zapisu 78,
-scenariusze celów), wspólne stosowanie rozkazów domu, reguły odblokowań w imporcie 22 misji i stan okna; z sesji 135 liczniki wyników w `sim` (wersja zapisu 79, scenariusze liczników), przejście `restart`, parser `voices.json` i cele domyślne w składaniu meczu. Kolejny
+scenariusze celów), wspólne stosowanie rozkazów domu, reguły odblokowań w imporcie 22 misji i stan okna; z sesji 135 liczniki wyników w `sim` (wersja zapisu 79, scenariusze liczników), przejście `restart`, parser `voices.json` i cele domyślne w składaniu meczu; z sesji 136 historia wykresów w zapisie
+(wersja 80, skrót hasha tylko z najnowszej próbki), jeden tryb walki w `assembleMatch` (czyta `.dat` każdej mapy),
+parser `house_work.json` w odcisku reguł i zdarzenia `ProjectileFired`, `ProjectileNear`, `HouseWorkSound`. Kolejny
 audyt na koniec fazy.
