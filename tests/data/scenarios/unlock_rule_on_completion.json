@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A rule fires when the house completes (ADR-0026): the school plan of stats_plan_build.json is finished on tick 2977, and the rule school -> watch_tower (granted) opens the watch tower on that same tick, not before. Without the rule the tower stays closed behind the quarry.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [
+    { "hand": 0, "unlockRule": [ { "when": "school", "type": "watch_tower", "mode": "granted" } ] }
+  ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "timber": 20, "stone": 20 } } ],
+  "units": [
+    { "id": "builder", "type": "builder", "owner": 0, "at": [8, 13] },
+    { "id": "serf1", "type": "serf", "owner": 0, "at": [6, 12] }
+  ],
+  "orders": [ { "tick": 0, "hand": 0, "housePlan": { "type": "school", "at": [12, 10] } } ],
+  "expect": [
+    { "at": 0, "hand": 0, "houseUnlocked": { "watch_tower": false } },
+    { "at": 2976, "hand": 0, "houseUnlocked": { "watch_tower": false } },
+    { "at": 2977, "hand": 0, "houseUnlocked": { "watch_tower": true } }
+  ]
+}

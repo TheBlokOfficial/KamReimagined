@@ -54,9 +54,30 @@ namespace kr::content {
         std::uint16_t y = 0;
     };
 
+    // A start lock of one house type, like BLOCK_HOUSE / RELEASE_HOUSE; `type` is a houses.json key, or
+    // kAllHouses (granted only) for RELEASE_ALL_HOUSES.
+    inline constexpr std::string_view kAllHouses = "all";
+    enum class ScenarioLockMode : std::uint8_t { Blocked, Granted };
+
+    struct ScenarioHouseLock {
+        std::string type;
+        ScenarioLockMode mode = ScenarioLockMode::Blocked;
+    };
+
+    // "Completing a house `when` sets the lock of `type`" (ADR-0026); both are houses.json keys.
+    enum class ScenarioRuleMode : std::uint8_t { Default, Granted };
+
+    struct ScenarioUnlockRule {
+        std::string when;
+        std::string type;
+        ScenarioRuleMode mode = ScenarioRuleMode::Granted;
+    };
+
     struct ScenarioPlayer {
         std::uint8_t hand = 0;
-        std::vector<std::uint8_t> allyOf; // one-sided alliance, like SET_ALLIANCE
+        std::vector<std::uint8_t> allyOf;           // one-sided alliance, like SET_ALLIANCE
+        std::vector<ScenarioHouseLock> houseLock;   // in file order; a later one wins
+        std::vector<ScenarioUnlockRule> unlockRule; // in file order
     };
 
     // A house or a unit: `type` is the `key` of houses.json or units.json.
@@ -417,11 +438,20 @@ namespace kr::content {
         std::optional<std::uint16_t> training;
     };
 
-    // The counters of one hand (sim::HandStats): statsHouses and statsUnits, in file order.
+    // Whether a house type may be built (sim::World::houseUnlocked); `type` is a houses.json key.
+    struct ScenarioUnlockedExpect {
+        std::string type;
+        std::uint8_t typeId = 0;
+        bool unlocked = false;
+    };
+
+    // The counters of one hand (sim::HandStats): statsHouses and statsUnits, in file order; and
+    // houseUnlocked.
     struct ScenarioHandExpect {
         std::uint8_t hand = 0;
         std::vector<ScenarioStatCount> houses;
         std::vector<ScenarioStatCount> units;
+        std::vector<ScenarioUnlockedExpect> unlocked;
     };
 
     enum class ScenarioSubjectKind : std::uint8_t { Group, Unit, House, Area, Tile, Units, Groups, Hand };

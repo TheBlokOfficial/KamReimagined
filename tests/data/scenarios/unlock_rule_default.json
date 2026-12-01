@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "description": "A Default rule turns a Blocked type into Default and leaves the rest alone (ADR-0026): hand 0 blocks the school and the inn and has a store, whose rule store -> school (default) opens the school again, while the inn stays blocked. The rule fires for a house placed complete at setup, because locks and rules are set before the houses.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },  "players": [
+    {
+      "hand": 0,
+      "houseLock": { "school": "blocked", "inn": "blocked" },
+      "unlockRule": [ { "when": "store", "type": "school", "mode": "default" } ]
+    }
+  ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10] } ],
+  "expect": [
+    { "at": 0, "hand": 0, "houseUnlocked": { "school": true, "inn": false } }
+  ]
+}
