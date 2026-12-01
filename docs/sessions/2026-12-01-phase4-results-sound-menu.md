@@ -29,4 +29,4 @@
 - `kLockedSprite = 41` is defined in both `build_panel.cpp` and `ratios_panel.cpp`.
 - Scenarios still cannot express time goals or goals on a hand outcome.
 
-**Next.** G5 rows in the results screen, A7 from [a7-map.md](../design/sound-recon/a7-map.md) (`sim` events `ProjectileFired`, `ProjectileNear`; mapping is done), G6, G7, A8m.
+**Next.** First the owner's fixes listed at the top of the roadmap (button background on in-game panels, removing the IG1d order ghosts, the X flash and late road mode after placing a house plan, the missing house sign on a plan placed in pause). Then G5 rows in the results screen, A7 from [a7-map.md](../design/sound-recon/a7-map.md) (`sim` events `ProjectileFired`, `ProjectileNear`; mapping is done), G6, G7, A8m.

@@ -7,7 +7,17 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 4: implementacja.** Sesja 135 zrobiła IG1d, G2, G3, G4, IG2, A4, A5, A6, H6 i część `sim` plasterka G5
+1. **Poprawki po kontroli właściciela (sesja 135), najpierw.**
+   - Przyciski na panelach w grze (menu w grze, popup, ekran wyników) mają inne tło niż przyciski menu głównego;
+     mają wyglądać tak samo.
+   - Duchy rozkazów marszu i ataku (IG1d) usunąć w całości: koło wyboru kierunku jako znacznik jest zbędne, a bez
+     pauzy mignie na ułamek sekundy do następnego ticka.
+   - Postawienie planu domu: plan pojawia się od razu, ale w tej samej chwili wszystkie pola pod kursorem dostają
+     krzyżyki „zajęte”, a tryb budowy przełącza się z domu na drogę dopiero po chwili, więc krzyżyki migają. Ma być
+     bez migania: plan od razu (albo w następnym ticku lub kroku lockstepu), kursor przechodzi na drogę od razu.
+   - W pauzie plan domu się stawia, ale bez tabliczki z ikoną domu; tabliczka pojawia się dopiero po wznowieniu.
+     Duch planu ma ją mieć od razu.
+2. **Faza 4: implementacja.** Sesja 135 zrobiła IG1d, G2, G3, G4, IG2, A4, A5, A6, H6 i część `sim` plasterka G5
    ([notatka](sessions/2026-12-01-phase4-results-sound-menu.md)). Dalej: wiersze G5 na ekranie wyników, A7 (mapowanie
    gotowe: [a7-map](design/sound-recon/a7-map.md)), G6, G7, A8m
    ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
