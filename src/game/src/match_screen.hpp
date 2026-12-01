@@ -80,6 +80,8 @@ namespace kr::game {
         // What the results screen's Restart button asks for; without it (--map, --scenario) there is no
         // button.
         void setRestart(Transition restart) { m_restart = std::move(restart); }
+        // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
+        void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
 
     private:
         // What one frame reads from the clock and the window; valid for that frame only.

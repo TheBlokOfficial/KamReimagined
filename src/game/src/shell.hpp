@@ -56,6 +56,8 @@ namespace kr::game {
         void saveSettings();
         // Brings the window to the VSync and window mode of `display`; only what differs from the last call.
         void applyDisplay(const data::DisplaySettings& display);
+        // Display and audio of the settings, as far as they differ from what is applied.
+        void applyLive();
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
         // Builds the match from the menu's request or the options; false with the error on stderr when the

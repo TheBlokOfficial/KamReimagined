@@ -70,6 +70,9 @@ namespace kr::game {
                     const MapRect& map, GameSession& session, PanelUi* panel = nullptr,
                     const std::optional<ScreenPointer>& screen = std::nullopt, bool worldInput = true);
 
+        // The camera speed changed in the settings form while the match runs.
+        void setScrollSpeed(float speed) noexcept { m_options.scrollSpeed = speed; }
+
         // A raised or lowered vertex near the top edge changes how far the view may go above it.
         void onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept;
 

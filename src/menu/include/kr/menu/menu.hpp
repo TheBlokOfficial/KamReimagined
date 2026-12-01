@@ -28,12 +28,10 @@ namespace kr::menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
         // `maps` are listed on the single map page; `importData` gives the location flag colours; `memory` is
-        // what the single map page reopens on; display and input are what the options page shows; languages
-        // are its language rows.
+        // what the single map page reopens on; `settings` are the shell's, which the options page shows and
+        // edits in place (they must outlive the menu); languages are its language rows.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-             const content::ImportData& importData, const data::MenuMemory& memory,
-             const data::DisplaySettings& display, const data::InputSettings& input,
-             const data::GameplaySettings& gameplay, const data::AudioSettings& audio,
+             const content::ImportData& importData, const data::MenuMemory& memory, data::Settings& settings,
              const LanguageList& languages, std::filesystem::path savesDir,
              std::optional<std::uint64_t> fingerprint);
 
@@ -44,11 +42,6 @@ namespace kr::menu {
             return memory;
         }
 
-        // The options page's values as the player left them; the shell applies and stores them.
-        [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_options.display(); }
-        [[nodiscard]] const data::InputSettings& input() const noexcept { return m_options.input(); }
-        [[nodiscard]] const data::GameplaySettings& gameplay() const noexcept { return m_options.gameplay(); }
-        [[nodiscard]] const data::AudioSettings& audio() const noexcept { return m_options.audio(); }
         // The language the player picked (or the one in use); the shell stores it.
         [[nodiscard]] const std::string& language() const noexcept { return m_options.language(); }
 

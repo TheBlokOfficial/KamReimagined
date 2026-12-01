@@ -5,6 +5,7 @@
 #include <kr/game/panel_layout.hpp>
 #include <kr/menu/ingame_load.hpp>
 #include <kr/menu/ingame_save.hpp>
+#include <kr/menu/options_page.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/sim/hand_stats.hpp>
@@ -89,6 +90,7 @@ namespace kr::game {
     inline constexpr float kFlagFrameSeconds = 0.1F;
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
     inline constexpr std::uint32_t kPauseTitleText = 181;
+    inline constexpr std::uint32_t kGameSettingsText = 1531; // "Game Settings", the form's title
     inline constexpr std::uint32_t kPauseHintText = 338;
     // The mission-end hold popup: a 200 x 200 panel with the pause banner (GUI 556), a headline and two
     // 200 x 30 buttons. Texts 328 to 330 are the victory set (headline, continue, results), 331 to 333 the
@@ -330,6 +332,19 @@ namespace kr::game {
             m_fingerprint = fingerprint;
         }
 
+        // Builds the settings form over `settings` (the shell's, which must outlive the panel) and enables
+        // the menu's Settings button. The form is the Options page without the language rows: a language
+        // switch rebuilds the UI, which a running match cannot take. Every change lands in `settings` at
+        // once.
+        void attachSettings(data::Settings& settings);
+
+        // Shows the form centred in a window `width` x `height` as the modal while it is open; call every
+        // frame, after showHold.
+        void showSettings(std::int32_t width, std::int32_t height);
+
+        // The form was closed (its Back or Esc) since the last call, once; the shell writes the settings.
+        [[nodiscard]] bool takeSettingsClosed() noexcept { return std::exchange(m_settingsClosed, false); }
+
         // Whether the Menu page's Save button works: a match with no save template cannot be saved.
         void setSaveAvailable(bool available) { m_tree.control(m_menuSave).enabled = available; }
 
@@ -413,6 +428,13 @@ namespace kr::game {
         ui::ControlId m_loadRoot = ui::kNoControl;
         menu::LoadSidebar m_loadPage;
         ui::ControlId m_menuSave = ui::kNoControl;
+        ui::ControlId m_menuSettings = ui::kNoControl;
+        ui::ControlId m_settingsRoot = ui::kNoControl; // after the popups, so it draws over them
+        ui::ControlId m_settingsWall = ui::kNoControl;
+        ui::ControlId m_settingsPage = ui::kNoControl; // the 1024 x 768 area of the Options page
+        std::optional<menu::OptionsPage> m_options;
+        bool m_settingsOpen = false;
+        bool m_settingsClosed = false;
         ui::ControlId m_saveRoot = ui::kNoControl;
         menu::SavePage m_savePage;
         std::optional<std::string> m_saveRequest;
