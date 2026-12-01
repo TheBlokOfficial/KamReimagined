@@ -140,6 +140,7 @@ namespace kr::game {
 
     int Shell::run() {
         applyDisplay(m_settings.display);
+        m_window.show();
         m_window.setModalFrameHandler([this] { liveFrame(); });
         const int code = runLoop();
         m_window.setModalFrameHandler({}); // the handler points at this shell

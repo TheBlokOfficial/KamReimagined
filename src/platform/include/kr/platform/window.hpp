@@ -86,6 +86,8 @@ namespace kr::platform {
         void setMinimumSize(int width, int height) noexcept;
         // Waits for the display's refresh (true, the state at creation) or presents at once.
         void setVSync(bool enabled) noexcept;
+        // The window is created hidden; shows it once placed (applyPlacement, setBorderless) and focuses it.
+        void show() noexcept;
         // The placement to remember across runs. While borderless it is the one to come back to.
         [[nodiscard]] WindowPlacement placement() const noexcept;
         // Moves and sizes the window to a remembered placement and maximises it when it was. A position

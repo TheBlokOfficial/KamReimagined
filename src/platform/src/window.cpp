@@ -476,6 +476,8 @@ namespace kr::platform {
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
         glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, kDebugContext ? GLFW_TRUE : GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+        // Hidden until the caller has placed it (Window::show), so a saved placement never flashes.
+        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 
         const std::string titleText(title);
         impl->handle = glfwCreateWindow(width, height, titleText.c_str(), nullptr, nullptr);
@@ -557,6 +559,11 @@ namespace kr::platform {
 
     void Window::setVSync(bool enabled) noexcept {
         glfwSwapInterval(enabled ? 1 : 0); // acts on the context current on this thread, the window's
+    }
+
+    void Window::show() noexcept {
+        glfwShowWindow(m_impl->handle);
+        glfwFocusWindow(m_impl->handle);
     }
 
     WindowPlacement Window::placement() const noexcept {
@@ -641,7 +648,12 @@ namespace kr::platform {
         impl.windowedRect = {saved.info.x, saved.info.y, saved.info.x + saved.info.width,
                              saved.info.y + saved.info.height};
         impl.windowedMaximized = saved.info.maximized;
-        if (IsZoomed(native) != FALSE || IsIconic(native) != FALSE) {
+        if (IsWindowVisible(native) == FALSE) {
+            // ShowWindow would show it; only the state bits go (the placement is saved above).
+            SetWindowLongPtrW(native, GWL_STYLE,
+                              GetWindowLongPtrW(native, GWL_STYLE) &
+                                  ~static_cast<LONG_PTR>(WS_MAXIMIZE | WS_MINIMIZE));
+        } else if (IsZoomed(native) != FALSE || IsIconic(native) != FALSE) {
             ShowWindow(native, SW_SHOWNORMAL); // the frame must not change under a maximised window
         }
         const int left = monitorInfo.rcMonitor.left;
