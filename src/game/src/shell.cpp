@@ -12,6 +12,7 @@
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
 #include <kr/data/sound_bank.hpp>
+#include <kr/data/unit_voices.hpp>
 #include <kr/game/autosave.hpp>
 #include <kr/game/data_file_policy.hpp>
 #include <kr/platform/gl.hpp>
@@ -203,6 +204,13 @@ namespace kr::game {
                 m_buttonClick = m_flatClick;
             }
             m_soundDirector.emplace(*m_audio, *bank.bank);
+            // English speech; a missing file or table leaves the units mute (ADR-0028).
+            auto voices = data::readUnitVoices(m_options.dataDir / "sound" / "voices.json");
+            if (voices.ok()) {
+                m_soundDirector->setVoices(kam / "data" / "sfx" / "speech.eng", std::move(voices.table));
+            } else {
+                std::fprintf(stderr, "warning: %s; no unit voices\n", voices.error.toString().c_str());
+            }
         } else {
             std::fprintf(stderr, "warning: %s; no click sounds\n", bank.error.c_str());
         }
