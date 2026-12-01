@@ -4,6 +4,7 @@
 #include <kr/menu/section_layout.hpp>
 
 #include <algorithm>
+#include <array>
 
 namespace kr::menu {
 
@@ -21,6 +22,15 @@ namespace kr::menu {
         constexpr int kLanguageRowHeight = 20;
         constexpr int kBackHeight = 30;
         constexpr int kSliderRange = 20; // Remake's OPT_SLIDER_MAX, for the placeholder sliders
+
+        // The dropdown's items in order: Auto, x1, x1.5.
+        constexpr std::array<int, 3> kUiScaleChoices{data::kUiScaleAuto, data::kUiScale100,
+                                                     data::kUiScale150};
+
+        [[nodiscard]] int uiScaleIndex(int uiScale) {
+            const auto found = std::ranges::find(kUiScaleChoices, uiScale);
+            return found == kUiScaleChoices.end() ? 0 : static_cast<int>(found - kUiScaleChoices.begin());
+        }
 
         [[nodiscard]] int bottomOf(const ui::Box& box) {
             return box.y + box.height;
@@ -61,8 +71,9 @@ namespace kr::menu {
         graphics.checkbox(texts.text(1526), false);
         m_vsync = graphics.checkbox(texts.text(307), true, display.vsync);
         graphics.checkbox(texts.text(311), false);
-        m_uiScale = graphics.dropdown(texts.text(data::kTextUiScale), {"x1", "x2", "x3"},
-                                      display.uiScale - data::kMinUiScale);
+        m_uiScale =
+            graphics.dropdown(texts.text(data::kTextUiScale), {texts.text(data::kTextAuto), "x1", "x1.5"},
+                              uiScaleIndex(display.uiScale));
         graphics.slider(texts.text(306), kSliderRange, 1, false);
         const ui::Box graphicsBox = graphics.end();
 
@@ -172,7 +183,7 @@ namespace kr::menu {
         }
         for (const ui::UiDropChange& change : update.dropChanges) {
             if (change.control == m_uiScale) {
-                settings.display.uiScale = data::kMinUiScale + change.index;
+                settings.display.uiScale = kUiScaleChoices[std::clamp(change.index, 0, 2)];
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {

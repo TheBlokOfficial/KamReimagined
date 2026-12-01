@@ -546,6 +546,13 @@ namespace kr::platform {
         return size;
     }
 
+    float Window::contentScale() const noexcept {
+        float x = 1.0F;
+        float y = 1.0F;
+        glfwGetWindowContentScale(m_impl->handle, &x, &y);
+        return x;
+    }
+
     WindowSize Window::size() const noexcept {
         WindowSize size;
         glfwGetWindowSize(m_impl->handle, &size.width, &size.height);

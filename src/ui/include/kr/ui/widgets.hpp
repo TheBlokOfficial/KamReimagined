@@ -369,8 +369,8 @@ namespace kr::ui {
         // Top-left of the control in the window.
         [[nodiscard]] Box absoluteBox(ControlId id) const;
 
-        // The UI scale of the frame (ui_scale.hpp): the pointer, in framebuffer pixels, is divided by it to
-        // reach the tree's logical pixels. 1 until set.
+        // The UI scale of the frame (ui_scale.hpp): the pointer, in framebuffer pixels, is multiplied by 100
+        // and divided by it (a percent) to reach the tree's logical pixels. 100 until set.
         void setPointerScale(int scale) noexcept { m_pointerScale = scale; }
 
         // Reads this frame's mouse. The pointer is in framebuffer pixels, divided by the pointer scale to the
@@ -467,7 +467,7 @@ namespace kr::ui {
         ControlId m_modal = kNoControl;
         platform::Clock m_clock;
         std::int64_t m_nowMs = 0;
-        int m_pointerScale = 1;
+        int m_pointerScale = 100;
         ControlId m_lastClickList = kNoControl; // the last row press, for the double-click
         int m_lastClickKey = kNoListKey;
         std::int64_t m_lastClickMs = 0;

@@ -68,10 +68,12 @@ namespace kr::data {
                 *mode == kBorderlessName ? WindowMode::BorderlessFullscreen : WindowMode::Windowed;
         }
         readBool(display, "vsync", settings.display.vsync);
-        // An out-of-range scale is a damaged file, not a wish to clamp: back to the default.
-        if (const auto scale = display.find("uiScale").asInt64();
-            scale && *scale >= kMinUiScale && *scale <= kMaxUiScale) {
-            settings.display.uiScale = static_cast<int>(*scale);
+        // An unknown scale is a damaged file, not a wish to clamp: back to the default. The first version
+        // saved 1, 2 or 3 (whole factors): 1 is x1, the larger ones asked for "bigger", which is Auto now.
+        if (const auto scale = display.find("uiScale").asInt64()) {
+            settings.display.uiScale = *scale == kUiScale100 || *scale == 1 ? kUiScale100
+                                       : *scale == kUiScale150              ? kUiScale150
+                                                                            : kUiScaleAuto;
         }
         readBool(display, "loadFullFonts", settings.display.loadFullFonts);
 

@@ -6,18 +6,25 @@
 
 namespace kr::ui {
 
-    // The integer UI scale (deviation #16): the whole interface is laid out in logical pixels and drawn
-    // `scale` times larger, nearest neighbour. The menu page and the results screen assume the smallest
-    // window (1024x768) in logical pixels, so a scale that would leave less is not applied.
+    // The UI scale (deviation #16) in percent, 100 or 150: the whole interface is laid out in logical pixels,
+    // `framebuffer * 100 / percent` of them. The menu page and the results screen assume the smallest window
+    // (1024x768) in logical pixels, so a scale that would leave less is not applied.
 
-    // The scale in force: the chosen one (out-of-range values count as 1), lowered until the logical size
-    // `framebuffer / scale` is still at least the smallest window; never below 1.
-    [[nodiscard]] constexpr int effectiveUiScale(int chosen, int framebufferWidth,
+    // What Auto picks for the system's display scale: 150 from 1.5 up (Windows' 150%), else 100.
+    [[nodiscard]] constexpr int autoUiScale(float contentScale) noexcept {
+        return contentScale >= 1.5F ? data::kUiScale150 : data::kUiScale100;
+    }
+
+    // The scale in force: the chosen one (Auto asks the content scale, unknown values count as 100), 100
+    // when 150 would leave a logical size under the smallest window (framebuffer under 1536x1152).
+    [[nodiscard]] constexpr int effectiveUiScale(int chosen, float contentScale, int framebufferWidth,
                                                  int framebufferHeight) noexcept {
-        const int wanted =
-            chosen >= data::kMinUiScale && chosen <= data::kMaxUiScale ? chosen : data::kMinUiScale;
-        return std::max(data::kMinUiScale, std::min({wanted, framebufferWidth / data::kMinWindowWidth,
-                                                     framebufferHeight / data::kMinWindowHeight}));
+        const int wanted = chosen == data::kUiScale150    ? data::kUiScale150
+                           : chosen == data::kUiScaleAuto ? autoUiScale(contentScale)
+                                                          : data::kUiScale100;
+        const bool fits = framebufferWidth * 100 / data::kUiScale150 >= data::kMinWindowWidth &&
+                          framebufferHeight * 100 / data::kUiScale150 >= data::kMinWindowHeight;
+        return wanted == data::kUiScale150 && fits ? data::kUiScale150 : data::kUiScale100;
     }
 
 }
