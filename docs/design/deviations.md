@@ -52,6 +52,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [56](#d56) | Siatka strony opcji | Techniczne | Menu i ekrany | Przyjęte |
 | [58](#d58) | Wynik misji bez opóźnienia | Techniczne | Menu i ekrany | Przyjęte |
 | [59](#d59) | Aktywna pauza | Techniczne | Menu i ekrany | Przyjęte |
+| [60](#d60) | Wolni tragarze i budowniczowie na stronie statystyk | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |

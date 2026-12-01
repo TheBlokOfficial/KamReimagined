@@ -186,13 +186,13 @@ namespace kr::game {
     inline constexpr std::int32_t kMenuSaveY = 60;
     inline constexpr std::int32_t kMenuSettingsY = 100;
     inline constexpr std::int32_t kMenuQuitY = 160;
-    inline constexpr std::int32_t kMenuTimeLabelY = 198;
-    inline constexpr std::int32_t kMenuTimeValueY = 218;
-    inline constexpr std::int32_t kMenuMapLabelY = 240;
-    inline constexpr std::int32_t kMenuMapValueY = 260;
+    inline constexpr std::int32_t kMenuTimeLabelY = 190;
+    inline constexpr std::int32_t kMenuTimeValueY = 208;
+    inline constexpr std::int32_t kMenuMapLabelY = 226;
+    inline constexpr std::int32_t kMenuMapValueY = 244;
     inline constexpr std::int32_t kMenuLabelHeight = 20;
-    // The music player at the foot of the page (Remake PANEL_TRACK_TOP and its 60 px panel).
-    inline constexpr std::int32_t kMenuTrackY = 285;
+    // The music player at the foot of the page (a 60 px panel, ending inside the page height).
+    inline constexpr std::int32_t kMenuTrackY = 268;
     inline constexpr std::int32_t kMenuTrackHeight = 60;
     inline constexpr std::int32_t kMenuTrackArrowWidth = 20;
     inline constexpr std::uint32_t kMenuTrackText = 124;

@@ -18,6 +18,12 @@ namespace kr::ui {
     inline constexpr int kSidePageHeight = 332;
     inline constexpr int kSidePageTop = 20;
     inline constexpr int kSidePageButtonHeight = 30;
+    // The row-of-icon-buttons pattern (build grid, ratios tabs): five fill the page width exactly, from x 0.
+    inline constexpr int kSidePageIconSize = 32;
+    inline constexpr int kSidePageIconStepX = 37;
+    inline constexpr int kSidePageIconStepY = 36; // six rows of the build grid end at the page height
+    // The title line of a page, centred over the full width, directly under the content top.
+    inline constexpr int kSidePageTitleHeight = 20;
 
     [[nodiscard]] inline ControlId addPage(UiTree& tree, Box box) {
         const ControlId page = tree.addPanel(box);
