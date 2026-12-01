@@ -203,7 +203,14 @@ namespace kr::game {
     inline constexpr std::int32_t kQuitYesY = 100;
     inline constexpr std::int32_t kQuitBackY = 190;
 
-    enum class MenuPage : std::uint8_t { None, Menu, Quit };
+    // The Goals button fills the gap between Settings and Quit; the goals page lists the local hand's goals
+    // (deviations #57) in a few wrapped labels, text only.
+    inline constexpr std::int32_t kMenuGoalsY = 130;
+    inline constexpr std::int32_t kGoalSlots = 5;
+    inline constexpr std::int32_t kGoalSlotStep = 64;
+    inline constexpr std::int32_t kGoalSlotHeight = 62;
+
+    enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
 
@@ -280,6 +287,9 @@ namespace kr::game {
             m_tickCount = tickCount;
         }
 
+        // The lines the goals page shows (describeGoals); called every frame, assigns only what changed.
+        void setGoalLines(const std::vector<std::string>& lines);
+
         // Closes an open menu page for the tab row (Esc, Back); false when none was open.
         bool closeMenuPage();
 
@@ -344,6 +354,9 @@ namespace kr::game {
         ui::ControlId m_quitYes = ui::kNoControl;
         ui::ControlId m_quitBack = ui::kNoControl;
         ui::ControlId m_menuQuit = ui::kNoControl;
+        ui::ControlId m_menuGoals = ui::kNoControl;
+        ui::ControlId m_goalsRoot = ui::kNoControl;
+        std::array<ui::ControlId, kGoalSlots> m_goalLabels{};
         ui::ControlId m_menuTime = ui::kNoControl;
         ui::ControlId m_menuMap = ui::kNoControl;
         MenuPage m_menuPage = MenuPage::None;
