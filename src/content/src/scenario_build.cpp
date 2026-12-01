@@ -388,6 +388,7 @@ namespace kr::content {
             return result;
         }
 
+        imported.map->defaultGoals = file.defaultGoals;
         content::PopulatedIds placed;
         sim::World world = buildWorld(*imported.map, sim, file.seed, &placed);
         const auto missing = [](const auto& list) {

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "Default goals of a fight-mode mission (ADR-0025 G3) with no goals in the file: condition 4 counts troops. Hand 0 starts with a serf and no troops, so its survive goal fails and its enemy's victory goal holds from the first judgement: hand 0 loses, hand 1 (a militia) wins.",
+  "seed": 1,
+  "localHand": 0,
+  "defaultGoals": "fight",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [ { "type": "serf", "owner": 0, "at": [3, 3] } ],
+  "groups": [ { "id": "guards", "type": "militia", "owner": 1, "at": [12, 12], "count": 1, "columns": 1, "facing": "E" } ],
+  "expect": [
+    { "at": 40, "hand": 0, "outcome": "lost" },
+    { "at": 40, "hand": 1, "outcome": "won" }
+  ]
+}

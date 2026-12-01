@@ -76,6 +76,7 @@ przekład.
 | `description` | tekst | opcjonalne, `""` | tytuł okna gry (po nazwie gry) | — |
 | `seed` | liczba bez znaku, 64 bity | wymagane | seed świata | — |
 | `localHand` | liczba 0–255 | opcjonalne, `0` | ręka sterowana w grze; `--hand` nadpisuje | — |
+| `defaultGoals` | `"none"`, `"build"` albo `"fight"` | opcjonalne, `"none"` | domyślne cele misji z flag mapy (`OriginalMap::defaultGoals`): każda ręka z początkowym stanem dostaje cel przetrwania na sobie i cel zwycięstwa na każdej wrogiej ręce (warunek 3 dla `build`, 4 dla `fight`), obok `players[].goals` | `CanAddDefaultGoals`, `AddDefaultGoals` |
 | `terrain.legend` | obiekt: znak → wpis | wymagane | patrz „Teren” | `.map` (kafle, wysokości, obiekty) |
 | `terrain.rows` | tablica tekstów | wymagane, niepusta | wiersze kafli, od góry | `.map` |
 | `roads` | tablica `[x, y]` | opcjonalne, pusta | kafle z drogą, kładzione przed domami (wejścia domów też są drogą); kafel poza siatką jest błędem przekładu (`roads[i]`) | — |
