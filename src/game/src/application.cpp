@@ -12,13 +12,16 @@
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/world_sprite_layer.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kr::game {
 
@@ -49,23 +52,33 @@ namespace kr::game {
                 assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes, assets.sim.marketLook);
         }
 
-        // The first track of Remake's Music folder plays from the menu on and carries into the match. Without
-        // the folder or a sound device the game runs silent. Silent runs (--frames, --scenario) stay silent.
+        // The formats Remake's Music scan accepts.
+        bool isMusicFile(const std::filesystem::path& file) {
+            std::string extension = file.extension().string();
+            std::ranges::transform(extension, extension.begin(),
+                                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return extension == ".mp3" || extension == ".mp2" || extension == ".mp1" || extension == ".wav" ||
+                   extension == ".ogg";
+        }
+
+        // The tracks of Remake's Music folder in name order: the first plays from the menu on and carries
+        // into the match, and the rest follow it. Without the folder or a sound device the game runs silent.
+        // Silent runs (--frames, --scenario) stay silent.
         std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options,
                                                  const data::AudioSettings& settings) {
             if (!shouldPersistSettings(options)) {
                 return nullptr;
             }
             std::error_code ignored;
-            std::filesystem::path track;
+            std::vector<std::filesystem::path> tracks;
             for (const auto& entry :
                  std::filesystem::directory_iterator(resolveKamDir(options) / "Music", ignored)) {
-                if (entry.is_regular_file(ignored) &&
-                    (track.empty() || entry.path().filename() < track.filename())) {
-                    track = entry.path();
+                if (entry.is_regular_file(ignored) && isMusicFile(entry.path())) {
+                    tracks.push_back(entry.path());
                 }
             }
-            if (track.empty()) {
+            std::ranges::sort(tracks, {}, [](const std::filesystem::path& file) { return file.filename(); });
+            if (tracks.empty()) {
                 std::fprintf(stderr, "warning: no music found in the KaM Remake Music folder; no music\n");
                 return nullptr;
             }
@@ -75,7 +88,8 @@ namespace kr::game {
                 return nullptr;
             }
             applyAudioSettings(*created.audio, settings); // before the track, so it starts at its volume
-            if (const std::string playError = created.audio->playMusic(track); !playError.empty()) {
+            if (const std::string playError = created.audio->startPlaylist(std::move(tracks));
+                !playError.empty()) {
                 std::fprintf(stderr, "warning: %s; no music\n", playError.c_str());
                 return nullptr;
             }

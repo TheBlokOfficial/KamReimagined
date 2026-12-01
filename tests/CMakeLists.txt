@@ -15,6 +15,7 @@ kr_add_tests(core
 kr_add_tests(audio
     SOURCES
         audio/music_test.cpp
+        audio/playlist_test.cpp
         audio/spatial_test.cpp)
 
 kr_add_tests(data

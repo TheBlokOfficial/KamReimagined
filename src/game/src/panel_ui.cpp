@@ -70,6 +70,19 @@ namespace kr::game {
         m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
         addLine(m_menuRoot, kMenuMapLabelY, ui::FontId::Outline, m_texts.text(kMenuMapText));
         m_menuMap = addLine(m_menuRoot, kMenuMapValueY, ui::FontId::Grey, {});
+        // The music player: title, then the track name between the stone arrows (Remake's Panel_Track).
+        addLine(m_menuRoot, kMenuTrackY, ui::FontId::Outline, m_texts.text(kMenuTrackText));
+        m_trackTitle = m_tree.addLabel({kMenuTrackArrowWidth + 3, kMenuTrackY + 21,
+                                        kMenuPageWidth - 2 * (kMenuTrackArrowWidth + 3), kMenuButtonHeight},
+                                       "-", ui::FontId::Grey, m_menuRoot, ui::TextAlign::Center);
+        m_tree.control(m_trackTitle).wrap = true;
+        m_trackPrevious = m_tree.addGameButton({0, kMenuTrackY + 15, kMenuTrackArrowWidth, kMenuButtonHeight},
+                                               "<", m_menuRoot);
+        m_trackNext = m_tree.addGameButton({kMenuPageWidth - kMenuTrackArrowWidth, kMenuTrackY + 15,
+                                            kMenuTrackArrowWidth, kMenuButtonHeight},
+                                           ">", m_menuRoot);
+        m_tree.control(m_trackPrevious).hint = m_texts.text(kMenuTrackPreviousHintText);
+        m_tree.control(m_trackNext).hint = m_texts.text(kMenuTrackNextHintText);
         m_quitAsk = m_tree.addLabel({0, kQuitQuestionY, kMenuPageWidth, kQuitQuestionHeight},
                                     m_texts.text(kMenuQuestionText), ui::FontId::Outline, m_quitRoot,
                                     ui::TextAlign::Center);
@@ -222,7 +235,7 @@ namespace kr::game {
         m_tree.control(m_buildTitle).box = {back.x + kBuildTitleOffsetX, back.y, kBuildTitleWidth,
                                             kBuildTitleHeight};
         const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth,
-                              kMenuMapValueY + kMenuLabelHeight};
+                              kMenuTrackY + kMenuTrackHeight};
         m_tree.control(m_menuRoot).box = page;
         m_tree.control(m_quitRoot).box = page;
     }
@@ -250,6 +263,16 @@ namespace kr::game {
         }
         m_menuPage = page;
         applyChrome();
+    }
+
+    void PanelUi::setTrackTitle(const std::string& title) {
+        const std::string shown = title.empty() ? "-" : title;
+        if (m_tree.control(m_trackTitle).text != shown) {
+            m_tree.control(m_trackTitle).text = shown;
+        }
+        for (const ui::ControlId id : {m_trackTitle, m_trackPrevious, m_trackNext}) {
+            m_tree.control(id).enabled = !title.empty();
+        }
     }
 
     bool PanelUi::closeMenuPage() {
@@ -369,6 +392,10 @@ namespace kr::game {
                     m_menuChoice = MenuChoice::Quit;
                 } else if (click.control == m_stats.showButton()) {
                     m_menuChoice = MenuChoice::Statistics;
+                } else if (click.control == m_trackNext) {
+                    m_trackStep = 1;
+                } else if (click.control == m_trackPrevious) {
+                    m_trackStep = -1;
                 }
                 if (click.control == m_holdContinue) {
                     m_holdChoice = HoldChoice::Continue;

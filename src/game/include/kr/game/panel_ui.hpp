@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::game {
@@ -164,6 +165,13 @@ namespace kr::game {
     inline constexpr std::int32_t kMenuMapLabelY = 240;
     inline constexpr std::int32_t kMenuMapValueY = 260;
     inline constexpr std::int32_t kMenuLabelHeight = 20;
+    // The music player at the foot of the page (Remake PANEL_TRACK_TOP and its 60 px panel).
+    inline constexpr std::int32_t kMenuTrackY = 285;
+    inline constexpr std::int32_t kMenuTrackHeight = 60;
+    inline constexpr std::int32_t kMenuTrackArrowWidth = 20;
+    inline constexpr std::uint32_t kMenuTrackText = 124;
+    inline constexpr std::uint32_t kMenuTrackPreviousHintText = 125;
+    inline constexpr std::uint32_t kMenuTrackNextHintText = 126;
     inline constexpr std::int32_t kQuitQuestionY = 30;
     inline constexpr std::int32_t kQuitQuestionHeight = 70;
     inline constexpr std::int32_t kQuitYesY = 100;
@@ -256,6 +264,11 @@ namespace kr::game {
             return choice;
         }
 
+        // The track name on the menu page; blank shows "-" (no music), as Remake does.
+        void setTrackTitle(const std::string& title);
+        // The track buttons since the last call, once: +1 next, -1 previous, 0 none.
+        [[nodiscard]] int takeTrackStep() noexcept { return std::exchange(m_trackStep, 0); }
+
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
@@ -309,6 +322,10 @@ namespace kr::game {
         ui::ControlId m_menuMap = ui::kNoControl;
         MenuPage m_menuPage = MenuPage::None;
         MenuChoice m_menuChoice = MenuChoice::None;
+        ui::ControlId m_trackTitle = ui::kNoControl;
+        ui::ControlId m_trackPrevious = ui::kNoControl;
+        ui::ControlId m_trackNext = ui::kNoControl;
+        int m_trackStep = 0;
         std::string m_mapName;
         std::int64_t m_tickCount = 0;
         bool m_buildShown = false;

@@ -17,6 +17,7 @@
 #include <kr/render/world_sprite_layer.hpp>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -83,15 +84,18 @@ namespace kr::game {
         void loadClickSounds();
         // Plays the click of the buttons the menu or the panel pressed this frame.
         void playClicks();
+        // The track buttons of the match's menu page, the playlist clock and the title shown on the page.
+        void updateMusic();
         // Live language switch from the Options page: reloads texts (and fonts if needed), rebuilds the menu
         // and returns to the Options page.
         void switchLanguage(const std::string& code);
 
         ApplicationOptions m_options;
-        audio::Audio* m_audio;                        // not owned; null without sound
-        data::AudioSettings m_appliedAudio;           // what m_audio has been given
-        std::optional<audio::SoundId> m_flatClick;    // the original click (flat buttons)
-        std::optional<audio::SoundId> m_buttonClick;  // the stone buttons' click
+        audio::Audio* m_audio;                       // not owned; null without sound
+        data::AudioSettings m_appliedAudio;          // what m_audio has been given
+        std::optional<audio::SoundId> m_flatClick;   // the original click (flat buttons)
+        std::optional<audio::SoundId> m_buttonClick; // the stone buttons' click
+        std::chrono::steady_clock::time_point m_lastMusicUpdate = std::chrono::steady_clock::now();
         std::optional<SoundDirector> m_soundDirector; // empty: no sound or no sound bank
         data::Settings
             m_settings; // the one copy; applyDisplay puts window mode and VSync from it on the window
