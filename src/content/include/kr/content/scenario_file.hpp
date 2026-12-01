@@ -461,10 +461,21 @@ namespace kr::content {
     enum class ScenarioOutcome : std::uint8_t { None, Won, Lost };
 
     // The counters of one hand (sim::HandStats): statsHouses and statsUnits, in file order; houseUnlocked;
-    // and outcome.
+    // outcome; and the result-row counters under their HandStats names (citizensLost .. warfareProduced),
+    // each an exact number.
     struct ScenarioHandExpect {
         std::uint8_t hand = 0;
         std::optional<ScenarioOutcome> outcome;
+        std::optional<std::uint32_t> citizensLost;
+        std::optional<std::uint32_t> warriorsLost;
+        std::optional<std::uint32_t> unitsKilled;
+        std::optional<std::uint32_t> citizensTrained;
+        std::optional<std::uint32_t> warriorsEquipped;
+        std::optional<std::uint32_t> housesBuilt;
+        std::optional<std::uint32_t> housesLost;
+        std::optional<std::uint32_t> housesDestroyed;
+        std::optional<std::uint32_t> housesSelfDemolished;
+        std::optional<std::uint32_t> warfareProduced;
         std::vector<ScenarioStatCount> houses;
         std::vector<ScenarioStatCount> units;
         std::vector<ScenarioUnlockedExpect> unlocked;

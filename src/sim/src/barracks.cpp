@@ -69,6 +69,7 @@ namespace kr::sim {
             dropDelivery(removed);
             dropBuild(recruit);
             vanish(recruit, removed);
+            ++m_handStats[house->owner].warriorsEquipped;
             m_events.emplace_back(UnitTrained{.unit = warrior, .house = command.house});
         }
     }
