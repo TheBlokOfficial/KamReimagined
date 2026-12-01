@@ -42,6 +42,9 @@ namespace kr::menu {
             return memory;
         }
 
+        // An in-match save or load: the main Load page selects it next time and memory() reports it.
+        void setLastSave(std::string name) { m_load.setLastSave(std::move(name)); }
+
         // The language the player picked (or the one in use); the shell stores it.
         [[nodiscard]] const std::string& language() const noexcept { return m_options.language(); }
 

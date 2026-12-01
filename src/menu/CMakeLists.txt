@@ -9,6 +9,7 @@ kr_add_module(menu
         src/menu.cpp
         src/options_page.cpp
         src/save_catalog.cpp
+        src/save_name.cpp
         src/section_layout.cpp
         src/single_map_page.cpp
         src/single_player_page.cpp)

@@ -378,6 +378,7 @@ namespace kr::game {
                 if (m_match) {
                     closeMatch();
                 }
+                m_menu->setLastSave(transition.path.stem().string());
                 m_menu->showLoading();
                 m_pendingLoad = transition.path;
                 break;
@@ -459,6 +460,9 @@ namespace kr::game {
         if (!writeNamedSave(m_options.savesDir, name, save)) {
             std::fprintf(stderr, "warning: cannot write the save %s\n", name.c_str());
             return false;
+        }
+        if (m_menu) {
+            m_menu->setLastSave(name);
         }
         return true;
     }
@@ -649,6 +653,8 @@ namespace kr::game {
         }
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
+            m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName
+                                                         : std::string{});
             // After resetPanel, so the form shows the values of now; the languages stay out (no language
             // switch in a running match: it rebuilds the UI).
             m_ui->panel().attachSettings(m_settings);
