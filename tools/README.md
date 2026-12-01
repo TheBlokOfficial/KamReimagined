@@ -16,6 +16,8 @@ Narzędzia pomocnicze projektu.
 
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
+`window_spike` (`tools/window_spike/`): tymczasowy spike, samo okno GLFW z hintami gry (bez własnej procedury okna), do porównania animacji maksymalizacji; cel wyłączony domyślnie: `cmake --preset debug -DKR_BUILD_WINDOW_SPIKE=ON`, potem zbudować cel `window_spike`.
+
 ## Archiwum
 
 Dawny dziennik optymalizatora starego silnika agentów: [docs/archive/process/](../docs/archive/process/). Nie jest aktualizowany.

@@ -57,6 +57,12 @@ namespace kr::data {
         const JsonValue display = root.find("display");
         readInt(display, "windowWidth", kMinWindowWidth, kMaxWindowSize, settings.display.windowWidth);
         readInt(display, "windowHeight", kMinWindowHeight, kMaxWindowSize, settings.display.windowHeight);
+        if (display.find("windowX").asInt64() && display.find("windowY").asInt64()) {
+            settings.display.windowPositioned = true;
+            readInt(display, "windowX", -kMaxWindowSize, kMaxWindowSize, settings.display.windowX);
+            readInt(display, "windowY", -kMaxWindowSize, kMaxWindowSize, settings.display.windowY);
+        }
+        readBool(display, "windowMaximized", settings.display.windowMaximized);
         if (const auto mode = display.find("windowMode").asString()) {
             settings.display.windowMode =
                 *mode == kBorderlessName ? WindowMode::BorderlessFullscreen : WindowMode::Windowed;
@@ -98,6 +104,11 @@ namespace kr::data {
         writer.beginObject("display");
         writer.addInt("windowWidth", settings.display.windowWidth);
         writer.addInt("windowHeight", settings.display.windowHeight);
+        if (settings.display.windowPositioned) {
+            writer.addInt("windowX", settings.display.windowX);
+            writer.addInt("windowY", settings.display.windowY);
+        }
+        writer.addBool("windowMaximized", settings.display.windowMaximized);
         writer.addString("windowMode", settings.display.windowMode == WindowMode::BorderlessFullscreen
                                            ? kBorderlessName
                                            : kWindowedName);

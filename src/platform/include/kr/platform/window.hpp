@@ -22,6 +22,16 @@ namespace kr::platform {
         int height = 0;
     };
 
+    // The window's restored (not maximised) client rectangle in screen coordinates, and whether it is
+    // maximised.
+    struct WindowPlacement {
+        int x = 0;
+        int y = 0;
+        int width = 0;
+        int height = 0;
+        bool maximized = false;
+    };
+
     // RGBA, 8 bits per channel, rows top to bottom, not premultiplied.
     struct CursorImage {
         int width = 0;
@@ -76,9 +86,14 @@ namespace kr::platform {
         void setMinimumSize(int width, int height) noexcept;
         // Waits for the display's refresh (true, the state at creation) or presents at once.
         void setVSync(bool enabled) noexcept;
-        // Borderless full screen: drops the frame and covers the monitor the window is mostly on, with no
-        // video mode change; false restores the frame and the windowed position and size. A framebuffer
-        // size change follows as for a user resize.
+        // The placement to remember across runs. While borderless it is the one to come back to.
+        [[nodiscard]] WindowPlacement placement() const noexcept;
+        // Moves and sizes the window to a remembered placement and maximises it when it was. A position
+        // that no monitor shows enough of is ignored (the size and the maximised state still apply).
+        void applyPlacement(const WindowPlacement& placement, bool positioned) noexcept;
+        // Borderless full screen: drops the frame and covers the monitor the window is on, with no video
+        // mode change; false restores the frame and the previous placement, maximised or not. A
+        // framebuffer size change follows as for a user resize.
         void setBorderless(bool enabled) noexcept;
 
         // OS cursors. The window owns them (released at the latest with the window); a handle stays unique,

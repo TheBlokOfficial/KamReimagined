@@ -29,6 +29,7 @@ include(Dependencies)
 add_subdirectory(src)
 add_subdirectory(tools/market_ratios)
 add_subdirectory(tools/asset_import)
+add_subdirectory(tools/window_spike)
 
 if(KR_BUILD_TESTS)
     enable_testing()
