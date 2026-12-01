@@ -148,6 +148,9 @@ namespace {
                 fail("save/load at tick " + std::to_string(saveTick) + ": hash after loading " +
                      std::to_string(stateHash(resumed.world)) + " differs from the saved world's " +
                      std::to_string(hashAtSave));
+            } else if (saveToMemory(resumed.world) != saved) {
+                // Covers the saved but unhashed state, such as the older chart samples.
+                fail("save/load at tick " + std::to_string(saveTick) + ": re-saved bytes differ");
             } else {
                 ScenarioRun run(resumed);
                 run.advance(end - saveTick);

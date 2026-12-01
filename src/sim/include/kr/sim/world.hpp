@@ -206,8 +206,13 @@ namespace kr::sim {
 
         // The results charts' sampling period in ticks (ADR-0025 G6): the mission mode decides it and sim
         // does not know the mode, so setup passes it. 0, a world's start, takes no samples. State: saved and
-        // hashed.
-        void setChartPeriod(std::uint32_t period) noexcept { m_chartPeriod = period; }
+        // hashed. A no-op once a sample exists: the load check bounds the sample count by one period over
+        // the whole run.
+        void setChartPeriod(std::uint32_t period) noexcept {
+            if (m_chartSampleCount == 0) {
+                m_chartPeriod = period;
+            }
+        }
         [[nodiscard]] std::uint32_t chartPeriod() const noexcept { return m_chartPeriod; }
         // The samples taken so far, one on tick 1 and one on every tick divisible by chartPeriod(), after the
         // goals, until kMaxChartSamples; the same for every charted hand.

@@ -186,6 +186,28 @@ TEST_CASE("A truncated or foreign save fails cleanly", "[content][save]") {
     CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Unreadable);
 }
 
+// The local hand indexes per-hand state on the first frame, so a hand past the last player is a damaged save.
+TEST_CASE("A save with a local hand past the last player is corrupt", "[content][save]") {
+    const fs::path path = tempSave("local_hand");
+    SaveFile save = headlessSave();
+    save.header.localHand = kr::sim::kMaxPlayers - 1;
+    save.session.localHand = kr::sim::kMaxPlayers - 1;
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Ok);
+
+    save.header.localHand = kr::sim::kMaxPlayers;
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Corrupt);
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt);
+
+    save.header.localHand = 0;
+    save.session.localHand = kr::sim::kMaxPlayers;
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Ok);
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt);
+    fs::remove(path);
+}
+
 // Active pause (deviation #59): orders given while no tick runs wait in the world's queue (which a save
 // keeps) and are logged and applied at the first tick after the resume, as if they were given at that tick.
 TEST_CASE("Orders issued during a pause run at the resume tick, in issue order", "[content][save]") {
