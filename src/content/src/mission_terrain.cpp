@@ -197,6 +197,10 @@ namespace kr::content::detail {
                     setRgbColor(command);
                     return;
                 }
+                if (name == "ADD_GOAL" || name == "ADD_LOST_GOAL") {
+                    addGoal(command, name == "ADD_LOST_GOAL");
+                    return;
+                }
                 if (name == "SET_ALLIANCE") {
                     addAlliance(command);
                     return;
@@ -474,6 +478,33 @@ namespace kr::content::detail {
                     .r = static_cast<std::uint8_t>(bgr & 0xFFU),
                     .g = static_cast<std::uint8_t>((bgr >> 8U) & 0xFFU),
                     .b = static_cast<std::uint8_t>((bgr >> 16U) & 0xFFU)};
+            }
+
+            // ADD_GOAL / ADD_LOST_GOAL condition status message player (mission-goals.md P0..P3): the status
+            // is ignored; a message id drops an ADD_GOAL but keeps an ADD_LOST_GOAL, as Remake does. A
+            // condition the goals do not support is dropped with a warning, a target out of the hands
+            // silently.
+            void addGoal(const data::MissionCommand& command, bool survive) {
+                const auto condition = command.param(0);
+                const auto target = command.param(3);
+                if (!condition || !target || *target < 0 || *target >= kMaxHands) {
+                    return;
+                }
+                if (*condition != 3 && *condition != 4 && *condition != 6 && *condition != 7 &&
+                    *condition != 8) {
+                    m_result.stats.warnings.push_back(
+                        missionWarning(command, m_hand,
+                                       "goal condition " + std::to_string(*condition) + " is not supported"));
+                    return;
+                }
+                if (!survive && command.param(2).value_or(0) != 0) {
+                    return;
+                }
+                m_result.goals.push_back(
+                    {.hand = static_cast<std::uint8_t>(*m_hand),
+                     .kind = survive ? MissionGoalKind::Survive : MissionGoalKind::Victory,
+                     .condition = static_cast<std::uint8_t>(*condition),
+                     .target = static_cast<std::uint8_t>(*target)});
             }
 
             // SET_ALLIANCE: one side of the relation, combat-alliances.md §1. A hand is always its own ally.

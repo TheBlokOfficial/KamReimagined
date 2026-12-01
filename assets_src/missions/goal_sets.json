@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "sets": [
+    {"condition": 3, "houses": ["store", "school", "barracks", "town_hall"]},
+    {"condition": 4, "units": ["any_warrior"]},
+    {"condition": 6, "houses": ["barracks", "coal_mine", "weapon_workshop", "armor_workshop", "stables", "iron_mine", "iron_smithy", "weapon_smithy", "armor_smithy", "town_hall", "siege_workshop"], "units": ["any_warrior"]},
+    {"condition": 7, "houses": ["school"], "units": ["any_serf"]},
+    {"condition": 8, "houses": ["store", "school", "inn"]}
+  ]
+}

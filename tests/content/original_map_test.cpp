@@ -486,6 +486,23 @@ TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game]
     CHECK(world.alliance(1, 2) == Alliance::Enemy); // the later command wins
 }
 
+// mission-goals.md P0..P3: ADD_GOAL is a victory goal and ADD_LOST_GOAL a survive goal; the status is
+// ignored; a message id drops an ADD_GOAL but keeps an ADD_LOST_GOAL; conditions outside 3, 4, 6, 7, 8 and
+// targets outside the hands are dropped; a command before SET_CURR_PLAYER belongs to no hand.
+TEST_CASE("ADD_GOAL and ADD_LOST_GOAL keep the goals Remake keeps", "[game][mission]") {
+    const auto result = loadMission(flatMap(), "!ADD_GOAL 3 1 0 1 !SET_CURR_PLAYER 2 !ADD_GOAL 3 1 0 1 "
+                                               "!ADD_GOAL 4 0 7 1 !ADD_LOST_GOAL 6 1 7 2 !ADD_GOAL 1 1 0 1 "
+                                               "!ADD_GOAL 5 1 0 1 !ADD_GOAL 9 1 0 1 !ADD_GOAL 7 1 0 27 "
+                                               "!ADD_GOAL 8 1 0 -1 !ADD_LOST_GOAL 7 1 0 2 !ADD_GOAL 8");
+    using kr::content::MissionGoal;
+    using kr::content::MissionGoalKind;
+    REQUIRE(result.map.has_value());
+    CHECK(
+        result.map->goals ==
+        std::vector<MissionGoal>{{.hand = 2, .kind = MissionGoalKind::Victory, .condition = 3, .target = 1},
+                                 {.hand = 2, .kind = MissionGoalKind::Survive, .condition = 6, .target = 2},
+                                 {.hand = 2, .kind = MissionGoalKind::Survive, .condition = 7, .target = 2}});
+}
 // BLOCK_HOUSE / RELEASE_HOUSE / RELEASE_ALL_HOUSES take the house script id of SET_HOUSE; only the Store is
 // unlocked at the start (house_types.hpp releasedBy). An id out of range, 26 (no type) and a command before
 // SET_CURR_PLAYER are ignored.

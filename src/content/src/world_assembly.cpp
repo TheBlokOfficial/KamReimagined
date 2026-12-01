@@ -1,5 +1,6 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/combat_rules.hpp>
+#include <kr/data/goal_sets.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/house.hpp>
@@ -227,6 +228,14 @@ namespace kr::content {
             sim::TreeRules(objectRules.table.trees, objectRules.table.treeAges, objectRules.table.saplings,
                            data.mapElements, objectRules.table.objects);
         data.fieldStages = objectRules.table.fields;
+
+        auto goalSets =
+            data::readGoalSets(dataDir / "missions" / "goal_sets.json", data.houseTypes, types.table);
+        if (!goalSets.ok()) {
+            out.error = goalSets.error.toString();
+            return out;
+        }
+        data.goalSets = std::move(goalSets.table);
 
         out.data = std::move(data);
         return out;

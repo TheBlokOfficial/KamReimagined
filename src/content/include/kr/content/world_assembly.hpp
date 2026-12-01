@@ -3,6 +3,7 @@
 #include <kr/content/original_map.hpp>
 #include <kr/data/build_menu.hpp>
 #include <kr/data/deposit_table.hpp>
+#include <kr/data/goal_sets.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -49,6 +50,7 @@ namespace kr::content {
         sim::UnitDefinitions unitDefinitions;         // units.json + unit.dat + movement.json + combat.json
         sim::TreeRules treeRules;                     // map_objects.json
         data::FieldStages fieldStages;                // map_objects.json
+        data::GoalSets goalSets;                      // goal_sets.json: mission goal conditions 3, 4, 6, 7, 8
     };
 
     struct SimDataResult {
