@@ -48,7 +48,7 @@ namespace kr::data {
                     channels = le16(wav, body + 2);
                     clip.sampleRate = static_cast<int>(le32(wav, body + 4));
                     clip.sourceBits = static_cast<int>(le16(wav, body + 14));
-                    haveFormat = le16(wav, body) == 1 && channels >= 1 &&
+                    haveFormat = le16(wav, body) == 1 && channels >= 1 && clip.sampleRate > 0 &&
                                  (clip.sourceBits == 8 || clip.sourceBits == 16);
                 } else if (std::memcmp(wav.data() + at, "data", 4) == 0) {
                     if (!haveFormat) {

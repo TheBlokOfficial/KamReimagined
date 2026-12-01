@@ -2,6 +2,8 @@
 
 #include "mission_units.hpp"
 
+#include <kr/data/goal_sets.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -490,8 +492,7 @@ namespace kr::content::detail {
                 if (!condition || !target || *target < 0 || *target >= kMaxHands) {
                     return;
                 }
-                if (*condition != 3 && *condition != 4 && *condition != 6 && *condition != 7 &&
-                    *condition != 8) {
+                if (!data::isSupportedGoalCondition(*condition)) {
                     m_result.stats.warnings.push_back(
                         missionWarning(command, m_hand,
                                        "goal condition " + std::to_string(*condition) + " is not supported"));

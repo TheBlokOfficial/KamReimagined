@@ -137,3 +137,9 @@ TEST_CASE("wav file: reads PCM past a footer, rejects other formats", "[data][so
     CHECK_FALSE(readWavFile(floatPath).clip);
     std::filesystem::remove(floatPath);
 }
+
+TEST_CASE("wav file: a zero sample rate is rejected", "[data][sound]") {
+    const auto path = writeTemp("kr_rate0.wav", wav(16, 0, {1, 0}));
+    CHECK_FALSE(readWavFile(path).clip);
+    std::filesystem::remove(path);
+}

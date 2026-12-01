@@ -1,6 +1,7 @@
 #include <kr/data/own_texts.hpp>
 
 #include <charconv>
+#include <set>
 #include <utility>
 
 namespace kr::data {
@@ -27,6 +28,7 @@ namespace kr::data {
 
         OwnTextsResult result;
         result.libraries.resize(chain.size());
+        std::set<std::uint32_t> seen;
         for (const JsonMember& entry : root.members()) {
             std::uint32_t id = 0;
             const char* end = entry.key.data() + entry.key.size();
@@ -36,6 +38,9 @@ namespace kr::data {
                 return failure(entry.value.error("a text id must be a number from " +
                                                  std::to_string(kOwnTextBase) + " to " +
                                                  std::to_string(TextLibrary::kMaxId)));
+            }
+            if (!seen.insert(id).second) {
+                return failure(entry.value.error("a text id is repeated"));
             }
             if (!entry.value.isObject()) {
                 return failure(entry.value.error("a text must be an object of language codes"));
@@ -47,6 +52,9 @@ namespace kr::data {
                 }
                 for (std::size_t i = 0; i < chain.size(); ++i) {
                     if (chain[i] == language.key) {
+                        if (result.libraries[i].find(id) != nullptr) {
+                            return failure(language.value.error("a text is given twice for one language"));
+                        }
                         result.libraries[i].set(id, std::string(*text));
                     }
                 }

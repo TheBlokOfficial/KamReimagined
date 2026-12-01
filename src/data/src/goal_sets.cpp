@@ -11,11 +11,6 @@ namespace kr::data {
 
         namespace jf = json_fields;
 
-        // The Remake conditions that have a set; 1, 2 and 5 are not about things that exist (ADR-0025).
-        bool supportedCondition(std::int64_t condition) noexcept {
-            return condition == 3 || condition == 4 || condition == 6 || condition == 7 || condition == 8;
-        }
-
         bool readHouses(const JsonValue& entry, const HouseTypeTable& houses, GoalSet& set,
                         JsonError& error) {
             std::vector<std::string> keys;
@@ -84,7 +79,7 @@ namespace kr::data {
                                        std::uint8_t{255})) {
                 return false;
             }
-            if (!supportedCondition(set.condition)) {
+            if (!isSupportedGoalCondition(set.condition)) {
                 error = entry.find("condition").error("condition must be 3, 4, 6, 7 or 8");
                 return false;
             }
