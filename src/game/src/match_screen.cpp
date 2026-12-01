@@ -152,8 +152,18 @@ namespace kr::game {
             }
             m_ui->panel().showHold(won, size.width, size.height);
         }
+        const auto selectedBefore = m_input.selection();
+        const auto citizenBefore = m_input.unitSelection();
         m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
                        m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
+        if (m_sound !=
+            nullptr) { // a new selection of the local hand speaks; an ally's or enemy's never selects
+            if (m_input.selection() && m_input.selection() != selectedBefore) {
+                m_sound->onSelect(m_session.world(), m_input.selection()->member);
+            } else if (!m_input.unitSelection().empty() && m_input.unitSelection() != citizenBefore) {
+                m_sound->onSelect(m_session.world(), m_input.unitSelection());
+            }
+        }
         if (m_ui != nullptr && paused(PauseSource::Hold)) {
             switch (m_ui->panel().takeHoldChoice()) {
             case HoldChoice::Continue:
@@ -228,7 +238,9 @@ namespace kr::game {
     // that may have removed its units.
     void MatchScreen::phaseEvents() {
         m_input.onEvents(m_session.world(), m_session.frameEvents());
+        const std::vector<sim::Command> issued = m_session.takeIssued();
         if (m_sound != nullptr) { // a paused frame holds no events
+            m_sound->onOrders(issued, m_session.world());
             m_sound->onFrame(m_session.world().tickCount(), m_session.frameEvents(), m_session.world(),
                              m_input.localHand(), m_input.camera().centreX, m_input.camera().centreY);
         }

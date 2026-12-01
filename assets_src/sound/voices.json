@@ -1,0 +1,26 @@
+{
+  "comment": "Unit voices (ADR-0028): speech folders of data/sfx/speech.<loc>/, backups for a missing folder, and the warrior voice and fixed variants each citizen borrows (select variant 0-based; death is kept for the death sound).",
+  "folders": {
+    "militia": "militia", "axe_fighter": "axeman", "sword_fighter": "swordman", "bowman": "bowman",
+    "crossbowman": "crossbowman", "lance_carrier": "lanceman", "pikeman": "pikeman", "scout": "cavalry",
+    "knight": "knights", "barbarian": "barbarian", "rebel": "rebel", "rogue": "rogue", "warrior": "warrior",
+    "vagabond": "vagabond"
+  },
+  "backups": {"rebel": "bowman", "rogue": "lanceman", "warrior": "barbarian", "vagabond": "cavalry"},
+  "citizens": {
+    "serf": {"voice": "militia", "select": 3, "death": 1},
+    "woodcutter": {"voice": "axe_fighter", "select": 0, "death": 0},
+    "miner": {"voice": "bowman", "select": 2, "death": 1},
+    "animal_breeder": {"voice": "sword_fighter", "select": 0, "death": 2},
+    "farmer": {"voice": "militia", "select": 1, "death": 2},
+    "carpenter": {"voice": "crossbowman", "select": 1, "death": 0},
+    "baker": {"voice": "lance_carrier", "select": 1, "death": 0},
+    "butcher": {"voice": "scout", "select": 0, "death": 2},
+    "fisher": {"voice": "vagabond", "select": 2, "death": 0},
+    "builder": {"voice": "knight", "select": 1, "death": 1},
+    "stonemason": {"voice": "pikeman", "select": 1, "death": 1},
+    "smith": {"voice": "knight", "select": 3, "death": 4},
+    "metallurgist": {"voice": "pikeman", "select": 3, "death": 2},
+    "recruit": {"voice": "bowman", "select": 3, "death": 0}
+  }
+}

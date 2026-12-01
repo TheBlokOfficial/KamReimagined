@@ -50,6 +50,7 @@ kr_add_tests(data
         data/unit_types_kam_remake_test.cpp
         data/market_look_test.cpp
         data/market_ratios_test.cpp
+        data/unit_voices_test.cpp
         data/ware_distribution_test.cpp
         data/ware_types_test.cpp
         data/work_plans_test.cpp
@@ -75,6 +76,7 @@ target_compile_definitions(kr_data_tests PRIVATE
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
     KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares"
+    KR_SOUND_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/sound"
     KR_MISSIONS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/missions")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)

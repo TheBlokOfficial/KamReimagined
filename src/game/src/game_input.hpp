@@ -127,6 +127,8 @@ namespace kr::game {
         // when none, and again once the group dies. Presentation state outside World, read by the panel and
         // the march orders (ADR-0010 pkt 2).
         [[nodiscard]] const std::optional<GroupSelection>& selection() const noexcept { return m_selection; }
+        // The citizen shown on the unit page; empty when none.
+        [[nodiscard]] sim::EntityId<sim::Unit> unitSelection() const noexcept { return m_unit; }
         // The house the player selected (a left click on one of the local hand's houses with no unit under
         // the pointer), shown on the house page; empty when none, and again once the house is destroyed.
         [[nodiscard]] sim::EntityId<sim::House> houseSelection() const noexcept { return m_house; }

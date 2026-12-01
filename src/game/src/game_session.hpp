@@ -25,6 +25,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::game {
@@ -63,7 +64,13 @@ namespace kr::game {
 
         // Gives `command` to the world as issued by `hand`, for the player's actions right after they happen
         // (ADR-0010 pkt 2); it runs at the end of the next tick.
-        void enqueue(std::uint8_t hand, const sim::Command& command) { m_world.enqueue(hand, command); }
+        void enqueue(std::uint8_t hand, const sim::Command& command) {
+            m_issued.push_back(command);
+            m_world.enqueue(hand, command);
+        }
+        // The commands enqueue() took since the last call, for the unit voices; they are all the local
+        // hand's.
+        [[nodiscard]] std::vector<sim::Command> takeIssued() { return std::exchange(m_issued, {}); }
 
         // The players' colours in hand order, which decide the selected flag's colour
         // (render::selectedFlagTeam).
@@ -176,6 +183,7 @@ namespace kr::game {
         std::vector<std::int32_t> m_frameSprites;            // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;
         std::vector<sim::WorldEvent> m_frameEvents; // cleared at the start of advance()
+        std::vector<sim::Command> m_issued;         // presentation only, never saved
         // Presentation only, not saved: a load mid-fall drops the animation. Pruned as it is drawn.
         std::vector<render::FallingTree> m_fallingTrees;
     };
