@@ -18,8 +18,11 @@ namespace kr::game {
         ui::Control& bottom = m_tree.control(m_bottom);
         bottom.tileY = true;
         bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
+        // One parent for the four tabs: the stone background is windowed by the position under the page's
+        // root, so as separate roots each tab restarted the pattern instead of continuing it as in Remake.
+        m_tabRow = m_tree.addPanel(tabRowBox(0));
         for (std::int32_t i = 0; i < kTabCount; ++i) {
-            const ui::ControlId tab = m_tree.addButton(tabBox(i, 0), m_tree.gui(kTabIconSprite + i));
+            const ui::ControlId tab = m_tree.addButton(tabInRow(i), m_tree.gui(kTabIconSprite + i), m_tabRow);
             m_tree.control(tab).hint = m_texts.text(static_cast<std::uint32_t>(kTabHintText + i));
             m_tabs[static_cast<std::size_t>(i)] = tab;
         }
@@ -307,9 +310,7 @@ namespace kr::game {
         ui::Control& bottom = m_tree.control(m_bottom);
         bottom.box = {0, top, kPanelWidth, std::max(windowHeight - top, 0)};
         bottom.visible = windowHeight > top;
-        for (std::int32_t i = 0; i < kTabCount; ++i) {
-            m_tree.control(tab(i)).box = tabBox(i, windowHeight);
-        }
+        m_tree.control(m_tabRow).box = tabRowBox(windowHeight);
         m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);

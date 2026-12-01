@@ -30,6 +30,14 @@ namespace kr::game {
                 kTabHeight};
     }
 
+    // The strip holding the four tabs, and tab `index` inside it.
+    [[nodiscard]] constexpr ui::Box tabRowBox(std::int32_t windowHeight) noexcept {
+        return {0, panelControlsTop(windowHeight) + kTabOffsetY, kPanelWidth, kTabHeight};
+    }
+    [[nodiscard]] constexpr ui::Box tabInRow(std::int32_t index) noexcept {
+        return {kTabPadX + kTabStepX * index, 0, kTabWidth, kTabHeight};
+    }
+
     // A click on the house page, with the modifiers and the button as at the release: Shift keeps the erase
     // mode after Destroy/Cancel; the order buttons take the step from all three. `slot` is the order row's.
     struct HouseClick {
@@ -174,12 +182,14 @@ namespace kr::game {
     inline constexpr std::uint32_t kMenuMapText = 1102;
     // Button and label rows of the menu page, then of the quit page, from the sub-panel's top.
     inline constexpr std::int32_t kMenuLoadY = ui::kSidePageTop;
-    // The five buttons step by the shared button step; each label block (name, value) follows after the
+    // The first four buttons step by the shared button step; each label block (name, value) follows after the
     // shared gap, and the music player closes the page (all spacing from panel_kit.hpp).
     inline constexpr std::int32_t kMenuSaveY = kMenuLoadY + ui::kSidePageButtonStep;
     inline constexpr std::int32_t kMenuSettingsY = kMenuSaveY + ui::kSidePageButtonStep;
     inline constexpr std::int32_t kMenuGoalsY = kMenuSettingsY + ui::kSidePageButtonStep;
-    inline constexpr std::int32_t kMenuQuitY = kMenuGoalsY + ui::kSidePageButtonStep;
+    // Quit stays apart from the rest: Remake leaves 30 px between Settings (y 100) and Quit (y 160).
+    inline constexpr std::int32_t kMenuQuitGap = 30;
+    inline constexpr std::int32_t kMenuQuitY = kMenuGoalsY + kMenuButtonHeight + kMenuQuitGap;
     inline constexpr std::int32_t kMenuTimeLabelY = kMenuQuitY + kMenuButtonHeight + ui::kSidePageGap;
     inline constexpr std::int32_t kMenuTimeValueY = kMenuTimeLabelY + ui::kSidePageLabelStep;
     inline constexpr std::int32_t kMenuMapLabelY =
@@ -201,7 +211,7 @@ namespace kr::game {
     inline constexpr std::int32_t kQuitQuestionHeight = kQuitYesY - kQuitQuestionY - ui::kSidePageGap;
     inline constexpr std::int32_t kQuitBackY = kQuitYesY + ui::kSidePageButtonStep;
 
-    // The Goals button sits between Settings and Quit; the goals page lists the local hand's goals
+    // The Goals button sits after Settings, above the Quit gap; the goals page lists the local hand's goals
     // (deviations #57) in a few wrapped labels, text only, from the shared content top.
     inline constexpr std::int32_t kGoalSlots = 5;
     inline constexpr std::int32_t kGoalSlotStep = 62;
@@ -397,6 +407,7 @@ namespace kr::game {
         ui::ControlId m_timeLabel = ui::kNoControl;
         std::int64_t m_timeStep = -1; // real-time step of the last game-time text, -1 for none
         int m_shownSpeed = 0;
+        ui::ControlId m_tabRow = ui::kNoControl;
         std::array<ui::ControlId, kTabCount> m_tabs{};
         std::int32_t m_height = -1;
     };
