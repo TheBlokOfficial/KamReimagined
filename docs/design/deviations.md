@@ -348,6 +348,13 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 
 ## Menu i ekrany
 
+<a id="d60"></a>
+### #60 Wolni tragarze i budowniczowie na stronie statystyk
+
+**Remake:** tragarz i budowniczy mają po jednym kafelku 26 px w wierszu magazynu, szkoły, karczmy i targu, z samą liczbą jednostek.
+**U nas:** tragarz i budowniczy mają własny wiersz z kafelkami podwójnej szerokości i napisem `wolni/wszyscy` (np. `5/15`); wolny to jednostka czekająca na zadanie (tragarz bez dostawy, budowniczy bez budowy). Wszystkie cztery zakładki panelu mają wspólną szerokość, wysokość i górny margines treści; przycisk szczegółowych statystyk stoi na prawym końcu ostatniej linii.
+**Dlaczego:** gracz od razu widzi, czy brakuje mu tragarzy lub budowniczych. Przyjęte przez właściciela (sesja 137), do oceny w grze.
+
 <a id="d51"></a>
 ### #51 Napis pod logo i wersja
 

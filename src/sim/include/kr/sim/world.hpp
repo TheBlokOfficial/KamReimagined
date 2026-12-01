@@ -199,6 +199,10 @@ namespace kr::sim {
         [[nodiscard]] const HandStats& handStats(std::uint8_t hand) const noexcept {
             return m_handStats[hand];
         }
+        // `hand`'s serfs or builders of `type` waiting for a job: isFreeCarrier or isFreeBuilder holds, so
+        // a unit walking to eat or eating counts as busy. 0 for any other type or a hand >= kMaxPlayers.
+        // Read from the units, not saved.
+        [[nodiscard]] std::uint32_t idleWorkers(std::uint8_t hand, UnitType type) const;
 
         // The results charts' sampling period in ticks (ADR-0025 G6): the mission mode decides it and sim
         // does not know the mode, so setup passes it. 0, a world's start, takes no samples. State: saved and

@@ -10,7 +10,12 @@ namespace kr::ui {
 
         constexpr int kLabelHeight = 14;
         constexpr int kQuantityLabelY = 16;
-        constexpr int kQuantityInset = 2; // the quantity's right edge is 2 px left of the icon's
+        constexpr int kQuantityInset = 2;          // the quantity's right edge is 2 px left of the icon's
+        constexpr std::int32_t kLockedSprite = 41; // GUI.rxx: the padlock of the build menu
+
+        int unitWidth(const StatsUnit& unit) {
+            return unit.idle ? 2 * kStatsUnitWidth : kStatsUnitWidth;
+        }
 
         std::string wipText(int count) {
             return count > 0 ? "+" + std::to_string(count) : std::string{};
@@ -32,8 +37,11 @@ namespace kr::ui {
         }
 
         int blockWidth(const StatsRow& row) {
-            return static_cast<int>(row.houses.size()) * kStatsHouseWidth +
-                   static_cast<int>(row.units.size()) * kStatsUnitWidth;
+            int width = static_cast<int>(row.houses.size()) * kStatsHouseWidth;
+            for (const StatsUnit& unit : row.units) {
+                width += unitWidth(unit);
+            }
+            return width;
         }
 
     }
@@ -72,9 +80,9 @@ namespace kr::ui {
                 tree.control(id).visible = false;
             }
         }
-        m_showButton = tree.addFlatButton(
-            {kStatsPageWidth - kStatsShowSize, 2 * kStatsLineHeight, kStatsShowSize, kStatsShowSize},
-            tree.gui(kStatsShowSprite), m_page);
+        m_showButton =
+            tree.addFlatButton({kStatsPageWidth - kStatsShowSize, 0, kStatsShowSize, kStatsShowSize},
+                               tree.gui(kStatsShowSprite), m_page);
     }
 
     void StatsPanel::place(UiTree& tree, int x, int y) const {
@@ -90,6 +98,8 @@ namespace kr::ui {
             widths.push_back(blockWidth(row));
         }
         const std::vector<StatsSpot> spots = packStatsBlocks(widths, kStatsPageWidth, kStatsLines);
+        const auto lineY = [](int line) { return kSidePageTop + line * kStatsLineHeight; };
+        tree.control(m_showButton).box.y = lineY(spots.empty() ? 0 : spots.back().line);
 
         std::size_t cellIndex = 0;
         const auto putCell = [&](int x, int y, int width, std::int32_t sprite, const std::string& hint,
@@ -121,16 +131,17 @@ namespace kr::ui {
             Control& bevel = tree.control(m_bevels[i]);
             bevel.visible = i < model->rows.size();
             if (bevel.visible) {
-                bevel.box = {spots[i].x, spots[i].line * kStatsLineHeight, widths[i], kStatsBlockHeight};
+                bevel.box = {spots[i].x, lineY(spots[i].line), widths[i], kStatsBlockHeight};
             }
         }
         for (std::size_t i = 0; i < model->rows.size() && i < m_bevels.size(); ++i) {
             const StatsRow& row = model->rows[i];
-            const int y = spots[i].line * kStatsLineHeight;
+            const int y = lineY(spots[i].line);
             int x = spots[i].x;
             for (const StatsHouse& house : row.houses) {
-                putCell(x, y, kStatsHouseWidth, house.icon, house.name, house.wip,
-                        quantityText(house.quantity), kWhite, std::nullopt, house.quantity + house.wip > 0);
+                putCell(x, y, kStatsHouseWidth, house.locked ? kLockedSprite : house.icon, house.name,
+                        house.wip, quantityText(house.quantity), kWhite, std::nullopt,
+                        house.quantity + house.wip > 0);
                 x += kStatsHouseWidth;
             }
             const bool lacking = shortage(row);
@@ -138,11 +149,14 @@ namespace kr::ui {
             for (const StatsUnit& unit : row.units) {
                 // The orange quantity reads 0, not the dash (ST7).
                 const bool orange = lacking && first;
-                putCell(x, y, kStatsUnitWidth, unit.icon, unit.name, unit.training,
-                        orange ? "0" : quantityText(unit.quantity), orange ? kStatsShortageColor : kWhite,
-                        model->teamColor, false);
+                const std::string quantity =
+                    unit.idle ? std::to_string(*unit.idle) + "/" + std::to_string(unit.quantity)
+                    : orange  ? "0"
+                              : quantityText(unit.quantity);
+                putCell(x, y, unitWidth(unit), unit.icon, unit.name, unit.training, quantity,
+                        orange ? kStatsShortageColor : kWhite, model->teamColor, false);
                 first = false;
-                x += kStatsUnitWidth;
+                x += unitWidth(unit);
             }
         }
         for (; cellIndex < m_cells.size(); ++cellIndex) {

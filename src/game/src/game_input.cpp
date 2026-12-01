@@ -32,6 +32,7 @@ namespace kr::game {
         // come from the types' statsSlot.
         constexpr std::size_t kStatsShortageRows = 11;
         constexpr std::int32_t kStatsUnitIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
+        constexpr std::uint32_t kStatsLockedHintText = 156; // TX_HOUSE_NOT_AVAILABLE
 
         // The right button or Alt: the school page's jump to the list's end, and its train button's 10.
         bool fillsQueue(const HouseClick& click) {
@@ -625,17 +626,18 @@ namespace kr::game {
             for (const std::size_t type : r < houseRows.size() ? houseRows[r] : std::vector<std::size_t>{}) {
                 const sim::HouseStats counts =
                     type < stats.houses.size() ? stats.houses[type] : sim::HouseStats{};
-                // Remake's row rule: shown when the hand can build the type or owns one; no locked sprite.
-                if (counts.quantity == 0 &&
-                    !world.houseUnlocked(m_options.localHand, static_cast<std::uint8_t>(type))) {
-                    continue;
-                }
-                row.houses.push_back({.icon = houseTypes[type].guiIcon,
-                                      .name = panel.texts().text(houseTypes[type].scriptId),
-                                      .quantity = counts.quantity,
-                                      .wip = counts.wip,
-                                      .open = counts.open,
-                                      .type = static_cast<std::uint8_t>(type)});
+                // Remake's rule (ST5): a type the hand can neither build nor owns stays in its row, locked.
+                const bool locked =
+                    counts.quantity == 0 &&
+                    !world.houseUnlocked(m_options.localHand, static_cast<std::uint8_t>(type));
+                row.houses.push_back(
+                    {.icon = houseTypes[type].guiIcon,
+                     .name = panel.texts().text(locked ? kStatsLockedHintText : houseTypes[type].scriptId),
+                     .quantity = counts.quantity,
+                     .wip = counts.wip,
+                     .open = counts.open,
+                     .type = static_cast<std::uint8_t>(type),
+                     .locked = locked});
             }
             for (const std::size_t type : r < unitRows.size() ? unitRows[r] : std::vector<std::size_t>{}) {
                 // Slice 14b fills the unit counters; until then they read zero.
@@ -645,7 +647,11 @@ namespace kr::game {
                     {.icon = kStatsUnitIconBase + static_cast<std::int32_t>(type),
                      .name = panel.texts().text(kUnitNameFirstText + unitTypes[type].datRecord),
                      .quantity = counts.quantity,
-                     .training = counts.training});
+                     .training = counts.training,
+                     .idle = unitTypes[type].key == "serf" || unitTypes[type].key == "builder"
+                                 ? std::optional<std::uint32_t>(world.idleWorkers(
+                                       m_options.localHand, static_cast<sim::UnitType>(type)))
+                                 : std::nullopt});
             }
         }
         panel.showStats(&m_statsModel);

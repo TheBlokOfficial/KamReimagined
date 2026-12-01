@@ -1,6 +1,6 @@
 {
   "units": [
-    {"id": 0, "key": "serf", "kind": "citizen", "datRecord": 0, "scriptUnitId": 0, "scriptGroupId": 0, "passability": "walk", "statsSlot": [12, 0]},
+    {"id": 0, "key": "serf", "kind": "citizen", "datRecord": 0, "scriptUnitId": 0, "scriptGroupId": 0, "passability": "walk", "statsSlot": [13, 0]},
     {"id": 1, "key": "woodcutter", "kind": "citizen", "datRecord": 1, "scriptUnitId": 1, "scriptGroupId": 1, "passability": "walk", "statsSlot": [1, 0]},
     {"id": 2, "key": "miner", "kind": "citizen", "datRecord": 2, "scriptUnitId": 2, "scriptGroupId": 2, "passability": "walk", "statsSlot": [9, 0]},
     {"id": 3, "key": "animal_breeder", "kind": "citizen", "datRecord": 3, "scriptUnitId": 3, "scriptGroupId": 3, "passability": "walk", "statsSlot": [5, 0]},
@@ -9,7 +9,7 @@
     {"id": 6, "key": "baker", "kind": "citizen", "datRecord": 6, "scriptUnitId": 6, "scriptGroupId": 6, "passability": "walk", "statsSlot": [4, 0]},
     {"id": 7, "key": "butcher", "kind": "citizen", "datRecord": 7, "scriptUnitId": 7, "scriptGroupId": 7, "passability": "walk", "statsSlot": [6, 0]},
     {"id": 8, "key": "fisher", "kind": "citizen", "datRecord": 8, "scriptUnitId": 8, "scriptGroupId": 8, "passability": "walk", "statsSlot": [2, 0]},
-    {"id": 9, "key": "builder", "kind": "citizen", "datRecord": 9, "scriptUnitId": 9, "scriptGroupId": 9, "passability": "walk", "statsSlot": [12, 1]},
+    {"id": 9, "key": "builder", "kind": "citizen", "datRecord": 9, "scriptUnitId": 9, "scriptGroupId": 9, "passability": "walk", "statsSlot": [13, 1]},
     {"id": 10, "key": "stonemason", "kind": "citizen", "datRecord": 10, "scriptUnitId": 10, "scriptGroupId": 10, "passability": "walk", "statsSlot": [0, 0]},
     {"id": 11, "key": "smith", "kind": "citizen", "datRecord": 11, "scriptUnitId": 11, "scriptGroupId": 11, "passability": "walk", "statsSlot": [8, 0]},
     {"id": 12, "key": "metallurgist", "kind": "citizen", "datRecord": 12, "scriptUnitId": 12, "scriptGroupId": 12, "passability": "walk", "statsSlot": [7, 0]},
