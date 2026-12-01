@@ -333,9 +333,9 @@ namespace kr::game {
             if (!units.empty()) {
                 // The arms grid, in ware id order (the order of the 'arms' group, as Remake's); the buttons
                 // the chosen type needs show pressed.
-                const sim::UnitType shown = barracksChosen
-                                                ? *barracksChosen
-                                                : world.unitChoice(localHand, sim::UnitChooser::Barracks);
+                const sim::UnitType shown =
+                    barracksChosen ? *barracksChosen
+                                   : pendingUnitChoice(world, localHand, sim::UnitChooser::Barracks);
                 const ChosenUnit picked = chooserOf(world, texts, units, shown);
                 const auto& unitTypes = world.unitDefinitions().types.types;
                 const data::UnitTypeDefinition& unit =
@@ -388,7 +388,7 @@ namespace kr::game {
             if (!units.empty()) {
                 // X1: the position in the list is the chosen type's; a type outside it shows the first.
                 const sim::UnitType shown =
-                    chosen ? *chosen : world.unitChoice(localHand, sim::UnitChooser::School);
+                    chosen ? *chosen : pendingUnitChoice(world, localHand, sim::UnitChooser::School);
                 const auto& unitTypes = world.unitDefinitions().types.types;
                 const auto record = [&unitTypes](sim::UnitType type) {
                     return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(type)].datRecord);

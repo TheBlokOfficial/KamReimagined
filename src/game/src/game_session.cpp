@@ -4,6 +4,7 @@
 
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
+#include <kr/game/pending_view.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/sim/world_save.hpp>
 
@@ -246,7 +247,9 @@ namespace kr::game {
         constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
         constexpr std::int32_t kScale = render::kSortKeyScale;
         constexpr std::size_t kFlagNumber = 249;
-        const sim::House* house = m_world.houses().get(selectedHouse);
+        // A queued rally command moves the flag at once (pending_view.hpp).
+        const std::optional<sim::House> pending = pendingHouse(m_world, selectedHouse);
+        const sim::House* house = pending ? &*pending : nullptr;
         const std::span<const render::SpriteGeometry> geometry =
             m_sprites->geometry(render::WorldArchive::Gui);
         if (house == nullptr || !house->rallyPoint || kFlagNumber > geometry.size() ||
@@ -273,7 +276,8 @@ namespace kr::game {
     // the sprites. Both ends are tile centres lifted by the terrain height there.
     void GameSession::drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
                                     sim::EntityId<sim::House> selectedHouse) {
-        const sim::House* house = m_world.houses().get(selectedHouse);
+        const std::optional<sim::House> pending = pendingHouse(m_world, selectedHouse);
+        const sim::House* house = pending ? &*pending : nullptr;
         if (house == nullptr || !house->rallyPoint || house->owner >= m_playerColors.size()) {
             return;
         }

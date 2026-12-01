@@ -455,8 +455,7 @@ namespace kr::game {
                     continue;
                 }
                 const sim::UnitType shown =
-                    m_schoolChoice ? *m_schoolChoice
-                                   : world.unitChoice(m_options.localHand, sim::UnitChooser::School);
+                    pendingUnitChoice(world, m_options.localHand, sim::UnitChooser::School);
                 if (click.action == ui::HouseAction::ChooserAct) {
                     // GH:1391-1403: RMB/Alt fills; else Shift puts the unit first, Ctrl second.
                     const bool fills = fillsQueue(click);
@@ -476,7 +475,6 @@ namespace kr::game {
                     target = previous ? 0 : units.size() - 1; // GH:1378-1386: the end of the list, no step
                 }
                 if (units[target] != shown) {
-                    m_schoolChoice = units[target];
                     session.enqueue(m_options.localHand,
                                     sim::SetUnitChoice{sim::UnitChooser::School, units[target]});
                 }
@@ -489,8 +487,7 @@ namespace kr::game {
                     continue;
                 }
                 const sim::UnitType shown =
-                    m_barracksChoice ? *m_barracksChoice
-                                     : world.unitChoice(m_options.localHand, sim::UnitChooser::Barracks);
+                    pendingUnitChoice(world, m_options.localHand, sim::UnitChooser::Barracks);
                 if (click.action == ui::HouseAction::ChooserAct) {
                     session.enqueue(
                         m_options.localHand,
@@ -507,7 +504,6 @@ namespace kr::game {
                     target = previous ? 0 : units.size() - 1;
                 }
                 if (units[target] != shown) {
-                    m_barracksChoice = units[target];
                     session.enqueue(m_options.localHand,
                                     sim::SetUnitChoice{sim::UnitChooser::Barracks, units[target]});
                 }
@@ -573,25 +569,14 @@ namespace kr::game {
         }
         panel.showGroup(model, seconds);
         std::optional<ui::HousePanelModel> houseModel;
-        if (m_schoolChoice &&
-            *m_schoolChoice == session.world().unitChoice(m_options.localHand, sim::UnitChooser::School)) {
-            m_schoolChoice.reset(); // the sim caught up
-        }
-        if (m_barracksChoice && *m_barracksChoice == session.world().unitChoice(m_options.localHand,
-                                                                                sim::UnitChooser::Barracks)) {
-            m_barracksChoice.reset();
-        }
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
-                                         session.playerColor(house->owner), m_options.wares, m_schoolChoice,
-                                         m_barracksChoice);
+                                         session.playerColor(house->owner), m_options.wares);
         }
         if (houseModel) {
             houseModel->confirmDemolish = m_confirmDemolish;
         } else {
             m_confirmDemolish = false;
-            m_schoolChoice.reset();
-            m_barracksChoice.reset();
         }
         panel.showHouse(houseModel ? &*houseModel : nullptr);
     }
@@ -679,7 +664,7 @@ namespace kr::game {
                 ware.slots.push_back(
                     {.icon = type < houseTypes.size() ? houseTypes[type].guiIcon : 0,
                      .name = type < houseTypes.size() ? panel.texts().text(houseTypes[type].scriptId) : "",
-                     .value = world.wareDistribution(m_options.localHand, r, s)});
+                     .value = pendingWareDistribution(world, m_options.localHand, r, s)});
             }
         }
         panel.showRatios(&m_ratiosModel);

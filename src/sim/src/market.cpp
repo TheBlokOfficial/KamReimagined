@@ -40,12 +40,13 @@ namespace kr::sim {
 
     House* World::marketOf(std::uint8_t hand, EntityId<House> id) noexcept {
         House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        return house != nullptr && ownMarket(hand, *house) ? house : nullptr;
+    }
+
+    bool World::ownMarket(std::uint8_t hand, const House& house) const noexcept {
         // A world without the ratio table (the default) has no market.
-        if (house == nullptr || house->owner != hand || house->buildState != BuildState::Done ||
-            !m_houseTypes.types[house->type].market || m_marketRatios.wareKeys.empty()) {
-            return nullptr;
-        }
-        return house;
+        return house.owner == hand && house.buildState == BuildState::Done &&
+               m_houseTypes.types[house.type].market && !m_marketRatios.wareKeys.empty();
     }
 
     const data::MarketRatio* World::marketRatio(std::uint8_t from, std::uint8_t to) const noexcept {
@@ -148,20 +149,25 @@ namespace kr::sim {
         return true;
     }
 
-    void World::apply(std::uint8_t hand, const SetMarketWares& command) {
-        House* house = marketOf(hand, command.house);
+    bool World::changeHouse(std::uint8_t hand, House& house, const SetMarketWares& command) const noexcept {
         // M6: the wares stay while trades are left; From and To never hold the same ware.
-        if (house == nullptr || house->marketAmount > 0 ||
+        if (!ownMarket(hand, house) || house.marketAmount > 0 ||
             (command.ware >= kWareCount && command.ware != kNoWare) || command.side > MarketSide::To) {
-            return;
+            return false;
         }
-        std::uint8_t& side = command.side == MarketSide::From ? house->marketFrom : house->marketTo;
-        std::uint8_t& other = command.side == MarketSide::From ? house->marketTo : house->marketFrom;
+        std::uint8_t& side = command.side == MarketSide::From ? house.marketFrom : house.marketTo;
+        std::uint8_t& other = command.side == MarketSide::From ? house.marketTo : house.marketFrom;
         if (command.ware != kNoWare && other == command.ware) {
             other = kNoWare;
         }
         side = command.ware;
-        markLogisticsDirty();
+        return true;
+    }
+
+    void World::apply(std::uint8_t hand, const SetMarketWares& command) {
+        if (applyHouseCommand(hand, command)) {
+            markLogisticsDirty();
+        }
     }
 
     void World::apply(std::uint8_t hand, const SetMarketAmount& command) {

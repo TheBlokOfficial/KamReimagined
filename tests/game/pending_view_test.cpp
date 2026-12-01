@@ -5,6 +5,7 @@
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/data/ware_distribution.hpp>
 #include <kr/game/house_panel.hpp>
 #include <kr/game/pending_view.hpp>
 #include <kr/sim/world.hpp>
@@ -39,12 +40,20 @@ namespace {
             {.id = 0, .key = "smithy", .scriptId = 0, .plan = plan, .outputs = {"a", "b"}, .orders = true});
         houses.types.push_back(
             {.id = 1, .key = "store", .scriptId = 11, .plan = plan, .accepts = data::HouseAccepts::Any});
-        std::vector<data::HouseEconomy> economy(2);
+        houses.types.push_back(
+            {.id = 2, .key = "barracks", .scriptId = 21, .plan = plan, .equips = {"militia", "axe_fighter"}});
+        houses.types.push_back(
+            {.id = 3, .key = "school", .scriptId = 13, .plan = plan, .trains = {"serf", "builder"}});
+        std::vector<data::HouseEconomy> economy(4);
         economy[kSmithy].worker = 2;
         economy[kSmithy].outputs = {0, 1};
+        data::WareDistribution distribution;
+        distribution.rows.push_back(
+            {.ware = "coal", .id = 6, .slots = {{.house = "smithy", .houseType = kSmithy, .initial = 3}}});
         const std::array<data::MapElement, data::kMapElementCount> objects{};
         return sim::World(sim::Terrain(16, 16), 2, houses, std::move(definitions),
-                          sim::PassabilityRules(kinds.table, objects), {}, std::move(economy));
+                          sim::PassabilityRules(kinds.table, objects), {}, std::move(economy), {}, {}, {},
+                          std::move(distribution));
     }
 
     data::WareTable makeWares() {
@@ -57,8 +66,9 @@ namespace {
 
 }
 
-// Drift guard: the view folds the queue by its own copy of the sim's rules, so a rule changed in World::apply
-// without it shows a wrong panel for one tick. Both must end on the same values.
+// Drift guard: the view folds the queue through World::applyToHouse and the sim's tick through World::apply,
+// so a world-side step that changes a House field outside applyToHouse shows a wrong panel for one tick.
+// Both must end on the same values.
 TEST_CASE("pendingHouse: the folded queue equals the state the sim reaches", "[game][pending]") {
     sim::World world = makeWorld();
     const auto smithy = world.insertBuiltHouse(kSmithy, 0, 4, 8);
@@ -100,6 +110,65 @@ TEST_CASE("pendingHouse: the folded queue equals the state the sim reaches", "[g
     CHECK(storeView.repair == storeAfter.repair);
     CHECK(storeAfter.notAccept[3]);
     CHECK_FALSE(storeAfter.notAccept[4]);
+}
+
+TEST_CASE("pendingHouse: a queued rally point shows before the tick, an unreachable one is skipped",
+          "[game][pending]") {
+    sim::World world = makeWorld();
+    const auto barracks = world.insertBuiltHouse(2, 0, 4, 8);
+    REQUIRE_FALSE(barracks.empty());
+    const sim::TilePos tile{.x = 8, .y = 12};
+    REQUIRE(world.canSetRallyPoint(barracks, tile));
+
+    world.enqueue(0, sim::SetRallyPoint{barracks, tile});
+    world.enqueue(0, sim::SetRallyPoint{barracks, sim::TilePos{.x = 40, .y = 40}}); // off the map: dropped
+    world.enqueue(1, sim::SetRallyPoint{barracks, sim::TilePos{.x = 9, .y = 12}});  // another hand's: dropped
+    const sim::House view = *kr::game::pendingHouse(world, barracks);
+    CHECK(view.rallyPoint == tile);
+    CHECK_FALSE(world.houses().get(barracks)->rallyPoint); // the sim has not run it yet
+
+    world.tick();
+    CHECK(world.houses().get(barracks)->rallyPoint == view.rallyPoint);
+}
+
+TEST_CASE("pendingUnitChoice: a queued choice shows before the tick, one off the list is skipped",
+          "[game][pending]") {
+    sim::World world = makeWorld();
+    const auto axeFighter = static_cast<sim::UnitType>(15);
+    const auto builder = static_cast<sim::UnitType>(9);
+    REQUIRE(world.unitChoice(0, sim::UnitChooser::Barracks) != axeFighter);
+
+    world.enqueue(0, sim::SetUnitChoice{.building = sim::UnitChooser::Barracks, .unitType = axeFighter});
+    world.enqueue(0,
+                  sim::SetUnitChoice{.building = sim::UnitChooser::Barracks, .unitType = builder}); // dropped
+    world.enqueue(0, sim::SetUnitChoice{.building = sim::UnitChooser::School, .unitType = builder});
+    CHECK(kr::game::pendingUnitChoice(world, 0, sim::UnitChooser::Barracks) == axeFighter);
+    CHECK(kr::game::pendingUnitChoice(world, 0, sim::UnitChooser::School) == builder);
+    CHECK(kr::game::pendingUnitChoice(world, 1, sim::UnitChooser::Barracks) ==
+          world.unitChoice(1, sim::UnitChooser::Barracks)); // another hand's queue is not this one's
+
+    world.tick();
+    CHECK(world.unitChoice(0, sim::UnitChooser::Barracks) == axeFighter);
+    CHECK(world.unitChoice(0, sim::UnitChooser::School) == builder);
+}
+
+TEST_CASE("pendingWareDistribution: the last queued value shows before the tick, an invalid one is skipped",
+          "[game][pending]") {
+    sim::World world = makeWorld();
+    REQUIRE(world.wareDistribution(0, 0, 0) == 3);
+
+    world.enqueue(0, sim::SetWareDistribution{.ware = 0, .house = 0, .value = 1});
+    world.enqueue(0, sim::SetWareDistribution{.ware = 0, .house = 0, .value = 4});
+    world.enqueue(0,
+                  sim::SetWareDistribution{.ware = 0, .house = 0, .value = 9}); // above the maximum: dropped
+    world.enqueue(1, sim::SetWareDistribution{.ware = 0, .house = 0, .value = 0});
+    CHECK(kr::game::pendingWareDistribution(world, 0, 0, 0) == 4);
+    CHECK(kr::game::pendingWareDistribution(world, 1, 0, 0) == 0);
+    CHECK(world.wareDistribution(0, 0, 0) == 3); // the sim has not run it yet
+
+    world.tick();
+    CHECK(world.wareDistribution(0, 0, 0) == 4);
+    CHECK(world.wareDistribution(1, 0, 0) == 0);
 }
 
 TEST_CASE("housePanelModel: a queued ware block shows before the tick and a second click reads it",
