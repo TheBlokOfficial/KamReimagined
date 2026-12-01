@@ -42,8 +42,9 @@ namespace kr::game {
 
     // A house that is not Done (Fenced, Wood, Stone) gets the site page only (`model.site`), with no lines,
     // store cells or ware rows. A complete school of `localHand` gets the chooser (`model.school`) showing
-    // `chosen`, by default the hand's stored choice; a complete barracks of `localHand` gets the arms grid
-    // and the chooser (`model.barracks`) showing `barracksChosen`, by default the hand's barracks choice.
+    // `chosen`, by default the hand's choice with its queued commands (pendingUnitChoice); a complete
+    // barracks of `localHand` gets the arms grid and the chooser (`model.barracks`) showing `barracksChosen`,
+    // by default likewise the hand's barracks choice.
     [[nodiscard]] std::optional<ui::HousePanelModel>
     housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,

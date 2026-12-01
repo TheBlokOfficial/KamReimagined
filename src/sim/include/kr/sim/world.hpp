@@ -253,6 +253,19 @@ namespace kr::sim {
         // barracks and a walkable tile on the map that the door, or the tile beside it, reaches. The input
         // asks it too.
         [[nodiscard]] bool canSetRallyPoint(EntityId<House> house, TilePos tile) const noexcept;
+        // The house-panel commands as a rule on a House value (command-feedback-recon CF2), so a caller
+        // folding pendingCommands() into a copy holds no rules of its own: World::apply runs these through
+        // the same call and adds only the world's side (logistics, statistics). `house` is the state of
+        // living house `id`, the house itself or a copy; true and changed as World::apply changes it when
+        // `hand` issues `command`, false and no change when the sim would drop it, for another house, or
+        // for a command outside SetRepair, SetWareOrder, SetRallyPoint, SetMarketWares, SetDeliveryMode,
+        // SetHouseAccept, SetHouseTakeOut, SetBarracksRecruitAccept, SetClosedForWorker, SetWoodcutterMode.
+        // SetMarketAmount is not one: it trades at once, which needs the world.
+        [[nodiscard]] bool applyToHouse(std::uint8_t hand, EntityId<House> id, House& house,
+                                        const Command& command) const;
+        // Whether World::apply runs these from `hand`; each then sets the one value it names.
+        [[nodiscard]] bool accepts(std::uint8_t hand, const SetUnitChoice& command) const noexcept;
+        [[nodiscard]] bool accepts(std::uint8_t hand, const SetWareDistribution& command) const noexcept;
 
         // House and field plans (ADR-0018 point 3, P1, P2), iterated by slot. State: saved and hashed.
         [[nodiscard]] const Pool<HousePlan>& housePlans() const noexcept { return m_housePlans; }
@@ -702,8 +715,29 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const SetWoodcutterMode& command);
         // D3: a pending mode becomes real in the houses update of its tick; the pass pairs it at once (D4).
         void updateDeliveryMode(House& house) noexcept;
+        // The House part of each applyToHouse command, with the owner check; World::apply adds the rest.
+        bool changeHouse(std::uint8_t hand, House& house, const SetRepair& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetWareOrder& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetRallyPoint& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetMarketWares& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetDeliveryMode& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetHouseAccept& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetHouseTakeOut& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house,
+                         const SetBarracksRecruitAccept& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetClosedForWorker& command) const noexcept;
+        bool changeHouse(std::uint8_t hand, House& house, const SetWoodcutterMode& command) const noexcept;
+        // The apply of a command whose House part is its changeHouse: run it on the living house it names.
+        template <class T> bool applyHouseCommand(std::uint8_t hand, const T& command) {
+            House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
+            return house != nullptr && changeHouse(hand, *house, command);
+        }
+        // canSetRallyPoint's test on a house value.
+        [[nodiscard]] bool canSetRallyPoint(const House& house, TilePos tile) const noexcept;
         // X1: the hand's complete market `id` while the world has market ratios; null otherwise.
         [[nodiscard]] House* marketOf(std::uint8_t hand, EntityId<House> id) noexcept;
+        // marketOf's test on a house value.
+        [[nodiscard]] bool ownMarket(std::uint8_t hand, const House& house) const noexcept;
         // The ratio of trading `from` for `to`: null unless both are wares, they differ and neither side of
         // the ratio is 0.
         [[nodiscard]] const data::MarketRatio* marketRatio(std::uint8_t from, std::uint8_t to) const noexcept;

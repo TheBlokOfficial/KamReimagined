@@ -75,12 +75,16 @@ namespace kr::sim {
 
     bool World::canSetRallyPoint(EntityId<House> id, TilePos tile) const noexcept {
         const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
-        if (house == nullptr || house->buildState != BuildState::Done || !isBarracks(*house) ||
+        return house != nullptr && canSetRallyPoint(*house, tile);
+    }
+
+    bool World::canSetRallyPoint(const House& house, TilePos tile) const noexcept {
+        if (house.buildState != BuildState::Done || !isBarracks(house) ||
             !m_terrain.containsTile(tile.x, tile.y) ||
             !m_passability.passable(tile.x, tile.y, Passability::Walk)) {
             return false;
         }
-        const TilePos door = doorOf(*this, *house);
+        const TilePos door = doorOf(*this, house);
         const AreaId area = m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk);
         // X2: the walk may start below the door or beside that tile, in this order.
         return std::ranges::any_of(
@@ -92,14 +96,18 @@ namespace kr::sim {
             });
     }
 
-    void World::apply(std::uint8_t hand, const SetRallyPoint& command) {
-        House* house = m_houses.isAlive(command.house) ? m_houses.get(command.house) : nullptr;
-        if (house == nullptr || house->owner != hand || !canSetRallyPoint(command.house, command.tile)) {
-            return;
+    bool World::changeHouse(std::uint8_t hand, House& house, const SetRallyPoint& command) const noexcept {
+        if (house.owner != hand || !canSetRallyPoint(house, command.tile)) {
+            return false;
         }
-        const TilePos door = doorOf(*this, *house);
+        const TilePos door = doorOf(*this, house);
         // Remake keeps an unset point as the door tile, so setting it there unsets it.
-        house->rallyPoint = command.tile == door ? std::nullopt : std::optional{command.tile};
+        house.rallyPoint = command.tile == door ? std::nullopt : std::optional{command.tile};
+        return true;
+    }
+
+    void World::apply(std::uint8_t hand, const SetRallyPoint& command) {
+        static_cast<void>(applyHouseCommand(hand, command));
     }
 
     bool World::placeRecruit(EntityId<House> id) {
