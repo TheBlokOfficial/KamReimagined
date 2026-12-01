@@ -20,6 +20,7 @@ namespace kr::content::detail {
         std::vector<MissionGroupOrder> groupOrders;         // in command order
         std::vector<MissionAlliance> alliances;             // in command order
         std::vector<MissionHouseLock> houseLocks;           // in command order
+        std::vector<MissionGoal> goals;                     // in command order
         // Row-major by tile, one per tile (the last command on it): the fields still there after the
         // houses and roads.
         std::vector<MissionField> fields;

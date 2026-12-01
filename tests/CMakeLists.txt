@@ -62,7 +62,8 @@ kr_add_tests(data
         data/localized_texts_test.cpp
         data/own_texts_test.cpp
         data/scenario_palette_test.cpp
-        data/mission_unlocks_test.cpp)
+        data/mission_unlocks_test.cpp
+        data/goal_sets_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts"
     KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
@@ -71,7 +72,8 @@ target_compile_definitions(kr_data_tests PRIVATE
     KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
-    KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares")
+    KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares"
+    KR_MISSIONS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/missions")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
 

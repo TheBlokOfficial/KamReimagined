@@ -88,3 +88,25 @@ TEST_CASE("a map path that cannot be read is an error naming it", "[content][mat
     CHECK_FALSE(assembled.ok());
     CHECK(assembled.error.find("missing.map") != std::string::npos);
 }
+
+// ADR-0025 (mission goals), TSK04's script: hand 0 must keep its store/school/barracks/town hall (condition
+// 3) and beat hands 1 and 2 (conditions 3 and 4); the file order is kept.
+TEST_CASE("a campaign mission's ADD_GOAL and ADD_LOST_GOAL reach the map in file order", "[content][match]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
+    std::string note;
+    const auto loaded = kr::content::loadMapFile(tsk04Path(), data->import.transitions, &rules, note);
+    REQUIRE(loaded.ok());
+    using kr::content::MissionGoal;
+    using kr::content::MissionGoalKind;
+    CHECK(
+        loaded.map->goals ==
+        std::vector<MissionGoal>{{.hand = 0, .kind = MissionGoalKind::Survive, .condition = 3, .target = 0},
+                                 {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 3, .target = 1},
+                                 {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 3, .target = 2},
+                                 {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 4, .target = 1},
+                                 {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 4, .target = 2}});
+}

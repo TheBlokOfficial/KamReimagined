@@ -87,6 +87,21 @@ namespace kr::content {
         friend bool operator==(const MissionAlliance&, const MissionAlliance&) = default;
     };
 
+    // An ADD_GOAL (Victory) or ADD_LOST_GOAL (Survive) of `hand`, the current player (mission-goals-end.md,
+    // "Goals in the file"): the Remake condition number (3, 4, 6, 7 or 8; the others are dropped when parsed)
+    // and the target hand it asks about. Whether the target is an enabled hand and what the condition means
+    // is decided when the goal is resolved into a sim::Goal, not here.
+    enum class MissionGoalKind : std::uint8_t { Victory, Survive };
+
+    struct MissionGoal {
+        std::uint8_t hand = 0;
+        MissionGoalKind kind = MissionGoalKind::Victory;
+        std::uint8_t condition = 0;
+        std::uint8_t target = 0;
+
+        friend bool operator==(const MissionGoal&, const MissionGoal&) = default;
+    };
+
     // A BLOCK_HOUSE, RELEASE_HOUSE or RELEASE_ALL_HOUSES for sim::World::setHouseLock / releaseAllHouses:
     // the lock mode of house `type` for `hand`; `all` ignores `type` and grants every type.
     struct MissionHouseLock {
@@ -137,6 +152,7 @@ namespace kr::content {
         // The rules of the campaign missions' unlock file (loadMapFile), in file order; its start locks
         // replace its hands' houseLocks (ADR-0026). Rules whose house script id names no type are dropped.
         std::vector<MissionUnlockRule> unlockRules = {};
+        std::vector<MissionGoal> goals = {}; // ADD_GOAL and ADD_LOST_GOAL, in mission order
     };
 
     // What a mission script laid on the map, for diagnostics.

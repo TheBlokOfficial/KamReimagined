@@ -5,6 +5,7 @@ kr_add_module(data
         src/combat_rules.cpp
         src/deposit_table.cpp
         src/fntx_file.cpp
+        src/goal_sets.cpp
         src/house_dat.cpp
         src/house_types.cpp
         src/json.cpp
