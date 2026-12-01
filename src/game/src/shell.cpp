@@ -269,6 +269,18 @@ namespace kr::game {
             case Transition::Kind::EndMatch:
                 endMatch();
                 break;
+            case Transition::Kind::Restart:
+                // Only menu matches carry a Restart, so the menu exists; it draws the loading page, then the
+                // next frame builds the match as StartMission does.
+                endMatch();
+                m_menu->showLoading();
+                if (transition.request) {
+                    m_menuRequest = std::move(transition.request);
+                    m_pendingStart = true;
+                } else {
+                    m_pendingLoad = std::move(transition.path);
+                }
+                break;
             case Transition::Kind::ShowError:
                 if (!m_menu) {
                     std::fprintf(stderr, "error: %s\n", transition.text.c_str());
@@ -413,6 +425,7 @@ namespace kr::game {
         std::optional<content::MatchSetup> setup;
         std::uint64_t matchSeed = 0;
         bool fromMenu = false; // only menu matches are saved, never --map or --scenario (m13-map D6)
+        std::optional<Transition> restart; // what the results screen's Restart does; none: no button
         if (!m_options.scenarioPath.empty()) {
             scenario = loadStartingScenario(m_options, m_assets, error);
             if (scenario) {
@@ -423,6 +436,9 @@ namespace kr::game {
         } else {
             fromMenu = m_menuRequest.has_value();
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
+            if (fromMenu) {
+                restart = Transition::restart(request); // before the seed and --hand are put in
+            }
             m_menuRequest.reset();
             request.seed = m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
             if (!request.hand) {
@@ -487,6 +503,9 @@ namespace kr::game {
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt);
+        if (restart) {
+            m_match->setRestart(std::move(*restart));
+        }
         return true;
     }
 
@@ -510,6 +529,7 @@ namespace kr::game {
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
                    std::move(restored));
+        m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
         return true;
     }
 

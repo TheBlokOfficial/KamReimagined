@@ -239,6 +239,7 @@ kr_add_tests(game
         game/group_attack_test.cpp
         game/panel_layout_test.cpp
         game/panel_ui_test.cpp
+        game/transition_test.cpp
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
         game/hand_name_test.cpp

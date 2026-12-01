@@ -68,8 +68,13 @@ namespace kr::game {
         MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
                     const std::string& scenarioDescription, Autosave autosave = {});
 
-        // One frame, from polling the window to presenting. EndMatch once the player confirmed Quit.
+        // One frame, from polling the window to presenting. EndMatch once the player left the results
+        // screen, Restart when they asked for it there.
         [[nodiscard]] Transition frame();
+
+        // What the results screen's Restart button asks for; without it (--map, --scenario) there is no
+        // button.
+        void setRestart(Transition restart) { m_restart = std::move(restart); }
 
     private:
         // What one frame reads from the clock and the window; valid for that frame only.
@@ -85,7 +90,7 @@ namespace kr::game {
         // Whether the player may still act is a separate question: the P pause stands still and lets the
         // camera, selection and orders work (their commands wait in the world's queue for the resume), while
         // a source that blocks input (the mission-end popup, the results screen) freezes the player too.
-        enum class PauseSource : std::uint8_t { Key, Hold, Count };
+        enum class PauseSource : std::uint8_t { Key, Hold, Results, Count };
         [[nodiscard]] static constexpr bool blocksInput(PauseSource source) noexcept {
             return source != PauseSource::Key;
         }
@@ -110,6 +115,7 @@ namespace kr::game {
         void phaseEvents();
         void phaseCursor(const FrameContext& frame);
         void phaseRender();
+        void openResults(ResultsKind kind);
         void updateLayout();
         void render();
         // How the match ends once the local hand's outcome is decided.
@@ -131,9 +137,11 @@ namespace kr::game {
         std::int64_t m_previousNs;
         int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
-        bool m_verdictTitled = false;       // the scenario's expectation verdict is in the title
-        bool m_leave = false;               // Quit page Yes: the frame ends with Transition::EndMatch
-        std::optional<MatchResult> m_ended; // the results button (or no UI to show the popup) ended the match
+        bool m_verdictTitled = false;         // the scenario's expectation verdict is in the title
+        std::optional<ResultsKind> m_results; // the results screen is up with this headline
+        std::optional<Transition> m_restart;  // empty: no Restart button
+        bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
+        std::optional<MatchResult> m_ended;   // Back (or no UI to show the popup) ended the match
     };
 
 }
