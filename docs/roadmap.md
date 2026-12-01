@@ -26,7 +26,8 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    układ, najpierw projekt (agent pokazuje 2–3 makiety do wyboru), potem implementacja: sekcje tematyczne w kolejności
    łańcucha gospodarki (podsumowanie u góry: pomocnicy, budowniczowie, przycisk statystyk; budulec; żywność; żelazo i
    broń; wojsko i usługi), bloki „domy + pracownik” różnej szerokości pakowane w rzędy na wspólnej siatce kolumn, z
-   jednym odstępem między blokami w rzędzie; rząd nie musi wypełniać całej szerokości.
+   jednym odstępem między blokami w rzędzie; rząd nie musi wypełniać całej szerokości. Pracownik z domami w kilku
+   sektorach (cieśla: tartak i warsztaty) zostaje jednym blokiem w sekcji swojego pierwszego produktu (budulec).
 1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
    taby, wspólny layout) i przyspieszenie testów
    ([notatka](sessions/2026-12-01-phase4-alerts-goals-side-panel.md)). Dalej: IG3–IG6, A8c
