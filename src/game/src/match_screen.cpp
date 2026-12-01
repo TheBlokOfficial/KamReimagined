@@ -165,8 +165,9 @@ namespace kr::game {
         if (m_ui != nullptr) {
             const platform::FramebufferSize size = m_window.framebufferSize();
             m_ui->panel().setMatchInfo(m_mapName, m_session.world().tickCount());
-            m_ui->panel().setGoalLines(
-                describeGoals(m_session.world(), m_input.localHand(), m_ui->panel().texts()));
+            m_ui->panel().setGoalRows(
+                describeGoals(m_session.world(), m_input.localHand(), m_ui->panel().texts()),
+                describeGoalsBanner(m_session.world(), m_input.localHand(), m_ui->panel().texts()));
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
             // After showPause: the popup takes the modal from the pause overlay.
             std::optional<bool> won;

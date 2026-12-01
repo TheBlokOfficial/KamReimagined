@@ -67,12 +67,23 @@ namespace kr::game {
         m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);
         m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
         m_goalsRoot = m_tree.addPanel({});
-        for (std::size_t i = 0; i < m_goalLabels.size(); ++i) {
-            m_goalLabels[i] =
-                m_tree.addLabel({0, ui::kSidePageTop + static_cast<std::int32_t>(i) * kGoalSlotStep,
-                                 kMenuPageWidth, kGoalSlotHeight},
-                                {}, ui::FontId::Grey, m_goalsRoot);
-            m_tree.control(m_goalLabels[i]).wrap = true;
+        // Positions and texts are set by setGoalRows; the slots start hidden.
+        m_goalTitle = m_tree.addLabel({0, ui::kSidePageTop, kMenuPageWidth, ui::kSidePageLabelHeight},
+                                      m_texts.text(kGoalsText), ui::FontId::Outline, m_goalsRoot,
+                                      ui::TextAlign::Center);
+        for (ui::ControlId& heading : m_goalHeadings) {
+            heading = m_tree.addLabel({0, 0, kMenuPageWidth, ui::kSidePageLabelHeight}, {},
+                                      ui::FontId::Outline, m_goalsRoot);
+            m_tree.control(heading).visible = false;
+        }
+        for (GoalSlot& slot : m_goalSlots) {
+            slot.bevel = m_tree.addBevel({}, m_goalsRoot);
+            slot.text = m_tree.addLabel({}, {}, ui::FontId::Grey, m_goalsRoot);
+            slot.progress = m_tree.addLabel({}, {}, ui::FontId::Grey, m_goalsRoot, ui::TextAlign::Right);
+            m_tree.control(slot.text).wrap = true;
+            for (const ui::ControlId id : {slot.bevel, slot.text, slot.progress}) {
+                m_tree.control(id).visible = false;
+            }
         }
         addLine(m_menuRoot, kMenuTimeLabelY, ui::FontId::Outline, m_texts.text(kMenuGameTimeText));
         m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
@@ -363,13 +374,98 @@ namespace kr::game {
         m_tree.control(m_loadRoot).visible = m_menuPage == MenuPage::Load;
     }
 
-    void PanelUi::setGoalLines(const std::vector<std::string>& lines) {
-        for (std::size_t i = 0; i < m_goalLabels.size(); ++i) {
-            const bool last = i + 1 == m_goalLabels.size() && lines.size() > m_goalLabels.size();
-            const std::string& shown = last ? "..." : i < lines.size() ? lines[i] : std::string();
-            if (m_tree.control(m_goalLabels[i]).text != shown) {
-                m_tree.control(m_goalLabels[i]).text = shown;
+    void PanelUi::setGoalRows(const std::vector<GoalRow>& rows, const std::string& banner) {
+        const auto setText = [this](ui::ControlId id, const std::string& text) {
+            if (m_tree.control(id).text != text) {
+                m_tree.control(id).text = text;
             }
+        };
+        setText(m_goalTitle, banner.empty() ? m_texts.text(kGoalsText) : banner);
+
+        // The vertical cost of a row, with the group heading it opens. The rows that fit are shown whole;
+        // with more, the last slot that fits becomes "+N more".
+        const auto headingCost = [&](std::size_t i) {
+            return i == 0 || rows[i].group != rows[i - 1].group ? kGoalHeadingStep : 0;
+        };
+        const auto rowCost = [&](std::size_t i) {
+            return headingCost(i) + (rows[i].heading ? ui::kSidePageLabelHeight : kGoalRowStep);
+        };
+        const std::int32_t limit = ui::kSidePageHeight;
+        const std::int32_t first = ui::kSidePageTop + kGoalTitleStep;
+        std::size_t shown = 0;
+        std::int32_t used = first;
+        while (shown < rows.size() && shown < m_goalSlots.size() && used + rowCost(shown) <= limit) {
+            used += rowCost(shown);
+            ++shown;
+        }
+        const bool overflow = shown < rows.size();
+        if (overflow) {
+            // Make room for the "+N more" row: drop shown rows until it fits in a slot and in the height.
+            while (shown > 0 && (shown >= m_goalSlots.size() || used + kGoalRowStep > limit)) {
+                --shown;
+                used -= rowCost(shown);
+            }
+        }
+
+        std::array<bool, 2> headingUsed{};
+        std::int32_t y = first;
+        for (std::size_t i = 0; i < m_goalSlots.size(); ++i) {
+            const GoalSlot& slot = m_goalSlots[i];
+            const bool more = overflow && i == shown;
+            const bool active = i < shown || more;
+            for (const ui::ControlId id : {slot.bevel, slot.text, slot.progress}) {
+                m_tree.control(id).visible = false;
+            }
+            if (!active) {
+                continue;
+            }
+            GoalRow row;
+            if (more) {
+                std::string hint;
+                for (std::size_t r = shown; r < rows.size(); ++r) {
+                    hint += (hint.empty() ? "" : "; ") + rows[r].text +
+                            (rows[r].progress.empty() ? "" : " (" + rows[r].progress + ")");
+                }
+                row.text = "+" + std::to_string(rows.size() - shown) + " more";
+                row.progress = {};
+                m_tree.control(slot.bevel).hint = hint;
+            } else {
+                row = rows[i];
+                if (const std::int32_t cost = headingCost(i); cost != 0) {
+                    const ui::ControlId heading = m_goalHeadings[row.group == GoalGroup::Victory ? 0 : 1];
+                    headingUsed[row.group == GoalGroup::Victory ? 0 : 1] = true;
+                    m_tree.control(heading).box = {0, y, kMenuPageWidth, ui::kSidePageLabelHeight};
+                    setText(heading, row.group == GoalGroup::Victory ? "Victory" : "Defeat");
+                    y += cost;
+                }
+                m_tree.control(slot.bevel).hint =
+                    row.heading ? std::string()
+                                : row.text + (row.progress.empty() ? "" : " - " + row.progress);
+            }
+            const std::int32_t x = row.depth * kGoalIndent;
+            if (row.heading) {
+                m_tree.control(slot.text).box = {x, y, kMenuPageWidth - x, ui::kSidePageLabelHeight};
+                m_tree.control(slot.text).font = ui::FontId::Outline;
+                m_tree.control(slot.text).visible = true;
+                y += ui::kSidePageLabelHeight;
+            } else {
+                m_tree.control(slot.bevel).box = {x, y, kMenuPageWidth - x, kGoalRowHeight};
+                m_tree.control(slot.bevel).visible = true;
+                m_tree.control(slot.text).box = {x + 4, y + 2, kMenuPageWidth - x - kGoalProgressWidth - 8,
+                                                 kGoalRowHeight - 4};
+                m_tree.control(slot.text).font = ui::FontId::Grey;
+                m_tree.control(slot.text).visible = true;
+                m_tree.control(slot.progress).box = {kMenuPageWidth - kGoalProgressWidth - 4,
+                                                     y + kGoalRowHeight - ui::kSidePageLabelHeight - 2,
+                                                     kGoalProgressWidth, ui::kSidePageLabelHeight};
+                m_tree.control(slot.progress).visible = true;
+                y += kGoalRowStep;
+            }
+            setText(slot.text, row.text);
+            setText(slot.progress, row.progress);
+        }
+        for (std::size_t g = 0; g < m_goalHeadings.size(); ++g) {
+            m_tree.control(m_goalHeadings[g]).visible = headingUsed[g];
         }
     }
 
