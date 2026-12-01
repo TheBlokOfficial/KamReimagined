@@ -6,6 +6,16 @@
 
 namespace kr::menu {
 
+    namespace {
+
+        // string() throws on a name the narrow code page cannot hold (MinGW); the name is UTF-8 anyway.
+        std::string stemUtf8(const std::filesystem::path& path) {
+            const auto stem = path.stem().u8string();
+            return {stem.begin(), stem.end()};
+        }
+
+    }
+
     std::vector<SaveEntry> SaveCatalog::scan(const std::filesystem::path& dir,
                                              std::optional<std::uint64_t> fingerprint) {
         std::vector<SaveEntry> entries;
@@ -17,7 +27,7 @@ namespace kr::menu {
                 continue;
             }
             const content::SaveHeaderResult read = content::readSaveHeader(path, fingerprint.value_or(0));
-            entries.push_back({path, path.stem().string(),
+            entries.push_back({path, stemUtf8(path),
                                fingerprint ? read.status : content::SaveStatus::Incompatible, read.header});
         }
         // The directory order is the file system's; the name is unique, so the order is fixed.

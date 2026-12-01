@@ -42,6 +42,11 @@ namespace kr::data {
         [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     };
 
+    // The Remake goal conditions that have a set; 1, 2 and 5 are not about things that exist (ADR-0025).
+    [[nodiscard]] constexpr bool isSupportedGoalCondition(std::int64_t condition) noexcept {
+        return condition == 3 || condition == 4 || condition == 6 || condition == 7 || condition == 8;
+    }
+
     // Strict: an unknown key, a repeated or unsupported condition, an unknown house key or "any" name, a
     // house listed twice or an empty set is an error.
     [[nodiscard]] GoalSetsResult parseGoalSets(std::string_view text, const HouseTypeTable& houses,
