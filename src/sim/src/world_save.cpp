@@ -89,6 +89,28 @@ namespace kr::sim {
             return count == kMaxLockableHouseTypes ? ~0U : (1U << count) - 1U;
         }
 
+        // Every field of every node, whatever its kind uses, so the layout does not depend on the values.
+        template <class Ar, class G> void visitGoal(Ar& ar, G& goal) {
+            ar.value(goal.kind);
+            auto nodeCount = static_cast<std::uint32_t>(goal.nodes.size());
+            ar.count(nodeCount, kMaxGoalNodes);
+            if constexpr (Ar::kLoading) {
+                if (ar.ok()) {
+                    goal.nodes.resize(nodeCount);
+                }
+            }
+            for (auto& node : goal.nodes) {
+                ar.value(node.kind);
+                ar.value(node.op);
+                ar.value(node.hand);
+                ar.value(node.outcome);
+                ar.value(node.value);
+                ar.value(node.houses);
+                ar.value(node.units);
+                ar.value(node.size);
+            }
+        }
+
     }
 
     std::uint64_t worldSchemaFingerprint(const World& world) {
@@ -175,6 +197,28 @@ namespace kr::sim {
         }
         for (auto& stats : self.m_handStats) {
             HandStats::visit(ar, stats);
+        }
+        ar.marker("goals");
+        for (std::uint32_t hand = 0; hand < kMaxPlayers && ar.ok(); ++hand) {
+            auto& outcome = self.m_outcomes[hand];
+            ar.value(outcome);
+            ar.check(outcome <= HandOutcome::Lost);
+            auto& goals = self.m_goals[hand];
+            auto goalCount = static_cast<std::uint32_t>(goals.size());
+            ar.count(goalCount, kMaxGoalsPerHand);
+            if constexpr (Ar::kLoading) {
+                if (ar.ok()) {
+                    goals.resize(goalCount);
+                }
+            }
+            for (auto& goal : goals) {
+                visitGoal(ar, goal);
+                // Judged without further checks, so a load takes only trees setGoals would take.
+                ar.check(isValidGoal(goal, houseTypeCount, unitTypeCount));
+                if (!ar.ok()) {
+                    break;
+                }
+            }
         }
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {

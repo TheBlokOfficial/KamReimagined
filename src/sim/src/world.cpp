@@ -986,6 +986,8 @@ namespace kr::sim {
             updateLogistics();
             m_logisticsDirty = false;
         }
+        // ADR-0025: after every change to the hand statistics, so a goal is decided in the tick it is met.
+        updateGoals();
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests

@@ -10,6 +10,7 @@
 #include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/goal.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/hand_stats.hpp>
@@ -179,6 +180,16 @@ namespace kr::sim {
         [[nodiscard]] const data::WareDistribution& wareDistribution() const noexcept {
             return m_wareDistribution;
         }
+
+        // Replaces `hand`'s mission goals (ADR-0025), judged at the end of every tick until the hand is
+        // decided. False and no change for a hand >= kMaxPlayers, more than kMaxGoalsPerHand goals or a goal
+        // isValidGoal rejects for this world's type tables. State: saved and hashed.
+        bool setGoals(std::uint8_t hand, std::vector<Goal> goals);
+        // Empty for a hand >= kMaxPlayers.
+        [[nodiscard]] std::span<const Goal> goals(std::uint8_t hand) const noexcept;
+        // Playing until `hand`'s goals decide it, then Won or Lost for good (HandWon / HandLost in that
+        // tick); Playing for a hand >= kMaxPlayers. State: saved and hashed.
+        [[nodiscard]] HandOutcome handOutcome(std::uint8_t hand) const noexcept;
 
         // `hand`'s statistics (economy-g5-market-panel.md ST1, ST2): one entry per house type and per unit
         // type of this world, changed in the tick of the event they follow (a plan placed or removed, a site
@@ -933,6 +944,11 @@ namespace kr::sim {
         [[nodiscard]] bool logisticsDue() const noexcept { return m_logisticsDirty || m_logisticsEveryTick; }
         // L15: the assignment pass of every player (logistics.cpp); changes state only by its assignments.
         void updateLogistics();
+        // ADR-0025: decides the undecided hands from their goals (goal.cpp).
+        void updateGoals();
+        // Whether the subtree of `nodes` rooted at `index` holds now; `nodes` passed isValidGoal.
+        [[nodiscard]] bool conditionHolds(std::span<const ConditionNode> nodes,
+                                          std::size_t index) const noexcept;
         // A2-A9 (build_assign.cpp): every hand's idle builders take its open jobs, every tick before the
         // logistics pass; changes state only through assignBuilder.
         void updateBuilderAssignment();
@@ -1382,6 +1398,9 @@ namespace kr::sim {
         std::array<DistributionValues, kMaxPlayers> m_distribution{};
         // handStats()
         std::array<HandStats, kMaxPlayers> m_handStats;
+        // Per hand (ADR-0025): the mission's goals, set once at setup, and what they decided.
+        std::array<std::vector<Goal>, kMaxPlayers> m_goals;
+        std::array<HandOutcome, kMaxPlayers> m_outcomes{};
         JamMeter m_jam;                          // per tile of m_terrain
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order

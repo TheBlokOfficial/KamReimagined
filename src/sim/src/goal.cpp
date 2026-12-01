@@ -1,0 +1,166 @@
+#include <kr/sim/goal.hpp>
+#include <kr/sim/house.hpp>
+#include <kr/sim/world.hpp>
+
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace kr::sim {
+
+    namespace {
+
+        std::uint64_t typeBits(std::size_t count) noexcept {
+            return count >= kMaxGoalTypes ? ~std::uint64_t{0} : (std::uint64_t{1} << count) - 1U;
+        }
+
+        bool compare(CompareOp op, std::uint32_t left, std::uint32_t right) noexcept {
+            switch (op) {
+            case CompareOp::Equal:
+                return left == right;
+            case CompareOp::AtLeast:
+                return left >= right;
+            case CompareOp::AtMost:
+                return left <= right;
+            }
+            return false;
+        }
+
+    }
+
+    bool isValidGoal(const Goal& goal, std::size_t houseTypeCount, std::size_t unitTypeCount) noexcept {
+        const std::size_t count = goal.nodes.size();
+        if (goal.kind > GoalKind::Survive || count == 0 || count > kMaxGoalNodes ||
+            goal.nodes[0].size != count) {
+            return false;
+        }
+        const std::uint64_t houseMask = typeBits(houseTypeCount);
+        const std::uint64_t unitMask = typeBits(unitTypeCount);
+        for (std::size_t i = 0; i < count; ++i) {
+            const ConditionNode& node = goal.nodes[i];
+            if (node.kind > ConditionKind::Any || node.op > CompareOp::AtMost || node.hand >= kMaxPlayers ||
+                (node.outcome != HandOutcome::Won && node.outcome != HandOutcome::Lost) ||
+                (node.houses & ~houseMask) != 0 || (node.units & ~unitMask) != 0 || node.size == 0 ||
+                i + node.size > count) {
+                return false;
+            }
+            if (node.kind != ConditionKind::All && node.kind != ConditionKind::Any) {
+                if (node.size != 1) {
+                    return false;
+                }
+                continue;
+            }
+            // The children must tile the subtree exactly, so no subtree reaches past its parent's.
+            const std::size_t end = i + node.size;
+            for (std::size_t child = i + 1; child < end;) {
+                const std::size_t step = goal.nodes[child].size;
+                if (step == 0 || child + step > end) {
+                    return false;
+                }
+                child += step;
+            }
+        }
+        return true;
+    }
+
+    bool World::setGoals(std::uint8_t hand, std::vector<Goal> goals) {
+        if (hand >= kMaxPlayers || goals.size() > kMaxGoalsPerHand) {
+            return false;
+        }
+        for (const Goal& goal : goals) {
+            if (!isValidGoal(goal, m_houseTypes.types.size(), m_unitDefinitions.types.types.size())) {
+                return false;
+            }
+        }
+        m_goals[hand] = std::move(goals);
+        return true;
+    }
+
+    std::span<const Goal> World::goals(std::uint8_t hand) const noexcept {
+        if (hand >= kMaxPlayers) {
+            return {};
+        }
+        return m_goals[hand];
+    }
+
+    HandOutcome World::handOutcome(std::uint8_t hand) const noexcept {
+        return hand < kMaxPlayers ? m_outcomes[hand] : HandOutcome::Playing;
+    }
+
+    bool World::conditionHolds(std::span<const ConditionNode> nodes, std::size_t index) const noexcept {
+        const ConditionNode& node = nodes[index];
+        switch (node.kind) {
+        case ConditionKind::Count: {
+            const HandStats& stats = m_handStats[node.hand];
+            std::uint32_t total = 0;
+            for (std::uint64_t bits = node.houses; bits != 0; bits &= bits - 1U) {
+                total += stats.houses[static_cast<std::size_t>(std::countr_zero(bits))].quantity;
+            }
+            for (std::uint64_t bits = node.units; bits != 0; bits &= bits - 1U) {
+                total += stats.units[static_cast<std::size_t>(std::countr_zero(bits))].quantity;
+            }
+            return compare(node.op, total, node.value);
+        }
+        case ConditionKind::Outcome:
+            return m_outcomes[node.hand] == node.outcome;
+        case ConditionKind::Time:
+            return compare(node.op, m_tick, node.value);
+        case ConditionKind::All:
+        case ConditionKind::Any: {
+            const bool any = node.kind == ConditionKind::Any;
+            for (std::size_t child = index + 1; child < index + node.size; child += nodes[child].size) {
+                if (conditionHolds(nodes, child) == any) {
+                    return any;
+                }
+            }
+            return !any;
+        }
+        }
+        return false;
+    }
+
+    // ADR-0025 "Evaluation": defeat first, then victory only with at least one victory goal, all holding.
+    // Every hand is judged against the outcomes before this step and the results applied after, so an
+    // Outcome node does not depend on hand order.
+    void World::updateGoals() {
+        std::array<HandOutcome, kMaxPlayers> decided = m_outcomes;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (m_outcomes[hand] != HandOutcome::Playing || m_goals[hand].empty()) {
+                continue;
+            }
+            bool victoryGoal = false;
+            bool allVictories = true;
+            for (const Goal& goal : m_goals[hand]) {
+                const bool holds = conditionHolds(goal.nodes, 0);
+                if (goal.kind == GoalKind::Survive && !holds) {
+                    decided[hand] = HandOutcome::Lost;
+                    break;
+                }
+                if (goal.kind == GoalKind::Victory) {
+                    victoryGoal = true;
+                    allVictories = allVictories && holds;
+                }
+            }
+            if (decided[hand] == HandOutcome::Playing && victoryGoal && allVictories) {
+                decided[hand] = HandOutcome::Won;
+            }
+        }
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (decided[hand] == m_outcomes[hand]) {
+                continue;
+            }
+            m_outcomes[hand] = decided[hand];
+            const auto owner = static_cast<std::uint8_t>(hand);
+            if (decided[hand] == HandOutcome::Won) {
+                m_events.emplace_back(HandWon{owner});
+            } else {
+                m_events.emplace_back(HandLost{owner});
+            }
+        }
+    }
+
+}
