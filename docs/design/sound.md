@@ -43,7 +43,8 @@ Unit death and battle cry are positional with gain 4; animals have no death voic
 borrows a warrior voice and fixed file numbers, `select` and `death` only (research R:195-213); that table and the
 backup folders for missing units (rebel to bowman, rogue to lanceman, warrior to barbarian, vagabond to cavalry) are
 data in `assets_src/sound/voices.json`. Attack alerts: owner only, kind `citiz`, `town` or `units`, when the alert
-tile is out of view, first after 20 ticks and every 20 ticks after; looking at it resets.
+tile is out of view, first at the next tick multiple of 10 and every 200 ticks (20 s) after while attacks within 12
+tiles keep it alive (50 ticks after the last); looking at it restarts the 200-tick wait.
 
 **Music.** One playlist of every track in `Music\` in name order; track 0 (`01 - Spirit`) starts with the game, keeps
 playing into a mission until it ends, and there is no separate in-game list. When a track ends the next one starts

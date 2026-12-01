@@ -238,6 +238,17 @@ namespace kr::sim {
             }
         }
         fight.delay = FightAction::kNoDelay;
+        if (step == 1) {
+            // Remake tells the attacker's hand too when it fights a warrior (KM_UnitActionFight.pas:284).
+            const bool warrior = isWarrior(*this, *opponent);
+            m_events.emplace_back(HandAttacked{.owner = opponent->owner,
+                                               .kind = warrior ? AlertKind::Troops : AlertKind::Citizens,
+                                               .tile = opponent->logicalTile()});
+            if (warrior) {
+                m_events.emplace_back(
+                    HandAttacked{.owner = unit.owner, .kind = AlertKind::Troops, .tile = unit.next});
+            }
+        }
         ++unit.animStep;
         if (step != melee.strikeStep) {
             return;

@@ -356,6 +356,11 @@ namespace kr::sim {
         }
         m_events.emplace_back(
             HouseDamaged{.house = id, .owner = house->owner, .byHand = hand, .damage = house->damage});
+        // Damage with no attacking hand (a script's) raises no alert, as in Remake (KM_Houses.pas:1314).
+        if (hand != kNoHand) {
+            m_events.emplace_back(
+                HandAttacked{.owner = house->owner, .kind = AlertKind::Town, .tile = {house->x, house->y}});
+        }
         if (limited && house->damage >= health) {
             destroyHouse(id, hand);
         }

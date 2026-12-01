@@ -69,6 +69,10 @@ namespace kr::game {
         // The local player selected `unit` (the shown member of a group, or a citizen): its select speech.
         void onSelect(const sim::World& world, sim::EntityId<sim::Unit> unit);
 
+        // An attack alert sounding (AlertTracker) in game tick `tick`: one of its spoken alerts
+        // (`<citiz|town|units>NN.wav` in the speech dir), non-attenuated; mute without the files.
+        void playAlert(sim::AlertKind kind, std::uint32_t tick);
+
         // The effect picked by a stateless hash of (event tick, entity slot, event kind), so the same events
         // give the same sound on every run; `count` > 0.
         [[nodiscard]] static std::uint32_t pick(std::uint32_t tick, std::uint32_t entity, std::uint32_t kind,
@@ -104,6 +108,8 @@ namespace kr::game {
         data::HouseWorkSoundTable m_houseWork;
         data::WorkerStepSoundTable m_workerSteps;
         std::map<std::pair<std::string, Speech>, std::vector<audio::SoundId>> m_voiceClips;
+        // By sim::AlertKind, loaded on first use.
+        std::array<std::optional<std::vector<audio::SoundId>>, 3> m_alertClips;
         // Picks the variant of a voice; presentation only, never the sim's RNG.
         std::uint32_t m_voiceRandom = 0x2545f491U;
         // Indexed by the effect's ordinal in sounds.dat (TKMSoundEffectOriginal).

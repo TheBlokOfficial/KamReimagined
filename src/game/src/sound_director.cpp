@@ -37,8 +37,12 @@ namespace kr::game {
             KindHouseStruck = 2,
             KindBattleCry = 3,
             KindDeath = 4,
-            KindCryVoice = 5
+            KindCryVoice = 5,
+            KindAlert = 6
         };
+
+        // The spoken alert files by sim::AlertKind (Remake's NotificationSoundFile, KM_ResSound.pas:193).
+        constexpr std::array<std::string_view, 3> kAlertNames{"citiz", "town", "units"};
 
         std::pair<float, float> centreOf(sim::TilePos tile) noexcept {
             return {static_cast<float>(tile.x) + 0.5F, static_cast<float>(tile.y) + 0.5F};
@@ -140,6 +144,32 @@ namespace kr::game {
         m_speechDir = std::move(speechDir);
         m_voices = std::move(table);
         m_voiceClips.clear();
+        m_alertClips = {};
+    }
+
+    void SoundDirector::playAlert(sim::AlertKind kind, std::uint32_t tick) {
+        const auto index = static_cast<std::size_t>(kind);
+        if (m_speechDir.empty() || index >= m_alertClips.size()) {
+            return;
+        }
+        auto& clips = m_alertClips[index];
+        if (!clips) {
+            // The variants are the consecutive files <name>00, <name>01, ... that exist.
+            clips.emplace();
+            for (int n = 0; n < 100; ++n) {
+                const std::string name =
+                    std::string(kAlertNames[index]) + (n < 10 ? "0" : "") + std::to_string(n) + ".wav";
+                const auto wav = data::readWavFile(m_speechDir / name);
+                if (!wav.clip) {
+                    break;
+                }
+                clips->push_back(m_audio.addSound(wav.clip->samples, wav.clip->sampleRate));
+            }
+        }
+        if (!clips->empty()) {
+            const auto count = static_cast<std::uint32_t>(clips->size());
+            m_audio.playSound((*clips)[pick(tick, static_cast<std::uint32_t>(index), KindAlert, count)]);
+        }
     }
 
     const std::vector<audio::SoundId>& SoundDirector::voiceClips(const std::string& folder, Speech speech) {

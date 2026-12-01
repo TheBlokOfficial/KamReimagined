@@ -1335,11 +1335,16 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
     CHECK_FALSE(world.houses().isAlive(house));
     CHECK(world.houses().get(house)->damage == 10);
     const auto events = world.lastEvents();
-    REQUIRE(events.size() >= 3);
-    CHECK(events[events.size() - 3] ==
+    // Each hit by a hand also raises the owner's town attack alert at the house's position.
+    const kr::sim::WorldEvent attacked{
+        kr::sim::HandAttacked{.owner = 0, .kind = kr::sim::AlertKind::Town, .tile = {14, 14}}};
+    REQUIRE(events.size() >= 5);
+    CHECK(events[events.size() - 5] ==
           kr::sim::WorldEvent{kr::sim::HouseDamaged{.house = house, .owner = 0, .byHand = 1, .damage = 4}});
-    CHECK(events[events.size() - 2] ==
+    CHECK(events[events.size() - 4] == attacked);
+    CHECK(events[events.size() - 3] ==
           kr::sim::WorldEvent{kr::sim::HouseDamaged{.house = house, .owner = 0, .byHand = 1, .damage = 10}});
+    CHECK(events[events.size() - 2] == attacked);
     CHECK(events.back() ==
           kr::sim::WorldEvent{kr::sim::HouseDestroyed{
               .house = house, .type = 0, .owner = 0, .byHand = 1, .tiles = {12, 11, 16, 15}}});

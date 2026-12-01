@@ -7,6 +7,7 @@
 #include "sound_director.hpp"
 #include "transition.hpp"
 
+#include <kr/game/alert_tracker.hpp>
 #include <kr/game/application.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
@@ -128,6 +129,7 @@ namespace kr::game {
         TitleStats& m_title;
         GameUi* m_ui;
         SoundDirector* m_sound;
+        AlertTracker m_alerts; // the local hand's attack alerts, sounded through m_sound
         std::string m_mapName; // the Menu page's "Map:" line
         const ApplicationOptions& m_options;
         GameSession m_session;
