@@ -185,3 +185,9 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
   picks the ware up (`KM_HandLogistics.pas:1656-1690`). We retarget a food ware to another warrior only when its
   warrior target is gone (G4 slice 27b). Drawing the `FoodPreference` key in `findBetterTarget` in the same tick as the
   pairing pass may trip the debug duplicate-key guard, so it needs a small design first.
+- Startup loading frame instead of Remake's loading splash (`TFormLoading`: version, credits, status line, progress
+  bar), accepted by the owner in session 138. Today `runApplication` (`src/game/src/application.cpp`) parses all
+  assets before the window exists, then uploads to the GPU without pumping events, so the window can show as not
+  responding. Plan: create the window first, draw a loading frame (title, version, status line, progress bar from
+  existing UI elements), parse files on a worker thread, upload to the GPU in steps with event pumping between them.
+  Needs a deviations.md entry first.
