@@ -1,4 +1,5 @@
 #include <kr/game/game_speed.hpp>
+#include <kr/game/goal_text.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -66,7 +67,15 @@ namespace kr::game {
         addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, false);
         addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, false);
         addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false);
+        m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);
         m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
+        m_goalsRoot = m_tree.addPanel({});
+        for (std::size_t i = 0; i < m_goalLabels.size(); ++i) {
+            m_goalLabels[i] = m_tree.addLabel(
+                {0, static_cast<std::int32_t>(i) * kGoalSlotStep, kMenuPageWidth, kGoalSlotHeight}, {},
+                ui::FontId::Grey, m_goalsRoot);
+            m_tree.control(m_goalLabels[i]).wrap = true;
+        }
         addLine(m_menuRoot, kMenuTimeLabelY, ui::FontId::Outline, m_texts.text(kMenuGameTimeText));
         m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
         addLine(m_menuRoot, kMenuMapLabelY, ui::FontId::Outline, m_texts.text(kMenuMapText));
@@ -321,6 +330,7 @@ namespace kr::game {
                               kMenuTrackY + kMenuTrackHeight};
         m_tree.control(m_menuRoot).box = page;
         m_tree.control(m_quitRoot).box = page;
+        m_tree.control(m_goalsRoot).box = page;
     }
 
     void PanelUi::applyChrome() {
@@ -337,6 +347,17 @@ namespace kr::game {
         }
         m_tree.control(m_menuRoot).visible = m_menuPage == MenuPage::Menu;
         m_tree.control(m_quitRoot).visible = m_menuPage == MenuPage::Quit;
+        m_tree.control(m_goalsRoot).visible = m_menuPage == MenuPage::Goals;
+    }
+
+    void PanelUi::setGoalLines(const std::vector<std::string>& lines) {
+        for (std::size_t i = 0; i < m_goalLabels.size(); ++i) {
+            const bool last = i + 1 == m_goalLabels.size() && lines.size() > m_goalLabels.size();
+            const std::string& shown = last ? "..." : i < lines.size() ? lines[i] : std::string();
+            if (m_tree.control(m_goalLabels[i]).text != shown) {
+                m_tree.control(m_goalLabels[i]).text = shown;
+            }
+        }
     }
 
     void PanelUi::openMenuPage(MenuPage page) {
@@ -469,6 +490,8 @@ namespace kr::game {
             if (click.button == platform::MouseButton::Left) {
                 if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
+                } else if (click.control == m_menuGoals) {
+                    openMenuPage(MenuPage::Goals);
                 } else if (click.control == m_quitBack) {
                     openMenuPage(MenuPage::Menu);
                 } else if (click.control == m_quitYes) {

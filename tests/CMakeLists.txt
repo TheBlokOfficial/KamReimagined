@@ -251,6 +251,7 @@ kr_add_tests(game
         game/house_panel_test.cpp
         game/pending_view_test.cpp
         game/game_input_test.cpp
+        game/goal_text_test.cpp
         game/unit_pick_test.cpp
         game/projectile_sprites_test.cpp
         game/unit_sprites_test.cpp
