@@ -46,8 +46,8 @@ namespace kr::ui {
     inline constexpr int kRatiosPageWidth = kSidePageWidth;
     inline constexpr int kRatiosPageHeight = kSidePageHeight;
     inline constexpr int kRatiosTabY = kSidePageTop;
-    inline constexpr int kRatiosTabSize = 32;
-    inline constexpr int kRatiosTabStep = 40;
+    inline constexpr int kRatiosTabSize = kSidePageIconSize;
+    inline constexpr int kRatiosTabStep = kSidePageIconStepX;
     inline constexpr int kRatiosHeaderY = 72;
     inline constexpr int kRatiosHeaderIconHeight = 18;
     inline constexpr int kRatiosHeaderTextX = 36;
