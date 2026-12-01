@@ -58,6 +58,18 @@ TEST_CASE("a house work sound table rejects bad entries", "[data][audio]") {
     }
 }
 
+TEST_CASE("a house work sound table reads and checks its beast noises", "[data][audio]") {
+    const auto withNoises = [](const std::string& noises) {
+        return parseHouseWorkSounds(R"({"houses": {}, "beastNoises": {"swine_farm": )" + noises + "}}");
+    };
+    const auto result = withNoises("[16, 17, 18, 19]");
+    REQUIRE(result.ok());
+    CHECK(result.table.beastNoises.at("swine_farm") == std::vector<std::uint8_t>{16, 17, 18, 19});
+    CHECK_FALSE(withNoises("[]").ok());
+    CHECK_FALSE(withNoises("[74]").ok());
+    CHECK_FALSE(withNoises("16").ok());
+}
+
 TEST_CASE("house_work.json reads", "[data][audio]") {
     const auto result = kr::data::readHouseWorkSounds(KR_SOUND_ASSETS_DIR "/house_work.json");
     REQUIRE(result.ok());
@@ -68,4 +80,7 @@ TEST_CASE("house_work.json reads", "[data][audio]") {
     CHECK(mill[0].steps == std::vector<std::uint8_t>{0});
     CHECK(mill[0].effect == 10);
     CHECK(result.table.houses.at("school").at(0).effect == 72);
+    // KM_HouseSwineStable.pas:79-81: sfxHorse1..4 and sfxPig1..4.
+    CHECK(result.table.beastNoises.at("stables") == std::vector<std::uint8_t>{66, 67, 68, 69});
+    CHECK(result.table.beastNoises.at("swine_farm") == std::vector<std::uint8_t>{16, 17, 18, 19});
 }

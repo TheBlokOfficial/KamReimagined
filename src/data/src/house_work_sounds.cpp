@@ -56,7 +56,8 @@ namespace kr::data {
         const JsonValue root = parsed.document.root();
         JsonError error;
         JsonValue houses;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"comment", "houses"}, error) ||
+        if (!expectObject(root, "the file", error) ||
+            !checkKeys(root, {"comment", "houses", "beastNoises"}, error) ||
             !requireMember(root, "houses", houses, error) || !expectObject(houses, "'houses'", error)) {
             return failure(std::move(error));
         }
@@ -73,6 +74,32 @@ namespace kr::data {
                 }
             }
             if (!result.table.houses.emplace(std::string(member.key), std::move(sounds)).second) {
+                return failure(member.value.error("duplicate key " + inQuotes(member.key)));
+            }
+        }
+        const JsonValue beastNoises = root.find("beastNoises");
+        if (!beastNoises.valid()) {
+            return result;
+        }
+        if (!expectObject(beastNoises, "'beastNoises'", error)) {
+            return failure(std::move(error));
+        }
+        for (const JsonMember& member : beastNoises.members()) {
+            std::vector<JsonValue> items;
+            if (!readArray(member.value, "a house's beast noises", items, error)) {
+                return failure(std::move(error));
+            }
+            if (items.empty()) {
+                return failure(member.value.error("a house's beast noises must not be empty"));
+            }
+            std::vector<std::uint8_t> effects;
+            for (const JsonValue& item : items) {
+                if (!readInteger(item, "an effect", effects.emplace_back(), error, std::uint8_t{1},
+                                 kMaxEffect)) {
+                    return failure(std::move(error));
+                }
+            }
+            if (!result.table.beastNoises.emplace(std::string(member.key), std::move(effects)).second) {
                 return failure(member.value.error("duplicate key " + inQuotes(member.key)));
             }
         }

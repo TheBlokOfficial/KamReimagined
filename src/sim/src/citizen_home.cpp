@@ -24,6 +24,10 @@ namespace kr::sim {
         constexpr std::uint16_t kRestAfterEntry = 5;
         // economy-g4-people.md B2: a barracks' squared distance counts this many times in the search.
         constexpr std::int64_t kBarracksDistanceFactor = 1000;
+        // Remake TKMHouseSwineStable.MakeSound: a beast is heard every 100 ticks, slot I when
+        // (FlagAnimStep + 20 * I) mod 100 = 0.
+        constexpr std::uint32_t kBeastNoisePeriod = 100;
+        constexpr std::uint32_t kBeastNoiseSlotOffset = 20;
 
         // ADR-0028, Remake TKMHouse.MakeSound: it reads WorkAnimStep before the tick's increment, while a
         // worked house's HouseAnimation::step is already 1 on the tick its step starts, so it looks one back.
@@ -151,6 +155,19 @@ namespace kr::sim {
             // Before the worker-post check, so a school, which has none, sounds too.
             if (const std::optional<HouseWorkSound> sound = houseWorkSound(*this, id, house)) {
                 m_events.emplace_back(*sound);
+            }
+            // Remake's FlagAnimStep counts from the house's completion; the tick count keeps the rate and
+            // slot spacing without a per-house counter, in phase with the renderer's beast animation.
+            if (m_houseEconomy[house.type].beasts) {
+                for (std::uint8_t slot = 0; slot < house.beastAge.size(); ++slot) {
+                    if (house.beastAge[slot] > 0 &&
+                        (m_tick + kBeastNoiseSlotOffset * slot) % kBeastNoisePeriod == 0) {
+                        m_events.emplace_back(BeastNoise{.house = id,
+                                                         .tile = TilePos{.x = house.x, .y = house.y},
+                                                         .type = house.type,
+                                                         .slot = slot});
+                    }
+                }
             }
             if (!m_houseEconomy[house.type].worker.has_value()) {
                 return;

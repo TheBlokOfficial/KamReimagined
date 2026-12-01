@@ -265,6 +265,10 @@ namespace kr::game {
                     m_soundDirector->setOutcomeSound(victory, *outcome.clip);
                 }
             }
+            const auto trade = data::readWavFile(kam / "Sounds" / "Buildings" / "MarketPlace" / "Trade.wav");
+            if (trade.clip) {
+                m_soundDirector->setTradeSound(*trade.clip);
+            }
         }
     }
 
