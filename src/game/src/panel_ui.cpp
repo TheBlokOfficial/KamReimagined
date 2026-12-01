@@ -163,6 +163,9 @@ namespace kr::game {
         // Remake resets the hint on every mouse move during the direction choice, so the bar stays empty.
         m_tree.setHintsEnabled(armyKeys);
         const ui::UiUpdate update = m_tree.update(input);
+        if (update.clickSound != ui::ClickSound::None) {
+            m_clickSound = update.clickSound;
+        }
         PanelUpdate result;
         result.captured = update.captured || (input.pointerInside() && input.pointer().x < kPanelWidth);
         for (const ui::UiClick& click : update.clicks) {

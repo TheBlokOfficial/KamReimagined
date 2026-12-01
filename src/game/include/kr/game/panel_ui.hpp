@@ -134,6 +134,14 @@ namespace kr::game {
         }
 
         [[nodiscard]] const ui::UiTree& tree() const noexcept { return m_tree; }
+
+        // The click sound of the buttons pressed since the last call, once; the shell plays it, so the input
+        // code that calls update() need not know of sound.
+        [[nodiscard]] ui::ClickSound takeClickSound() noexcept {
+            const ui::ClickSound sound = m_clickSound;
+            m_clickSound = ui::ClickSound::None;
+            return sound;
+        }
         [[nodiscard]] const data::LocalizedTexts& texts() const noexcept { return m_texts; }
         [[nodiscard]] ui::ControlId tab(std::int32_t index) const noexcept {
             return m_tabs[static_cast<std::size_t>(index)];
@@ -143,6 +151,7 @@ namespace kr::game {
 
     private:
         ui::UiTree m_tree;
+        ui::ClickSound m_clickSound = ui::ClickSound::None;
         data::LocalizedTexts m_texts;
         ui::ArmyPanel m_army;
         ui::HousePanel m_house;

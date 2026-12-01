@@ -29,6 +29,7 @@ kr_add_tests(data
         data/rxx_kam_remake_test.cpp
         data/json_test.cpp
         data/settings_test.cpp
+        data/sound_bank_test.cpp
         data/terrain_kinds_test.cpp
         data/kam_tiles_test.cpp
         data/deposit_table_test.cpp

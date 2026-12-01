@@ -16,6 +16,7 @@ kr_add_module(data
         src/map_file.cpp
         src/map_info_file.cpp
         src/settings.cpp
+        src/sound_bank.cpp
         src/map_object_rules.cpp
         src/market_look.cpp
         src/market_ratios.cpp

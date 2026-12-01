@@ -55,6 +55,11 @@ namespace kr::menu {
         // One frame: places the page for `framebuffer`, then reads the mouse from `input`.
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer);
 
+        // The click sound of the buttons pressed in the last frames, once; the shell plays it.
+        [[nodiscard]] ui::ClickSound takeClickSound() noexcept {
+            return std::exchange(m_clickSound, ui::ClickSound::None);
+        }
+
         void draw(render::UiDrawList& list, int windowHeight) const { m_tree.draw(list, windowHeight); }
 
         // The page the shell shows for one frame before it builds a match.
@@ -92,6 +97,7 @@ namespace kr::menu {
         void show(Page page);
 
         ui::UiTree m_tree;
+        ui::ClickSound m_clickSound = ui::ClickSound::None;
         ui::ControlId m_background = ui::kNoControl;
         ui::ControlId m_loadingLabel = ui::kNoControl;
         std::array<ui::ControlId, static_cast<std::size_t>(Page::Count)> m_pages{};

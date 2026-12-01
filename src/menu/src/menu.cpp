@@ -80,6 +80,9 @@ namespace kr::menu {
                           (framebuffer.height - height) / 2);
         }
         const ui::UiUpdate update = m_tree.update(input);
+        if (update.clickSound != ui::ClickSound::None) {
+            m_clickSound = update.clickSound;
+        }
         switch (m_current) {
         case Page::Main:
             switch (m_main.update(update)) {

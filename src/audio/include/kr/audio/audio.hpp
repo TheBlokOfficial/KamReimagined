@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -7,6 +8,10 @@
 #include <string>
 
 namespace kr::audio {
+
+    using SoundId = std::uint32_t;
+    // Remake's 32 sound slots (docs/research/kam-remake/sound.md section 2).
+    inline constexpr std::size_t kMaxVoices = 32;
 
     struct AudioConfig {
         // No sound device: nothing is played, and the caller pulls the mix with Audio::mixFrames. Used by
@@ -44,8 +49,15 @@ namespace kr::audio {
         // disabled stays silent until enabled.
         void setMusicEnabled(bool enabled);
 
-        // Gain 0..1 (clamped) of the music and effects buses; applies to what already plays. The effects
-        // bus has no sound yet (ADR-0028 A3), so its value only waits there.
+        // Stores a mono 16-bit sound (the samples are copied) and returns its handle. Registered once, played
+        // many times.
+        [[nodiscard]] SoundId addSound(std::span<const std::int16_t> mono, int sampleRate);
+        // Plays a stored sound on the effects bus, without position or falloff (menu and panel clicks). A
+        // handle that was never returned is ignored; with all kMaxVoices busy the sound is dropped, as in
+        // Remake.
+        void playSound(SoundId sound);
+
+        // Gain 0..1 (clamped) of the music and effects buses; applies to what already plays.
         void setMusicVolume(float gain);
         void setSfxVolume(float gain);
         [[nodiscard]] float musicVolume() const;

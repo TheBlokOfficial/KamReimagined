@@ -78,13 +78,20 @@ namespace kr::game {
         void autosave(const GameSession& session, const Camera& camera);
         void openMenu();
         void applyAudio(const data::AudioSettings& audio);
+        // Registers the click sounds on m_audio from the Remake install; a missing file leaves that click
+        // mute.
+        void loadClickSounds();
+        // Plays the click of the buttons the menu or the panel pressed this frame.
+        void playClicks();
         // Live language switch from the Options page: reloads texts (and fonts if needed), rebuilds the menu
         // and returns to the Options page.
         void switchLanguage(const std::string& code);
 
         ApplicationOptions m_options;
-        audio::Audio* m_audio;              // not owned; null without sound
-        data::AudioSettings m_appliedAudio; // what m_audio has been given
+        audio::Audio* m_audio;                       // not owned; null without sound
+        data::AudioSettings m_appliedAudio;          // what m_audio has been given
+        std::optional<audio::SoundId> m_flatClick;   // the original click (flat buttons)
+        std::optional<audio::SoundId> m_buttonClick; // the stone buttons' click
         data::Settings
             m_settings; // the one copy; applyDisplay puts window mode and VSync from it on the window
         platform::Window m_window; // first: it must outlive the renderers' GL objects
