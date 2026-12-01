@@ -373,6 +373,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Dlaczego:** gracz czyta stronę wzdłuż łańcucha produkcji; przy 30 px strona nie mieściła wszystkich domów (12 rzędów zamiast 9).
 **Status:** Przyjęte (decyzja właściciela, sesja 138), do oceny w grze.
 
+<a id="d63"></a>
+### #63 Tło ekranu wyników
+
+**Remake:** obraz zwycięstwa lub porażki rozciągnięty na całe okno (`KM_GUIGameResultsSP.pas:395-399`), w złych proporcjach przy innym kształcie okna.
+**U nas:** obraz w swoich proporcjach na środku, reszta okna wypełniona kamiennym murem z menu głównego. Zakładki wykresów same ikony z podpowiedzią, wspólne marginesy zakładek, wykresu i pergaminu, osobny tytuł wykresu na każdej zakładce.
+**Dlaczego:** obraz nie jest zniekształcony, ekran spójny z resztą interfejsu.
+**Status:** Przyjęte (decyzja właściciela, sesja 138), do oceny w grze.
+
 <a id="d51"></a>
 ### #51 Napis pod logo i wersja
 
