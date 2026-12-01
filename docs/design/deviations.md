@@ -381,6 +381,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Dlaczego:** obraz nie jest zniekształcony, ekran spójny z resztą interfejsu.
 **Status:** Przyjęte (decyzja właściciela, sesja 138), do oceny w grze.
 
+<a id="d64"></a>
+### #64 Dźwięk handlu na targu za mgłą
+
+**Remake:** dźwięk wymiany na targu gra także w mgle wojny.
+**U nas:** gra tylko na polach widocznych, jak inne dźwięki gospodarki; odgłosy świń i koni brzmią w jednym rytmie we wszystkich zagrodach (wspólny licznik ticków zamiast licznika od ukończenia domu).
+**Dlaczego:** jedna reguła mgły dla dźwięków gospodarki; rytm bez nowego pola w domu.
+**Status:** Proponowane (sesja 138); milczenie właściciela oznacza akceptację.
+
 <a id="d51"></a>
 ### #51 Napis pod logo i wersja
 

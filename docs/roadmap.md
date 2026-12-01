@@ -7,33 +7,15 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-0. **Poprawki właściciela po sesji 137 (najpierw).** Cztery przyciski tabów w grze mają inne tło niż w Remake'u
-   (wciskane taby, [#61](design/deviations.md#d61)), mają dostać teksturę z Remake'a. Strona Celów (G8) pokazuje surowy
-   tekst: dla drzew celów All/Any `describeGoals` wypisuje „...”, więc przy czterech graczach są cztery wiersze kropek
-   (jeden wpada pod tekst); najpierw agent projektuje wygląd i treść strony (co pokazać, jak opisać każdy warunek, układ),
-   potem implementacja. Projekt korzysta z gotowych elementów interfejsu: przycisków, ramek i przyciemnionych,
-   wgłębionych paneli, takich jak pod domami i jednostkami na stronie statystyk. Przycisk Cele zajął lukę
-   przed „Wyjdź”, która w Remake'u jest celowym marginesem; „Wyjdź” ma znów stać z odstępem pod resztą przycisków
-   (Wczytaj, Zapisz, Ustawienia, Cele). Ekran wyników z wykresami (G6b) jest prowizoryczny: ikony zakładek nachodzą na
-   ich podpisy, zakładki, pole wykresu i pergamin z wierszami nie mają wspólnych marginesów ani tła, a tytuł wykresu
-   „Wyprodukowane surowce” stoi także na zakładce Armia, a etykiety osi czasu nachodzą na siebie. Ekran nie musi być 1:1 z Remake'iem, ma być uporządkowany
-   i spójny z resztą interfejsu. Tło ekranu wyników po wygranej lub porażce rozciąga obraz na cały ekran w złych
-   proporcjach; obraz ma być mniejszym prostokątem na środku, a resztę ekranu wypełnia kamienny mur z menu głównego
-   (najpierw szybko sprawdzić w Remake'u). Kafle pomocnika i budowniczego na stronie statystyk: liczba `idle/total` ma
-   zaczynać się w tym samym miejscu co liczba w zwykłym kaflu (lewy dolny róg pod ikoną) i biec w prawo na drugi kafel,
-   a nie stać na środku podwójnego kafla; każdy podwójny kafel ma pokrywać dokładnie dwie kolumny siatki rzędów nad
-   nim (kolumny 1–2 i 3–4), z tym samym odstępem co między zwykłymi blokami. Szerzej: strona statystyk dostaje nowy
-   układ, najpierw projekt (agent pokazuje 2–3 makiety do wyboru), potem implementacja: sekcje tematyczne w kolejności
-   łańcucha gospodarki (podsumowanie u góry: pomocnicy, budowniczowie, przycisk statystyk; budulec; żywność; żelazo i
-   broń; wojsko i usługi), bloki „domy + pracownik” różnej szerokości pakowane w rzędy na wspólnej siatce kolumn, z
-   jednym odstępem między blokami w rzędzie; rząd nie musi wypełniać całej szerokości. Pracownik z domami w kilku
-   sektorach (cieśla: tartak i warsztaty) zostaje jednym blokiem w sekcji swojego pierwszego produktu (budulec).
-1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
-   taby, wspólny layout) i przyspieszenie testów
-   ([notatka](sessions/2026-12-01-phase4-alerts-goals-side-panel.md)). Dalej: IG3–IG6, A8c
-   ([a8-map](design/sound-recon/a8-map.md)), potem audyt ryzyk na koniec fazy
+0. **Poprawki właściciela po sesji 138 (najpierw, jeśli zgłoszone).** Sesja 138 zrobiła poprawki z sesji 137: tekstura
+   tabów (wycinek kamienia liczony od pozycji na ekranie jak w Remake'u), odstęp przed „Wyjdź”, nowa strona Celów
+   ([side-pages-layout.md](design/side-pages-layout.md)), strona statystyk w sekcjach ([#62](design/deviations.md#d62)),
+   ekran wyników z tłem na środku ([#63](design/deviations.md#d63)).
+1. **Faza 4: implementacja.** Sesja 138 zrobiła IG3, IG4, A8c i poprawki właściciela
+   ([notatka](sessions/2026-12-01-phase4-load-save-stats-goals.md)). Dalej: IG5, IG6, potem audyt ryzyk na koniec fazy
    ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
-   [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Zrobione plasterki mają ✓.
+   [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)), a po nim wyczyszczenie roadmapy
+   z tabeli plasterków i treści nieaktualnych po fazie 4. Zrobione plasterki mają ✓.
 
    | Plasterek | Cel | Linie |
    |---|---|---|
@@ -123,5 +105,5 @@ scenariusze celów), wspólne stosowanie rozkazów domu, reguły odblokowań w i
 (wersja 80, skrót hasha tylko z najnowszej próbki), jeden tryb walki w `assembleMatch` (czyta `.dat` każdej mapy),
 parser `house_work.json` w odcisku reguł i zdarzenia `ProjectileFired`, `ProjectileNear`, `HouseWorkSound`; z sesji 137
 parser `worker_steps.json` i kolory towarów w `wares.json`, zdarzenia `WorkerStepSound` i `HandAttacked`, zapytanie
-`World::idleWorkers` oraz podział testu scenariuszy na części. Kolejny
+`World::idleWorkers` oraz podział testu scenariuszy na części; z sesji 138 zdarzenie `BeastNoise` i sekcja `beastNoises` w `house_work.json` (w odcisku reguł), `SaveCatalog`, wczytanie i zapis z meczu (`closeMatch`, `writeNamedSave`) oraz pole tekstowe z wejściem znaków. Kolejny
 audyt na koniec fazy.
