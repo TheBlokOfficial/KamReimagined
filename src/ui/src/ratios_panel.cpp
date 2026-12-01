@@ -7,6 +7,8 @@ namespace kr::ui {
 
     namespace {
 
+        constexpr std::int32_t kLockedSprite = 41; // GUI.rxx: the padlock of the build menu
+
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
         }
@@ -68,7 +70,8 @@ namespace kr::ui {
             Control& bar = tree.control(m_rows[k].bar);
             bar.visible = used;
             if (used) {
-                tree.control(m_rows[k].icon).sprite = iconOf(tree, ware->slots[k].icon);
+                tree.control(m_rows[k].icon).sprite =
+                    iconOf(tree, ware->slots[k].locked ? kLockedSprite : ware->slots[k].icon);
                 bar.text = ware->slots[k].name;
                 if (tree.pressed() != m_rows[k].bar) {
                     bar.value = ware->slots[k].value;

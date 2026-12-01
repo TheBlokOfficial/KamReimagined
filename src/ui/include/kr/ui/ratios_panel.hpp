@@ -21,6 +21,7 @@ namespace kr::ui {
         std::int32_t icon = 0; // GUI sprite of the house's logo
         std::string name;
         std::uint8_t value = 0;
+        bool locked = false; // Blocked and none built: the locked sprite replaces the logo
     };
 
     struct RatiosWare {

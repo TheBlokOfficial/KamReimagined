@@ -617,6 +617,11 @@ namespace kr::game {
             for (const std::size_t type : r < houseRows.size() ? houseRows[r] : std::vector<std::size_t>{}) {
                 const sim::HouseStats counts =
                     type < stats.houses.size() ? stats.houses[type] : sim::HouseStats{};
+                // Remake's row rule: shown when the hand can build the type or owns one; no locked sprite.
+                if (counts.quantity == 0 &&
+                    !world.houseUnlocked(m_options.localHand, static_cast<std::uint8_t>(type))) {
+                    continue;
+                }
                 row.houses.push_back({.icon = houseTypes[type].guiIcon,
                                       .name = panel.texts().text(houseTypes[type].scriptId),
                                       .quantity = counts.quantity,
@@ -647,6 +652,7 @@ namespace kr::game {
         const auto& houseTypes = world.houseTypes().types;
         const auto& wares = world.wares().types;
         const data::WareDistribution& table = world.wareDistribution();
+        const sim::HandStats& stats = world.handStats(m_options.localHand);
         m_ratiosModel.wares.clear();
         m_ratiosModel.selected = std::min(m_ratiosTab, table.rows.size() > 0 ? table.rows.size() - 1 : 0);
         for (std::size_t r = 0; r < table.rows.size(); ++r) {
@@ -658,10 +664,13 @@ namespace kr::game {
             }
             for (std::size_t s = 0; s < row.slots.size(); ++s) {
                 const std::uint8_t type = row.slots[s].houseType;
+                const bool built = type < stats.houses.size() && stats.houses[type].quantity > 0;
                 ware.slots.push_back(
                     {.icon = type < houseTypes.size() ? houseTypes[type].guiIcon : 0,
                      .name = type < houseTypes.size() ? panel.texts().text(houseTypes[type].scriptId) : "",
-                     .value = pendingWareDistribution(world, m_options.localHand, r, s)});
+                     .value = pendingWareDistribution(world, m_options.localHand, r, s),
+                     .locked =
+                         !built && world.houseLock(m_options.localHand, type) == sim::HouseLock::Blocked});
             }
         }
         panel.showRatios(&m_ratiosModel);
