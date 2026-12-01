@@ -202,8 +202,8 @@ namespace kr::game {
     void MatchScreen::phaseEvents() {
         m_input.onEvents(m_session.world(), m_session.frameEvents());
         if (m_sound != nullptr) { // a paused frame holds no events
-            m_sound->onFrame(m_session.world().tickCount(), m_session.frameEvents(), m_input.camera().centreX,
-                             m_input.camera().centreY);
+            m_sound->onFrame(m_session.world().tickCount(), m_session.frameEvents(), m_session.world(),
+                             m_input.localHand(), m_input.camera().centreX, m_input.camera().centreY);
         }
         m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
         m_input.validateSelection(m_session.world());

@@ -12,7 +12,6 @@ using namespace kr::audio;
 TEST_CASE("admit: the last slot is free, the 33rd sound is dropped", "[audio]") {
     CHECK(admit(31, false, 0.0F));
     CHECK_FALSE(admit(32, false, 0.0F));
-    CHECK(admit(31, true, 1.0F));
     CHECK_FALSE(admit(32, true, 1.0F));
 }
 
@@ -32,9 +31,28 @@ TEST_CASE("Audio: world sounds fill 32 slots and the cut keeps far ones out", "[
 
     CHECK_FALSE(audio.playSoundAt(sound, 132.0F, 100.0F)); // 2D distance 32
     CHECK(audio.activeSounds() == 0);
-    for (std::size_t i = 0; i < kMaxVoices; ++i) {
+    for (std::size_t i = 0; i < kAttenuatedLimit; ++i) {
         CHECK(audio.playSoundAt(sound, 100.0F + static_cast<float>(i % 8), 100.0F));
     }
-    CHECK_FALSE(audio.playSoundAt(sound, 100.0F, 100.0F));
+    CHECK_FALSE(audio.playSoundAt(sound, 100.0F, 100.0F)); // the last slots are kept for clicks
+    for (std::size_t i = kAttenuatedLimit; i < kMaxVoices; ++i) {
+        audio.playSound(sound);
+    }
     CHECK(audio.activeSounds() == kMaxVoices);
+}
+
+TEST_CASE("admit: attenuated sounds stop at 24 active, far ones at 16", "[audio]") {
+    CHECK(admit(23, true, 1.0F));
+    CHECK_FALSE(admit(24, true, 1.0F));
+    CHECK(admit(24, false, 0.0F)); // clicks keep the last slots
+    CHECK(admit(15, true, 20.0F));
+    CHECK_FALSE(admit(16, true, 20.0F));
+    CHECK(admit(16, true, 15.9F));
+    CHECK_FALSE(admit(16, true, 16.0F));
+}
+
+TEST_CASE("admitNotice: a repeat within 100 ms is dropped", "[audio]") {
+    CHECK(admitNotice(0, 100));
+    CHECK_FALSE(admitNotice(0, 99));
+    CHECK(admitNotice(INT64_MIN / 2, 0));
 }

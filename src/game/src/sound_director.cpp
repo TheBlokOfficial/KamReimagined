@@ -1,5 +1,7 @@
 #include "sound_director.hpp"
 
+#include <kr/sim/combat_policy.hpp>
+
 #include <type_traits>
 #include <variant>
 
@@ -65,18 +67,25 @@ namespace kr::game {
         }
     }
 
-    void SoundDirector::onFrame(std::uint32_t tick, std::span<const sim::WorldEvent> events, float listenerX,
+    void SoundDirector::onFrame(std::uint32_t tick, std::span<const sim::WorldEvent> events,
+                                const sim::World& world, std::uint8_t localHand, float listenerX,
                                 float listenerY) {
         m_audio.setListener(listenerX, listenerY);
         for (const sim::WorldEvent& event : events) {
             std::visit(
                 [&](const auto& e) {
                     using Event = std::decay_t<decltype(e)>;
+                    // Battle sounds start only on a tile the local hand sees without fog (Remake's
+                    // MakeSound, KM_UnitActionFight.pas:172).
                     if constexpr (std::is_same_v<Event, sim::MeleeStrike>) {
-                        playStrike(e.hit, tick, e.attacker.slot, e.tile);
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            playStrike(e.hit, tick, e.attacker.slot, e.tile);
+                        }
                     } else if constexpr (std::is_same_v<Event, sim::HouseStruck>) {
                         // A warrior hitting a house plays the strike's hit sound at the attacker.
-                        playStrike(true, tick, e.attacker.slot + KindHouseStruck, e.tile);
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            playStrike(true, tick, e.attacker.slot + KindHouseStruck, e.tile);
+                        }
                     } else if constexpr (std::is_same_v<Event, sim::HouseDestroyed>) {
                         play(kHouseDestroy, static_cast<float>(e.tiles.x0 + e.tiles.x1) * 0.5F,
                              static_cast<float>(e.tiles.y0 + e.tiles.y1) * 0.5F);
