@@ -54,6 +54,9 @@ namespace kr::ui {
     inline constexpr int kStatsBlockHeight = 30;
     inline constexpr int kStatsLineHeight = kStatsBlockHeight + kStatsPad;
     inline constexpr int kStatsLines = kStatsPageHeight / kStatsLineHeight;
+    inline constexpr std::int32_t kStatsShowSprite =
+        669; // Remake: a 30 x 30 flat button, third line, right edge
+    inline constexpr int kStatsShowSize = 30;
     inline constexpr std::uint32_t kStatsShortageColor = 0xFF0080FFU; // ABGR of RGB FF8000
 
     struct StatsSpot {
@@ -84,6 +87,8 @@ namespace kr::ui {
                                                           const StatsPanelModel& model) const;
 
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
+        // The button that opens the detailed statistics (the results screen) during the match.
+        [[nodiscard]] ControlId showButton() const noexcept { return m_showButton; }
 
     private:
         static constexpr std::size_t kMaxBlocks = 16;
@@ -95,6 +100,7 @@ namespace kr::ui {
         };
 
         ControlId m_page = kNoControl;
+        ControlId m_showButton = kNoControl;
         std::array<ControlId, kMaxBlocks> m_bevels{};
         std::array<Cell, kMaxIcons> m_cells{};
     };

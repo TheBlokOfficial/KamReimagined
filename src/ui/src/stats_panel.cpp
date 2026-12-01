@@ -72,6 +72,9 @@ namespace kr::ui {
                 tree.control(id).visible = false;
             }
         }
+        m_showButton = tree.addFlatButton(
+            {kStatsPageWidth - kStatsShowSize, 2 * kStatsLineHeight, kStatsShowSize, kStatsShowSize},
+            tree.gui(kStatsShowSprite), m_page);
     }
 
     void StatsPanel::place(UiTree& tree, int x, int y) const {
