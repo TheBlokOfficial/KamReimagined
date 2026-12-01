@@ -11,6 +11,7 @@
 #include <kr/data/player_colors.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
+#include <kr/data/sound_bank.hpp>
 #include <kr/game/autosave.hpp>
 #include <kr/game/data_file_policy.hpp>
 #include <kr/platform/gl.hpp>
@@ -33,6 +34,8 @@
 namespace kr::game {
 
     namespace {
+
+        constexpr std::size_t kClickOrdinal = 9; // sfxClick in sounds.dat
 
         // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
         // load already checked that one of them exists).
@@ -118,6 +121,9 @@ namespace kr::game {
         if (shouldPersistSettings(m_options)) {
             m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, resolveKamDir(m_options));
         }
+        if (m_audio != nullptr) {
+            loadClickSounds();
+        }
     }
 
     void Shell::applyDisplay(const data::DisplaySettings& display) {
@@ -177,7 +183,44 @@ namespace kr::game {
     }
 
     Transition Shell::currentFrame() {
-        return m_match ? m_match->frame() : menuFrame();
+        Transition transition = m_match ? m_match->frame() : menuFrame();
+        playClicks();
+        return transition;
+    }
+
+    void Shell::loadClickSounds() {
+        const std::filesystem::path kam = resolveKamDir(m_options);
+        // The original click is sound 9 of the effects bank (TKMSoundEffectOriginal.sfxClick); the stone
+        // buttons use Remake's own ButtonClick.wav, falling back to the original click when it is missing.
+        const auto bank = data::readSoundBank(kam / "data" / "sfx" / "sounds.dat");
+        if (bank.bank) {
+            if (const data::SoundClip* clip = bank.bank->clip(kClickOrdinal)) {
+                m_flatClick = m_audio->addSound(clip->samples, clip->sampleRate);
+                m_buttonClick = m_flatClick;
+            }
+        } else {
+            std::fprintf(stderr, "warning: %s; no click sounds\n", bank.error.c_str());
+        }
+        const auto wav = data::readWavFile(kam / "Sounds" / "UI" / "ButtonClick.wav");
+        if (wav.clip) {
+            m_buttonClick = m_audio->addSound(wav.clip->samples, wav.clip->sampleRate);
+        }
+    }
+
+    void Shell::playClicks() {
+        // Always taken, so a click made while no sound is loaded is not heard later.
+        ui::ClickSound sound = m_menu ? m_menu->takeClickSound() : ui::ClickSound::None;
+        if (m_ui && m_match) {
+            const ui::ClickSound panel = m_ui->panel().takeClickSound();
+            sound = sound == ui::ClickSound::Flat || panel == ui::ClickSound::None ? sound : panel;
+        }
+        if (m_audio == nullptr || sound == ui::ClickSound::None) {
+            return;
+        }
+        const std::optional<audio::SoundId>& id = sound == ui::ClickSound::Flat ? m_flatClick : m_buttonClick;
+        if (id) {
+            m_audio->playSound(*id);
+        }
     }
 
     // The window is being dragged or resized and the OS has the event loop. One normal frame keeps the

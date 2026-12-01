@@ -186,8 +186,8 @@ namespace kr::audio {
         }
         const StoredSound& stored = m_impl->sounds[sound];
         auto voice = std::make_unique<Voice>();
-        ma_audio_buffer_config config = ma_audio_buffer_config_init(
-            ma_format_s16, 1, stored.samples.size(), stored.samples.data(), nullptr);
+        ma_audio_buffer_config config = ma_audio_buffer_config_init(ma_format_s16, 1, stored.samples.size(),
+                                                                    stored.samples.data(), nullptr);
         config.sampleRate = static_cast<ma_uint32>(stored.sampleRate);
         if (ma_audio_buffer_init(&config, &voice->buffer) != MA_SUCCESS) {
             return;

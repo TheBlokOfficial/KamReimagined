@@ -18,8 +18,8 @@ namespace kr::data {
     };
 
     // The effects bank `data/sfx/sounds.dat` of the Remake install (docs/research/kam-remake/sound.md section
-    // 1, ADR-0028): RIFF WAV bodies indexed from 1 by Remake's original effect ordinal, read at run time until
-    // an importer exists (ADR-0003 point 7).
+    // 1, ADR-0028): RIFF WAV bodies indexed from 1 by Remake's original effect ordinal, read at run time
+    // until an importer exists (ADR-0003 point 7).
     struct SoundBank {
         // clips[i] is sound i + 1; an empty slot has no samples.
         std::vector<SoundClip> clips;

@@ -127,7 +127,8 @@ namespace kr::data {
         // Props: n, three more i32, the entry size, then n entries; sound S plays at the rate of the entry
         // whose Id is S - 1, because the header rate is wrong for some sounds.
         if (at + 20 <= all.size() && le32(all, at + 16) == kPropsEntrySize) {
-            const std::size_t entries = std::min<std::size_t>(le32(all, at), (all.size() - at - 20) / kPropsEntrySize);
+            const std::size_t entries =
+                std::min<std::size_t>(le32(all, at), (all.size() - at - 20) / kPropsEntrySize);
             const std::size_t first = at + 20;
             std::vector<bool> rated(count, false);
             for (std::size_t e = 0; e < entries; ++e) {
