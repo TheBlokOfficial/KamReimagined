@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace kr::game {
@@ -81,7 +82,7 @@ namespace kr::game {
         // Whether the player may still act is a separate question: the P pause stands still and lets the
         // camera, selection and orders work (their commands wait in the world's queue for the resume), while
         // a source that blocks input (the mission-end popup, the results screen) freezes the player too.
-        enum class PauseSource : std::uint8_t { Key, Count };
+        enum class PauseSource : std::uint8_t { Key, Hold, Count };
         [[nodiscard]] static constexpr bool blocksInput(PauseSource source) noexcept {
             return source != PauseSource::Key;
         }
@@ -108,6 +109,8 @@ namespace kr::game {
         void phaseRender();
         void updateLayout();
         void render();
+        // How the match ends once the local hand's outcome is decided.
+        [[nodiscard]] MatchResult endResult() const;
         [[nodiscard]] std::optional<int> cursorConfinement() const noexcept;
         [[nodiscard]] CursorKind cursorKind(const platform::Input& input, const ScreenPointer& screen) const;
 
@@ -123,8 +126,9 @@ namespace kr::game {
         std::int64_t m_previousNs;
         int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
-        bool m_verdictTitled = false; // the scenario's expectation verdict is in the title
-        bool m_leave = false;         // Esc was pressed: the frame ends with Transition::EndMatch
+        bool m_verdictTitled = false;       // the scenario's expectation verdict is in the title
+        bool m_leave = false;               // Esc was pressed: the frame ends with Transition::EndMatch
+        std::optional<MatchResult> m_ended; // the results button (or no UI to show the popup) ended the match
     };
 
 }

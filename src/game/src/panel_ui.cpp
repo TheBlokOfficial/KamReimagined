@@ -48,7 +48,35 @@ namespace kr::game {
         title.visible = false;
         m_pause =
             ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
+        m_holdRoot = m_tree.addPanel({});
+        m_tree.control(m_holdRoot).visible = false;
+        const ui::ControlId banner =
+            m_tree.addImage({0, 0, kHoldSize, kHoldSize}, m_tree.gui(556), m_holdRoot);
+        m_tree.control(banner).anchors = {false, false, false, false}; // centred in the panel
+        m_holdTitle = m_tree.addLabel({0, kHoldTitleY, kHoldSize, kHoldTitleHeight}, {}, ui::FontId::Outline,
+                                      m_holdRoot, ui::TextAlign::Center);
+        m_holdContinue =
+            m_tree.addMenuButton({0, kHoldButtonY, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
+        m_holdResults = m_tree.addMenuButton(
+            {0, kHoldButtonY + kHoldButtonStep, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
         relayout(0);
+    }
+
+    void PanelUi::showHold(std::optional<bool> won, std::int32_t width, std::int32_t height) {
+        m_tree.control(m_holdRoot).visible = won.has_value();
+        if (!won) {
+            if (m_tree.modal() == m_holdRoot) {
+                m_tree.clearModal();
+            }
+            return;
+        }
+        const std::uint32_t first = *won ? kHoldWonText : kHoldLostText;
+        m_tree.control(m_holdRoot).box = {(width - kHoldSize) / 2, (height - kHoldSize) / 2, kHoldSize,
+                                          kHoldSize};
+        m_tree.control(m_holdTitle).text = m_texts.text(first);
+        m_tree.control(m_holdContinue).text = m_texts.text(first + 1);
+        m_tree.control(m_holdResults).text = m_texts.text(first + 2);
+        m_tree.setModal(m_holdRoot); // after showPause, which takes the modal while it blocks
     }
 
     void PanelUi::showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height) {
@@ -174,6 +202,13 @@ namespace kr::game {
             result.statsTabClicked = result.statsTabClicked || click.control == tab(kStatsTab);
             result.ratiosTabClicked = result.ratiosTabClicked || click.control == tab(kRatiosTab);
             result.backClicked = result.backClicked || click.control == m_back;
+            if (click.button == platform::MouseButton::Left) {
+                if (click.control == m_holdContinue) {
+                    m_holdChoice = HoldChoice::Continue;
+                } else if (click.control == m_holdResults) {
+                    m_holdChoice = HoldChoice::Results;
+                }
+            }
             result.scrollClicked = result.scrollClicked || (click.control == m_army.scroll() &&
                                                             click.button == platform::MouseButton::Left);
             result.joinCancelClicked =
