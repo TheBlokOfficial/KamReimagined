@@ -63,6 +63,10 @@ namespace kr::game {
         // Turns on the worker step sounds (ADR-0028) of `table`, registering its effects from `bank`.
         void setWorkerSteps(data::WorkerStepSoundTable table, const data::SoundBank& bank);
 
+        // Registers the market trade sound (Remake's Sounds\Buildings\MarketPlace\Trade.wav); without it
+        // trades stay mute.
+        void setTradeSound(const data::SoundClip& clip);
+
         // The local hand's group orders in `commands` speak with the voice of the group's first member.
         void onOrders(std::span<const sim::Command> commands, const sim::World& world);
 
@@ -100,6 +104,7 @@ namespace kr::game {
         void loadEffect(const data::SoundBank& bank, std::size_t ordinal);
         void playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound);
         void playWorkerStep(const sim::World& world, const sim::WorkerStepSound& sound);
+        void playBeastNoise(std::uint32_t tick, const sim::World& world, const sim::BeastNoise& noise);
         void playStrike(bool hit, std::uint32_t tick, std::uint32_t attacker, sim::TilePos tile);
         // Remake's MakeSound: the 1-in-20 battle cry of `attacker`, then its draw sound (a ranged unit) or
         // the strike (`strike` set: hit or miss), at `tile` and all mute in its fog.
@@ -128,6 +133,7 @@ namespace kr::game {
         // Seconds the music stays faded; 0 when it is not.
         float m_fadeLeft = 0.0F;
         std::optional<std::int64_t> m_lastNoticeMs;
+        std::optional<audio::SoundId> m_trade;
         std::filesystem::path m_speechDir;
         data::UnitVoiceTable m_voices;
         data::HouseWorkSoundTable m_houseWork;

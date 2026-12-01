@@ -228,6 +228,17 @@ namespace kr::sim {
 
         friend bool operator==(const WorkerStepSound&, const WorkerStepSound&) = default;
     };
+    // A beast in `slot` of a finished breeding house (data::HouseEconomy::beasts) makes its noise: once every
+    // 100 ticks, slot s 20 * s ticks before slot 0 (ADR-0028, Remake TKMHouseSwineStable.MakeSound); `tile`
+    // is the entrance.
+    struct BeastNoise {
+        EntityId<House> house;
+        TilePos tile;
+        std::uint8_t type = 0;
+        std::uint8_t slot = 0;
+
+        friend bool operator==(const BeastNoise&, const BeastNoise&) = default;
+    };
     // What of a hand was attacked, as the attack alert names it (Remake's TAttackNotification).
     enum class AlertKind : std::uint8_t { Citizens, Town, Troops };
     // `owner`'s unit or house was attacked (ADR-0028, the attack alert; Remake's UnitAttackNotification and
@@ -240,10 +251,11 @@ namespace kr::sim {
 
         friend bool operator==(const HandAttacked&, const HandAttacked&) = default;
     };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged,
-                                    HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
-                                    PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained,
-                                    MarketTraded, GroupSplit, HandWon, HandLost, ProjectileFired,
-                                    ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked>;
+    using WorldEvent =
+        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
+                     HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
+                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
+                     HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked,
+                     BeastNoise>;
 
 }

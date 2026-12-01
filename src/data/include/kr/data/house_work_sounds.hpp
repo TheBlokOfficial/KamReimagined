@@ -20,6 +20,8 @@ namespace kr::data {
     // `work` is "work1".."work5"; `steps` are WorkAnimStep mod the animation's frame count, as MakeSound sees
     // it (before the tick's increment); `effect` is the sounds.dat ordinal (1..73). The sim reads only the
     // trigger columns (house, work, steps); the effect and gain are presentation. "comment" is ignored.
+    // Optional "beastNoises": {"swine_farm": [16, 17, 18, 19], ...}: the effects one of which a beast of a
+    // breeding house plays at random (Remake's TKMHouseSwineStable.MakeSound); the sim times the noise.
     struct HouseWorkSound {
         HouseAction work = HouseAction::Work1;
         std::vector<std::uint8_t> steps;
@@ -29,6 +31,8 @@ namespace kr::data {
 
     struct HouseWorkSoundTable {
         std::map<std::string, std::vector<HouseWorkSound>, std::less<>> houses; // by house type key
+        // By house type key, never empty: the beast noise effects (sounds.dat ordinals).
+        std::map<std::string, std::vector<std::uint8_t>, std::less<>> beastNoises;
     };
 
     struct HouseWorkSoundsResult {

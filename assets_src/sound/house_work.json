@@ -1,5 +1,5 @@
 {
-  "comment": "House work sounds (ADR-0028), Remake TKMHouse.MakeSound KM_Houses.pas:2077-2115. steps: WorkAnimStep mod frame count before the tick's increment; effect: sounds.dat ordinal; gainPercent: 100 = 1.0.",
+  "comment": "House work sounds (ADR-0028), Remake TKMHouse.MakeSound KM_Houses.pas:2077-2115. steps: WorkAnimStep mod frame count before the tick's increment; effect: sounds.dat ordinal; gainPercent: 100 = 1.0. beastNoises: the effects a beast of a breeding house picks from at random (sfxPig1-4, sfxHorse1-4, KM_HouseSwineStable.pas:79-81).",
   "houses": {
     "school": [{"work": "work5", "steps": [28], "effect": 72, "gainPercent": 100}],
     "mill": [{"work": "work2", "steps": [0], "effect": 10, "gainPercent": 100}],
@@ -41,5 +41,9 @@
                  {"work": "work3", "steps": [9, 21], "effect": 26, "gainPercent": 100}],
     "swine_farm": [{"work": "work2", "steps": [10, 20], "effect": 25, "gainPercent": 100},
                    {"work": "work3", "steps": [1], "effect": 25, "gainPercent": 100}]
+  },
+  "beastNoises": {
+    "swine_farm": [16, 17, 18, 19],
+    "stables": [66, 67, 68, 69]
   }
 }

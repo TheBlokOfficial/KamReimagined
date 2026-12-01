@@ -43,7 +43,8 @@ namespace kr::game {
             KindBattleCry = 3,
             KindDeath = 4,
             KindCryVoice = 5,
-            KindAlert = 6
+            KindAlert = 6,
+            KindBeast = 7
         };
 
         // The spoken alert files by sim::AlertKind (Remake's NotificationSoundFile, KM_ResSound.pas:193).
@@ -100,6 +101,32 @@ namespace kr::game {
                 loadEffect(bank, sound.effect);
             }
         }
+        for (const auto& [key, effects] : m_houseWork.beastNoises) {
+            for (const std::uint8_t effect : effects) {
+                loadEffect(bank, effect);
+            }
+        }
+    }
+
+    void SoundDirector::playBeastNoise(std::uint32_t tick, const sim::World& world,
+                                       const sim::BeastNoise& noise) {
+        const auto& types = world.houseTypes().types;
+        if (noise.type >= types.size()) {
+            return;
+        }
+        const auto house = m_houseWork.beastNoises.find(types[noise.type].key);
+        if (house == m_houseWork.beastNoises.end()) {
+            return;
+        }
+        // Remake's Random(4) per noise; the house and slot make the noises of one tick differ.
+        const auto& effects = house->second;
+        const std::uint32_t index = pick(tick, noise.house.slot * 8U + noise.slot, KindBeast,
+                                         static_cast<std::uint32_t>(effects.size()));
+        play(effects[index], centreOf(noise.tile));
+    }
+
+    void SoundDirector::setTradeSound(const data::SoundClip& clip) {
+        m_trade = m_audio.addSound(clip.samples, clip.sampleRate);
     }
 
     void SoundDirector::playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound) {
@@ -446,6 +473,22 @@ namespace kr::game {
                     } else if constexpr (std::is_same_v<Event, sim::WorkerStepSound>) {
                         if (sim::fullyRevealed(world, localHand, e.tile)) {
                             playWorkerStep(world, e);
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::BeastNoise>) {
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            playBeastNoise(tick, world, e);
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::MarketTraded>) {
+                        // Remake plays it at the entrance (KM_HouseMarket.pas:272) without its fog check; it
+                        // is fog-gated like the other economy sounds. A market gone by the frame's end stays
+                        // mute.
+                        const sim::House* house = world.houses().get(e.house);
+                        if (m_trade && house != nullptr) {
+                            const sim::TilePos tile{.x = house->x, .y = house->y};
+                            if (sim::fullyRevealed(world, localHand, tile)) {
+                                const Spot at = centreOf(tile);
+                                (void)m_audio.playSoundAt(*m_trade, at.first, at.second, 1.0F);
+                            }
                         }
                     } else if constexpr (std::is_same_v<Event, sim::HouseUnstaffed> ||
                                          std::is_same_v<Event, sim::HouseExhausted> ||
