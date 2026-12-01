@@ -39,6 +39,7 @@ kr_add_module(data
         src/ware_distribution.cpp
         src/ware_types.cpp
         src/work_plans.cpp
+        src/worker_step_sounds.cpp
         src/zlib_inflater.cpp)
 
 # zlib and yyjson are implementation details of the readers; they do not leak into the public headers.

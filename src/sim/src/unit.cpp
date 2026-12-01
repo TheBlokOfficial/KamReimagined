@@ -18,7 +18,8 @@ namespace kr::sim {
                                     .jam = {},
                                     .combat = {},
                                     .combatTraits = {},
-                                    .houseMaxHealth = {}};
+                                    .houseMaxHealth = {},
+                                    .soundSteps = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {
             definitions.stats.push_back(

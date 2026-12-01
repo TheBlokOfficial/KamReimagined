@@ -1,0 +1,14 @@
+{
+  "comment": "Worker step sounds (ADR-0028), Remake TKMUnitActionStay.MakeSound KM_UnitActionStay.pas:68-94. steps: AnimStep mod the animation's frame count before the tick's increment; directions: facings the entry is limited to; effect: sounds.dat ordinal; gainPercent: 100 = 1.0.",
+  "units": {
+    "builder": [{"anim": "work", "steps": [3], "effect": 7, "gainPercent": 100},
+                {"anim": "work1", "steps": [0], "effect": 2, "gainPercent": 100},
+                {"anim": "work2", "steps": [8], "effect": 3, "gainPercent": 100}],
+    "farmer": [{"anim": "work", "steps": [8], "effect": 1, "gainPercent": 100},
+               {"anim": "work1", "steps": [0], "effect": 5, "gainPercent": 60}],
+    "stonemason": [{"anim": "work", "steps": [3], "effect": 4, "gainPercent": 140}],
+    "woodcutter": [{"anim": "work", "steps": [3], "directions": ["ne", "e", "se", "s", "sw", "w", "nw"],
+                    "effect": 6, "gainPercent": 100},
+                   {"anim": "work", "steps": [0], "directions": ["n"], "effect": 29, "gainPercent": 100}]
+  }
+}

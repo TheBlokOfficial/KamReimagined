@@ -240,6 +240,13 @@ namespace kr::game {
                 std::fprintf(stderr, "warning: %s; no house work sounds\n",
                              houseWork.error.toString().c_str());
             }
+            auto workerSteps = data::readWorkerStepSounds(m_options.dataDir / "sound" / "worker_steps.json");
+            if (workerSteps.ok()) {
+                m_soundDirector->setWorkerSteps(std::move(workerSteps.table), *bank.bank);
+            } else {
+                std::fprintf(stderr, "warning: %s; no worker step sounds\n",
+                             workerSteps.error.toString().c_str());
+            }
         } else {
             std::fprintf(stderr, "warning: %s; no click sounds\n", bank.error.c_str());
         }

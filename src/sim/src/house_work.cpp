@@ -148,11 +148,7 @@ namespace kr::sim {
         // The frames of a field kind's work animation (Work, Work1 or Work2) facing `direction`.
         [[nodiscard]] std::uint32_t workFrames(const data::UnitCombatTraits& traits,
                                                data::UnitAction animation, Direction direction) noexcept {
-            const auto d = static_cast<std::size_t>(direction);
-            if (animation == data::UnitAction::Work1) {
-                return traits.work1Count[d];
-            }
-            return animation == data::UnitAction::Work2 ? traits.work2Count[d] : traits.workCount[d];
+            return traits.frames(animation, static_cast<data::UnitDirection>(direction));
         }
 
         [[nodiscard]] const data::UnitCombatTraits*

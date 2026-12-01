@@ -186,6 +186,23 @@ namespace kr::data {
         std::array<std::uint8_t, kUnitDirectionCount> dieCount{};   // Count(Die, direction)
         std::array<std::uint8_t, kUnitDirectionCount> work1Count{}; // Count(Work1, direction)
         std::array<std::uint8_t, kUnitDirectionCount> work2Count{}; // Count(Work2, direction)
+
+        // The frames of the Work, Work1, Work2 or Die loop facing `direction`; 0 for any other action.
+        [[nodiscard]] std::uint8_t frames(UnitAction action, UnitDirection direction) const noexcept {
+            const auto d = static_cast<std::size_t>(direction);
+            switch (action) {
+            case UnitAction::Work:
+                return workCount[d];
+            case UnitAction::Work1:
+                return work1Count[d];
+            case UnitAction::Work2:
+                return work2Count[d];
+            case UnitAction::Die:
+                return dieCount[d];
+            default:
+                return 0;
+            }
+        }
     };
 
     // A type whose unit.dat record is missing gets zero counts.

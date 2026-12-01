@@ -5,6 +5,7 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/work_plans.hpp>
+#include <kr/data/worker_step_sounds.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/plan_kind.hpp>
@@ -65,6 +66,9 @@ namespace kr::sim {
         // maxHealth of each house type (data::houseMaxHealthTable, ADR-0011 pkt 13), indexed by house type
         // id. A type without an entry takes damage without limit and is never destroyed.
         std::vector<std::int32_t> houseMaxHealth;
+        // The work stay steps that raise WorkerStepSound (sound/worker_steps.json, ADR-0028), indexed by type
+        // id; a type without an entry is silent.
+        std::vector<std::vector<data::WorkerSoundStep>> soundSteps;
 
         [[nodiscard]] bool knows(UnitType type) const noexcept {
             const auto index = static_cast<std::size_t>(type);

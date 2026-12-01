@@ -108,6 +108,34 @@ namespace kr::game {
         }
     }
 
+    void SoundDirector::setWorkerSteps(data::WorkerStepSoundTable table, const data::SoundBank& bank) {
+        m_workerSteps = std::move(table);
+        for (const auto& [key, sounds] : m_workerSteps.units) {
+            for (const data::WorkerStepSound& sound : sounds) {
+                loadEffect(bank, sound.effect);
+            }
+        }
+    }
+
+    void SoundDirector::playWorkerStep(const sim::World& world, const sim::WorkerStepSound& sound) {
+        const auto& types = world.unitDefinitions().types.types;
+        const auto type = static_cast<std::size_t>(sound.type);
+        if (type >= types.size()) {
+            return;
+        }
+        const auto unit = m_workerSteps.units.find(types[type].key);
+        if (unit == m_workerSteps.units.end()) {
+            return;
+        }
+        const auto facing = static_cast<data::UnitDirection>(sound.direction);
+        for (const data::WorkerStepSound& entry : unit->second) {
+            if (entry.anim == sound.anim && std::ranges::find(entry.steps, sound.step) != entry.steps.end() &&
+                (entry.directions >> static_cast<unsigned>(facing) & 1U) != 0) {
+                play(entry.effect, centreOf(sound.tile), static_cast<float>(entry.gainPercent) / 100.0F);
+            }
+        }
+    }
+
     void SoundDirector::setVoices(std::filesystem::path speechDir, data::UnitVoiceTable table) {
         m_speechDir = std::move(speechDir);
         m_voices = std::move(table);
@@ -341,6 +369,10 @@ namespace kr::game {
                     } else if constexpr (std::is_same_v<Event, sim::HouseWorkSound>) {
                         if (sim::fullyRevealed(world, localHand, e.tile)) {
                             playHouseWork(world, e);
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::WorkerStepSound>) {
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            playWorkerStep(world, e);
                         }
                     }
                 },
