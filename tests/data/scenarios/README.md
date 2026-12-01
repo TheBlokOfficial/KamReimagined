@@ -386,8 +386,8 @@ Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w 
 | `stallTicks` | liczba ≥ 1 | próg postoju w tickach zamiast domyślnego |
 | `stall` | `false` | wyłącza kontrolę postoju (postój zamierzony); nie łączy się z `stallTicks` |
 
-**`slow: true`** wskazuje scenariusz dłuższy niż ok. 1 s. Ogólny test wykonuje go w osobnym przypadku z tagiem
-`[slow]`, który szybki zestaw (`ctest -LE slow`) pomija.
+**`slow: true`** wskazuje scenariusz dłuższy niż ok. 1 s. Każdy taki plik jest osobnym przypadkiem testowym (`slow scenario <nazwa pliku>`) z tagiem
+`[slow]`, który szybki zestaw (`ctest -LE "slow|gpu"`) pomija.
 
 **`knownBug: "<opis>"`** oznacza scenariusz, który odtwarza otwarty błąd (wpis w roadmapie). Dopóki scenariusz nie
 przechodzi, test tylko ostrzega: wynik z listą niezaliczonych kontroli trafia do wyjścia, a `ctest` zostaje zielony.
@@ -476,10 +476,11 @@ Ostrzeżenie importu nigdy nie jest cichą stratą: zawsze błąd scenariusza.
 ## Jak napisać test
 
 Nowy scenariusz to nowy plik JSON, bez kodu i bez zmian w `tests/CMakeLists.txt`: ogólny test
-`tests/content/scenario_files_test.cpp` czyta w czasie działania każdy `*.json` z tego katalogu.
+`tests/content/scenario_files_test.cpp` rejestruje przy starcie z każdego `*.json` z tego katalogu przypadki (szybkie pliki w 6 częściach, każdy plik
+`slow` osobno), a CMake (`CONFIGURE_DEPENDS`) sam zauważa nowy plik i odkrywa testy od nowa po zbudowaniu.
 
 1. Zapisz scenariusz w `tests/data/scenarios/<nazwa>.json` (kopia przykładu powyżej) z sekcją `expect`.
-2. Uruchom `ctest --preset debug -L scenario` (etykieta z tagu `[scenario]`). Szybki zestaw `-LE slow` obejmuje
+2. Uruchom `ctest --preset debug -L scenario` (etykieta z tagu `[scenario]`). Szybki zestaw `-LE "slow|gpu"` obejmuje
    scenariusze bez `slow`.
 3. Scenariusz, który ujawnia błąd, dostaje `knownBug` i wpis w roadmapie.
 

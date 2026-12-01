@@ -4,12 +4,19 @@
 #include <kr/content/scenario_expect.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/interfaces/catch_interfaces_test_invoker.hpp>
+#include <catch2/internal/catch_test_registry.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 // One generic test over every file in tests/data/scenarios (ADR-0017): a new scenario test is a new JSON
@@ -31,7 +38,6 @@ namespace {
 
     std::vector<fs::path> scenarioFiles() {
         const fs::path dir = KR_TEST_SCENARIOS_DIR;
-        REQUIRE(fs::is_directory(dir));
         std::vector<fs::path> files;
         for (const fs::directory_entry& entry : fs::directory_iterator(dir)) {
             if (entry.is_regular_file() && entry.path().extension() == ".json") {
@@ -185,41 +191,99 @@ namespace {
         return report;
     }
 
-    void checkFiles(bool slow) {
-        for (const fs::path& path : scenarioFiles()) {
-            Scenario scenario = loadScenarioFile(path);
-            if (scenario.slow != slow) {
-                continue;
-            }
-            const std::string name = path.filename().string();
-            const std::string report = checkFile(scenario, path);
+    void checkOneFile(const fs::path& path, bool slowTag) {
+        Scenario scenario = loadScenarioFile(path);
+        const std::string name = path.filename().string();
+        // The tag is read from the text at registration; this keeps it equal to what the parser reads.
+        REQUIRE(scenario.slow == slowTag);
+        const std::string report = checkFile(scenario, path);
 
-            if (!scenario.knownBug.empty()) {
-                if (report.empty()) {
-                    FAIL_CHECK(name << " passes now: remove knownBug (" << scenario.knownBug << ")");
-                } else {
-                    WARN(name << " is a known bug (" << scenario.knownBug << "):" << report);
-                }
-                continue;
+        if (!scenario.knownBug.empty()) {
+            if (report.empty()) {
+                FAIL_CHECK(name << " passes now: remove knownBug (" << scenario.knownBug << ")");
+            } else {
+                WARN(name << " is a known bug (" << scenario.knownBug << "):" << report);
             }
-            INFO(report);
-            CHECK(report.empty());
+            return;
         }
+        INFO(report);
+        CHECK(report.empty());
     }
 
-}
-
-TEST_CASE("every scenario file meets its expect entries and the shared checks", "[game][scenario]") {
-    if (scenarioData() == nullptr) {
-        SKIP("KR_KAM_REMAKE_DIR is not set");
+    // True when the file's top-level "slow" is true; read as text because registration runs before main().
+    bool isSlowText(const fs::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const std::size_t key = text.find("\"slow\"");
+        if (key == std::string::npos) {
+            return false;
+        }
+        const std::size_t colon = text.find_first_not_of(" \t\r\n", key + 6);
+        if (colon == std::string::npos || text[colon] != ':') {
+            return false;
+        }
+        const std::size_t value = text.find_first_not_of(" \t\r\n", colon + 1);
+        return value != std::string::npos && text.compare(value, 4, "true") == 0;
     }
-    checkFiles(false);
-}
 
-TEST_CASE("every slow scenario file meets its expect entries and the shared checks",
-          "[game][scenario][slow]") {
-    if (scenarioData() == nullptr) {
-        SKIP("KR_KAM_REMAKE_DIR is not set");
+    class FilesInvoker final : public Catch::ITestInvoker {
+    public:
+        FilesInvoker(std::vector<fs::path> paths, bool slow) : m_paths(std::move(paths)), m_slow(slow) {}
+        void invoke() const override {
+            if (scenarioData() == nullptr) {
+                SKIP("KR_KAM_REMAKE_DIR is not set");
+            }
+            for (const fs::path& path : m_paths) {
+                checkOneFile(path, m_slow);
+            }
+        }
+
+    private:
+        std::vector<fs::path> m_paths;
+        bool m_slow;
+    };
+
+    struct Registered {
+        std::string name;
+        std::string tags;
+    };
+
+    // Every ctest test is its own process and loads the game data (~0.4 s), so one case per file made the
+    // quick suite slower. The quick files are dealt into kShards cases that ctest runs in parallel (the data
+    // loads once per shard); each slow file stays its own case with [slow].
+    constexpr std::size_t kShards = 6;
+    std::deque<Registered> g_registered;
+    std::deque<Catch::AutoReg> g_autoRegs;
+
+    void addCase(std::string name, bool slow, std::vector<fs::path> paths) {
+        const Registered& entry = g_registered.emplace_back(
+            Registered{std::move(name), slow ? "[game][scenario][slow]" : "[game][scenario]"});
+        g_autoRegs.emplace_back(
+            Catch::Detail::unique_ptr<Catch::ITestInvoker>(new FilesInvoker(std::move(paths), slow)),
+            CATCH_INTERNAL_LINEINFO, Catch::StringRef(), Catch::NameAndTags{entry.name, entry.tags});
     }
-    checkFiles(true);
+
+    [[maybe_unused]] const bool g_registeredFiles = [] {
+        std::error_code error;
+        if (!fs::is_directory(fs::path(KR_TEST_SCENARIOS_DIR), error)) {
+            return false;
+        }
+        std::vector<std::vector<fs::path>> shards(kShards);
+        std::size_t quick = 0;
+        for (const fs::path& path : scenarioFiles()) {
+            if (isSlowText(path)) {
+                addCase("slow scenario " + path.stem().string(), true, {path});
+            } else {
+                shards[quick++ % kShards].push_back(path);
+            }
+        }
+        for (std::size_t i = 0; i < kShards; ++i) {
+            if (!shards[i].empty()) {
+                addCase("scenario files, part " + std::to_string(i + 1) + " of " + std::to_string(kShards),
+                        false, std::move(shards[i]));
+            }
+        }
+        return true;
+    }();
+
 }
