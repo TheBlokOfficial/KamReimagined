@@ -169,6 +169,26 @@ namespace kr::content {
                                 Houses ? entry.hand.houses : entry.hand.units);
         }
 
+        // {"<house key>": true | false, ...}; the keys are resolved with the other hand conditions.
+        bool parseUnlocked(Parser& p, const JsonValue& object, const ExpectCondition& row,
+                           const std::string& path, E& entry) {
+            const JsonValue list = object.find(row.key);
+            const std::string where = memberPath(path, row.key);
+            if (!p.isObject(list, where)) {
+                return false;
+            }
+            for (const data::JsonMember& member : list.members()) {
+                ScenarioUnlockedExpect expected;
+                expected.type = std::string(member.key);
+                if (!data::json_fields::readBool(member.value, memberPath(where, member.key),
+                                                 expected.unlocked, p.error())) {
+                    return false;
+                }
+                entry.hand.unlocked.push_back(std::move(expected));
+            }
+            return !entry.hand.unlocked.empty() || p.fail(list, where, "must not be empty");
+        }
+
         bool parseMovedSince(Parser& p, const JsonValue& object, const ExpectCondition& row,
                              const std::string& path, E& entry) {
             const auto& since = entry.group.movedSince;
@@ -708,6 +728,13 @@ namespace kr::content {
             }
         }
 
+        void handUnlocked(C& c) {
+            for (const ScenarioUnlockedExpect& expected : c.entry.hand.unlocked) {
+                flag(c, "house " + expected.type + " unlocked", expected.unlocked,
+                     c.world.houseUnlocked(c.entry.hand.hand, expected.typeId));
+            }
+        }
+
         void handUnits(C& c) {
             for (const ScenarioStatCount& stat : c.entry.hand.units) {
                 const sim::UnitStats& held = c.world.handStats(c.entry.hand.hand).units[stat.typeId];
@@ -969,6 +996,7 @@ namespace kr::content {
 
             // Hand: the statistics counters, exact values.
             {"statsHouses", kHand, parseStats<true>, handHouses},
+            {"houseUnlocked", kHand, parseUnlocked, handUnlocked},
             {"statsUnits", kHand, parseStats<false>, handUnits},
         };
         return kTable;

@@ -87,7 +87,8 @@ namespace kr::content::scenario_parse {
     bool Parser::readPlayer(const JsonValue& value, const std::string& path) {
         ScenarioPlayer player;
         if (!isObject(value, path) || !unsupported(value, path, {"controller"}) ||
-            !keys(value, path, {"hand", "allyOf"}) || !integerMember(value, "hand", path, player.hand)) {
+            !keys(value, path, {"hand", "allyOf", "houseLock", "unlockRule"}) ||
+            !integerMember(value, "hand", path, player.hand)) {
             return false;
         }
         for (const ScenarioPlayer& other : m_file.players) {
@@ -109,7 +110,63 @@ namespace kr::content::scenario_parse {
                 player.allyOf.push_back(ally);
             }
         }
+        if (!readHouseLocks(value, path, player) || !readUnlockRules(value, path, player)) {
+            return false;
+        }
         m_file.players.push_back(std::move(player));
+        return true;
+    }
+
+    // "houseLock": {"<house key>": "blocked" | "granted", "all": "granted"}; names are checked when built.
+    bool Parser::readHouseLocks(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
+        static constexpr std::array<std::string_view, 2> kModeNames{"blocked", "granted"};
+        const JsonValue locks = value.find("houseLock");
+        if (!locks.valid()) {
+            return true;
+        }
+        const std::string where = memberPath(path, "houseLock");
+        if (!isObject(locks, where)) {
+            return false;
+        }
+        for (const JsonMember& member : locks.members()) {
+            ScenarioHouseLock lock;
+            lock.type = std::string(member.key);
+            if (!readName(member.value, memberPath(where, member.key), kModeNames, lock.mode, m_error)) {
+                return false;
+            }
+            if (lock.type == kAllHouses && lock.mode != ScenarioLockMode::Granted) {
+                return fail(member.value, memberPath(where, member.key), "release-all can only be 'granted'");
+            }
+            player.houseLock.push_back(std::move(lock));
+        }
+        return true;
+    }
+
+    // "unlockRule": [{"when": house key, "type": house key, "mode": "granted" | "default"}]
+    bool Parser::readUnlockRules(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
+        static constexpr std::array<std::string_view, 2> kModeNames{"default", "granted"};
+        const JsonValue rules = value.find("unlockRule");
+        if (!rules.valid()) {
+            return true;
+        }
+        const std::string where = memberPath(path, "unlockRule");
+        std::vector<JsonValue> items;
+        if (!readArray(rules, where, items, m_error)) {
+            return false;
+        }
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const std::string itemPath = indexPath(where, i);
+            ScenarioUnlockRule rule;
+            JsonValue mode;
+            if (!isObject(items[i], itemPath) || !keys(items[i], itemPath, {"when", "type", "mode"}) ||
+                !stringMember(items[i], "when", itemPath, rule.when) ||
+                !stringMember(items[i], "type", itemPath, rule.type) ||
+                !required(items[i], "mode", itemPath, mode) ||
+                !readName(mode, memberPath(itemPath, "mode"), kModeNames, rule.mode, m_error)) {
+                return false;
+            }
+            player.unlockRule.push_back(std::move(rule));
+        }
         return true;
     }
 

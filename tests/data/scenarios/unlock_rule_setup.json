@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "House locks and unlock rules at setup (ADR-0026): hand 0 has a store, so the school it releases is open at tick 0 and the woodcutter behind the school is not; the rule store -> quarry (granted) opens the quarry for the placed store anyway, and the rule store -> woodcutter (default) does not open a type whose parent is missing. Hand 1 has no store: the school is closed, a houseLock grants the sawmill without its woodcutter and blocks the store, and 'all' on hand 2 opens every type.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },  "players": [
+    {
+      "hand": 0,
+      "unlockRule": [
+        { "when": "store", "type": "quarry", "mode": "granted" },
+        { "when": "store", "type": "woodcutter", "mode": "default" }
+      ]
+    },
+    { "hand": 1, "houseLock": { "sawmill": "granted", "store": "blocked" } },
+    { "hand": 2, "houseLock": { "all": "granted" } }
+  ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10] } ],
+  "expect": [
+    { "at": 0, "hand": 0, "houseUnlocked": { "store": true, "school": true, "inn": true, "quarry": true, "woodcutter": false, "sawmill": false } },
+    { "at": 0, "hand": 1, "houseUnlocked": { "store": false, "school": false, "sawmill": true, "woodcutter": false } },
+    { "at": 0, "hand": 2, "houseUnlocked": { "store": true, "school": true, "sawmill": true, "town_hall": true } },
+    { "at": 50, "hand": 0, "houseUnlocked": { "quarry": true, "woodcutter": false } }
+  ]
+}

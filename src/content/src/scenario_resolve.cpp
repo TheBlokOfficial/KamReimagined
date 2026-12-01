@@ -61,6 +61,14 @@ namespace kr::content {
                                                                        : unit->id);
                     }
                 }
+                for (ScenarioUnlockedExpect& expected : entry.hand.unlocked) {
+                    const data::HouseTypeDefinition* house = findHouse(sim, expected.type);
+                    if (house == nullptr) {
+                        return fail(source, indexed("expect", i, "houseUnlocked") + "." + expected.type,
+                                    "unknown house type '" + expected.type + "'");
+                    }
+                    expected.typeId = static_cast<std::uint8_t>(house - sim.houseTypes.types.data());
+                }
                 continue;
             }
             if (entry.subject == ScenarioSubjectKind::Units || entry.subject == ScenarioSubjectKind::Groups) {

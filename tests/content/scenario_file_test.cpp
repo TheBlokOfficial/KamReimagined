@@ -1094,3 +1094,40 @@ TEST_CASE("scenario file: hand statistics vocabulary parses", "[data][scenario]"
     bad(R"("statsHouses": { "school": {} })", "needs at least one counter");
     bad(R"("min": 1)", "is not a condition of a hand");
 }
+
+TEST_CASE("scenario file: house locks, unlock rules and houseUnlocked parse; bad names fail",
+          "[data][scenario]") {
+    const std::string players =
+        R"("players": [ { "hand": 0, "houseLock": { "school": "blocked", "all": "granted" }, )"
+        R"("unlockRule": [ { "when": "store", "type": "quarry", "mode": "default" } ] }, { "hand": 1, "allyOf": [0] } ],)";
+    const std::string text = replaced(
+        replaced(kExample, R"("players": [ { "hand": 0 }, { "hand": 1, "allyOf": [0] } ],)", players),
+        R"("orders": [)",
+        R"("expect": [ { "at": 3, "hand": 0, "houseUnlocked": { "school": true, "inn": false } } ], "orders": [)");
+    const auto result = parseScenario(text);
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& player = result.scenario.players[0];
+    REQUIRE(player.houseLock.size() == 2);
+    CHECK(player.houseLock[0].type == "school");
+    CHECK(player.houseLock[0].mode == kr::content::ScenarioLockMode::Blocked);
+    CHECK(player.houseLock[1].type == kr::content::kAllHouses);
+    REQUIRE(player.unlockRule.size() == 1);
+    CHECK(player.unlockRule[0].when == "store");
+    CHECK(player.unlockRule[0].mode == kr::content::ScenarioRuleMode::Default);
+    REQUIRE(result.scenario.expect.size() == 1);
+    const auto& unlocked = result.scenario.expect[0].hand.unlocked;
+    REQUIRE(unlocked.size() == 2);
+    CHECK(unlocked[0].unlocked);
+    CHECK_FALSE(unlocked[1].unlocked);
+
+    const auto fails = [&](const std::string& from, const std::string& to, const std::string& expected) {
+        const auto bad = parseScenario(replaced(text, from, to));
+        REQUIRE_FALSE(bad.ok());
+        CHECK(bad.error.message.find(expected) != std::string::npos);
+    };
+    fails(R"("school": "blocked")", R"("school": "open")", "players[0].houseLock.school");
+    fails(R"("all": "granted")", R"("all": "blocked")", "release-all");
+    fails(R"("mode": "default")", R"("mode": "blocked")", "players[0].unlockRule[0].mode");
+    fails(R"("inn": false)", R"("inn": 0)", "houseUnlocked.inn");
+}

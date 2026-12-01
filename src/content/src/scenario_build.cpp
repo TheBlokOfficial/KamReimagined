@@ -167,6 +167,22 @@ namespace kr::content {
                     script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
                     script.commands.push_back(command("SET_ALLIANCE", {player.allyOf[j], 1}));
                 }
+                for (std::size_t j = 0; j < player.houseLock.size(); ++j) {
+                    const ScenarioHouseLock& lock = player.houseLock[j];
+                    script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
+                    if (lock.type == kAllHouses) {
+                        script.commands.push_back(command("RELEASE_ALL_HOUSES", {}));
+                        continue;
+                    }
+                    const data::HouseTypeDefinition* type = findHouse(sim, lock.type);
+                    if (type == nullptr) {
+                        return fail(source, indexed("players", i, "houseLock") + "." + lock.type,
+                                    "unknown house type '" + lock.type + "'");
+                    }
+                    script.commands.push_back(
+                        command(lock.mode == ScenarioLockMode::Blocked ? "BLOCK_HOUSE" : "RELEASE_HOUSE",
+                                {type->scriptId}));
+                }
             }
             for (std::size_t i = 0; i < file.houses.size(); ++i) {
                 const ScenarioPlacement& house = file.houses[i];
@@ -302,6 +318,33 @@ namespace kr::content {
             return std::nullopt;
         }
 
+        // No .dat command carries an unlock rule, so the players' rules go straight into the map, with
+        // house type ids as populateWorld wants them (ADR-0026).
+        std::optional<Failure> applyUnlockRules(const ScenarioFile& file, const std::string& source,
+                                                const content::SimData& sim, content::OriginalMap& map) {
+            for (std::size_t i = 0; i < file.players.size(); ++i) {
+                const ScenarioPlayer& player = file.players[i];
+                for (std::size_t j = 0; j < player.unlockRule.size(); ++j) {
+                    const ScenarioUnlockRule& rule = player.unlockRule[j];
+                    const data::HouseTypeDefinition* when = findHouse(sim, rule.when);
+                    const data::HouseTypeDefinition* type = findHouse(sim, rule.type);
+                    const std::string where =
+                        indexed("players", i, "unlockRule") + "[" + std::to_string(j) + "]";
+                    if (when == nullptr || type == nullptr) {
+                        return fail(source, where + (when == nullptr ? ".when" : ".type"),
+                                    "unknown house type '" + (when == nullptr ? rule.when : rule.type) + "'");
+                    }
+                    map.unlockRules.push_back(
+                        {.hand = player.hand,
+                         .when = static_cast<std::uint8_t>(when - sim.houseTypes.types.data()),
+                         .type = static_cast<std::uint8_t>(type - sim.houseTypes.types.data()),
+                         .mode = rule.mode == ScenarioRuleMode::Granted ? sim::HouseLock::Granted
+                                                                        : sim::HouseLock::Default});
+                }
+            }
+            return std::nullopt;
+        }
+
     }
 
     ScenarioLoadResult buildScenario(const ScenarioFile& file, const std::string& source,
@@ -333,7 +376,8 @@ namespace kr::content {
             return result;
         }
 
-        if ((failure = applyConditions(file, source, sim, *imported.map))) {
+        if ((failure = applyConditions(file, source, sim, *imported.map)) ||
+            (failure = applyUnlockRules(file, source, sim, *imported.map))) {
             result.error = std::move(failure->text);
             return result;
         }
