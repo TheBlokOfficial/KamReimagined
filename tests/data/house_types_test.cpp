@@ -426,7 +426,7 @@ TEST_CASE("UnitTypeTable finds a type by key", "[data][units]") {
     CHECK_FALSE(units.table.idOfKey("no_such_unit"));
 }
 
-TEST_CASE("statsSlot on the real house and unit types gives the statistics page's 13 rows",
+TEST_CASE("statsSlot on the real house and unit types gives the statistics page's 14 rows",
           "[data][houses]") {
     using Keys = std::vector<std::string>;
     struct Row {
@@ -434,7 +434,8 @@ TEST_CASE("statsSlot on the real house and unit types gives the statistics page'
         Keys units;
     };
     // The rows of the statistics page (economy-g5-stats.md Q1), as the former game_input.cpp plan listed
-    // them.
+    // them, except that serfs and builders have a row of their own for their double-width tiles
+    // (deviations.md).
     const std::vector<Row> expected{{{"quarry"}, {"stonemason"}},
                                     {{"woodcutter"}, {"woodcutter"}},
                                     {{"fisherman"}, {"fisher"}},
@@ -447,7 +448,8 @@ TEST_CASE("statsSlot on the real house and unit types gives the statistics page'
                                     {{"coal_mine", "iron_mine", "gold_mine"}, {"miner"}},
                                     {{"sawmill", "weapon_workshop", "armor_workshop"}, {"carpenter"}},
                                     {{"barracks", "town_hall", "watch_tower"}, {"recruit"}},
-                                    {{"store", "school", "inn", "marketplace"}, {"serf", "builder"}}};
+                                    {{"store", "school", "inn", "marketplace"}, {}},
+                                    {{}, {"serf", "builder"}}};
     const auto houses = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
     INFO(houses.error.toString());
     REQUIRE(houses.ok());
@@ -463,11 +465,12 @@ TEST_CASE("statsSlot on the real house and unit types gives the statistics page'
     };
     const auto houseRows = kr::data::groupByStatsRow(houses.table.types);
     const auto unitRows = kr::data::groupByStatsRow(units.table.types);
-    REQUIRE(houseRows.size() == expected.size());
+    REQUIRE(houseRows.size() == expected.size() - 1); // no house in the last row
     REQUIRE(unitRows.size() == expected.size());
     for (std::size_t r = 0; r < expected.size(); ++r) {
         INFO("row " << r);
-        CHECK(keysOf(houses.table.types, houseRows[r]) == expected[r].houses);
+        CHECK(keysOf(houses.table.types, r < houseRows.size() ? houseRows[r] : std::vector<std::size_t>{}) ==
+              expected[r].houses);
         CHECK(keysOf(units.table.types, unitRows[r]) == expected[r].units);
     }
 }

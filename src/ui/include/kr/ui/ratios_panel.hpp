@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/ware_distribution.hpp>
+#include <kr/ui/panel_kit.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -42,9 +43,9 @@ namespace kr::ui {
         int value = 0;
     };
 
-    inline constexpr int kRatiosPageWidth = 180;
-    inline constexpr int kRatiosPageHeight = 332;
-    inline constexpr int kRatiosTabY = 20;
+    inline constexpr int kRatiosPageWidth = kSidePageWidth;
+    inline constexpr int kRatiosPageHeight = kSidePageHeight;
+    inline constexpr int kRatiosTabY = kSidePageTop;
     inline constexpr int kRatiosTabSize = 32;
     inline constexpr int kRatiosTabStep = 40;
     inline constexpr int kRatiosHeaderY = 72;

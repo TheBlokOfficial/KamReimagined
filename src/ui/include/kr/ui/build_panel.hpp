@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/ui/panel_kit.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -41,8 +42,8 @@ namespace kr::ui {
     };
 
     inline constexpr std::size_t kBuildGridSize = 28;
-    inline constexpr int kBuildPageWidth = 180;
-    inline constexpr int kBuildPageHeight = 332;
+    inline constexpr int kBuildPageWidth = kSidePageWidth;
+    inline constexpr int kBuildPageHeight = kSidePageHeight;
 
     // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
     class BuildPanel {

@@ -12,6 +12,13 @@ namespace kr::ui {
 
     // Building blocks shared by the panel classes: a page is a hidden panel the owner places and shows.
 
+    // The frame every tab page of the side panel (build, ratios, statistics, menu) shares, so the four
+    // read alike: the page size, the y of the first row of content and the height of a full-width button.
+    inline constexpr int kSidePageWidth = 180;
+    inline constexpr int kSidePageHeight = 332;
+    inline constexpr int kSidePageTop = 20;
+    inline constexpr int kSidePageButtonHeight = 30;
+
     [[nodiscard]] inline ControlId addPage(UiTree& tree, Box box) {
         const ControlId page = tree.addPanel(box);
         tree.control(page).visible = false;

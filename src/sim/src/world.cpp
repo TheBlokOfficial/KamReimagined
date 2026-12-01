@@ -746,6 +746,16 @@ namespace kr::sim {
                unit.group.empty();
     }
 
+    std::uint32_t World::idleWorkers(std::uint8_t hand, UnitType type) const {
+        std::uint32_t count = 0;
+        m_units.forEachAlive([&](EntityId<Unit>, const Unit& unit) {
+            if (unit.owner == hand && unit.type == type && (isFreeCarrier(unit) || isFreeBuilder(unit))) {
+                ++count;
+            }
+        });
+        return count;
+    }
+
     EntityId<House> World::houseAt(TilePos tile) const noexcept {
         EntityId<House> found;
         // A Fenced, Digged or House lock means exactly that a house's plan covers the tile

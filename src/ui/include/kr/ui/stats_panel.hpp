@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/color.hpp>
+#include <kr/ui/panel_kit.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -24,6 +25,7 @@ namespace kr::ui {
         std::uint16_t wip = 0;
         std::uint16_t open = 0; // completed and open for work, for the shortage check
         std::uint8_t type = 0;  // house type id, named by a click on the icon (ST8)
+        bool locked = false;    // cannot be built and none owned: the locked sprite and its hint (ST5)
     };
 
     struct StatsUnit {
@@ -31,6 +33,8 @@ namespace kr::ui {
         std::string name;
         std::uint16_t quantity = 0;
         std::uint16_t training = 0; // shown as the "+N" label
+        // Serfs and builders (deviations.md): a double-width tile reading "idle/quantity".
+        std::optional<std::uint32_t> idle;
     };
 
     struct StatsRow {
@@ -46,16 +50,17 @@ namespace kr::ui {
         std::optional<data::Rgb8> teamColor; // tints the unit icons
     };
 
-    inline constexpr int kStatsPageWidth = 180;
-    inline constexpr int kStatsPageHeight = 332;
+    inline constexpr int kStatsPageWidth = kSidePageWidth;
+    inline constexpr int kStatsPageHeight = kSidePageHeight;
     inline constexpr int kStatsPad = 4;
     inline constexpr int kStatsHouseWidth = 30;
     inline constexpr int kStatsUnitWidth = 26;
     inline constexpr int kStatsBlockHeight = 30;
     inline constexpr int kStatsLineHeight = kStatsBlockHeight + kStatsPad;
-    inline constexpr int kStatsLines = kStatsPageHeight / kStatsLineHeight;
-    inline constexpr std::int32_t kStatsShowSprite =
-        669; // Remake: a 30 x 30 flat button, third line, right edge
+    // The blocks start at the shared content top, like the first row of the other tabs.
+    inline constexpr int kStatsLines = (kStatsPageHeight - kSidePageTop) / kStatsLineHeight;
+    // Remake's 30 x 30 flat button; here at the right edge of the last line, which the packer leaves short.
+    inline constexpr std::int32_t kStatsShowSprite = 669;
     inline constexpr int kStatsShowSize = 30;
     inline constexpr std::uint32_t kStatsShortageColor = 0xFF0080FFU; // ABGR of RGB FF8000
 

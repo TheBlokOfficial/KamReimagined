@@ -1,5 +1,5 @@
 // The statistics page's packing (docs/research/kam-remake/economy-g5-stats.md Q1): pad 4, 30 px blocks,
-// 332 div 34 = 9 lines in a 180 px page.
+// (332 - 20) div 34 = 9 lines in a 180 px page below the shared content top.
 
 #include <kr/ui/stats_panel.hpp>
 
@@ -10,9 +10,9 @@
 
 using namespace kr::ui;
 
-TEST_CASE("thirteen stats blocks pack into nine lines inside the page", "[ui][stats]") {
-    // The plan's rows: houses 30 px each, units 26 px each.
-    const std::array<int, 13> widths{56, 56, 56, 86, 86, 86, 86, 86, 86, 116, 116, 116, 172};
+TEST_CASE("fourteen stats blocks pack into nine lines inside the page", "[ui][stats]") {
+    // The plan's rows: houses 30 px each, units 26 px each, the serf and builder row two 52 px tiles.
+    const std::array<int, 14> widths{56, 56, 56, 86, 86, 86, 86, 86, 86, 116, 116, 116, 120, 104};
     const auto spots = packStatsBlocks(widths, kStatsPageWidth, kStatsLines);
     REQUIRE(spots.size() == widths.size());
     CHECK(kStatsLines == 9);
@@ -26,8 +26,10 @@ TEST_CASE("thirteen stats blocks pack into nine lines inside the page", "[ui][st
         }
         lastLine = spots[i].line;
     }
+    // The show-statistics button takes the right end of the last line.
+    CHECK(spots.back().x + widths.back() + kStatsPad <= kStatsPageWidth - kStatsShowSize);
     // On a taller page every block gets its own line.
-    const auto tall = packStatsBlocks(widths, kStatsPageWidth, 13);
+    const auto tall = packStatsBlocks(widths, kStatsPageWidth, 14);
     for (std::size_t i = 0; i < tall.size(); ++i) {
         CHECK(tall[i].line == static_cast<int>(i));
     }

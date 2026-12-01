@@ -170,8 +170,8 @@ namespace kr::game {
     // The Menu tab's pages (gui-ingame-menu.md section 1): a 180 wide sub-panel at the group page's origin.
     // The menu does not pause the game. Title text 110 replaces the build title while a page is open.
     inline constexpr std::int32_t kMenuTab = 3;
-    inline constexpr std::int32_t kMenuPageWidth = 180;
-    inline constexpr std::int32_t kMenuButtonHeight = 30;
+    inline constexpr std::int32_t kMenuPageWidth = ui::kSidePageWidth;
+    inline constexpr std::int32_t kMenuButtonHeight = ui::kSidePageButtonHeight;
     inline constexpr std::uint32_t kMenuTitleText = 110;
     inline constexpr std::uint32_t kMenuLoadText = 111;
     inline constexpr std::uint32_t kMenuSaveText = 112;
@@ -182,7 +182,7 @@ namespace kr::game {
     inline constexpr std::uint32_t kMenuGameTimeText = 1035;
     inline constexpr std::uint32_t kMenuMapText = 1102;
     // Button and label rows of the menu page, then of the quit page, from the sub-panel's top.
-    inline constexpr std::int32_t kMenuLoadY = 20;
+    inline constexpr std::int32_t kMenuLoadY = ui::kSidePageTop;
     inline constexpr std::int32_t kMenuSaveY = 60;
     inline constexpr std::int32_t kMenuSettingsY = 100;
     inline constexpr std::int32_t kMenuQuitY = 160;
