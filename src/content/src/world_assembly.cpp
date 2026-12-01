@@ -46,6 +46,32 @@ namespace kr::content {
                                        [](const sim::UnitStats& unit) { return unit.quantity > 0; });
         }
 
+        // The keys of goal_sets.json that the default goals use: all buildings, all troops.
+        constexpr std::uint8_t kBuildingsCondition = 3;
+        constexpr std::uint8_t kTroopsCondition = 4;
+
+        // Remake's AddDefaultGoals for every placed hand: a survive goal on itself and a victory goal on each
+        // other placed hand it sees as an enemy (allies are never listed).
+        void addDefaultGoals(const sim::World& world, DefaultGoals mode, std::vector<MissionGoal>& goals) {
+            if (mode == DefaultGoals::None) {
+                return;
+            }
+            const std::uint8_t condition =
+                mode == DefaultGoals::Build ? kBuildingsCondition : kTroopsCondition;
+            for (std::uint8_t hand = 0; hand < kMaxPlayers; ++hand) {
+                if (!handPlaced(world, hand)) {
+                    continue;
+                }
+                goals.push_back({hand, MissionGoalKind::Survive, condition, hand});
+                for (std::uint8_t other = 0; other < kMaxPlayers; ++other) {
+                    if (other != hand && handPlaced(world, other) &&
+                        world.alliance(hand, other) == sim::Alliance::Enemy) {
+                        goals.push_back({hand, MissionGoalKind::Victory, condition, other});
+                    }
+                }
+            }
+        }
+
         // ADR-0025 "Remake conditions as instances": a victory goal on target t is any[count(t, set, ==, 0),
         // outcome(t, lost)], a survive goal count(t, set, >=, 1). A goal whose set is missing or names a
         // type past the masks is dropped with a warning.
@@ -384,7 +410,9 @@ namespace kr::content {
         sim::World world = makeWorld(std::move(map.terrain), data, matchSeed);
         const PopulateFailures failures = populateWorld(world, map, ids);
         // After populating: which hands the mission gave anything decides which goals count.
-        setMissionGoals(world, map.goals, data.goalSets);
+        std::vector<MissionGoal> goals = map.goals;
+        addDefaultGoals(world, map.defaultGoals, goals);
+        setMissionGoals(world, goals, data.goalSets);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
                          "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "

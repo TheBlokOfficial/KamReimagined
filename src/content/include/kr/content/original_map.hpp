@@ -102,6 +102,10 @@ namespace kr::content {
         friend bool operator==(const MissionGoal&, const MissionGoal&) = default;
     };
 
+    // The default goals a played map gets on top of its own (mission-goals-end.md "Default goals"): none, or
+    // for a building / fighting mission a survive goal on each hand and a victory goal per enemy hand.
+    enum class DefaultGoals : std::uint8_t { None, Build, Fight };
+
     // A BLOCK_HOUSE, RELEASE_HOUSE or RELEASE_ALL_HOUSES for sim::World::setHouseLock / releaseAllHouses:
     // the lock mode of house `type` for `hand`; `all` ignores `type` and grants every type.
     struct MissionHouseLock {
@@ -152,7 +156,8 @@ namespace kr::content {
         // The rules of the campaign missions' unlock file (loadMapFile), in file order; its start locks
         // replace its hands' houseLocks (ADR-0026). Rules whose house script id names no type are dropped.
         std::vector<MissionUnlockRule> unlockRules = {};
-        std::vector<MissionGoal> goals = {}; // ADD_GOAL and ADD_LOST_GOAL, in mission order
+        std::vector<MissionGoal> goals = {};            // ADD_GOAL and ADD_LOST_GOAL, in mission order
+        DefaultGoals defaultGoals = DefaultGoals::None; // set by assembleMatch from the map's flags
     };
 
     // What a mission script laid on the map, for diagnostics.

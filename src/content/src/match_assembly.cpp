@@ -1,8 +1,12 @@
 #include <kr/content/match_assembly.hpp>
+#include <kr/data/map_info_file.hpp>
+#include <kr/data/mission_script.hpp>
 #include <kr/sim/terrain_generator.hpp>
 
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
+#include <optional>
 #include <utility>
 
 namespace kr::content {
@@ -78,6 +82,19 @@ namespace kr::content {
                                 std::to_string(stats.groups) + " groups");
             }
             map = std::move(loaded.map);
+            // Remake's CanAddDefaultGoals: a map flagged playable as single player, not special, not coop.
+            std::filesystem::path sibling = request.mapPath;
+            const std::optional<data::MapInfoFile> info =
+                data::readMapInfo(sibling.replace_extension(".txt"));
+            if (info && info->playableAsSp && !info->special && !info->coop) {
+                bool fight = request.fightMode;
+                const data::MissionReadResult mission = data::readMission(sibling.replace_extension(".dat"));
+                fight =
+                    fight || std::ranges::any_of(mission.script.commands, [](const data::MissionCommand& c) {
+                        return c.name == "SET_TACTIC";
+                    });
+                map->defaultGoals = fight ? DefaultGoals::Fight : DefaultGoals::Build;
+            }
         }
         sim::World world = buildWorld(*map, sim, request.seed);
         const std::uint8_t localHand = chooseLocalHand(world, request.hand, notes);
