@@ -13,7 +13,7 @@ target_link_libraries(kr_platform
         PRIVATE thirdparty::glfw)
 # glad provides the GL declarations; GLFW must not pull in the system <GL/gl.h>.
 target_compile_definitions(kr_platform PRIVATE GLFW_INCLUDE_NONE)
-# SHFileOperationW (recycle bin) lives in shell32.
+# SHFileOperationW (recycle bin) lives in shell32; window placement and DWM attributes in user32 and dwmapi.
 if(WIN32)
-    target_link_libraries(kr_platform PRIVATE shell32)
+    target_link_libraries(kr_platform PRIVATE shell32 user32 dwmapi)
 endif()

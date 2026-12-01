@@ -24,6 +24,12 @@ namespace kr::data {
     struct DisplaySettings {
         int windowWidth = kMinWindowWidth;
         int windowHeight = kMinWindowHeight;
+        // The restored (not maximised) client rectangle's top-left, when known; windowWidth and windowHeight
+        // are that rectangle's size too, so a maximised window comes back maximised and restores to it.
+        bool windowPositioned = false;
+        int windowX = 0;
+        int windowY = 0;
+        bool windowMaximized = false;
         WindowMode windowMode = WindowMode::Windowed;
         bool vsync = true;
         // Remake's LoadFullFonts: all font atlases (Asian glyphs) even for a locale that does not need them.

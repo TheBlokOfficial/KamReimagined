@@ -113,6 +113,10 @@ namespace kr::game {
             return 1;
         }
         created.window->setMinimumSize(kMinWidth, kMinHeight);
+        created.window->applyPlacement({settings.display.windowX, settings.display.windowY,
+                                        settings.display.windowWidth, settings.display.windowHeight,
+                                        settings.display.windowMaximized},
+                                       settings.display.windowPositioned);
         // The UI is shared by the menu and the match; without it there is no menu either.
         std::optional<GameUi> ui;
         if (uiAssets) {

@@ -1,3 +1,6 @@
+#ifdef _WIN32
+#define _WIN32_WINNT 0x0A00 // GetDpiForWindow and AdjustWindowRectExForDpi (Windows 10)
+#endif
 #include <kr/platform/gl.hpp> // before GLFW, which is built with GLFW_INCLUDE_NONE (see CMakeLists.txt)
 #include <kr/platform/window.hpp>
 
@@ -11,6 +14,7 @@
 #endif
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#include <dwmapi.h>
 #endif
 
 #include <algorithm>
@@ -156,6 +160,66 @@ namespace kr::platform {
             const std::int64_t height = std::min(a.bottom, b.bottom) - std::max(a.top, b.top);
             return width > 0 && height > 0 ? width * height : 0;
         }
+
+#ifdef _WIN32
+        struct Win32Placement {
+            WINDOWPLACEMENT placement{};
+            WindowPlacement info;
+        };
+
+        // The restored client rectangle in screen coordinates plus the raw placement to give back to
+        // SetWindowPlacement (its showCmd normalised to maximised or normal). Must run while the window
+        // has its frame, which the client-to-frame conversion needs.
+        Win32Placement readWin32Placement(HWND hwnd) noexcept {
+            Win32Placement result;
+            result.placement.length = sizeof(WINDOWPLACEMENT);
+            GetWindowPlacement(hwnd, &result.placement);
+            const bool maximized =
+                IsZoomed(hwnd) != FALSE || (result.placement.flags & WPF_RESTORETOMAXIMIZED) != 0;
+            result.placement.showCmd = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+
+            RECT outer{};
+            if (!maximized && IsIconic(hwnd) == FALSE) {
+                GetWindowRect(hwnd, &outer); // screen coordinates
+            } else {
+                // rcNormalPosition is in workspace coordinates: relative to the primary monitor's work area.
+                outer = result.placement.rcNormalPosition;
+                MONITORINFO primary{};
+                primary.cbSize = sizeof(primary);
+                if (GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &primary) != FALSE) {
+                    const int dx = primary.rcWork.left - primary.rcMonitor.left;
+                    const int dy = primary.rcWork.top - primary.rcMonitor.top;
+                    OffsetRect(&outer, dx, dy);
+                }
+            }
+            // What the frame adds around a zero-size client area.
+            RECT frame{};
+            AdjustWindowRectExForDpi(&frame, static_cast<DWORD>(GetWindowLongW(hwnd, GWL_STYLE)), FALSE,
+                                     static_cast<DWORD>(GetWindowLongW(hwnd, GWL_EXSTYLE)),
+                                     GetDpiForWindow(hwnd));
+            result.info.x = outer.left - frame.left;
+            result.info.y = outer.top - frame.top;
+            result.info.width = (outer.right - outer.left) - (frame.right - frame.left);
+            result.info.height = (outer.bottom - outer.top) - (frame.bottom - frame.top);
+            result.info.maximized = maximized;
+            return result;
+        }
+#endif
+
+#ifdef _WIN32
+        // Startup diagnostics for the missing maximise animation: the window style bits and whether DWM has
+        // window transitions forced off for it.
+        void logWindowStyle(HWND hwnd) noexcept {
+            BOOL transitionsDisabled = FALSE;
+            const HRESULT result = DwmGetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED,
+                                                         &transitionsDisabled, sizeof(transitionsDisabled));
+            std::fprintf(
+                stderr, "window: style=0x%08lx exstyle=0x%08lx dwmTransitionsForceDisabled=%d (hr=0x%08lx)\n",
+                static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_STYLE)),
+                static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_EXSTYLE)),
+                transitionsDisabled != FALSE ? 1 : 0, static_cast<unsigned long>(result));
+        }
+#endif
 
         // Counts the changes of the monitor setup. GLFW's monitor callback is global and has no user pointer;
         // the single Window compares this against the value its cached screen bounds were computed at.
@@ -354,6 +418,10 @@ namespace kr::platform {
         // Window::setBorderless: the windowed placement to return to.
         bool borderless = false;
         ScreenRect windowedRect;
+        bool windowedMaximized = false;
+#ifdef _WIN32
+        WINDOWPLACEMENT savedPlacement{};
+#endif
         std::uint64_t screenBoundsSetup = 0;
         ScreenBounds screenBoundsCache;
 
@@ -408,6 +476,8 @@ namespace kr::platform {
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
         glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, kDebugContext ? GLFW_TRUE : GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+        // Hidden until the caller has placed it (Window::show), so a saved placement never flashes.
+        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 
         const std::string titleText(title);
         impl->handle = glfwCreateWindow(width, height, titleText.c_str(), nullptr, nullptr);
@@ -420,6 +490,9 @@ namespace kr::platform {
             return {std::nullopt, std::string("cannot load OpenGL 4.6 functions")};
         }
         glfwSwapInterval(1); // Window::setVSync changes it later
+#ifdef _WIN32
+        logWindowStyle(glfwGetWin32Window(impl->handle));
+#endif
         impl->installCallbacks();
         if constexpr (kDebugContext) {
             installGlDebugOutput();
@@ -488,6 +561,63 @@ namespace kr::platform {
         glfwSwapInterval(enabled ? 1 : 0); // acts on the context current on this thread, the window's
     }
 
+    void Window::show() noexcept {
+        glfwShowWindow(m_impl->handle);
+        glfwFocusWindow(m_impl->handle);
+    }
+
+    WindowPlacement Window::placement() const noexcept {
+        const Impl& impl = *m_impl;
+        if (impl.borderless) {
+            return {impl.windowedRect.left, impl.windowedRect.top,
+                    impl.windowedRect.right - impl.windowedRect.left,
+                    impl.windowedRect.bottom - impl.windowedRect.top, impl.windowedMaximized};
+        }
+#ifdef _WIN32
+        return readWin32Placement(glfwGetWin32Window(impl.handle)).info;
+#else
+        WindowPlacement result;
+        glfwGetWindowPos(impl.handle, &result.x, &result.y);
+        glfwGetWindowSize(impl.handle, &result.width, &result.height);
+        result.maximized = glfwGetWindowAttrib(impl.handle, GLFW_MAXIMIZED) != GLFW_FALSE;
+        return result;
+#endif
+    }
+
+    void Window::applyPlacement(const WindowPlacement& placement, bool positioned) noexcept {
+        GLFWwindow* handle = m_impl->handle;
+        if (placement.width > 0 && placement.height > 0) {
+            glfwSetWindowSize(handle, placement.width, placement.height);
+        }
+        if (positioned) {
+            // Shown enough on some monitor (a disconnected one leaves the saved position off every screen).
+            const ScreenRect client{placement.x, placement.y, placement.x + placement.width,
+                                    placement.y + placement.height};
+            const std::int64_t needed = std::min<std::int64_t>(
+                static_cast<std::int64_t>(placement.width) * placement.height, 200 * 100);
+            int monitorCount = 0;
+            GLFWmonitor** monitors = glfwGetMonitors(&monitorCount);
+            for (int i = 0; monitors != nullptr && i < monitorCount; ++i) {
+                const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
+                if (mode == nullptr) {
+                    continue;
+                }
+                ScreenRect monitor;
+                glfwGetMonitorPos(monitors[i], &monitor.left, &monitor.top);
+                monitor.right = monitor.left + mode->width;
+                monitor.bottom = monitor.top + mode->height;
+                if (client.top >= monitor.top && client.top < monitor.bottom - 100 &&
+                    overlapArea(client, monitor) >= needed) {
+                    glfwSetWindowPos(handle, placement.x, placement.y);
+                    break;
+                }
+            }
+        }
+        if (placement.maximized) {
+            glfwMaximizeWindow(handle);
+        }
+    }
+
     void Window::setBorderless(bool enabled) noexcept {
         Impl& impl = *m_impl;
         GLFWwindow* handle = impl.handle;
@@ -496,23 +626,62 @@ namespace kr::platform {
         }
         impl.borderless = enabled;
         impl.input.onPointerLeft(); // the pointer position is stale until the next move event
+#ifdef _WIN32
+        const HWND native = glfwGetWin32Window(handle);
+        if (!enabled) {
+            glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_TRUE);
+            // The placement carries the maximised state and the restored rectangle; the frame comes back
+            // first so the rectangle is the one of a framed window.
+            SetWindowPlacement(native, &impl.savedPlacement);
+            SetWindowPos(native, nullptr, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            return;
+        }
+        MONITORINFO monitorInfo{};
+        monitorInfo.cbSize = sizeof(monitorInfo);
+        if (GetMonitorInfoW(MonitorFromWindow(native, MONITOR_DEFAULTTONEAREST), &monitorInfo) == FALSE) {
+            impl.borderless = false; // no monitor to cover: stay as we are
+            return;
+        }
+        const Win32Placement saved = readWin32Placement(native);
+        impl.savedPlacement = saved.placement;
+        impl.windowedRect = {saved.info.x, saved.info.y, saved.info.x + saved.info.width,
+                             saved.info.y + saved.info.height};
+        impl.windowedMaximized = saved.info.maximized;
+        if (IsWindowVisible(native) == FALSE) {
+            // ShowWindow would show it; only the state bits go (the placement is saved above).
+            SetWindowLongPtrW(native, GWL_STYLE,
+                              GetWindowLongPtrW(native, GWL_STYLE) &
+                                  ~static_cast<LONG_PTR>(WS_MAXIMIZE | WS_MINIMIZE));
+        } else if (IsZoomed(native) != FALSE || IsIconic(native) != FALSE) {
+            ShowWindow(native, SW_SHOWNORMAL); // the frame must not change under a maximised window
+        }
+        const int left = monitorInfo.rcMonitor.left;
+        const int top = monitorInfo.rcMonitor.top;
+        const int width = monitorInfo.rcMonitor.right - left;
+        const int height = monitorInfo.rcMonitor.bottom - top;
+#else
         if (!enabled) {
             glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_TRUE);
             const ScreenRect& rect = impl.windowedRect;
             glfwSetWindowSize(handle, rect.right - rect.left, rect.bottom - rect.top);
             glfwSetWindowPos(handle, rect.left, rect.top);
+            if (impl.windowedMaximized) {
+                glfwMaximizeWindow(handle);
+            }
             return;
         }
-        if (glfwGetWindowAttrib(handle, GLFW_MAXIMIZED) != GLFW_FALSE) {
+        impl.windowedMaximized = glfwGetWindowAttrib(handle, GLFW_MAXIMIZED) != GLFW_FALSE;
+        if (impl.windowedMaximized) {
             glfwRestoreWindow(handle); // so the remembered placement is the windowed one
         }
         ScreenRect client;
-        int width = 0;
-        int height = 0;
+        int clientWidth = 0;
+        int clientHeight = 0;
         glfwGetWindowPos(handle, &client.left, &client.top);
-        glfwGetWindowSize(handle, &width, &height);
-        client.right = client.left + width;
-        client.bottom = client.top + height;
+        glfwGetWindowSize(handle, &clientWidth, &clientHeight);
+        client.right = client.left + clientWidth;
+        client.bottom = client.top + clientHeight;
         impl.windowedRect = client;
 
         // The monitor holding most of the window; the primary one when the window is off every screen.
@@ -542,14 +711,16 @@ namespace kr::platform {
         int left = 0;
         int top = 0;
         glfwGetMonitorPos(target, &left, &top);
+        const int width = mode->width;
+        const int height = mode->height;
+#endif
         glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_FALSE);
         glfwSetWindowPos(handle, left, top);
         // One row taller than the monitor on purpose: a window that exactly covers a monitor is promoted by
         // the driver/DWM to exclusive fullscreen (black flash on entering, blanking on Alt-Tab). The extra
         // row lies off-screen.
-        glfwSetWindowSize(handle, mode->width, mode->height + 1);
+        glfwSetWindowSize(handle, width, height + 1);
     }
-
     CursorHandle Window::createCursor(const CursorImage& image) {
         const auto expectedBytes = static_cast<std::size_t>(std::max(image.width, 0)) *
                                    static_cast<std::size_t>(std::max(image.height, 0)) * 4;

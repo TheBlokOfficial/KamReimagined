@@ -34,6 +34,10 @@ TEST_CASE("settings round trip", "[data][settings]") {
     Settings settings;
     settings.display.windowWidth = 1600;
     settings.display.windowHeight = 900;
+    settings.display.windowPositioned = true;
+    settings.display.windowX = -1280; // a monitor left of the primary one
+    settings.display.windowY = 40;
+    settings.display.windowMaximized = true;
     settings.display.windowMode = WindowMode::BorderlessFullscreen;
     settings.display.vsync = false;
     settings.display.loadFullFonts = true;
@@ -111,4 +115,14 @@ TEST_CASE("settings: audio defaults, missing keys and clamping", "[data][setting
     CHECK(settings.audio.musicVolume == kMaxVolume);
     CHECK(settings.audio.musicEnabled);  // missing = default
     CHECK_FALSE(settings.audio.shuffle); // wrong type = missing
+}
+
+TEST_CASE("settings: a file without a window position stays unpositioned", "[data][settings]") {
+    TempDir dir("kr_settings_test_pos");
+    const auto file = dir.path / "settings.json";
+    writeFile(file, R"({"display":{"windowWidth":1280,"windowHeight":800,"windowX":50}})");
+    const Settings settings = readSettings(file);
+    CHECK(settings.display.windowWidth == 1280);
+    CHECK_FALSE(settings.display.windowPositioned); // one coordinate alone is no position
+    CHECK_FALSE(settings.display.windowMaximized);
 }

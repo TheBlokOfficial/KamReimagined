@@ -146,6 +146,7 @@ namespace kr::game {
 
     int Shell::run() {
         applyDisplay(m_settings.display);
+        m_window.show();
         m_window.setModalFrameHandler([this] { liveFrame(); });
         const int code = runLoop();
         m_window.setModalFrameHandler({}); // the handler points at this shell
@@ -169,13 +170,16 @@ namespace kr::game {
                 m_settings.language = m_menu->language();
             }
         }
-        const platform::WindowSize size = m_window.size();
-        // A minimised window reports no size; keep the last good one. Borderless covers the monitor, which is
-        // not the size to come back to, so the last windowed one stays.
-        if (m_appliedMode == data::WindowMode::Windowed && size.width >= data::kMinWindowWidth &&
-            size.height >= data::kMinWindowHeight) {
-            m_settings.display.windowWidth = std::min(size.width, data::kMaxWindowSize);
-            m_settings.display.windowHeight = std::min(size.height, data::kMaxWindowSize);
+        // The restored rectangle, also while maximised or borderless (then the one to come back to). A
+        // minimised window reports a sane one too; the size guard only keeps a bad reading out.
+        const platform::WindowPlacement placement = m_window.placement();
+        if (placement.width >= data::kMinWindowWidth && placement.height >= data::kMinWindowHeight) {
+            m_settings.display.windowWidth = std::min(placement.width, data::kMaxWindowSize);
+            m_settings.display.windowHeight = std::min(placement.height, data::kMaxWindowSize);
+            m_settings.display.windowX = std::clamp(placement.x, -data::kMaxWindowSize, data::kMaxWindowSize);
+            m_settings.display.windowY = std::clamp(placement.y, -data::kMaxWindowSize, data::kMaxWindowSize);
+            m_settings.display.windowPositioned = true;
+            m_settings.display.windowMaximized = placement.maximized;
         }
         if (!data::writeSettings(m_options.settingsPath, m_settings)) {
             std::fprintf(stderr, "warning: cannot write %s\n", m_options.settingsPath.string().c_str());
