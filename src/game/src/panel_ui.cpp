@@ -1,6 +1,7 @@
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/menu/main_page.hpp>
 #include <kr/menu/save_name.hpp>
 
 #include <algorithm>
@@ -61,7 +62,6 @@ namespace kr::game {
             return m_tree.addLabel({0, y, kMenuPageWidth, kMenuLabelHeight}, std::move(text), font, parent,
                                    ui::TextAlign::Center);
         };
-        // Settings waits for IG6; disabled until then.
         m_menuLoad = addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, true);
         m_loadRoot = m_tree.addPanel({});
         m_loadPage = menu::LoadSidebar(m_tree, m_loadRoot, m_texts);
@@ -71,7 +71,8 @@ namespace kr::game {
         for (const ui::ControlId root : {m_menuRoot, m_quitRoot, m_loadRoot, m_saveRoot}) {
             m_tree.control(root).screenStone = true;
         }
-        addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false);
+        m_menuSettings =
+            addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false); // attachSettings enables
         m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);
         m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
         m_goalsRoot = m_tree.addPanel({});
@@ -327,6 +328,38 @@ namespace kr::game {
         m_tree.setModal(m_holdRoot); // after showPause, which takes the modal while it blocks
     }
 
+    void PanelUi::attachSettings(data::Settings& settings) {
+        m_settingsRoot = m_tree.addPanel({});
+        m_tree.control(m_settingsRoot).visible = false;
+        m_settingsWall = m_tree.addImage({}, m_tree.guiMain(17), m_settingsRoot); // the menu's stone wall
+        m_tree.control(m_settingsWall).tileX = true;
+        m_tree.control(m_settingsWall).tileY = true;
+        m_settingsPage = m_tree.addPanel({0, 0, menu::kPageWidth, menu::kPageHeight}, m_settingsRoot);
+        m_options.emplace(m_tree, m_settingsPage, m_texts, settings, menu::LanguageList{});
+        static_cast<void>(m_tree.addLabel({0, 8, menu::kPageWidth, 20}, m_texts.text(kGameSettingsText),
+                                          ui::FontId::Outline, m_settingsPage, ui::TextAlign::Center));
+        m_tree.control(m_menuSettings).enabled = true;
+    }
+
+    void PanelUi::showSettings(std::int32_t width, std::int32_t height) {
+        if (!m_options) {
+            return;
+        }
+        m_tree.control(m_settingsRoot).visible = m_settingsOpen;
+        if (!m_settingsOpen) {
+            if (m_tree.modal() == m_settingsRoot) {
+                m_tree.clearModal();
+            }
+            return;
+        }
+        m_tree.control(m_settingsRoot).box = {0, 0, width, height};
+        m_tree.control(m_settingsWall).box = {0, 0, width, height};
+        m_tree.control(m_settingsPage).box = {std::max((width - menu::kPageWidth) / 2, 0),
+                                              std::max((height - menu::kPageHeight) / 2, 0), menu::kPageWidth,
+                                              menu::kPageHeight};
+        m_tree.setModal(m_settingsRoot);
+    }
+
     void PanelUi::showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height) {
         ui::placePauseOverlay(m_tree, m_pause, width, height, kPanelWidth);
         ui::showPauseOverlay(m_tree, m_pause, paused, blocking);
@@ -506,6 +539,11 @@ namespace kr::game {
     }
 
     bool PanelUi::backMenuPage() {
+        if (m_settingsOpen) { // the form is on top of the menu page
+            m_settingsOpen = false;
+            m_settingsClosed = true;
+            return true;
+        }
         if (m_menuPage == MenuPage::Quit || m_menuPage == MenuPage::Goals || m_menuPage == MenuPage::Load ||
             m_menuPage == MenuPage::Save) {
             openMenuPage(MenuPage::Menu);
@@ -620,6 +658,10 @@ namespace kr::game {
                 m_saveRequest = std::move(name);
             }
         }
+        if (m_settingsOpen && m_options && m_options->update(m_tree, update) == menu::OptionsAction::Back) {
+            m_settingsOpen = false;
+            m_settingsClosed = true;
+        }
         PanelUpdate result;
         result.captured = update.captured || (input.pointerInside() &&
                                               input.pointer().x < static_cast<float>(kPanelWidth * m_scale));
@@ -650,6 +692,8 @@ namespace kr::game {
                     m_savePage.open(m_tree, m_savesDir, m_fingerprint,
                                     menu::isValidSaveName(m_lastSaveName) ? m_lastSaveName : m_mapName);
                     openMenuPage(MenuPage::Save);
+                } else if (click.control == m_menuSettings && m_options) {
+                    m_settingsOpen = true;
                 } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
                 } else if (click.control == m_menuGoals) {

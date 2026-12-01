@@ -29,11 +29,12 @@ namespace kr::menu {
     }
 
     OptionsPage::OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                             const data::DisplaySettings& display, const data::InputSettings& input,
-                             const data::GameplaySettings& gameplay, const data::AudioSettings& audio,
-                             const LanguageList& languages)
-        : m_fontsFull(languages.fontsFull), m_language(languages.current), m_display(display), m_input(input),
-          m_gameplay(gameplay), m_audio(audio) {
+                             data::Settings& settings, const LanguageList& languages)
+        : m_fontsFull(languages.fontsFull), m_language(languages.current), m_settings(&settings) {
+        const data::DisplaySettings& display = settings.display;
+        const data::InputSettings& input = settings.input;
+        const data::GameplaySettings& gameplay = settings.gameplay;
+        const data::AudioSettings& audio = settings.audio;
         addHelmetDecor(tree, page); // first, so the translucent bevels draw over it
         const int rows = static_cast<int>(languages.locales.size());
 
@@ -139,20 +140,21 @@ namespace kr::menu {
     }
 
     OptionsAction OptionsPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+        data::Settings& settings = *m_settings;
         for (const ui::UiCheckChange& change : update.checkChanges) {
             if (change.control == m_fullscreen) {
-                m_display.windowMode =
+                settings.display.windowMode =
                     change.checked ? data::WindowMode::BorderlessFullscreen : data::WindowMode::Windowed;
             } else if (change.control == m_vsync) {
-                m_display.vsync = change.checked;
+                settings.display.vsync = change.checked;
             } else if (change.control == m_autosave) {
-                m_gameplay.autosave = change.checked;
+                settings.gameplay.autosave = change.checked;
             } else if (change.control == m_musicDisabled) {
-                m_audio.musicEnabled = !change.checked;
+                settings.audio.musicEnabled = !change.checked;
             } else if (change.control == m_shuffle) {
-                m_audio.shuffle = change.checked;
+                settings.audio.shuffle = change.checked;
             } else if (change.control == m_fullFonts) {
-                m_display.loadFullFonts = change.checked;
+                settings.display.loadFullFonts = change.checked;
                 // Only an upgrade applies at once; unchecking waits for the next start.
                 if (change.checked && !m_fontsFull) {
                     return OptionsAction::FullFonts;
@@ -161,16 +163,16 @@ namespace kr::menu {
         }
         for (const ui::UiChange& change : update.changes) {
             if (change.control == m_scrollSpeed) {
-                m_input.scrollSpeed = change.value;
+                settings.input.scrollSpeed = change.value;
             } else if (change.control == m_sfxVolume) {
-                m_audio.sfxVolume = change.value;
+                settings.audio.sfxVolume = change.value;
             } else if (change.control == m_musicVolume) {
-                m_audio.musicVolume = change.value;
+                settings.audio.musicVolume = change.value;
             }
         }
         for (const ui::UiDropChange& change : update.dropChanges) {
             if (change.control == m_uiScale) {
-                m_display.uiScale = data::kMinUiScale + change.index;
+                settings.display.uiScale = data::kMinUiScale + change.index;
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {

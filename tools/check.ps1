@@ -38,8 +38,9 @@ try {
             "-DFETCHCONTENT_SOURCE_DIR_$_=$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
         }
         cmake --preset debug -B $BuildDir @deps | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { throw "configure failed" }
     }
-    if ($LASTEXITCODE -ne 0) { throw "configure failed" }
+    if ($usePreset -and $LASTEXITCODE -ne 0) { throw "configure failed" }
 
     $buildArgs = if ($usePreset) { @("--build", "--preset", "debug") } else { @("--build", $BuildDir) }
     if ($Target) { $buildArgs += @("--target", $Target) }

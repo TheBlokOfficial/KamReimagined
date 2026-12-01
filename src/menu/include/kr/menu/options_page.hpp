@@ -26,21 +26,17 @@ namespace kr::menu {
 
     // The options page (menu-shell.md): all of Remake's sections at Remake's positions. Full screen, VSync,
     // scroll speed, autosave, the sound rows and the language work; the other rows are disabled placeholders.
-    // It holds the values the player set; the shell reads them back and stores them.
+    // It shows the values of `settings` (the shell's, which must outlive the page) and writes each change
+    // straight back into them: the page keeps no copy. Only the language pick is its own, as the shell
+    // applies it through a reload.
     class OptionsPage {
     public:
         OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                    const data::DisplaySettings& display, const data::InputSettings& input,
-                    const data::GameplaySettings& gameplay, const data::AudioSettings& audio,
-                    const LanguageList& languages);
+                    data::Settings& settings, const LanguageList& languages);
 
         // Language when the player picked another one, by its row or its flag; language() is the new code.
         [[nodiscard]] OptionsAction update(ui::UiTree& tree, const ui::UiUpdate& update);
 
-        [[nodiscard]] const data::DisplaySettings& display() const noexcept { return m_display; }
-        [[nodiscard]] const data::InputSettings& input() const noexcept { return m_input; }
-        [[nodiscard]] const data::GameplaySettings& gameplay() const noexcept { return m_gameplay; }
-        [[nodiscard]] const data::AudioSettings& audio() const noexcept { return m_audio; }
         [[nodiscard]] const std::string& language() const noexcept { return m_language; }
 
     private:
@@ -60,10 +56,7 @@ namespace kr::menu {
         std::vector<ui::ControlId> m_flags; // one per row of the radio, in the same order
         std::vector<std::string> m_codes;   // the code of each row
         std::string m_language;
-        data::DisplaySettings m_display;
-        data::InputSettings m_input;
-        data::GameplaySettings m_gameplay;
-        data::AudioSettings m_audio;
+        data::Settings* m_settings; // a pointer, so the owner of the page stays assignable
     };
 
 }

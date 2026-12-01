@@ -166,13 +166,6 @@ namespace kr::game {
         }
         if (m_menu) {
             m_settings.menu = m_menu->memory();
-            m_settings.display.windowMode = m_menu->display().windowMode;
-            m_settings.display.vsync = m_menu->display().vsync;
-            m_settings.display.uiScale = m_menu->display().uiScale;
-            m_settings.display.loadFullFonts = m_menu->display().loadFullFonts;
-            m_settings.input = m_menu->input();
-            m_settings.gameplay = m_menu->gameplay();
-            m_settings.audio = m_menu->audio();
             if (!m_options.languageGiven) {
                 m_settings.language = m_menu->language();
             }
@@ -193,8 +186,20 @@ namespace kr::game {
         }
     }
 
+    void Shell::applyLive() {
+        applyDisplay(m_settings.display);
+        applyAudio(m_settings.audio);
+    }
+
     Transition Shell::currentFrame() {
+        if (m_match) {
+            applyLive(); // the settings form of the match edits them in place
+            m_match->setScrollSpeed(scrollSpeedOfPosition(m_settings.input.scrollSpeed));
+        }
         Transition transition = m_match ? m_match->frame() : menuFrame();
+        if (m_match && m_ui && m_ui->panel().takeSettingsClosed()) {
+            saveSettings(); // the form closed: written once, as when the Options page closes
+        }
         playClicks();
         updateMusic();
         return transition;
@@ -395,8 +400,7 @@ namespace kr::game {
         m_ui->showCursor(m_window, CursorKind::Default);
         const menu::MenuRequest request =
             m_menu->update(m_window.input(), {size.width / scale, size.height / scale}, scale);
-        applyDisplay(m_menu->display()); // the Options page changes it live
-        applyAudio(m_menu->audio());
+        applyLive(); // the Options page changes it live
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
             m_menuRequest = request.match;
@@ -429,16 +433,12 @@ namespace kr::game {
     void Shell::openMenu() {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
-                       m_assets.importData, m_settings.menu, m_settings.display, m_settings.input,
-                       m_settings.gameplay, m_settings.audio,
+                       m_assets.importData, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint);
     }
 
     void Shell::switchLanguage(const std::string& code) {
-        // The page's checkbox goes to the settings first, so the reload sees it and the rebuilt page keeps
-        // it.
-        m_settings.display.loadFullFonts = m_menu->display().loadFullFonts;
         // The old texts and fonts stay when the files cannot be read (a warning is printed). Fonts already
         // full stay full until the next start.
         if (auto language = loadUiLanguage(resolveKamDir(m_options), m_options.dataDir, code,
@@ -447,12 +447,6 @@ namespace kr::game {
         }
         // What the player set on the old menu goes to the new one through the settings.
         m_settings.menu = m_menu->memory();
-        m_settings.display.windowMode = m_menu->display().windowMode;
-        m_settings.display.vsync = m_menu->display().vsync;
-        m_settings.display.uiScale = m_menu->display().uiScale;
-        m_settings.input = m_menu->input();
-        m_settings.gameplay = m_menu->gameplay();
-        m_settings.audio = m_menu->audio();
         if (!m_options.languageGiven) {
             m_settings.language = m_ui->language(); // written when the Options page closes
         }
@@ -474,6 +468,9 @@ namespace kr::game {
     }
 
     void Shell::autosave(const GameSession& session, const Camera& camera) {
+        if (!m_settings.gameplay.autosave) {
+            return; // read at call time: the settings form can switch it during the match
+        }
         if (!writeAutosave(m_options.savesDir, currentSave(session, camera))) {
             std::fprintf(stderr, "warning: cannot write an autosave to %s\n",
                          m_options.savesDir.string().c_str());
@@ -642,11 +639,9 @@ namespace kr::game {
         if (driver) {
             session.setScenarioDriver(std::move(driver));
         }
-        const int scrollPosition = m_menu ? m_menu->input().scrollSpeed : m_settings.input.scrollSpeed;
         GameInput::Options inputOptions{.localHand = localHand,
                                         .terrainEditor = m_options.terrainEditor,
-                                        .scrollSpeed =
-                                            static_cast<float>(scrollPosition) * kScrollSpeedPerPosition,
+                                        .scrollSpeed = scrollSpeedOfPosition(m_settings.input.scrollSpeed),
                                         .wares = m_assets.sim.wares,
                                         .buildMenu = buildMenuHouses(m_assets.sim),
                                         .startCamera = std::nullopt};
@@ -660,16 +655,19 @@ namespace kr::game {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName
                                                          : std::string{});
+            // After resetPanel, so the form shows the values of now; the languages stay out (no language
+            // switch in a running match: it rebuilds the UI).
+            m_ui->panel().attachSettings(m_settings);
         }
         m_match.emplace(
             MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
                       m_soundDirector ? &*m_soundDirector : nullptr,
                       m_saveTemplate ? m_saveTemplate->header.mapName : description},
             std::move(session), inputOptions, description,
-            m_saveTemplate && (m_menu ? m_menu->gameplay() : m_settings.gameplay).autosave
-                ? MatchScreen::Autosave(
-                      [this](const GameSession& running, const Camera& camera) { autosave(running, camera); })
-                : MatchScreen::Autosave{},
+            m_saveTemplate ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
+                autosave(running, camera);
+            })
+                           : MatchScreen::Autosave{},
             m_saveTemplate
                 ? MatchScreen::SaveAs([this](const std::string& name, const GameSession& running,
                                              const Camera& camera) { return saveAs(name, running, camera); })
