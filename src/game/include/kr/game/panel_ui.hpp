@@ -5,6 +5,7 @@
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/sim/hand_stats.hpp>
+#include <kr/sim/world.hpp>
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/build_panel.hpp>
 #include <kr/ui/house_panel.hpp>
@@ -140,6 +141,31 @@ namespace kr::game {
     inline constexpr std::uint32_t kResultsBackToGameText = 1171;
     inline constexpr std::uint32_t kStatsShowHintText = 1172;
     inline constexpr float kResultsDimAlpha = 0.625F; // Remake's $A0000000 shape
+    // The chart panel (Remake: 630 x 420 at 400,100): four flat tabs of 208 x 20 with the icons 53 (Army),
+    // 588 (Citizens), 587 (Houses) and 360 (Resources), then the chart at y 46. Texts 266-269 name the tabs,
+    // 270 the quantity axis and 271 an empty chart; 272 is the local hand's line.
+    inline constexpr std::int32_t kChartTabCount = 4;
+    inline constexpr std::array<std::int32_t, kChartTabCount> kChartTabIcons = {53, 588, 587, 360};
+    inline constexpr std::int32_t kChartPanelX = 400;
+    inline constexpr std::int32_t kChartPanelY = 100;
+    inline constexpr std::int32_t kChartTabWidth = 208;
+    inline constexpr std::int32_t kChartTabHeight = 20;
+    inline constexpr std::int32_t kChartY = 46;
+    inline constexpr std::int32_t kChartWidth = 610;
+    inline constexpr std::int32_t kChartHeight = 360;
+    inline constexpr std::uint32_t kChartTitleText = 266; // + tab
+    inline constexpr std::uint32_t kChartAxisText = 270;
+    inline constexpr std::uint32_t kChartNoDataText = 271;
+    inline constexpr std::uint32_t kChartYouText = 272;
+    // What the charts show: the world's history, which hands are drawn and in what colour. The spoiler rule
+    // (`showAI`) keeps the other hands out unless the local hand won; a fighting mission has only Army.
+    struct ResultsCharts {
+        const sim::World* world = nullptr;
+        std::uint8_t localHand = 0;
+        bool fight = false;
+        bool showAI = false;
+        std::array<data::Rgb8, sim::kMaxPlayers> colors{};
+    };
 
     // The Menu tab's pages (gui-ingame-menu.md section 1): a 180 wide sub-panel at the group page's origin.
     // The menu does not pause the game. Title text 110 replaces the build title while a page is open.
@@ -238,7 +264,7 @@ namespace kr::game {
         // the map name set by setMatchInfo; Restart shows only for a lost or canceled match when
         // `restartable`. The rows show `stats` of the local hand and the game time of setMatchInfo.
         void showResults(std::optional<ResultsKind> kind, bool restartable, const sim::HandStats& stats,
-                         std::int32_t width, std::int32_t height);
+                         const ResultsCharts& charts, std::int32_t width, std::int32_t height);
 
         // The results button clicked since the last call, once.
         [[nodiscard]] ResultsChoice takeResultsChoice() noexcept {
@@ -346,6 +372,9 @@ namespace kr::game {
         ui::ControlId m_resultsRestart = ui::kNoControl;
         ui::ControlId m_resultsBack = ui::kNoControl;
         ResultsChoice m_resultsChoice = ResultsChoice::None;
+        std::array<ui::ControlId, kChartTabCount> m_chartTabs{};
+        ui::ControlId m_chart = ui::kNoControl;
+        std::int32_t m_chartTab = 0; // opens on Army
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;

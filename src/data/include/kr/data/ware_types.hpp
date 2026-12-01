@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/color.hpp>
 #include <kr/data/json.hpp>
 
 #include <cstddef>
@@ -21,7 +22,8 @@ namespace kr::data {
     // in any file order. `nameText` is the index of the ware's name in the game texts, `icon` its GUI sprite.
     // `group` (optional) is "food" (what the inn serves) or "arms" (what the barracks accepts, horse
     // included). `foodRestore` (1..65535, food group only, required there) is the condition one meal of the
-    // ware restores. KaM's pseudo-wares for the UI (all, warfare, food) are not wares and have no entry.
+    // ware restores. `color` (optional, "#RRGGBB") is the ware's line in the results chart. KaM's
+    // pseudo-wares for the UI (all, warfare, food) are not wares and have no entry.
 
     enum class WareGroup : std::uint8_t { None, Food, Arms };
 
@@ -32,6 +34,7 @@ namespace kr::data {
         std::uint16_t icon = 0;
         WareGroup group = WareGroup::None;
         std::uint16_t foodRestore = 0; // condition one meal gives; only for the food group
+        Rgb8 color{255, 255, 255};     // the Resources chart's line, "#RRGGBB" in the file; white when absent
     };
 
     struct WareTable {

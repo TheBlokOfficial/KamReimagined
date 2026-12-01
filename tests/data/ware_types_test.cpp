@@ -45,6 +45,23 @@ TEST_CASE("wares.json lists the 28 KaM wares in id order", "[data][wares]") {
     CHECK_FALSE(table.idOfKey("plank"));
 }
 
+TEST_CASE("parseWares reads the chart colour", "[data][wares]") {
+    const auto read =
+        parseWares(waresJson(R"({"id": 0, "key": "a", "nameText": 1, "icon": 2, "color": "#80bF00"})"));
+    REQUIRE(read.ok());
+    CHECK(read.table.types[0].color == kr::data::Rgb8{0x80, 0xBF, 0x00});
+    CHECK_FALSE(
+        parseWares(waresJson(R"({"id": 0, "key": "a", "nameText": 1, "icon": 2, "color": "80BF00"})")).ok());
+    CHECK_FALSE(
+        parseWares(waresJson(R"({"id": 0, "key": "a", "nameText": 1, "icon": 2, "color": "#80BG00"})")).ok());
+
+    // The shipped file carries a colour for every ware (Remake's GUIColor, KM_ResWares.pas).
+    const auto shipped = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
+    REQUIRE(shipped.ok());
+    CHECK(shipped.table.types[0].color == kr::data::Rgb8{0x80, 0x40, 0x00});  // trunk
+    CHECK(shipped.table.types[27].color == kr::data::Rgb8{0x00, 0xBF, 0xFF}); // fish
+}
+
 TEST_CASE("parseWares reads a ware", "[data][wares]") {
     const auto read = parseWares(
         waresJson(R"({"id": 0, "key": "iron_ore", "nameText": 33, "icon": 354, "group": "arms"})"));

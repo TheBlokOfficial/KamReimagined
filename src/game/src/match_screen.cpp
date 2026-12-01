@@ -1,5 +1,6 @@
 #include "match_screen.hpp"
 
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/game/autosave.hpp>
 #include <kr/game/game_speed.hpp>
@@ -167,8 +168,18 @@ namespace kr::game {
                 won = m_session.matchOutcome() == sim::HandOutcome::Won;
             }
             m_ui->panel().showHold(won, size.width, size.height);
+            ResultsCharts charts;
+            charts.world = &m_session.world();
+            charts.localHand = m_input.localHand();
+            // The chart period is the mission mode's (150 ticks to build, 30 to fight).
+            charts.fight = m_session.world().chartPeriod() == content::kFightChartPeriod;
+            charts.showAI = m_results == ResultsKind::Won ||
+                            (m_session.world().handOutcome(charts.localHand) == sim::HandOutcome::Won);
+            for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
+                charts.colors[hand] = m_session.playerColor(hand).value_or(data::Rgb8{255, 255, 255});
+            }
             m_ui->panel().showResults(m_results, m_restart.has_value(),
-                                      m_session.world().handStats(m_input.localHand()), size.width,
+                                      m_session.world().handStats(m_input.localHand()), charts, size.width,
                                       size.height);
         }
         const auto selectedBefore = m_input.selection();

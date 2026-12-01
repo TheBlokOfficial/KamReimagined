@@ -30,6 +30,11 @@
 
 namespace kr::content {
 
+    // Remake's chart sampling period in ticks by mission mode (g6-map.md R1); the results screen tells the
+    // mode from the world's period.
+    inline constexpr std::uint32_t kBuildChartPeriod = 150;
+    inline constexpr std::uint32_t kFightChartPeriod = 30;
+
     // Everything a sim::World needs besides its terrain and its seed, from our data files and the KaM Remake
     // installation. No window, no GL, no UI assets. All of it is required: a world on zeroed stats or empty
     // tables would run and hide the mistake.

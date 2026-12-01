@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 #include <utility>
 
 namespace kr::game {
@@ -134,6 +135,19 @@ namespace kr::game {
                 {kResultsRowsX + kResultsRowValueX, rowY, kResultsRowValueWidth, kResultsRowHeight}, {},
                 ui::FontId::Metal, m_resultsLayout, ui::TextAlign::Right);
         }
+        for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
+            const std::int32_t x = kChartPanelX + (tab < 2 ? 40 : 252);
+            const std::int32_t y = kChartPanelY + (tab % 2) * 22;
+            const std::string tabTitle = m_texts.text(kChartTitleText + static_cast<std::uint32_t>(tab));
+            m_chartTabs[static_cast<std::size_t>(tab)] = m_tree.addFlatButton(
+                {x, y, kChartTabWidth, kChartTabHeight},
+                m_tree.gui(kChartTabIcons[static_cast<std::size_t>(tab)]), m_resultsLayout);
+            m_tree.control(m_chartTabs[static_cast<std::size_t>(tab)]).hint = tabTitle;
+            m_tree.addLabel({x + 28, y + 3, kChartTabWidth - 28, kChartTabHeight}, tabTitle,
+                            ui::FontId::Metal, m_resultsLayout);
+        }
+        m_chart = m_tree.addChart({kChartPanelX + 10, kChartPanelY + kChartY, kChartWidth, kChartHeight},
+                                  m_resultsLayout);
         m_resultsRestart =
             m_tree.addMenuButton({kResultsButtonX, kResultsRestartY, kResultsButtonWidth, kMenuButtonHeight},
                                  m_texts.text(kResultsRestartText), m_resultsLayout);
@@ -143,10 +157,35 @@ namespace kr::game {
         relayout(0);
     }
 
+    namespace {
+
+        // Samples before the first change are not drawn but the one just before it (Remake trims the flat
+        // start of a series); a series that never changes is drawn whole.
+        ui::ChartLine makeLine(std::uint32_t color, std::string name, std::vector<std::uint32_t> values) {
+            const auto change =
+                std::ranges::find_if(values, [&](std::uint32_t v) { return v != values.front(); });
+            ui::ChartLine line;
+            line.color = 0xFF000000U | static_cast<std::uint32_t>(color);
+            line.name = std::move(name);
+            line.first = change == values.end() || change == values.begin()
+                             ? 0
+                             : static_cast<std::size_t>(change - values.begin()) - 1;
+            line.values = std::move(values);
+            return line;
+        }
+
+        std::uint32_t abgr(const data::Rgb8& rgb) {
+            return static_cast<std::uint32_t>(rgb.r) | static_cast<std::uint32_t>(rgb.g) << 8 |
+                   static_cast<std::uint32_t>(rgb.b) << 16;
+        }
+
+    }
+
     void PanelUi::showResults(std::optional<ResultsKind> kind, bool restartable, const sim::HandStats& stats,
-                              std::int32_t width, std::int32_t height) {
+                              const ResultsCharts& charts, std::int32_t width, std::int32_t height) {
         m_tree.control(m_resultsRoot).visible = kind.has_value();
         if (!kind) {
+            m_chartTab = 0;
             if (m_tree.modal() == m_resultsRoot) {
                 m_tree.clearModal();
             }
@@ -187,6 +226,50 @@ namespace kr::game {
         }
         m_tree.control(m_resultsValues.back()).text = formatGameTime(m_tickCount);
         m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won && !playing;
+        // Citizens, Houses and Resources need an economy: they are off in a fighting mission.
+        if (charts.fight) {
+            m_chartTab = 0;
+        }
+        for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
+            ui::Control& button = m_tree.control(m_chartTabs[static_cast<std::size_t>(tab)]);
+            button.enabled = tab == 0 || !charts.fight;
+            button.down = tab == m_chartTab;
+        }
+        ui::ChartState& chart = m_tree.chart(m_chart);
+        chart = {};
+        chart.maxSeconds = static_cast<std::uint32_t>(m_tickCount / 10);
+        chart.yTitle = m_texts.text(kChartAxisText);
+        chart.noData = m_texts.text(kChartNoDataText);
+        if (charts.world != nullptr) {
+            const sim::World& world = *charts.world;
+            // Hands with no history had nothing placed at the start. The others' lines are the spoiler.
+            for (std::uint8_t hand = 0; hand < sim::kMaxPlayers && m_chartTab < 3; ++hand) {
+                const sim::HandChart& history = world.handChart(hand);
+                if (history.size() == 0 || (hand != charts.localHand && !charts.showAI)) {
+                    continue;
+                }
+                const std::vector<std::uint32_t>& series = m_chartTab == 0   ? history.army
+                                                           : m_chartTab == 1 ? history.citizens
+                                                                             : history.houses;
+                chart.lines.push_back(makeLine(abgr(charts.colors[hand]),
+                                               hand == charts.localHand
+                                                   ? m_texts.text(kChartYouText)
+                                                   : "Player " + std::to_string(hand + 1),
+                                               series));
+            }
+            const sim::HandChart& mine = world.handChart(charts.localHand);
+            for (std::size_t ware = 0; m_chartTab == 3 && ware < sim::kWareCount; ++ware) {
+                std::vector<std::uint32_t> series;
+                for (std::size_t at = ware; at < mine.wares.size(); at += sim::kWareCount) {
+                    series.push_back(mine.wares[at]);
+                }
+                if (std::ranges::any_of(series, [](std::uint32_t v) { return v != 0; })) {
+                    const data::WareDefinition& def = world.wares().types[ware];
+                    chart.lines.push_back(
+                        makeLine(abgr(def.color), m_texts.text(def.nameText), std::move(series)));
+                }
+            }
+        }
         m_tree.setModal(m_resultsRoot);
     }
 
@@ -401,6 +484,11 @@ namespace kr::game {
                     m_holdChoice = HoldChoice::Continue;
                 } else if (click.control == m_holdResults) {
                     m_holdChoice = HoldChoice::Results;
+                }
+                for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
+                    if (click.control == m_chartTabs[static_cast<std::size_t>(tab)]) {
+                        m_chartTab = tab;
+                    }
                 }
                 if (click.control == m_resultsRestart) {
                     m_resultsChoice = ResultsChoice::Restart;
