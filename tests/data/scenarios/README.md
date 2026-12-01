@@ -86,6 +86,8 @@ przekład.
 | `fields[].stubble` | `true`, `false` | opcjonalne, `false` | ścięte pole kukurydzy (z `age` 0) | — |
 | `players[].hand` | liczba 0–255, musi być < 27 | wymagane | numer ręki; duplikat jest błędem | `SET_CURR_PLAYER` |
 | `players[].allyOf` | tablica liczb 0–255 | opcjonalne, pusta | jednostronny sojusz: ta ręka widzi wymienione jako sojuszników | `SET_ALLIANCE p 1` (poprzedzone `SET_CURR_PLAYER`) |
+| `players[].houseLock` | obiekt typ domu → `"blocked"` albo `"granted"`; klucz `"all"` tylko z `"granted"` | opcjonalne | blokady startowe ręki | `BLOCK_HOUSE`, `RELEASE_HOUSE`, `RELEASE_ALL_HOUSES` |
+| `players[].unlockRule` | tablica `{ "when", "type", "mode" }`: typy domów, `mode` to `"granted"` albo `"default"` | opcjonalne, pusta | ukończenie `when` daje `type` w trybie `mode` ([ADR-0026](../../../docs/decisions/0026-house-unlock.md)) | — |
 | `houses[].id` | tekst | opcjonalne | nazwa w `ids`; wspólna przestrzeń z `units` i `groups` | — |
 | `houses[].type` | klucz z `assets_src/houses/houses.json` (np. `sawmill`, `woodcutter`) | wymagane | typ domu | `SET_HOUSE` (`scriptId`) |
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
@@ -342,6 +344,7 @@ Warunki grupy: `conditionMin`, `conditionMax` (liczba ≥ 0, `conditionMin <= co
 | Warunek | Wartość | Znaczenie |
 |---|---|---|
 | `statsHouses` | obiekt typ domu → `{ "quantity", "wip", "open" }`, co najmniej jedno pole, niepusty | ukończone domy, plany i place budowy, ukończone domy niezamknięte dla pracownika |
+| `houseUnlocked` | obiekt typ domu → `true`/`false`, niepusty | czy ręka może budować dany typ domu |
 | `statsUnits` | obiekt typ jednostki → `{ "quantity", "training" }`, co najmniej jedno pole, niepusty | żywe jednostki, jednostki w kolejkach szkół |
 
 **`"tile": [x, y]`.** Podmiot bez `id`: jeden kafel. Kafel poza mapą jest porażką sprawdzenia, nie błędem pliku.
