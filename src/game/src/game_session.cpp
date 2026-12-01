@@ -44,8 +44,16 @@ namespace kr::game {
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();
-        for (int i = 0; i < steps.ticks; ++i) {
+        for (int i = 0; i < steps.ticks && !m_outcome; ++i) {
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
+            for (const sim::WorldEvent& event : m_world.lastEvents()) {
+                if (const auto* won = std::get_if<sim::HandWon>(&event); won && won->hand == m_localHand) {
+                    m_outcome = sim::HandOutcome::Won;
+                } else if (const auto* lost = std::get_if<sim::HandLost>(&event);
+                           lost && lost->hand == m_localHand) {
+                    m_outcome = sim::HandOutcome::Lost;
+                }
+            }
         }
         return heightChanged;
     }

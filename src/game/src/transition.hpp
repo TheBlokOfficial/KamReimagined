@@ -8,7 +8,7 @@
 namespace kr::game {
 
     // How a match ended.
-    enum class MatchResult : std::uint8_t { Quit };
+    enum class MatchResult : std::uint8_t { Quit, Won, Lost };
 
     // What a screen's frame asks of the shell; the shell applies it between frames (ADR-0024 "Screens"), so a
     // screen never creates or destroys a screen.
