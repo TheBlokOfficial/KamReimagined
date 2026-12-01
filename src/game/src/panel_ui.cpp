@@ -111,8 +111,11 @@ namespace kr::game {
             {0, kHoldButtonY + kHoldButtonStep, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;
+        m_resultsWall = m_tree.addImage({}, m_tree.guiMain(kResultsWallSprite), m_resultsRoot);
+        m_tree.control(m_resultsWall).tileX = true;
+        m_tree.control(m_resultsWall).tileY = true;
         m_resultsBackground = m_tree.addImage({}, m_tree.guiMain(kResultsBackgroundSprite), m_resultsRoot);
-        m_tree.control(m_resultsBackground).anchors = {true, true, true, true}; // stretched over the window
+        m_tree.control(m_resultsBackground).anchors = {false, false, false, false}; // its own size, centred
         m_resultsDim = m_tree.addBevel({}, m_resultsRoot);
         m_tree.control(m_resultsDim).backAlpha = kResultsDimAlpha;
         m_tree.control(m_resultsDim).edgeAlpha = 0.0F;
@@ -141,17 +144,14 @@ namespace kr::game {
                 ui::FontId::Metal, m_resultsLayout, ui::TextAlign::Right);
         }
         for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
-            const std::int32_t x = kChartPanelX + (tab < 2 ? 40 : 252);
-            const std::int32_t y = kChartPanelY + (tab % 2) * 22;
-            const std::string tabTitle = m_texts.text(kChartTitleText + static_cast<std::uint32_t>(tab));
+            const std::int32_t x = kChartPanelX + tab * (kChartTabWidth + kChartTabGap);
             m_chartTabs[static_cast<std::size_t>(tab)] = m_tree.addFlatButton(
-                {x, y, kChartTabWidth, kChartTabHeight},
+                {x, kChartPanelY, kChartTabWidth, kChartTabHeight},
                 m_tree.gui(kChartTabIcons[static_cast<std::size_t>(tab)]), m_resultsLayout);
-            m_tree.control(m_chartTabs[static_cast<std::size_t>(tab)]).hint = tabTitle;
-            m_tree.addLabel({x + 28, y + 3, kChartTabWidth - 28, kChartTabHeight}, tabTitle,
-                            ui::FontId::Metal, m_resultsLayout);
+            m_tree.control(m_chartTabs[static_cast<std::size_t>(tab)]).hint =
+                m_texts.text(kChartTitleText + static_cast<std::uint32_t>(tab));
         }
-        m_chart = m_tree.addChart({kChartPanelX + 10, kChartPanelY + kChartY, kChartWidth, kChartHeight},
+        m_chart = m_tree.addChart({kChartPanelX, kChartPanelY + kChartY, kChartWidth, kChartHeight},
                                   m_resultsLayout);
         m_resultsRestart =
             m_tree.addMenuButton({kResultsButtonX, kResultsRestartY, kResultsButtonWidth, kMenuButtonHeight},
@@ -198,11 +198,19 @@ namespace kr::game {
         }
         const ui::Box window = {0, 0, width, height};
         m_tree.control(m_resultsRoot).box = window;
-        m_tree.control(m_resultsBackground).box = window;
-        m_tree.control(m_resultsDim).box = window;
-        m_tree.control(m_resultsLayout).box = {std::max((width - kResultsWidth) / 2, 0),
-                                               std::max((height - kResultsHeight) / 2, 0), kResultsWidth,
-                                               kResultsHeight};
+        const ui::Box layout = {std::max((width - kResultsWidth) / 2, 0),
+                                std::max((height - kResultsHeight) / 2, 0), kResultsWidth, kResultsHeight};
+        m_tree.control(m_resultsLayout).box = layout;
+        // The picture keeps its own proportions in the middle; the main menu's stone wall fills the rest,
+        // tiled from the window centre like the menu does.
+        m_tree.control(m_resultsBackground).box = layout;
+        m_tree.control(m_resultsDim).box = layout;
+        const ui::SpriteSize tile = m_tree.assets().spriteSize(m_tree.control(m_resultsWall).sprite);
+        const std::int32_t startX =
+            tile.width > 0 ? (width / 2 - tile.width / 2) % tile.width - tile.width : 0;
+        const std::int32_t startY =
+            tile.height > 0 ? (height / 2 - tile.height / 2) % tile.height - tile.height : 0;
+        m_tree.control(m_resultsWall).box = {startX, startY, width - startX, height - startY};
         const bool playing = *kind == ResultsKind::Playing;
         const std::uint32_t headline = *kind == ResultsKind::Won    ? kResultsWonText
                                        : *kind == ResultsKind::Lost ? kResultsLostText
@@ -243,7 +251,10 @@ namespace kr::game {
         ui::ChartState& chart = m_tree.chart(m_chart);
         chart = {};
         chart.maxSeconds = static_cast<std::uint32_t>(m_tickCount / 10);
-        chart.yTitle = m_texts.text(kChartAxisText);
+        // Each tab names what it plots; only Resources counts produced quantity.
+        chart.yTitle = m_texts.text(m_chartTab == kChartTabCount - 1
+                                        ? kChartAxisText
+                                        : kChartTitleText + static_cast<std::uint32_t>(m_chartTab));
         chart.noData = m_texts.text(kChartNoDataText);
         if (charts.world != nullptr) {
             const sim::World& world = *charts.world;
