@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/combat_rules.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/house.hpp>
@@ -187,9 +188,27 @@ namespace kr::sim {
 
         friend bool operator==(const HandLost&, const HandLost&) = default;
     };
-    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged,
-                                    HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
-                                    PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained,
-                                    MarketTraded, GroupSplit, HandWon, HandLost>;
+    // A shot left its shooter (ADR-0028, the launch sound); `from` is the shooter's tile, `target` the
+    // landing point's, both rounded.
+    struct ProjectileFired {
+        data::ProjectileKind type = data::ProjectileKind::Arrow;
+        TilePos from;
+        TilePos target;
+
+        friend bool operator==(const ProjectileFired&, const ProjectileFired&) = default;
+    };
+    // A shot is ProjectileRules::hitSoundLead ticks from landing (ADR-0028, the hit sound), whether or not it
+    // will hit; a shorter flight never raises it. `target` is the landing point's tile, rounded.
+    struct ProjectileNear {
+        data::ProjectileKind type = data::ProjectileKind::Arrow;
+        TilePos target;
+
+        friend bool operator==(const ProjectileNear&, const ProjectileNear&) = default;
+    };
+    using WorldEvent =
+        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
+                     HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
+                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
+                     HandLost, ProjectileFired, ProjectileNear>;
 
 }

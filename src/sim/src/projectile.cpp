@@ -167,6 +167,14 @@ namespace kr::sim {
             shot.flightTicks = static_cast<std::uint16_t>(std::clamp<std::int64_t>(ticks, 1, UINT16_MAX));
         }
 
+        TilePos roundedTile(PositionF point) noexcept {
+            return {point.x.roundToInt(), point.y.roundToInt()};
+        }
+
+        ProjectileFired firedEvent(const Projectile& shot) noexcept {
+            return {.type = shot.type, .from = roundedTile(shot.from), .target = roundedTile(shot.target)};
+        }
+
     }
 
     EntityId<Projectile> World::fireProjectile(EntityId<Unit> shooterId, EntityId<Unit> targetId,
@@ -232,6 +240,7 @@ namespace kr::sim {
                         .fireTick = m_tick,
                         .arc = arc};
         startFlight(shot, shooter->direction, m_terrain, rules);
+        m_events.emplace_back(firedEvent(shot));
         return m_projectiles.create(shot);
     }
 
@@ -291,15 +300,23 @@ namespace kr::sim {
                         .fireTick = m_tick,
                         .arc = arc};
         startFlight(shot, shooter->direction, m_terrain, m_unitDefinitions.combat.projectiles);
+        m_events.emplace_back(firedEvent(shot));
         return m_projectiles.create(shot);
     }
 
     // Phase 7 (ADR-0011 pkt 2, 8), by increasing slot: a shot lands in tick fireTick + flightTicks - 1, as
     // its first flight step is the tick it was fired in. The sweep frees the slot. `<=`, not `==`: a shot
-    // fired outside tick() lands in the next tick rather than never.
+    // fired outside tick() lands in the next tick rather than never. The hit sound's event comes once,
+    // hitSoundLead ticks before the landing tick.
     void World::updateProjectiles() {
-        m_projectiles.forEachAlive([this](EntityId<Projectile> id, const Projectile& projectile) {
-            if (std::uint64_t{projectile.fireTick} + projectile.flightTicks <= std::uint64_t{m_tick} + 1) {
+        const std::uint64_t lead = m_unitDefinitions.combat.projectiles.hitSoundLead;
+        m_projectiles.forEachAlive([this, lead](EntityId<Projectile> id, const Projectile& projectile) {
+            const std::uint64_t landing = std::uint64_t{projectile.fireTick} + projectile.flightTicks;
+            if (landing == std::uint64_t{m_tick} + 1 + lead) {
+                m_events.emplace_back(
+                    ProjectileNear{.type = projectile.type, .target = roundedTile(projectile.target)});
+            }
+            if (landing <= std::uint64_t{m_tick} + 1) {
                 landProjectile(id, projectile);
                 m_projectiles.kill(id);
             }

@@ -44,6 +44,7 @@ namespace kr::game {
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();
+        m_frameEventTicks.clear();
         for (int i = 0; i < steps.ticks && !m_outcomeHeld; ++i) {
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
             for (const sim::WorldEvent& event : m_world.lastEvents()) {
@@ -75,6 +76,8 @@ namespace kr::game {
         }
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
+        m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),
+                                 static_cast<std::uint32_t>(m_world.tickCount()));
         for (const sim::WorldEvent& event : events) {
             if (const auto* felled = std::get_if<sim::TreeFelled>(&event)) {
                 m_fallingTrees.push_back({felled->tile.x, felled->tile.y, felled->fall,

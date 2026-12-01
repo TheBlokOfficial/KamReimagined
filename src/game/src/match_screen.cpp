@@ -279,7 +279,7 @@ namespace kr::game {
         const std::vector<sim::Command> issued = m_session.takeIssued();
         if (m_sound != nullptr) { // a paused frame holds no events
             m_sound->onOrders(issued, m_session.world());
-            m_sound->onFrame(m_session.world().tickCount(), m_session.frameEvents(), m_session.world(),
+            m_sound->onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_session.world(),
                              m_input.localHand(), m_input.camera().centreX, m_input.camera().centreY);
         }
         m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
