@@ -352,10 +352,12 @@ namespace kr::audio {
             ma_sound_set_min_distance(&voice->sound, kReferenceDistance);
             ma_sound_set_max_distance(&voice->sound, kMaxDistance);
             ma_sound_set_min_gain(&voice->sound, 0.0F);
-            ma_sound_set_max_gain(&voice->sound, kMaxGain);
+            ma_sound_set_max_gain(&voice->sound, 1.0F);
             ma_sound_set_position(&voice->sound, at->first, at->second, 0.0F);
         }
-        ma_sound_set_volume(&voice->sound, gain);
+        const float attenuation = at ? distanceAttenuation(std::hypot(distance, kListenerHeight)) : 1.0F;
+        ma_sound_set_volume(&voice->sound,
+                            clampedGain(gain, sfxVolume(), attenuation) * (at ? kPanCompensation : 1.0F));
         if (ma_sound_start(&voice->sound) != MA_SUCCESS) {
             return false;
         }
@@ -363,8 +365,8 @@ namespace kr::audio {
         return true;
     }
 
-    void Audio::playSound(SoundId sound) {
-        startVoice(sound, std::nullopt, 1.0F);
+    void Audio::playSound(SoundId sound, float gain) {
+        startVoice(sound, std::nullopt, gain);
     }
 
     void Audio::setListener(float tileX, float tileY) {
@@ -374,7 +376,7 @@ namespace kr::audio {
     }
 
     bool Audio::playSoundAt(SoundId sound, float tileX, float tileY, float gain) {
-        return startVoice(sound, std::pair{tileX, tileY}, std::clamp(gain, 0.0F, kMaxGain));
+        return startVoice(sound, std::pair{tileX, tileY}, gain);
     }
 
     void Audio::setMusicVolume(float gain) {
