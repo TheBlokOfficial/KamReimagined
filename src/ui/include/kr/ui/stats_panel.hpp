@@ -53,8 +53,7 @@ namespace kr::ui {
     inline constexpr int kStatsPageWidth = kSidePageWidth;
     inline constexpr int kStatsPageHeight = kSidePageHeight;
     inline constexpr int kStatsPad = 4;
-    inline constexpr int kStatsHouseWidth = 30;
-    inline constexpr int kStatsUnitWidth = 26;
+    inline constexpr int kStatsTileWidth = 30; // houses and units alike, so equal tile counts end at one x
     inline constexpr int kStatsBlockHeight = 30;
     inline constexpr int kStatsLineHeight = kStatsBlockHeight + kStatsPad;
     // The blocks start at the shared content top, like the first row of the other tabs.
@@ -96,7 +95,7 @@ namespace kr::ui {
         [[nodiscard]] ControlId showButton() const noexcept { return m_showButton; }
 
     private:
-        static constexpr std::size_t kMaxBlocks = 16;
+        static constexpr std::size_t kMaxBlocks = 24;
         static constexpr std::size_t kMaxIcons = 48;
         struct Cell {
             ControlId icon = kNoControl;
