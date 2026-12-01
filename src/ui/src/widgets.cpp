@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace kr::ui {
 
@@ -195,6 +196,12 @@ namespace kr::ui {
 
     ControlId UiTree::addFrame(Box box, ControlId parent) {
         return add(ControlKind::Frame, box, parent);
+    }
+
+    ControlId UiTree::addChart(Box box, ControlId parent) {
+        const ControlId id = add(ControlKind::Chart, box, parent);
+        m_charts[id];
+        return id;
     }
 
     ControlId UiTree::addLabel(Box box, std::string text, FontId font, ControlId parent, TextAlign align) {
@@ -1127,6 +1134,82 @@ namespace kr::ui {
                    false, dragging && state.thumbGrab >= 0);
     }
 
+    // TKMChart: the plot has dashed grid lines (kGridSteps each way), the quantity labels on the left, the
+    // time strings below and a legend in the last kChartLegendWidth pixels.
+    void UiTree::drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const {
+        constexpr int kGridSteps = 5;
+        constexpr int kLegendWidth = 150;
+        constexpr int kLeft = 50;
+        constexpr int kTop = 28;
+        constexpr int kBottom = 24;
+        constexpr int kRowHeight = 18;
+        drawBevel(list, abs, 0.75F, 0.4F);
+        const auto text = [&](FontId font, const std::string& line, int x, int y, TextAlign align,
+                              int width) {
+            TextOptions options;
+            options.align = align;
+            options.boxWidth = width;
+            drawText(list, font, line, x, y, options, width);
+        };
+        if (state.lines.empty()) {
+            text(FontId::Grey, state.noData, abs.x, abs.y + abs.height / 2 - 6, TextAlign::Center, abs.width);
+            return;
+        }
+        text(FontId::Grey, state.yTitle, abs.x + 6, abs.y + 6, TextAlign::Left, abs.width - kLegendWidth);
+        const int left = abs.x + kLeft;
+        const int top = abs.y + kTop;
+        const int width = abs.width - kLegendWidth - kLeft - 10;
+        const int height = abs.height - kTop - kBottom;
+        std::uint32_t peak = 1;
+        std::size_t samples = 0;
+        for (const ChartLine& line : state.lines) {
+            peak = std::max(peak, *std::ranges::max_element(line.values));
+            samples = std::max(samples, line.values.size());
+        }
+        const UiColor grid{0.5F, 0.5F, 0.5F, 0.6F};
+        const auto dashes = [&](int x0, int y0, int length, bool horizontal) {
+            for (int at = 0; at < length; at += 6) {
+                const int dash = std::min(3, length - at);
+                list.fillRect(horizontal ? render::UiRect{x0 + at, y0, dash, 1, grid}
+                                         : render::UiRect{x0, y0 + at, 1, dash, grid});
+            }
+        };
+        for (int step = 0; step <= kGridSteps; ++step) {
+            const int y = top + height - height * step / kGridSteps;
+            dashes(left, y, width, true);
+            text(FontId::Grey,
+                 std::to_string(static_cast<std::uint64_t>(peak) * static_cast<std::uint64_t>(step) /
+                                kGridSteps),
+                 abs.x, y - 6, TextAlign::Right, kLeft - 4);
+            const int x = left + width * step / kGridSteps;
+            dashes(x, top, height, false);
+            const std::uint32_t seconds = state.maxSeconds * static_cast<std::uint32_t>(step) / kGridSteps;
+            char time[16];
+            std::snprintf(time, sizeof time, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60, seconds % 60);
+            text(FontId::Grey, time, x - 30, top + height + 6, TextAlign::Center, 60);
+        }
+        int legendY = abs.y + kTop;
+        for (const ChartLine& line : state.lines) {
+            const UiColor color = colorOf(line.color);
+            const auto at = [&](std::size_t index) {
+                const std::size_t span = std::max<std::size_t>(samples, 2) - 1;
+                return render::UiPoint{
+                    left + static_cast<int>(width * index / span),
+                    top + height -
+                        static_cast<int>(height * static_cast<std::uint64_t>(line.values[index]) / peak)};
+            };
+            for (std::size_t i = line.first + 1; i < line.values.size(); ++i) {
+                const render::UiPoint from = at(i - 1);
+                const render::UiPoint to = at(i);
+                list.quad({{from, to, {to.x, to.y + 2}, {from.x, from.y + 2}}, color});
+            }
+            const int swatchX = abs.x + abs.width - kLegendWidth + 6;
+            list.fillRect({swatchX, legendY + 3, 10, 10, color});
+            text(FontId::Grey, line.name, swatchX + 16, legendY, TextAlign::Left, kLegendWidth - 28);
+            legendY += kRowHeight;
+        }
+    }
+
     void UiTree::setDrawOrigin(ControlId id) const {
         while (m_controls[id].parent != kNoControl) {
             id = m_controls[id].parent;
@@ -1193,6 +1276,9 @@ namespace kr::ui {
             break;
         case ControlKind::Dropdown:
             drawDropdown(list, c, m_drops.at(id), abs);
+            break;
+        case ControlKind::Chart:
+            drawChart(list, m_charts.at(id), abs);
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);

@@ -88,7 +88,8 @@ namespace kr::ui {
         ColumnList, // its state is in UiTree::columnList
         Radio,      // its state is in UiTree::radioItems; the caption font is Control::font
         Dropdown,   // its state is in UiTree::m_drops; the caption font is Control::font
-        Checkbox    // checked = Control::value 1; the caption is Control::text in Control::font
+        Checkbox,   // checked = Control::value 1; the caption is Control::text in Control::font
+        Chart       // its state is in UiTree::chart
     };
 
     struct Anchors {
@@ -263,6 +264,23 @@ namespace kr::ui {
         int selected = 0;
     };
 
+    // One line of a chart: `values` are the samples, evenly spread over the chart's width; those before
+    // `first` are not drawn (the flat start of a series).
+    struct ChartLine {
+        std::uint32_t color = kWhite; // ABGR, as Control::textColor
+        std::string name;             // its legend entry
+        std::vector<std::uint32_t> values;
+        std::size_t first = 0;
+    };
+
+    // The state of a chart (TKMChart): the lines, the time the x axis ends at, and the two texts it can show.
+    struct ChartState {
+        std::vector<ChartLine> lines;
+        std::uint32_t maxSeconds = 0;
+        std::string yTitle;
+        std::string noData; // shown instead of the plot when there is no line
+    };
+
     class UiTree {
     public:
         // The hint bar sits at this x (224 + 35).
@@ -337,6 +355,11 @@ namespace kr::ui {
         [[nodiscard]] int dropdownSelected(ControlId id) const { return m_drops.at(id).selected; }
         [[nodiscard]] bool dropdownOpen(ControlId id) const noexcept { return m_openDrop == id; }
 
+        // A chart: a bevel with a grid, time and quantity axes, one polyline per line and a legend on the
+        // right.
+        ControlId addChart(Box box, ControlId parent = kNoControl);
+        [[nodiscard]] ChartState& chart(ControlId id) { return m_charts.at(id); }
+
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
 
@@ -402,6 +425,7 @@ namespace kr::ui {
                            const std::string& caption) const;
         void drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const;
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
+        void drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const;
         void drawDropList(render::UiDrawList& list) const;
         [[nodiscard]] Box dropListBox(ControlId id) const;
         void closeStaleDropdown();
@@ -429,6 +453,7 @@ namespace kr::ui {
         std::map<ControlId, ColumnListState> m_lists;
         std::map<ControlId, RadioState> m_radios;
         std::map<ControlId, DropState> m_drops;
+        std::map<ControlId, ChartState> m_charts;
         ControlId m_openDrop = kNoControl; // at most one list is open
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;

@@ -42,10 +42,6 @@ namespace kr::content {
             return sim::hasHousesOrUnits(world.handStats(hand));
         }
 
-        // g6-map.md R1: Remake's chart sampling period in ticks by mission mode.
-        constexpr std::uint32_t kBuildChartPeriod = 150;
-        constexpr std::uint32_t kFightChartPeriod = 30;
-
         // The keys of goal_sets.json that the default goals use: all buildings, all troops.
         constexpr std::uint8_t kBuildingsCondition = 3;
         constexpr std::uint8_t kTroopsCondition = 4;

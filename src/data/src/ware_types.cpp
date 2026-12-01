@@ -33,11 +33,42 @@ namespace kr::data {
             return true;
         }
 
+        bool readColor(const JsonValue& entry, Rgb8& color, JsonError& error) {
+            const JsonValue value = entry.find("color");
+            if (!value.valid()) {
+                return true; // optional
+            }
+            std::string_view text;
+            if (!readString(value, "'color'", text, error)) {
+                return false;
+            }
+            bool valid = text.size() == 7 && text.front() == '#';
+            std::uint32_t rgb = 0;
+            for (std::size_t i = 1; valid && i < text.size(); ++i) {
+                const char c = text[i];
+                const bool digit = c >= '0' && c <= '9';
+                const bool lower = c >= 'a' && c <= 'f';
+                const bool upper = c >= 'A' && c <= 'F';
+                valid = digit || lower || upper;
+                rgb =
+                    rgb * 16 + static_cast<std::uint32_t>(digit ? c - '0' : (lower ? c - 'a' : c - 'A') + 10);
+            }
+            if (!valid) {
+                error = value.error("'color' must be \"#RRGGBB\"");
+                return false;
+            }
+            color = {static_cast<std::uint8_t>(rgb >> 16), static_cast<std::uint8_t>(rgb >> 8),
+                     static_cast<std::uint8_t>(rgb)};
+            return true;
+        }
+
         bool readWare(const JsonValue& entry, WareDefinition& ware, JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a ware", error) ||
-                !checkKeys(entry, {"id", "key", "nameText", "icon", "group", "foodRestore"}, error) ||
-                !readIntegerMember(entry, "id", ware.id, error) || !readKeyMember(entry, "key", key, error) ||
+                !checkKeys(entry, {"id", "key", "nameText", "icon", "group", "foodRestore", "color"},
+                           error) ||
+                !readColor(entry, ware.color, error) || !readIntegerMember(entry, "id", ware.id, error) ||
+                !readKeyMember(entry, "key", key, error) ||
                 !readIntegerMember(entry, "nameText", ware.nameText, error) ||
                 !readIntegerMember(entry, "icon", ware.icon, error) || !readGroup(entry, ware.group, error)) {
                 return false;
