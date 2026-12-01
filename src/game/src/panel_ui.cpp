@@ -46,6 +46,36 @@ namespace kr::game {
         title.wrap = true;
         title.middle = true;
         title.visible = false;
+        // The menu page and the quit page: sub-panels under the tab row, shown one at a time.
+        m_menuRoot = m_tree.addPanel({});
+        m_quitRoot = m_tree.addPanel({});
+        const auto addButton = [this](ui::ControlId parent, std::int32_t y, std::uint32_t text,
+                                      bool enabled) {
+            const ui::ControlId id =
+                m_tree.addMenuButton({0, y, kMenuPageWidth, kMenuButtonHeight}, m_texts.text(text), parent);
+            m_tree.control(id).enabled = enabled;
+            return id;
+        };
+        const auto addLine = [this](ui::ControlId parent, std::int32_t y, ui::FontId font, std::string text) {
+            return m_tree.addLabel({0, y, kMenuPageWidth, kMenuLabelHeight}, std::move(text), font, parent,
+                                   ui::TextAlign::Center);
+        };
+        // Load, Save and Settings wait for IG3, IG4 and IG6; disabled until then.
+        addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, false);
+        addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, false);
+        addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false);
+        m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
+        addLine(m_menuRoot, kMenuTimeLabelY, ui::FontId::Outline, m_texts.text(kMenuGameTimeText));
+        m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
+        addLine(m_menuRoot, kMenuMapLabelY, ui::FontId::Outline, m_texts.text(kMenuMapText));
+        m_menuMap = addLine(m_menuRoot, kMenuMapValueY, ui::FontId::Grey, {});
+        m_quitAsk = m_tree.addLabel({0, kQuitQuestionY, kMenuPageWidth, kQuitQuestionHeight},
+                                    m_texts.text(kMenuQuestionText), ui::FontId::Outline, m_quitRoot,
+                                    ui::TextAlign::Center);
+        m_tree.control(m_quitAsk).wrap = true;
+        m_quitYes = addButton(m_quitRoot, kQuitYesY, kMenuQuitText, true);
+        m_quitBack = addButton(m_quitRoot, kQuitBackY, kMenuGoBackText, true);
+        applyChrome();
         m_pause =
             ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
         m_holdRoot = m_tree.addPanel({});
@@ -106,21 +136,55 @@ namespace kr::game {
         m_tree.control(m_back).box = back;
         m_tree.control(m_buildTitle).box = {back.x + kBuildTitleOffsetX, back.y, kBuildTitleWidth,
                                             kBuildTitleHeight};
+        const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth,
+                              kMenuMapValueY + kMenuLabelHeight};
+        m_tree.control(m_menuRoot).box = page;
+        m_tree.control(m_quitRoot).box = page;
+    }
+
+    void PanelUi::applyChrome() {
+        const bool chrome = m_buildShown || m_menuPage != MenuPage::None;
+        m_tree.control(m_back).visible = chrome;
+        m_tree.control(m_buildTitle).visible = chrome;
+        const std::string title =
+            m_texts.text(m_menuPage != MenuPage::None ? kMenuTitleText : kBuildTitleText);
+        if (m_tree.control(m_buildTitle).text != title) {
+            m_tree.control(m_buildTitle).text = title;
+        }
+        for (const ui::ControlId id : m_tabs) {
+            m_tree.control(id).visible = !chrome;
+        }
+        m_tree.control(m_menuRoot).visible = m_menuPage == MenuPage::Menu;
+        m_tree.control(m_quitRoot).visible = m_menuPage == MenuPage::Quit;
+    }
+
+    void PanelUi::openMenuPage(MenuPage page) {
+        if (m_menuPage == MenuPage::None) {
+            m_tree.control(m_menuTime).text = formatGameTime(m_tickCount);
+            m_tree.control(m_menuMap).text = m_mapName;
+        }
+        m_menuPage = page;
+        applyChrome();
+    }
+
+    bool PanelUi::closeMenuPage() {
+        const bool wasOpen = m_menuPage != MenuPage::None;
+        m_menuPage = MenuPage::None;
+        applyChrome();
+        return wasOpen;
     }
 
     void PanelUi::showBuild(const ui::BuildPanelModel* model) {
         const bool open = model != nullptr;
         if (open) {
             m_group.reset();
+            m_menuPage = MenuPage::None; // the build hotkeys open the build page over the menu
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
             m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
         m_build.apply(m_tree, m_texts, model);
-        m_tree.control(m_back).visible = open;
-        m_tree.control(m_buildTitle).visible = open;
-        for (const ui::ControlId id : m_tabs) {
-            m_tree.control(id).visible = !open;
-        }
+        m_buildShown = open;
+        applyChrome();
     }
 
     void PanelUi::showStats(const ui::StatsPanelModel* model) {
@@ -145,6 +209,9 @@ namespace kr::game {
 
     void PanelUi::showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds) {
         m_group = model;
+        if (model) {
+            m_menuPage = MenuPage::None; // selecting in the map gives the sidebar to the selection
+        }
         m_flagClock += seconds;
         const auto steps = static_cast<std::int32_t>(std::floor(m_flagClock / kFlagFrameSeconds));
         if (steps > 0) {
@@ -160,6 +227,7 @@ namespace kr::game {
     void PanelUi::showHouse(const ui::HousePanelModel* model) {
         if (model != nullptr) {
             m_group.reset();
+            m_menuPage = MenuPage::None;
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
         m_house.apply(m_tree, m_texts, model, m_flagFrame);
@@ -202,7 +270,19 @@ namespace kr::game {
             result.statsTabClicked = result.statsTabClicked || click.control == tab(kStatsTab);
             result.ratiosTabClicked = result.ratiosTabClicked || click.control == tab(kRatiosTab);
             result.backClicked = result.backClicked || click.control == m_back;
+            if (click.control == tab(kMenuTab)) {
+                openMenuPage(MenuPage::Menu);
+            } else if (click.control == m_back && m_menuPage != MenuPage::None) {
+                closeMenuPage();
+            }
             if (click.button == platform::MouseButton::Left) {
+                if (click.control == m_menuQuit) {
+                    openMenuPage(MenuPage::Quit);
+                } else if (click.control == m_quitBack) {
+                    openMenuPage(MenuPage::Menu);
+                } else if (click.control == m_quitYes) {
+                    m_menuChoice = MenuChoice::Quit;
+                }
                 if (click.control == m_holdContinue) {
                     m_holdChoice = HoldChoice::Continue;
                 } else if (click.control == m_holdResults) {

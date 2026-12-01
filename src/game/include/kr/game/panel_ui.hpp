@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace kr::game {
@@ -97,6 +98,39 @@ namespace kr::game {
     // The button of the hold popup the player clicked.
     enum class HoldChoice : std::uint8_t { None, Continue, Results };
 
+    // The Menu tab's pages (gui-ingame-menu.md section 1): a 180 wide sub-panel at the group page's origin.
+    // The menu does not pause the game. Title text 110 replaces the build title while a page is open.
+    inline constexpr std::int32_t kMenuTab = 3;
+    inline constexpr std::int32_t kMenuPageWidth = 180;
+    inline constexpr std::int32_t kMenuButtonHeight = 30;
+    inline constexpr std::uint32_t kMenuTitleText = 110;
+    inline constexpr std::uint32_t kMenuLoadText = 111;
+    inline constexpr std::uint32_t kMenuSaveText = 112;
+    inline constexpr std::uint32_t kMenuQuestionText = 113;
+    inline constexpr std::uint32_t kMenuQuitText = 114;
+    inline constexpr std::uint32_t kMenuGoBackText = 115;
+    inline constexpr std::uint32_t kMenuSettingsText = 116;
+    inline constexpr std::uint32_t kMenuGameTimeText = 1035;
+    inline constexpr std::uint32_t kMenuMapText = 1102;
+    // Button and label rows of the menu page, then of the quit page, from the sub-panel's top.
+    inline constexpr std::int32_t kMenuLoadY = 20;
+    inline constexpr std::int32_t kMenuSaveY = 60;
+    inline constexpr std::int32_t kMenuSettingsY = 100;
+    inline constexpr std::int32_t kMenuQuitY = 160;
+    inline constexpr std::int32_t kMenuTimeLabelY = 198;
+    inline constexpr std::int32_t kMenuTimeValueY = 218;
+    inline constexpr std::int32_t kMenuMapLabelY = 240;
+    inline constexpr std::int32_t kMenuMapValueY = 260;
+    inline constexpr std::int32_t kMenuLabelHeight = 20;
+    inline constexpr std::int32_t kQuitQuestionY = 30;
+    inline constexpr std::int32_t kQuitQuestionHeight = 70;
+    inline constexpr std::int32_t kQuitYesY = 100;
+    inline constexpr std::int32_t kQuitBackY = 190;
+
+    enum class MenuPage : std::uint8_t { None, Menu, Quit };
+    // What the player confirmed on a menu page, once.
+    enum class MenuChoice : std::uint8_t { None, Quit };
+
     // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
     // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
     class PanelUi {
@@ -150,6 +184,23 @@ namespace kr::game {
             return choice;
         }
 
+        // The map name and game time the menu page shows; read when the page opens, as Remake refreshes
+        // them on page show.
+        void setMatchInfo(const std::string& mapName, std::int64_t tickCount) {
+            m_mapName = mapName;
+            m_tickCount = tickCount;
+        }
+
+        // Closes an open menu page for the tab row (Esc, Back); false when none was open.
+        bool closeMenuPage();
+
+        // The Quit page's Yes since the last call, once.
+        [[nodiscard]] MenuChoice takeMenuChoice() noexcept {
+            const MenuChoice choice = m_menuChoice;
+            m_menuChoice = MenuChoice::None;
+            return choice;
+        }
+
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
@@ -176,6 +227,10 @@ namespace kr::game {
         [[nodiscard]] ui::ControlId bottom() const noexcept { return m_bottom; }
 
     private:
+        // Shows the tab row or, for a build or menu page, Back and the title; and the page's sub-panel.
+        void applyChrome();
+        void openMenuPage(MenuPage page);
+
         ui::UiTree m_tree;
         ui::ClickSound m_clickSound = ui::ClickSound::None;
         data::LocalizedTexts m_texts;
@@ -188,6 +243,20 @@ namespace kr::game {
         const ui::RatiosPanelModel* m_ratiosShown = nullptr; // likewise, to name a moved bar
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_buildTitle = ui::kNoControl;
+        // The menu pages are made before the overlay and the popup, so those draw over them.
+        ui::ControlId m_menuRoot = ui::kNoControl;
+        ui::ControlId m_quitRoot = ui::kNoControl;
+        ui::ControlId m_quitAsk = ui::kNoControl;
+        ui::ControlId m_quitYes = ui::kNoControl;
+        ui::ControlId m_quitBack = ui::kNoControl;
+        ui::ControlId m_menuQuit = ui::kNoControl;
+        ui::ControlId m_menuTime = ui::kNoControl;
+        ui::ControlId m_menuMap = ui::kNoControl;
+        MenuPage m_menuPage = MenuPage::None;
+        MenuChoice m_menuChoice = MenuChoice::None;
+        std::string m_mapName;
+        std::int64_t m_tickCount = 0;
+        bool m_buildShown = false;
         ui::PauseOverlay m_pause;
         ui::ControlId m_holdRoot = ui::kNoControl; // the last controls made, so they draw over the rest
         ui::ControlId m_holdTitle = ui::kNoControl;
