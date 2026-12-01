@@ -82,6 +82,7 @@ namespace kr::game {
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
+        m_session.setLocalHand(inputOptions.localHand);
         m_title.restart(baseTitle(scenarioDescription));
         // A loaded match starts past tick 0 and must not overwrite the newest autosave at once.
         if (m_autosave && m_session.world().tickCount() == 0) {
@@ -101,6 +102,11 @@ namespace kr::game {
 
         m_title.onFrame(m_window, context.nowNs, m_session.world().tickCount(),
                         editStatus(m_input, m_session.world().terrainView()));
+        // The mission-end popup and results screen (G2/G4) later sit between the decision and the menu.
+        if (const auto outcome = m_session.matchOutcome()) {
+            return Transition::endMatch(*outcome == sim::HandOutcome::Won ? MatchResult::Won
+                                                                          : MatchResult::Lost);
+        }
         return m_leave ? Transition::endMatch(MatchResult::Quit) : Transition::none();
     }
 
