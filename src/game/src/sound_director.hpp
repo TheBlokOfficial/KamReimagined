@@ -86,6 +86,10 @@ namespace kr::game {
         // messages).
         void playMessageNotice();
 
+        // A non-attenuated UI sound by Remake ordinal (place marker, cant place, click) at `gain`; mute when
+        // the clip is not loaded.
+        void playUi(std::size_t ordinal, float gain);
+
         // Once per frame with the frame's wall-clock seconds: unfades the music when the outcome sound ends.
         void update(float seconds);
 

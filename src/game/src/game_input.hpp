@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace kr::game {
@@ -155,7 +156,18 @@ namespace kr::game {
         [[nodiscard]] GroupMarch& march() noexcept { return m_march; }
         [[nodiscard]] const GroupMarch& march() const noexcept { return m_march; }
 
+        // UI sounds raised by this frame's input (Remake ordinals of TKMSoundEffectOriginal and their gain);
+        // the caller drains them once per frame.
+        struct UiSound {
+            std::size_t ordinal;
+            float gain;
+        };
+        [[nodiscard]] std::vector<UiSound> takeUiSounds() { return std::exchange(m_uiSounds, {}); }
+
     private:
+        void raiseSound(std::size_t ordinal, float gain = 1.0F) { m_uiSounds.push_back({ordinal, gain}); }
+        std::vector<UiSound> m_uiSounds;
+
         // The UI step; true when the UI holds the mouse this frame. The group page shows the selection, and
         // its buttons and shortcuts (not while a direction is being chosen) enqueue orders. A click on a tab
         // deselects the group (Remake's SwitchPage).

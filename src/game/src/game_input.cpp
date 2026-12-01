@@ -27,6 +27,11 @@ namespace kr::game {
         // Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
         // away.
         constexpr float kMaxCameraStepSeconds = 0.1F;
+        // Remake's TKMSoundEffectOriginal ordinals for the build actions; cantPlace plays at gain 4.
+        constexpr std::size_t kSoundPlaceMarker = 8;
+        constexpr std::size_t kSoundClick = 9;
+        constexpr std::size_t kSoundCantPlace = 30;
+        constexpr float kSoundCantPlaceGain = 4.0F;
 
         // The statistics page's first eleven rows check for a shortage of workers (ST7); the rows themselves
         // come from the types' statsSlot.
@@ -781,8 +786,13 @@ namespace kr::game {
         }
         if (command) {
             session.enqueue(hand, *command);
-            m_dragRemoved = m_dragRemoved || std::holds_alternative<sim::RemoveFieldPlan>(*command) ||
-                            std::holds_alternative<sim::RemoveHousePlan>(*command);
+            const bool removal = std::holds_alternative<sim::RemoveFieldPlan>(*command) ||
+                                 std::holds_alternative<sim::RemoveHousePlan>(*command);
+            m_dragRemoved = m_dragRemoved || removal;
+            raiseSound(removal ? kSoundClick : kSoundPlaceMarker);
+        } else if (first && planKindOf(m_buildMode) && !m_dragErase) {
+            raiseSound(kSoundCantPlace,
+                       kSoundCantPlaceGain); // a refused first tile; later ones may only repeat
         }
     }
 
@@ -822,12 +832,12 @@ namespace kr::game {
         if (m_buildMode == ui::BuildMode::House) {
             if (const auto place = placeHouseCommand(world, PendingPlans(world), hand, m_buildHouse, *tile)) {
                 session.enqueue(hand, *place);
-                // M13 sound hook: placeMarker.
+                raiseSound(kSoundPlaceMarker);
                 if (!input.isDown(platform::Key::Shift)) {
                     m_roadSwitchPending = true; // M5; Shift keeps the house for repeats
                 }
             } else {
-                // M13 sound hook: cantPlace.
+                raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
             }
         } else if (isErase && !removed) {
             const sim::House* house = world.houses().get(world.houseAt(*tile));
@@ -838,11 +848,13 @@ namespace kr::game {
                     selectHouse(world.houseAt(*tile));
                     m_confirmDemolish = true;
                     leaveBuild();
+                    raiseSound(kSoundClick);
                 }
             } else if (const auto command = eraseDragCommand(PendingPlans(world), hand, *tile)) {
                 session.enqueue(hand, *command);
+                raiseSound(kSoundClick);
             } else {
-                // M13 sound hook: cantPlace.
+                raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
             }
         }
     }
@@ -992,7 +1004,7 @@ namespace kr::game {
                 if (session.world().canSetRallyPoint(m_house, tile)) {
                     session.enqueue(m_options.localHand, sim::SetRallyPoint{m_house, tile});
                 } else {
-                    // M13 sound hook: cantPlace.
+                    raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
                 }
             } else {
                 press = MarchPress{tile, m_hover, session.unitAt(*at)};
