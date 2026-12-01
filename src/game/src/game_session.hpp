@@ -132,6 +132,7 @@ namespace kr::game {
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
+        void addOrderGhosts(const sim::TerrainView& terrain, std::uint8_t hand);
         void drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
                            sim::EntityId<sim::House> selectedHouse);
         // Tablets with the house icon on the house plans of `hand` in view, sorted with the objects.
