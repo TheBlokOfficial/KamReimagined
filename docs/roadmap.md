@@ -17,6 +17,8 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    - Postawienie planu domu: plan pojawia się od razu, ale w tej samej chwili wszystkie pola pod kursorem dostają
      krzyżyki „zajęte”, a tryb budowy przełącza się z domu na drogę dopiero po chwili, więc krzyżyki migają. Ma być
      bez migania: plan od razu (albo w następnym ticku lub kroku lockstepu), kursor przechodzi na drogę od razu.
+     Wcześniej działało to poprawnie, więc przed poprawką ustalić przyczynę: który commit to zepsuł i dlaczego
+     (podejrzany IG1c, duchy planów).
    - W pauzie plan domu się stawia, ale bez tabliczki z ikoną domu; tabliczka pojawia się dopiero po wznowieniu.
      Duch planu ma ją mieć od razu.
 2. **Faza 4: implementacja.** Sesja 135 zrobiła IG1d, G2, G3, G4, IG2, A4, A5, A6, H6 i część `sim` plasterka G5
