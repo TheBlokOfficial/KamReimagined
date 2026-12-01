@@ -304,6 +304,19 @@ namespace kr::game {
             m_sound->onOrders(issued, m_session.world());
             m_sound->onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_session.world(),
                              m_input.localHand(), m_input.camera().centreX, m_input.camera().centreY);
+            // The flat map view, as Remake's minimap clip: hills lifting tiles into view are not counted.
+            const Camera& camera = m_input.camera();
+            const float halfWidth = static_cast<float>(m_map.size.width) * 0.5F / camera.pixelsPerTile();
+            const float halfHeight = static_cast<float>(m_map.size.height) * 0.5F / camera.pixelsPerTile();
+            const AlertView view{.x0 = camera.centreX - halfWidth,
+                                 .y0 = camera.centreY - halfHeight,
+                                 .x1 = camera.centreX + halfWidth,
+                                 .y1 = camera.centreY + halfHeight};
+            for (const sim::AlertKind kind :
+                 m_alerts.onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_input.localHand(),
+                                  m_session.world().tickCount(), view)) {
+                m_sound->playAlert(kind, m_session.world().tickCount());
+            }
         }
         m_input.afterTicks(m_session, m_ui ? &m_ui->panel() : nullptr);
         m_input.validateSelection(m_session.world());

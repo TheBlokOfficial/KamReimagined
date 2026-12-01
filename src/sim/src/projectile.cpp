@@ -2,6 +2,7 @@
 #include <kr/core/random.hpp>
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/rng_domain.hpp>
+#include <kr/sim/unit_kind.hpp>
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
@@ -241,6 +242,10 @@ namespace kr::sim {
                         .arc = arc};
         startFlight(shot, shooter->direction, m_terrain, rules);
         m_events.emplace_back(firedEvent(shot));
+        m_events.emplace_back(
+            HandAttacked{.owner = target->owner,
+                         .kind = isWarrior(*this, *target) ? AlertKind::Troops : AlertKind::Citizens,
+                         .tile = target->logicalTile()});
         return m_projectiles.create(shot);
     }
 

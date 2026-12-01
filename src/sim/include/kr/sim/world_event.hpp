@@ -228,10 +228,22 @@ namespace kr::sim {
 
         friend bool operator==(const WorkerStepSound&, const WorkerStepSound&) = default;
     };
-    using WorldEvent =
-        std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
-                     HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
-                     PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
-                     HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound>;
+    // What of a hand was attacked, as the attack alert names it (Remake's TAttackNotification).
+    enum class AlertKind : std::uint8_t { Citizens, Town, Troops };
+    // `owner`'s unit or house was attacked (ADR-0028, the attack alert; Remake's UnitAttackNotification and
+    // HouseAttackNotification): a melee fight's step 1, told to the warrior attacker's hand too when the
+    // victim is a warrior; a shot at a unit at launch; a house damaged by a unit. `tile` is the victim's.
+    struct HandAttacked {
+        std::uint8_t owner = 0;
+        AlertKind kind = AlertKind::Citizens;
+        TilePos tile;
+
+        friend bool operator==(const HandAttacked&, const HandAttacked&) = default;
+    };
+    using WorldEvent = std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged,
+                                    HouseDestroyed, HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted,
+                                    PlanPlaced, PlanRejected, PlanRemoved, WareOrderCompleted, UnitTrained,
+                                    MarketTraded, GroupSplit, HandWon, HandLost, ProjectileFired,
+                                    ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked>;
 
 }
