@@ -31,6 +31,28 @@ namespace kr::game {
         // The statistics page's first eleven rows check for a shortage of workers (ST7); the rows themselves
         // come from the types' statsSlot.
         constexpr std::size_t kStatsShortageRows = 11;
+        // The statistics page's blocks in page order, as indexes of the types' statsSlot rows (Remake's plan
+        // order): materials, food, iron and weapons, army and services, after the serf and builder summary.
+        struct StatsPageBlock {
+            std::size_t row;
+            bool sectionStart;
+        };
+        constexpr std::size_t kStatsTownHallRow = 100; // not a statsSlot row: the town hall split off row 11
+        constexpr std::array<StatsPageBlock, 15> kStatsPageOrder{{{13, false},
+                                                                  {0, true},
+                                                                  {1, false},
+                                                                  {10, false},
+                                                                  {2, true},
+                                                                  {3, false},
+                                                                  {4, false},
+                                                                  {5, false},
+                                                                  {6, false},
+                                                                  {9, true},
+                                                                  {7, false},
+                                                                  {8, false},
+                                                                  {11, true},
+                                                                  {kStatsTownHallRow, false},
+                                                                  {12, false}}};
         constexpr std::int32_t kStatsUnitIconBase = 141; // GUI.rxx: a citizen's button icon is 141 + type id
         constexpr std::uint32_t kStatsLockedHintText = 156; // TX_HOUSE_NOT_AVAILABLE
 
@@ -626,8 +648,10 @@ namespace kr::game {
         const auto unitRows = data::groupByStatsRow(unitTypes);
         m_statsModel.rows.clear();
         m_statsModel.teamColor = session.playerColor(m_options.localHand);
+        std::vector<ui::StatsRow> built;
+        ui::StatsRow townHall; // the town hall is a block of its own beside the barracks' (deviation 62)
         for (std::size_t r = 0; r < std::max(houseRows.size(), unitRows.size()); ++r) {
-            ui::StatsRow& row = m_statsModel.rows.emplace_back();
+            ui::StatsRow& row = built.emplace_back();
             row.checksShortage = r < kStatsShortageRows;
             for (const std::size_t type : r < houseRows.size() ? houseRows[r] : std::vector<std::size_t>{}) {
                 const sim::HouseStats counts =
@@ -636,14 +660,15 @@ namespace kr::game {
                 const bool locked =
                     counts.quantity == 0 &&
                     !world.houseUnlocked(m_options.localHand, static_cast<std::uint8_t>(type));
-                row.houses.push_back(
-                    {.icon = houseTypes[type].guiIcon,
-                     .name = panel.texts().text(locked ? kStatsLockedHintText : houseTypes[type].scriptId),
-                     .quantity = counts.quantity,
-                     .wip = counts.wip,
-                     .open = counts.open,
-                     .type = static_cast<std::uint8_t>(type),
-                     .locked = locked});
+                (houseTypes[type].key == "town_hall" ? townHall : row)
+                    .houses.push_back({.icon = houseTypes[type].guiIcon,
+                                       .name = panel.texts().text(locked ? kStatsLockedHintText
+                                                                         : houseTypes[type].scriptId),
+                                       .quantity = counts.quantity,
+                                       .wip = counts.wip,
+                                       .open = counts.open,
+                                       .type = static_cast<std::uint8_t>(type),
+                                       .locked = locked});
             }
             for (const std::size_t type : r < unitRows.size() ? unitRows[r] : std::vector<std::size_t>{}) {
                 // Slice 14b fills the unit counters; until then they read zero.
@@ -659,6 +684,17 @@ namespace kr::game {
                                        m_options.localHand, static_cast<sim::UnitType>(type)))
                                  : std::nullopt});
             }
+        }
+        // Page order (deviation 62): the summary, then the economy chain by section.
+        for (const StatsPageBlock& block : kStatsPageOrder) {
+            if (block.row == kStatsTownHallRow) {
+                m_statsModel.rows.push_back(townHall);
+            } else if (block.row < built.size()) {
+                m_statsModel.rows.push_back(std::move(built[block.row]));
+            } else {
+                continue;
+            }
+            m_statsModel.rows.back().sectionStart = block.sectionStart;
         }
         panel.showStats(&m_statsModel);
     }
