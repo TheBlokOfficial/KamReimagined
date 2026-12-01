@@ -365,6 +365,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Dlaczego:** jedna reguła dla wszystkich czterech zakładek i przełączanie stron jednym kliknięciem.
 **Status:** Przyjęte (decyzja właściciela, sesja 137).
 
+<a id="d62"></a>
+### #62 Strona statystyk w sekcjach łańcucha gospodarki
+
+**Remake:** domy i pracownicy w stałych wierszach po kafelkach 26 px.
+**U nas:** sekcje w kolejności łańcucha (podsumowanie: tragarze, budowniczowie, przycisk statystyk; budulec; żywność; żelazo i broń; wojsko i usługi), bloki „domy + pracownik” pakowane w rzędy na wspólnej siatce sześciu kolumn z kafelkami 26 px i jednym odstępem między blokami; rząd podsumowania zostaje w 30 px z podwójnymi kafelkami `wolni/wszyscy` z [#60](#d60). Pracownik z domami w kilku sektorach (cieśla) jest jednym blokiem w sekcji swojego pierwszego produktu. Układ: opcja B w [side-pages-layout.md](side-pages-layout.md).
+**Dlaczego:** gracz czyta stronę wzdłuż łańcucha produkcji; przy 30 px strona nie mieściła wszystkich domów (12 rzędów zamiast 9).
+**Status:** Przyjęte (decyzja właściciela, sesja 138), do oceny w grze.
+
 <a id="d51"></a>
 ### #51 Napis pod logo i wersja
 
