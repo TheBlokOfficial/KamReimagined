@@ -20,6 +20,11 @@ leftovers in the backlog. Audit marker moved to `627dc3c`.
 UI; UI scale is a dropdown in the Graphics column. The in-match form keeps all Options rows except language (#52). The
 Save button caption is TX 343 "Save" (TX 112 is now the page title); Overwrite resets on every name change.
 
+**UI scale revised after the owner's 4K check.** x2 was far too big and x3 never applied (2160/768 = 2), so
+`fix/ui-scale-150` replaced the choices with Auto (default; Windows content scale ≥ 1.5 gives x1.5), x1 and x1.5.
+x1.5 draws the UI at 2x nearest into an offscreen texture and composites it with linear filtering. The hardware cursor
+stays 1x at x1.5, and the old 2x cursor path is dead code. A bevel blend over bare world may lose its effect at x1.5.
+
 **Open.** Session notes older than 7 days were not archived. `shell.cpp` still copies `settings.menu` from
 `Menu::memory()` (the route by which `lastSave` persists). Carried over: statistics tile overflow, goals page strings
 in code, results sprite size, school ding phase, `kLockedSprite` twice, A10b notice gain.
