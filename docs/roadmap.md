@@ -11,7 +11,8 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    (wciskane taby, [#61](design/deviations.md#d61)), mają dostać teksturę z Remake'a. Strona Celów (G8) pokazuje surowy
    tekst: dla drzew celów All/Any `describeGoals` wypisuje „...”, więc przy czterech graczach są cztery wiersze kropek
    (jeden wpada pod tekst); najpierw agent projektuje wygląd i treść strony (co pokazać, jak opisać każdy warunek, układ),
-   potem implementacja. Przycisk Cele zajął lukę
+   potem implementacja. Projekt korzysta z gotowych elementów interfejsu: przycisków, ramek i przyciemnionych,
+   wgłębionych paneli, takich jak pod domami i jednostkami na stronie statystyk. Przycisk Cele zajął lukę
    przed „Wyjdź”, która w Remake'u jest celowym marginesem; „Wyjdź” ma znów stać z odstępem pod resztą przycisków
    (Wczytaj, Zapisz, Ustawienia, Cele). Ekran wyników z wykresami (G6b) jest prowizoryczny: ikony zakładek nachodzą na
    ich podpisy, zakładki, pole wykresu i pergamin z wierszami nie mają wspólnych marginesów ani tła, a tytuł wykresu
