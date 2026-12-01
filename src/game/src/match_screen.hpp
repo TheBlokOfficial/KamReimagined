@@ -64,10 +64,14 @@ namespace kr::game {
         // Writes an autosave of the session as it is now, with the player's camera; the shell's.
         using Autosave = std::function<void(const GameSession& session, const Camera& camera)>;
 
+        // Writes the session as the named save (the Save page's request); false when it could not be written.
+        using SaveAs =
+            std::function<bool(const std::string& name, const GameSession& session, const Camera& camera)>;
+
         // `autosave`, if set, runs at once (tick 0) and after every tick that is a multiple of
-        // kAutosaveInterval.
+        // kAutosaveInterval. `saveAs` empty: the match cannot be saved by hand and the Save button is off.
         MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
-                    const std::string& scenarioDescription, Autosave autosave = {});
+                    const std::string& scenarioDescription, Autosave autosave = {}, SaveAs saveAs = {});
 
         // One frame, from polling the window to presenting. EndMatch once the player left the results
         // screen, Restart when they asked for it there.
@@ -136,6 +140,7 @@ namespace kr::game {
         MapRect m_map; // the map view, set every frame
         GameInput m_input;
         Autosave m_autosave; // empty: this match is never autosaved
+        SaveAs m_saveAs;     // empty: no hand-made saves
         std::int64_t m_previousNs;
         int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;

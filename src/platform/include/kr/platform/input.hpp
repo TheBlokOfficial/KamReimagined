@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace kr::platform {
 
@@ -121,6 +122,15 @@ namespace kr::platform {
         [[nodiscard]] bool isDown(Key key) const noexcept;
         [[nodiscard]] bool wasPressed(Key key) const noexcept;
         [[nodiscard]] bool wasReleased(Key key) const noexcept;
+        // A press or an auto-repeat of the key since beginFrame(): what a text field edits with.
+        [[nodiscard]] bool wasTyped(Key key) const noexcept;
+
+        // The printable ASCII characters typed since beginFrame(), in order. Other characters are dropped:
+        // the fonts and file names are single-byte.
+        [[nodiscard]] const std::string& typedText() const noexcept { return m_typed; }
+        // A copy with every key forgotten and the mouse kept, for code that must not see keystrokes (the
+        // game's hotkeys while a text field has focus).
+        [[nodiscard]] Input withoutKeys() const noexcept;
 
         [[nodiscard]] bool isDown(MouseButton button) const noexcept;
         [[nodiscard]] bool wasPressed(MouseButton button) const noexcept;
@@ -149,6 +159,8 @@ namespace kr::platform {
         // Event feed (called by Window; public so the state machine is testable without a window).
         void beginFrame() noexcept; // clears edges and scroll; held keys and the pointer stay
         void onKey(Key key, bool down) noexcept;
+        void onKeyRepeat(Key key) noexcept;
+        void onChar(char32_t codepoint);
         void onMouseButton(MouseButton button, bool down) noexcept;
         void onPointerMoved(PointerPosition position) noexcept; // also marks the pointer inside
         void onPointerLeft() noexcept;
@@ -173,6 +185,8 @@ namespace kr::platform {
 
         std::array<ButtonState, static_cast<std::size_t>(Key::Count)> m_keys{};
         std::array<ButtonState, static_cast<std::size_t>(MouseButton::Count)> m_buttons{};
+        std::array<bool, static_cast<std::size_t>(Key::Count)> m_repeated{};
+        std::string m_typed;
         PointerPosition m_pointer{};
         bool m_pointerInside = false;
         bool m_focused = true;

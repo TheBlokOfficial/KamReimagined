@@ -78,13 +78,16 @@ namespace kr::game {
 
     MatchScreen::MatchScreen(const MatchHost& host, GameSession session,
                              const GameInput::Options& inputOptions, const std::string& scenarioDescription,
-                             Autosave autosave)
+                             Autosave autosave, SaveAs saveAs)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
           m_mapName(host.mapName), m_options(host.options), m_session(std::move(session)),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
-          m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
+          m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_session.setLocalHand(inputOptions.localHand);
+        if (m_ui != nullptr) {
+            m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
+        }
         m_title.restart(baseTitle(scenarioDescription));
         // A loaded match starts past tick 0 and must not overwrite the newest autosave at once.
         if (m_autosave && m_session.world().tickCount() == 0) {
@@ -147,6 +150,13 @@ namespace kr::game {
     // input issues are queued into them.
     void MatchScreen::phaseInput(const FrameContext& frame) {
         const platform::Input& input = *frame.input;
+        // A text field with focus takes the keys: the hotkeys below and in GameInput see none, Esc excepted.
+        const bool typing = m_ui != nullptr && m_ui->panel().textFocus();
+        if (typing) {
+            m_ui->panel().updateText(input);
+        }
+        const platform::Input keyless = typing ? input.withoutKeys() : platform::Input{};
+        const platform::Input& hotkeys = typing ? keyless : input;
         // Esc closes the join mode and the build tab first (GameInput), then the menu page's Back; with
         // nothing to close it does nothing (ingame-menu.md Keys). Without UI there is no menu page and it
         // closes the game.
@@ -158,7 +168,7 @@ namespace kr::game {
             }
         }
         // P owns the Key source only; it is ignored while the mission-end popup or results are open.
-        if (input.wasPressed(platform::Key::P) && !paused(PauseSource::Hold) &&
+        if (hotkeys.wasPressed(platform::Key::P) && !paused(PauseSource::Hold) &&
             !paused(PauseSource::Results)) {
             m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
         }
@@ -191,8 +201,15 @@ namespace kr::game {
         }
         const auto selectedBefore = m_input.selection();
         const auto citizenBefore = m_input.unitSelection();
-        m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
-                       m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
+        m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
+                       m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
+                       frame.screen, !blocksInput());
+        if (m_ui != nullptr && m_saveAs) {
+            if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
+                name && m_saveAs(*name, m_session, m_input.camera())) {
+                m_ui->panel().closeMenuPage(); // no message (ingame-menu.md); a failure stays on the page
+            }
+        }
         // Quit Yes: the results screen, "Mission canceled" unless the match was decided (Remake's
         // GameResult).
         if (m_ui != nullptr && m_loadPath.empty()) {
@@ -252,7 +269,7 @@ namespace kr::game {
         // pause too: they set the speed the ticks run at after the resume.
         for (const platform::Key key :
              {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
-            if (!blocksInput() && input.wasPressed(key)) {
+            if (!blocksInput() && hotkeys.wasPressed(key)) {
                 m_speed = nextSpeed(m_speed, key);
             }
         }

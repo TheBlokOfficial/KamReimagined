@@ -4,6 +4,7 @@ kr_add_module(ui
         src/army_panel.cpp
         src/build_panel.cpp
         src/column_list.cpp
+        src/edit_box.cpp
         src/house_panel.cpp
         src/pause_overlay.cpp
         src/popup.cpp

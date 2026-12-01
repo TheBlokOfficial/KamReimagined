@@ -60,14 +60,16 @@ namespace kr::game {
             return m_tree.addLabel({0, y, kMenuPageWidth, kMenuLabelHeight}, std::move(text), font, parent,
                                    ui::TextAlign::Center);
         };
-        // Save and Settings wait for IG4 and IG6; disabled until then.
+        // Settings waits for IG6; disabled until then.
         m_menuLoad = addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, true);
         m_loadRoot = m_tree.addPanel({});
         m_loadPage = menu::LoadSidebar(m_tree, m_loadRoot, m_texts);
-        for (const ui::ControlId root : {m_menuRoot, m_quitRoot, m_loadRoot}) {
+        m_menuSave = addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, true);
+        m_saveRoot = m_tree.addPanel({});
+        m_savePage = menu::SavePage(m_tree, m_saveRoot, m_texts);
+        for (const ui::ControlId root : {m_menuRoot, m_quitRoot, m_loadRoot, m_saveRoot}) {
             m_tree.control(root).screenStone = true;
         }
-        addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, false);
         addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false);
         m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);
         m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
@@ -351,6 +353,7 @@ namespace kr::game {
         m_tree.control(m_quitRoot).box = page;
         m_tree.control(m_goalsRoot).box = page;
         m_tree.control(m_loadRoot).box = page;
+        m_tree.control(m_saveRoot).box = page;
     }
 
     // The one tab whose page is open, -1 with none (a selection's page or an empty panel).
@@ -377,6 +380,7 @@ namespace kr::game {
         m_tree.control(m_quitRoot).visible = m_menuPage == MenuPage::Quit;
         m_tree.control(m_goalsRoot).visible = m_menuPage == MenuPage::Goals;
         m_tree.control(m_loadRoot).visible = m_menuPage == MenuPage::Load;
+        m_tree.control(m_saveRoot).visible = m_menuPage == MenuPage::Save;
     }
 
     void PanelUi::setGoalRows(const std::vector<GoalRow>& rows, const std::string& banner) {
@@ -501,7 +505,8 @@ namespace kr::game {
     }
 
     bool PanelUi::backMenuPage() {
-        if (m_menuPage == MenuPage::Quit || m_menuPage == MenuPage::Goals || m_menuPage == MenuPage::Load) {
+        if (m_menuPage == MenuPage::Quit || m_menuPage == MenuPage::Goals || m_menuPage == MenuPage::Load ||
+            m_menuPage == MenuPage::Save) {
             openMenuPage(MenuPage::Menu);
             return true;
         }
@@ -591,6 +596,12 @@ namespace kr::game {
         }
     }
 
+    void PanelUi::updateText(const platform::Input& input) {
+        if (textFocus()) {
+            m_savePage.updateText(m_tree, input);
+        }
+    }
+
     PanelUpdate PanelUi::update(const platform::Input& input, bool armyKeys) {
         // Remake resets the hint on every mouse move during the direction choice, so the bar stays empty.
         m_tree.setHintsEnabled(armyKeys);
@@ -601,6 +612,11 @@ namespace kr::game {
         if (m_menuPage == MenuPage::Load) {
             if (std::filesystem::path picked = m_loadPage.update(m_tree, update); !picked.empty()) {
                 m_loadRequest = std::move(picked);
+            }
+        }
+        if (m_menuPage == MenuPage::Save) {
+            if (std::optional<std::string> name = m_savePage.update(m_tree, update)) {
+                m_saveRequest = std::move(name);
             }
         }
         PanelUpdate result;
@@ -628,6 +644,9 @@ namespace kr::game {
                 if (click.control == m_menuLoad) {
                     m_loadPage.open(m_tree, m_savesDir, m_fingerprint);
                     openMenuPage(MenuPage::Load);
+                } else if (click.control == m_menuSave) {
+                    m_savePage.open(m_tree, m_savesDir, m_fingerprint, m_mapName);
+                    openMenuPage(MenuPage::Save);
                 } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
                 } else if (click.control == m_menuGoals) {

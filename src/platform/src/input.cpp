@@ -28,6 +28,18 @@ namespace kr::platform {
         return isValid(key) && m_keys[indexOf(key)].released;
     }
 
+    bool Input::wasTyped(Key key) const noexcept {
+        return isValid(key) && (m_keys[indexOf(key)].pressed || m_repeated[indexOf(key)]);
+    }
+
+    Input Input::withoutKeys() const noexcept {
+        Input copy = *this;
+        copy.m_keys = {};
+        copy.m_repeated = {};
+        copy.m_typed.clear();
+        return copy;
+    }
+
     bool Input::isDown(MouseButton button) const noexcept {
         return isValid(button) && m_buttons[indexOf(button)].heldCount > 0;
     }
@@ -63,8 +75,22 @@ namespace kr::platform {
         for (auto& button : m_buttons) {
             button = {button.heldCount, false, false, {}, {}};
         }
+        m_repeated = {};
+        m_typed.clear();
         m_scroll = {};
         m_focusLost = false;
+    }
+
+    void Input::onKeyRepeat(Key key) noexcept {
+        if (isValid(key)) {
+            m_repeated[indexOf(key)] = true;
+        }
+    }
+
+    void Input::onChar(char32_t codepoint) {
+        if (codepoint >= 0x20 && codepoint < 0x7F) {
+            m_typed.push_back(static_cast<char>(codepoint));
+        }
     }
 
     void Input::onKey(Key key, bool down) noexcept {

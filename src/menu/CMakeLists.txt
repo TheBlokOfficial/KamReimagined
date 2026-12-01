@@ -3,6 +3,7 @@ kr_add_module(menu
         SOURCES
         src/error_page.cpp
         src/ingame_load.cpp
+        src/ingame_save.cpp
         src/load_page.cpp
         src/main_page.cpp
         src/menu.cpp

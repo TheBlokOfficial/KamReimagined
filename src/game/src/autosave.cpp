@@ -28,6 +28,13 @@ namespace kr::game {
         return steps;
     }
 
+    bool writeNamedSave(const std::filesystem::path& savesDir, const std::string& name,
+                        const content::SaveFile& save) {
+        std::error_code error;
+        std::filesystem::create_directories(savesDir, error);
+        return content::writeSave(savesDir / (name + kSaveExtension), save);
+    }
+
     bool writeAutosave(const std::filesystem::path& savesDir, const content::SaveFile& save, int count) {
         std::error_code error;
         std::filesystem::create_directories(savesDir, error);
