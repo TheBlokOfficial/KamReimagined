@@ -82,11 +82,13 @@ namespace {
     // The sawmill's numbers from KaM Remake's data (tests/data/work_plans_kam_remake_test.cpp): Work1, Work2
     // and Work5 of 30, 10 and 30 frames played x1, x25 and x1, ResProductionX 2, WorkerRest 5.
     // Other step lists make the synthetic plans of the C2 timing tests (economy-g3-production.md C2).
-    World makeWorld(std::vector<kr::data::WorkHouseStep> steps = {
-                        {.action = kr::data::HouseAction::Work1, .repeat = {1, 1}},
-                        {.action = kr::data::HouseAction::Work2, .repeat = {25, 1}},
-                        {.action = kr::data::HouseAction::Work5, .repeat = {1, 1}}}) {
+    World makeWorld(std::vector<kr::data::WorkHouseStep> steps =
+                        {{.action = kr::data::HouseAction::Work1, .repeat = {1, 1}},
+                         {.action = kr::data::HouseAction::Work2, .repeat = {25, 1}},
+                         {.action = kr::data::HouseAction::Work5, .repeat = {1, 1}}},
+                    std::vector<kr::data::HouseSoundStep> soundSteps = {}) {
         kr::data::HouseEconomy sawmill;
+        sawmill.soundSteps = std::move(soundSteps);
         sawmill.worker = 0;
         sawmill.resProduction = 2;
         sawmill.workerRest = 5;
@@ -219,6 +221,39 @@ TEST_CASE("Each house step restarts the work animation and Idle keeps counting (
           HouseAnimation{HouseWorkState::Work, HouseAction::Work5, 29});
     world.tick();
     CHECK(kr::sim::houseAnimation(world, house) == HouseAnimation{HouseWorkState::Idle, std::nullopt, 30});
+}
+
+TEST_CASE("A house work sound fires once per animation loop at its step (ADR-0028)",
+          "[sim][economy][audio]") {
+    using kr::data::HouseAction;
+    // Remake's sawmill plays sfxSaw at Work2 step 1 (KM_Houses.pas:2077-2115, sound/house_work.json), read
+    // before the tick's increment: Work2 starts at tick 30, so its step 1 is tick 31.
+    World world = makeWorld({{.action = HouseAction::Work1, .repeat = {1, 1}},
+                             {.action = HouseAction::Work2, .repeat = {25, 1}},
+                             {.action = HouseAction::Work5, .repeat = {1, 1}}},
+                            {{.work = HouseAction::Work2, .step = 1}});
+    const EntityId<House> id = staffedSawmill(world, 1);
+    const House& house = *world.houses().get(id);
+
+    std::vector<std::pair<std::uint32_t, kr::sim::HouseWorkSound>> sounds;
+    for (std::uint32_t tick = 1; tick <= 306; ++tick) {
+        world.tick();
+        for (const kr::sim::WorldEvent& event : world.lastEvents()) {
+            if (const auto* sound = std::get_if<kr::sim::HouseWorkSound>(&event)) {
+                sounds.emplace_back(tick, *sound);
+            }
+        }
+    }
+    // Work2's 25 loops of 10 frames, the last cut by 2 ticks (E4 §1), each pass step 1 once.
+    REQUIRE(sounds.size() == 25);
+    CHECK(sounds.front().first == 31);
+    CHECK(sounds[1].first == 41);
+    CHECK(sounds.back().first == 271);
+    CHECK(sounds.front().second == kr::sim::HouseWorkSound{.house = id,
+                                                           .tile = TilePos{.x = house.x, .y = house.y},
+                                                           .type = 0,
+                                                           .work = HouseAction::Work2,
+                                                           .step = 1});
 }
 
 TEST_CASE("A save mid-cycle continues as the uninterrupted run (C2)", "[sim][economy][save]") {

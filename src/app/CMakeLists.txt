@@ -8,7 +8,7 @@ set(KR_GAME_DATA_OUTPUTS "")
 foreach (data_file IN ITEMS terrain/terrain_kinds.json terrain/terrain_transitions.json terrain/deposits.json
         terrain/overlays.json objects/map_objects.json houses/houses.json houses/market.json houses/build_menu.json houses/work_plans.json houses/ware_distribution.json players/player_colors.json players/mp_player_colors.json
         units/units.json units/movement.json units/combat.json scenarios/palette.json wares/wares.json wares/market_ratios.json
-        texts/ui_texts.json missions/goal_sets.json sound/voices.json)
+        texts/ui_texts.json missions/goal_sets.json sound/voices.json sound/house_work.json)
     set(data_source "${PROJECT_SOURCE_DIR}/assets_src/${data_file}")
     set(data_output "${CMAKE_CURRENT_BINARY_DIR}/data/${data_file}")
     get_filename_component(data_output_dir "${data_output}" DIRECTORY)

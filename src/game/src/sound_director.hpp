@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/audio/audio.hpp>
+#include <kr/data/house_work_sounds.hpp>
 #include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_voices.hpp>
 #include <kr/sim/command.hpp>
@@ -46,14 +47,17 @@ namespace kr::game {
         SoundDirector(audio::Audio& audio, const data::SoundBank& bank);
 
         // `ticks[i]` is the tick `events[i]` was raised in (GameSession::frameEventTicks()); the listener is
-        // the camera centre in tiles. Battle sounds in the fog of `localHand` stay mute. An empty `events`
-        // (a paused frame) plays nothing.
+        // the camera centre in tiles. Battle and economy sounds in the fog of `localHand` stay mute. An empty
+        // `events` (a paused frame) plays nothing.
         void onFrame(std::span<const sim::WorldEvent> events, std::span<const std::uint32_t> ticks,
                      const sim::World& world, std::uint8_t localHand, float listenerX, float listenerY);
 
         // Turns on the unit voices (ADR-0028): `speechDir` is data/sfx/speech.<loc> of the game install. The
         // clips load on first use; without it, or for a missing file, units stay mute.
         void setVoices(std::filesystem::path speechDir, data::UnitVoiceTable table);
+
+        // Turns on the house work sounds (ADR-0028) of `table`, registering its effects from `bank`.
+        void setHouseWork(data::HouseWorkSoundTable table, const data::SoundBank& bank);
 
         // The local hand's group orders in `commands` speak with the voice of the group's first member.
         void onOrders(std::span<const sim::Command> commands, const sim::World& world);
@@ -71,6 +75,10 @@ namespace kr::game {
         using Spot = std::pair<float, float>;
 
         void play(std::size_t ordinal, Spot at);
+        // `gain` above audio::kMaxGain is clamped by audio.
+        void play(std::size_t ordinal, Spot at, float gain);
+        void loadEffect(const data::SoundBank& bank, std::size_t ordinal);
+        void playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound);
         void playStrike(bool hit, std::uint32_t tick, std::uint32_t attacker, sim::TilePos tile);
         // Remake's MakeSound: the 1-in-20 battle cry of `attacker`, then its draw sound (a ranged unit) or
         // the strike (`strike` set: hit or miss), at `tile` and all mute in its fog.
@@ -88,6 +96,7 @@ namespace kr::game {
         audio::Audio& m_audio;
         std::filesystem::path m_speechDir;
         data::UnitVoiceTable m_voices;
+        data::HouseWorkSoundTable m_houseWork;
         std::map<std::pair<std::string, Speech>, std::vector<audio::SoundId>> m_voiceClips;
         // Picks the variant of a voice; presentation only, never the sim's RNG.
         std::uint32_t m_voiceRandom = 0x2545f491U;

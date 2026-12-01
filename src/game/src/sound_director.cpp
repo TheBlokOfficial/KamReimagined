@@ -2,6 +2,7 @@
 
 #include <kr/sim/combat_policy.hpp>
 
+#include <algorithm>
 #include <type_traits>
 #include <variant>
 
@@ -55,11 +56,7 @@ namespace kr::game {
     }
 
     SoundDirector::SoundDirector(audio::Audio& audio, const data::SoundBank& bank) : m_audio(audio) {
-        const auto load = [&](std::size_t ordinal) {
-            if (const data::SoundClip* clip = bank.clip(ordinal)) {
-                m_effects[ordinal] = m_audio.addSound(clip->samples, clip->sampleRate);
-            }
-        };
+        const auto load = [&](std::size_t ordinal) { loadEffect(bank, ordinal); };
         load(kTreeDown);
         load(kHouseDestroy);
         for (const std::size_t ordinal : kMeleeHit) {
@@ -76,6 +73,39 @@ namespace kr::game {
             }
         }
         load(kArrowHit);
+    }
+
+    void SoundDirector::loadEffect(const data::SoundBank& bank, std::size_t ordinal) {
+        if (ordinal < m_effects.size() && !m_effects[ordinal]) {
+            if (const data::SoundClip* clip = bank.clip(ordinal)) {
+                m_effects[ordinal] = m_audio.addSound(clip->samples, clip->sampleRate);
+            }
+        }
+    }
+
+    void SoundDirector::setHouseWork(data::HouseWorkSoundTable table, const data::SoundBank& bank) {
+        m_houseWork = std::move(table);
+        for (const auto& [key, sounds] : m_houseWork.houses) {
+            for (const data::HouseWorkSound& sound : sounds) {
+                loadEffect(bank, sound.effect);
+            }
+        }
+    }
+
+    void SoundDirector::playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound) {
+        const auto& types = world.houseTypes().types;
+        if (sound.type >= types.size()) {
+            return;
+        }
+        const auto house = m_houseWork.houses.find(types[sound.type].key);
+        if (house == m_houseWork.houses.end()) {
+            return;
+        }
+        for (const data::HouseWorkSound& entry : house->second) {
+            if (entry.work == sound.work && std::ranges::find(entry.steps, sound.step) != entry.steps.end()) {
+                play(entry.effect, centreOf(sound.tile), static_cast<float>(entry.gainPercent) / 100.0F);
+            }
+        }
     }
 
     void SoundDirector::setVoices(std::filesystem::path speechDir, data::UnitVoiceTable table) {
@@ -213,8 +243,12 @@ namespace kr::game {
     }
 
     void SoundDirector::play(std::size_t ordinal, Spot at) {
+        play(ordinal, at, 1.0F);
+    }
+
+    void SoundDirector::play(std::size_t ordinal, Spot at, float gain) {
         if (ordinal != 0 && ordinal < m_effects.size() && m_effects[ordinal]) {
-            (void)m_audio.playSoundAt(*m_effects[ordinal], at.first, at.second);
+            (void)m_audio.playSoundAt(*m_effects[ordinal], at.first, at.second, gain);
         }
     }
 
@@ -300,7 +334,14 @@ namespace kr::game {
                         play(kHouseDestroy, {static_cast<float>(e.tiles.x0 + e.tiles.x1) * 0.5F,
                                              static_cast<float>(e.tiles.y0 + e.tiles.y1) * 0.5F});
                     } else if constexpr (std::is_same_v<Event, sim::TreeFelled>) {
-                        play(kTreeDown, centreOf(e.tile));
+                        // Economy sounds are fog-gated too (KM_Terrain.pas:3244, KM_Houses.pas:2074).
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            play(kTreeDown, centreOf(e.tile));
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::HouseWorkSound>) {
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            playHouseWork(world, e);
+                        }
                     }
                 },
                 events[i]);

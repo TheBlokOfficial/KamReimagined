@@ -205,10 +205,21 @@ namespace kr::sim {
 
         friend bool operator==(const ProjectileNear&, const ProjectileNear&) = default;
     };
+    // A finished house's work animation reached a step of data::HouseEconomy::soundSteps (ADR-0028, Remake
+    // TKMHouse.MakeSound); `tile` is the entrance, `step` the step mod the animation's frame count.
+    struct HouseWorkSound {
+        EntityId<House> house;
+        TilePos tile;
+        std::uint8_t type = 0;
+        data::HouseAction work = data::HouseAction::Work1;
+        std::uint8_t step = 0;
+
+        friend bool operator==(const HouseWorkSound&, const HouseWorkSound&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
                      PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
-                     HandLost, ProjectileFired, ProjectileNear>;
+                     HandLost, ProjectileFired, ProjectileNear, HouseWorkSound>;
 
 }
