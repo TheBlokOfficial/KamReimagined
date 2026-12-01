@@ -22,7 +22,11 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    (najpierw szybko sprawdzić w Remake'u). Kafle pomocnika i budowniczego na stronie statystyk: liczba `idle/total` ma
    zaczynać się w tym samym miejscu co liczba w zwykłym kaflu (lewy dolny róg pod ikoną) i biec w prawo na drugi kafel,
    a nie stać na środku podwójnego kafla; każdy podwójny kafel ma pokrywać dokładnie dwie kolumny siatki rzędów nad
-   nim (kolumny 1–2 i 3–4), z tym samym odstępem co między zwykłymi blokami.
+   nim (kolumny 1–2 i 3–4), z tym samym odstępem co między zwykłymi blokami. Szerzej: strona statystyk dostaje nowy
+   układ, najpierw projekt (agent pokazuje 2–3 makiety do wyboru), potem implementacja: sekcje tematyczne w kolejności
+   łańcucha gospodarki (podsumowanie u góry: pomocnicy, budowniczowie, przycisk statystyk; budulec; żywność; żelazo i
+   broń; wojsko i usługi), bloki „domy + pracownik” różnej szerokości pakowane w rzędy na wspólnej siatce kolumn, z
+   jednym odstępem między blokami w rzędzie; rząd nie musi wypełniać całej szerokości.
 1. **Faza 4: implementacja.** Sesja 137 zrobiła G6b, G8, A8b, A10, poprawki panelu bocznego (statystyki, wciskane
    taby, wspólny layout) i przyspieszenie testów
    ([notatka](sessions/2026-12-01-phase4-alerts-goals-side-panel.md)). Dalej: IG3–IG6, A8c
