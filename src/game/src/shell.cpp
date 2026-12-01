@@ -448,7 +448,25 @@ namespace kr::game {
         m_menu->showOptions();
     }
 
+    bool Shell::saveAs(const std::string& name, const GameSession& session, const Camera& camera) {
+        content::SaveFile save = currentSave(session, camera);
+        save.session.lastSaveName = name;
+        if (!writeNamedSave(m_options.savesDir, name, save)) {
+            std::fprintf(stderr, "warning: cannot write the save %s\n", name.c_str());
+            return false;
+        }
+        return true;
+    }
+
     void Shell::autosave(const GameSession& session, const Camera& camera) {
+        if (!writeAutosave(m_options.savesDir, currentSave(session, camera))) {
+            std::fprintf(stderr, "warning: cannot write an autosave to %s\n",
+                         m_options.savesDir.string().c_str());
+        }
+    }
+
+    // The running match from m_saveTemplate as it is now.
+    content::SaveFile Shell::currentSave(const GameSession& session, const Camera& camera) const {
         content::SaveFile save = *m_saveTemplate;
         save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
         save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
@@ -459,10 +477,7 @@ namespace kr::game {
         save.startSnapshot = session.startSnapshot();
         save.commandLog = session.commandLog();
         save.world = sim::saveWorld(session.world());
-        if (!writeAutosave(m_options.savesDir, save)) {
-            std::fprintf(stderr, "warning: cannot write an autosave to %s\n",
-                         m_options.savesDir.string().c_str());
-        }
+        return save;
     }
 
     // Drops the match with no menu page change; endMatch and the in-match Load share it.
@@ -629,15 +644,19 @@ namespace kr::game {
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
         }
-        m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
-                                  m_soundDirector ? &*m_soundDirector : nullptr,
-                                  m_saveTemplate ? m_saveTemplate->header.mapName : description},
-                        std::move(session), inputOptions, description,
-                        m_saveTemplate && (m_menu ? m_menu->gameplay() : m_settings.gameplay).autosave
-                            ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
-                                  autosave(running, camera);
-                              })
-                            : MatchScreen::Autosave{});
+        m_match.emplace(
+            MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
+                      m_soundDirector ? &*m_soundDirector : nullptr,
+                      m_saveTemplate ? m_saveTemplate->header.mapName : description},
+            std::move(session), inputOptions, description,
+            m_saveTemplate && (m_menu ? m_menu->gameplay() : m_settings.gameplay).autosave
+                ? MatchScreen::Autosave(
+                      [this](const GameSession& running, const Camera& camera) { autosave(running, camera); })
+                : MatchScreen::Autosave{},
+            m_saveTemplate
+                ? MatchScreen::SaveAs([this](const std::string& name, const GameSession& running,
+                                             const Camera& camera) { return saveAs(name, running, camera); })
+                : MatchScreen::SaveAs{});
     }
 
 }

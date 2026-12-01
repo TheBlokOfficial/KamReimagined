@@ -3,6 +3,7 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/menu/ingame_load.hpp>
+#include <kr/menu/ingame_save.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/sim/hand_stats.hpp>
@@ -223,7 +224,7 @@ namespace kr::game {
     inline constexpr std::int32_t kGoalSlotStep = 62;
     inline constexpr std::int32_t kGoalSlotHeight = kGoalSlotStep - ui::kSidePageGap;
 
-    enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load };
+    enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load, Save };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
 
@@ -315,6 +316,20 @@ namespace kr::game {
             m_fingerprint = fingerprint;
         }
 
+        // Whether the Menu page's Save button works: a match with no save template cannot be saved.
+        void setSaveAvailable(bool available) { m_tree.control(m_menuSave).enabled = available; }
+
+        // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
+        [[nodiscard]] bool textFocus() const noexcept { return m_menuPage == MenuPage::Save; }
+        // Edits the Save page's field with this frame's characters and keys; call before update().
+        void updateText(const platform::Input& input);
+
+        // The name the Save page asked to save under since the last call, once; none when not asked. The
+        // caller saves and then closes the page.
+        [[nodiscard]] std::optional<std::string> takeSaveRequest() noexcept {
+            return std::exchange(m_saveRequest, std::nullopt);
+        }
+
         // The save the Load page asked for since the last call, once; empty when none.
         [[nodiscard]] std::filesystem::path takeLoadRequest() noexcept {
             return std::exchange(m_loadRequest, {});
@@ -383,6 +398,10 @@ namespace kr::game {
         ui::ControlId m_menuLoad = ui::kNoControl;
         ui::ControlId m_loadRoot = ui::kNoControl;
         menu::LoadSidebar m_loadPage;
+        ui::ControlId m_menuSave = ui::kNoControl;
+        ui::ControlId m_saveRoot = ui::kNoControl;
+        menu::SavePage m_savePage;
+        std::optional<std::string> m_saveRequest;
         std::filesystem::path m_savesDir;
         std::optional<std::uint64_t> m_fingerprint;
         std::filesystem::path m_loadRequest;

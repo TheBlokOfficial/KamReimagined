@@ -29,6 +29,11 @@ namespace kr::game {
     // each one place older, newest last. A step whose `from` is missing is skipped.
     [[nodiscard]] std::vector<AutosaveStep> autosaveRotation(int count);
 
+    // Writes `save` as `<savesDir>/<name>.krsave`, creating the directory; false when it could not be
+    // written.
+    [[nodiscard]] bool writeNamedSave(const std::filesystem::path& savesDir, const std::string& name,
+                                      const content::SaveFile& save);
+
     // Writes `save` as `<savesDir>/autosave.krsave` (through a temp file), creating the directory, then
     // applies autosaveRotation(count). False when the save could not be written; the older autosaves then
     // stay as they were.

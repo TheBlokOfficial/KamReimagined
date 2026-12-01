@@ -181,6 +181,7 @@ kr_add_tests(ui
         ui/text_layout_test.cpp
         ui/text_layout_spec_test.cpp
         ui/column_list_test.cpp
+        ui/edit_box_test.cpp
         ui/radio_test.cpp
         ui/dropdown_test.cpp
         ui/modal_test.cpp

@@ -78,6 +78,9 @@ namespace kr::game {
         void endMatch();
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
         void autosave(const GameSession& session, const Camera& camera);
+        // The Save page's request: the running match as `<savesDir>/<name>.krsave`.
+        [[nodiscard]] bool saveAs(const std::string& name, const GameSession& session, const Camera& camera);
+        [[nodiscard]] content::SaveFile currentSave(const GameSession& session, const Camera& camera) const;
         void openMenu();
         void applyAudio(const data::AudioSettings& audio);
         // Registers the click sounds on m_audio from the Remake install; a missing file leaves that click

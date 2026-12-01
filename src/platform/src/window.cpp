@@ -294,13 +294,17 @@ namespace kr::platform {
             glfwSetWindowUserPointer(handle, this);
             glfwSetKeyCallback(handle,
                                [](GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {
-                                   if (action == GLFW_REPEAT) {
-                                       return;
-                                   }
                                    if (const auto mapped = mapKey(key)) {
-                                       of(window).input.onKey(*mapped, action == GLFW_PRESS);
+                                       if (action == GLFW_REPEAT) {
+                                           of(window).input.onKeyRepeat(*mapped);
+                                       } else {
+                                           of(window).input.onKey(*mapped, action == GLFW_PRESS);
+                                       }
                                    }
                                });
+            glfwSetCharCallback(handle, [](GLFWwindow* window, unsigned int codepoint) {
+                of(window).input.onChar(static_cast<char32_t>(codepoint));
+            });
             glfwSetMouseButtonCallback(handle, [](GLFWwindow* window, int button, int action, int /*mods*/) {
                 if (const auto mapped = mapMouseButton(button)) {
                     of(window).input.onMouseButton(*mapped, action == GLFW_PRESS);
