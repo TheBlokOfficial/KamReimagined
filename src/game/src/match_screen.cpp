@@ -78,7 +78,7 @@ namespace kr::game {
                              const GameInput::Options& inputOptions, const std::string& scenarioDescription,
                              Autosave autosave)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
-          m_options(host.options), m_session(std::move(session)),
+          m_mapName(host.mapName), m_options(host.options), m_session(std::move(session)),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
@@ -129,11 +129,12 @@ namespace kr::game {
     // input issues are queued into them.
     void MatchScreen::phaseInput(const FrameContext& frame) {
         const platform::Input& input = *frame.input;
-        // Esc leaves an open build tab or the join mode instead (GameInput). It leaves the match for the
-        // menu; without UI there is no menu and it closes the game.
+        // Esc closes the join mode and the build tab first (GameInput), then the menu page's Back; with
+        // nothing to close it does nothing (ingame-menu.md Keys). Without UI there is no menu page and it
+        // closes the game.
         if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
             if (m_ui != nullptr) {
-                m_leave = true;
+                m_ui->panel().closeMenuPage();
             } else {
                 m_window.requestClose();
             }
@@ -144,6 +145,7 @@ namespace kr::game {
         }
         if (m_ui != nullptr) {
             const platform::FramebufferSize size = m_window.framebufferSize();
+            m_ui->panel().setMatchInfo(m_mapName, m_session.world().tickCount());
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
             // After showPause: the popup takes the modal from the pause overlay.
             std::optional<bool> won;
@@ -154,6 +156,10 @@ namespace kr::game {
         }
         m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
                        m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
+        // Quit Yes: until the results screen exists (G4) the match ends to the Single Player page.
+        if (m_ui != nullptr && m_ui->panel().takeMenuChoice() == MenuChoice::Quit) {
+            m_leave = true;
+        }
         if (m_ui != nullptr && paused(PauseSource::Hold)) {
             switch (m_ui->panel().takeHoldChoice()) {
             case HoldChoice::Continue:

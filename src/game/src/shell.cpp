@@ -542,7 +542,8 @@ namespace kr::game {
                                               .zoom = restored->camera.zoom};
         }
         m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
-                                  m_soundDirector ? &*m_soundDirector : nullptr},
+                                  m_soundDirector ? &*m_soundDirector : nullptr,
+                                  m_saveTemplate ? m_saveTemplate->header.mapName : description},
                         std::move(session), inputOptions, description,
                         m_saveTemplate && (m_menu ? m_menu->gameplay() : m_settings.gameplay).autosave
                             ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {

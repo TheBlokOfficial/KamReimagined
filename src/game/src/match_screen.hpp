@@ -54,6 +54,7 @@ namespace kr::game {
         GameUi* ui; // null: a UI file is missing, the world has the whole window
         const ApplicationOptions& options;
         SoundDirector* sound = nullptr; // null: silent run or no sound bank
+        std::string mapName;            // shown on the Menu page; empty when the match has none
     };
 
     // One running match with its input: the frame of the match phases (moved from the former Application).
@@ -67,7 +68,7 @@ namespace kr::game {
         MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
                     const std::string& scenarioDescription, Autosave autosave = {});
 
-        // One frame, from polling the window to presenting. EndMatch once the player left with Esc.
+        // One frame, from polling the window to presenting. EndMatch once the player confirmed Quit.
         [[nodiscard]] Transition frame();
 
     private:
@@ -121,6 +122,7 @@ namespace kr::game {
         TitleStats& m_title;
         GameUi* m_ui;
         SoundDirector* m_sound;
+        std::string m_mapName; // the Menu page's "Map:" line
         const ApplicationOptions& m_options;
         GameSession m_session;
         MapRect m_map; // the map view, set every frame
@@ -130,7 +132,7 @@ namespace kr::game {
         int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
         bool m_verdictTitled = false;       // the scenario's expectation verdict is in the title
-        bool m_leave = false;               // Esc was pressed: the frame ends with Transition::EndMatch
+        bool m_leave = false;               // Quit page Yes: the frame ends with Transition::EndMatch
         std::optional<MatchResult> m_ended; // the results button (or no UI to show the popup) ended the match
     };
 
