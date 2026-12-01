@@ -89,7 +89,49 @@ namespace kr::game {
             m_tree.addMenuButton({0, kHoldButtonY, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
         m_holdResults = m_tree.addMenuButton(
             {0, kHoldButtonY + kHoldButtonStep, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
+        m_resultsRoot = m_tree.addPanel({});
+        m_tree.control(m_resultsRoot).visible = false;
+        m_resultsBackground = m_tree.addImage({}, m_tree.guiMain(kResultsBackgroundSprite), m_resultsRoot);
+        m_tree.control(m_resultsBackground).anchors = {true, true, true, true}; // stretched over the window
+        m_resultsDim = m_tree.addBevel({}, m_resultsRoot);
+        m_tree.control(m_resultsDim).backAlpha = kResultsDimAlpha;
+        m_tree.control(m_resultsDim).edgeAlpha = 0.0F;
+        m_resultsLayout = m_tree.addPanel({}, m_resultsRoot);
+        m_resultsHeader =
+            m_tree.addLabel({kResultsHeaderX, kResultsHeaderY, kResultsHeaderWidth, kResultsHeaderHeight}, {},
+                            ui::FontId::Metal, m_resultsLayout, ui::TextAlign::Center);
+        m_resultsRestart =
+            m_tree.addMenuButton({kResultsButtonX, kResultsRestartY, kResultsButtonWidth, kMenuButtonHeight},
+                                 m_texts.text(kResultsRestartText), m_resultsLayout);
+        m_resultsBack =
+            m_tree.addMenuButton({kResultsButtonX, kResultsBackY, kResultsButtonWidth, kMenuButtonHeight},
+                                 m_texts.text(kResultsBackText), m_resultsLayout);
         relayout(0);
+    }
+
+    void PanelUi::showResults(std::optional<ResultsKind> kind, bool restartable, std::int32_t width,
+                              std::int32_t height) {
+        m_tree.control(m_resultsRoot).visible = kind.has_value();
+        if (!kind) {
+            if (m_tree.modal() == m_resultsRoot) {
+                m_tree.clearModal();
+            }
+            return;
+        }
+        const ui::Box window = {0, 0, width, height};
+        m_tree.control(m_resultsRoot).box = window;
+        m_tree.control(m_resultsBackground).box = window;
+        m_tree.control(m_resultsDim).box = window;
+        m_tree.control(m_resultsLayout).box = {std::max((width - kResultsWidth) / 2, 0),
+                                               std::max((height - kResultsHeight) / 2, 0), kResultsWidth,
+                                               kResultsHeight};
+        const std::uint32_t headline = *kind == ResultsKind::Won    ? kResultsWonText
+                                       : *kind == ResultsKind::Lost ? kResultsLostText
+                                                                    : kResultsCanceledText;
+        m_tree.control(m_resultsHeader).text =
+            m_texts.text(headline) + (m_mapName.empty() ? std::string{} : " - " + m_mapName);
+        m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won;
+        m_tree.setModal(m_resultsRoot);
     }
 
     void PanelUi::showHold(std::optional<bool> won, std::int32_t width, std::int32_t height) {
@@ -287,6 +329,11 @@ namespace kr::game {
                     m_holdChoice = HoldChoice::Continue;
                 } else if (click.control == m_holdResults) {
                     m_holdChoice = HoldChoice::Results;
+                }
+                if (click.control == m_resultsRestart) {
+                    m_resultsChoice = ResultsChoice::Restart;
+                } else if (click.control == m_resultsBack) {
+                    m_resultsChoice = ResultsChoice::Back;
                 }
             }
             result.scrollClicked = result.scrollClicked || (click.control == m_army.scroll() &&

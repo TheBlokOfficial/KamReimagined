@@ -102,10 +102,19 @@ namespace kr::game {
 
         m_title.onFrame(m_window, context.nowNs, m_session.world().tickCount(),
                         editStatus(m_input, m_session.world().terrainView()));
-        if (m_ended) {
-            return Transition::endMatch(*m_ended);
+        if (m_restarting && m_restart) {
+            return *m_restart;
         }
-        return m_leave ? Transition::endMatch(MatchResult::Quit) : Transition::none();
+        return m_ended ? Transition::endMatch(*m_ended) : Transition::none();
+    }
+
+    // The results screen is a pause source of its own and blocks the player like the hold popup.
+    void MatchScreen::openResults(ResultsKind kind) {
+        m_results = kind;
+        m_pauseSources.set(static_cast<std::size_t>(PauseSource::Results));
+        if (m_ui != nullptr) {
+            m_ui->panel().closeMenuPage();
+        }
     }
 
     // First: the layout and the input state below are those after the events of this frame.
@@ -139,8 +148,9 @@ namespace kr::game {
                 m_window.requestClose();
             }
         }
-        // P owns the Key source only; it is ignored while the mission-end popup is open.
-        if (input.wasPressed(platform::Key::P) && !paused(PauseSource::Hold)) {
+        // P owns the Key source only; it is ignored while the mission-end popup or results are open.
+        if (input.wasPressed(platform::Key::P) && !paused(PauseSource::Hold) &&
+            !paused(PauseSource::Results)) {
             m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
         }
         if (m_ui != nullptr) {
@@ -153,14 +163,33 @@ namespace kr::game {
                 won = m_session.matchOutcome() == sim::HandOutcome::Won;
             }
             m_ui->panel().showHold(won, size.width, size.height);
+            m_ui->panel().showResults(m_results, m_restart.has_value(), size.width, size.height);
         }
         const auto selectedBefore = m_input.selection();
         const auto citizenBefore = m_input.unitSelection();
         m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
                        m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
-        // Quit Yes: until the results screen exists (G4) the match ends to the Single Player page.
+        // Quit Yes: the results screen, "Mission canceled" unless the match was decided (Remake's
+        // GameResult).
         if (m_ui != nullptr && m_ui->panel().takeMenuChoice() == MenuChoice::Quit) {
-            m_leave = true;
+            const std::optional<sim::HandOutcome> outcome = m_session.matchOutcome();
+            openResults(outcome == sim::HandOutcome::Won    ? ResultsKind::Won
+                        : outcome == sim::HandOutcome::Lost ? ResultsKind::Lost
+                                                            : ResultsKind::Canceled);
+        }
+        if (m_ui != nullptr && m_results) {
+            switch (m_ui->panel().takeResultsChoice()) {
+            case ResultsChoice::Restart:
+                m_restarting = m_restart.has_value();
+                break;
+            case ResultsChoice::Back:
+                m_ended = *m_results == ResultsKind::Won    ? MatchResult::Won
+                          : *m_results == ResultsKind::Lost ? MatchResult::Lost
+                                                            : MatchResult::Quit;
+                break;
+            case ResultsChoice::None:
+                break;
+            }
         }
         // A new selection of the local hand speaks; an ally's or enemy's never selects.
         if (m_sound != nullptr) {
@@ -176,8 +205,9 @@ namespace kr::game {
                 m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Hold));
                 m_session.releaseOutcome();
                 break;
-            case HoldChoice::Results: // G4 puts the results screen here; for now the menu
-                m_ended = endResult();
+            case HoldChoice::Results:
+                m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Hold));
+                openResults(endResult() == MatchResult::Won ? ResultsKind::Won : ResultsKind::Lost);
                 break;
             case HoldChoice::None:
                 break;

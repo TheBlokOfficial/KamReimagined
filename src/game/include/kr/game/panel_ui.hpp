@@ -98,6 +98,29 @@ namespace kr::game {
     // The button of the hold popup the player clicked.
     enum class HoldChoice : std::uint8_t { None, Continue, Results };
 
+    // The results screen (mission-goals-end.md): a 1024 x 768 layout centred in the window over a dimmed
+    // rxGuiMain 7. Texts 243, 244 and 280 head it; Restart (239, y 620) and Back to Menu (232, y 670) are
+    // 280 x 30 buttons at x 30. The rows and charts of G5 and G6 go in the empty area.
+    enum class ResultsKind : std::uint8_t { Won, Lost, Canceled };
+    enum class ResultsChoice : std::uint8_t { None, Restart, Back };
+    inline constexpr std::int32_t kResultsBackgroundSprite = 7;
+    inline constexpr std::int32_t kResultsWidth = 1024;
+    inline constexpr std::int32_t kResultsHeight = 768;
+    inline constexpr std::int32_t kResultsHeaderX = 62;
+    inline constexpr std::int32_t kResultsHeaderY = 70;
+    inline constexpr std::int32_t kResultsHeaderWidth = 900;
+    inline constexpr std::int32_t kResultsHeaderHeight = 20;
+    inline constexpr std::int32_t kResultsButtonX = 30;
+    inline constexpr std::int32_t kResultsButtonWidth = 280;
+    inline constexpr std::int32_t kResultsRestartY = 620;
+    inline constexpr std::int32_t kResultsBackY = 670;
+    inline constexpr std::uint32_t kResultsWonText = 243;
+    inline constexpr std::uint32_t kResultsLostText = 244;
+    inline constexpr std::uint32_t kResultsCanceledText = 280;
+    inline constexpr std::uint32_t kResultsRestartText = 239;
+    inline constexpr std::uint32_t kResultsBackText = 232;
+    inline constexpr float kResultsDimAlpha = 0.625F; // Remake's $A0000000 shape
+
     // The Menu tab's pages (gui-ingame-menu.md section 1): a 180 wide sub-panel at the group page's origin.
     // The menu does not pause the game. Title text 110 replaces the build title while a page is open.
     inline constexpr std::int32_t kMenuTab = 3;
@@ -184,6 +207,19 @@ namespace kr::game {
             return choice;
         }
 
+        // Shows the results screen for `kind` and makes it the modal, or hides it for none. The header adds
+        // the map name set by setMatchInfo; Restart shows only for a lost or canceled match when
+        // `restartable`.
+        void showResults(std::optional<ResultsKind> kind, bool restartable, std::int32_t width,
+                         std::int32_t height);
+
+        // The results button clicked since the last call, once.
+        [[nodiscard]] ResultsChoice takeResultsChoice() noexcept {
+            const ResultsChoice choice = m_resultsChoice;
+            m_resultsChoice = ResultsChoice::None;
+            return choice;
+        }
+
         // The map name and game time the menu page shows; read when the page opens, as Remake refreshes
         // them on page show.
         void setMatchInfo(const std::string& mapName, std::int64_t tickCount) {
@@ -263,6 +299,14 @@ namespace kr::game {
         ui::ControlId m_holdContinue = ui::kNoControl;
         ui::ControlId m_holdResults = ui::kNoControl;
         HoldChoice m_holdChoice = HoldChoice::None;
+        ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
+        ui::ControlId m_resultsBackground = ui::kNoControl;
+        ui::ControlId m_resultsDim = ui::kNoControl;
+        ui::ControlId m_resultsLayout = ui::kNoControl; // the 1024 x 768 area the rows are placed in
+        ui::ControlId m_resultsHeader = ui::kNoControl;
+        ui::ControlId m_resultsRestart = ui::kNoControl;
+        ui::ControlId m_resultsBack = ui::kNoControl;
+        ResultsChoice m_resultsChoice = ResultsChoice::None;
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;

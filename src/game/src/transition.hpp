@@ -1,7 +1,10 @@
 #pragma once
 
+#include <kr/content/match_request.hpp>
+
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -13,12 +16,13 @@ namespace kr::game {
     // What a screen's frame asks of the shell; the shell applies it between frames (ADR-0024 "Screens"), so a
     // screen never creates or destroys a screen.
     struct Transition {
-        enum class Kind : std::uint8_t { None, StartMission, LoadSave, EndMatch, Quit, ShowError };
+        enum class Kind : std::uint8_t { None, StartMission, LoadSave, EndMatch, Restart, Quit, ShowError };
 
         Kind kind = Kind::None;
-        MatchResult result = MatchResult::Quit; // EndMatch
-        std::filesystem::path path;             // LoadSave
-        std::string text;                       // ShowError
+        MatchResult result = MatchResult::Quit;       // EndMatch
+        std::filesystem::path path;                   // LoadSave, Restart of a loaded match
+        std::optional<content::MatchRequest> request; // Restart of a menu match
+        std::string text;                             // ShowError
 
         [[nodiscard]] static Transition none() { return {}; }
         [[nodiscard]] static Transition startMission() { return ofKind(Kind::StartMission); }
@@ -30,6 +34,19 @@ namespace kr::game {
         [[nodiscard]] static Transition endMatch(MatchResult result) {
             Transition transition = ofKind(Kind::EndMatch);
             transition.result = result;
+            return transition;
+        }
+        // Starts the match again from its request. The seed is reset so the shell draws a fresh one.
+        [[nodiscard]] static Transition restart(content::MatchRequest request) {
+            Transition transition = ofKind(Kind::Restart);
+            request.seed = 0;
+            transition.request = std::move(request);
+            return transition;
+        }
+        // Starts the match again as the save at `path`.
+        [[nodiscard]] static Transition restart(std::filesystem::path path) {
+            Transition transition = ofKind(Kind::Restart);
+            transition.path = std::move(path);
             return transition;
         }
         [[nodiscard]] static Transition quit() { return ofKind(Kind::Quit); }
