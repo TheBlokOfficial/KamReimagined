@@ -43,6 +43,7 @@ namespace kr::ui {
         // Rows of workshops: the first unit's quantity turns orange when the open houses outnumber its
         // quantity plus training (ST7). Off for the recruit and serf rows.
         bool checksShortage = false;
+        bool sectionStart = false; // the first block of a section of the economy chain
     };
 
     struct StatsPanelModel {
@@ -53,25 +54,34 @@ namespace kr::ui {
     inline constexpr int kStatsPageWidth = kSidePageWidth;
     inline constexpr int kStatsPageHeight = kSidePageHeight;
     inline constexpr int kStatsPad = 4;
-    inline constexpr int kStatsTileWidth = 30; // houses and units alike, so equal tile counts end at one x
-    inline constexpr int kStatsBlockHeight = 30;
-    inline constexpr int kStatsLineHeight = kStatsBlockHeight + kStatsPad;
-    // The blocks start at the shared content top, like the first row of the other tabs.
-    inline constexpr int kStatsLines = (kStatsPageHeight - kSidePageTop) / kStatsLineHeight;
-    // Remake's 30 x 30 flat button; here at the right edge of the last line, which the packer leaves short.
+    // Deviation 62: 26 px tiles on a six-column grid (6 x 26 + 5 x 4 = 176 of the 180 px page), so the
+    // sections of the economy chain fit the 312 px below the content top.
+    inline constexpr int kStatsTileWidth = 26; // houses and units alike, so equal tile counts end at one x
+    inline constexpr int kStatsBlockHeight = 26;
+    // The summary row (serf and builder tiles, the statistics button) keeps Remake's 30 px.
+    inline constexpr int kStatsSummaryHeight = 30;
+    // Extra space above each section after the summary: the page's spare height split four ways.
+    inline constexpr int kStatsSectionGap = 3;
+    // Remake's 30 x 30 flat button, on the fifth column of the summary row.
     inline constexpr std::int32_t kStatsShowSprite = 669;
     inline constexpr int kStatsShowSize = 30;
     inline constexpr std::uint32_t kStatsShortageColor = 0xFF0080FFU; // ABGR of RGB FF8000
 
+    struct StatsBlock {
+        int width = 0;
+        int height = kStatsBlockHeight;
+        bool sectionStart = false; // starts a new row and gets kStatsSectionGap above it
+    };
+
     struct StatsSpot {
         int line = 0;
         int x = 0;
+        int y = 0; // from the content top
     };
 
-    // Packs blocks of the given widths left to right: a block ends its line when it is the last, when the
-    // blocks after it fit one per remaining line, or when the next one would overflow `pageWidth`.
-    [[nodiscard]] std::vector<StatsSpot> packStatsBlocks(std::span<const int> widths, int pageWidth,
-                                                         int lines);
+    // Packs blocks left to right with a pad between two on a row; a block starts a new row when it opens a
+    // section or would overflow `pageWidth`. A row is as high as its tallest block, rows are a pad apart.
+    [[nodiscard]] std::vector<StatsSpot> packStatsBlocks(std::span<const StatsBlock> blocks, int pageWidth);
 
     // The controls of the page in a UiTree. Holds only control ids, so the tree may be moved.
     class StatsPanel {

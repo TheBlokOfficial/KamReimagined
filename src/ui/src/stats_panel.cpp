@@ -9,7 +9,6 @@ namespace kr::ui {
     namespace {
 
         constexpr int kLabelHeight = 14;
-        constexpr int kQuantityLabelY = 16;
         constexpr int kQuantityInset = 2;          // the quantity's right edge is 2 px left of the icon's
         constexpr std::int32_t kLockedSprite = 41; // GUI.rxx: the padlock of the build menu
 
@@ -63,24 +62,32 @@ namespace kr::ui {
             return tiles.empty() ? 0 : tiles.back().x + tiles.back().width;
         }
 
+        // The summary row, the one with the double tiles, is taller than the rest.
+        int blockHeight(const std::vector<Tile>& tiles) {
+            return std::ranges::any_of(tiles, [](const Tile& tile) { return tile.wide; })
+                       ? kStatsSummaryHeight
+                       : kStatsBlockHeight;
+        }
+
     }
 
-    std::vector<StatsSpot> packStatsBlocks(std::span<const int> widths, int pageWidth, int lines) {
+    std::vector<StatsSpot> packStatsBlocks(std::span<const StatsBlock> blocks, int pageWidth) {
         std::vector<StatsSpot> spots;
-        spots.reserve(widths.size());
+        spots.reserve(blocks.size());
         int line = 0;
         int x = 0;
-        for (std::size_t i = 0; i < widths.size(); ++i) {
-            spots.push_back({line, x});
-            x += widths[i] + kStatsPad;
-            const int remainingBlocks = static_cast<int>(widths.size() - i - 1);
-            const bool last = remainingBlocks == 0;
-            const bool needNoCompacting = remainingBlocks <= lines - line - 1;
-            const bool overflows = !last && x + widths[i + 1] > pageWidth;
-            if (needNoCompacting || overflows) {
-                ++line;
+        int y = 0;
+        int rowHeight = 0;
+        for (const StatsBlock& block : blocks) {
+            if (!spots.empty() && (block.sectionStart || x + block.width > pageWidth)) {
+                y += rowHeight + kStatsPad + (block.sectionStart ? kStatsSectionGap : 0);
                 x = 0;
+                rowHeight = 0;
+                ++line;
             }
+            spots.push_back({line, x, y});
+            x += block.width + kStatsPad;
+            rowHeight = std::max(rowHeight, block.height);
         }
         return spots;
     }
@@ -113,28 +120,31 @@ namespace kr::ui {
             return;
         }
         std::vector<std::vector<Tile>> tiles;
-        std::vector<int> widths;
+        std::vector<StatsBlock> blocks;
         for (const StatsRow& row : model->rows) {
             tiles.push_back(tilesOf(row));
-            widths.push_back(blockWidth(tiles.back()));
+            blocks.push_back({blockWidth(tiles.back()), blockHeight(tiles.back()), row.sectionStart});
         }
-        const std::vector<StatsSpot> spots = packStatsBlocks(widths, kStatsPageWidth, kStatsLines);
-        const auto lineY = [](int line) { return kSidePageTop + line * kStatsLineHeight; };
-        tree.control(m_showButton).box.y = lineY(spots.empty() ? 0 : spots.back().line);
+        const std::vector<StatsSpot> spots = packStatsBlocks(blocks, kStatsPageWidth);
+        // The button follows the first block, the summary row, on the next grid column.
+        Control& show = tree.control(m_showButton);
+        show.box.x = spots.empty() ? 0 : spots.front().x + blocks.front().width + kStatsPad;
+        show.box.y = kSidePageTop;
 
         std::size_t cellIndex = 0;
-        const auto putCell = [&](int x, int y, int width, std::int32_t sprite, const std::string& hint,
-                                 int wip, const std::string& quantity, std::uint32_t quantityColor,
-                                 const std::optional<data::Rgb8>& tint, bool clickable, bool wide = false) {
+        const auto putCell = [&](int x, int y, int width, int height, std::int32_t sprite,
+                                 const std::string& hint, int wip, const std::string& quantity,
+                                 std::uint32_t quantityColor, const std::optional<data::Rgb8>& tint,
+                                 bool clickable, bool wide = false) {
             if (cellIndex >= m_cells.size()) {
                 return;
             }
             const Cell& cell = m_cells[cellIndex++];
             Control& icon = tree.control(cell.icon);
-            // A wide tile keeps its icon where a single tile draws it; the right half holds "idle/total",
-            // starting right after the icon.
+            // A wide tile keeps its icon where a single tile draws it; "idle/total" starts at the tile's own
+            // left, where a single tile's number sits, and runs on into the second tile.
             const int iconWidth = wide ? kStatsTileWidth : width;
-            icon.box = {x, y, iconWidth, kStatsBlockHeight};
+            icon.box = {x, y, iconWidth, height};
             icon.sprite = tree.gui(sprite);
             icon.hint = hint;
             icon.teamColor = tint;
@@ -146,8 +156,9 @@ namespace kr::ui {
             top.visible = true;
             Control& bottom = tree.control(cell.quantity);
             bottom.align = wide ? TextAlign::Left : TextAlign::Right;
-            bottom.box = wide ? Box{x + iconWidth, y + kQuantityLabelY, width - iconWidth, kLabelHeight}
-                              : Box{x, y + kQuantityLabelY, width - kQuantityInset, kLabelHeight};
+            const int quantityY = y + height - kLabelHeight;
+            bottom.box = wide ? Box{x, quantityY, width, kLabelHeight}
+                              : Box{x, quantityY, width - kQuantityInset, kLabelHeight};
             bottom.text = quantity;
             bottom.textColor = quantityColor;
             bottom.visible = true;
@@ -156,7 +167,8 @@ namespace kr::ui {
         // One bevel per run of single tiles and one per wide tile.
         std::size_t bevelIndex = 0;
         for (std::size_t i = 0; i < model->rows.size(); ++i) {
-            const int y = lineY(spots[i].line);
+            const int y = kSidePageTop + spots[i].y;
+            const int height = blocks[i].height;
             for (std::size_t t = 0; t < tiles[i].size(); ++t) {
                 const Tile& tile = tiles[i][t];
                 const bool extends = t > 0 && !tile.wide && !tiles[i][t - 1].wide;
@@ -164,8 +176,7 @@ namespace kr::ui {
                     Control& bevel = tree.control(m_bevels[bevelIndex - 1]);
                     bevel.box.width = spots[i].x + tile.x + tile.width - bevel.box.x;
                 } else if (bevelIndex < m_bevels.size()) {
-                    tree.control(m_bevels[bevelIndex++]).box = {spots[i].x + tile.x, y, tile.width,
-                                                                kStatsBlockHeight};
+                    tree.control(m_bevels[bevelIndex++]).box = {spots[i].x + tile.x, y, tile.width, height};
                 }
             }
         }
@@ -174,10 +185,11 @@ namespace kr::ui {
         }
         for (std::size_t i = 0; i < model->rows.size() && i < m_bevels.size(); ++i) {
             const StatsRow& row = model->rows[i];
-            const int y = lineY(spots[i].line);
+            const int y = kSidePageTop + spots[i].y;
+            const int height = blocks[i].height;
             std::size_t tileIndex = 0;
             for (const StatsHouse& house : row.houses) {
-                putCell(spots[i].x + tiles[i][tileIndex++].x, y, kStatsTileWidth,
+                putCell(spots[i].x + tiles[i][tileIndex++].x, y, kStatsTileWidth, height,
                         house.locked ? kLockedSprite : house.icon, house.name, house.wip,
                         quantityText(house.quantity), kWhite, std::nullopt, house.quantity + house.wip > 0);
             }
@@ -191,8 +203,8 @@ namespace kr::ui {
                     : orange  ? "0"
                               : quantityText(unit.quantity);
                 const Tile& tile = tiles[i][tileIndex++];
-                putCell(spots[i].x + tile.x, y, tile.width, unit.icon, unit.name, unit.training, quantity,
-                        orange ? kStatsShortageColor : kWhite, model->teamColor, false,
+                putCell(spots[i].x + tile.x, y, tile.width, height, unit.icon, unit.name, unit.training,
+                        quantity, orange ? kStatsShortageColor : kWhite, model->teamColor, false,
                         unit.idle.has_value());
                 first = false;
             }
