@@ -145,7 +145,14 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
 
 ## Infrastructure and cleanup
 
-- Over a hundred old agent worktrees in `.claude/worktrees/`: the owner decides whether to delete them.
+- Phase 4 risk audit leftovers (session 139, [reports](design/reviews/)): the pending-command view replays the queue
+  in insertion order while `World::tick` stable-sorts by hand first, and computes `SetDeliveryMode` with the pre-tick
+  `m_tick` (display only); a match saved after it was decided does not reopen its results screen on load; step counts
+  in `house_work.json`/`worker_steps.json` are unbounded and `beastNoises` house keys are not checked against
+  `houses.json` (a bad value only silences a sound).
+- Audio: the mono pan compensation (×2 for miniaudio's −6 dB centre) is applied after the final clamp, so a sound far
+  to one side can reach ~1.8 in the near channel; a power-preserving pan would be cleaner. Message log open/close
+  sounds (Remake 31/32) wait for the message log.
 
 - Small army leftovers from session 123: the `assignGroupSlots` return value is unused; the scenario order `link`
   names its target as an object while `attackUnit` uses a bare string. The join mode click path in `GameInput` has no
