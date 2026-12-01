@@ -230,6 +230,10 @@ target_compile_definitions(kr_content_tests PRIVATE
     KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
     KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
     KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios")
+# scenario_files_test.cpp registers one case per scenario file at start-up; a new, removed or edited file
+# reconfigures or rebuilds the executable so test discovery runs again.
+file(GLOB kr_scenario_jsons CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/data/scenarios/*.json)
+set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DEPENDS "${kr_scenario_jsons}")
 
 kr_add_tests(game
     SOURCES

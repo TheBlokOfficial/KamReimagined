@@ -25,6 +25,8 @@ cmake --preset debug
 cmake --build --preset debug
 ctest --preset debug
 ```
+Only the game, without the tests: `cmake --build --preset debug --target kam_reimagined`. The quick test suite, which
+skips the `slow` cases and the `gpu` ones (they open a window), is `ctest --preset debug -LE "slow|gpu"`.
 
 ## Controls
 Terrain prototype: camera and an editor for height and terrain kind.

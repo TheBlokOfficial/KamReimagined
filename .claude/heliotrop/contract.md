@@ -98,8 +98,8 @@ $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # tests on real game 
 | Check | Command | Time |
 |---|---|---|
 | Format changed `.cpp`/`.hpp` (not `third_party/`) | `& "$cl\..\plugins\clion-radler\DotFiles\windows-x64\clang-format.exe" -i <files>` | |
-| Quick suite | `ctest --preset debug -LE slow` | ~16 s |
-| Full check | `cmake --preset debug; cmake --build --preset debug; ctest --preset debug` | ~85–100 s |
+| Quick suite | `ctest --preset debug -LE "slow|gpu"` | ~13 s on an idle machine (one process per case; parallel builds in other worktrees can make it several times slower) |
+| Full check | `cmake --preset debug; cmake --build --preset debug; ctest --preset debug` | build, then ~160 s of ctest (the `slow` and `gpu` cases) |
 
 - Send `ctest` output to a file in `$env:TEMP` and read the summary.
 - A worktree or a second build directory (`cmake --preset debug -B build/<name>`, build via

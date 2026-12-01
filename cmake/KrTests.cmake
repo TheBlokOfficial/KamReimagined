@@ -3,7 +3,7 @@
 # Creates the Catch2 test executable `kr_<module>_tests` that links kr::<module> (plus any
 # extra DEPS, which must stay within the allowed graph in docs/architecture/overview.md)
 # and registers every TEST_CASE with CTest individually, with its Catch2 tags as CTest labels
-# (`ctest -LE slow` skips the cases tagged [slow]).
+# (`ctest -LE "slow|gpu"` skips the cases tagged [slow]).
 # Convention: tests/<module>/<feature>_test.cpp.
 
 function(kr_add_tests module)
