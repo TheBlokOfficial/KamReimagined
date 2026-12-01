@@ -347,7 +347,7 @@ namespace kr::game {
             return;
         }
         m_lastNoticeMs = nowMs;
-        m_audio.playSound(*m_effects[kMessageNotice]);
+        m_audio.playSound(*m_effects[kMessageNotice], 2.0F);
     }
 
     void SoundDirector::playOutcome(bool victory) {

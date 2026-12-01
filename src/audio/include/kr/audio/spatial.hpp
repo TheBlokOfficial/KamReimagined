@@ -13,7 +13,12 @@ namespace kr::audio {
     inline constexpr float kReferenceDistance = 4.0F;
     inline constexpr float kMaxDistance = 32.0F;
     inline constexpr float kRolloff = 1.0F;
-    inline constexpr float kMaxGain = 1.0F;
+    // Sanity cap on a requested per-sound gain; Remake asks for up to 4 (unit voices) and the data files
+    // allow more than 1. Only the final level is clamped to 1, as OpenAL's AL_MAX_GAIN does.
+    inline constexpr float kMaxGain = 8.0F;
+    // miniaudio's stereo pan gives a centred mono sound 0.5 per channel (-6 dB); OpenAL plays it at full
+    // level.
+    inline constexpr float kPanCompensation = 2.0F;
     // A world sound this far or farther from the listener (2D) is never started.
     inline constexpr float kCutDistance = 32.0F;
 
@@ -22,6 +27,19 @@ namespace kr::audio {
 
     [[nodiscard]] inline float distance2d(float ax, float ay, float bx, float by) noexcept {
         return std::hypot(ax - bx, ay - by);
+    }
+
+    // The inverse-distance gain (OpenAL's AL_INVERSE_DISTANCE_CLAMPED) at a 3D distance in tiles.
+    [[nodiscard]] inline float distanceAttenuation(float distance) noexcept {
+        const float d = std::fmin(std::fmax(distance, kReferenceDistance), kMaxDistance);
+        return kReferenceDistance / (kReferenceDistance + kRolloff * (d - kReferenceDistance));
+    }
+
+    // The per-sound gain to set so that volume x attenuation x gain never exceeds 1 (the final clamp).
+    [[nodiscard]] inline float clampedGain(float requested, float volume, float attenuation) noexcept {
+        const float gain = std::fmin(std::fmax(requested, 0.0F), kMaxGain);
+        const float scale = volume * attenuation;
+        return scale > 0.0F ? std::fmin(gain, 1.0F / scale) : gain;
     }
 
     // Remake keeps the last slots for menu and own-unit sounds: an attenuated sound is dropped at 3/4 of the

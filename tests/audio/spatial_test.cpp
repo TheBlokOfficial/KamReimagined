@@ -21,6 +21,14 @@ TEST_CASE("admit: a world sound 32 tiles away is never started", "[audio]") {
     CHECK(admit(0, false, 100.0F)); // a click has no position
 }
 
+TEST_CASE("clampedGain: gain above 1 is kept until volume x attenuation x gain reaches 1", "[audio]") {
+    CHECK(clampedGain(4.0F, 0.5F, 1.0F) == 2.0F); // 0.5 * 2 = 1
+    CHECK(clampedGain(1.5F, 0.5F, 1.0F) == 1.5F); // 0.75, not cut to 1
+    CHECK(clampedGain(100.0F, 1.0F, 0.0F) == kMaxGain);
+    CHECK(clampedGain(4.0F, 0.5F, distanceAttenuation(24.0F)) == 4.0F);
+    CHECK(distanceAttenuation(4.0F) == 1.0F);
+}
+
 TEST_CASE("Audio: world sounds fill 32 slots and the cut keeps far ones out", "[audio]") {
     auto created = Audio::create({.noDevice = true});
     REQUIRE(created.ok());

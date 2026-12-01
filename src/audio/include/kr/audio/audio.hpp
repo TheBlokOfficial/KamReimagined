@@ -78,7 +78,8 @@ namespace kr::audio {
         // Plays a stored sound on the effects bus, without position or falloff (menu and panel clicks). A
         // handle that was never returned is ignored; with all kMaxVoices busy the sound is dropped, as in
         // Remake.
-        void playSound(SoundId sound);
+        // `gain` above 1 is allowed; the final level is clamped to 1.
+        void playSound(SoundId sound, float gain = 1.0F);
 
         // Where world sounds are heard from: the viewport centre in tiles, kListenerHeight above the ground.
         void setListener(float tileX, float tileY);
