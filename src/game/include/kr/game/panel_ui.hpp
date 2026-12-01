@@ -2,6 +2,7 @@
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/game/panel_layout.hpp>
+#include <kr/menu/ingame_load.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/sim/hand_stats.hpp>
@@ -17,6 +18,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -221,7 +223,7 @@ namespace kr::game {
     inline constexpr std::int32_t kGoalSlotStep = 62;
     inline constexpr std::int32_t kGoalSlotHeight = kGoalSlotStep - ui::kSidePageGap;
 
-    enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals };
+    enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
 
@@ -307,6 +309,17 @@ namespace kr::game {
         // open.
         bool backMenuPage();
 
+        // Where the Load page looks for saves; `fingerprint` is the running game's rules fingerprint.
+        void setSaveSource(std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint) {
+            m_savesDir = std::move(savesDir);
+            m_fingerprint = fingerprint;
+        }
+
+        // The save the Load page asked for since the last call, once; empty when none.
+        [[nodiscard]] std::filesystem::path takeLoadRequest() noexcept {
+            return std::exchange(m_loadRequest, {});
+        }
+
         // The Quit page's Yes since the last call, once.
         [[nodiscard]] MenuChoice takeMenuChoice() noexcept {
             const MenuChoice choice = m_menuChoice;
@@ -367,6 +380,12 @@ namespace kr::game {
         ui::ControlId m_quitYes = ui::kNoControl;
         ui::ControlId m_quitBack = ui::kNoControl;
         ui::ControlId m_menuQuit = ui::kNoControl;
+        ui::ControlId m_menuLoad = ui::kNoControl;
+        ui::ControlId m_loadRoot = ui::kNoControl;
+        menu::LoadSidebar m_loadPage;
+        std::filesystem::path m_savesDir;
+        std::optional<std::uint64_t> m_fingerprint;
+        std::filesystem::path m_loadRequest;
         ui::ControlId m_menuGoals = ui::kNoControl;
         ui::ControlId m_goalsRoot = ui::kNoControl;
         std::array<ui::ControlId, kGoalSlots> m_goalLabels{};

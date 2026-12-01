@@ -58,8 +58,10 @@ namespace kr::game {
             return m_tree.addLabel({0, y, kMenuPageWidth, kMenuLabelHeight}, std::move(text), font, parent,
                                    ui::TextAlign::Center);
         };
-        // Load, Save and Settings wait for IG3, IG4 and IG6; disabled until then.
-        addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, false);
+        // Save and Settings wait for IG4 and IG6; disabled until then.
+        m_menuLoad = addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, true);
+        m_loadRoot = m_tree.addPanel({});
+        m_loadPage = menu::LoadSidebar(m_tree, m_loadRoot, m_texts);
         addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, false);
         addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false);
         m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);
@@ -332,6 +334,7 @@ namespace kr::game {
         m_tree.control(m_menuRoot).box = page;
         m_tree.control(m_quitRoot).box = page;
         m_tree.control(m_goalsRoot).box = page;
+        m_tree.control(m_loadRoot).box = page;
     }
 
     // The one tab whose page is open, -1 with none (a selection's page or an empty panel).
@@ -357,6 +360,7 @@ namespace kr::game {
         m_tree.control(m_menuRoot).visible = m_menuPage == MenuPage::Menu;
         m_tree.control(m_quitRoot).visible = m_menuPage == MenuPage::Quit;
         m_tree.control(m_goalsRoot).visible = m_menuPage == MenuPage::Goals;
+        m_tree.control(m_loadRoot).visible = m_menuPage == MenuPage::Load;
     }
 
     void PanelUi::setGoalLines(const std::vector<std::string>& lines) {
@@ -396,7 +400,7 @@ namespace kr::game {
     }
 
     bool PanelUi::backMenuPage() {
-        if (m_menuPage == MenuPage::Quit || m_menuPage == MenuPage::Goals) {
+        if (m_menuPage == MenuPage::Quit || m_menuPage == MenuPage::Goals || m_menuPage == MenuPage::Load) {
             openMenuPage(MenuPage::Menu);
             return true;
         }
@@ -493,6 +497,11 @@ namespace kr::game {
         if (update.clickSound != ui::ClickSound::None) {
             m_clickSound = update.clickSound;
         }
+        if (m_menuPage == MenuPage::Load) {
+            if (std::filesystem::path picked = m_loadPage.update(m_tree, update); !picked.empty()) {
+                m_loadRequest = std::move(picked);
+            }
+        }
         PanelUpdate result;
         result.captured = update.captured || (input.pointerInside() && input.pointer().x < kPanelWidth);
         for (const ui::UiClick& click : update.clicks) {
@@ -515,7 +524,10 @@ namespace kr::game {
                 }
             }
             if (click.button == platform::MouseButton::Left) {
-                if (click.control == m_menuQuit) {
+                if (click.control == m_menuLoad) {
+                    m_loadPage.open(m_tree, m_savesDir, m_fingerprint);
+                    openMenuPage(MenuPage::Load);
+                } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
                 } else if (click.control == m_menuGoals) {
                     openMenuPage(MenuPage::Goals);

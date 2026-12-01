@@ -7,7 +7,6 @@
 #include <cstdio>
 #include <ctime>
 #include <limits>
-#include <system_error>
 #include <tuple>
 #include <utility>
 
@@ -31,10 +30,6 @@ namespace kr::menu {
         constexpr int kNameColumn = 1;
         constexpr int kBuildModeIcon = 657; // rxGui: build / economy mission
         constexpr int kFightModeIcon = 658; // rxGui: fight mission (657 + 1, KM_GUIMenuLoad.pas)
-        constexpr int kTicksPerSecond = 10;
-        // Remake's $FF7070FF as a text colour tag (BBGGRR).
-        constexpr const char* kInvalidTag = "[$7070FF]";
-        constexpr const char* kEndTag = "[]";
 
         std::string dateText(std::int64_t seconds) {
             const std::time_t time = static_cast<std::time_t>(seconds);
@@ -44,14 +39,6 @@ namespace kr::menu {
             }
             char buffer[32];
             return std::strftime(buffer, sizeof buffer, "%Y-%m-%d %H:%M", local) > 0 ? buffer : "";
-        }
-
-        std::string gameTimeText(std::uint32_t ticks) {
-            const std::uint32_t seconds = ticks / kTicksPerSecond;
-            char buffer[24];
-            std::snprintf(buffer, sizeof buffer, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60,
-                          seconds % 60);
-            return buffer;
         }
 
         // A header is shown even for a save of another rules version when the container read it.
@@ -136,19 +123,7 @@ namespace kr::menu {
     }
 
     void LoadPage::scan(ui::UiTree& tree) {
-        m_entries.clear();
-        std::error_code error;
-        for (std::filesystem::directory_iterator it(m_savesDir, error), end; !error && it != end;
-             it.increment(error)) {
-            const std::filesystem::path& path = it->path();
-            if (path.extension() != ".krsave" || !it->is_regular_file(error)) {
-                continue;
-            }
-            const content::SaveHeaderResult read = content::readSaveHeader(path, m_fingerprint.value_or(0));
-            m_entries.push_back({path, path.stem().string(),
-                                 m_fingerprint ? read.status : content::SaveStatus::Incompatible,
-                                 read.header});
-        }
+        m_entries = SaveCatalog::scan(m_savesDir, m_fingerprint);
         sortEntries();
         ui::hidePopup(tree, m_popup);
         m_popupOpen = false;
@@ -180,7 +155,7 @@ namespace kr::menu {
             if (entry.header) {
                 date = dateText(entry.header->saveTime);
                 map = entry.header->mapName;
-                time = gameTimeText(entry.header->gameTicks);
+                time = SaveCatalog::gameTime(entry.header->gameTicks);
                 version = entry.header->buildId;
             }
             if (!valid) {
@@ -192,7 +167,7 @@ namespace kr::menu {
                 "", entry.name, std::move(date), std::move(map), std::move(time), std::move(version)};
             if (!valid) {
                 for (std::string& cell : cells) {
-                    cell = kInvalidTag + cell + kEndTag;
+                    cell = SaveCatalog::markInvalid(cell);
                 }
             }
             const bool fight = entry.header && entry.header->mode == content::MissionMode::Fight;
