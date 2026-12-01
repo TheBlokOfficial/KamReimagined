@@ -33,8 +33,8 @@ TEST_CASE("own texts: malformed files are errors, not exceptions", "[data][texts
         REQUIRE_FALSE(result.ok());
         REQUIRE_FALSE(result.error.message.empty());
     }
-    for (const char* json : {R"({"10001": {"eng": "a"}, "10001": {"pol": "b"}})",
-                             R"({"10001": {"eng": "a", "eng": "b"}})"}) {
+    for (const char* json :
+         {R"({"10001": {"eng": "a"}, "10001": {"pol": "b"}})", R"({"10001": {"eng": "a", "eng": "b"}})"}) {
         INFO(json);
         REQUIRE_FALSE(parseOwnTexts(json, kPolishChain).ok()); // repeated id or language
     }
