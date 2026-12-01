@@ -1,6 +1,7 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/goal_sets.hpp>
+#include <kr/data/house_work_sounds.hpp>
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/house.hpp>
@@ -308,6 +309,28 @@ namespace kr::content {
             return out;
         }
         data.houseEconomy = std::move(economy.houses);
+
+        // Only the trigger columns reach the sim; the effects and gains are the sound director's.
+        const auto houseSoundsPath = dataDir / "sound" / "house_work.json";
+        const auto houseSounds = data::readHouseWorkSounds(houseSoundsPath);
+        if (!houseSounds.ok()) {
+            out.error = houseSounds.error.toString();
+            return out;
+        }
+        for (const auto& [key, sounds] : houseSounds.table.houses) {
+            const auto type = std::ranges::find(data.houseTypes.types, key, &data::HouseTypeDefinition::key);
+            if (type == data.houseTypes.types.end()) {
+                out.error = "cannot load '" + houseSoundsPath.string() + "': unknown house '" + key + "'";
+                return out;
+            }
+            data::HouseEconomy& house = data.houseEconomy[static_cast<std::size_t>(
+                std::distance(data.houseTypes.types.begin(), type))];
+            for (const data::HouseWorkSound& sound : sounds) {
+                for (const std::uint8_t step : sound.steps) {
+                    house.soundSteps.push_back({.work = sound.work, .step = step});
+                }
+            }
+        }
 
         const auto objectRules = data::readMapObjectRules(dataDir / "objects" / "map_objects.json",
                                                           data.terrainKinds.kinds.size());

@@ -176,6 +176,13 @@ namespace kr::data {
         std::vector<FieldWorkPhase> phases{}; // never empty; the work's animations in order
     };
 
+    // A work animation step that plays a house work sound (sound/house_work.json): `step` is the animation
+    // step mod workFrames[work] as Remake's MakeSound reads it, before the tick's increment.
+    struct HouseSoundStep {
+        HouseAction work = HouseAction::Work1;
+        std::uint8_t step = 0;
+    };
+
     struct HouseEconomy {
         HouseBuildCost cost{};
         std::int8_t resProduction = 0;      // wares per `produces` entry and cycle
@@ -193,6 +200,7 @@ namespace kr::data {
         // Empty for the other houses, which use `consumes` and `produces`.
         std::vector<std::vector<WareAmount>> recipes;
         std::vector<WorkHouseStep> houseSteps;
+        std::vector<HouseSoundStep> soundSteps; // filled by loadSimData from sound/house_work.json
         std::vector<FieldWork> fieldWork;
         std::uint8_t fieldRange = 0; // tiles from the entrance
         std::optional<OreArea> oreArea;

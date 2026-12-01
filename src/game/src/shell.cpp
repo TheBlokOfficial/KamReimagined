@@ -8,6 +8,7 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/house_work_sounds.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
@@ -231,6 +232,13 @@ namespace kr::game {
                 m_soundDirector->setVoices(kam / "data" / "sfx" / "speech.eng", std::move(voices.table));
             } else {
                 std::fprintf(stderr, "warning: %s; no unit voices\n", voices.error.toString().c_str());
+            }
+            auto houseWork = data::readHouseWorkSounds(m_options.dataDir / "sound" / "house_work.json");
+            if (houseWork.ok()) {
+                m_soundDirector->setHouseWork(std::move(houseWork.table), *bank.bank);
+            } else {
+                std::fprintf(stderr, "warning: %s; no house work sounds\n",
+                             houseWork.error.toString().c_str());
             }
         } else {
             std::fprintf(stderr, "warning: %s; no click sounds\n", bank.error.c_str());

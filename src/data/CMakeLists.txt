@@ -8,6 +8,7 @@ kr_add_module(data
         src/goal_sets.cpp
         src/house_dat.cpp
         src/house_types.cpp
+        src/house_work_sounds.cpp
         src/json.cpp
         src/kam_tiles.cpp
         src/libx_file.cpp

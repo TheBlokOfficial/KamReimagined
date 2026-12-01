@@ -17,8 +17,8 @@ table and worker step sounds are game data in `assets_src/sound/*.json`, not in 
 
 **Positional rules.** The listener is the viewport centre. An attenuated sound 32 tiles or more away (2D) is never
 started. Falloff is inverse distance; pan follows the horizontal offset from the listener. Non-attenuated sounds (menu,
-alerts, own-unit orders) have no falloff and no pan. Battle sounds start only on a fully revealed tile (rule lives in
-`SoundDirector`). Falloff and pan are assumed from OpenAL defaults, not observed (research Attention), so the geometry
+alerts, own-unit orders) have no falloff and no pan. Battle and economy sounds (house work, tree fall) start only on a
+fully revealed tile (rule lives in `SoundDirector`). Falloff and pan are assumed from OpenAL defaults, not observed (research Attention), so the geometry
 below is pinned as named constants for the owner to tune by ear.
 
 **Listener geometry.** Constants in one header of `audio`, nothing else holds these numbers:

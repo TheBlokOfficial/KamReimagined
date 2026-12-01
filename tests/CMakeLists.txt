@@ -52,6 +52,7 @@ kr_add_tests(data
         data/market_look_test.cpp
         data/market_ratios_test.cpp
         data/unit_voices_test.cpp
+        data/house_work_sounds_test.cpp
         data/ware_distribution_test.cpp
         data/ware_types_test.cpp
         data/work_plans_test.cpp
