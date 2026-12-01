@@ -103,7 +103,7 @@ namespace kr::content {
             header.mapName = reader.readString();
             header.mode = readMode(reader);
             header.gameTicks = reader.readU32();
-            header.localHand = reader.readU8();
+            header.localHand = readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));
             if (!reader.ok() || reader.remaining() != 0) {
                 return std::nullopt;
             }
@@ -167,7 +167,7 @@ namespace kr::content {
                 session.look.kindSnapshot[i] = static_cast<std::uint8_t>(kinds[i]);
             }
             session.seed = reader.readU64();
-            session.localHand = reader.readU8();
+            session.localHand = readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));
             session.mode = readMode(reader);
             session.lastSaveName = reader.readString();
             session.camera.centreX = readFloat(reader);
