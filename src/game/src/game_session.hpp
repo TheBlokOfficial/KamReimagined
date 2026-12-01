@@ -146,14 +146,14 @@ namespace kr::game {
                            sim::EntityId<sim::House> selectedHouse);
         // Tablets with the house icon on the house plans of `hand` in view, sorted with the objects.
         void addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
-                            std::uint8_t hand);
+                            std::uint8_t hand, const PendingPlans& pending);
         // Fills m_decals with the ground decals of `hand` in view and draws them.
         void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
                               const PendingPlans& pending);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
                               sim::EntityId<sim::Group> selectedGroup,
                               sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
-                              std::uint8_t hand);
+                              std::uint8_t hand, const PendingPlans& pending);
 
         bool m_smoothUnits;
         std::uint8_t m_localHand = 0;

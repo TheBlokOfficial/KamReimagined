@@ -217,12 +217,12 @@ namespace kr::game {
     }
 
     void GameInput::afterTicks(const GameSession& session, PanelUi* panel) {
-        // The placed plan appears at the next tick; the house cursor stays until then. The switch runs right
-        // after the ticks so the frame that first shows the plan already draws the road cursor and button.
-        if (!m_buildOpen || !m_roadSwitchTick || session.world().tickCount() <= *m_roadSwitchTick) {
+        // Runs before the draw, also when paused: the cursor leaves the house at the frame of the click, as
+        // in Remake, so it never sees its own queued plan (pending view) as a blocker.
+        if (!m_buildOpen || !m_roadSwitchPending) {
             return;
         }
-        m_roadSwitchTick.reset();
+        m_roadSwitchPending = false;
         m_buildMode = ui::BuildMode::Road; // M5
         if (panel != nullptr) {
             showBuild(*panel, session);
@@ -248,11 +248,19 @@ namespace kr::game {
         };
         collect(true);
         collect(false);
-        world.housePlans().forEachAlive([&](auto, const sim::HousePlan& plan) {
+        // Plans queued in pause count too (pending view).
+        const PendingPlans pending(world);
+        const auto addPlan = [&](const sim::HousePlan& plan) {
             if (plan.hand == hand && plan.type == type) {
                 entries.push_back({{}, {plan.x, plan.y}});
             }
+        };
+        world.housePlans().forEachAlive([&](auto, const sim::HousePlan& plan) {
+            if (std::ranges::find(pending.removedHouses(), plan) == pending.removedHouses().end()) {
+                addPlan(plan);
+            }
         });
+        std::ranges::for_each(pending.addedHouses(), addPlan);
         if (entries.empty()) {
             return;
         }
@@ -686,11 +694,11 @@ namespace kr::game {
         }
         m_buildOpen = true;
         m_buildMode = mode;
-        m_roadSwitchTick.reset();
+        m_roadSwitchPending = false;
     }
 
     void GameInput::leaveBuild() noexcept {
-        m_roadSwitchTick.reset();
+        m_roadSwitchPending = false;
         m_buildOpen = false;
         m_buildMode = ui::BuildMode::None;
         resetBuildDrag();
@@ -764,14 +772,11 @@ namespace kr::game {
             return;
         }
         if (m_buildMode == ui::BuildMode::House) {
-            if (m_roadSwitchTick) {
-                return; // the plan is not in the world yet, a second click would queue it twice
-            }
             if (const auto place = placeHouseCommand(world, PendingPlans(world), hand, m_buildHouse, *tile)) {
                 session.enqueue(hand, *place);
                 // M13 sound hook: placeMarker.
                 if (!input.isDown(platform::Key::Shift)) {
-                    m_roadSwitchTick = world.tickCount(); // M5; Shift keeps the house for repeats
+                    m_roadSwitchPending = true; // M5; Shift keeps the house for repeats
                 }
             } else {
                 // M13 sound hook: cantPlace.
@@ -829,7 +834,7 @@ namespace kr::game {
             }
         }
         if (modeBefore != m_buildMode || houseBefore != m_buildHouse) {
-            m_roadSwitchTick.reset();
+            m_roadSwitchPending = false;
         }
         if (modeBefore != m_buildMode) {
             resetBuildDrag();
