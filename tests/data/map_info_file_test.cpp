@@ -18,12 +18,13 @@ TEST_CASE("parseMapInfo reads literal descriptions, author and version", "[data]
 TEST_CASE("parseMapInfo reads LIBX ids and valueless flags; the later description form wins",
           "[data][map-info]") {
     const auto info = parseMapInfo("SmallDesc\nliteral\n\nSmallDescLIBX\n10\n\nBigDescLIBX\n11\n\n"
-                                   "PlayableAsSP\n\nBlockPeacetime\n\nSetSpecial\n");
+                                   "PlayableAsSP\n\nBlockPeacetime\n\nSetSpecial\n\nSetCoop\n");
     CHECK(info.smallDescLibx == 10);
     CHECK(info.smallDesc.empty());
     CHECK(info.bigDescLibx == 11);
     CHECK(info.playableAsSp);
     CHECK(info.special);
+    CHECK(info.coop);
 }
 
 TEST_CASE("parseMapInfo of an empty file is empty", "[data][map-info]") {

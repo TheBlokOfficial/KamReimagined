@@ -50,6 +50,8 @@ namespace kr::data {
                 info.playableAsSp = true;
             } else if (is("SetSpecial")) {
                 info.special = true;
+            } else if (is("SetCoop")) {
+                info.coop = true;
             } else if (is("BlockColorSelection")) {
                 info.blockColorSelection = true;
             }

@@ -19,6 +19,7 @@ namespace kr::data {
         std::string version;
         bool playableAsSp = false;
         bool special = false;
+        bool coop = false;                // SetCoop: a cooperative map, which gets no default goals
         bool blockColorSelection = false; // the flag colour of the map's author cannot be changed
     };
 

@@ -128,6 +128,45 @@ TEST_CASE("a world assembled from sim data holds the map's entities", "[game][wo
     CHECK(world.houseAt(TilePos{2, 2}).empty() == false);
 }
 
+TEST_CASE("default goals give each placed hand a survive goal and a victory goal per enemy hand",
+          "[game][world_assembly]") {
+    const fs::path kam = kamDir();
+    if (kam.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const auto result = kr::content::loadSimData(KR_ASSETS_DIR, kam);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    // Hand 0 has a house and a serf, hand 1 a militia group; hand 2 has nothing and is no hand.
+    using kr::content::DefaultGoals;
+    SECTION("no flags, no goals") {
+        kr::content::OriginalMap map = smallMap();
+        const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+        CHECK(world.goals(0).empty());
+    }
+    SECTION("building mission") {
+        kr::content::OriginalMap map = smallMap();
+        map.defaultGoals = DefaultGoals::Build;
+        const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+        REQUIRE(world.goals(0).size() == 2);
+        CHECK(world.goals(0)[0].kind == kr::sim::GoalKind::Survive);
+        CHECK(world.goals(0)[1].kind == kr::sim::GoalKind::Victory);
+        CHECK(world.goals(0)[0].nodes[0].houses != 0);
+        CHECK(world.goals(0)[0].nodes[0].units == 0);
+        CHECK(world.goals(1).size() == 2);
+        CHECK(world.goals(2).empty());
+    }
+    SECTION("fighting mission and an allied hand") {
+        kr::content::OriginalMap map = smallMap();
+        map.defaultGoals = DefaultGoals::Fight;
+        map.alliances.push_back({.hand = 0, .other = 1, .alliance = kr::sim::Alliance::Ally});
+        const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+        REQUIRE(world.goals(0).size() == 1); // allies are never listed
+        CHECK(world.goals(0)[0].nodes[0].houses == 0);
+        CHECK(world.goals(0)[0].nodes[0].units != 0);
+    }
+}
+
 TEST_CASE("missing game files are an error, not an empty world", "[game][world_assembly]") {
     const fs::path nowhere = fs::temp_directory_path() / "kr_world_assembly_no_such_dir";
     SECTION("no KaM Remake installation") {
