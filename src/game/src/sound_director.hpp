@@ -80,7 +80,7 @@ namespace kr::game {
         // Registers the victory or defeat sound (Remake's Sounds\Misc wav) the local hand's outcome plays.
         void setOutcomeSound(bool victory, const data::SoundClip& clip);
 
-        // The message notice (Remake's gain 2, which audio::kMaxGain clamps; non-attenuated) of the local
+        // The message notice (Remake's gain 2, non-attenuated) of the local
         // hand's message, dropped when another one sounded within 100 ms. The present sim message events call
         // it (not for a lost hand); the HUD message slice calls it for the rest (troop hungry, script
         // messages).
@@ -99,7 +99,7 @@ namespace kr::game {
         using Spot = std::pair<float, float>;
 
         void play(std::size_t ordinal, Spot at);
-        // `gain` above audio::kMaxGain is clamped by audio.
+        // Audio clamps only the final level (volume x attenuation x gain) to 1, as OpenAL did for Remake.
         void play(std::size_t ordinal, Spot at, float gain);
         void loadEffect(const data::SoundBank& bank, std::size_t ordinal);
         void playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound);
