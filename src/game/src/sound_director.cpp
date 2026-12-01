@@ -1,8 +1,10 @@
 #include "sound_director.hpp"
 
+#include <kr/audio/spatial.hpp>
 #include <kr/sim/combat_policy.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <type_traits>
 #include <variant>
 
@@ -14,6 +16,9 @@ namespace kr::game {
         // MELEE_SOUND_HIT and MELEE_SOUND_MISS (KM_UnitActionFight.pas:52-60).
         constexpr std::size_t kTreeDown = 28;
         constexpr std::size_t kHouseDestroy = 71;
+        constexpr std::size_t kMessageNotice = 33;
+        // Remake's music fade for victory and defeat (KM_Music.pas:110).
+        constexpr float kMusicFadeSeconds = 2.0F;
         constexpr std::array<std::size_t, 15> kMeleeHit{34, 35, 36, 41, 42, 44, 45, 46,
                                                         47, 48, 49, 50, 55, 56, 57};
         constexpr std::array<std::size_t, 9> kMeleeMiss{37, 38, 39, 40, 43, 51, 52, 53, 54};
@@ -63,6 +68,7 @@ namespace kr::game {
         const auto load = [&](std::size_t ordinal) { loadEffect(bank, ordinal); };
         load(kTreeDown);
         load(kHouseDestroy);
+        load(kMessageNotice);
         for (const std::size_t ordinal : kMeleeHit) {
             load(ordinal);
         }
@@ -300,6 +306,43 @@ namespace kr::game {
         return mix(mix(tick) ^ mix(entity * 0x9e3779b9U + kind)) % count;
     }
 
+    void SoundDirector::setOutcomeSound(bool victory, const data::SoundClip& clip) {
+        (victory ? m_victory : m_defeat) =
+            OutcomeSound{m_audio.addSound(clip.samples, clip.sampleRate),
+                         static_cast<float>(clip.samples.size()) / static_cast<float>(clip.sampleRate)};
+    }
+
+    void SoundDirector::playMessageNotice() {
+        const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
+        if (!m_effects[kMessageNotice] || (m_lastNoticeMs && !audio::admitNotice(*m_lastNoticeMs, nowMs))) {
+            return;
+        }
+        m_lastNoticeMs = nowMs;
+        m_audio.playSound(*m_effects[kMessageNotice]);
+    }
+
+    void SoundDirector::playOutcome(bool victory) {
+        const auto& sound = victory ? m_victory : m_defeat;
+        // Remake fades the music only for a sound that plays, which needs SFX volume above 0.
+        if (!sound || m_audio.sfxVolume() <= 0.0F) {
+            return;
+        }
+        m_audio.playSound(sound->id);
+        m_audio.fadeMusic(kMusicFadeSeconds);
+        m_fadeLeft = sound->seconds;
+    }
+
+    void SoundDirector::update(float seconds) {
+        if (m_fadeLeft > 0.0F) {
+            m_fadeLeft -= seconds;
+            if (m_fadeLeft <= 0.0F) {
+                m_audio.unfadeMusic(kMusicFadeSeconds);
+            }
+        }
+    }
+
     void SoundDirector::play(std::size_t ordinal, Spot at) {
         play(ordinal, at, 1.0F);
     }
@@ -403,6 +446,18 @@ namespace kr::game {
                     } else if constexpr (std::is_same_v<Event, sim::WorkerStepSound>) {
                         if (sim::fullyRevealed(world, localHand, e.tile)) {
                             playWorkerStep(world, e);
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::HouseUnstaffed> ||
+                                         std::is_same_v<Event, sim::HouseExhausted> ||
+                                         std::is_same_v<Event, sim::WareOrderCompleted>) {
+                        // Remake drops a message of a hand that has lost (KM_Game.pas ShowMessage).
+                        if (e.owner == localHand && world.handOutcome(localHand) != sim::HandOutcome::Lost) {
+                            playMessageNotice();
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::HandWon> ||
+                                         std::is_same_v<Event, sim::HandLost>) {
+                        if (e.hand == localHand) {
+                            playOutcome(std::is_same_v<Event, sim::HandWon>);
                         }
                     }
                 },
