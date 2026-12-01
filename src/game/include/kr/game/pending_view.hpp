@@ -1,0 +1,26 @@
+#pragma once
+
+#include <kr/sim/world.hpp>
+
+#include <optional>
+
+namespace kr::game {
+
+    // The read side of the command queue (command-feedback-recon): the house as it will be once the queued
+    // commands of its owner ran, so a panel shows a click at once, in normal play and during the active pause
+    // (deviations #59), and a second click computes from the first one's value. Nothing is stored: the copy
+    // is rebuilt from World::pendingCommands() on each call. Absolute commands fold last-write-wins, deltas
+    // sum with the sim's clamp. A command the sim would drop (foreign or unfinished house, wrong type, bad
+    // ware) is skipped by the same tests, and one it still rejects leaves the queue, so the view falls back
+    // to the sim state without a trace.
+    //
+    // Covered: SetRepair, SetClosedForWorker, SetDeliveryMode, SetWoodcutterMode, SetHouseAccept,
+    // SetHouseTakeOut, SetBarracksRecruitAccept, SetWareOrder, SetMarketWares. Not yet: SetMarketAmount (the
+    // sim trades at once, so the result needs its exchange), SetWareDistribution, SetUnitChoice,
+    // SetRallyPoint (not House fields).
+    //
+    // Empty when `id` is not a living house.
+    [[nodiscard]] std::optional<sim::House> pendingHouse(const sim::World& world,
+                                                         sim::EntityId<sim::House> id);
+
+}

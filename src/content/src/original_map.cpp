@@ -68,8 +68,17 @@ namespace kr::content {
                                                   .mode = toHouseLock(hand.start[id])});
                     }
                 }
+                for (const data::UnlockRule& rule : hand.rules) {
+                    const auto when = rules.houses.typeOfScriptId(rule.when);
+                    const auto type = rules.houses.typeOfScriptId(rule.type);
+                    if (when && type) {
+                        map.unlockRules.push_back({.hand = hand.hand,
+                                                   .when = static_cast<std::uint8_t>(*when),
+                                                   .type = static_cast<std::uint8_t>(*type),
+                                                   .mode = toHouseLock(rule.mode)});
+                    }
+                }
             }
-            map.unlockRules = std::move(unlocks.unlocks);
             return {};
         }
 
@@ -297,6 +306,10 @@ namespace kr::content {
             } else {
                 world.setHouseLock(lock.hand, lock.type, lock.mode);
             }
+        }
+        // Before the houses: placing one complete fires its rules (ADR-0026).
+        for (const MissionUnlockRule& rule : map.unlockRules) {
+            world.setUnlockRule(rule.hand, rule.when, rule.type, rule.mode);
         }
         for (const MissionHouse& house : map.houses) {
             placed.houses.push_back(world.insertBuiltHouse(house.type, house.owner, house.x, house.y));

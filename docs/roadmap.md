@@ -7,20 +7,23 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 4: implementacja.** Sesja 132 zrobiła pauzę IG1 z aktywną pauzą IG1b
-   ([#59](design/deviations.md#d59)), muzykę w menu A1 (miniaudio, MP2 dekoduje się bez dodatkowej zależności) i
-   import blokad TSK20 H1 ([ADR-0026](decisions/0026-house-unlock.md)). Dalej: mapowanie G1m i cele G1
-   ([ADR-0025](decisions/0025-mission-goals.md), [#57](design/deviations.md#d57), [#58](design/deviations.md#d58)),
-   równolegle IG1c, A2–A3 i H2–H4 tam, gdzie pliki się nie pokrywają
-   ([ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Plasterki `sim` poprzedza
-   plasterek mapowania. Zrobione plasterki mają ✓.
+1. **Faza 4: implementacja.** Sesja 133 poprawiła nakładkę pauzy, zrobiła A2, H4 i CF1 (widok oczekujących
+   rozkazów, [raport](design/command-feedback-recon/report.md)) oraz mapowania G1m i H2; G1a, CF2 i A3 przerwane
+   z braku budżetu, częściowa praca na gałęziach `wip`. Dalej: G1a, CF2 i A3 równolegle, potem G1b, G1c, H3 i IG1c na widoku
+   CF ([ADR-0025](decisions/0025-mission-goals.md), [ADR-0026](decisions/0026-house-unlock.md),
+   [ADR-0027](decisions/0027-ingame-menu.md), [ADR-0028](decisions/0028-sound.md)). Zrobione plasterki mają ✓.
 
    | Plasterek | Cel | Linie |
    |---|---|---|
    | IG1 ✓ | Pauza: klawisz P, powody i bramka, nakładka, zamrożony zegar | ~250 |
    | IG1b ✓ | Aktywna pauza ([#59](design/deviations.md#d59)): wejście odblokowane, rozkazy w kolejce do wznowienia | ~100 |
-   | IG1c | Duchy oczekujących rozkazów, sprawdzanie nowych względem kolejki | ~200 |
-   | G1m, G1 | Mapowanie; cele z `.dat`, język warunków, `GoalSystem`, wynik misji, zapis, koniec do strony Single Player | mapowanie, ~300 |
+   | CF1 ✓ | Widok oczekujących rozkazów: panele domów od razu, zawsze, bez osobnej logiki SP i MP | ~250 |
+   | CF2 | Wspólna funkcja `sim` stosująca rozkaz do domu zamiast kopii reguł; proporcje, wybór jednostki, punkt zbiórki | ~150 |
+   | IG1c | Duchy planów domów i celów marszu na widoku CF, sprawdzanie nowych rozkazów względem kolejki | ~200 |
+   | G1m ✓ | Mapowanie celów ([g1-map](design/mission-goals-recon/g1-map.md)) | mapowanie |
+   | G1a | `goal_sets.json`, parser w `data`, `ADD_GOAL` i `ADD_LOST_GOAL` w `content` | ~130 |
+   | G1b | `GoalSystem` w `sim`, wynik ręki, zdarzenia, zapis | ~110 |
+   | G1c | Zatrzymanie partii w `GameSession`, koniec do strony Single Player | ~60 |
    | G1t | Słownik scenariuszy i scenariusze celów | testy |
    | G2 | Popup końca misji z pauzą, Kontynuuj, przycisk wyników | ~200 |
    | IG2 | Strona menu w grze, strona Wyjdź, reguły Esc | ~250 |
@@ -35,7 +38,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | IG5 | Reguły zapisu: nadpisanie, nazwy, brak szablonu | ~200 |
    | IG6 | Jeden właściciel ustawień, ustawienia w grze | ~250 |
    | A1 ✓ | Muzyka w menu, miniaudio, MP2 | ~250 |
-   | A2 | Głośność, wyłączenie muzyki, zapis ustawień | ~250 |
+   | A2 ✓ | Głośność, wyłączenie muzyki, zapis ustawień | ~250 |
    | A3 | Bank efektów, kliknięcia UI | ~300 |
    | A4 | Dźwięki w świecie, 32 sloty, odcięcie 32 pól | ~300 |
    | A5 | Reguły 3/4 i 1/2, mgła, debounce | ~200 |
@@ -45,9 +48,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    | A9 | Playlista, następny i poprzedni, przerwa, wyciszanie | ~250 |
    | A10 | Alarmy ataku, powiadomienie o wiadomości | ~150 |
    | H1 ✓ | Drzewo odblokowań ([ADR-0026](decisions/0026-house-unlock.md)): import pliku blokad z `.dat` i skryptu TSK20, blokady startowe widoczne w menu budowy | ~250 |
-   | H2 | Mapowanie pól blokad, zapisu i tabel scenariuszy | mapowanie |
+   | H2 ✓ | Mapowanie pól blokad, zapisu i tabel scenariuszy | mapowanie |
    | H3 | Słownik scenariuszy `houseLock`, `unlockRule`, `houseUnlocked` | ~130 |
-   | H4 | Reguły „ukończenie X → Y Granted albo Default” w `sim`, zapis, scenariusze | ~140 |
+   | H4 ✓ | Reguły „ukończenie X → Y Granted albo Default” w `sim`, zapis, scenariusze | ~140 |
    | H5 | Pozostałe 12 zestawów blokad, wszystkie misje TSK i TPR | ~90 |
    | H6 | Wygląd blokady na stronie proporcji, wiersz statystyk | ~70 |
 

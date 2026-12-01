@@ -139,6 +139,14 @@ namespace kr::sim {
                 ar.value(mode);
                 ar.check(mode <= HouseLock::Granted);
             }
+            // ADR-0026: only known types, and no rule for a type past the table.
+            for (std::uint32_t when = 0; when < kMaxLockableHouseTypes; ++when) {
+                auto& rules = self.m_unlockRules[hand][when];
+                ar.value(rules.granted);
+                ar.value(rules.toDefault);
+                const std::uint32_t allowed = ((houseTypeMask >> when) & 1U) != 0 ? houseTypeMask : 0U;
+                ar.check(((rules.granted | rules.toDefault) & ~allowed) == 0);
+            }
         }
         for (auto& choices : self.m_unitChoices) {
             for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {

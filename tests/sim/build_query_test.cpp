@@ -233,3 +233,32 @@ TEST_CASE("a house unlocks the types it releases for its owner, and lock modes o
     CHECK(world.houseUnlocked(0, kSchool));
     CHECK_FALSE(world.houseUnlocked(kr::sim::kMaxPlayers, kHouse));
 }
+
+// ADR-0026 rules; scenario files cannot express them before H3.
+TEST_CASE("an unlock rule sets the lock when its house is completed, for its hand only", "[sim][build]") {
+    constexpr std::uint8_t kSchool = 2;
+    kr::data::HouseTypeTable types = houseTypes();
+    types.types.push_back(types.types[kHouse]);
+    types.types[kSchool].id = kSchool;
+    types.types[kSchool].key = "school";
+    types.types[kSchool].releasedBy = kHouse;
+    World world(Terrain(24, 24), kSeed, std::move(types), {}, passabilityRules(), {}, {}, {});
+    world.setHouseLock(0, kMine, kr::sim::HouseLock::Blocked);
+    world.setHouseLock(1, kMine, kr::sim::HouseLock::Blocked);
+    world.setUnlockRule(0, kHouse, kMine, kr::sim::HouseLock::Granted);
+    world.setUnlockRule(1, kHouse, kMine, kr::sim::HouseLock::Default);
+    world.setUnlockRule(0, kHouse, kSchool, kr::sim::HouseLock::Default); // Default leaves a Default alone
+    world.setUnlockRule(0, kHouse, kSchool, kr::sim::HouseLock::Blocked); // ignored: rules only open
+
+    REQUIRE_FALSE(world.insertBuiltHouse(kHouse, 0, 20, 20).empty());
+    CHECK(world.houseLock(0, kMine) == kr::sim::HouseLock::Granted);
+    CHECK(world.houseUnlocked(0, kMine));
+    CHECK(world.houseLock(0, kSchool) == kr::sim::HouseLock::Default);
+    CHECK(world.houseUnlocked(0, kSchool)); // the releasedBy chain still applies
+    CHECK(world.houseLock(1, kMine) == kr::sim::HouseLock::Blocked);
+
+    REQUIRE_FALSE(world.insertBuiltHouse(kHouse, 1, 10, 10).empty());
+    CHECK(world.houseLock(1, kMine) == kr::sim::HouseLock::Default);
+    CHECK(world.houseUnlocked(1, kMine));
+    CHECK(world.houseLock(kr::sim::kMaxPlayers, kMine) == kr::sim::HouseLock::Default);
+}
