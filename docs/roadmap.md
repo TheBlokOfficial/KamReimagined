@@ -8,8 +8,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 ## Najbliższe sesje
 
 1. **Poprawki po kontroli właściciela (sesja 135), najpierw.**
-   - Przyciski na panelach w grze (menu w grze, popup, ekran wyników) mają inne tło niż przyciski menu głównego;
-     mają wyglądać tak samo.
+   - Przyciski dodane w sesji 135 na stronie Menu w grze (Wczytaj, Zapisz, Ustawienia, Zakończ grę) mają tło z
+     menu głównego, a powinny mieć tło przycisków z rozgrywki, jak zakładki budowy, statystyk i proporcji. To samo
+     sprawdzić na popupie końca misji i stronie Wyjdź.
    - Duchy rozkazów marszu i ataku (IG1d) usunąć w całości: koło wyboru kierunku jako znacznik jest zbędne, a bez
      pauzy mignie na ułamek sekundy do następnego ticka.
    - Postawienie planu domu: plan pojawia się od razu, ale w tej samej chwili wszystkie pola pod kursorem dostają
