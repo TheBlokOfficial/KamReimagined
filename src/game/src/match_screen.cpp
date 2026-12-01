@@ -248,7 +248,11 @@ namespace kr::game {
             }
         }
         // A new selection of the local hand speaks; an ally's or enemy's never selects.
+        const auto uiSounds = m_input.takeUiSounds();
         if (m_sound != nullptr) {
+            for (const auto& sound : uiSounds) {
+                m_sound->playUi(sound.ordinal, sound.gain);
+            }
             if (m_input.selection() && m_input.selection() != selectedBefore) {
                 m_sound->onSelect(m_session.world(), m_input.selection()->member);
             } else if (!m_input.unitSelection().empty() && m_input.unitSelection() != citizenBefore) {

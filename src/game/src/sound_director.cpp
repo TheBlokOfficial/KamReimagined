@@ -17,6 +17,9 @@ namespace kr::game {
         constexpr std::size_t kTreeDown = 28;
         constexpr std::size_t kHouseDestroy = 71;
         constexpr std::size_t kMessageNotice = 33;
+        constexpr std::size_t kPlaceMarker = 8;
+        constexpr std::size_t kClick = 9;
+        constexpr std::size_t kCantPlace = 30;
         // Remake's music fade for victory and defeat (KM_Music.pas:110).
         constexpr float kMusicFadeSeconds = 2.0F;
         constexpr std::array<std::size_t, 15> kMeleeHit{34, 35, 36, 41, 42, 44, 45, 46,
@@ -70,6 +73,9 @@ namespace kr::game {
         load(kTreeDown);
         load(kHouseDestroy);
         load(kMessageNotice);
+        for (const std::size_t ordinal : {kPlaceMarker, kClick, kCantPlace}) {
+            load(ordinal);
+        }
         for (const std::size_t ordinal : kMeleeHit) {
             load(ordinal);
         }
@@ -348,6 +354,12 @@ namespace kr::game {
         }
         m_lastNoticeMs = nowMs;
         m_audio.playSound(*m_effects[kMessageNotice], 2.0F);
+    }
+
+    void SoundDirector::playUi(std::size_t ordinal, float gain) {
+        if (ordinal < m_effects.size() && m_effects[ordinal]) {
+            m_audio.playSound(*m_effects[ordinal], gain);
+        }
     }
 
     void SoundDirector::playOutcome(bool victory) {
