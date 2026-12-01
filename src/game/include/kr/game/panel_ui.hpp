@@ -82,6 +82,20 @@ namespace kr::game {
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
     inline constexpr std::uint32_t kPauseTitleText = 181;
     inline constexpr std::uint32_t kPauseHintText = 338;
+    // The mission-end hold popup: a 200 x 200 panel with the pause banner (GUI 556), a headline and two
+    // 200 x 30 buttons. Texts 328 to 330 are the victory set (headline, continue, results), 331 to 333 the
+    // defeat set.
+    inline constexpr std::uint32_t kHoldWonText = 328;
+    inline constexpr std::uint32_t kHoldLostText = 331;
+    inline constexpr std::int32_t kHoldSize = 200;
+    inline constexpr std::int32_t kHoldTitleY = 50;
+    inline constexpr std::int32_t kHoldTitleHeight = 20;
+    inline constexpr std::int32_t kHoldButtonY = 100;
+    inline constexpr std::int32_t kHoldButtonHeight = 30;
+    inline constexpr std::int32_t kHoldButtonStep = 40;
+
+    // The button of the hold popup the player clicked.
+    enum class HoldChoice : std::uint8_t { None, Continue, Results };
 
     // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
     // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
@@ -124,6 +138,18 @@ namespace kr::game {
         // window's; the overlay is fitted to them.
         void showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height);
 
+        // Shows the hold popup for a won (true) or lost (false) match and makes it the modal, or hides it for
+        // none. It is centred in a window `width` x `height`.
+        void showHold(std::optional<bool> won, std::int32_t width, std::int32_t height);
+
+        // The popup button clicked since the last call, once. update() records it, so a frozen frame that
+        // drops the page's other results still delivers it.
+        [[nodiscard]] HoldChoice takeHoldChoice() noexcept {
+            const HoldChoice choice = m_holdChoice;
+            m_holdChoice = HoldChoice::None;
+            return choice;
+        }
+
         // `armyKeys` is false while a direction choice is going on: the page's shortcuts then do nothing and
         // the hint bar stays empty (the hover highlight stays).
         [[nodiscard]] PanelUpdate update(const platform::Input& input, bool armyKeys = true);
@@ -162,7 +188,12 @@ namespace kr::game {
         const ui::RatiosPanelModel* m_ratiosShown = nullptr; // likewise, to name a moved bar
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_buildTitle = ui::kNoControl;
-        ui::PauseOverlay m_pause; // the last control made, so it draws over the rest
+        ui::PauseOverlay m_pause;
+        ui::ControlId m_holdRoot = ui::kNoControl; // the last controls made, so they draw over the rest
+        ui::ControlId m_holdTitle = ui::kNoControl;
+        ui::ControlId m_holdContinue = ui::kNoControl;
+        ui::ControlId m_holdResults = ui::kNoControl;
+        HoldChoice m_holdChoice = HoldChoice::None;
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;

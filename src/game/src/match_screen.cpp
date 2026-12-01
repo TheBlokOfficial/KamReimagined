@@ -102,10 +102,8 @@ namespace kr::game {
 
         m_title.onFrame(m_window, context.nowNs, m_session.world().tickCount(),
                         editStatus(m_input, m_session.world().terrainView()));
-        // The mission-end popup and results screen (G2/G4) later sit between the decision and the menu.
-        if (const auto outcome = m_session.matchOutcome()) {
-            return Transition::endMatch(*outcome == sim::HandOutcome::Won ? MatchResult::Won
-                                                                          : MatchResult::Lost);
+        if (m_ended) {
+            return Transition::endMatch(*m_ended);
         }
         return m_leave ? Transition::endMatch(MatchResult::Quit) : Transition::none();
     }
@@ -140,17 +138,35 @@ namespace kr::game {
                 m_window.requestClose();
             }
         }
-        // P owns the Key source only. Nothing else owns the input yet; a popup that does (mission end) makes
-        // this read skip while it is open, and so does a focused edit field.
-        if (input.wasPressed(platform::Key::P)) {
+        // P owns the Key source only; it is ignored while the mission-end popup is open.
+        if (input.wasPressed(platform::Key::P) && !paused(PauseSource::Hold)) {
             m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
         }
         if (m_ui != nullptr) {
             const platform::FramebufferSize size = m_window.framebufferSize();
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
+            // After showPause: the popup takes the modal from the pause overlay.
+            std::optional<bool> won;
+            if (paused(PauseSource::Hold)) {
+                won = m_session.matchOutcome() == sim::HandOutcome::Won;
+            }
+            m_ui->panel().showHold(won, size.width, size.height);
         }
         m_input.update(input, static_cast<float>(frame.elapsedNs) * 1.0e-9F, m_session.world().terrainView(),
                        m_map, m_session, m_ui ? &m_ui->panel() : nullptr, frame.screen, !blocksInput());
+        if (m_ui != nullptr && paused(PauseSource::Hold)) {
+            switch (m_ui->panel().takeHoldChoice()) {
+            case HoldChoice::Continue:
+                m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Hold));
+                m_session.releaseOutcome();
+                break;
+            case HoldChoice::Results: // G4 puts the results screen here; for now the menu
+                m_ended = endResult();
+                break;
+            case HoldChoice::None:
+                break;
+            }
+        }
         // Only the game clock is scaled; the camera above keeps real time. The speed keys work in the P
         // pause too: they set the speed the ticks run at after the resume.
         for (const platform::Key key :
@@ -183,6 +199,17 @@ namespace kr::game {
         if (m_session.advance(frame.elapsedNs, m_speed, queueEdit, autosaveDue)) {
             m_input.onTerrainHeightChanged(m_session.world().terrainView());
         }
+        if (m_session.outcomeHeld()) {
+            if (m_ui != nullptr) {
+                m_pauseSources.set(static_cast<std::size_t>(PauseSource::Hold));
+            } else { // no popup to show: the match ends at the decision, as before
+                m_ended = endResult();
+            }
+        }
+    }
+
+    MatchResult MatchScreen::endResult() const {
+        return *m_session.matchOutcome() == sim::HandOutcome::Won ? MatchResult::Won : MatchResult::Lost;
     }
 
     // After the ticks: it shows the verdict and the tick count they produced.

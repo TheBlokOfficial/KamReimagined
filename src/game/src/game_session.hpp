@@ -98,8 +98,11 @@ namespace kr::game {
         // The hand whose mission outcome ends the match; other hands' outcomes do not.
         void setLocalHand(std::uint8_t hand) noexcept { m_localHand = hand; }
         // Won or Lost once the local hand's outcome was decided by a tick this session ran (not by a loaded
-        // save's past); advance() runs no tick after that.
+        // save's past); it stays so, and the decision is made only once.
         [[nodiscard]] std::optional<sim::HandOutcome> matchOutcome() const noexcept { return m_outcome; }
+        // True from the deciding tick until releaseOutcome(): advance() runs no tick meanwhile.
+        [[nodiscard]] bool outcomeHeld() const noexcept { return m_outcomeHeld; }
+        void releaseOutcome() noexcept { m_outcomeHeld = false; }
 
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
@@ -149,6 +152,7 @@ namespace kr::game {
         bool m_smoothUnits;
         std::uint8_t m_localHand = 0;
         std::optional<sim::HandOutcome> m_outcome;
+        bool m_outcomeHeld = false;
         FixedStepLoop m_loop;
         // How far the frame is from the last tick to the next, moving units with --smooth-units; the terrain
         // is static between ticks.
