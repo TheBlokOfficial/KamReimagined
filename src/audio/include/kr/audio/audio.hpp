@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kr::audio {
 
@@ -48,6 +49,25 @@ namespace kr::audio {
         // True from a successful playMusic until the track ends or stopMusic.
         [[nodiscard]] bool musicPlaying() const;
 
+        // The playlist (ADR-0028): `tracks` in play order by name; plays slot 0 and returns an error text,
+        // empty on success. A finished track is followed by the next one (wrapping) once updateMusic sees it.
+        // Disabling music stops the playlist and enabling it restarts from slot 0, as in Remake.
+        [[nodiscard]] std::string startPlaylist(std::vector<std::filesystem::path> tracks);
+        // Ignored while the music fades, as in Remake.
+        void nextTrack();
+        void previousTrack();
+        // Shuffle permutes every slot but 0 and keeps the track playing; off restores name order.
+        void setMusicShuffle(bool shuffle);
+        // File name of the playing track without extension; empty when none plays or music is disabled.
+        [[nodiscard]] std::string musicTitle() const;
+        // Once per frame with the frame's wall-clock seconds: ends fades and polls for a finished track once
+        // a second, so the gap between tracks is up to 1 s like in Remake.
+        void updateMusic(float seconds);
+        // Slides the music (not the effects) to silence, or back to full, over `seconds`; victory, defeat and
+        // peace sounds use it (Remake: 2 s). The track keeps running while faded.
+        void fadeMusic(float seconds);
+        void unfadeMusic(float seconds);
+
         // Disabled music is silent; enabling it plays the loaded track from its start. A track loaded while
         // disabled stays silent until enabled.
         void setMusicEnabled(bool enabled);
@@ -80,6 +100,7 @@ namespace kr::audio {
 
     private:
         struct Impl;
+        std::string playCurrentTrack();
         bool startVoice(SoundId sound, const std::optional<std::pair<float, float>>& at, float gain);
         explicit Audio(std::unique_ptr<Impl> impl);
 

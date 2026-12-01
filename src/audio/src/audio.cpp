@@ -1,8 +1,10 @@
 #include <kr/audio/audio.hpp>
+#include <kr/audio/playlist.hpp>
 
 #include <miniaudio.h>
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 #include <vector>
 
@@ -12,6 +14,12 @@ namespace kr::audio {
 
         constexpr ma_uint32 kNoDeviceChannels = 2;
         constexpr ma_uint32 kNoDeviceSampleRate = 48000;
+        constexpr float kTrackPollSeconds = 1.0F; // Remake checks for a finished track once a second
+
+        // A fresh order each time shuffle is switched on; presentation only, so the wall clock is fine.
+        std::uint32_t shuffleSeed() {
+            return static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        }
 
         // Remake's music is mostly MPEG Layer II (.mp2), which dr_mp3 decodes but whose autodetection by file
         // extension does not know. Autodetection first, then the MP3 decoder forced.
@@ -80,6 +88,17 @@ namespace kr::audio {
         bool groupsReady = false;
         float listenerX = 0.0F;
         float listenerY = 0.0F;
+        // The playlist: files in name order, the order over them, and Remake's once-a-second poll for a
+        // track that ended.
+        std::vector<std::filesystem::path> tracks;
+        Playlist playlist{0};
+        bool shuffle = false;
+        float pollSeconds = 0.0F;
+        // Remake's fade states; the track keeps playing under a fade.
+        enum class Fade : std::uint8_t { None, Out, Faded, In };
+        Fade fade = Fade::None;
+        float fadeSeconds = 0.0F;
+        float fadeLength = 0.0F;
 
         void unloadMusic() {
             if (musicLoaded) {
@@ -165,6 +184,19 @@ namespace kr::audio {
             return;
         }
         m_impl->musicEnabled = enabled;
+        if (!m_impl->tracks.empty()) {
+            // Remake: off stops the playlist, on starts it again from the menu track.
+            if (enabled) {
+                m_impl->playlist.start();
+                if (const std::string error = playCurrentTrack(); !error.empty()) {
+                    m_impl->playlist.stop();
+                }
+            } else {
+                m_impl->playlist.stop();
+                m_impl->unloadMusic();
+            }
+            return;
+        }
         if (!m_impl->musicLoaded) {
             return;
         }
@@ -174,6 +206,106 @@ namespace kr::audio {
         } else {
             ma_sound_stop(&m_impl->music);
         }
+    }
+
+    std::string Audio::startPlaylist(std::vector<std::filesystem::path> tracks) {
+        m_impl->tracks = std::move(tracks);
+        m_impl->playlist = Playlist(m_impl->tracks.size());
+        m_impl->pollSeconds = 0.0F;
+        if (m_impl->shuffle) {
+            m_impl->playlist.shuffle(shuffleSeed());
+        }
+        m_impl->playlist.start();
+        return playCurrentTrack();
+    }
+
+    std::string Audio::playCurrentTrack() {
+        if (!m_impl->playlist.active()) {
+            return {};
+        }
+        return playMusic(m_impl->tracks[m_impl->playlist.track()]);
+    }
+
+    void Audio::nextTrack() {
+        // Remake ignores the buttons while the music fades.
+        if (!m_impl->playlist.active() || m_impl->fade != Impl::Fade::None) {
+            return;
+        }
+        m_impl->playlist.next();
+        playCurrentTrack();
+        m_impl->pollSeconds = 0.0F;
+    }
+
+    void Audio::previousTrack() {
+        if (!m_impl->playlist.active() || m_impl->fade != Impl::Fade::None) {
+            return;
+        }
+        m_impl->playlist.previous();
+        playCurrentTrack();
+        m_impl->pollSeconds = 0.0F;
+    }
+
+    void Audio::setMusicShuffle(bool shuffle) {
+        if (shuffle == m_impl->shuffle) {
+            return;
+        }
+        m_impl->shuffle = shuffle;
+        if (shuffle) {
+            m_impl->playlist.shuffle(shuffleSeed());
+        } else {
+            m_impl->playlist.unshuffle();
+        }
+    }
+
+    std::string Audio::musicTitle() const {
+        if (!m_impl->playlist.active() || !m_impl->musicEnabled) {
+            return {};
+        }
+        return m_impl->tracks[m_impl->playlist.track()].stem().string();
+    }
+
+    void Audio::updateMusic(float seconds) {
+        Impl& impl = *m_impl;
+        if (impl.fade == Impl::Fade::Out || impl.fade == Impl::Fade::In) {
+            impl.fadeSeconds += seconds;
+            if (impl.fadeSeconds >= impl.fadeLength) {
+                impl.fade = impl.fade == Impl::Fade::Out ? Impl::Fade::Faded : Impl::Fade::None;
+            }
+        }
+        // The next track is polled once a second, so it follows the end after up to a second of silence.
+        impl.pollSeconds += seconds;
+        if (impl.pollSeconds < kTrackPollSeconds) {
+            return;
+        }
+        impl.pollSeconds = 0.0F;
+        if (impl.fade == Impl::Fade::None && impl.musicEnabled && impl.playlist.active() && !musicPlaying()) {
+            impl.playlist.next();
+            playCurrentTrack();
+        }
+    }
+
+    void Audio::fadeMusic(float seconds) {
+        Impl& impl = *m_impl;
+        if (impl.fade == Impl::Fade::Out || impl.fade == Impl::Fade::Faded) {
+            return;
+        }
+        impl.fade = Impl::Fade::Out;
+        impl.fadeSeconds = 0.0F;
+        impl.fadeLength = seconds;
+        ma_sound_group_set_fade_in_milliseconds(&impl.musicGroup, -1.0F, 0.0F,
+                                                static_cast<ma_uint64>(seconds * 1000.0F));
+    }
+
+    void Audio::unfadeMusic(float seconds) {
+        Impl& impl = *m_impl;
+        if (impl.fade == Impl::Fade::None || impl.fade == Impl::Fade::In) {
+            return;
+        }
+        impl.fade = Impl::Fade::In;
+        impl.fadeSeconds = 0.0F;
+        impl.fadeLength = seconds;
+        ma_sound_group_set_fade_in_milliseconds(&impl.musicGroup, -1.0F, 1.0F,
+                                                static_cast<ma_uint64>(seconds * 1000.0F));
     }
 
     SoundId Audio::addSound(std::span<const std::int16_t> mono, int sampleRate) {

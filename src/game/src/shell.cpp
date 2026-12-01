@@ -110,6 +110,7 @@ namespace kr::game {
     void applyAudioSettings(audio::Audio& audio, const data::AudioSettings& settings) {
         audio.setMusicVolume(static_cast<float>(settings.musicVolume) / data::kMaxVolume);
         audio.setSfxVolume(static_cast<float>(settings.sfxVolume) / data::kMaxVolume);
+        audio.setMusicShuffle(settings.shuffle);
         audio.setMusicEnabled(settings.musicEnabled);
     }
 
@@ -190,7 +191,27 @@ namespace kr::game {
     Transition Shell::currentFrame() {
         Transition transition = m_match ? m_match->frame() : menuFrame();
         playClicks();
+        updateMusic();
         return transition;
+    }
+
+    void Shell::updateMusic() {
+        // The track buttons are taken even without sound, so a click is not heard later.
+        const int step = m_ui && m_match ? m_ui->panel().takeTrackStep() : 0;
+        if (m_audio == nullptr) {
+            return;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        // The first frame, and a long stall (a modal drag), count as one short frame.
+        const float seconds = std::min(std::chrono::duration<float>(now - m_lastMusicUpdate).count(), 1.0F);
+        m_lastMusicUpdate = now;
+        if (step != 0) {
+            step > 0 ? m_audio->nextTrack() : m_audio->previousTrack();
+        }
+        m_audio->updateMusic(seconds);
+        if (m_ui && m_match) {
+            m_ui->panel().setTrackTitle(m_audio->musicTitle());
+        }
     }
 
     void Shell::loadClickSounds() {
