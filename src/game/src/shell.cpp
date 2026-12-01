@@ -202,6 +202,7 @@ namespace kr::game {
                 m_flatClick = m_audio->addSound(clip->samples, clip->sampleRate);
                 m_buttonClick = m_flatClick;
             }
+            m_soundDirector.emplace(*m_audio, *bank.bank);
         } else {
             std::fprintf(stderr, "warning: %s; no click sounds\n", bank.error.c_str());
         }
@@ -540,7 +541,8 @@ namespace kr::game {
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};
         }
-        m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options},
+        m_match.emplace(MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
+                                  m_soundDirector ? &*m_soundDirector : nullptr},
                         std::move(session), inputOptions, description,
                         m_saveTemplate && (m_menu ? m_menu->gameplay() : m_settings.gameplay).autosave
                             ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
