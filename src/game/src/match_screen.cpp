@@ -189,6 +189,7 @@ namespace kr::game {
                 won = m_session.matchOutcome() == sim::HandOutcome::Won;
             }
             m_ui->panel().showHold(won, size.width, size.height);
+            m_ui->panel().showSettings(size.width, size.height);
             ResultsCharts charts;
             charts.world = &m_session.world();
             charts.localHand = m_input.localHand();

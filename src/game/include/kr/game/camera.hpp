@@ -21,7 +21,10 @@ namespace kr::game {
     // slider position times kScrollSpeedPerPosition replaces it.
     inline constexpr float kScrollSpeed = 5.0F;
     inline constexpr float kScrollSpeedPerPosition = 2.5F; // Remake: position 2 = speed 5
-    inline constexpr float kEdgeScrollBand = 4.0F;         // pixels at the screen edge that pan the view
+    [[nodiscard]] constexpr float scrollSpeedOfPosition(int position) noexcept {
+        return static_cast<float>(position) * kScrollSpeedPerPosition;
+    }
+    inline constexpr float kEdgeScrollBand = 4.0F; // pixels at the screen edge that pan the view
 
     // Where the player looks. Presentation state only, so floats are fine here; nothing of it reaches the
     // simulation except through picked integer coordinates.
