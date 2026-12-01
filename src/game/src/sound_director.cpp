@@ -16,11 +16,32 @@ namespace kr::game {
         constexpr std::array<std::size_t, 15> kMeleeHit{34, 35, 36, 41, 42, 44, 45, 46,
                                                         47, 48, 49, 50, 55, 56, 57};
         constexpr std::array<std::size_t, 9> kMeleeMiss{37, 38, 39, 40, 43, 51, 52, 53, 54};
+        // By data::ProjectileKind (Arrow, Bolt, SlingRock): the aim sound (Remake's MakeSound), the launch
+        // and the hit (KM_Projectiles.pas:68-69); 0 is none, a slinger's launch is its aim sound.
+        constexpr std::array<std::size_t, 3> kDraw{58, 61, 73};
+        constexpr std::array<std::size_t, 3> kLaunch{62, 60, 0};
+        constexpr std::size_t kArrowHit = 59;
+        // Positional unit voices (battle cry, death) play at gain 4 (sound.md "Voices").
+        constexpr float kVoiceGain = 4.0F;
+        // A strike or an aim sound carries a battle cry one time in this many (KM_UnitActionFight.pas:168).
+        constexpr std::uint32_t kBattleCryChance = 20;
 
-        constexpr std::array<std::string_view, 11> kSpeechNames{
-            "select", "eat", "left", "right", "halve", "join", "halt", "send", "attack", "format", "storm"};
+        constexpr std::array<std::string_view, 13> kSpeechNames{
+            "select", "eat",    "left",   "right", "halve",  "join", "halt",
+            "send",   "attack", "format", "storm", "battle", "death"};
 
-        enum EventKind : std::uint32_t { KindStrike = 1, KindHouseStruck = 2 };
+        // The cry's roll and its variant take separate kinds: one hash would tie the variant to the roll.
+        enum EventKind : std::uint32_t {
+            KindStrike = 1,
+            KindHouseStruck = 2,
+            KindBattleCry = 3,
+            KindDeath = 4,
+            KindCryVoice = 5
+        };
+
+        std::pair<float, float> centreOf(sim::TilePos tile) noexcept {
+            return {static_cast<float>(tile.x) + 0.5F, static_cast<float>(tile.y) + 0.5F};
+        }
 
         constexpr std::uint32_t mix(std::uint32_t value) noexcept {
             value ^= value >> 16;
@@ -47,6 +68,14 @@ namespace kr::game {
         for (const std::size_t ordinal : kMeleeMiss) {
             load(ordinal);
         }
+        for (const auto& table : {kDraw, kLaunch}) {
+            for (const std::size_t ordinal : table) {
+                if (ordinal != 0) {
+                    load(ordinal);
+                }
+            }
+        }
+        load(kArrowHit);
     }
 
     void SoundDirector::setVoices(std::filesystem::path speechDir, data::UnitVoiceTable table) {
@@ -73,7 +102,7 @@ namespace kr::game {
     }
 
     void SoundDirector::playVoice(const std::string& unitKey, Speech speech,
-                                  std::optional<std::uint8_t> variant) {
+                                  std::optional<std::uint32_t> variant, std::optional<Spot> at) {
         if (m_speechDir.empty()) {
             return;
         }
@@ -95,18 +124,27 @@ namespace kr::game {
             m_voiceRandom = m_voiceRandom * 1664525U + 1013904223U;
             index = (m_voiceRandom >> 8) % clips->size();
         }
-        m_audio.playSound((*clips)[index % clips->size()]);
+        const audio::SoundId clip = (*clips)[index % clips->size()];
+        if (at) {
+            (void)m_audio.playSoundAt(clip, at->first, at->second, kVoiceGain);
+        } else {
+            m_audio.playSound(clip);
+        }
     }
 
     namespace {
 
+        // The unit key of `type`, empty when it is unknown.
+        const std::string& keyOfType(const sim::World& world, std::size_t type) {
+            static const std::string kNone;
+            const auto& types = world.unitDefinitions().types.types;
+            return type < types.size() ? types[type].key : kNone;
+        }
+
         // The unit key of `unit`, empty when it is gone or its type is unknown.
         const std::string& keyOf(const sim::World& world, sim::EntityId<sim::Unit> unit) {
-            static const std::string kNone;
             const sim::Unit* found = world.units().get(unit);
-            const auto& types = world.unitDefinitions().types.types;
-            const auto index = found ? static_cast<std::size_t>(found->type) : types.size();
-            return index < types.size() ? types[index].key : kNone;
+            return keyOfType(world, found ? static_cast<std::size_t>(found->type) : SIZE_MAX);
         }
 
         struct GroupSpeech {
@@ -174,50 +212,98 @@ namespace kr::game {
         return mix(mix(tick) ^ mix(entity * 0x9e3779b9U + kind)) % count;
     }
 
-    void SoundDirector::play(std::size_t ordinal, float tileX, float tileY) {
-        if (ordinal < m_effects.size() && m_effects[ordinal]) {
-            (void)m_audio.playSoundAt(*m_effects[ordinal], tileX, tileY);
+    void SoundDirector::play(std::size_t ordinal, Spot at) {
+        if (ordinal != 0 && ordinal < m_effects.size() && m_effects[ordinal]) {
+            (void)m_audio.playSoundAt(*m_effects[ordinal], at.first, at.second);
         }
     }
 
     void SoundDirector::playStrike(bool hit, std::uint32_t tick, std::uint32_t attacker, sim::TilePos tile) {
-        const float x = static_cast<float>(tile.x) + 0.5F;
-        const float y = static_cast<float>(tile.y) + 0.5F;
         if (hit) {
-            play(kMeleeHit[pick(tick, attacker, KindStrike, kMeleeHit.size())], x, y);
+            play(kMeleeHit[pick(tick, attacker, KindStrike, kMeleeHit.size())], centreOf(tile));
         } else {
-            play(kMeleeMiss[pick(tick, attacker, KindStrike, kMeleeMiss.size())], x, y);
+            play(kMeleeMiss[pick(tick, attacker, KindStrike, kMeleeMiss.size())], centreOf(tile));
         }
     }
 
-    void SoundDirector::onFrame(std::uint32_t tick, std::span<const sim::WorldEvent> events,
+    void SoundDirector::playFight(std::uint32_t tick, const sim::World& world, std::uint8_t localHand,
+                                  sim::EntityId<sim::Unit> attacker, sim::TilePos tile,
+                                  std::optional<bool> strike) {
+        // Rolled before the fog check, as Remake draws it on every call; stateless, so no stream advances.
+        const bool cry = pick(tick, attacker.slot, KindBattleCry, kBattleCryChance) == 0;
+        if (!sim::fullyRevealed(world, localHand, tile)) {
+            return;
+        }
+        if (cry) {
+            playVoice(keyOf(world, attacker), Speech::Battle,
+                      pick(tick, attacker.slot, KindCryVoice, UINT32_MAX), centreOf(tile));
+        }
+        if (strike) {
+            playStrike(*strike, tick, attacker.slot, tile);
+        } else if (const sim::Unit* unit = world.units().get(attacker)) {
+            if (const data::RangedUnitRules* rules = sim::rangedRulesOf(world, *unit)) {
+                play(kDraw[static_cast<std::size_t>(rules->projectile)], centreOf(tile));
+            }
+        }
+    }
+
+    void SoundDirector::playDeath(std::uint32_t tick, const sim::World& world, const sim::UnitDied& died) {
+        // An evicted worker removed at once (no killer, no die animation) and animals stay mute.
+        if (died.killerHand == sim::kNoHand || died.owner == sim::kNatureOwner) {
+            return;
+        }
+        const std::string& key = keyOfType(world, static_cast<std::size_t>(died.type));
+        if (const auto citizen = m_voices.citizens.find(key); citizen != m_voices.citizens.end()) {
+            playVoice(citizen->second.voice, Speech::Death, citizen->second.death, centreOf(died.tile));
+        } else {
+            playVoice(key, Speech::Death, pick(tick, died.unit.slot, KindDeath, UINT32_MAX),
+                      centreOf(died.tile));
+        }
+    }
+
+    void SoundDirector::onFrame(std::span<const sim::WorldEvent> events, std::span<const std::uint32_t> ticks,
                                 const sim::World& world, std::uint8_t localHand, float listenerX,
                                 float listenerY) {
         m_audio.setListener(listenerX, listenerY);
-        for (const sim::WorldEvent& event : events) {
+        for (std::size_t i = 0; i < events.size() && i < ticks.size(); ++i) {
+            const std::uint32_t tick = ticks[i];
             std::visit(
                 [&](const auto& e) {
                     using Event = std::decay_t<decltype(e)>;
                     // Battle sounds start only on a tile the local hand sees without fog (Remake's
                     // MakeSound, KM_UnitActionFight.pas:172).
                     if constexpr (std::is_same_v<Event, sim::MeleeStrike>) {
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
-                            playStrike(e.hit, tick, e.attacker.slot, e.tile);
+                        playFight(tick, world, localHand, e.attacker, e.tile, e.hit);
+                    } else if constexpr (std::is_same_v<Event, sim::RangedAim>) {
+                        // The event has no tile: a shooter gone by the frame's end stays mute.
+                        if (const sim::Unit* unit = world.units().get(e.unit)) {
+                            playFight(tick, world, localHand, e.unit, unit->next, std::nullopt);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::HouseStruck>) {
                         // A warrior hitting a house plays the strike's hit sound at the attacker.
                         if (sim::fullyRevealed(world, localHand, e.tile)) {
                             playStrike(true, tick, e.attacker.slot + KindHouseStruck, e.tile);
                         }
+                    } else if constexpr (std::is_same_v<Event, sim::ProjectileFired>) {
+                        if (sim::fullyRevealed(world, localHand, e.from)) {
+                            play(kLaunch[static_cast<std::size_t>(e.type)], centreOf(e.from));
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::ProjectileNear>) {
+                        if (sim::fullyRevealed(world, localHand, e.target)) {
+                            play(kArrowHit, centreOf(e.target));
+                        }
+                    } else if constexpr (std::is_same_v<Event, sim::UnitDied>) {
+                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                            playDeath(tick, world, e);
+                        }
                     } else if constexpr (std::is_same_v<Event, sim::HouseDestroyed>) {
-                        play(kHouseDestroy, static_cast<float>(e.tiles.x0 + e.tiles.x1) * 0.5F,
-                             static_cast<float>(e.tiles.y0 + e.tiles.y1) * 0.5F);
+                        play(kHouseDestroy, {static_cast<float>(e.tiles.x0 + e.tiles.x1) * 0.5F,
+                                             static_cast<float>(e.tiles.y0 + e.tiles.y1) * 0.5F});
                     } else if constexpr (std::is_same_v<Event, sim::TreeFelled>) {
-                        play(kTreeDown, static_cast<float>(e.tile.x) + 0.5F,
-                             static_cast<float>(e.tile.y) + 0.5F);
+                        play(kTreeDown, centreOf(e.tile));
                     }
                 },
-                event);
+                events[i]);
         }
     }
 

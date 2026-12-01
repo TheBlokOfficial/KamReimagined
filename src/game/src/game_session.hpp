@@ -127,11 +127,19 @@ namespace kr::game {
         // A frame that runs no tick (the match is paused): drops the events of the last advance() so the
         // frame's readers do not see them again. The loop's accumulator and the drawing alpha stay, so
         // resuming picks up where it stopped.
-        void holdFrame() noexcept { m_frameEvents.clear(); }
+        void holdFrame() noexcept {
+            m_frameEvents.clear();
+            m_frameEventTicks.clear();
+        }
 
         // The world events of every tick the last advance() ran, in order, catch-up ticks included; World
         // keeps only the last tick's. Presentation output, not state: neither saved nor hashed.
         [[nodiscard]] std::span<const sim::WorldEvent> frameEvents() const noexcept { return m_frameEvents; }
+        // The tick each of frameEvents() was raised in (World::tickCount() after it), index by index, so a
+        // sound's pick does not depend on how ticks fall into frames.
+        [[nodiscard]] std::span<const std::uint32_t> frameEventTicks() const noexcept {
+            return m_frameEventTicks;
+        }
 
     private:
         // m_alpha as the sprite layers take it, in core::Fixed.
@@ -181,8 +189,9 @@ namespace kr::game {
         WorldDrawList m_drawList;                            // reused every frame
         std::vector<std::int32_t> m_frameSprites;            // frame index -> m_drawList.sprites, see unitAt
         std::vector<data::Rgb8> m_playerColors;
-        std::vector<sim::WorldEvent> m_frameEvents; // cleared at the start of advance()
-        std::vector<sim::Command> m_issued;         // presentation only, never saved
+        std::vector<sim::WorldEvent> m_frameEvents;   // cleared at the start of advance()
+        std::vector<std::uint32_t> m_frameEventTicks; // parallel to m_frameEvents
+        std::vector<sim::Command> m_issued;           // presentation only, never saved
         // Presentation only, not saved: a load mid-fall drops the animation. Pruned as it is drawn.
         std::vector<render::FallingTree> m_fallingTrees;
     };
