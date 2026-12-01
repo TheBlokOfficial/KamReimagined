@@ -86,7 +86,7 @@ namespace kr::ui {
     }
 
     StatsPanel::StatsPanel(UiTree& tree) {
-        m_page = addPage(tree, {0, 0, kStatsPageWidth, kStatsPageHeight});
+        m_page = addSidePage(tree, {0, 0, kStatsPageWidth, kStatsPageHeight});
         for (ControlId& bevel : m_bevels) {
             bevel = tree.addBevel({}, m_page);
             tree.control(bevel).visible = false;

@@ -118,6 +118,9 @@ namespace kr::ui {
         render::UiSpriteId sprite2 = render::kNoUiSprite;
         // Button: the stone drawn behind the caption or icon; none means the game panel's GUI #402.
         render::UiSpriteId background = render::kNoUiSprite;
+        // Root Panel: the stone under its buttons is windowed by their window position, as in Remake, not
+        // by the position under this root. For the game's side panel, which no window size moves sideways.
+        bool screenStone = false;
         // Image only. A sprite smaller or larger than the box is placed by the anchors (both opposite
         // anchors stretch it, none centre it); a tiled axis fills the box from its top-left corner instead.
         // With tiling on, both anchors on the untiled axis tile that axis too: the renderer ignores the

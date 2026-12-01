@@ -692,7 +692,8 @@ namespace kr::ui {
 
         // The stone background is shown at 2x and continues under neighbouring buttons (Write3DButton). The
         // texel window follows the position on the page, not on screen: Remake uses the screen position, so
-        // the pattern moved whenever the window width moved the centred page (deviation #53).
+        // the pattern moved whenever the window width moved the centred page (deviation #53). A screenStone
+        // root keeps the window position: 402 darkens from top to bottom, so the window's y sets the shade.
         const render::UiSpriteId stone =
             c.background != render::kNoUiSprite ? c.background : m_assets.atlas.gui(kStoneBackground);
         const SpriteSize back = m_assets.spriteSize(stone);
@@ -1222,8 +1223,9 @@ namespace kr::ui {
         while (m_controls[id].parent != kNoControl) {
             id = m_controls[id].parent;
         }
-        m_drawOriginX = m_controls[id].box.x;
-        m_drawOriginY = m_controls[id].box.y;
+        const Control& root = m_controls[id];
+        m_drawOriginX = root.screenStone ? 0 : root.box.x;
+        m_drawOriginY = root.screenStone ? 0 : root.box.y;
     }
 
     void UiTree::drawControl(render::UiDrawList& list, ControlId id) const {

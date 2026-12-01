@@ -40,6 +40,13 @@ namespace kr::ui {
         return page;
     }
 
+    // A page of the game's side panel: its buttons take the stone by window position, as Remake's do.
+    [[nodiscard]] inline ControlId addSidePage(UiTree& tree, Box box) {
+        const ControlId page = addPage(tree, box);
+        tree.control(page).screenStone = true;
+        return page;
+    }
+
     inline void placePage(UiTree& tree, ControlId page, int x, int y) {
         Box& box = tree.control(page).box;
         box.x = x;
