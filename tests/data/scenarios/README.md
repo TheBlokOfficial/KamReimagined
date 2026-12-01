@@ -88,6 +88,7 @@ przekład.
 | `players[].allyOf` | tablica liczb 0–255 | opcjonalne, pusta | jednostronny sojusz: ta ręka widzi wymienione jako sojuszników | `SET_ALLIANCE p 1` (poprzedzone `SET_CURR_PLAYER`) |
 | `players[].houseLock` | obiekt typ domu → `"blocked"` albo `"granted"`; klucz `"all"` tylko z `"granted"` | opcjonalne | blokady startowe ręki | `BLOCK_HOUSE`, `RELEASE_HOUSE`, `RELEASE_ALL_HOUSES` |
 | `players[].unlockRule` | tablica `{ "when", "type", "mode" }`: typy domów, `mode` to `"granted"` albo `"default"` | opcjonalne, pusta | ukończenie `when` daje `type` w trybie `mode` ([ADR-0026](../../../docs/decisions/0026-house-unlock.md)) | — |
+| `players[].goals` | tablica `{ "kind": "victory" \| "survive", "condition", "target" }`; `condition` to numer warunku Remake'a ze zbioru w `goal_sets.json` (3, 4, 6, 7, 8; inny jest błędem przekładu), `target` to ręka (0–255) | opcjonalne, pusta | cel misji ręki ([ADR-0025](../../../docs/decisions/0025-mission-goals.md)): ręka bez domu, placu i jednostki na starcie nie liczy się, a cel jej lub o niej jest odrzucany | `ADD_GOAL` (`victory`), `ADD_LOST_GOAL` (`survive`), status i komunikat 0 |
 | `houses[].id` | tekst | opcjonalne | nazwa w `ids`; wspólna przestrzeń z `units` i `groups` | — |
 | `houses[].type` | klucz z `assets_src/houses/houses.json` (np. `sawmill`, `woodcutter`) | wymagane | typ domu | `SET_HOUSE` (`scriptId`) |
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
@@ -346,6 +347,7 @@ Warunki grupy: `conditionMin`, `conditionMax` (liczba ≥ 0, `conditionMin <= co
 | `statsHouses` | obiekt typ domu → `{ "quantity", "wip", "open" }`, co najmniej jedno pole, niepusty | ukończone domy, plany i place budowy, ukończone domy niezamknięte dla pracownika |
 | `houseUnlocked` | obiekt typ domu → `true`/`false`, niepusty | czy ręka może budować dany typ domu |
 | `statsUnits` | obiekt typ jednostki → `{ "quantity", "training" }`, co najmniej jedno pole, niepusty | żywe jednostki, jednostki w kolejkach szkół |
+| `outcome` | `"none"`, `"won"` albo `"lost"` | wynik ręki z celów misji (`World::handOutcome`): `none` to gra trwa, ręka bez celów zostaje `none` |
 
 **`"tile": [x, y]`.** Podmiot bez `id`: jeden kafel. Kafel poza mapą jest porażką sprawdzenia, nie błędem pliku.
 Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta się przez kafel, na którym stoi.

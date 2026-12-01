@@ -1131,3 +1131,33 @@ TEST_CASE("scenario file: house locks, unlock rules and houseUnlocked parse; bad
     fails(R"("mode": "default")", R"("mode": "blocked")", "players[0].unlockRule[0].mode");
     fails(R"("inn": false)", R"("inn": 0)", "houseUnlocked.inn");
 }
+
+TEST_CASE("scenario file: goals and the outcome expectation parse; bad names fail", "[data][scenario]") {
+    const std::string players =
+        R"("players": [ { "hand": 0, "goals": [ { "kind": "victory", "condition": 3, "target": 1 }, )"
+        R"({ "kind": "survive", "condition": 4, "target": 0 } ] }, { "hand": 1, "allyOf": [0] } ],)";
+    const std::string text = replaced(
+        replaced(kExample, R"("players": [ { "hand": 0 }, { "hand": 1, "allyOf": [0] } ],)", players),
+        R"("orders": [)", R"("expect": [ { "at": 3, "hand": 1, "outcome": "lost" } ], "orders": [)");
+    const auto result = parseScenario(text);
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    const auto& goals = result.scenario.players[0].goals;
+    REQUIRE(goals.size() == 2);
+    CHECK(goals[0].kind == kr::content::ScenarioGoalKind::Victory);
+    CHECK(goals[0].condition == 3);
+    CHECK(goals[0].target == 1);
+    CHECK(goals[1].kind == kr::content::ScenarioGoalKind::Survive);
+    CHECK(goals[1].condition == 4);
+    REQUIRE(result.scenario.expect.size() == 1);
+    CHECK(result.scenario.expect[0].hand.outcome == kr::content::ScenarioOutcome::Lost);
+
+    const auto fails = [&](const std::string& from, const std::string& to, const std::string& expected) {
+        const auto bad = parseScenario(replaced(text, from, to));
+        REQUIRE_FALSE(bad.ok());
+        CHECK(bad.error.message.find(expected) != std::string::npos);
+    };
+    fails(R"("kind": "survive")", R"("kind": "lose")", "players[0].goals[1].kind");
+    fails(R"("condition": 4)", R"("condition": 300)", "players[0].goals[1].condition");
+    fails(R"("outcome": "lost")", R"("outcome": "defeated")", "outcome");
+}

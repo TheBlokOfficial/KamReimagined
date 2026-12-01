@@ -73,11 +73,22 @@ namespace kr::content {
         ScenarioRuleMode mode = ScenarioRuleMode::Granted;
     };
 
+    // A mission goal of the player, like ADD_GOAL (Victory) or ADD_LOST_GOAL (Survive): `condition` is a
+    // Remake condition number of goal_sets.json, `target` the hand it is about.
+    enum class ScenarioGoalKind : std::uint8_t { Victory, Survive };
+
+    struct ScenarioGoal {
+        ScenarioGoalKind kind = ScenarioGoalKind::Victory;
+        std::uint8_t condition = 0;
+        std::uint8_t target = 0;
+    };
+
     struct ScenarioPlayer {
         std::uint8_t hand = 0;
         std::vector<std::uint8_t> allyOf;           // one-sided alliance, like SET_ALLIANCE
         std::vector<ScenarioHouseLock> houseLock;   // in file order; a later one wins
         std::vector<ScenarioUnlockRule> unlockRule; // in file order
+        std::vector<ScenarioGoal> goals;            // in file order
     };
 
     // A house or a unit: `type` is the `key` of houses.json or units.json.
@@ -445,10 +456,14 @@ namespace kr::content {
         bool unlocked = false;
     };
 
-    // The counters of one hand (sim::HandStats): statsHouses and statsUnits, in file order; and
-    // houseUnlocked.
+    // The outcome of a hand (sim::HandOutcome, in the same order); None is still playing.
+    enum class ScenarioOutcome : std::uint8_t { None, Won, Lost };
+
+    // The counters of one hand (sim::HandStats): statsHouses and statsUnits, in file order; houseUnlocked;
+    // and outcome.
     struct ScenarioHandExpect {
         std::uint8_t hand = 0;
+        std::optional<ScenarioOutcome> outcome;
         std::vector<ScenarioStatCount> houses;
         std::vector<ScenarioStatCount> units;
         std::vector<ScenarioUnlockedExpect> unlocked;
