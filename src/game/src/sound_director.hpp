@@ -2,6 +2,7 @@
 
 #include <kr/audio/audio.hpp>
 #include <kr/data/sound_bank.hpp>
+#include <kr/sim/world.hpp>
 #include <kr/sim/world_event.hpp>
 
 #include <array>
@@ -19,10 +20,10 @@ namespace kr::game {
         // mute.
         SoundDirector(audio::Audio& audio, const data::SoundBank& bank);
 
-        // `tick` is the world's tick count after the frame; the listener is the camera centre in tiles. An
-        // empty `events` (a paused frame) plays nothing.
-        void onFrame(std::uint32_t tick, std::span<const sim::WorldEvent> events, float listenerX,
-                     float listenerY);
+        // `tick` is the world's tick count after the frame; the listener is the camera centre in tiles.
+        // Strikes in the fog of `localHand` stay mute. An empty `events` (a paused frame) plays nothing.
+        void onFrame(std::uint32_t tick, std::span<const sim::WorldEvent> events, const sim::World& world,
+                     std::uint8_t localHand, float listenerX, float listenerY);
 
         // The effect picked by a stateless hash of (tick, entity slot, event kind), so the same events give
         // the same sound on every run; `count` > 0.
