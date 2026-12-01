@@ -476,6 +476,8 @@ namespace kr::content {
         std::optional<std::uint32_t> housesDestroyed;
         std::optional<std::uint32_t> housesSelfDemolished;
         std::optional<std::uint32_t> warfareProduced;
+        std::optional<std::uint32_t>
+            chartSamples; // samples in the hand's chart history, 0 for an uncharted hand
         std::vector<ScenarioStatCount> houses;
         std::vector<ScenarioStatCount> units;
         std::vector<ScenarioUnlockedExpect> unlocked;

@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "Results-chart sampling (ADR-0025 G6, g6-map.md R1): a build mission samples on tick 1 and on every 150th tick after it, so hand 0 holds 1 sample until tick 149, 2 from tick 150 and 4 at tick 450. Hand 1 has no house, site or unit on tick 1 and is never charted. The run's mid-way save and load must keep the history.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 4], "wares": { "timber": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 8] }
+  ],
+  "expect": [
+    { "at": 1, "hand": 0, "chartSamples": 1 },
+    { "at": 149, "hand": 0, "chartSamples": 1 },
+    { "at": 150, "hand": 0, "chartSamples": 2 },
+    { "at": 299, "hand": 0, "chartSamples": 2 },
+    { "at": 300, "hand": 0, "chartSamples": 3 },
+    { "at": 450, "hand": 0, "chartSamples": 4 },
+    { "at": 450, "hand": 1, "chartSamples": 0 }
+  ]
+}

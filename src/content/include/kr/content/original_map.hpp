@@ -158,6 +158,9 @@ namespace kr::content {
         std::vector<MissionUnlockRule> unlockRules = {};
         std::vector<MissionGoal> goals = {};            // ADD_GOAL and ADD_LOST_GOAL, in mission order
         DefaultGoals defaultGoals = DefaultGoals::None; // set by assembleMatch from the map's flags
+        // A fighting mission (the request's flag or SET_TACTIC, set by assembleMatch): the charts sample
+        // every 30 ticks instead of 150 (ADR-0025 G6).
+        bool fightMode = false;
     };
 
     // What a mission script laid on the map, for diagnostics.

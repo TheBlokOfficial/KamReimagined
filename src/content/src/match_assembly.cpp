@@ -56,6 +56,7 @@ namespace kr::content {
                               {},
                               {},
                               {}};
+            map->fightMode = request.fightMode;
         } else {
             const MissionTerrainRules rules = makeMissionRules(sim, importData);
             std::string missionNote;
@@ -82,18 +83,18 @@ namespace kr::content {
                                 std::to_string(stats.groups) + " groups");
             }
             map = std::move(loaded.map);
-            // Remake's CanAddDefaultGoals: a map flagged playable as single player, not special, not coop.
+            // One fight flag for the goals, the chart period and the setup's mode, so they never disagree.
             std::filesystem::path sibling = request.mapPath;
+            const data::MissionReadResult mission = data::readMission(sibling.replace_extension(".dat"));
+            map->fightMode = request.fightMode ||
+                             std::ranges::any_of(mission.script.commands, [](const data::MissionCommand& c) {
+                                 return c.name == "SET_TACTIC";
+                             });
+            // Remake's CanAddDefaultGoals: a map flagged playable as single player, not special, not coop.
             const std::optional<data::MapInfoFile> info =
                 data::readMapInfo(sibling.replace_extension(".txt"));
             if (info && info->playableAsSp && !info->special && !info->coop) {
-                bool fight = request.fightMode;
-                const data::MissionReadResult mission = data::readMission(sibling.replace_extension(".dat"));
-                fight =
-                    fight || std::ranges::any_of(mission.script.commands, [](const data::MissionCommand& c) {
-                        return c.name == "SET_TACTIC";
-                    });
-                map->defaultGoals = fight ? DefaultGoals::Fight : DefaultGoals::Build;
+                map->defaultGoals = map->fightMode ? DefaultGoals::Fight : DefaultGoals::Build;
             }
         }
         sim::World world = buildWorld(*map, sim, request.seed);
@@ -106,7 +107,7 @@ namespace kr::content {
                                     .playerColors = map->playerColors,
                                     .localHand = localHand,
                                     .mapName = request.mapPath.stem().string(),
-                                    .mode = request.fightMode ? MissionMode::Fight : MissionMode::Build,
+                                    .mode = map->fightMode ? MissionMode::Fight : MissionMode::Build,
                                     .notes = std::move(notes)},
                 .error = {}};
     }

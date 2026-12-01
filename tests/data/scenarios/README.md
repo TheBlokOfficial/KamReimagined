@@ -350,6 +350,7 @@ Warunki grupy: `conditionMin`, `conditionMax` (liczba ≥ 0, `conditionMin <= co
 | `statsUnits` | obiekt typ jednostki → `{ "quantity", "training" }`, co najmniej jedno pole, niepusty | żywe jednostki, jednostki w kolejkach szkół |
 | `outcome` | `"none"`, `"won"` albo `"lost"` | wynik ręki z celów misji (`World::handOutcome`): `none` to gra trwa, ręka bez celów zostaje `none` |
 | `citizensLost`, `warriorsLost`, `unitsKilled`, `citizensTrained`, `warriorsEquipped`, `housesBuilt`, `housesLost`, `housesDestroyed`, `housesSelfDemolished`, `warfareProduced` | liczba ≥ 0 | liczniki wierszy wyników (`HandStats`, ADR-0025 G5), dokładne dopasowanie; reguły liczenia w komentarzu `HandStats` |
+| `chartSamples` | liczba ≥ 0 | próbki historii wykresów ręki (`World::handChart`, ADR-0025 G6): jedna w ticku 1 i jedna w każdym ticku podzielnym przez okres (150, a 30 przy `"defaultGoals": "fight"`); 0 dla ręki bez domu, placu budowy i jednostki w ticku 1 |
 
 **`"tile": [x, y]`.** Podmiot bez `id`: jeden kafel. Kafel poza mapą jest porażką sprawdzenia, nie błędem pliku.
 Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta się przez kafel, na którym stoi.

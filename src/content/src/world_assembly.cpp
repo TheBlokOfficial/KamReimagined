@@ -38,13 +38,12 @@ namespace kr::content {
         // A hand counts for goals only if the mission gave it a house, a site or a unit at start (the
         // "enabled hand" of mission-goals.md P3); a goal of or about any other hand would decide at once.
         bool handPlaced(const sim::World& world, std::uint8_t hand) {
-            const sim::HandStats& stats = world.handStats(hand);
-            return std::ranges::any_of(
-                       stats.houses,
-                       [](const sim::HouseStats& house) { return house.quantity + house.wip > 0; }) ||
-                   std::ranges::any_of(stats.units,
-                                       [](const sim::UnitStats& unit) { return unit.quantity > 0; });
+            return sim::hasHousesOrUnits(world.handStats(hand));
         }
+
+        // g6-map.md R1: Remake's chart sampling period in ticks by mission mode.
+        constexpr std::uint32_t kBuildChartPeriod = 150;
+        constexpr std::uint32_t kFightChartPeriod = 30;
 
         // The keys of goal_sets.json that the default goals use: all buildings, all troops.
         constexpr std::uint8_t kBuildingsCondition = 3;
@@ -413,6 +412,7 @@ namespace kr::content {
         std::vector<MissionGoal> goals = map.goals;
         addDefaultGoals(world, map.defaultGoals, goals);
         setMissionGoals(world, goals, data.goalSets);
+        world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
                          "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "
