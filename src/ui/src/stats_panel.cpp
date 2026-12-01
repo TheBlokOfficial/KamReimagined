@@ -125,7 +125,6 @@ namespace kr::ui {
             const StatsRow& row = model->rows[i];
             const int y = spots[i].line * kStatsLineHeight;
             int x = spots[i].x;
-            // Build locks plug in here: a locked house shows sprite 41 and text 156 instead (ST5).
             for (const StatsHouse& house : row.houses) {
                 putCell(x, y, kStatsHouseWidth, house.icon, house.name, house.wip,
                         quantityText(house.quantity), kWhite, std::nullopt, house.quantity + house.wip > 0);
