@@ -193,3 +193,50 @@ TEST_CASE("housePanelModel: a queued ware block shows before the tick and a seco
     REQUIRE(model);
     CHECK_FALSE(model->store[3].notAccept);
 }
+
+// IG1c: the placement query reads the queue, so a plan placed in the same pause or lockstep delay blocks a
+// second one the way a real plan does.
+TEST_CASE("PendingPlans: a queued house plan blocks a second plan on its tiles, a queued removal frees them",
+          "[game][pending]") {
+    sim::World world = makeWorld();
+    const sim::PlaceHousePlan place{.type = kSmithy, .x = 8, .y = 8};
+    const auto valid = [&world](const kr::game::PendingPlans& plans) {
+        return sim::checkHousePlan(world, plans, 0, kSmithy, 8, 8).valid;
+    };
+    REQUIRE(valid(kr::game::PendingPlans(world)));
+
+    world.enqueue(0, place);
+    const kr::game::PendingPlans queued(world);
+    CHECK_FALSE(valid(queued));
+    REQUIRE(queued.addedHouses().size() == 1);
+    CHECK(queued.addedHouses()[0].x == 8);
+    CHECK(queued.plansAt({8, 8}).size() == 1);
+
+    // The sim then agrees: the same command is rejected on the real plan, and the ghost is gone from the
+    // view.
+    world.tick();
+    REQUIRE(world.housePlans().size() == 1);
+    const kr::game::PendingPlans real(world);
+    CHECK_FALSE(valid(real));
+    CHECK(real.addedHouses().empty());
+
+    world.enqueue(0, sim::RemoveHousePlan{.tile = {8, 8}});
+    const kr::game::PendingPlans removing(world);
+    CHECK(valid(removing));
+    CHECK(removing.removedHouses().size() == 1);
+    CHECK(removing.plansAt({8, 8}).empty());
+}
+
+TEST_CASE("PendingPlans: a queued place and remove cancel, a plan the sim would refuse leaves no ghost",
+          "[game][pending]") {
+    sim::World world = makeWorld();
+    world.enqueue(0, sim::PlaceHousePlan{.type = kSmithy, .x = 8, .y = 8});
+    world.enqueue(0, sim::PlaceHousePlan{.type = kSmithy, .x = 8, .y = 8}); // refused: the tile is planned
+    world.enqueue(1, sim::RemoveHousePlan{.tile = {8, 8}}); // another hand's: nothing to remove
+    CHECK(kr::game::PendingPlans(world).addedHouses().size() == 1);
+
+    world.enqueue(0, sim::RemoveHousePlan{.tile = {8, 8}});
+    const kr::game::PendingPlans plans(world);
+    CHECK(plans.addedHouses().empty());
+    CHECK(plans.plansAt({8, 8}).empty());
+}

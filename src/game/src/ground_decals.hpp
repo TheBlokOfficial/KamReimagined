@@ -1,7 +1,6 @@
 #pragma once
 
-#include "build_cursor.hpp"
-
+#include <kr/game/pending_view.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
@@ -15,10 +14,10 @@ namespace kr::game {
 
     // Appends the ground decals inside `visible`, fences first so plans lie over them (economy-g2-build-ui.md
     // W10): site and field fences of every hand (W7, W9), then the field plan markups and the rope round each
-    // house plan of `hand` (W3, W5). `queued` plan commands the sim has not run yet show their result at
+    // house plan of `hand` (W3, W5). The `pending` plan commands the sim has not run yet show their result at
     // once. `guiBase` and `guiCount` locate the GUI.rxx archive in the sprite atlas.
     void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
-                            std::uint32_t guiBase, std::size_t guiCount, std::span<const QueuedPlan> queued,
+                            std::uint32_t guiBase, std::size_t guiCount, const PendingPlans& pending,
                             std::vector<render::GroundDecal>& out);
 
 }

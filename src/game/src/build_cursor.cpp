@@ -51,9 +51,8 @@ namespace kr::game {
         }
     }
 
-    bool hasOwnPlan(const sim::World& world, std::uint8_t hand, sim::TilePos tile,
+    bool hasOwnPlan(const sim::BuildQueryInputs& inputs, std::uint8_t hand, sim::TilePos tile,
                     std::optional<sim::PlanKind> kind) {
-        const sim::WorldBuildInputs inputs(world);
         for (const sim::PlanOnTile& plan : sim::planAt(inputs, tile)) {
             if (plan.hand == hand && (!kind || plan.kind == *kind)) {
                 return true;
@@ -62,15 +61,15 @@ namespace kr::game {
         return false;
     }
 
-    std::vector<CursorMark> cursorOverlay(const sim::World& world, std::uint8_t hand, ui::BuildMode mode,
-                                          std::uint8_t houseType, sim::TilePos tile, bool eraseDrag) {
+    std::vector<CursorMark> cursorOverlay(const sim::World& world, const sim::BuildQueryInputs& inputs,
+                                          std::uint8_t hand, ui::BuildMode mode, std::uint8_t houseType,
+                                          sim::TilePos tile, bool eraseDrag) {
         std::vector<CursorMark> marks;
         if (mode == ui::BuildMode::House) {
             const auto anchor = houseAnchor(world, houseType, tile);
             if (!anchor) {
                 return marks;
             }
-            const sim::WorldBuildInputs inputs(world);
             const sim::HousePlanCheck check =
                 sim::checkHousePlan(world, inputs, hand, houseType, anchor->x, anchor->y);
             for (const sim::PlacementMarker& marker : check.markers()) {
@@ -78,44 +77,43 @@ namespace kr::game {
             }
         } else if (mode == ui::BuildMode::Erase) {
             const bool removable =
-                hasOwnPlan(world, hand, tile, std::nullopt) || ownHouseAt(world, hand, tile);
+                hasOwnPlan(inputs, hand, tile, std::nullopt) || ownHouseAt(world, hand, tile);
             marks.push_back({tile, removable ? CursorMarkKind::OkQuad : CursorMarkKind::Block});
         } else if (const auto kind = planKindOf(mode)) {
-            const bool ok =
-                !eraseDrag && sim::canPlanField(world, sim::WorldBuildInputs(world), hand, tile, *kind);
+            const bool ok = !eraseDrag && sim::canPlanField(world, inputs, hand, tile, *kind);
             marks.push_back({tile, ok ? CursorMarkKind::OkQuad : CursorMarkKind::Block});
         }
         return marks;
     }
 
-    std::optional<sim::Command> placeHouseCommand(const sim::World& world, std::uint8_t hand,
+    std::optional<sim::Command> placeHouseCommand(const sim::World& world,
+                                                  const sim::BuildQueryInputs& inputs, std::uint8_t hand,
                                                   std::uint8_t type, sim::TilePos tile) {
         const auto anchor = houseAnchor(world, type, tile);
         if (!anchor) {
             return std::nullopt;
         }
-        const sim::WorldBuildInputs inputs(world);
         if (!sim::checkHousePlan(world, inputs, hand, type, anchor->x, anchor->y).valid) {
             return std::nullopt;
         }
         return sim::PlaceHousePlan{type, anchor->x, anchor->y};
     }
 
-    std::optional<sim::Command> fieldDragCommand(const sim::World& world, std::uint8_t hand,
-                                                 sim::PlanKind kind, sim::TilePos tile, bool erase) {
+    std::optional<sim::Command> fieldDragCommand(const sim::World& world, const sim::BuildQueryInputs& inputs,
+                                                 std::uint8_t hand, sim::PlanKind kind, sim::TilePos tile,
+                                                 bool erase) {
         if (erase) {
-            if (hasOwnPlan(world, hand, tile, kind)) {
+            if (hasOwnPlan(inputs, hand, tile, kind)) {
                 return sim::RemoveFieldPlan{tile};
             }
-        } else if (sim::canPlanField(world, sim::WorldBuildInputs(world), hand, tile, kind)) {
+        } else if (sim::canPlanField(world, inputs, hand, tile, kind)) {
             return sim::AddFieldPlan{kind, tile};
         }
         return std::nullopt;
     }
 
-    std::optional<sim::Command> eraseDragCommand(const sim::World& world, std::uint8_t hand,
+    std::optional<sim::Command> eraseDragCommand(const sim::BuildQueryInputs& inputs, std::uint8_t hand,
                                                  sim::TilePos tile) {
-        const sim::WorldBuildInputs inputs(world);
         for (const sim::PlanOnTile& plan : sim::planAt(inputs, tile)) {
             if (plan.hand != hand) {
                 continue;

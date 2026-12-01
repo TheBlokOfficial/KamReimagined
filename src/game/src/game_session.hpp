@@ -10,6 +10,7 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
+#include <kr/game/pending_view.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -82,7 +83,7 @@ namespace kr::game {
         void draw(const MapRect& map, const render::TerrainCamera& camera,
                   const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup,
                   sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
-                  std::uint8_t hand, std::span<const QueuedPlan> queued);
+                  std::uint8_t hand, const PendingPlans& pending);
 
         // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
         // skipped), or the empty id: the hit-test of the player's clicks.
@@ -132,7 +133,7 @@ namespace kr::game {
                             std::uint8_t hand);
         // Fills m_decals with the ground decals of `hand` in view and draws them.
         void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
-                              std::span<const QueuedPlan> queued);
+                              const PendingPlans& pending);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
                               sim::EntityId<sim::Group> selectedGroup,
                               sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,

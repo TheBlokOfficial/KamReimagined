@@ -121,7 +121,7 @@ namespace kr::game {
     }
 
     void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
-                            std::uint32_t guiBase, std::size_t guiCount, std::span<const QueuedPlan> queued,
+                            std::uint32_t guiBase, std::size_t guiCount, const PendingPlans& pending,
                             std::vector<render::GroundDecal>& out) {
         const auto& types = world.houseTypes().types;
         const sim::TerrainView terrain = world.terrainView();
@@ -130,26 +130,29 @@ namespace kr::game {
         const auto inView = [&](sim::TilePos tile) {
             return tile.x >= visible.x0 && tile.x < visible.x1 && tile.y >= visible.y0 && tile.y < visible.y1;
         };
-        const auto isQueued = [&](sim::TilePos tile) {
-            return std::any_of(queued.begin(), queued.end(),
-                               [tile](const QueuedPlan& plan) { return plan.tile == tile; });
+        const auto isChanged = [&](sim::TilePos tile) {
+            return std::any_of(
+                pending.fieldChanges().begin(), pending.fieldChanges().end(),
+                [&](const FieldPlanChange& change) { return change.hand == hand && change.tile == tile; });
         };
         world.fieldPlans().forEachAlive([&](sim::EntityId<sim::FieldPlan>, const sim::FieldPlan& plan) {
             const std::uint32_t number = markupNumber(plan.kind);
             // A queued command decides the tile's plan, so the world's one is skipped here.
             if (plan.hand != hand || number == 0 || number > guiCount || !inView(plan.tile) ||
-                isQueued(plan.tile)) {
+                isChanged(plan.tile)) {
                 return;
             }
             out.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, guiBase + number - 1});
         });
-        for (const QueuedPlan& plan : queued) {
-            const std::uint32_t number = plan.kind ? markupNumber(*plan.kind) : 0;
-            if (number != 0 && number <= guiCount && inView(plan.tile)) {
-                out.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, guiBase + number - 1});
+        for (const FieldPlanChange& change : pending.fieldChanges()) {
+            const std::uint32_t number = change.kind ? markupNumber(*change.kind) : 0;
+            if (change.hand == hand && number != 0 && number <= guiCount && inView(change.tile)) {
+                out.push_back(
+                    {change.tile.x, change.tile.y, render::DecalShape::Markup, guiBase + number - 1});
             }
         }
-        world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
+        // A house plan: the world's, unless a queued removal takes it, and the queued new ones (ghosts).
+        const auto ropeOf = [&](const sim::HousePlan& plan) {
             if (plan.hand != hand || plan.type >= types.size()) {
                 return;
             }
@@ -159,7 +162,15 @@ namespace kr::game {
                 return;
             }
             appendRope(types[plan.type], plan.x, plan.y, terrain, guiBase, guiCount, out);
+        };
+        world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
+            if (std::ranges::find(pending.removedHouses(), plan) == pending.removedHouses().end()) {
+                ropeOf(plan);
+            }
         });
+        for (const sim::HousePlan& plan : pending.addedHouses()) {
+            ropeOf(plan);
+        }
     }
 
 }
