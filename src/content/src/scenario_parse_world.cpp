@@ -87,7 +87,7 @@ namespace kr::content::scenario_parse {
     bool Parser::readPlayer(const JsonValue& value, const std::string& path) {
         ScenarioPlayer player;
         if (!isObject(value, path) || !unsupported(value, path, {"controller"}) ||
-            !keys(value, path, {"hand", "allyOf", "houseLock", "unlockRule"}) ||
+            !keys(value, path, {"hand", "allyOf", "houseLock", "unlockRule", "goals"}) ||
             !integerMember(value, "hand", path, player.hand)) {
             return false;
         }
@@ -110,10 +110,40 @@ namespace kr::content::scenario_parse {
                 player.allyOf.push_back(ally);
             }
         }
-        if (!readHouseLocks(value, path, player) || !readUnlockRules(value, path, player)) {
+        if (!readHouseLocks(value, path, player) || !readUnlockRules(value, path, player) ||
+            !readGoals(value, path, player)) {
             return false;
         }
         m_file.players.push_back(std::move(player));
+        return true;
+    }
+
+    // "goals": [{"kind": "victory" | "survive", "condition": n, "target": hand}]; the condition number is
+    // checked when built.
+    bool Parser::readGoals(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
+        static constexpr std::array<std::string_view, 2> kKindNames{"victory", "survive"};
+        const JsonValue goals = value.find("goals");
+        if (!goals.valid()) {
+            return true;
+        }
+        const std::string where = memberPath(path, "goals");
+        std::vector<JsonValue> items;
+        if (!readArray(goals, where, items, m_error)) {
+            return false;
+        }
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const std::string itemPath = indexPath(where, i);
+            ScenarioGoal goal;
+            JsonValue kind;
+            if (!isObject(items[i], itemPath) || !keys(items[i], itemPath, {"kind", "condition", "target"}) ||
+                !required(items[i], "kind", itemPath, kind) ||
+                !readName(kind, memberPath(itemPath, "kind"), kKindNames, goal.kind, m_error) ||
+                !integerMember(items[i], "condition", itemPath, goal.condition) ||
+                !integerMember(items[i], "target", itemPath, goal.target)) {
+                return false;
+            }
+            player.goals.push_back(goal);
+        }
         return true;
     }
 

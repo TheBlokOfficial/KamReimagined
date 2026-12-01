@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "Defeat is judged before victory in the same tick (ADR-0025): from tick 1 hand 0's victory goal holds (hand 1 has no store, school, barracks or town hall) and so does hand 2's, but hand 0's survive goal needs one of its own and fails. Hand 0 loses, hand 2 wins.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [
+    { "hand": 0, "goals": [ { "kind": "victory", "condition": 3, "target": 1 }, { "kind": "survive", "condition": 3, "target": 0 } ] },
+    { "hand": 1 },
+    { "hand": 2, "goals": [ { "kind": "victory", "condition": 3, "target": 1 } ] }
+  ],
+  "units": [
+    { "type": "serf", "owner": 0, "at": [3, 3] },
+    { "type": "serf", "owner": 1, "at": [8, 8] },
+    { "type": "serf", "owner": 2, "at": [12, 12] }
+  ],
+  "expect": [
+    { "at": 0, "hand": 0, "outcome": "none" },
+    { "at": 0, "hand": 2, "outcome": "none" },
+    { "at": 1, "hand": 0, "outcome": "lost" },
+    { "at": 1, "hand": 2, "outcome": "won" },
+    { "at": 30, "hand": 0, "outcome": "lost" },
+    { "at": 30, "hand": 1, "outcome": "none" },
+    { "at": 30, "hand": 2, "outcome": "won" }
+  ]
+}

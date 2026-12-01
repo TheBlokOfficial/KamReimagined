@@ -167,6 +167,12 @@ namespace kr::content {
                     script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
                     script.commands.push_back(command("SET_ALLIANCE", {player.allyOf[j], 1}));
                 }
+                for (const ScenarioGoal& goal : player.goals) {
+                    script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
+                    script.commands.push_back(
+                        command(goal.kind == ScenarioGoalKind::Survive ? "ADD_LOST_GOAL" : "ADD_GOAL",
+                                {goal.condition, 0, 0, goal.target}));
+                }
                 for (std::size_t j = 0; j < player.houseLock.size(); ++j) {
                     const ScenarioHouseLock& lock = player.houseLock[j];
                     script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));

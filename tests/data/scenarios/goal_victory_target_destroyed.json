@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A victory goal is judged by its target's state (ADR-0025): hand 0 wins when hand 1 has no store, school, barracks or town hall left (condition 3), and hand 1, whose survive goal needs one, loses on the same tick. The store is demolished on tick 10; the tick it is gone is measured.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [
+    { "hand": 0, "goals": [ { "kind": "victory", "condition": 3, "target": 1 } ] },
+    { "hand": 1, "goals": [ { "kind": "survive", "condition": 3, "target": 1 } ] }
+  ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [10, 10] } ],
+  "units": [
+    { "type": "serf", "owner": 0, "at": [3, 3] },
+    { "type": "serf", "owner": 1, "at": [12, 12] }
+  ],
+  "orders": [ { "tick": 10, "hand": 1, "demolish": { "house": "store" } } ],
+  "expect": [
+    { "at": 0, "hand": 0, "outcome": "none" },
+    { "at": 0, "hand": 1, "outcome": "none" },
+    { "at": 10, "hand": 0, "outcome": "none" },
+    { "at": 10, "hand": 1, "outcome": "none" },
+    { "at": 11, "hand": 0, "outcome": "won" },
+    { "at": 11, "hand": 1, "outcome": "lost" },
+    { "at": 40, "hand": 0, "outcome": "won" },
+    { "at": 40, "hand": 1, "outcome": "lost" }
+  ]
+}

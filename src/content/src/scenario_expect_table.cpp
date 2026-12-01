@@ -72,6 +72,9 @@ namespace kr::content {
         constexpr std::array<std::string_view, 4> kDepositNames{"stone", "coal", "iron", "gold"};
         constexpr std::array<std::string_view, 3> kFieldNames{"none", "corn", "wine"};
         constexpr std::array<std::string_view, 5> kHouseStateNames{"none", "fenced", "wood", "stone", "done"};
+        static_assert(static_cast<int>(sim::HandOutcome::Won) == static_cast<int>(ScenarioOutcome::Won) &&
+                      static_cast<int>(sim::HandOutcome::Lost) == static_cast<int>(ScenarioOutcome::Lost));
+        constexpr std::array<std::string_view, 3> kOutcomeNames{"none", "won", "lost"};
         constexpr std::array<std::string_view, 5> kPlanNames{"none", "house", "road", "corn", "wine"};
 
         // Parse functions. The generic ones are named by the member of the entry that holds the subject's
@@ -735,6 +738,11 @@ namespace kr::content {
             }
         }
 
+        void handOutcome(C& c) {
+            nameOf(c, "outcome", static_cast<std::size_t>(c.world.handOutcome(c.entry.hand.hand)),
+                   c.entry.hand.outcome, kOutcomeNames);
+        }
+
         void handUnits(C& c) {
             for (const ScenarioStatCount& stat : c.entry.hand.units) {
                 const sim::UnitStats& held = c.world.handStats(c.entry.hand.hand).units[stat.typeId];
@@ -751,6 +759,7 @@ namespace kr::content {
         using HE = ScenarioHouseExpect;
         using AE = ScenarioAreaExpect;
         using TE = ScenarioTileExpect;
+        using HandE = ScenarioHandExpect;
         using CE = ScenarioCountExpect;
         constexpr auto g = &E::group;
         constexpr auto u = &E::unit;
@@ -758,6 +767,7 @@ namespace kr::content {
         constexpr auto a = &E::area;
         constexpr auto t = &E::tile;
         constexpr auto n = &E::count;
+        constexpr auto hd = &E::hand;
         static constexpr ExpectCondition kTable[] = {
             // Group: every living member, in the order the failures are listed.
             {"alive", kGroup, parseInt<g, &GE::alive>, [](C& c) { number(c, "alive", c.living.size(), c.entry.group.alive); }},
@@ -998,6 +1008,7 @@ namespace kr::content {
             {"statsHouses", kHand, parseStats<true>, handHouses},
             {"houseUnlocked", kHand, parseUnlocked, handUnlocked},
             {"statsUnits", kHand, parseStats<false>, handUnits},
+            {"outcome", kHand, parseName<hd, &HandE::outcome, kOutcomeNames>, handOutcome},
         };
         return kTable;
     }

@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A hand with no house, site or unit at start does not count for goals (ADR-0025): hand 0's victory goal about the empty hand 2, and hand 2's own survive goal, are dropped, so nobody wins or loses. Judged as written they would decide on tick 1.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [
+    { "hand": 0, "goals": [ { "kind": "victory", "condition": 3, "target": 2 } ] },
+    { "hand": 1 },
+    { "hand": 2, "goals": [ { "kind": "survive", "condition": 3, "target": 2 } ] }
+  ],
+  "units": [
+    { "type": "serf", "owner": 0, "at": [3, 3] },
+    { "type": "serf", "owner": 1, "at": [12, 12] }
+  ],
+  "expect": [
+    { "during": [0, 30], "hand": 0, "outcome": "none" },
+    { "during": [0, 30], "hand": 1, "outcome": "none" },
+    { "during": [0, 30], "hand": 2, "outcome": "none" }
+  ]
+}
