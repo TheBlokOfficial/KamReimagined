@@ -138,6 +138,9 @@ namespace kr::game {
             m_window.setBorderless(display.windowMode == data::WindowMode::BorderlessFullscreen);
             m_appliedMode = display.windowMode;
         }
+        if (m_ui) {
+            m_ui->setChosenScale(display.uiScale); // the next frame's frameScale() applies it
+        }
     }
 
     void Shell::applyAudio(const data::AudioSettings& audio) {
@@ -165,6 +168,7 @@ namespace kr::game {
             m_settings.menu = m_menu->memory();
             m_settings.display.windowMode = m_menu->display().windowMode;
             m_settings.display.vsync = m_menu->display().vsync;
+            m_settings.display.uiScale = m_menu->display().uiScale;
             m_settings.display.loadFullFonts = m_menu->display().loadFullFonts;
             m_settings.input = m_menu->input();
             m_settings.gameplay = m_menu->gameplay();
@@ -385,9 +389,11 @@ namespace kr::game {
         if (!m_pendingLanguage.empty()) {
             switchLanguage(std::exchange(m_pendingLanguage, {}));
         }
-        m_ui->showCursor(m_window, CursorKind::Default);
         const platform::FramebufferSize size = m_window.framebufferSize();
-        const menu::MenuRequest request = m_menu->update(m_window.input(), size);
+        const int scale = m_ui->frameScale(size); // before the cursor: a change rebuilds it
+        m_ui->showCursor(m_window, CursorKind::Default);
+        const menu::MenuRequest request =
+            m_menu->update(m_window.input(), {size.width / scale, size.height / scale}, scale);
         applyDisplay(m_menu->display()); // the Options page changes it live
         applyAudio(m_menu->audio());
         switch (request.kind) {
@@ -442,6 +448,7 @@ namespace kr::game {
         m_settings.menu = m_menu->memory();
         m_settings.display.windowMode = m_menu->display().windowMode;
         m_settings.display.vsync = m_menu->display().vsync;
+        m_settings.display.uiScale = m_menu->display().uiScale;
         m_settings.input = m_menu->input();
         m_settings.gameplay = m_menu->gameplay();
         m_settings.audio = m_menu->audio();

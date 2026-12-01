@@ -90,6 +90,24 @@ namespace kr::menu {
             false;
     }
 
+    ui::ControlId Section::dropdown(const std::string& caption, std::vector<std::string> items,
+                                    int selected) {
+        // One row: the caption left, the dropdown on the right.
+        constexpr int kDropdownWidth = 80;
+        const int top = row(kLineHeight);
+        m_tree.addLabel({contentX(), top, kContentWidth - kDropdownWidth - 10, kLineHeight}, caption,
+                        ui::FontId::Metal, m_page);
+        const ui::ControlId id = m_tree.addDropdown(
+            {contentX() + kContentWidth - kDropdownWidth, top, kDropdownWidth, kLineHeight}, m_page);
+        std::vector<ui::DropItem> rows;
+        for (std::string& item : items) {
+            rows.push_back({.text = std::move(item), .swatch = std::nullopt, .selectable = true});
+        }
+        m_tree.setDropdownItems(id, std::move(rows));
+        m_tree.setDropdownSelected(id, selected);
+        return id;
+    }
+
     ui::Box Section::end() {
         const int height = roundUpToGrid(m_cursor + kPad - m_y);
         m_tree.control(m_bevel).box.height = height - m_headerHeight;

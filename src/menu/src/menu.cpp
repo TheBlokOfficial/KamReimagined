@@ -61,7 +61,8 @@ namespace kr::menu {
         }
     }
 
-    MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer) {
+    MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer, int scale) {
+        m_tree.setPointerScale(scale);
         // Remake centres one tile on the window's centre and repeats from there (TKMImage tiling), so the
         // pattern starts at that phase rather than at the corner: begin one tile left/above the first
         // visible tile start and widen the box to compensate.

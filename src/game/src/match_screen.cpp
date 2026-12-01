@@ -43,9 +43,9 @@ namespace kr::game {
         }
 
         // Where the world goes in a framebuffer: the map view right of the 224 px panel. Without UI the world
-        // has the whole window.
-        MapRect makeMapRect(platform::FramebufferSize framebuffer, bool hasUi) {
-            return hasUi ? mapRect(framebuffer, kPanelWidth) : mapRect(framebuffer);
+        // has the whole window. The panel is `scale` times wider on screen; the world stays unscaled.
+        MapRect makeMapRect(platform::FramebufferSize framebuffer, bool hasUi, int scale) {
+            return hasUi ? mapRect(framebuffer, kPanelWidth * scale) : mapRect(framebuffer);
         }
 
         std::string baseTitle(const std::string& scenarioDescription) {
@@ -81,7 +81,8 @@ namespace kr::game {
                              Autosave autosave, SaveAs saveAs)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
           m_mapName(host.mapName), m_options(host.options), m_session(std::move(session)),
-          m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr)),
+          m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize()) : 1),
+          m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_session.setLocalHand(inputOptions.localHand);
@@ -173,7 +174,10 @@ namespace kr::game {
             m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
         }
         if (m_ui != nullptr) {
-            const platform::FramebufferSize size = m_window.framebufferSize();
+            // The popups centre in the logical window (the UI's pixels).
+            const platform::FramebufferSize framebuffer = m_window.framebufferSize();
+            const platform::FramebufferSize size{framebuffer.width / m_uiScale,
+                                                 framebuffer.height / m_uiScale};
             m_ui->panel().setMatchInfo(m_mapName, m_session.world().tickCount());
             m_ui->panel().setGoalRows(
                 describeGoals(m_session.world(), m_input.localHand(), m_ui->panel().texts()),
@@ -370,10 +374,12 @@ namespace kr::game {
         if (framebuffer.width <= 0 || framebuffer.height <= 0) {
             return; // minimised: keep the map view
         }
-        m_map = makeMapRect(framebuffer, m_ui != nullptr);
         if (m_ui) {
-            m_ui->panel().relayout(framebuffer.height);
+            m_uiScale = m_ui->frameScale(framebuffer);
+            m_ui->panel().setScale(m_uiScale);
+            m_ui->panel().relayout(framebuffer.height / m_uiScale);
         }
+        m_map = makeMapRect(framebuffer, m_ui != nullptr, m_uiScale);
     }
 
     // The pointer stays in the window for the whole map drag and for a troop direction choice, as in

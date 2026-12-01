@@ -3,6 +3,7 @@
 #include <kr/ui/widgets.hpp>
 
 #include <string>
+#include <vector>
 
 namespace kr::menu {
 
@@ -27,6 +28,9 @@ namespace kr::menu {
         ui::ControlId slider(const std::string& caption, int maxValue, int value, bool enabled = true);
         void disabledButton(const std::string& caption);
         void disabledDropdown();
+        // A row with a caption and, right of it, a dropdown with `items`, `selected` shown; its id (reported
+        // in `UiUpdate::dropChanges`). Reusable by the in-match settings form.
+        ui::ControlId dropdown(const std::string& caption, std::vector<std::string> items, int selected);
 
         // Reserves a row of `height` and returns its top; for a widget the section does not know. Checkbox
         // rows touch each other, any other neighbour gets a 10 px gap.

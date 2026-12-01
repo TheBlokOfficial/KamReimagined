@@ -51,8 +51,9 @@ namespace kr::render {
 
         // Draws `list` over the framebuffer of `framebuffer` pixels: sets the viewport to the whole buffer
         // and leaves blending and scissoring off. The scissor stack must be balanced
-        // (UiDrawList::scissorDepth() == 0).
-        void draw(const UiDrawList& list, Viewport framebuffer) const;
+        // (UiDrawList::scissorDepth() == 0). The list's pixels are logical: each covers `scale` x `scale`
+        // framebuffer pixels (nearest neighbour, the atlas is sampled by texel).
+        void draw(const UiDrawList& list, Viewport framebuffer, std::int32_t scale = 1) const;
 
     private:
         struct Impl;

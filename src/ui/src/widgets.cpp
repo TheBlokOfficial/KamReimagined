@@ -528,15 +528,14 @@ namespace kr::ui {
         }
         const bool pressBefore = m_pressed != kNoControl;
 
+        // Whole logical pixels: the framebuffer pixel is floored first, so the scale divides an integer.
         const platform::PointerPosition pointer = input.pointer();
-        m_hovered = input.pointerInside() ? hitTest(static_cast<int>(std::floor(pointer.x)),
-                                                    static_cast<int>(std::floor(pointer.y)))
-                                          : kNoControl;
+        const int pointerX = static_cast<int>(std::floor(pointer.x)) / m_pointerScale;
+        const int pointerY = static_cast<int>(std::floor(pointer.y)) / m_pointerScale;
+        m_hovered = input.pointerInside() ? hitTest(pointerX, pointerY) : kNoControl;
 
         // Track bars: a left press in the bar strip starts a drag, the value follows the pointer while the
         // button is held and the pointer is within the strip's rows, the wheel steps by one.
-        const int pointerX = static_cast<int>(std::floor(pointer.x));
-        const int pointerY = static_cast<int>(std::floor(pointer.y));
         updateDropdown(input, pointerX, pointerY, result);
         const auto isTrackBar = [this](ControlId id) {
             return id != kNoControl && m_controls[id].kind == ControlKind::TrackBar;
