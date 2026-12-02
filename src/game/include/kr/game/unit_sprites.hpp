@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -33,6 +34,9 @@ namespace kr::game {
         // visible. The fog of war plugs in here (roadmap, "Kierunki produktu"), so entities carry no
         // visibility flags. Applies to units, flags and houses alike.
         std::span<const std::uint8_t> visibleTiles;
+        // The viewing player, whose own houses are always drawn live, also on grey ground (fog-of-war.md,
+        // Sight sources); empty: none.
+        std::optional<std::uint8_t> ownHand;
     };
 
     // The group whose flag draws with team colour index `team` (render::selectedFlagTeam) instead of its

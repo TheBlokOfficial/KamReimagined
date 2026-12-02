@@ -146,11 +146,13 @@ TEST_CASE("a house draws its body, flagpole and flags at its position, lifted an
     const Terrain terrain = flatTerrain(85); // lift 60
     const auto out = collect(terrain, {{kBakery, 2, 3, 4}});
     // Anchor (120, 160); sort key 160 - 20 + 15 (the wood frame's bottom is lower than the body's).
+    // Every layer is darkened by the fog of the position tile.
+    const std::uint32_t fog = kr::render::fogTileCode(3, 4);
     const std::vector<SpriteInstance> expected{
-        {20, 10, kBase + kBody, 155 * kKey},
-        {123, 63, spriteWithTeam(kBase + kPole, 3), 155 * kKey},
-        {130, 50, spriteWithTeam(kBase + kFlagA, 3), 155 * kKey},
-        {121, 102, spriteWithTeam(kBase + kFlagB, 3), 155 * kKey},
+        {20, 10, kBase + kBody, 155 * kKey, kr::render::kRevealFull, fog},
+        {123, 63, spriteWithTeam(kBase + kPole, 3), 155 * kKey, kr::render::kRevealFull, fog},
+        {130, 50, spriteWithTeam(kBase + kFlagA, 3), 155 * kKey, kr::render::kRevealFull, fog},
+        {121, 102, spriteWithTeam(kBase + kFlagB, 3), 155 * kKey, kr::render::kRevealFull, fog},
     };
     CHECK(out == expected);
 }
@@ -239,7 +241,8 @@ TEST_CASE("house flags step with the tick and every layer keeps the body's sort 
     for (const std::uint32_t tick : {1U, 4U}) {
         const auto out = collect(terrain, {{kBakery, 0, 3, 4}}, tick);
         REQUIRE(out.size() == 4);
-        CHECK(out[2] == SpriteInstance{131, 112, spriteWithTeam(kBase + kFlagB, 1), 155 * kKey});
+        CHECK(out[2] == SpriteInstance{131, 112, spriteWithTeam(kBase + kFlagB, 1), 155 * kKey,
+                                       kr::render::kRevealFull, kr::render::fogTileCode(3, 4)});
     }
     CHECK(collect(terrain, {{kBakery, 0, 3, 4}}, 2)[2].sprite == spriteWithTeam(kBase + kFlagA, 1));
     CHECK(collect(terrain, {{kBakery, 255, 3, 4}})[1].sprite == kBase + kPole); // no colour past 254
@@ -484,20 +487,22 @@ TEST_CASE("a house under construction draws revealed bodies and its supplies, no
     site.stoneSupply = 3;
     site.wareIn[0] = 4; // a finished house's piles, animations and flags stay out
     site.state = kr::sim::HouseWorkState::Work;
-    CHECK(collectSite(site) == std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey, 30000},
-                                                           {130, 140, kBase + 260, 155 * kKey},
-                                                           {150, 120, kBase + 268, 155 * kKey}});
+    const std::uint32_t fog = kr::render::fogTileCode(3, 4);
+    constexpr std::uint32_t kFull = kr::render::kRevealFull;
+    CHECK(collectSite(site) == std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey, 30000, fog},
+                                                           {130, 140, kBase + 260, 155 * kKey, kFull, fog},
+                                                           {150, 120, kBase + 268, 155 * kKey, kFull, fog}});
 
     site.build = kr::sim::BuildState::Stone;
     site.woodStep = 65535;
     site.stoneStep = 100;
     site.woodSupply = 9; // clamped to the sixth sprite
     site.stoneSupply = 0;
-    CHECK(collectSite(site) == std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey},
-                                                           {20, 70, kBase + kBody, 155 * kKey, 100},
+    CHECK(collectSite(site) == std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey, kFull, fog},
+                                                           {20, 70, kBase + kBody, 155 * kKey, 100, fog},
                                                            {120 + dat.records[7]->buildSupply[0][5].moveX,
                                                             160 + dat.records[7]->buildSupply[0][5].moveY,
-                                                            kBase + 264, 155 * kKey}});
+                                                            kBase + 264, 155 * kKey, kFull, fog}});
 
     site.build = kr::sim::BuildState::Fenced; // progress 0: no body
     site.woodStep = 0;

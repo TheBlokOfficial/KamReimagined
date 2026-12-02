@@ -339,7 +339,7 @@ TEST_CASE("Visible tiles leave out units, flags and houses on hidden tiles", "[g
     for (std::int32_t x = 0; x < view.width; ++x) {
         visible[view.tileIndex(x, 8)] = 1;
     }
-    const WorldDrawList list = build(world, dat, sprites, {.visibleTiles = visible});
+    const WorldDrawList list = build(world, dat, sprites, {.visibleTiles = visible, .ownHand = {}});
     REQUIRE(list.sprites.size() == 1);
     CHECK(list.sprites[0].y < 8 * 40 + 24);
     CHECK(list.houses.empty());
@@ -354,11 +354,13 @@ TEST_CASE("Only units and flags whose tile lies in the unit clip are drawn", "[g
     REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 9, 9).empty());
 
     // [3, 12) x [3, 12): the militia and his flag are out, the serf in; houses are the layer's to clip.
-    const WorldDrawList list = build(world, dat, sprites, {.unitClip = {3, 3, 12, 12}, .visibleTiles = {}});
+    const WorldDrawList list =
+        build(world, dat, sprites, {.unitClip = {3, 3, 12, 12}, .visibleTiles = {}, .ownHand = {}});
     REQUIRE(list.sprites.size() == 1);
     CHECK(list.sprites[0].x == 6 * 40 + 20 - 4);
     CHECK(list.houses.size() == 1);
-    CHECK(build(world, dat, sprites, {.unitClip = {2, 2, 3, 3}, .visibleTiles = {}}).sprites.size() == 2);
+    CHECK(build(world, dat, sprites, {.unitClip = {2, 2, 3, 3}, .visibleTiles = {}, .ownHand = {}})
+              .sprites.size() == 2);
 }
 
 TEST_CASE("The unit clip is the view widened by KaM Remake's 2 tile margin", "[game][unit_sprites]") {

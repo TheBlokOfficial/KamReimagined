@@ -101,6 +101,8 @@ namespace kr::render {
             std::int32_t anchorY = 0; // the same, lifted
             std::int32_t sortKey = 0;
             std::uint32_t archiveBase = 0;
+            // fogTileCode of the position tile: an own house on grey ground is darkened like a map object.
+            std::uint32_t fogTile = 0;
         };
 
         void addLayer(const HousePlacement& place, const SpriteGeometry& sprite, std::int32_t slot,
@@ -108,7 +110,7 @@ namespace kr::render {
                       std::vector<SpriteInstance>& out, std::uint32_t reveal = kRevealFull) {
             out.push_back({place.anchorX + sprite.pivotX + moveX, place.anchorY + sprite.pivotY + moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), team),
-                           place.sortKey, reveal});
+                           place.sortKey, reveal, place.fogTile});
         }
 
         // Build supply sprites (houses.dat slots 259.. timber, 266.. stone, one per count 1..6): their
@@ -129,7 +131,7 @@ namespace kr::render {
             const data::HouseBuildSupplyOffset& move = record.buildSupply[ware][level];
             out.push_back({place.anchorX + move.moveX, place.anchorY + move.moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), 0),
-                           place.sortKey});
+                           place.sortKey, kRevealFull, place.fogTile});
         }
 
     }
@@ -241,7 +243,8 @@ namespace kr::render {
             // (house-render.md §1), sampled exactly at the vertex so nothing is interpolated.
             const std::int32_t lift = spriteLiftAt(view, 2 * house.x * kTile, (house.y + 1) * kTile);
             const HousePlacement place{house.x * kTile, house.y * kTile - lift,
-                                       houseSortKey(*record, sprites, *body, house.y), archiveBase};
+                                       houseSortKey(*record, sprites, *body, house.y), archiveBase,
+                                       fogTileCode(house.x, house.y)};
             if (house.build != sim::BuildState::Done) {
                 if (house.woodStep > 0) {
                     if (const SpriteGeometry* wood = geometryOf(sprites, record->woodPic)) {
