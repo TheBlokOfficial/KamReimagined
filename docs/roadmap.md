@@ -8,7 +8,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 ## Najbliższe sesje
 
 1. **Faza 5: implementacja** ([notatka sesji 142](sessions/2026-12-02-phase5-fog-s1-s2.md)). Sesja 142: mgła S1 (rdzeń
-   w `sim`) i S2 (render) zrobione, research R0b gotowy; dalej mgła S3. Projekt: ADR-0029
+   w `sim`) i S2 (render) zrobione, research R0b gotowy; dalej mgła S2b (poprawki wyglądu po teście właściciela, lista w notatce), potem S3. Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S5](decisions/0029-fog-of-war.md) (rdzeń, render jako pierwszy widoczny efekt, dane i słownictwo
