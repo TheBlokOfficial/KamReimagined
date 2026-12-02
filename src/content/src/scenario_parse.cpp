@@ -147,8 +147,8 @@ namespace kr::content::scenario_parse {
         int format = 0;
         if (!isObject(root, "the file") ||
             !keys(root, "",
-                  {"format", "description", "seed", "localHand", "defaultGoals", "terrain", "roads", "fields",
-                   "players", "houses", "units", "groups", "orders", "expect", "checks", "slow",
+                  {"format", "description", "seed", "localHand", "defaultGoals", "fog", "terrain", "roads",
+                   "fields", "players", "houses", "units", "groups", "orders", "expect", "checks", "slow",
                    "knownBug"}) ||
             !integerMember(root, "format", "", format)) {
             return false;
@@ -180,6 +180,17 @@ namespace kr::content::scenario_parse {
                 m_file.defaultGoals = DefaultGoals::Fight;
             } else if (text != "none") {
                 return fail(goals, "defaultGoals", "must be \"none\", \"build\" or \"fight\"");
+            }
+        }
+        if (const JsonValue fog = root.find("fog"); fog.valid()) {
+            std::string_view text;
+            if (!readString(fog, "fog", text, m_error)) {
+                return false;
+            }
+            if (text == "dynamic") {
+                m_file.fog = sim::FogMode::Dynamic;
+            } else if (text != "classic") {
+                return fail(fog, "fog", "must be \"classic\" or \"dynamic\"");
             }
         }
         if (const JsonValue slow = root.find("slow");

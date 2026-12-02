@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "description": "Dynamic fog (ADR-0029): a militia (sight 9) makes the tiles around it visible and explored; a tile far beyond its sight is neither. Unit sight only.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [5, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [34, 5], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [5, 9], "explored": true, "visible": true },
+    { "at": 3, "tile": [30, 5], "explored": false, "visible": false },
+    { "at": 3, "tile": [5, 9], "forHand": 1, "explored": false, "visible": false }
+  ]
+}

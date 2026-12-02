@@ -195,7 +195,7 @@ namespace kr::content::scenario_parse {
                                                                       "tile",  "units", "groups", "hand"};
         // The keys the entry accepts: time, subject and every condition of the table.
         static const std::vector<std::string_view> kKeys = [] {
-            std::vector<std::string_view> all{"at", "by", "during"};
+            std::vector<std::string_view> all{"at", "by", "during", "forHand"};
             all.insert(all.end(), kSubjectKeys.begin(), kSubjectKeys.end());
             for (const ExpectCondition& row : expectTable()) {
                 all.push_back(row.key);
@@ -273,6 +273,16 @@ namespace kr::content::scenario_parse {
         }
         if (conditions == 0) {
             return fail(value, path, "needs at least one condition");
+        }
+        // The fog group a tile entry reads (explored, visible); `hand` is taken by the hand subject.
+        if (const JsonValue forHand = value.find("forHand"); forHand.valid()) {
+            if (entry.subject != ScenarioSubjectKind::Tile) {
+                return fail(forHand, memberPath(path, "forHand"), "is only a key of a tile entry");
+            }
+            if (!integer(forHand, memberPath(path, "forHand"), entry.tile.forHand, std::uint8_t{0},
+                         std::uint8_t{255})) {
+                return false;
+            }
         }
         for (const ExpectCondition& row : table) {
             if ((row.subjects & subjectBit) != 0 && value.find(row.key).valid() &&

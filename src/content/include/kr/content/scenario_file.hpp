@@ -4,6 +4,7 @@
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/unit_dat.hpp>
+#include <kr/sim/fog.hpp>
 
 #include <array>
 #include <cstddef>
@@ -415,6 +416,10 @@ namespace kr::content {
         std::optional<std::int32_t> healthMin;
         std::optional<std::int32_t> healthMax;
         std::optional<ScenarioPlan> plan;
+        // Fog (ADR-0029), read through the fog group of `forHand` (default 0); `hand` names the hand subject.
+        std::uint8_t forHand = 0;
+        std::optional<bool> explored;
+        std::optional<bool> visible;
     };
 
     enum class ScenarioTimeKind : std::uint8_t {
@@ -521,6 +526,7 @@ namespace kr::content {
         std::uint64_t seed = 0;
         std::uint8_t localHand = 0;
         DefaultGoals defaultGoals = DefaultGoals::None; // the mission flags' default goals (OriginalMap)
+        sim::FogMode fog = sim::FogMode::Classic;       // ADR-0029; a file without the header is classic
         ScenarioTerrain terrain;
         std::vector<ScenarioPoint> roads;       // tiles laid with a road before the houses are placed
         std::vector<ScenarioFieldSetup> fields; // in file order
