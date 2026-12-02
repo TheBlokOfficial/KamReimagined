@@ -282,18 +282,21 @@ float brightnessAt(vec2 local) {
 // Fog level quantised per tile texel like the light (deviations #8, #12): linear over the triangle the texel
 // centre falls in. The quad's diagonal joins the two corners that differ least, so a lone odd corner gets its
 // own triangle; a tie keeps the NW-SE diagonal.
-float fogAt(vec2 local) {
+// Returns (explored, visible), both interpolated with the same triangle weights: a corner is explored when
+// its level is above 0 and visible at 255.
+vec2 fogAt(vec2 local) {
     vec2 centre = texelCentre(local);
     float u = centre.x;
     float v = centre.y;
-    float a = vFog.x;
-    float b = vFog.y;
-    float c = vFog.z;
-    float d = vFog.w;
-    if (abs(a - d) <= abs(b - c)) {
-        return u >= v ? a * (1.0 - u) + b * (u - v) + d * v : a * (1.0 - v) + c * (v - u) + d * u;
+    vec4 w;
+    if (abs(vFog.x - vFog.w) <= abs(vFog.y - vFog.z)) {
+        w = u >= v ? vec4(1.0 - u, u - v, 0.0, v) : vec4(1.0 - v, 0.0, v - u, u);
+    } else {
+        w = u + v <= 1.0 ? vec4(1.0 - u - v, u, v, 0.0) : vec4(0.0, 1.0 - v, 1.0 - u, u + v - 1.0);
     }
-    return u + v <= 1.0 ? a * (1.0 - u - v) + b * u + c * v : b * (1.0 - v) + c * (1.0 - u) + d * (u + v - 1.0);
+    vec4 explored = vec4(greaterThan(vFog, vec4(0.0)));
+    vec4 visible = vec4(greaterThanEqual(vFog, vec4(0.999)));
+    return vec2(dot(w, explored), dot(w, visible));
 }
 
 // The unlit colour of a pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`: the
@@ -318,7 +321,8 @@ void main() {
     uvec2 animation = animationSource(vLook.x & 0x3FFu, (vLook.x >> 10u) & 3u);
     vec3 colour = footprintAt(vLocal, stepX, stepY, animation);
     vec3 lit = clamp(colour * brightnessAt(vLocal), 0.0, 1.0);
-    oColour = vec4(fogShade(lit, fogAt(vLocal)), 1.0);
+    vec2 fog = fogAt(vLocal);
+    oColour = vec4(fogShade(lit, fog.x, fog.y), 1.0);
 }
 )glsl";
 
