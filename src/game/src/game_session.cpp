@@ -117,6 +117,7 @@ namespace kr::game {
         glViewport(map.x, 0, map.size.width, map.size.height);
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
+        updateFog(hand);
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
             drawGroundDecals(camera, map.size, hand, pending);
@@ -133,6 +134,19 @@ namespace kr::game {
         if (hover) {
             m_terrainRenderer.drawHighlight(camera, map.size, *hover);
         }
+    }
+
+    void GameSession::updateFog(std::uint8_t hand) {
+        const std::uint64_t tick = m_world.tickCount();
+        if (m_fogBuilt && m_fogTick == tick && m_fogHand == hand) {
+            return;
+        }
+        const sim::TerrainView terrain = m_world.terrainView();
+        buildFogVertices(m_world.fog(), hand, terrain.width, terrain.height, m_fog);
+        m_terrainRenderer.setFog(terrain.vertexWidth(), terrain.vertexHeight(), m_fog.vertices);
+        m_fogTick = tick;
+        m_fogHand = hand;
+        m_fogBuilt = true;
     }
 
     void GameSession::drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view,
@@ -172,7 +186,7 @@ namespace kr::game {
                                        const PendingPlans& pending) {
         const sim::TerrainView terrain = m_world.terrainView();
         const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
-                                     .visibleTiles = {}};
+                                     .visibleTiles = m_fog.visibleTiles};
         SelectedFlag flag;
         const sim::Group* selected = m_world.groups().get(selectedGroup);
         if (selected != nullptr && selected->owner < m_playerColors.size()) {
@@ -183,6 +197,7 @@ namespace kr::game {
                            {m_sprites->geometry(render::WorldArchive::Units),
                             m_sprites->archiveBase(render::WorldArchive::Units)},
                            unitAlpha(frameAlpha(), m_smoothUnits), filter, m_drawList, flag);
+        m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
         m_sprites->beginFrame(terrain, camera, view, tick);
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);

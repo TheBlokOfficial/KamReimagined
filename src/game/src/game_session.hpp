@@ -10,6 +10,7 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
+#include <kr/game/fog_texture.hpp>
 #include <kr/game/pending_view.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
@@ -156,6 +157,8 @@ namespace kr::game {
         void addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
                             std::uint8_t hand, const PendingPlans& pending);
         // Fills m_decals with the ground decals of `hand` in view and draws them.
+        // Rebuilds m_fog and uploads it to the terrain when the tick or `hand` changed since the last call.
+        void updateFog(std::uint8_t hand);
         void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
                               const PendingPlans& pending);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
@@ -194,6 +197,11 @@ namespace kr::game {
         std::vector<sim::Command> m_issued;           // presentation only, never saved
         // Presentation only, not saved: a load mid-fall drops the animation. Pruned as it is drawn.
         std::vector<render::FallingTree> m_fallingTrees;
+        // The local hand's fog (ADR-0029), rebuilt when the tick or the hand changes (updateFog).
+        FogBuffers m_fog;
+        std::uint64_t m_fogTick = 0;
+        std::uint8_t m_fogHand = 0;
+        bool m_fogBuilt = false;
     };
 
 }

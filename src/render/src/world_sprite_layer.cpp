@@ -421,7 +421,7 @@ namespace kr::render {
         assert(m_frameOpen && "finishFrame without beginFrame");
         m_frameOpen = false;
         m_sorter.sort(m_instances);
-        m_renderer.draw(m_instances, m_frame.camera, m_frame.viewport);
+        m_renderer.draw(m_instances, m_frame.camera, m_frame.viewport, m_fogTexture);
     }
 
     std::span<const std::uint32_t> WorldSpriteLayer::lastFrameOrder() const noexcept {

@@ -37,8 +37,9 @@ uint animLayerCount(uint info) {
 layout(binding = 0) uniform usampler2D uHeights;    // R8UI, (W + 1) x (H + 1) vertices
 layout(binding = 1) uniform usampler2D uAppearance; // RGBA16UI, W x H tiles: packTileLook()
 layout(binding = 4) uniform usampler2D uOverlays;   // R16UI, W x H tiles: overlay picture, 0 = none
+layout(binding = 5) uniform sampler2D uFog;         // RG8, (W + 1) x (H + 1) vertices: R fog level
 
-uniform ivec2 uMapSize;     // in tiles
+uniform ivec2 uMapSize;    // in tiles
 uniform ivec2 uFirstTile;   // top-left tile of the drawn range
 uniform int uRangeWidth;    // tiles per drawn row
 uniform vec2 uOrigin;       // screen pixel of map texel (0, 0), y down
@@ -49,6 +50,7 @@ out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
 flat out vec4 vLight; // corner lights: top-left, top-right, bottom-left, bottom-right
 flat out uvec4 vLook; // packed TileLook
 flat out uint vOverlay;
+out float vFog;       // fog level, interpolated: the soft edge between levels
 
 // Two triangles split along the NW-SE diagonal, as in KaM Remake.
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
@@ -93,6 +95,7 @@ void main() {
                   lightAt(tile + ivec2(1, 1)));
     vLook = texelFetch(uAppearance, tile, 0);
     vOverlay = texelFetch(uOverlays, tile, 0).r;
+    vFog = texelFetch(uFog, vertex, 0).r;
 }
 )glsl";
 
@@ -111,6 +114,7 @@ in vec2 vLocal;
 flat in vec4 vLight;
 flat in uvec4 vLook;
 flat in uint vOverlay;
+in float vFog;
 
 out vec4 oColour;
 
@@ -295,7 +299,8 @@ void main() {
     vec2 stepY = dFdy(vLocal);
     uvec2 animation = animationSource(vLook.x & 0x3FFu, (vLook.x >> 10u) & 3u);
     vec3 colour = footprintAt(vLocal, stepX, stepY, animation);
-    oColour = vec4(clamp(colour * brightnessAt(vLocal), 0.0, 1.0), 1.0);
+    vec3 lit = clamp(colour * brightnessAt(vLocal), 0.0, 1.0);
+    oColour = vec4(fogShade(lit, vFog), 1.0);
 }
 )glsl";
 

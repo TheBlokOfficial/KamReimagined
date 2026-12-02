@@ -93,7 +93,8 @@ TEST_CASE("a map object sits at its tile corner plus pivot, lifted by the height
     const auto out = collect(terrain, elements);
     REQUIRE(out.size() == 1);
     // Anchor (40, 80); foot at y 80 - 25 + 30 = 85.
-    CHECK(out[0] == SpriteInstance{30, 80 - 60 - 25, kTree, 85 * kKey});
+    CHECK(out[0] == SpriteInstance{30, 80 - 60 - 25, kTree, 85 * kKey, kr::render::kRevealFull,
+                                   kr::render::fogTileCode(1, 2)});
 }
 
 TEST_CASE("the frame follows the tick and the height stays at the first frame's foot", "[render]") {
@@ -110,8 +111,12 @@ TEST_CASE("the frame follows the tick and the height stays at the first frame's 
     // Foot of frame 0 (kTree) at anchor (80, 80): x 80 - 10 + 10 = 80 (160 half pixels), y 85.
     const std::int32_t lift = spriteLiftAt(terrain.view(), 160, 85);
     REQUIRE(lift > 0);
-    CHECK(collect(terrain, elements, 0)[0] == SpriteInstance{70, 80 - lift - 25, kTree, 85 * kKey});
-    CHECK(collect(terrain, elements, 4)[0] == SpriteInstance{63, 80 - lift - 36, kTreeWide, 85 * kKey});
+    CHECK(collect(terrain, elements, 0)[0] == SpriteInstance{70, 80 - lift - 25, kTree, 85 * kKey,
+                                                             kr::render::kRevealFull,
+                                                             kr::render::fogTileCode(2, 2)});
+    CHECK(collect(terrain, elements, 4)[0] == SpriteInstance{63, 80 - lift - 36, kTreeWide, 85 * kKey,
+                                                             kr::render::kRevealFull,
+                                                             kr::render::fogTileCode(2, 2)});
     CHECK(collect(terrain, elements, 5)[0].sprite == kTree);
     CHECK(collect(terrain, elements, 3'000'000'001U)[0].sprite == kTreeWide); // 3e9 + 1 mod 3 == 1
 }
@@ -126,10 +131,11 @@ TEST_CASE("corn draws four sprites and grapes two, with KaM Remake's anchors and
     corn.setTileObject(1, 1, 58);
     const auto cornSprites = collect(corn, elements, 0);
     // Sub-anchors (50, 50), (70, 50), (50, 70), (70, 70); sort keys from frame 0: anchor y + 5.
-    const std::vector<SpriteInstance> expectedCorn{{40, 25, kTree, 55 * kKey},
-                                                   {53, 14, kTreeWide, 55 * kKey},
-                                                   {33, 34, kTreeWide, 75 * kKey},
-                                                   {60, 45, kTree, 75 * kKey}};
+    const std::vector<SpriteInstance> expectedCorn{
+        {40, 25, kTree, 55 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(1, 1)},
+        {53, 14, kTreeWide, 55 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(1, 1)},
+        {33, 34, kTreeWide, 75 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(1, 1)},
+        {60, 45, kTree, 75 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(1, 1)}};
     CHECK(cornSprites == expectedCorn);
     // One tick later every sub-sprite shows the other frame.
     const auto nextTick = collect(corn, elements, 1);
@@ -139,8 +145,9 @@ TEST_CASE("corn draws four sprites and grapes two, with KaM Remake's anchors and
 
     Terrain grapes = flat;
     grapes.setTileObject(1, 1, 54);
-    const std::vector<SpriteInstance> expectedGrapes{{40, 31, kTree, 61 * kKey},
-                                                     {53, 20, kTreeWide, 61 * kKey}};
+    const std::vector<SpriteInstance> expectedGrapes{
+        {40, 31, kTree, 61 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(1, 1)},
+        {53, 20, kTreeWide, 61 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(1, 1)}};
     CHECK(collect(grapes, elements, 0) == expectedGrapes);
 }
 
@@ -166,8 +173,10 @@ TEST_CASE("objects without a picture are not drawn, the last column and row are"
     terrain.setTileObject(5, 5, 1); // last tile
     const auto out = collect(terrain, elements);
     REQUIRE(out.size() == 3);
-    CHECK(out[0] == SpriteInstance{190, 15, kTree, 45 * kKey});
-    CHECK(out[2] == SpriteInstance{190, 175, kTree, 205 * kKey});
+    CHECK(out[0] ==
+          SpriteInstance{190, 15, kTree, 45 * kKey, kr::render::kRevealFull, kr::render::fogTileCode(5, 1)});
+    CHECK(out[2] == SpriteInstance{190, 175, kTree, 205 * kKey, kr::render::kRevealFull,
+                                   kr::render::fogTileCode(5, 5)});
 }
 
 TEST_CASE("objects are added row by row and sort by foot y, ties in row-major order", "[render]") {

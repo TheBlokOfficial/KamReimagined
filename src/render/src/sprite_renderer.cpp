@@ -1,3 +1,4 @@
+#include "fog_shading.hpp"
 #include "gl_handles.hpp"
 #include "gl_program.hpp"
 #include "sprite_atlas_gl.hpp"
@@ -32,12 +33,15 @@ flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
 flat out int vPage;
 flat out int vTeam;         // 0: no team colour
 flat out int vReveal;       // 65535: drawn whole, below: revealed by the body mask
+flat out int vFogTile;      // SpriteInstance::reserved0: (tile x + 1) | (tile y + 1) << 16, 0 = no fog
 
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 
 void main() {
     ivec4 instance = uInstances[2 * (gl_VertexID / 6)];
-    vReveal = uInstances[2 * (gl_VertexID / 6) + 1].x;
+    ivec4 second = uInstances[2 * (gl_VertexID / 6) + 1];
+    vReveal = second.x;
+    vFogTile = second.y;
     uint slot = uint(instance.z) & 0xFFFFFFu; // kSpriteSlotMask
     uvec4 entry = slot < uint(uEntries.length()) ? uEntries[slot] : uvec4(0u);
     ivec2 size = ivec2(entry.y & 0xFFFFu, entry.y >> 16);
@@ -60,13 +64,17 @@ layout(binding = 0) uniform sampler2DArray uAtlas;
 layout(binding = 1) uniform sampler2DArray uMasks;
 layout(std430, binding = 2) readonly buffer TeamColours { uint uTeamColours[]; }; // RGBA8, team k at k - 1
 
+layout(binding = 2) uniform sampler2D uFog; // TerrainRenderer::fogTexture(), RG8 per map vertex, bilinear
+
 uniform int uTeamCount;
+uniform bool uFogOn; // false: no fog texture bound, sprites are drawn as they are
 
 in vec2 vTexel;
 flat in ivec4 vRect;
 flat in int vPage;
 flat in int vTeam;
 flat in int vReveal;
+flat in int vFogTile;
 
 out vec4 fragColour;
 
@@ -85,7 +93,13 @@ void main() {
         mask = texelFetch(uMasks, texel, 0).r;
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
-    fragColour = vec4(base.rgb * base.a * (1.0 - mask) + team * mask, 1.0 - (1.0 - base.a) * (1.0 - mask));
+    vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
+    if (uFogOn && vFogTile != 0) {
+        // The fog of the sprite's ground tile: its centre is the middle of the four corner vertices.
+        vec2 tile = vec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1.0;
+        colour = fogShade(colour, texture(uFog, (tile + 1.0) / vec2(textureSize(uFog, 0))).r);
+    }
+    fragColour = vec4(colour, 1.0 - (1.0 - base.a) * (1.0 - mask));
 }
 )glsl";
 
@@ -307,6 +321,7 @@ void main() {
         GLint pixelScaleLocation = -1;
         GLint viewportLocation = -1;
         GLint teamCountLocation = -1;
+        GLint fogOnLocation = -1;
 
         void uploadAtlas(const std::vector<const data::RxxSprite*>& sprites,
                          const SpriteAtlasLayout& layout) {
@@ -358,8 +373,9 @@ void main() {
             return result;
         }
         auto impl = std::make_unique<Impl>();
-        impl->program =
-            linkProgram("sprite", {kVersion, kSpriteVertex}, {kVersion, kSpriteFragment}, result.error);
+        const std::string fogShading = fogShadingGlsl();
+        impl->program = linkProgram("sprite", {kVersion, kSpriteVertex},
+                                    {kVersion, fogShading.c_str(), kSpriteFragment}, result.error);
         if (impl->program.get() == 0) {
             return result;
         }
@@ -368,6 +384,7 @@ void main() {
         impl->pixelScaleLocation = glGetUniformLocation(program, "uPixelScale");
         impl->viewportLocation = glGetUniformLocation(program, "uViewportSize");
         impl->teamCountLocation = glGetUniformLocation(program, "uTeamCount");
+        impl->fogOnLocation = glGetUniformLocation(program, "uFogOn");
         const std::string decalConstants =
             "const float kTileTexels = " + std::to_string(kTileTexels) +
             ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) + ".0 / " +
@@ -433,7 +450,7 @@ void main() {
     }
 
     void SpriteRenderer::draw(std::span<const SpriteInstance> instances, const TerrainCamera& camera,
-                              Viewport viewport) const {
+                              Viewport viewport, std::uint32_t fogTexture) const {
         const Impl& impl = *m_impl;
         if (instances.empty() || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 ||
             viewport.height <= 0) {
@@ -449,6 +466,7 @@ void main() {
                            camera.pixelsPerTile / static_cast<float>(kSpritePixelsPerTile));
         glProgramUniform2f(program, impl.viewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
+        glProgramUniform1i(program, impl.fogOnLocation, fogTexture != 0 ? 1 : 0);
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // the fragment shader premultiplies
@@ -461,6 +479,9 @@ void main() {
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, impl.teamColours.get());
         glBindTextureUnit(0, impl.atlas.get());
         glBindTextureUnit(1, impl.masks.get());
+        if (fogTexture != 0) {
+            glBindTextureUnit(2, fogTexture);
+        }
         glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(instances.size() * 6));
         glBindVertexArray(0);
         glUseProgram(0);

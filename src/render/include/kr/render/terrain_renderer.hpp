@@ -27,6 +27,11 @@ namespace kr::render {
     static_assert(kTileTexels * 3 * kLiftTexelsPerHeightDen == 170 * kLiftTexelsPerHeightNum,
                   "lift must be H * 3 / 170 tiles");
 
+    // Fog level (R of the fog texture) of an explored tile that is not visible; 0 is unexplored, 255 visible.
+    // Between two levels the shaders interpolate the level, then darken: black at 0, the grey look at this
+    // level, the plain colour at 255. The owner tunes it (and the grey look in fog_shading.hpp).
+    inline constexpr std::uint8_t kFogGreyLevel = 128;
+
     // What the terrain is looked at from. Owned by game; render only reads it.
     struct TerrainCamera {
         float centreX = 0.0F; // map point in tile units shown at the viewport centre
@@ -112,6 +117,16 @@ namespace kr::render {
         // GL name of the vertex heights texture (R8UI, one texel per vertex), 0 before setTerrain(); for
         // passes that lift their geometry like the terrain. Valid until the next setTerrain().
         [[nodiscard]] std::uint32_t heightsTexture() const noexcept;
+
+        // Uploads the fog of war: RG8, `vertexWidth` x `vertexHeight` texels, row by row, one per map vertex
+        // (R the visibility level 0..255 with kFogGreyLevel for explored-but-not-visible, G the animation
+        // phase, unused yet). Ignored when the size is not the terrain's vertex size. setTerrain() resets the
+        // fog to all visible.
+        void setFog(std::int32_t vertexWidth, std::int32_t vertexHeight, std::span<const std::uint8_t> rg);
+
+        // GL name of the fog texture (RG8, bilinear), 0 before setTerrain(); for passes that darken their
+        // sprites like the terrain. Valid until the next setTerrain().
+        [[nodiscard]] std::uint32_t fogTexture() const noexcept;
 
         // Draws into the current framebuffer; the caller sets glViewport to `viewport`. `tick` is the
         // simulation tick, the phase of the tile animations. Nothing is drawn before setTerrain().

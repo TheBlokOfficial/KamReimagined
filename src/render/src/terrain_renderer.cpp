@@ -1,3 +1,4 @@
+#include "fog_shading.hpp"
 #include "gl_handles.hpp"
 #include "gl_program.hpp"
 #include "terrain_shaders.hpp"
@@ -75,17 +76,20 @@ namespace kr::render {
             kAppearanceUnit = 1,
             kTilesUnit = 2,
             kTileInfoUnit = 3,
-            kOverlaysUnit = 4
+            kOverlaysUnit = 4,
+            kFogUnit = 5
         };
 
-        GlTexture createDataTexture(GLenum internalFormat, GLsizei width, GLsizei height) {
+        // `filter` GL_LINEAR only for normalized formats.
+        GlTexture createDataTexture(GLenum internalFormat, GLsizei width, GLsizei height,
+                                    GLenum filter = GL_NEAREST) {
             GLuint name = 0;
             glCreateTextures(GL_TEXTURE_2D, 1, &name);
             GlTexture texture(name);
             glTextureStorage2D(name, 1, internalFormat, width, height);
             // Integer textures are incomplete with linear filtering, even when only read with texelFetch.
-            glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(filter));
+            glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(filter));
             glTextureParameteri(name, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTextureParameteri(name, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             return texture;
@@ -148,6 +152,7 @@ namespace kr::render {
         GlTexture appearance;
         GlTexture tileInfo;
         GlTexture overlays;
+        GlTexture fog;
 
         GLint mapSizeLocation = -1;
         GLint firstTileLocation = -1;
@@ -317,9 +322,11 @@ namespace kr::render {
         impl->layerCount = atlas.layerTiles.size();
         impl->overlayTexels = overlayTexels(atlas, inputs.overlays);
         const std::string preamble = shaderPreamble();
+        const std::string fogShading = fogShadingGlsl();
         impl->program =
             linkProgram("terrain", {preamble.c_str(), shaders::kTileInfo, shaders::kTerrainVertex},
-                        {preamble.c_str(), shaders::kTileInfo, shaders::kTerrainFragment}, result.error);
+                        {preamble.c_str(), shaders::kTileInfo, fogShading.c_str(), shaders::kTerrainFragment},
+                        result.error);
         if (impl->program.get() == 0) {
             return result;
         }
@@ -372,6 +379,21 @@ namespace kr::render {
         return m_impl->heights.get();
     }
 
+    std::uint32_t TerrainRenderer::fogTexture() const noexcept {
+        return m_impl->fog.get();
+    }
+
+    void TerrainRenderer::setFog(std::int32_t vertexWidth, std::int32_t vertexHeight,
+                                 std::span<const std::uint8_t> rg) {
+        const Impl& impl = *m_impl;
+        if (impl.width == 0 || vertexWidth != impl.width + 1 || vertexHeight != impl.height + 1 ||
+            rg.size() != static_cast<std::size_t>(vertexWidth) * static_cast<std::size_t>(vertexHeight) * 2) {
+            return;
+        }
+        uploadRect(impl.fog.get(), GL_RG, GL_UNSIGNED_BYTE, rg.data(), vertexWidth, 0, 0, vertexWidth,
+                   vertexHeight);
+    }
+
     void TerrainRenderer::setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
                                      data::SavedTerrainLook saved) {
         Impl& impl = *m_impl;
@@ -384,6 +406,10 @@ namespace kr::render {
         impl.overlays = createDataTexture(GL_R16UI, view.width, view.height);
         // Storage starts undefined, and refreshOverlays() may upload nothing: every tile must read as none.
         glClearTexImage(impl.overlays.get(), 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, nullptr);
+        // No fog until setFog(): everything visible.
+        impl.fog = createDataTexture(GL_RG8, view.vertexWidth(), view.vertexHeight(), GL_LINEAR);
+        constexpr std::array<std::uint8_t, 2> kVisible{255, 0};
+        glClearTexImage(impl.fog.get(), 0, GL_RG, GL_UNSIGNED_BYTE, kVisible.data());
         const std::size_t tileCount =
             static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height);
         impl.looks.assign(tileCount, data::TileLook{});
@@ -461,6 +487,7 @@ namespace kr::render {
         glBindTextureUnit(kTilesUnit, impl.tiles.get());
         glBindTextureUnit(kTileInfoUnit, impl.tileInfo.get());
         glBindTextureUnit(kOverlaysUnit, impl.overlays.get());
+        glBindTextureUnit(kFogUnit, impl.fog.get());
         const GLsizei tileCount = (range.x1 - range.x0) * (range.y1 - range.y0);
         glDrawArrays(GL_TRIANGLES, 0, 6 * tileCount);
         glBindVertexArray(0);

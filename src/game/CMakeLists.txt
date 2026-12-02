@@ -10,6 +10,7 @@ kr_add_module(game
         src/content_scenario_driver.cpp
         src/data_file_policy.cpp
         src/fixed_step_loop.cpp
+        src/fog_texture.cpp
         src/game_input.cpp
         src/game_session.cpp
         src/game_ui.cpp

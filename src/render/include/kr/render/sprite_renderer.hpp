@@ -87,6 +87,11 @@ namespace kr::render {
     // SpriteInstance::reveal of a sprite drawn whole (kBuildStepOne of house_build_steps.hpp).
     inline constexpr std::uint32_t kRevealFull = 65535;
 
+    // SpriteInstance::reserved0 for a sprite standing on tile (x, y): the tile whose fog darkens it.
+    [[nodiscard]] constexpr std::uint32_t fogTileCode(std::int32_t x, std::int32_t y) noexcept {
+        return static_cast<std::uint32_t>(x + 1) | (static_cast<std::uint32_t>(y + 1) << 16U);
+    }
+
     // One sprite to draw. The layout is the GPU buffer's (std430, two ivec4).
     struct SpriteInstance {
         // Top-left corner in sprite pixels from map vertex (0, 0) at height 0, y down; the terrain lift is
@@ -100,7 +105,7 @@ namespace kr::render {
         // Below kRevealFull the sprite shows only the pixels whose body mask exceeds 1 - reveal / kRevealFull
         // (a house under construction); the mask is then no team colour. kRevealFull: drawn as it is.
         std::uint32_t reveal = kRevealFull;
-        // Pads the second ivec4.
+        // fogTileCode of the ground tile whose fog darkens the sprite; 0: not darkened.
         std::uint32_t reserved0 = 0;
         std::uint32_t reserved1 = 0;
         std::uint32_t reserved2 = 0;
@@ -193,8 +198,10 @@ namespace kr::render {
 
         // Draws `instances` in order into the current framebuffer with the terrain's camera transform; the
         // caller sets glViewport to `viewport`. Instances of slots not in the atlas draw nothing.
-        void draw(std::span<const SpriteInstance> instances, const TerrainCamera& camera,
-                  Viewport viewport) const;
+        // `fogTexture` is TerrainRenderer::fogTexture() (0: no fog): an instance whose reserved0 is not 0
+        // (fogTileCode of its ground tile) is darkened by the fog level there, like the terrain.
+        void draw(std::span<const SpriteInstance> instances, const TerrainCamera& camera, Viewport viewport,
+                  std::uint32_t fogTexture = 0) const;
 
         // Draws `decals` in one instanced call over the terrain, in order, with straight alpha blending and
         // no tint. `heightsTexture` is TerrainRenderer::heightsTexture(), the vertex heights the terrain is

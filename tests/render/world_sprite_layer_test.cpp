@@ -271,7 +271,8 @@ TEST_CASE("houses sort among map objects by the body's key, objects first on a t
     // The order of the whole-pixel keys of before: the keys are only scaled by 5.
     REQUIRE(out.size() == 3 + 2 * 4 + 1);
     CHECK(out[0].sortKey == 115 * kKey);
-    CHECK(out[1] == SpriteInstance{-10, 125, 0, 155 * kKey}); // the tie: the object first
+    CHECK(out[1] == SpriteInstance{-10, 125, 0, 155 * kKey, kr::render::kRevealFull,
+                                   kr::render::fogTileCode(0, 3)}); // the tie: the object first
     CHECK(out[2].sprite == kBase + kBody);
     CHECK(out[2].x == 6 * 40 - 100); // houses keep their list order
     CHECK(out[6].sprite == kBase + kBody);
