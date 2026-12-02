@@ -98,9 +98,9 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 ### #12 Mgła wojny
 
 **Remake:** statyczna: obszar raz odkryty zostaje widoczny na zawsze, razem z jednostkami i budynkami.
-**U nas:** tryb mgły to ustawienie meczu: stała (jak w Remake'u) albo dynamiczna; kampania domyślnie stała, mapy proceduralne i multiplayer domyślnie dynamiczna. Dynamiczna: teren i budynki przeciwnika raz odkryte zostają widoczne (budynki w ostatnio widzianym stanie), jednostki przeciwnika tylko w bieżącym zasięgu widzenia, odkryty obszar poza nim jest wyszarzony, nie czarny. Mgła obowiązuje też AI; w kampanii misja wyłącza ją komputerowi, żeby zaplanowane ataki trafiały w gracza. Widoczność per gracz i kafel w dwóch stanach (odkryty, widoczny), czytana przez widok tylko do odczytu, bez flagi w encjach.
-**Dlaczego:** więcej zwiadu i taktyki.
-**Status:** Przyjęte (decyzja użytkownika, sesja 8; tryb meczu, budynki i AI kampanii: sesja 112). Implementacja w fazie 5.
+**U nas:** tryb mgły to ustawienie meczu: klasyczna (jak w Remake'u) albo dynamiczna (domyślna); kampania domyślnie klasyczna, mapy proceduralne i multiplayer dynamiczna. Dynamiczna ma dwie warstwy: odkryty teren zostaje na stałe, a bieżący zasięg widzenia jednostek i ukończonych budynków (budynek widzi zawsze, z pracownikiem czy bez) pokazuje to, co dzieje się teraz. Odkryty obszar poza zasięgiem jest delikatnie wyszarzony, nie czarny; jednostek przeciwnika tam nie widać, a budynki, drzewa, drogi i pola widać w ostatnio widzianym stanie. Rozkazy nie zdradzają, co jest pod mgłą: atak tylko na znane budynki, rozkaz marszu i punkty zbiórki na nieodkrytym terenie zawsze przyjęte, bez sprawdzania przejścia (w Remake'u te sprawdzenia pozwalały wymacać budynki i przeszkody). Odkrywanie animowane: warianty do wyboru na żywo w tymczasowym panelu, po wyborze właściciela zostaje jeden. Mgła obowiązuje też AI; w kampanii misja wyłącza ją komputerowi, żeby zaplanowane ataki trafiały w gracza. Projekt: [fog-of-war.md](fog-of-war.md).
+**Dlaczego:** więcej zwiadu i taktyki; bez wymacywania mapy rozkazami.
+**Status:** Przyjęte (decyzja użytkownika, sesja 8; tryb meczu, budynki i AI kampanii: sesja 112; dwie warstwy, widzenie budynków, pamięć mapy, rozkazy bez wycieków, animacja: sesja 140). Implementacja w fazie 5.
 
 <a id="d16"></a>
 ### #16 Skala UI w opcjach
