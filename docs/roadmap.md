@@ -7,18 +7,20 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 141](sessions/2026-12-02-phase5-adrs.md)). Projekt gotowy: ADR-0029
+1. **Faza 5: implementacja** ([notatka sesji 142](sessions/2026-12-02-phase5-fog-s1-s2.md)). Sesja 142: mgła S1 (rdzeń
+   w `sim`) i S2 (render) zrobione, research R0b gotowy; dalej mgła S3. Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S5](decisions/0029-fog-of-war.md) (rdzeń, render jako pierwszy widoczny efekt, dane i słownictwo
      scenariuszy, bramki, wybór trybu), potem S6–S11;
-   - (b) [zdarzenia misji](decisions/0031-mission-events.md): najpierw research R0b (czasy skryptów), potem E1–E3
+   - (b) [zdarzenia misji](decisions/0031-mission-events.md): research R0b zrobiony
+     ([czasy skryptów](research/kam-remake/mission-script-timing.md)), dalej mapowanie i E1–E3
      (pierwszy widoczny komunikat w TSK04), E4–E5b, E6 po mgle S1/S3/S4, E7, E8 po plasterkach AI;
    - (c) [AI](decisions/0030-enemy-ai.md): S1a–S6, S7 po mgle S4/S6/S7, potem S8–S12 (budowa miasta na końcu; AI
      kampanii głównie szkoli i uzbraja).
 
    Wczesne plasterki mgły oraz zdarzeń i AI dotykają różnych plików, więc mogą iść równolegle w osobnych
-   worktree'ach. Start: mgła S1–S2.
+   worktree'ach.
 
 ## Fazy
 
@@ -39,4 +41,4 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). W sesji 141 nie zmieniano kodu. Kolejny audyt na koniec fazy 5.
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S2 (sesja 142). Kolejny audyt na koniec fazy 5.
