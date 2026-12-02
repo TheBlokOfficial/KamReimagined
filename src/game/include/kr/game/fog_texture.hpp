@@ -14,6 +14,8 @@ namespace kr::game {
         std::vector<std::uint8_t> vertices;
         // One byte per tile, y * width + x: non-zero when the tile is visible. WorldDrawFilter::visibleTiles.
         std::vector<std::uint8_t> visibleTiles;
+        // One byte per tile, y * width + x: non-zero when the tile is explored (visible or grey).
+        std::vector<std::uint8_t> exploredTiles;
     };
 
     // A vertex takes the highest level of the up to 4 tiles that touch it, so a visible tile is lit at all

@@ -12,6 +12,7 @@ namespace kr::game {
         const auto h = static_cast<std::size_t>(std::max(height, 0));
         const std::size_t vertexW = w + 1;
         out.visibleTiles.assign(w * h, 0);
+        out.exploredTiles.assign(w * h, 0);
         out.vertices.assign(vertexW * (h + 1) * 2, 0);
         // Tile levels first, then each vertex takes the maximum of its tiles.
         std::vector<std::uint8_t> levels(w * h, 0);
@@ -21,8 +22,10 @@ namespace kr::game {
                 if (fog.isVisible(hand, {x, y})) {
                     levels[index] = 255;
                     out.visibleTiles[index] = 1;
+                    out.exploredTiles[index] = 1;
                 } else if (fog.isExplored(hand, {x, y})) {
                     levels[index] = render::kFogGreyLevel;
+                    out.exploredTiles[index] = 1;
                 }
             }
         }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 
 namespace kr::game {
 
@@ -48,10 +49,21 @@ namespace kr::game {
             return lock == sim::TileLock::Fenced || lock == sim::TileLock::Digged ? kWood : kNone;
         }
 
+        // An empty `explored` (no fog data) counts every tile as explored; off the map is not.
+        bool isExplored(std::span<const std::uint8_t> explored, const sim::TerrainView& terrain, int x,
+                        int y) {
+            if (x < 0 || x >= terrain.width || y < 0 || y >= terrain.height) {
+                return false;
+            }
+            return explored.empty() ||
+                   explored[static_cast<std::size_t>(y) * static_cast<std::size_t>(terrain.width) +
+                            static_cast<std::size_t>(x)] != 0;
+        }
+
         // One lookup per tile of the visible rect plus a one-tile margin for the neighbours.
         void appendFences(const sim::World& world, const sim::TerrainView& terrain,
-                          const render::TileRect& visible, std::uint32_t base, std::size_t guiCount,
-                          std::vector<render::GroundDecal>& out) {
+                          std::span<const std::uint8_t> explored, const render::TileRect& visible,
+                          std::uint32_t base, std::size_t guiCount, std::vector<render::GroundDecal>& out) {
             const int width = visible.x1 - visible.x0 + 2;
             const int height = visible.y1 - visible.y0 + 2;
             if (width <= 2 || height <= 2) {
@@ -71,7 +83,7 @@ namespace kr::game {
                                                               (x - visible.x0 + 1 + dx))];
                     };
                     const Fence kind = at(0, 0);
-                    if (kind == kNone || kind == kOffMap) {
+                    if (kind == kNone || kind == kOffMap || !isExplored(explored, terrain, x, y)) {
                         continue;
                     }
                     const auto edge = [&](int dx, int dy, render::DecalShape shape, std::uint32_t number) {
@@ -88,7 +100,8 @@ namespace kr::game {
         }
 
         void appendRope(const data::HouseTypeDefinition& type, int x, int y, const sim::TerrainView& terrain,
-                        std::uint32_t base, std::size_t guiCount, std::vector<render::GroundDecal>& out) {
+                        std::span<const std::uint8_t> explored, std::uint32_t base, std::size_t guiCount,
+                        std::vector<render::GroundDecal>& out) {
             constexpr int kSize = static_cast<int>(data::kHousePlanSize);
             const int originX = x - static_cast<int>(data::kHousePlanPositionColumn);
             const int originY = y - static_cast<int>(data::kHousePlanPositionRow);
@@ -105,8 +118,7 @@ namespace kr::game {
                 if (inside && filled[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)]) {
                     return;
                 }
-                if (number > guiCount || tileX < 0 || tileX >= terrain.width || tileY < 0 ||
-                    tileY >= terrain.height) {
+                if (number > guiCount || !isExplored(explored, terrain, tileX, tileY)) {
                     return;
                 }
                 out.push_back({tileX, tileY, shape, base + number - 1});
@@ -122,11 +134,11 @@ namespace kr::game {
 
     void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
                             std::uint32_t guiBase, std::size_t guiCount, const PendingPlans& pending,
-                            std::vector<render::GroundDecal>& out) {
+                            std::span<const std::uint8_t> explored, std::vector<render::GroundDecal>& out) {
         const auto& types = world.houseTypes().types;
         const sim::TerrainView terrain = world.terrainView();
         // Fences first: they lie under the plans (W10), and the draw follows list order.
-        appendFences(world, terrain, visible, guiBase, guiCount, out);
+        appendFences(world, terrain, explored, visible, guiBase, guiCount, out);
         const auto inView = [&](sim::TilePos tile) {
             return tile.x >= visible.x0 && tile.x < visible.x1 && tile.y >= visible.y0 && tile.y < visible.y1;
         };
@@ -139,14 +151,15 @@ namespace kr::game {
             const std::uint32_t number = markupNumber(plan.kind);
             // A queued command decides the tile's plan, so the world's one is skipped here.
             if (plan.hand != hand || number == 0 || number > guiCount || !inView(plan.tile) ||
-                isChanged(plan.tile)) {
+                !isExplored(explored, terrain, plan.tile.x, plan.tile.y) || isChanged(plan.tile)) {
                 return;
             }
             out.push_back({plan.tile.x, plan.tile.y, render::DecalShape::Markup, guiBase + number - 1});
         });
         for (const FieldPlanChange& change : pending.fieldChanges()) {
             const std::uint32_t number = change.kind ? markupNumber(*change.kind) : 0;
-            if (change.hand == hand && number != 0 && number <= guiCount && inView(change.tile)) {
+            if (change.hand == hand && number != 0 && number <= guiCount && inView(change.tile) &&
+                isExplored(explored, terrain, change.tile.x, change.tile.y)) {
                 out.push_back(
                     {change.tile.x, change.tile.y, render::DecalShape::Markup, guiBase + number - 1});
             }
@@ -161,7 +174,7 @@ namespace kr::game {
                 bounds.top >= visible.y1) {
                 return;
             }
-            appendRope(types[plan.type], plan.x, plan.y, terrain, guiBase, guiCount, out);
+            appendRope(types[plan.type], plan.x, plan.y, terrain, explored, guiBase, guiCount, out);
         };
         world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {
             if (std::ranges::find(pending.removedHouses(), plan) == pending.removedHouses().end()) {

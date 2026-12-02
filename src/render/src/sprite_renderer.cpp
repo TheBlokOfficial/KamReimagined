@@ -96,8 +96,17 @@ void main() {
     vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
     if (uFogOn && vFogTile != 0) {
         // The fog of the sprite's ground tile: its centre is the middle of the four corner vertices.
-        vec2 tile = vec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1.0;
-        colour = fogShade(colour, texture(uFog, (tile + 1.0) / vec2(textureSize(uFog, 0))).r);
+        ivec2 tile = ivec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1;
+        // A vertex holds the highest level of its tiles, so the corners' maximum is the highest level
+        // within one tile of the ground tile: a sprite never stands black next to explored ground, only
+        // fully unexplored surroundings hide it.
+        float nearest = max(max(texelFetch(uFog, tile, 0).r, texelFetch(uFog, tile + ivec2(1, 0), 0).r),
+                            max(texelFetch(uFog, tile + ivec2(0, 1), 0).r, texelFetch(uFog, tile + ivec2(1, 1), 0).r));
+        if (nearest == 0.0) {
+            discard;
+        }
+        float level = texture(uFog, (vec2(tile) + 1.0) / vec2(textureSize(uFog, 0))).r;
+        colour = fogShade(colour, max(level, kFogGrey));
     }
     fragColour = vec4(colour, 1.0 - (1.0 - base.a) * (1.0 - mask));
 }
@@ -118,6 +127,7 @@ uniform vec2 uViewportSize; // pixels
 out vec2 vTexel;            // atlas texel coordinate
 flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
 flat out int vPage;
+flat out ivec2 vTile;       // the decal's tile, for the fog
 
 const int kCornerOfVertex[6] = int[](0, 1, 2, 0, 2, 3);
 const vec2 kCornerUv[4] = vec2[](vec2(1.0, 0.0), vec2(0.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 1.0));
@@ -177,22 +187,32 @@ void main() {
     vTexel = atlas + uv;
     vRect = ivec4(atlas, atlas + max(size - 1.0, vec2(0.0)));
     vPage = int(entry.z);
+    vTile = tile;
 }
 )glsl";
 
         // Straight alpha: the blend function does the compositing.
         constexpr const char* kDecalFragment = R"glsl(
 layout(binding = 0) uniform sampler2DArray uAtlas;
+layout(binding = 2) uniform sampler2D uFog; // TerrainRenderer::fogTexture(), RG8 per map vertex, bilinear
+
+uniform bool uFogOn; // false: no fog texture bound, decals are drawn as they are
 
 in vec2 vTexel;
 flat in ivec4 vRect;
 flat in int vPage;
+flat in ivec2 vTile;
 
 out vec4 fragColour;
 
 void main() {
     ivec3 texel = ivec3(clamp(ivec2(floor(vTexel)), vRect.xy, vRect.zw), vPage);
     fragColour = texelFetch(uAtlas, texel, 0);
+    if (uFogOn) {
+        // The fog of the decal's tile, like a sprite standing on it.
+        float level = texture(uFog, (vec2(vTile) + 1.0) / vec2(textureSize(uFog, 0))).r;
+        fragColour.rgb = fogShade(fragColour.rgb, level);
+    }
 }
 )glsl";
 
@@ -315,6 +335,7 @@ void main() {
         GLint decalOriginLocation = -1;
         GLint decalTexelScaleLocation = -1;
         GLint decalViewportLocation = -1;
+        GLint decalFogOnLocation = -1;
         std::vector<std::uint32_t> archiveBases;
         std::uint32_t pageCount = 0;
         GLint originLocation = -1;
@@ -391,7 +412,7 @@ void main() {
             std::to_string(kLiftTexelsPerHeightDen) +
             ".0;\nconst float kSpritePixelsPerTile = " + std::to_string(kSpritePixelsPerTile) + ".0;\n";
         impl->decalProgram = linkProgram("decal", {kVersion, decalConstants.c_str(), kDecalVertex},
-                                         {kVersion, kDecalFragment}, result.error);
+                                         {kVersion, fogShading.c_str(), kDecalFragment}, result.error);
         if (impl->decalProgram.get() == 0) {
             return result;
         }
@@ -399,6 +420,7 @@ void main() {
         impl->decalOriginLocation = glGetUniformLocation(decalProgram, "uOrigin");
         impl->decalTexelScaleLocation = glGetUniformLocation(decalProgram, "uTexelScale");
         impl->decalViewportLocation = glGetUniformLocation(decalProgram, "uViewportSize");
+        impl->decalFogOnLocation = glGetUniformLocation(decalProgram, "uFogOn");
         GLuint name = 0;
         glCreateVertexArrays(1, &name);
         impl->emptyVao.reset(name);
@@ -490,7 +512,8 @@ void main() {
     }
 
     void SpriteRenderer::drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
-                                    const TerrainCamera& camera, Viewport viewport) const {
+                                    const TerrainCamera& camera, Viewport viewport,
+                                    std::uint32_t fogTexture) const {
         const Impl& impl = *m_impl;
         if (decals.empty() || heightsTexture == 0 || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 ||
             viewport.height <= 0) {
@@ -504,6 +527,7 @@ void main() {
         glProgramUniform1f(program, impl.decalTexelScaleLocation, camera.texelScale());
         glProgramUniform2f(program, impl.decalViewportLocation, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
+        glProgramUniform1i(program, impl.decalFogOnLocation, fogTexture != 0 ? 1 : 0);
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -515,6 +539,9 @@ void main() {
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, impl.entries.get());
         glBindTextureUnit(0, impl.atlas.get());
         glBindTextureUnit(1, heightsTexture);
+        if (fogTexture != 0) {
+            glBindTextureUnit(2, fogTexture);
+        }
         glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(decals.size() * 12));
         glBindVertexArray(0);
         glUseProgram(0);
