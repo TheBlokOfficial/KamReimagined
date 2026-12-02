@@ -156,7 +156,8 @@ namespace kr::game {
         const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
         const std::size_t guiCount = m_sprites->geometry(render::WorldArchive::Gui).size();
         m_decals.clear();
-        appendGroundDecals(m_world, hand, visible, base, guiCount, pending, m_decals);
+        appendGroundDecals(m_world, hand, visible, base, guiCount, pending, m_fog.exploredTiles, m_decals);
+        m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
         m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
     }
 
@@ -254,6 +255,13 @@ namespace kr::game {
                 entrance.y < visible.y0 || entrance.y >= visible.y1) {
                 return;
             }
+            // A plan on unexplored ground is not drawn.
+            if (!m_fog.exploredTiles.empty() &&
+                m_fog.exploredTiles[static_cast<std::size_t>(entrance.y) *
+                                        static_cast<std::size_t>(terrain.width) +
+                                    static_cast<std::size_t>(entrance.x)] == 0) {
+                return;
+            }
             const render::SpriteGeometry& sprite = geometry[number - 1];
             if (sprite.width == 0) {
                 return;
@@ -265,7 +273,8 @@ namespace kr::game {
             m_tabletSprites.push_back({.x = entrance.x * kTile - 10 + sprite.pivotX,
                                        .y = entrance.y * kTile - 22 + sprite.pivotY - lift,
                                        .sprite = base + static_cast<std::uint32_t>(number - 1),
-                                       .sortKey = groundY * kScale});
+                                       .sortKey = groundY * kScale,
+                                       .reserved0 = render::fogTileCode(entrance.x, entrance.y)});
         };
         // The queue counts as planned, so a plan placed in pause shows its sign at once.
         m_world.housePlans().forEachAlive([&](sim::EntityId<sim::HousePlan>, const sim::HousePlan& plan) {

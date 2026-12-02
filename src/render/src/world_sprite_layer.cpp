@@ -377,7 +377,7 @@ namespace kr::render {
 
     void WorldSpriteLayer::drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
                                       const TerrainCamera& camera, Viewport viewport) const {
-        m_renderer.drawDecals(decals, heightsTexture, camera, viewport);
+        m_renderer.drawDecals(decals, heightsTexture, camera, viewport, m_fogTexture);
     }
 
     std::span<const SpriteGeometry> WorldSpriteLayer::geometry(WorldArchive archive) const noexcept {
