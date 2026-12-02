@@ -1,5 +1,6 @@
 #include "scenario_expect_table.hpp"
 
+#include <kr/sim/fog.hpp>
 #include <kr/sim/house_cells.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/snapshot.hpp>
@@ -959,6 +960,15 @@ namespace kr::content {
              [](C& c) {
                  tileName<&TE::overlay, kOverlayNames>(
                      c, "overlay", static_cast<std::size_t>(c.world.terrain().overlayAt(c.tile.x, c.tile.y)));
+             }},
+            {"explored", kTile, parseBool<t, &TE::explored>,
+             [](C& c) {
+                 flag(c, "explored", c.entry.tile.explored,
+                      c.world.fog().isExplored(c.entry.tile.forHand, c.tile));
+             }},
+            {"visible", kTile, parseBool<t, &TE::visible>,
+             [](C& c) {
+                 flag(c, "visible", c.entry.tile.visible, c.world.fog().isVisible(c.entry.tile.forHand, c.tile));
              }},
             {"lock", kTile, parseName<t, &TE::lock, kLockNames>,
              [](C& c) {
