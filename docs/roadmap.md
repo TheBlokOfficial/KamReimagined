@@ -7,21 +7,25 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-0. **Poprawki właściciela po sesji 139 (najpierw, jeśli zgłoszone).** Sesja 139 dokończyła fazę 4
-   ([notatka](sessions/2026-12-01-phase4-close.md)): zasady zapisu (IG5), jedno źródło ustawień i ustawienia w grze
-   (IG6), skala interfejsu ×1/×2/×3 ([#16](design/deviations.md#d16)), głośność efektów jak w Remake'u i dźwięki
-   stawiania planów, audyt ryzyk z poprawkami.
-1. **Projekt fazy 5** ([notatka sesji 140](sessions/2026-12-02-phase5-research-fog-design.md)). Research całej fazy
-   gotowy. Mgła wojny ([#12](design/deviations.md#d12)): notatka projektowa po przeglądzie z prośbą o zmiany; dalej
-   poprawki, ADR-0029 i lista plasterków. Potem ADR AI przeciwnika ([#10](design/deviations.md#d10)), zdarzenia misji
-   w formacie deklaratywnym i poziomy trudności.
+1. **Faza 5: implementacja** ([notatka sesji 141](sessions/2026-12-02-phase5-adrs.md)). Projekt gotowy: ADR-0029
+   mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
+   zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
+   - (a) [mgła S1–S5](decisions/0029-fog-of-war.md) (rdzeń, render jako pierwszy widoczny efekt, dane i słownictwo
+     scenariuszy, bramki, wybór trybu), potem S6–S11;
+   - (b) [zdarzenia misji](decisions/0031-mission-events.md): najpierw research R0b (czasy skryptów), potem E1–E3
+     (pierwszy widoczny komunikat w TSK04), E4–E5b, E6 po mgle S1/S3/S4, E7, E8 po plasterkach AI;
+   - (c) [AI](decisions/0030-enemy-ai.md): S1a–S6, S7 po mgle S4/S6/S7, potem S8–S12 (budowa miasta na końcu; AI
+     kampanii głównie szkoli i uzbraja).
+
+   Wczesne plasterki mgły oraz zdarzeń i AI dotykają różnych plików, więc mogą iść równolegle w osobnych
+   worktree'ach. Start: mgła S1–S2.
 
 ## Fazy
 
 | Faza | Zakres | |
 |---|---|---|
 | 4: Pętla gry | Menu główne (lista map, wczytaj, opcje, wyjście), start misji z menu, cele misji z `.dat`, ekran zwycięstwa i porażki z powrotem do menu, menu pauzy z zapisem i wczytaniem, drzewo odblokowań budynków jako dane mapy, dźwięk | ✓ |
-| 5: Przeciwnik | AI ([#10](design/deviations.md#d10), osobny ADR): jedno AI z mądrzejszą taktyką, postawa i harmonogram ataków z ustawień misji (w TSK i TPR z `SET_AI_*`); zdarzenia misji w deklaratywnym formacie, poziomy trudności jako dane misji, mgła wojny ([#12](design/deviations.md#d12)) | · |
+| 5: Przeciwnik | AI ([#10](design/deviations.md#d10), osobny ADR): jedno AI z mądrzejszą taktyką, postawa i harmonogram ataków z ustawień misji (w TSK i TPR z `SET_AI_*`); zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)) | · |
 | 6: Kampania | Kampanie TSK i TPR: mapa kampanii, briefingi, postęp | · |
 | Dalej | Własny format mapy, edytor z generatorem map proceduralnych (na nich opiera się rozgrywka) i strategia AI do potyczek na nich, multiplayer, kiedyś czat głosowy | · |
 
@@ -29,10 +33,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 PCM, wątek audio poza symulacją, później Opus oraz redukcja echa i szumu (nowe zależności). Głos szedłby osobnym,
 zawodnym kanałem, nie przez komendy lockstepu.
 
-**Skrypty.** PascalScriptu Remake'a nie przenosimy. Blokady budynków, cele, poziom trudności i ustawienia AI są
+**Skrypty.** PascalScriptu Remake'a nie przenosimy. Blokady budynków, cele i ustawienia AI są
 właściwościami mapy, misji i zapisu; zdarzenia z kampanii TSK i TPR trafiają przy imporcie do małego deklaratywnego
 formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Kolejny audyt na koniec fazy 5.
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). W sesji 141 nie zmieniano kodu. Kolejny audyt na koniec fazy 5.
