@@ -7,8 +7,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 142](sessions/2026-12-02-phase5-fog-s1-s2.md)). Sesja 142: mgła S1 (rdzeń
-   w `sim`) i S2 (render) zrobione, research R0b gotowy; dalej mgła S2b (poprawki wyglądu po teście właściciela, lista w notatce), potem S3. Projekt: ADR-0029
+1. **Faza 5: implementacja** ([notatka sesji 143](sessions/2026-12-02-phase5-fog-s2b-s3.md)). Sesje 142–143: mgła
+   S1, S2 z poprawkami S2b/S2c, S3 (dane i słownictwo scenariuszy) oraz widzenie domów tylko z kimś w środku zrobione;
+   dalej dzielenie mgły między sojusznikami kierunkowo jak w Remake (lista w notatce), potem S4–S5. Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S5](decisions/0029-fog-of-war.md) (rdzeń, render jako pierwszy widoczny efekt, dane i słownictwo
@@ -41,4 +42,4 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S2 (sesja 142). Kolejny audyt na koniec fazy 5.
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S3, S2b–S2c i widzenie domów z obsadą (sesje 142–143). Kolejny audyt na koniec fazy 5.
