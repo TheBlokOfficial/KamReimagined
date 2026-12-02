@@ -173,3 +173,79 @@ Right as proposed: `explored`, `viewers`, sources and `seenHouses` belong in `si
 AI, saves, replays of any hand); animation and texture building belong in `game`/`render`. `seenTiles` has no `sim`
 reader today but still belongs in `sim` as the sparse diff of F3, because a view-side memory misses transitions when
 several ticks run per frame and would need its own save section.
+
+## Re-review (session 141)
+
+**Target.** [fog-of-war.md](../fog-of-war.md) at `708118c`, against the findings above, deviation [#12](../deviations.md#d12)
+(owner decisions, not reopened) and our code where the note's mechanism touches it. Remake's code was not read.
+
+**Verdict: approve with changes.** F1, F2, F5, F6, F7 (split, menu slice, scenario default, examined differences,
+S5 before S6), F8, F10, F11 (`x = 255`, initial revealers), F12, F13 and F14 are resolved in the text and agree with
+the rest of the note. The new F4 mechanism is deterministic: the player view is a pure function of saved and hashed
+state (`explored`, `viewers` rebuilt from the source table, `seenTiles`), and because an entry is written only on the
+first change under grey, what the hand believes stays the same while the tile stays grey. Preview and apply can differ
+only when the tile turned visible in between, which leaks nothing. Groups (F2) and the sparse memory (F3) fit it: the
+view reads the hand's group, and "no entry = live" is the right default. It still leaks in four places, and its
+removal timing is not defined (R1-R4). F9 is sound for teams but not for non-transitive alliances (R6). The slice list
+breaks the slice-order rule at the start (R5). None of these is a blocker; all are text fixes before the ADR.
+
+**R1 — major. The view does not hold what placement reads, and the write point misses changes.** `seenTiles` keeps the
+map object and the road/field byte and is written where the tick dirty rect grows. Placement also reads the tile lock
+of the tile and its 3x3 ring (`src/sim/src/build_query.cpp:49-60`, `:172-179`, `:221`). Locks are written by
+`setTileLock` (13 call sites in `build_dig.cpp`, `build_field.cpp`, `plan.cpp`, `world_houses.cpp`) and are not
+dirty-rect writes. Tree stage changes that keep passability skip the dirty rect too (`src/sim/src/tree_growth.cpp:159-163`).
+Scenario: an enemy opens a site (`Fenced`/`Digged`) or starts a road (`RoadWork`) on grey ground after the last look.
+The view falls back to live locks and the house cursor shows `Block` marks in the site's exact shape (the old F4 leak),
+and grey forests grow live. "Unchanged by construction" (note line 57) is then false. **Fix:** an entry holds object,
+overlay, field stage and lock. It is written by one `World` hook called from the terrain setters (`setTileObject`,
+`setTileOverlay`, `setTileLock`) and from field registry set and remove, not at dirty-rect growth. Edit note lines
+101-104 and 55-58. Test: a scenario where an enemy site is placed in grey and the own house plan on it is accepted.
+
+**R2 — major. The view is undefined on unexplored ring tiles.** A footprint must be explored, but `unlockedAround`
+and the neighbour block pass (`build_query.cpp:53-59`, `:172-179`) read the locks of the ring, which can be unexplored.
+Scenario: a plan at the edge of the explored area shows `Block` next to an unseen enemy house. **Fix:** define the
+view on an unexplored tile as empty ground: no lock, no object, no field, live heights (heights are already an
+accepted leak). Add it to the "Player view of terrain" paragraph.
+
+**R3 — major. The walk arrow and rally check need connectivity, which a per-tile view cannot give.**
+`canGroupWalkTo` compares live WalkConnect areas (`src/sim/src/group_order.cpp:152-153`). Scenario: a row of enemy houses
+built in grey cuts a valley off. The target tile is believed passable, but the arrow disappears, which is L2 again.
+**Fix:** on a grey target, the arrow and the rally and cut check test only the believed passability of the target
+tile through the view. The WalkConnect comparison runs only for a visible target, and apply resolves the rest with the
+unreachable-target rule. Edit table rows L2/L3 and L4 and the view paragraph.
+
+**R4 — major. When a conflicting plan is removed is not defined, and today's worker check leaks.** Today no rule
+removes blocked plans on its own. A field plan is dropped on every walk tick of its assigned worker against live state
+(`src/sim/src/build_task.cpp:48-57`), and a house plan at `openSite` (`src/sim/src/plan.cpp:233-234`). Scenario: a road
+plan on grey ground where an enemy road now lies. A worker sets out from far away, and on the first walk tick the plan
+vanishes with `PlanRemoved` while the tile is still grey. **Fix:** state one rule. At 10a, after `viewers` is
+updated, every plan with at least one tile that turned visible for the owner's group this tick is checked again by the
+placement query through the view, without the plan itself. Failing plans are removed in plan slot order with
+`PlanRemoved`. The walk check (`build_task.cpp:54`) also reads through the view. `openSite` stays live, because the
+worker's own sight covers the site. Replace "or a worker reaches it" with "or the worker opens the site", and write
+"visible to the owner's group". Test: a scenario where a plan in grey on an enemy road is removed on the tick a scout
+sees it, not before.
+
+**R5 — major. The slice order and sizes break the contract rule.** S1 cannot be seen in game, spans `sim`, `content`,
+`data` and the scenario grammar, and ~300 lines is optimistic: source-table diffing, house union stamps,
+save/rebuild/invariant, sight import and two scenario words. "S1 to S3 in one session" does not make the first merge
+visible. S9 at ~150 is low: `build_query.cpp` reads terrain directly in six places and needs a view parameter, plus the
+10a recheck (R4) and the walk and rally changes (R3). **Fix:** S1 is the core: `FogState` per group, unit and house
+stamps from the data already imported, 10a, queries, save/hash/rebuild (~250). S2 is the render and is the first
+visible slice, merged right after S1. S3 is data and scenario vocabulary: house sight import, `market.json`, header and
+`expect`, the `[kam-remake]` dump. S4 is the gates. Split S9 into S9a (view, placement, marks) and S9b (10a recheck,
+walk check, arrow and rally), and drop the line 177 sentence.
+
+**R6 — minor. Fog groups as connected components share too much when alliances are not transitive.** With A↔B and
+B↔C mutual allies and A–C enemies, the component {A,B,C} gives A the sight of C, which Remake never does (C reveals only
+to its own allies). MapEd forces symmetry but not transitivity (`combat-alliances.md` §3). Hand-written missions set one
+side at a time (`src/content/src/mission_terrain.cpp:511-521`), so "the setup menu does not offer" does not cover
+missions. **Fix:** a group is a component only when it is a clique of mutual allies. Otherwise each hand of that
+component is its own group (no sharing). Add a `[kam-remake]` test over our mission set asserting that it has no
+asymmetric and no non-transitive alliance, so the fallback never fires in shipped content. With clique groups,
+`ownOrAllied` in placement (`build_query.cpp:33-36`) matches the group. Answer to brief Q3: sound for teams, with this
+fix.
+
+**R7 — minor. F11 is half answered.** Whether missions in our set ask for a first storehouse inside the initial
+revealers is not stated. **Fix:** one sentence after the researcher checks; if none do, move the revealer exception to
+the mission events slice.
