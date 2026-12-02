@@ -29,11 +29,13 @@ Own and allied units and houses are always drawn live. Terrain heights are drawn
 a small leak, accepted).
 
 **Sight sources.** Every own unit except animals, with its `units.dat` sight radius (workers and recruits 4, warriors
-9, scout 13 as Remake's code patch), also while inside a house (its tile; harmless next to the house's own sight); every
-completed own house, always, whether or not a worker is inside (owner, session 140), seeing from every cell of its
-build area: the union of discs of the house's `houses.dat` sight radius centred on each cell (Remake's activated-house
-reveal). Market sight is 10 as Remake's override, kept in `assets_src/houses/market.json`, not in code. A house site
-(an entity, not a plan) sees radius 2, in dynamic mode only, as Remake. Allies share both layers (Remake `ShareFOW`,
+9, scout 13 as Remake's code patch), also while inside a house (its tile; harmless next to the house's own sight); a house
+is never a source itself (owner, session 143, replacing session 140's "always"): while an own unit is inside a
+completed house, that unit sees from every cell of the house's build area, the union of discs of the house's
+`houses.dat` sight radius centred on each cell (Remake's activated-house reveal), so an empty house is blind and the
+house's reach switches with every entry and exit. Market sight is 10 as Remake's override, kept in
+`assets_src/houses/market.json`, not in code. A house site sees nothing (Remake: radius 2). Own houses are always drawn
+live, greyed on grey tiles like plans; last-seen memories are for other hands' houses only. Allies share both layers (Remake `ShareFOW`,
 default on); the sharing direction is defined by the fog groups in Design.
 
 **Mission data.** `!CLEAR_UP x y r` explores a disc around `(x+1,y+1)` at the start; `x = 255` explores the whole map

@@ -27,7 +27,9 @@ missions have no such alliances, so the fallback never fires in shipped content.
 
 **One update mechanism.** Tick slot 10a (reserved in `sim.md`) scans units and houses in slot order and diffs them
 against the source table; sources are registered, moved and removed only there. Stamps are precomputed per radius and
-per house type; a tile is covered when any of its corners lies within the radius, as Remake's per-vertex disc.
+per house type; a tile is covered when any of its corners lies within the radius, as Remake's per-vertex disc. A
+house is a source only while an own unit is inside it, and a house site never is (owner, session 143; rule in
+[fog-of-war.md](../design/fog-of-war.md)).
 Commands that apply at step 11 take effect at 10a of the next tick, the same live and after a load.
 
 **Memories.** `seenHouses` holds the last-seen record of each enemy house. `seenTiles` is a sparse diff of the last-seen
