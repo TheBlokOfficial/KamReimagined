@@ -4,7 +4,7 @@ Design note for phase 5, from [deviations #12](deviations.md#d12) (accepted) and
 [fog-of-war-model.md](../research/kam-remake/fog-of-war-model.md),
 [fog-of-war-player.md](../research/kam-remake/fog-of-war-player.md) and the code map
 [fog-recon/code-map.md](fog-recon/code-map.md) (pinned to `cdca7e0`). Revised after the
-[design review](reviews/fog-of-war-review.md).
+[design review](reviews/fog-of-war-review.md) and its re-review (session 141).
 
 ## What the player sees
 
@@ -39,7 +39,8 @@ default on); the sharing direction is defined by the fog groups in Design.
 **Mission data.** `!CLEAR_UP x y r` explores a disc around `(x+1,y+1)` at the start; `x = 255` explores the whole map
 (research model Q2; the earlier `r = 255` reading was wrong). The discs are also kept per fog group as initial
 revealers: the first storehouse plan may be placed inside them even on a tile that is not visible (Remake
-`CheckTileInitialRevelation`, `dist² < r²`). Scripted reveal and cover (TPR01-03, TPR05) come with the mission events
+`CheckTileInitialRevelation`, `dist² < r²`). The slice that implements this exception checks the campaign missions
+whether any needs it, and drops the exception if none does. Scripted reveal and cover (TPR01-03, TPR05) come with the mission events
 format, not here.
 
 **Animation.** Render-only. A newly explored tile and a tile changing between visible and grey each fade. For the
@@ -54,17 +55,22 @@ on live terrain would reveal what changed since the last look.
 
 **Player view of terrain.** One `sim` function answers "what does this hand believe is on this tile" for plan marks,
 command validation of plans and the walk arrow: on a visible tile the live terrain; on an explored-grey tile the
-`seenTiles` entry if there is one, else live terrain, which is unchanged by construction. UI preview and command
-apply both call it, so accept and reject match and nothing leaks. A plan that conflicts with the real state stays until
-the tile becomes visible to the owner or a worker reaches it, and is then removed the way a blocked plan is removed
-today.
+`seenTiles` entry if there is one (map object, overlay, field stage and tile lock), else live terrain, which is
+unchanged by construction because every change under grey is recorded; on an unexplored tile empty ground (no lock,
+no object, no field) with live heights, so the ring that placement reads around a footprint at the edge of the explored
+area leaks nothing. UI preview and command apply both call it, so accept and reject match and nothing leaks. Plans are
+rechecked when they become visible: at slot 10a, after `viewers` is updated, every plan with at least one tile that
+turned visible for the owner's group this tick is checked again by the placement query through the view, without the
+plan itself, and failing plans are removed in plan slot order with `PlanRemoved`. The worker's walk check reads through
+the view too, so a plan never vanishes while its tile is grey; opening a site stays on live state, because the worker's
+own sight covers the site.
 
 | Remake leak | Here |
 |---|---|
-| Plans on unexplored tiles refused with `sfxCantPlace` | House, road and field plans can be placed on any explored tile, visible or grey, in both modes (owner, session 141: visible-only would make building a city awkward); only never-explored tiles are refused, looking the same as a terrain refusal. On grey tiles the marks and the command validation read the player view of terrain (below), so neither leaks. Exception: the first storehouse inside the initial revealers |
+| Plans on unexplored tiles refused with `sfxCantPlace` | House, road and field plans can be placed on any explored tile, visible or grey, in both modes (owner, session 141: visible-only would make building a city awkward); only never-explored tiles are refused, looking the same as a terrain refusal. On grey tiles the marks and the command validation read the player view of terrain (above), so neither leaks. Exception: the first storehouse inside the initial revealers (kept unless the mission check drops it) |
 | L1: right-click on a hidden house issues an attack | An attack targets only houses the hand knows (visible, or remembered as last seen); otherwise it is a walk order |
-| L2, L3: the direction arrow and walk voice depend on passability of hidden tiles | On an unexplored tile the walk order is always accepted with arrow and voice; on a grey tile the arrow uses the player view of terrain; see the unreachable-target rule below |
-| L4: rally and cut points check the route on hidden tiles | Accepted on unexplored tiles without the route check; on grey tiles checked against the player view |
+| L2, L3: the direction arrow and walk voice depend on passability of hidden tiles | On an unexplored tile the walk order is always accepted with arrow and voice; on a grey tile the arrow tests only the believed passability of the target through the player view (a per-tile view cannot give connectivity); the WalkConnect comparison runs only for a visible target; see the unreachable-target rule below |
+| L4: rally and cut points check the route on hidden tiles | Accepted on unexplored tiles without the route check; on grey tiles only the believed passability of the target is checked through the player view; the route check runs for a visible target |
 | Hidden units selectable or attackable | Not selectable, no attack cursor (as Remake) |
 
 **Unreachable walk target.** At apply, when the target vertex is impassable or lies in another WalkConnect area than the
@@ -82,10 +88,14 @@ a view setting, not simulation state.
 
 ## Design
 
-**Fog groups.** Fog state is kept per fog group, not per hand: hands that share fog are fixed at match start as the
-connected sets of the symmetric part of the alliance matrix (`a` and `b` both `Ally` towards each other). A one-way
-`Ally` entry does not share fog (Remake shares from the revealer to its allies; the difference shows only in
-asymmetric setups, which the setup menu does not offer). A hand reads its group's state, so there is no read-time union
+**Fog groups.** Fog state is kept per fog group, not per hand: hands that share fog are fixed at match start: a group is
+a set of hands that is a clique of mutual alliances (every pair has `Ally` both ways). Where the symmetric part of the
+matrix forms a connected set that is not a clique (A and B allied, B and C allied, A and C not), each hand of that set
+is its own group and shares nothing, because Remake reveals only to a revealer's own allies and never lets A see for C.
+A one-way `Ally` entry does not share fog either (Remake shares from the revealer to its allies). The setup menu
+offers neither case, and hand-written missions set alliances one side at a time, so a `[kam-remake]` test over our
+mission set asserts that none has an asymmetric or non-transitive alliance, and the fallback never fires in shipped
+content. With clique groups, `ownOrAllied` in placement matches the group. A hand reads its group's state, so there is no read-time union
 and no "which ally's memory wins" question; 27 hands in 2 teams cost 2 planes. Alliance changes during a match are
 not supported until a trigger needs them (then a merge: OR of `explored`, sum of `viewers`, memories by a seen tick
 added at that point).
@@ -98,10 +108,12 @@ added at that point).
 - `seenHouses`: the last-seen record of each enemy house the group has seen (id, type, position, stage, damage step,
   alive), ordered by house id, refreshed while any footprint tile is visible and otherwise left as last seen (entity
   ids carry a generation, so a record cannot name a newer house in a reused slot);
-- `seenTiles`: a sparse diff memory, an ordered map tile to last-seen map object and road/field byte. Written at the
-  terrain write point (the functions that grow the tick dirty rect) only when the tile is explored, not visible for the
-  group and has no entry yet; erased when the tile turns visible. No entry means "as live", which is exact because
-  every change under grey is recorded. Size follows the changes made in grey areas, not the map.
+- `seenTiles`: a sparse diff memory, an ordered map tile to the last-seen map object, overlay (road/field byte), field
+  stage and tile lock. Written by one `World` hook called from the terrain setters (`setTileObject`, `setTileOverlay`,
+  `setTileLock`) and from the field registry set and remove, not at dirty-rect growth (locks and tree stages that keep
+  passability do not touch the dirty rect). It writes only when the tile is explored, not visible for the group and has
+  no entry yet; the entry is erased when the tile turns visible. No entry means "as live", which is exact because every
+  change under grey is recorded. Size follows the changes made in grey areas, not the map.
 - the initial revealer discs.
 
 In classic mode `viewers`, the source table and the memories are not kept: visible is defined as explored.
@@ -158,21 +170,25 @@ explored-not-visible after it leaves; an archer picks no target outside sight; a
 memory until seen; a demolish command in the tick before a save, load, and equal hashes for 50 ticks; walk into an
 unexplored lake. Unit tests: the exact tile set of a unit at a fixed tile with R = 4, of one house type, and of
 `!CLEAR_UP` (disc at `(x+1,y+1)`, whole-map case); a `[kam-remake]` dump of the 28 `houses.dat` sight values; save
-round-trip keeps the mode. No animation tests before the owner picks.
+round-trip keeps the mode; a `[kam-remake]` test that our missions have no asymmetric or non-transitive alliance. Two
+more scenarios: an enemy site placed in grey and the own house plan on it accepted; a plan in grey on an enemy road
+removed on the tick a scout sees it, not before. No animation tests before the owner picks.
 
 ## Slices
 
 | # | Goal | Files (area) | Lines |
 |---|---|---|---|
-| S1 | Sim core: `FogState` per group, source table, stamps, slot 10a, `explored`, `viewers`, save and hash, sight from `.dat` and `market.json`, queries, scenario header `fog classic\|dynamic` and `expect explored/visible` | `sim` world, fog, `content` import, `data` | ~300 |
-| S2 | Gates: `fullyRevealed` replaced, enemy search and ranged check, `!CLEAR_UP` and initial revealers, mode in match setup and save; existing scenario differences examined | `sim`, `content`, `game` | ~200 |
-| S3 | Render: fog texture, terrain and sprite shading, black/grey, enemy units hidden outside visible | `render`, `game` session | ~250 |
-| S4 | Mode selector in the match setup menu | `menu` | ~80 |
-| S5 | `seenHouses`: last-seen enemy houses, drawn as ghosts | `sim` fog, `game` draw | ~250 |
-| S6 | Orders without probing: attack only known houses, walk and rally on hidden tiles accepted, unreachable-target search, plans refused on unexplored tiles | `sim` queries, `game` input | ~200 |
-| S7 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
-| S8 | `seenTiles`: sparse last-seen objects, roads and fields | `sim` fog, `game` draw | ~250 |
-| S9 | Player view of terrain: plans on explored-grey tiles, marks, validation and walk arrow read it; conflicting plans removed when seen | `sim` queries and plan apply, `game` input | ~150 |
+| S1 | Core: `FogState` per fog group (clique rule), unit and house stamps from the data already imported, slot 10a, `explored`, `viewers`, queries, save, hash and rebuild with the invariant check | `sim` world, fog | ~250 |
+| S2 | Render, the first visible slice, merged right after S1: fog texture, terrain and sprite shading, black/grey, enemy units hidden outside visible | `render`, `game` session | ~250 |
+| S3 | Data and scenario vocabulary: house sight import, `market.json`, header `fog classic\|dynamic`, `expect explored/visible`, the `[kam-remake]` dump of `houses.dat` sight, the mission alliance test | `content`, `data`, tests | ~200 |
+| S4 | Gates: `fullyRevealed` replaced, enemy search and ranged check, `!CLEAR_UP` and initial revealers, mode in match setup and save; existing scenario differences examined | `sim`, `content`, `game` | ~200 |
+| S5 | Mode selector in the match setup menu | `menu` | ~80 |
+| S6 | `seenHouses`: last-seen enemy houses, drawn as ghosts | `sim` fog, `game` draw | ~250 |
+| S7 | Orders without probing: attack only known houses, walk and rally on unexplored tiles accepted, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception with the campaign mission check | `sim` queries, `game` input | ~200 |
+| S8 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
+| S9 | `seenTiles`: sparse last-seen object, overlay, field stage and lock, the setter and field registry hook, drawn from the memory | `sim` fog, `game` draw | ~250 |
+| S10 | Player view of terrain (S9a): the view function incl. unexplored ring, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
+| S11 | Plan recheck and grey orders (S9b): slot 10a recheck, worker walk check through the view, arrow and rally on grey targets by believed passability | `sim` plan and group order, `game` input | ~200 |
 
-S1 to S3 go one after the other in the same session so the owner sees fog from the first merge. S5 precedes S6 because
-"known house" needs the memory.
+Each slice stays within about 300 production lines. S1 and S2 merge back to back so the owner sees fog from the first
+merge; S6 precedes S7 because "known house" needs the memory; S10 and S11 follow S9 because the view reads `seenTiles`.
