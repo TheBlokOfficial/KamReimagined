@@ -106,7 +106,7 @@ void main() {
             discard;
         }
         float level = texture(uFog, (vec2(tile) + 1.0) / vec2(textureSize(uFog, 0))).r;
-        colour = fogShade(colour, max(level, kFogGrey));
+        colour = fogShadeLevel(colour, max(level, kFogGrey));
     }
     fragColour = vec4(colour, 1.0 - (1.0 - base.a) * (1.0 - mask));
 }
@@ -211,7 +211,7 @@ void main() {
     if (uFogOn) {
         // The fog of the decal's tile, like a sprite standing on it.
         float level = texture(uFog, (vec2(vTile) + 1.0) / vec2(textureSize(uFog, 0))).r;
-        fragColour.rgb = fogShade(fragColour.rgb, level);
+        fragColour.rgb = fogShadeLevel(fragColour.rgb, level);
     }
 }
 )glsl";
