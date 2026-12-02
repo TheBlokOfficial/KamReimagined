@@ -22,7 +22,7 @@ byte-identical across it. A change that needs a different order is a design deci
 | 8 | Houses | Delivery policy, then homes and workers | houses by slot | delivery-mode switch (`updateDeliveryMode`), unstaffed counter |
 | 9 | Schools | School | school queues | queues, new units |
 | 10 | Projectiles | Combat | projectiles by slot, units, houses | projectiles, hit points, house damage |
-| 10a | *Visibility (future)* | Visibility | unit and house positions after this tick's movement and shots | per-hand visibility |
+| 10a | `updateFog` (ADR-0029) | Visibility | unit and house positions after this tick's movement and shots | per-hand visibility |
 | 11 | Commands, in canonical order | owner of what each command changes | command queue | through owners' mutating functions; tick dirty rect |
 | 12 | Sweep dead slots | registries | | frees slots of all seven pools |
 | 13 | Passability update, if dirty | Terrain | tick dirty rect + 1 | passability; marks logistics due |
@@ -51,7 +51,7 @@ canonical order under its hand, and its persistent state is saved and hashed or 
 its rect at once, as `refreshFieldWork` does. The tick dirty rect is not saved and a load rebuilds passability in
 full, so a rect left for the next tick would make a run loaded between the two ticks diverge from the uninterrupted one.
 
-**Future slots.** Visibility (10a) sees where units and houses stand after this tick's movement and shots, before
+**Slot 10a and future slots.** Visibility (10a, `World::updateFog`, right after `updateProjectiles`) sees where units and houses stand after this tick's movement and shots, before
 commands, which matches commands acting from the next tick; dead units still hold their slots until step 12, so it
 skips them itself. Objectives (15a) see the state after commands, sweep, builder assignment and logistics, so a house
 destroyed or a unit killed anywhere in the tick counts in that tick. Triggers (15b) run after objectives and see their
@@ -81,8 +81,9 @@ names are the target, members are today's.
 | `TickState` | tick driver | `m_tick`, `m_seed`, `m_pending`, `m_events`, `m_tickDirty`, `m_lastTerrainDirty`, `m_updating` |
 | `Snapshots` | Snapshots | `m_previousSnapshot`, `m_currentSnapshot`, `m_projectileSnapshot` |
 
-Visibility, objectives and triggers each get their own struct, saved and hashed; visibility cannot be rebuilt on load
-because it is computed mid-tick at slot 10a.
+Visibility, objectives and triggers each get their own struct, saved and hashed. Visibility (`FogState`) saves its
+`explored` planes and the source table written at slot 10a; the `viewers` counts are rebuilt on load from that saved
+table, not from current positions, and a debug check compares the rebuilt copy with the live one.
 
 **Units and houses are shared registries.** `World` owns both pools; creation and removal go through registry
 functions (spawn, insert a built house, destroy, sweep). Destroying a house or killing a unit reaches logistics, homes,

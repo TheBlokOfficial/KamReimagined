@@ -66,6 +66,9 @@ namespace kr::sim {
         // maxHealth of each house type (data::houseMaxHealthTable, ADR-0011 pkt 13), indexed by house type
         // id. A type without an entry takes damage without limit and is never destroyed.
         std::vector<std::int32_t> houseMaxHealth;
+        // houses.dat sight radius of each house type (ADR-0029), indexed by house type id; 0 without a
+        // record.
+        std::vector<std::int16_t> houseSight;
         // The work stay steps that raise WorkerStepSound (sound/worker_steps.json, ADR-0028), indexed by type
         // id; a type without an entry is silent.
         std::vector<std::vector<data::WorkerSoundStep>> soundSteps;

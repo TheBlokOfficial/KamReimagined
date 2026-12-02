@@ -359,6 +359,7 @@ namespace {
         SaveVersion{78, 0x3FA9'EAE1'194C'4BDAULL}, // World m_goals and m_outcomes (ADR-0025)
         SaveVersion{79, 0x072B'0CFC'DD1B'13F2ULL}, // HandStats result-row counters (ADR-0025 G5)
         SaveVersion{80, 0x4500'4B5F'5400'3D97ULL}, // waresProduced and the chart history (ADR-0025 G6)
+        SaveVersion{81, 0x5A46'8F7B'0053'A5ECULL}, // FogState (ADR-0029 S1)
     };
 }
 

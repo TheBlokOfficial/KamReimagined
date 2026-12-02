@@ -217,6 +217,12 @@ namespace kr::content {
             return out;
         }
         units.houseMaxHealth = std::move(health.maxHealth);
+        units.houseSight.reserve(data.houseTypes.types.size());
+        for (const data::HouseTypeDefinition& type : data.houseTypes.types) {
+            const bool known =
+                type.scriptId < data.houseDat.records.size() && data.houseDat.records[type.scriptId];
+            units.houseSight.push_back(known ? data.houseDat.records[type.scriptId]->sight : std::int16_t{0});
+        }
 
         // As house_work.json: the sim gets the trigger columns only.
         const auto stepSoundsPath = dataDir / "sound" / "worker_steps.json";
@@ -447,7 +453,8 @@ namespace kr::content {
         return makeWorld(sim::Terrain(1, 1), data, seed);
     }
 
-    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids) {
+    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids,
+                          sim::FogMode fog) {
         sim::World world = makeWorld(std::move(map.terrain), data, matchSeed);
         const PopulateFailures failures = populateWorld(world, map, ids);
         // After populating: which hands the mission gave anything decides which goals count.
@@ -455,6 +462,7 @@ namespace kr::content {
         addDefaultGoals(world, map.defaultGoals, goals);
         setMissionGoals(world, goals, data.goalSets);
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
+        world.startFog(fog);
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
                          "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "

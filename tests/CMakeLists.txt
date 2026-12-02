@@ -123,6 +123,7 @@ kr_add_tests(sim
         sim/command_codec_test.cpp
         sim/combat_policy_test.cpp
         sim/world_save_test.cpp
+        sim/fog_test.cpp
         sim/road_route_test.cpp
         sim/storm_state_test.cpp
         sim/combat_hp_test.cpp

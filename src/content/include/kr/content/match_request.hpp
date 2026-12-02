@@ -28,6 +28,8 @@ namespace kr::content {
         std::optional<data::Rgb8> color;
         // The map is a fight-mode one (its .dat has SET_TACTIC); the menu knows it from the catalogue.
         bool fightMode = false;
+        // Dynamic fog of war (ADR-0029); false = classic, where an explored tile stays visible.
+        bool dynamicFog = false;
     };
 
 }

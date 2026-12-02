@@ -97,7 +97,8 @@ namespace kr::content {
                 map->defaultGoals = map->fightMode ? DefaultGoals::Fight : DefaultGoals::Build;
             }
         }
-        sim::World world = buildWorld(*map, sim, request.seed);
+        sim::World world = buildWorld(*map, sim, request.seed, nullptr,
+                                      request.dynamicFog ? sim::FogMode::Dynamic : sim::FogMode::Classic);
         const std::uint8_t localHand = chooseLocalHand(world, request.hand, notes);
         if (request.color) {
             map->playerColors[localHand] = *request.color; // presentation only: the world is built already

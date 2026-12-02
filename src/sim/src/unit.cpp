@@ -19,6 +19,7 @@ namespace kr::sim {
                                     .combat = {},
                                     .combatTraits = {},
                                     .houseMaxHealth = {},
+                                    .houseSight = {},
                                     .soundSteps = {}};
         definitions.stats.reserve(definitions.types.types.size());
         for (const data::UnitTypeDefinition& type : definitions.types.types) {

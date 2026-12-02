@@ -440,6 +440,15 @@ namespace kr::sim {
         if (!ar.ok()) {
             return;
         }
+        // After the houses and units, whose slots its source table names; viewers are rebuilt by visit().
+        if constexpr (Ar::kLoading) {
+            self.m_fog = FogState(self.m_terrain.width(), self.m_terrain.height());
+        }
+        FogState::visit(ar, self.m_fog);
+        ar.check(self.m_fog.houseTypesBelow(self.m_houseTypes.types.size()));
+        if (!ar.ok()) {
+            return;
+        }
         // After the units, so plansMatchWorld checks the builder links from both ends. The tile index is
         // derived, rebuilt by visit().
         ar.marker("plans");

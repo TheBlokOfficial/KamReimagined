@@ -10,6 +10,7 @@
 #include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/fog.hpp>
 #include <kr/sim/goal.hpp>
 #include <kr/sim/group.hpp>
 #include <kr/sim/group_order_gate.hpp>
@@ -138,6 +139,12 @@ namespace kr::sim {
         // How `hand` sees `other`; Ally when either is not a hand below kMaxPlayers. Combat asks
         // isEnemy() (combat_policy.hpp), which also covers animals.
         [[nodiscard]] Alliance alliance(std::uint8_t hand, std::uint8_t other) const noexcept;
+
+        // ADR-0029, before tick 1 once hands, alliances, houses and units are in place: fog groups from the
+        // mutual Ally pairs not in `fogShare` (each pair names two hands that do not share fog), then the
+        // initial stamps. Alliance changes after it do not regroup. State: saved and hashed.
+        void startFog(FogMode mode, std::span<const std::pair<std::uint8_t, std::uint8_t>> fogShare = {});
+        [[nodiscard]] const FogState& fog() const noexcept { return m_fog; }
 
         // Sets `hand`'s lock mode for house type `type` (economy-g2-construction.md K1, K4); every mode
         // starts Default. State: saved and hashed. Ignored for a hand >= kMaxPlayers, an unknown type or a
@@ -1348,6 +1355,8 @@ namespace kr::sim {
         void sweepUnits();
         // Projectile phase of tick() (projectile.cpp, ADR-0011 pkt 2, 8).
         void updateProjectiles();
+        // Step 10a (ADR-0029): the fog sources diffed against the units and houses.
+        void updateFog();
         // The landing's effect (ADR-0011 pkt 8): hit-test, proximity roll, a unit's damage or a house's.
         void landProjectile(EntityId<Projectile> id, const Projectile& projectile);
 
@@ -1431,6 +1440,7 @@ namespace kr::sim {
         std::array<std::vector<Goal>, kMaxPlayers> m_goals;
         std::array<HandOutcome, kMaxPlayers> m_outcomes{};
         JamMeter m_jam;                          // per tile of m_terrain
+        FogState m_fog;                          // per tile of m_terrain; its viewers are derived
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
         std::vector<FieldEntry> m_fields;        // by strictly ascending tile

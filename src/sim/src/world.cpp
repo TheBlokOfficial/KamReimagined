@@ -94,7 +94,8 @@ namespace kr::sim {
           m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
           m_fieldStages(std::move(fieldStages)), m_wares(wares), m_marketRatios(std::move(marketRatios)),
           m_wareDistribution(std::move(wareDistribution)), m_seed(seed), m_enemies(defaultEnemies()),
-          m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()) {
+          m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()),
+          m_fog(m_terrain.width(), m_terrain.height()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
@@ -166,6 +167,7 @@ namespace kr::sim {
         m_projectileSnapshot.capture(m_projectiles, m_tick);
         rebuildGrowthWheel();
         rebuildFieldWheel();
+        m_fog.rebuildViewers(m_houseTypes);
     }
 
     EntityId<Unit> World::unitAt(TilePos tile) const noexcept {
@@ -844,6 +846,30 @@ namespace kr::sim {
         return ((m_enemies[hand] >> other) & 1U) != 0 ? Alliance::Enemy : Alliance::Ally;
     }
 
+    void World::startFog(FogMode mode, std::span<const std::pair<std::uint8_t, std::uint8_t>> fogShare) {
+        std::array<std::uint32_t, kMaxPlayers> shares{};
+        for (std::uint8_t hand = 0; hand < kMaxPlayers; ++hand) {
+            for (std::uint8_t other = 0; other < kMaxPlayers; ++other) {
+                if (other != hand && alliance(hand, other) == Alliance::Ally &&
+                    alliance(other, hand) == Alliance::Ally) {
+                    shares[hand] |= 1U << other;
+                }
+            }
+        }
+        for (const auto& [a, b] : fogShare) {
+            if (a < kMaxPlayers && b < kMaxPlayers) {
+                shares[a] &= ~(1U << b);
+                shares[b] &= ~(1U << a);
+            }
+        }
+        m_fog.start(mode, shares);
+        updateFog();
+    }
+
+    void World::updateFog() {
+        m_fog.update(m_units, m_houses, m_unitDefinitions, m_houseTypes);
+    }
+
     void World::setHouseLock(std::uint8_t hand, std::uint8_t type, HouseLock mode) noexcept {
         if (hand < kMaxPlayers && type < m_houseTypes.types.size() && type < kMaxLockableHouseTypes &&
             mode <= HouseLock::Granted) {
@@ -963,6 +989,8 @@ namespace kr::sim {
         updateHouses();
         updateSchools();
         updateProjectiles();
+        // Step 10a (ADR-0029): after every move and death of the tick, before the commands.
+        updateFog();
         // Canonical order: by hand, issue order within a hand, kNoHand last, so the outcome does not depend
         // on whose commands reached the queue first.
         std::ranges::stable_sort(m_pending, {}, &IssuedCommand::hand);
@@ -1010,6 +1038,8 @@ namespace kr::sim {
         assert((m_tick % kOccupancyCheckInterval != 1 || builderLinksHold()) && "World: builder link broken");
         assert((m_tick % kOccupancyCheckInterval != 1 || deliveriesMatchHouses()) &&
                "World: reservations diverged from the deliveries");
+        assert((m_tick % kOccupancyCheckInterval != 1 || m_fog.viewersMatchSources(m_houseTypes)) &&
+               "World: fog viewers diverged from the source table");
         // Step 13 rule: terrain changes after the passability update would miss it until the next tick.
         assert(m_tickDirty.empty() && "World: terrain changed after the passability update");
         std::swap(m_previousSnapshot, m_currentSnapshot);
