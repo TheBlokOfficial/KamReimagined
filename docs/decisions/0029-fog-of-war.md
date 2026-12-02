@@ -55,6 +55,15 @@ save version 80. No `float` or `double` in state.
 - [game-map.md](../architecture/game-map.md): per-hand visibility counters are not saved and hashed as such; `explored`,
   the source table and the memories are, and `viewers` is rebuilt.
 
+**Amendment (session 141, mission events).** From the review of [mission-events.md](../design/mission-events.md),
+recorded in [ADR-0031](0031-mission-events.md):
+- **Mission orders.** Orders issued with `OrderSource::Mission` bypass the S7 knowledge gates, which bind player and AI
+  sources only; Remake's script orders are not fog-gated.
+- **Fog-share input.** Fog groups are formed from the relation "mutual `Ally` and the pair not in the mission's
+  `fogShare` list"; the `[kam-remake]` alliance test runs over that relation.
+- **Start order.** Before tick 1: fog groups, initial stamps, `!CLEAR_UP`, then the mission's start actions (cover and
+  reveal). In dynamic mode a cover ends with `explored = (viewers > 0)`, so visible always implies explored.
+
 **Render.** The game layer builds an RG8 vertex texture from the local hand's group (visibility, animation phase) that
 terrain and sprites sample; enemy units outside visible tiles are hidden, houses and objects come from the memories.
 Animation is per vertex in the view, never in `sim`; the owner picks among the variants with a temporary debug panel.

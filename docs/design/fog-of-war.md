@@ -41,7 +41,9 @@ default on); the sharing direction is defined by the fog groups in Design.
 revealers: the first storehouse plan may be placed inside them even on a tile that is not visible (Remake
 `CheckTileInitialRevelation`, `dist² < r²`). The slice that implements this exception checks the campaign missions
 whether any needs it, and drops the exception if none does. Scripted reveal and cover (TPR01-03, TPR05) come with the mission events
-format, not here.
+format ([mission-events.md](mission-events.md)), not here. Start order, all before tick 1: fog groups, the initial
+stamps, `!CLEAR_UP`, then the mission's start actions, so a scripted cover is never undone. In dynamic mode a cover
+ends with `explored = (viewers > 0)`, so a visible tile is always explored.
 
 **Animation.** Render-only. A newly explored tile and a tile changing between visible and grey each fade. For the
 owner's choice, a temporary debug panel (hotkey) switches live, separately for the two transitions: instant, fade
@@ -73,6 +75,9 @@ own sight covers the site.
 | L4: rally and cut points check the route on hidden tiles | Accepted on unexplored tiles without the route check; on grey tiles only the believed passability of the target is checked through the player view; the route check runs for a visible target |
 | Hidden units selectable or attackable | Not selectable, no attack cursor (as Remake) |
 
+These gates apply to player and AI orders only. Orders of mission events are issued with `OrderSource::Mission` and
+bypass them, as Remake's script orders are not fog-gated (a scripted attack on a house the AI has not seen still comes).
+
 **Unreachable walk target.** At apply, when the target vertex is impassable or lies in another WalkConnect area than the
 group leader, it is replaced by the nearest passable tile of the leader's area, found by a bounded ring search (a
 fixed maximum radius) with the tie-break distance, then y, then x. If the search finds nothing the order is dropped.
@@ -95,7 +100,8 @@ is its own group and shares nothing, because Remake reveals only to a revealer's
 A one-way `Ally` entry does not share fog either (Remake shares from the revealer to its allies). The setup menu
 offers neither case, and hand-written missions set alliances one side at a time, so a `[kam-remake]` test over our
 mission set asserts that none has an asymmetric or non-transitive alliance, and the fallback never fires in shipped
-content. With clique groups, `ownOrAllied` in placement matches the group. A hand reads its group's state, so there is no read-time union
+content. A mission's `fogShare` pairs (mission events, P4) are an input here: the relation is "mutual `Ally` and the
+pair not in `fogShare`", and the alliance test runs over that effective relation. With clique groups, `ownOrAllied` in placement matches the group. A hand reads its group's state, so there is no read-time union
 and no "which ally's memory wins" question; 27 hands in 2 teams cost 2 planes. Alliance changes during a match are
 not supported until a trigger needs them (then a merge: OR of `explored`, sum of `viewers`, memories by a seen tick
 added at that point).
@@ -170,7 +176,8 @@ explored-not-visible after it leaves; an archer picks no target outside sight; a
 memory until seen; a demolish command in the tick before a save, load, and equal hashes for 50 ticks; walk into an
 unexplored lake. Unit tests: the exact tile set of a unit at a fixed tile with R = 4, of one house type, and of
 `!CLEAR_UP` (disc at `(x+1,y+1)`, whole-map case); a `[kam-remake]` dump of the 28 `houses.dat` sight values; save
-round-trip keeps the mode; a `[kam-remake]` test that our missions have no asymmetric or non-transitive alliance. Two
+round-trip keeps the mode; a `[kam-remake]` test that our missions have no asymmetric or non-transitive alliance,
+after the mission's `fogShare` pairs are applied. Two
 more scenarios: an enemy site placed in grey and the own house plan on it accepted; a plan in grey on an enemy road
 removed on the tick a scout sees it, not before. No animation tests before the owner picks.
 
@@ -184,7 +191,7 @@ removed on the tick a scout sees it, not before. No animation tests before the o
 | S4 | Gates: `fullyRevealed` replaced, enemy search and ranged check, `!CLEAR_UP` and initial revealers, mode in match setup and save; existing scenario differences examined | `sim`, `content`, `game` | ~200 |
 | S5 | Mode selector in the match setup menu | `menu` | ~80 |
 | S6 | `seenHouses`: last-seen enemy houses, drawn as ghosts | `sim` fog, `game` draw | ~250 |
-| S7 | Orders without probing: attack only known houses, walk and rally on unexplored tiles accepted, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception with the campaign mission check | `sim` queries, `game` input | ~200 |
+| S7 | Orders without probing: attack only known houses, walk and rally on unexplored tiles accepted, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception with the campaign mission check; gates for player and AI sources only, `OrderSource::Mission` exempt | `sim` queries, `game` input | ~200 |
 | S8 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
 | S9 | `seenTiles`: sparse last-seen object, overlay, field stage and lock, the setter and field registry hook, drawn from the memory | `sim` fog, `game` draw | ~250 |
 | S10 | Player view of terrain (S9a): the view function incl. unexplored ring, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
