@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "description": "Dynamic fog: a completed house with nobody inside is blind (fog-of-war.md, Sight sources): the empty woodcutter (houses.dat sight 10) explores nothing around it, not even its own cells, while the militia far to the east sees its own disc.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "woodcutter", "type": "woodcutter", "owner": 0, "at": [5, 6] } ],
+  "groups": [ { "id": "guard", "type": "militia", "owner": 0, "at": [34, 6], "count": 1, "columns": 1, "facing": "E" } ],
+  "expect": [
+    { "at": 5, "tile": [5, 6], "explored": false, "visible": false },
+    { "at": 5, "tile": [12, 6], "explored": false },
+    { "at": 5, "tile": [34, 6], "explored": true, "visible": true }
+  ]
+}

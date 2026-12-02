@@ -15,8 +15,6 @@ namespace kr::sim {
 
         constexpr std::size_t kMaxTiles = std::size_t{Terrain::kMaxEdge} * std::size_t{Terrain::kMaxEdge};
         constexpr std::uint32_t kMaxSources = 1U << 20;
-        // ADR-0029: a house site sees this far in dynamic mode.
-        constexpr std::uint8_t kSiteRadius = 2;
 
         [[nodiscard]] std::uint8_t radiusOf(std::int32_t sight) noexcept {
             return static_cast<std::uint8_t>(std::clamp(sight, 0, 255));
@@ -228,17 +226,26 @@ namespace kr::sim {
                                   0,
                                   radiusOf(definitions.stats[type].sight)};
              });
+        // A house is never a source by itself (fog-of-war.md "Sight sources"): an own unit inside a completed
+        // house sees with the house's reach, so the house's row exists only while one is in.
+        m_occupied.assign(houses.slotCount(), 0);
+        units.forEachAlive([&](EntityId<Unit>, const Unit& unit) {
+            if (!unit.insideHouse || unit.owner >= kMaxPlayers || isDeadOrDying(unit)) {
+                return;
+            }
+            const House* house = houses.get(unit.insideOf);
+            if (house != nullptr && house->owner == unit.owner && unit.insideOf.slot < m_occupied.size()) {
+                m_occupied[unit.insideOf.slot] = 1;
+            }
+        });
         diff(m_houseSources, houses, true, houseTypes,
              [&](EntityId<House> id, const House& house) -> std::optional<FogSource> {
-                 const bool done = house.buildState == BuildState::Done;
                  if (house.owner >= kMaxPlayers || house.type >= houseTypes.types.size() ||
-                     (!done && m_mode != FogMode::Dynamic)) {
+                     house.buildState != BuildState::Done || m_occupied[id.slot] == 0) {
                      return std::nullopt;
                  }
-                 const std::uint8_t radius = !done ? kSiteRadius
-                                                   : radiusOf(house.type < definitions.houseSight.size()
-                                                                  ? definitions.houseSight[house.type]
-                                                                  : 0);
+                 const std::uint8_t radius = radiusOf(
+                     house.type < definitions.houseSight.size() ? definitions.houseSight[house.type] : 0);
                  return FogSource{id.slot,    id.generation, house.x, house.y, m_handGroup[house.owner],
                                   house.type, radius};
              });

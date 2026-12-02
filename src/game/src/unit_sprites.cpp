@@ -471,7 +471,7 @@ namespace kr::game {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
             houses.take(owner, [&](std::uint32_t slot) {
                 const sim::House& house = *world.houses().get(world.houses().idAt(slot));
-                if (!isVisible(filter, context.view, {house.x, house.y})) {
+                if (house.owner != filter.ownHand && !isVisible(filter, context.view, {house.x, house.y})) {
                     return;
                 }
                 if (house.buildState != sim::BuildState::Done) {

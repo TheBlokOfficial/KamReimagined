@@ -95,6 +95,7 @@ namespace kr::sim {
         // Derived, never saved or hashed.
         std::vector<std::vector<std::uint16_t>> m_viewers; // per group, dynamic only; empty = none
         std::vector<FogSource> m_scratch;
+        std::vector<std::uint8_t> m_occupied; // by house slot: an own unit is inside; scratch of update()
         std::vector<std::vector<Offset>> m_unitStamps; // by radius
         std::vector<HouseStamp> m_houseStamps;
     };
