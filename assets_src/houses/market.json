@@ -2,6 +2,7 @@
   "comment": "The marketplace has no houses.dat record; these are the numbers KaM Remake hard-codes for its look (docs/research/kam-remake/sprites-houses.md). Sprites are 0-based Houses.rxx slots, as in houses.dat. A ware's sprite is slot wareBase + off + min(n, count) - 1 (wareBase is Remake's 1724 start minus 1: its ids are 1-based, e.g. wine = ids 1725..1747 = slots 1724..1746); 'wares' is in the order of wares.json; count 0 = not drawn as a stack (the horses are animated).",
   "stonePic": 150,
   "woodPic": 151,
+  "sight": 10,
   "buildSupply": {
     "timber": [[-55, 15], [-62, 15], [-81, 15], [-81, 15], [-81, 14], [-81, 11]],
     "stone": [[28, 20], [28, 20], [21, 20], [21, 16], [12, 16], [12, 16]]

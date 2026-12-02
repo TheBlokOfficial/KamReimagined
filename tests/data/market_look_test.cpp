@@ -11,7 +11,7 @@ using kr::data::parseMarketLook;
 namespace {
     // A valid file; `wareEntry` replaces the entry of ware 0 when not empty.
     std::string lookJson(const std::string& wareEntry = "") {
-        std::string json = R"({"stonePic": 150, "woodPic": 151, "buildSupply": {"timber": [)";
+        std::string json = R"({"stonePic": 150, "woodPic": 151, "sight": 10, "buildSupply": {"timber": [)";
         const std::string offsets = "[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]";
         json += offsets + R"(], "stone": [)" + offsets + R"(]}, "wareBase": 1724, "wareOffsetX": -93, )";
         json += R"("wareOffsetY": -88, "wares": [)";
@@ -39,6 +39,7 @@ TEST_CASE("market.json holds the Remake marketplace look in wares.json order", "
     CHECK(read.look.wareSlot(*wares.table.idOfKey("wine"), 1) == 1724);
     CHECK(read.look.wareSlot(*wares.table.idOfKey("stone"), 99) == 1805); // id 1806, the last of 1771..1806
     CHECK(read.look.wareSlot(*wares.table.idOfKey("wine"), 0) == -1);
+    CHECK(read.look.sight == 10); // Remake's override; the marketplace has no houses.dat record
 }
 
 TEST_CASE("market.json parser accepts a valid file and rejects a malformed entry", "[data][market]") {
@@ -46,6 +47,7 @@ TEST_CASE("market.json parser accepts a valid file and rejects a malformed entry
     INFO(good.error.toString());
     REQUIRE(good.ok());
     CHECK(good.look.stonePic == 150);
+    CHECK(good.look.sight == 10);
     CHECK(good.look.wareSlot(0, 2) == 1724 + 1 + 2 - 1);
 
     CHECK_FALSE(parseMarketLook(lookJson(R"({"ware": "w0", "off": 1})")).ok()); // no count

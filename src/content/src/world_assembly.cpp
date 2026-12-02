@@ -289,6 +289,12 @@ namespace kr::content {
                 return out;
             }
         }
+        // The marketplace has no houses.dat record; its sight is the look file's (Remake's override).
+        for (std::size_t id = 0; id < data.houseTypes.types.size(); ++id) {
+            if (data.houseTypes.types[id].market && id < units.houseSight.size()) {
+                units.houseSight[id] = look.look.sight;
+            }
+        }
         data.marketLook = std::move(look.look);
         if (const std::string problem = data::checkUnitReferences(types.table, data.wares);
             !problem.empty()) {

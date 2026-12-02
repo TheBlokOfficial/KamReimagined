@@ -133,3 +133,32 @@ TEST_CASE("houses.json wares and workers agree with houses.dat", "[data][houses]
     CHECK(fish.overrides.resProduction == std::int8_t{1});
     CHECK(fish.overrides.workerRest == std::int16_t{5});
 }
+
+// Sight radius per house type (ADR-0029): imported as is from houses.dat, one number per record; the
+// marketplace has none (its sight is market.json's override).
+TEST_CASE("houses.dat sight radius per house type", "[data][houses][kam-remake]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+    const auto dat = kr::data::readHouseDat(fs::path(dir) / "data" / "defines" / "houses.dat");
+    INFO(dat.message);
+    REQUIRE(dat.ok());
+    const auto types = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
+    INFO(types.error.toString());
+    REQUIRE(types.ok());
+    std::string sights;
+    for (const auto& type : types.table.types) {
+        if (type.scriptId >= kr::data::kHouseDatRecordCount) {
+            continue; // the marketplace has no record
+        }
+        REQUIRE(dat.file.records[type.scriptId]);
+        sights += type.key + "=" + std::to_string(dat.file.records[type.scriptId]->sight) + " ";
+    }
+    CHECK(
+        sights ==
+        "sawmill=10 iron_smithy=10 weapon_smithy=10 coal_mine=10 iron_mine=10 gold_mine=10 fisherman=10 baker"
+        "y=10 farm=10 woodcutter=10 armor_smithy=10 store=13 stables=10 school=10 quarry=10 metallurgist=10 s"
+        "wine_farm=10 watch_tower=18 town_hall=13 weapon_workshop=10 armor_workshop=10 barracks=13 mill=10 "
+        "siege_workshop=13 butchers=10 tannery=10 inn=10 vineyard=10 ");
+}

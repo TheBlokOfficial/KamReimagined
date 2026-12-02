@@ -16,7 +16,7 @@ namespace kr::data {
     // the marketplace has no houses.dat record (sprites-houses.md §1, §3).
     //
     // File format:
-    //   {"stonePic": 150, "woodPic": 151,
+    //   {"stonePic": 150, "woodPic": 151, "sight": 10,
     //    "buildSupply": {"timber": [[x, y] * 6], "stone": [[x, y] * 6]},
     //    "wareBase": 1724, "wareOffsetX": -93, "wareOffsetY": -88,
     //    "wares": [{"ware": "trunk", "off": 237, "count": 20}, ...]}
@@ -33,6 +33,8 @@ namespace kr::data {
     struct MarketLook {
         std::int16_t stonePic = 0;
         std::int16_t woodPic = 0;
+        // Sight radius in tiles: the marketplace has no houses.dat record, so no sight there (Remake: 10).
+        std::int16_t sight = 0;
         // [0] = timber, [1] = stone, as HouseDatRecord::buildSupply.
         std::array<std::array<HouseBuildSupplyOffset, kHouseBuildSupplyLevels>, 2> buildSupply{};
         std::int32_t wareBase = 0;

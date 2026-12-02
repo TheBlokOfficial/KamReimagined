@@ -99,11 +99,12 @@ namespace kr::data {
         MarketLook& look = result.look;
         if (!expectObject(root, "the file", error) ||
             !checkKeys(root,
-                       {"comment", "stonePic", "woodPic", "buildSupply", "wareBase", "wareOffsetX",
+                       {"comment", "stonePic", "woodPic", "sight", "buildSupply", "wareBase", "wareOffsetX",
                         "wareOffsetY", "wares"},
                        error) ||
             !readIntegerMember(root, "stonePic", look.stonePic, error, std::int16_t{0}) ||
             !readIntegerMember(root, "woodPic", look.woodPic, error, std::int16_t{0}) ||
+            !readIntegerMember(root, "sight", look.sight, error, std::int16_t{0}, std::int16_t{100}) ||
             !requireMember(root, "buildSupply", supply, error) ||
             !expectObject(supply, "'buildSupply'", error) || !checkKeys(supply, {"timber", "stone"}, error) ||
             !readSupply(supply, "timber", look.buildSupply[0], error) ||
