@@ -11,8 +11,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    ([notatka](sessions/2026-12-01-phase4-close.md)): zasady zapisu (IG5), jedno źródło ustawień i ustawienia w grze
    (IG6), skala interfejsu ×1/×2/×3 ([#16](design/deviations.md#d16)), głośność efektów jak w Remake'u i dźwięki
    stawiania planów, audyt ryzyk z poprawkami.
-1. **Projekt fazy 5:** ADR AI przeciwnika ([#10](design/deviations.md#d10)),
-   zdarzenia misji w formacie deklaratywnym, poziomy trudności, mgła wojny ([#12](design/deviations.md#d12)).
+1. **Projekt fazy 5** ([notatka sesji 140](sessions/2026-12-02-phase5-research-fog-design.md)). Research całej fazy
+   gotowy. Mgła wojny ([#12](design/deviations.md#d12)): notatka projektowa po przeglądzie z prośbą o zmiany; dalej
+   poprawki, ADR-0029 i lista plasterków. Potem ADR AI przeciwnika ([#10](design/deviations.md#d10)), zdarzenia misji
+   w formacie deklaratywnym i poziomy trudności.
 
 ## Fazy
 
