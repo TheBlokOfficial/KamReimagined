@@ -373,7 +373,10 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 | `plan` | `none`, `house`, `road`, `corn`, `wine` | plan na kaflu: `none` to żaden plan, inna wartość to plan tego rodzaju |
 | `explored`, `visible` | `true` / `false` | mgła wojny (ADR-0029): kafel odkryty / widoczny dla ręki `forHand` (jej własne źródła i źródła rąk, które widzą ją jako sojusznika) (`FogState::isExplored`, `isVisible`); w trybie `classic` odkryty znaczy widoczny |
 | `seenHouse` | `true` / `false` | pamięć mgły (ADR-0029, S6): ręka `forHand` pamięta dom innej ręki (nie swój ani sojusznika, od którego dostaje widok), którego obrys obejmuje kafel (`FogState::seenHouses`); zapis zostaje, gdy dom zniknie z widoku, i znika, gdy ręka zobaczy obrys zniszczonego domu; w trybie `classic` zawsze `false` |
-| `forHand` | liczba 0–255, opcjonalne, `0` | klucz wpisu kafla, nie warunek: ręka, której mgłę czyta `explored`/`visible`/`seenHouse`; nazwa `hand` jest zajęta przez podmiot „ręka”, więc nie nadaje się |
+| `remembered` | `true` / `false` | pamięć mgły (ADR-0029, S9a): ręka `forHand` ma zapis wyglądu kafla (`FogState::seenTileAt`); zapis powstaje, gdy kafel zmienia się poza jej widokiem, i znika, gdy go znów zobaczy; w trybie `classic` zawsze `false` |
+| `seenObject` | liczba 0–255 | obiekt kafla tak, jak go widzi ręka `forHand` (`World::seenTile`: zapamiętany, a bez zapisu żywy; 255 to brak obiektu) |
+| `seenOverlay` | jak `overlay` | nakładka kafla tak, jak ją widzi ręka `forHand` (jak `seenObject`) |
+| `forHand` | liczba 0–255, opcjonalne, `0` | klucz wpisu kafla, nie warunek: ręka, której mgłę czyta `explored`/`visible`/`seenHouse`/`remembered`/`seenObject`/`seenOverlay`; nazwa `hand` jest zajęta przez podmiot „ręka”, więc nie nadaje się |
 
 **Pułapka: `by` z `orderDone: true`.** Rozkaz z `tick: t` działa dopiero w ticku `t+1`, a w ticku 0 oddział nie ma
 jeszcze żadnego rozkazu, więc `{ "by": N, "group": …, "orderDone": true }` zalicza się już w ticku 0, zanim rozkaz

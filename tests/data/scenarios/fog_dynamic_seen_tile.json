@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "Dynamic fog memory (ADR-0029 seenTiles, slice S9a): hand 0's militia sees the end of hand 1's road, then walks away. Hand 1 plans and builds a road tile there in grey: hand 0 remembers the tile without the road while the live tile has it. The militia walks back, sees the road, and the memory entry is dropped. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "roads": [ [23, 8], [24, 8], [25, 8], [26, 8], [27, 8], [28, 8] ],
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 1, "at": [24, 7], "wares": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 1, "at": [25, 8] },
+    { "id": "builder", "type": "builder", "owner": 1, "at": [26, 8] }
+  ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [29, 4], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [4, 4], "facing": "W" },
+    { "tick": 500, "hand": 1, "fieldPlan": { "kind": "road", "at": [29, 8] } },
+    { "tick": 900, "group": "scout", "walk": [29, 4], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [29, 8], "visible": true, "remembered": false, "seenOverlay": "none" },
+    { "at": 450, "tile": [29, 8], "visible": false, "remembered": false },
+    { "at": 800, "tile": [29, 8], "visible": false, "overlay": "road", "remembered": true, "seenOverlay": "none" },
+    { "at": 2000, "tile": [29, 8], "visible": true, "overlay": "road", "remembered": false, "seenOverlay": "road" }
+  ]
+}
