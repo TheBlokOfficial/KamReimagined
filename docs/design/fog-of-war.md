@@ -28,23 +28,28 @@ black. There:
 Own and allied units and houses are always drawn live. Terrain heights are drawn live (a site flattened in grey shows;
 a small leak, accepted).
 
+**Resources under fog.** Workers (woodcutter, stonemason, miner) act on the real world, as in Remake. The grey tile
+shows its last-seen state once the terrain memory (S9, `seenTiles`) lands; until then grey tiles show live state. No
+"?" bubble and no turn-back for workers.
+
 **Sight sources.** Every own unit except animals, with its `units.dat` sight radius (workers and recruits 4, warriors
 9, scout 13 as Remake's code patch), also while inside a house (from the entrance tile). A completed house is a
-source from its build area only while an own unit is inside it, with radius 6 for every type (the root `sight` of
-`assets_src/houses/houses.json`, owner, 2026-12-03); a house site never is. Remake's completed house always sees with
+source from its build area only while its assigned worker is inside it, with radius 6 for every type (the root `sight` of
+`assets_src/houses/houses.json`, owner, 2026-12-03); a house site never is. Houses without a worker (storehouse, school, inn, barracks, town hall) never see; serfs and
+builders entering or leaving change nothing. Remake's completed house always sees with
 its `houses.dat` radius (10–18), which made the storehouse, school and inn flicker widely as serfs came and went; the
 Market's `market.json` sight applies only if the root value is removed. Planned exception, not implemented: a
 watchtower with a recruit inside sees about 1.5 times a soldier's sight (13–14 instead of 9), as a per-house `sight`
 key. Own houses are always drawn
 live, greyed on grey tiles like plans; last-seen memories are for other hands' houses only. Allies share both layers (Remake `ShareFOW`,
-default on); the sharing direction is defined by the fog groups in Design.
+default on); sharing is directed: hand Y receives hand X's reveals iff `alliance(X, Y)` is `Ally` (Design).
 
 **Mission data.** `!CLEAR_UP x y r` explores a disc around `(x+1,y+1)` at the start; `x = 255` explores the whole map
-(research model Q2; the earlier `r = 255` reading was wrong). The discs are also kept per fog group as initial
+(research model Q2; the earlier `r = 255` reading was wrong). The discs are also kept per hand as initial
 revealers: the first storehouse plan may be placed inside them even on a tile that is not visible (Remake
 `CheckTileInitialRevelation`, `dist² < r²`). The slice that implements this exception checks the campaign missions
 whether any needs it, and drops the exception if none does. Scripted reveal and cover (TPR01-03, TPR05) come with the mission events
-format ([mission-events.md](mission-events.md)), not here. Start order, all before tick 1: fog groups, the initial
+format ([mission-events.md](mission-events.md)), not here. Start order, all before tick 1: the initial
 stamps, `!CLEAR_UP`, then the mission's start actions, so a scripted cover is never undone. In dynamic mode a cover
 ends with `explored = (viewers > 0)`, so a visible tile is always explored.
 
@@ -65,7 +70,7 @@ unchanged by construction because every change under grey is recorded; on an une
 no object, no field) with live heights, so the ring that placement reads around a footprint at the edge of the explored
 area leaks nothing. UI preview and command apply both call it, so accept and reject match and nothing leaks. Plans are
 rechecked when they become visible: at slot 10a, after `viewers` is updated, every plan with at least one tile that
-turned visible for the owner's group this tick is checked again by the placement query through the view, without the
+turned visible for the owner this tick is checked again by the placement query through the view, without the
 plan itself, and failing plans are removed in plan slot order with `PlanRemoved`. The worker's walk check reads through
 the view too, so a plan never vanishes while its tile is grey; opening a site stays on live state, because the worker's
 own sight covers the site.
@@ -96,31 +101,27 @@ a view setting, not simulation state.
 
 ## Design
 
-**Fog groups.** Fog state is kept per fog group, not per hand: hands that share fog are fixed at match start: a group is
-a set of hands that is a clique of mutual alliances (every pair has `Ally` both ways). Where the symmetric part of the
-matrix forms a connected set that is not a clique (A and B allied, B and C allied, A and C not), each hand of that set
-is its own group and shares nothing, because Remake reveals only to a revealer's own allies and never lets A see for C.
-A one-way `Ally` entry does not share fog either (Remake shares from the revealer to its allies). The setup menu
-offers neither case, and hand-written missions set alliances one side at a time, so a `[kam-remake]` test over our
-mission set asserts that none has an asymmetric or non-transitive alliance, and the fallback never fires in shipped
-content. A mission's `fogShare` pairs (mission events, P4) are an input here: the relation is "mutual `Ally` and the
-pair not in `fogShare`", and the alliance test runs over that effective relation. With clique groups, `ownOrAllied` in placement matches the group. A hand reads its group's state, so there is no read-time union
-and no "which ally's memory wins" question; 27 hands in 2 teams cost 2 planes. Alliance changes during a match are
-not supported until a trigger needs them (then a merge: OR of `explored`, sum of `viewers`, memories by a seen tick
-added at that point).
+**Sharing, per hand.** Fog state is kept per hand; there are no fog groups. Hand Y receives hand X's reveals iff
+`alliance(X, Y)` is `Ally`: the relation is directed and not transitive, as in Remake (`ShareFOW` from the revealer to
+its allies). A reveal ORs into the `explored` plane of the owner and of each receiver at reveal time; `viewers` stays per
+source owner, and a visibility read walks a precomputed per-hand mask of itself and the hands it receives from. `explored` is sticky, so an alliance break
+keeps what the hand has seen. Alliance changes during a match are not supported until a trigger needs them (then a
+merge: OR of `explored`, sum of `viewers`, memories by a seen tick added at that point). Mission `fogShare` pairs
+(mission events, P4) form no groups any more; whether a scripted exclusion is still needed is open, to be decided with
+the mission events slices (TODO).
 
-**State, in `sim`.** A `FogState` owned by `World`, one entry per fog group (not per `kMaxPlayers`):
+**State, in `sim`.** A `FogState` owned by `World`, one entry per hand:
 
 - `explored`: one bit per tile, sticky;
 - `viewers`: a `uint16` count per tile of sources covering it; visible means `viewers > 0`;
-- the source table: one row per source (entity id, owner group, stamped tile, stamp id), in entity slot order;
-- `seenHouses`: the last-seen record of each enemy house the group has seen (id, type, position, stage, damage step,
+- the source table: one row per source (entity id, owner hand, stamped tile, stamp id), in entity slot order;
+- `seenHouses`: the last-seen record of each enemy house the hand has seen (id, type, position, stage, damage step,
   alive), ordered by house id, refreshed while any footprint tile is visible and otherwise left as last seen (entity
   ids carry a generation, so a record cannot name a newer house in a reused slot);
 - `seenTiles`: a sparse diff memory, an ordered map tile to the last-seen map object, overlay (road/field byte), field
   stage and tile lock. Written by one `World` hook called from the terrain setters (`setTileObject`, `setTileOverlay`,
   `setTileLock`) and from the field registry set and remove, not at dirty-rect growth (locks and tree stages that keep
-  passability do not touch the dirty rect). It writes only when the tile is explored, not visible for the group and has
+  passability do not touch the dirty rect). It writes only when the tile is explored, not visible for the hand and has
   no entry yet; the entry is erased when the tile turns visible. No entry means "as live", which is exact because every
   change under grey is recorded. Size follows the changes made in grey areas, not the map.
 - the initial revealer discs.
@@ -145,12 +146,12 @@ stamp stays for jumps. This is an optimisation, not part of the first slices.
 **Save and hash.** `explored`, the source table, `seenHouses`, `seenTiles` and the initial revealers are saved and
 hashed (a few bytes per source; memories sparse). `viewers` is rebuilt on load from the source table, not from current
 positions, and a debug invariant check (step 16) compares the rebuilt copy with the live one. A world save version bump
-(now 80). The ADR amends the statements in [sim.md](../architecture/sim.md) and
+(now 82). The ADR amends the statements in [sim.md](../architecture/sim.md) and
 [game-map.md](../architecture/game-map.md) that visibility is not rebuilt on load and that per-hand counters are saved
 and hashed.
 
 **Queries.** `sim` exposes `isExplored(hand, tile)`, `isVisible(hand, tile)` and the memories, all read-only and
-resolved through the hand's group. They are named so as not to clash with the existing `sim::isVisible(const Unit&)`
+read from the hand's own state. They are named so as not to clash with the existing `sim::isVisible(const Unit&)`
 (`combat_policy.cpp:25`). They replace the `fullyRevealed` stub (`combat_policy.cpp:21`), so the existing gates (sounds,
 group attack) become real. Simulation rules that use fog, as in Remake: enemy search (`UnitsHitTestWithinRad`) and the
 ranged opponent check use `isVisible` of the searching unit's hand. Order rules (the table above) live in `sim`
@@ -161,11 +162,15 @@ finding and never rewritten to pass.
 **The computer player.** Fog binds the AI through the same queries (#12); a mission flag lets campaign AI ignore it so
 scripted attacks still find the player. Wired in the AI ADR.
 
-**Render.** The game layer builds an RG8 texture of `(W+1)×(H+1)` vertices from the local hand's group: channel one 0
+**Render.** The game layer builds an RG8 texture of `(W+1)×(H+1)` vertices from the local hand's own state: channel one 0
 unexplored, a middle value grey, 255 visible; channel two the per-vertex animation phase. A vertex texture sampled
 bilinearly gives the soft edge exactly as Remake's per-vertex shading, with no vertex triangles. Terrain samples it per
-texel. Map objects (trees, stones and the like) sample it per pixel at the ground point under each pixel (owner, 2026-12-03), so a tree rooted on a grey corner may show a visible crown; other sprites sample their ground tile. Whether that lights a whole house whose roof overlaps black ground,
-where Remake's screen-space multiply darkens it, is for the owner to judge once the first render is visible.
+texel. Ground-level objects (stones, bushes, mushrooms, twigs and the like) count as terrain: every pixel takes the fog of the
+ground under it. Trees (flag from object data): grey is one shade for the whole tree, taken from its foot vertex; black
+follows the foot vertex, so if the foot vertex is black the tree is drawn like ground, otherwise black covers only the
+pixels whose ground lies in front of the foot row, never at or behind it. Houses follow the tree rule with the foot row
+being the front (entrance) row of the footprint mask; their grey is per pixel, like ground. Other sprites sample their
+ground tile.
 `WorldDrawFilter::visibleTiles` (`game_session.cpp:174`) hides units; houses and objects outside visible tiles are
 drawn from the memories. Animation state is per vertex in the view, never in `sim`.
 
@@ -179,8 +184,8 @@ explored-not-visible after it leaves; an archer picks no target outside sight; a
 memory until seen; a demolish command in the tick before a save, load, and equal hashes for 50 ticks; walk into an
 unexplored lake. Unit tests: the exact tile set of a unit at a fixed tile with R = 4, of one house type, and of
 `!CLEAR_UP` (disc at `(x+1,y+1)`, whole-map case); a `[kam-remake]` dump of the 28 `houses.dat` sight values; save
-round-trip keeps the mode; a `[kam-remake]` test that our missions have no asymmetric or non-transitive alliance,
-after the mission's `fogShare` pairs are applied. Two
+round-trip keeps the mode; directed sharing cases (a one-way `Ally` shares one way, a chain A-B-C does not reach C, an enemy does not), and a
+`[kam-remake]` test that each ordered pair of campaign missions shares as `alliance(X, Y)` says. Two
 more scenarios: an enemy site placed in grey and the own house plan on it accepted; a plan in grey on an enemy road
 removed on the tick a scout sees it, not before. No animation tests before the owner picks.
 
@@ -188,7 +193,7 @@ removed on the tick a scout sees it, not before. No animation tests before the o
 
 | # | Goal | Files (area) | Lines |
 |---|---|---|---|
-| S1 | Core: `FogState` per fog group (clique rule), unit and house stamps from the data already imported, slot 10a, `explored`, `viewers`, queries, save, hash and rebuild with the invariant check | `sim` world, fog | ~250 |
+| S1 | Core: `FogState` per hand (directed sharing), unit and house stamps from the data already imported, slot 10a, `explored`, `viewers`, queries, save, hash and rebuild with the invariant check | `sim` world, fog | ~250 |
 | S2 | Render, the first visible slice, merged right after S1: fog texture, terrain and sprite shading, black/grey, enemy units hidden outside visible | `render`, `game` session | ~250 |
 | S3 | Data and scenario vocabulary: house sight import, `market.json`, header `fog classic\|dynamic`, `expect explored/visible`, the `[kam-remake]` dump of `houses.dat` sight, the mission alliance test | `content`, `data`, tests | ~200 |
 | S4 | Gates: `fullyRevealed` replaced, enemy search and ranged check, `!CLEAR_UP` and initial revealers, mode in match setup and save; existing scenario differences examined | `sim`, `content`, `game` | ~200 |

@@ -30,9 +30,9 @@ know the minimap exists; it is an incremental read (terrain dirty flags already 
 read view (see pressure points); fog of war for hidden cells.
 
 **Fog of war.** Cells a hand has not seen are black and enemy units there are hidden (deviation #12). Owner: the
-visibility state is a rule, so it is `sim` (`FogState`, ADR-0029, per fog group rather than per hand, fed by units,
-houses and mission reveal markers; `explored`, the source table and the memories are saved and hashed, the `viewers`
-counters are not saved but rebuilt from the source table on load); `render` only shades by reading it. From `sim`: `isVisible(hand, cell)`,
+visibility state is a rule, so it is `sim` (`FogState`, ADR-0029, one entry per hand, sharing along the directed `Ally` relation, fed by units,
+houses and mission reveal markers; `explored`, the source table and, later, the memories are saved and hashed, the
+`viewers` counters are not saved but rebuilt from the source table on load); `render` only shades by reading it. From `sim`: `isVisible(hand, cell)`,
 `isExplored`, events `CellsRevealed` (optional). Commands: mission reveal comes from mission data, not a command. Sim
 must not know the shading. If fog is cosmetic only, it could live in `game`, but AI must then not see it as a rule; the
 owner decides when #12 is accepted. Needs: nothing; AI and multiplayer need it decided first (they must not read what
