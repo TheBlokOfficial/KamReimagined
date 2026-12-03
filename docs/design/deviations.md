@@ -26,6 +26,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [57](#d57) | Cele misji widoczne w grze | Rozgrywka | | Przyjęte |
 | [65](#d65) | Cykl dnia i nocy | Rozgrywka | | Proponowane |
 | [66](#d66) | Minimapa przycięta do odkrytego obszaru | Rozgrywka | | Przyjęte |
+| [67](#d67) | Serwer multiplayer: lokalny i dedykowany | Rozgrywka | | Przyjęte |
 | [1](#d1) | Kafle przejść i maski | Techniczne | Teren i kamera | Przyjęte |
 | [4](#d4) | Model siatki | Techniczne | Teren i kamera | Przyjęte |
 | [5](#d5) | Przekątne układy rogów | Techniczne | Teren i kamera | Przyjęte |
@@ -86,7 +87,14 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **Remake:** AI oparte na regułach w kodzie; parametry misji `SET_AI_*`.
 **U nas:** jedno inteligentne AI jako kontroler gracza, wydające te same komendy co człowiek, deterministyczne. Jego postawa (np. tylko obrona, bez budowy miasta, harmonogram ataków: kiedy, czym, na co) to ustawienia misji; misje TSK i TPR dostają je z `SET_AI_*` (charakter, pozycje obronne, ataki, `NO_BUILD`), więc ich przebieg zostaje. Taktyka jest mądrzejsza niż w Remake'u: odpowiedź proporcjonalna do zagrożenia, pościg na smyczy do pozycji obronnej, bez wchodzenia pod wieże i łuczników bez przewagi, wsparcie sąsiednich pozycji; jednego łucznika nie da się już użyć do wywabienia oddziału w zasadzkę. Poziomów trudności nie ma: każdy komputerowy gracz ma to samo AI. Mechanika jednostek i oddziałów zostaje jak w Remake'u (#50); zmienia się tylko to, jakie rozkazy wydaje komputer. Własny ADR przed implementacją.
 **Dlaczego:** lepsze i testowalne AI; multiplayer i replay. Misje kampanii projektowano pod wabienie, więc właściciel przechodzi każdą przy zamykaniu fazy 5.
-**Status:** Przyjęte (decyzja użytkownika, sesja 8; postawa z ustawień misji i taktyka: sesja 112; bez poziomów trudności: sesja 141). AI kampanii w fazie 5, strategia potyczek na mapach proceduralnych razem z generatorem.
+**Wymienne AI (kierunek, sesja 147):** AI jest w roli gracza i ma dokładnie ten sam interfejs interakcji z grą co
+człowiek: odczyt świata tymi samymi zapytaniami (związanymi mgłą) i te same komendy. Konkretne AI to wymienne
+kontrolery za tym interfejsem: najpierw klasyczne AI kampanii (zachowanie z `SET_AI_*`), później mądrzejsze AI potyczek;
+misja albo lobby wybiera kontroler dla ręki. Interfejs powstaje z potrzeb AI klasycznego; wspólne klocki (oddziały,
+planowanie budowy, wybór celu) jako biblioteka dla obu. Otwarte do przeglądu ADR-0030: czy AI liczy się w ticku na
+każdym kliencie (musi być deterministyczne, replay zależy od wersji AI), czy jak gracz tylko u hosta, a jego komendy
+trafiają do kolejki i replayu (rekomendacja orkiestratora: to drugie).
+**Status:** Przyjęte (decyzja użytkownika, sesja 8; postawa z ustawień misji i taktyka: sesja 112; bez poziomów trudności: sesja 141; wymienne kontrolery: sesja 147). AI kampanii w fazie 5, strategia potyczek na mapach proceduralnych razem z generatorem.
 
 <a id="d11"></a>
 ### #11 Edytor map
@@ -229,6 +237,17 @@ kolorze właściciela (bez nowych grafik), cywile pominięci, kolor gracza nios�
 drogach sugerował własność, której nie ma.
 **Status:** Przyjęte (decyzja właściciela, sesja 146). Realizacja w fazie 5 po mgle S9: najpierw prosta wersja do
 oceny w grze, dodatki (znaczniki oddziałów, sygnał ataku, animacja kadru) po ocenie.
+
+<a id="d67"></a>
+### #67 Serwer multiplayer: lokalny i dedykowany
+
+**Remake:** gracz tworzy serwer z poziomu gry; jest też osobny serwer dedykowany, na którym pierwszy gracz, który
+wejdzie, zostaje hostem.
+**U nas:** to samo, dwie formy. Serwer lokalny tworzony z gry, jak w Remake'u. Osobny build serwera w osobnym folderze,
+sama konsola, stawiany obok gry; pierwszy gracz, który na niego wejdzie, zostaje hostem i ma uprawnienia do zmiany
+mapy, ustawień i podobnych rzeczy.
+**Dlaczego:** zgodne z Remake'iem; zapisane jako kierunek produktu przed projektem multiplayera.
+**Status:** Przyjęte (kierunek właściciela, sesja 147). Realizacja razem z multiplayerem.
 
 # Część 2: Zmiany techniczne i drobne
 
