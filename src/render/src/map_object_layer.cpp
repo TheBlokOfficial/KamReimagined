@@ -47,7 +47,7 @@ namespace kr::render {
         // RenderMapElement1 / AddSpriteBy: the height is taken once at the foot of the first frame, so a
         // sprite does not bob while frames of different sizes play.
         void addSprite(const ObjectContext& context, const data::MapElement& element, std::int32_t anchorX,
-                       std::int32_t anchorY, std::uint32_t frame) {
+                       std::int32_t anchorY, std::uint32_t frame, std::int32_t tileX, std::int32_t tileY) {
             const std::int16_t step = element.steps[frame];
             const SpriteGeometry* current = geometryOf(context.sprites, step);
             const SpriteGeometry* first = geometryOf(context.sprites, element.steps[0]);
@@ -57,11 +57,11 @@ namespace kr::render {
             const std::int32_t footHalfX = 2 * (anchorX + first->pivotX) + first->width;
             const std::int32_t footY = anchorY + first->pivotY + first->height;
             const std::int32_t lift = spriteLiftAt(context.view, footHalfX, footY);
-            // Each pixel takes the fog of the ground under it, like the terrain beside the object.
+            // The object stands at its tile's top-left vertex: the whole sprite, corn sub-sprites included,
+            // takes that vertex's one fog shade.
             context.out.push_back({anchorX + current->pivotX, anchorY - lift + current->pivotY,
                                    static_cast<std::uint32_t>(step), footY * kSortKeyScale, kRevealFull,
-                                   kFogPerPixel, static_cast<std::uint32_t>(footY),
-                                   static_cast<std::uint32_t>(lift)});
+                                   fogVertexCode(tileX, tileY)});
         }
 
         void addObject(const ObjectContext& context, std::uint8_t id, const data::MapElement& element,
@@ -73,7 +73,8 @@ namespace kr::render {
             const std::uint32_t count = element.frameCount;
             for (const SubSprite& sub : layout) {
                 const std::uint32_t frame = (tick % count + sub.frameOffset) % count;
-                addSprite(context, element, tileX * kTile + sub.x, tileY * kTile + sub.y, frame);
+                addSprite(context, element, tileX * kTile + sub.x, tileY * kTile + sub.y, frame, tileX,
+                          tileY);
             }
         }
 
@@ -177,7 +178,7 @@ namespace kr::render {
             const std::int32_t frame = fallFrame(tree.startTick, tick, element.frameCount);
             if (frame >= 0) {
                 addSprite(context, element, tree.tileX * kTile, tree.tileY * kTile,
-                          static_cast<std::uint32_t>(frame));
+                          static_cast<std::uint32_t>(frame), tree.tileX, tree.tileY);
             }
             return frame < 0;
         });

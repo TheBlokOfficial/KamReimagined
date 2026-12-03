@@ -33,9 +33,7 @@ flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
 flat out int vPage;
 flat out int vTeam;         // 0: no team colour
 flat out int vReveal;       // 65535: drawn whole, below: revealed by the body mask
-flat out int vFogTile;      // SpriteInstance::reserved0: (tile x + 1) | (tile y + 1) << 16, -1 = per pixel, 0 = no fog
-flat out int vFootY;        // SpriteInstance::reserved1: ground y of the foot, sprite pixels
-out vec2 vGround;          // sprite pixel of the ground under the vertex (the terrain lift added back)
+flat out int vFogTile;      // SpriteInstance::reserved0: (x + 1) | (y + 1) << 16, bit 31: a vertex, else a tile; 0 = no fog
 
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 
@@ -44,14 +42,12 @@ void main() {
     ivec4 second = uInstances[2 * (gl_VertexID / 6) + 1];
     vReveal = second.x;
     vFogTile = second.y;
-    vFootY = second.z;
     uint slot = uint(instance.z) & 0xFFFFFFu; // kSpriteSlotMask
     uvec4 entry = slot < uint(uEntries.length()) ? uEntries[slot] : uvec4(0u);
     ivec2 size = ivec2(entry.y & 0xFFFFu, entry.y >> 16);
     ivec2 atlas = ivec2(entry.x & 0xFFFFu, entry.x >> 16);
     ivec2 corner = kCorners[gl_VertexID % 6] * size;
 
-    vGround = vec2(instance.xy + corner) + vec2(0.0, float(second.w)); // reserved2: the lift
     vec2 screen = uOrigin + vec2(instance.xy + corner) * uPixelScale;
     gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
     vTexel = vec2(atlas + corner);
@@ -79,23 +75,8 @@ flat in int vPage;
 flat in int vTeam;
 flat in int vReveal;
 flat in int vFogTile;
-in vec2 vGround;
-flat in int vFootY;
 
 out vec4 fragColour;
-
-// The fog under a ground point (sprite pixels): the same weights and per-texel quantisation as the terrain
-// (fogAt in terrain_shaders.hpp), so an object matches the ground beside it. Black where unexplored.
-vec2 fogAtGround(vec2 ground) {
-    ivec2 vertices = textureSize(uFog, 0);
-    vec2 point = ground / kSpritePixelsPerTile;
-    ivec2 tile = clamp(ivec2(floor(point)), ivec2(0), vertices - 2);
-    vec2 local = clamp(point - vec2(tile), 0.0, 1.0) * kTileTexels;
-    vec2 uv = clamp(floor(local) + 0.5, 0.5, kTileTexels - 0.5) / kTileTexels;
-    vec4 corners = vec4(texelFetch(uFog, tile, 0).r, texelFetch(uFog, tile + ivec2(1, 0), 0).r,
-                        texelFetch(uFog, tile + ivec2(0, 1), 0).r, texelFetch(uFog, tile + ivec2(1, 1), 0).r);
-    return fogAtPoint(corners, uv);
-}
 
 void main() {
     ivec3 texel = ivec3(clamp(ivec2(floor(vTexel)), vRect.xy, vRect.zw), vPage);
@@ -113,14 +94,15 @@ void main() {
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
     vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
-    if (uFogOn && vFogTile == -1) {
-        // Map objects: under the fog like the terrain, shaded per pixel (a black pixel is drawn black).
-        // The brighter of the ground under the pixel and the same x at the foot row (pixels above the foot,
-        // a crown over black, never go darker than the trunk). The max is taken of the shaded colours:
-        // fogShade is monotone in both coverages, so this is the brighter look per channel.
-        vec2 fog = fogAtGround(vGround);
-        vec2 footFog = fogAtGround(vec2(vGround.x, max(vGround.y, float(vFootY))));
-        colour = max(fogShade(colour, fog.x, fog.y), fogShade(colour, footFog.x, footFog.y));
+    if (uFogOn && vFogTile < 0) {
+        // Map objects stand at one vertex: the whole sprite takes that vertex's exact fog level (no
+        // interpolation): visible as it is, explored grey, unexplored not drawn.
+        ivec2 vertex = ivec2((vFogTile & 0xFFFF) - 1, ((vFogTile >> 16) & 0x7FFF) - 1);
+        float level = texelFetch(uFog, vertex, 0).r;
+        if (level == 0.0) {
+            discard;
+        }
+        colour = fogShadeLevel(colour, max(level, kFogGrey));
     } else if (uFogOn && vFogTile != 0) {
         // The fog of the sprite's ground tile: its centre is the middle of the four corner vertices.
         ivec2 tile = ivec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1;
