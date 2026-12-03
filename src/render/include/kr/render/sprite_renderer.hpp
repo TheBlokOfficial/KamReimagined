@@ -92,6 +92,10 @@ namespace kr::render {
         return static_cast<std::uint32_t>(x + 1) | (static_cast<std::uint32_t>(y + 1) << 16U);
     }
 
+    // SpriteInstance::reserved0 of a map object: shaded per pixel by the fog of the ground under the pixel,
+    // like the terrain; reserved2 then holds the terrain lift in sprite pixels.
+    inline constexpr std::uint32_t kFogPerPixel = 0xFFFFFFFFU;
+
     // One sprite to draw. The layout is the GPU buffer's (std430, two ivec4).
     struct SpriteInstance {
         // Top-left corner in sprite pixels from map vertex (0, 0) at height 0, y down; the terrain lift is
@@ -105,9 +109,12 @@ namespace kr::render {
         // Below kRevealFull the sprite shows only the pixels whose body mask exceeds 1 - reveal / kRevealFull
         // (a house under construction); the mask is then no team colour. kRevealFull: drawn as it is.
         std::uint32_t reveal = kRevealFull;
-        // fogTileCode of the ground tile whose fog darkens the sprite; 0: not darkened.
+        // fogTileCode of the ground tile whose fog darkens the sprite; kFogPerPixel: per pixel; 0: not
+        // darkened.
         std::uint32_t reserved0 = 0;
         std::uint32_t reserved1 = 0;
+        // Terrain lift already subtracted from y, in sprite pixels; read only with kFogPerPixel, to find the
+        // ground under each pixel.
         std::uint32_t reserved2 = 0;
 
         friend bool operator==(const SpriteInstance&, const SpriteInstance&) = default;

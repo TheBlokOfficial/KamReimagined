@@ -33,7 +33,8 @@ flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
 flat out int vPage;
 flat out int vTeam;         // 0: no team colour
 flat out int vReveal;       // 65535: drawn whole, below: revealed by the body mask
-flat out int vFogTile;      // SpriteInstance::reserved0: (tile x + 1) | (tile y + 1) << 16, 0 = no fog
+flat out int vFogTile;      // SpriteInstance::reserved0: (tile x + 1) | (tile y + 1) << 16, -1 = per pixel, 0 = no fog
+out vec2 vGround;           // sprite pixel of the ground under the vertex (the terrain lift added back)
 
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 
@@ -48,6 +49,7 @@ void main() {
     ivec2 atlas = ivec2(entry.x & 0xFFFFu, entry.x >> 16);
     ivec2 corner = kCorners[gl_VertexID % 6] * size;
 
+    vGround = vec2(instance.xy + corner) + vec2(0.0, float(second.w)); // reserved2: the lift
     vec2 screen = uOrigin + vec2(instance.xy + corner) * uPixelScale;
     gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
     vTexel = vec2(atlas + corner);
@@ -75,8 +77,22 @@ flat in int vPage;
 flat in int vTeam;
 flat in int vReveal;
 flat in int vFogTile;
+in vec2 vGround;
 
 out vec4 fragColour;
+
+// The fog under a ground point (sprite pixels): the same weights and per-texel quantisation as the terrain
+// (fogAt in terrain_shaders.hpp), so an object matches the ground beside it. Black where unexplored.
+vec2 fogAtGround(vec2 ground) {
+    ivec2 vertices = textureSize(uFog, 0);
+    vec2 point = ground / kSpritePixelsPerTile;
+    ivec2 tile = clamp(ivec2(floor(point)), ivec2(0), vertices - 2);
+    vec2 local = clamp(point - vec2(tile), 0.0, 1.0) * kTileTexels;
+    vec2 uv = clamp(floor(local) + 0.5, 0.5, kTileTexels - 0.5) / kTileTexels;
+    vec4 corners = vec4(texelFetch(uFog, tile, 0).r, texelFetch(uFog, tile + ivec2(1, 0), 0).r,
+                        texelFetch(uFog, tile + ivec2(0, 1), 0).r, texelFetch(uFog, tile + ivec2(1, 1), 0).r);
+    return fogAtPoint(corners, uv);
+}
 
 void main() {
     ivec3 texel = ivec3(clamp(ivec2(floor(vTexel)), vRect.xy, vRect.zw), vPage);
@@ -94,7 +110,11 @@ void main() {
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
     vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
-    if (uFogOn && vFogTile != 0) {
+    if (uFogOn && vFogTile == -1) {
+        // Map objects: under the fog like the terrain, shaded per pixel (a black pixel is drawn black).
+        vec2 fog = fogAtGround(vGround);
+        colour = fogShade(colour, fog.x, fog.y);
+    } else if (uFogOn && vFogTile != 0) {
         // The fog of the sprite's ground tile: its centre is the middle of the four corner vertices.
         ivec2 tile = ivec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1;
         // A vertex holds the highest level of its tiles, so the corners' maximum is the highest level
@@ -395,8 +415,12 @@ void main() {
         }
         auto impl = std::make_unique<Impl>();
         const std::string fogShading = fogShadingGlsl();
+        const std::string spriteConstants =
+            "const float kTileTexels = " + std::to_string(kTileTexels) +
+            ".0;\nconst float kSpritePixelsPerTile = " + std::to_string(kSpritePixelsPerTile) + ".0;\n";
         impl->program = linkProgram("sprite", {kVersion, kSpriteVertex},
-                                    {kVersion, fogShading.c_str(), kSpriteFragment}, result.error);
+                                    {kVersion, spriteConstants.c_str(), fogShading.c_str(), kSpriteFragment},
+                                    result.error);
         if (impl->program.get() == 0) {
             return result;
         }
