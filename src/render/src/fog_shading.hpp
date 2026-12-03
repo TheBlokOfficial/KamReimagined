@@ -26,6 +26,25 @@ namespace kr::render {
                "vec3 fogShadeLevel(vec3 colour, float level) {\n"
                "    return fogShade(colour, clamp(level / kFogGrey, 0.0, 1.0),\n"
                "                    clamp((level - kFogGrey) / (1.0 - kFogGrey), 0.0, 1.0));\n"
+               "}\n"
+               // The four vertex levels of a tile (NW, NE, SW, SE) at the point uv (0..1) of the tile, linear
+               // over the triangle uv falls in. The diagonal joins the two corners that differ least, so a
+               // lone odd corner gets its own triangle; a tie keeps the NW-SE diagonal. Returns (explored,
+               // visible), both interpolated with the same weights: a corner is explored above 0 and visible
+               // at 255.
+               "vec2 fogAtPoint(vec4 corners, vec2 uv) {\n"
+               "    float u = uv.x;\n"
+               "    float v = uv.y;\n"
+               "    vec4 w;\n"
+               "    if (abs(corners.x - corners.w) <= abs(corners.y - corners.z)) {\n"
+               "        w = u >= v ? vec4(1.0 - u, u - v, 0.0, v) : vec4(1.0 - v, 0.0, v - u, u);\n"
+               "    } else {\n"
+               "        w = u + v <= 1.0 ? vec4(1.0 - u - v, u, v, 0.0) : vec4(0.0, 1.0 - v, 1.0 - u, u + v "
+               "- 1.0);\n"
+               "    }\n"
+               "    vec4 explored = vec4(greaterThan(corners, vec4(0.0)));\n"
+               "    vec4 visible = vec4(greaterThanEqual(corners, vec4(0.999)));\n"
+               "    return vec2(dot(w, explored), dot(w, visible));\n"
                "}\n";
     }
 

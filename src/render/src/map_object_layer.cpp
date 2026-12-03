@@ -57,10 +57,10 @@ namespace kr::render {
             const std::int32_t footHalfX = 2 * (anchorX + first->pivotX) + first->width;
             const std::int32_t footY = anchorY + first->pivotY + first->height;
             const std::int32_t lift = spriteLiftAt(context.view, footHalfX, footY);
-            // The anchor lies inside the object's own tile, whose fog darkens the sprite.
+            // Each pixel takes the fog of the ground under it, like the terrain beside the object.
             context.out.push_back({anchorX + current->pivotX, anchorY - lift + current->pivotY,
                                    static_cast<std::uint32_t>(step), footY * kSortKeyScale, kRevealFull,
-                                   fogTileCode(anchorX / kTile, anchorY / kTile)});
+                                   kFogPerPixel, 0, static_cast<std::uint32_t>(lift)});
         }
 
         void addObject(const ObjectContext& context, std::uint8_t id, const data::MapElement& element,

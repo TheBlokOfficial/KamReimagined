@@ -281,22 +281,9 @@ float brightnessAt(vec2 local) {
 
 // Fog level quantised per tile texel like the light (deviations #8, #12): linear over the triangle the texel
 // centre falls in. The quad's diagonal joins the two corners that differ least, so a lone odd corner gets its
-// own triangle; a tie keeps the NW-SE diagonal.
-// Returns (explored, visible), both interpolated with the same triangle weights: a corner is explored when
-// its level is above 0 and visible at 255.
+// own triangle; a tie keeps the NW-SE diagonal (fogAtPoint, fog_shading.hpp, shared with the sprites).
 vec2 fogAt(vec2 local) {
-    vec2 centre = texelCentre(local);
-    float u = centre.x;
-    float v = centre.y;
-    vec4 w;
-    if (abs(vFog.x - vFog.w) <= abs(vFog.y - vFog.z)) {
-        w = u >= v ? vec4(1.0 - u, u - v, 0.0, v) : vec4(1.0 - v, 0.0, v - u, u);
-    } else {
-        w = u + v <= 1.0 ? vec4(1.0 - u - v, u, v, 0.0) : vec4(0.0, 1.0 - v, 1.0 - u, u + v - 1.0);
-    }
-    vec4 explored = vec4(greaterThan(vFog, vec4(0.0)));
-    vec4 visible = vec4(greaterThanEqual(vFog, vec4(0.999)));
-    return vec2(dot(w, explored), dot(w, visible));
+    return fogAtPoint(vFog, texelCentre(local));
 }
 
 // The unlit colour of a pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`: the
