@@ -25,11 +25,11 @@
    - Ground-level objects (stones, bushes, mushrooms, twigs, etc.) count as terrain: every pixel takes the fog of the
      ground under it, grey and black with the gradient, exactly like terrain. The per-pixel path of `ed7491e`
      (vGround/lift and the shared `fogAtPoint`) did this.
-   - Trees are drawn only if their foot vertex is explored (any of its 4 tiles explored). Grey: the whole tree takes
-     one shade from the foot vertex (visible = full colour, else grey), as on main now. Black: a tree on a TOP corner
-     of an unexplored tile (black in front of it, below on screen) is drawn under the fog, per pixel like terrain, so
-     the crown sticks out from under the black; a tree on a BOTTOM corner of an unexplored tile (black behind it,
-     above on screen) is drawn over the fog, not covered by black.
+   - Trees are drawn under the black fog, per pixel like ground-level objects, in every case but one, so uncovering a
+     tile reveals a crown smoothly and nothing pops in. The exception: the black is only behind the tree, i.e. the two
+     tiles above its foot vertex (on screen) are unexplored and the two below are explored; then the tree is drawn over
+     the black, its crown standing out against it. Grey: the whole tree takes one shade from the foot vertex
+     (visible = full colour, else grey), as on main now.
 2. House sight rule (accepted by the owner): a house sees (radius 6) only while its ASSIGNED WORKER is inside. Houses
    without a worker (school, storehouse, inn, barracks, town hall) never see. Serfs and builders entering change
    nothing. Every unit still sees its own radius from the entrance. A future watchtower's recruit counts as its worker.
