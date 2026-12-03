@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/map_elements.hpp>
@@ -62,8 +63,9 @@ namespace {
         units.pathCost = {.straight = 10, .diagonal = 14, .unit = 15, .locked = 200, .offRoad = 25};
         units.walk.closestTileDepth = 256;
         units.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
-        return World(std::move(terrain), kSeed, {}, std::move(units), {kinds.table, elements},
-                     kr::sim::TreeRules({}, {}, {}, elements, objectRules), {}, stages, wares);
+        return withMapExplored(World(std::move(terrain), kSeed, {}, std::move(units), {kinds.table, elements},
+                                     kr::sim::TreeRules({}, {}, {}, elements, objectRules), {}, stages,
+                                     wares));
     }
 
     // A builder walking to a road plan on kRoad, and the world around them.

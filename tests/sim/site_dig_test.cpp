@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
@@ -77,8 +78,8 @@ namespace {
         if (entranceRoad) {
             terrain.setTileOverlay(9, 10, TileOverlay::Road);
         }
-        return World(std::move(terrain), 7, houseTypes(), std::move(units), {kinds.table, objects}, {},
-                     std::move(economy), stages);
+        return withMapExplored(World(std::move(terrain), 7, houseTypes(), std::move(units),
+                                     {kinds.table, objects}, {}, std::move(economy), stages));
     }
 
     struct Dig {

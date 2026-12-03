@@ -1,3 +1,4 @@
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/core/state_hasher.hpp>
@@ -82,8 +83,9 @@ namespace {
             kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
         REQUIRE(kinds.ok());
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
-        return World(std::move(terrain), 5, std::move(types), std::move(units), {kinds.table, objects}, {},
-                     std::vector<kr::data::HouseEconomy>(1), {}, wares);
+        return withMapExplored(World(std::move(terrain), 5, std::move(types), std::move(units),
+                                     {kinds.table, objects}, {}, std::vector<kr::data::HouseEconomy>(1), {},
+                                     wares));
     }
 
     std::uint64_t stateHash(const World& world) {

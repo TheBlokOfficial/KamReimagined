@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/core/archive.hpp>
@@ -101,7 +102,7 @@ namespace {
         // combat.json's ranged ranges, for the station of a ranged group's attack.
         definitions.combat.ranged.minRange100 = 400;
         definitions.combat.ranged.maxRange100 = 1099;
-        return World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
+        return withMapExplored(World(Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules()));
     }
 
     EntityId<Group> placeGroup(World& world, Direction direction, std::uint8_t unitsPerRow,
@@ -1227,7 +1228,8 @@ namespace {
         definitions.group = kShippedGroup;
         definitions.combat.storm = {.staminaMin = 12, .staminaRandom = 2, .rowDelay = 5, .groupTypes = {}};
         definitions.combat.storm.groupTypes[static_cast<std::size_t>(kr::data::UnitGroupType::Melee)] = true;
-        return World(Terrain(size, size), kSeed, {}, std::move(definitions), passabilityRules());
+        return withMapExplored(
+            World(Terrain(size, size), kSeed, {}, std::move(definitions), passabilityRules()));
     }
 
     // Two rows of 10 facing north.
