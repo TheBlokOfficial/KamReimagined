@@ -7,9 +7,10 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 146](sessions/2026-12-03-phase5-fog-s5-s6-s8.md)). Sesje
-   142–146: mgła S1–S6 i S8, mgła per ręka z kierunkowym dzieleniem, widzenie domu tylko z jego pracownikiem, render
-   (wszystko pod mgłą, drzewa z regułą stopy), wrogie budynki jako ostatnio widziane zrobione; dalej S7 i S9–S11, a po S9 minimapa przycięta do odkrytego obszaru
+1. **Faza 5: implementacja** ([notatka sesji 147](sessions/2026-12-03-phase5-fog-s7-s9.md)). Sesje
+   142–147: mgła S1–S8 i S9a, mgła per ręka z kierunkowym dzieleniem, widzenie domu tylko z jego pracownikiem, render
+   (wszystko pod mgłą, drzewa z regułą stopy), wrogie budynki i teren jako ostatnio widziane; S9b-sim czeka na
+   sprawdzenie i merge, dalej S9b-draw, S10a, S11a, S11b, S10b, a potem minimapa przycięta do odkrytego obszaru
    ([#66](design/deviations.md#d66), [research](research/kam-remake/minimap.md); dalej notatka projektowa i
    plasterki). Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
@@ -44,4 +45,4 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S6, S2b–S2c, S8, widzenie domów, mgła per ręka z dzieleniem i render obiektów (sesje 142–146). Kolejny audyt na koniec fazy 5.
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S9a, S2b–S2c, widzenie domów, mgła per ręka z dzieleniem i render obiektów (sesje 142–147). Kolejny audyt na koniec fazy 5.
