@@ -146,10 +146,9 @@ TEST_CASE("a house draws its body, flagpole and flags at its position, lifted an
     const Terrain terrain = flatTerrain(85); // lift 60
     const auto out = collect(terrain, {{kBakery, 2, 3, 4}});
     // Anchor (120, 160); sort key 160 - 20 + 15 (the wood frame's bottom is lower than the body's).
-    // Every layer is shaded by the fog at the foot: the row below the position row, the tile's two vertices
-    // (the test plan is empty), and carries the lift.
-    const std::uint32_t fog = kr::render::fogFootCode(kr::render::FogFoot::House, 5);
-    const std::uint32_t span = kr::render::fogFootSpan(3, 4);
+    // Every layer is shaded by the ground fog (Ground mode) and carries the lift.
+    const std::uint32_t fog = kr::render::fogFootCode(kr::render::FogFoot::Ground, 4);
+    const std::uint32_t span = 0;
     const std::vector<SpriteInstance> expected{
         {20, 10, kBase + kBody, 155 * kKey, kr::render::kRevealFull, fog, span, 60},
         {123, 63, spriteWithTeam(kBase + kPole, 3), 155 * kKey, kr::render::kRevealFull, fog, span, 60},
@@ -245,8 +244,7 @@ TEST_CASE("house flags step with the tick and every layer keeps the body's sort 
         REQUIRE(out.size() == 4);
         CHECK(out[2] == SpriteInstance{131, 112, spriteWithTeam(kBase + kFlagB, 1), 155 * kKey,
                                        kr::render::kRevealFull,
-                                       kr::render::fogFootCode(kr::render::FogFoot::House, 5),
-                                       kr::render::fogFootSpan(3, 4), 0});
+                                       kr::render::fogFootCode(kr::render::FogFoot::Ground, 4), 0, 0});
     }
     CHECK(collect(terrain, {{kBakery, 0, 3, 4}}, 2)[2].sprite == spriteWithTeam(kBase + kFlagA, 1));
     CHECK(collect(terrain, {{kBakery, 255, 3, 4}})[1].sprite == kBase + kPole); // no colour past 254
@@ -492,8 +490,8 @@ TEST_CASE("a house under construction draws revealed bodies and its supplies, no
     site.stoneSupply = 3;
     site.wareIn[0] = 4; // a finished house's piles, animations and flags stay out
     site.state = kr::sim::HouseWorkState::Work;
-    const std::uint32_t fog = kr::render::fogFootCode(kr::render::FogFoot::House, 5);
-    const std::uint32_t span = kr::render::fogFootSpan(3, 4);
+    const std::uint32_t fog = kr::render::fogFootCode(kr::render::FogFoot::Ground, 4);
+    const std::uint32_t span = 0;
     constexpr std::uint32_t kFull = kr::render::kRevealFull;
     CHECK(collectSite(site) ==
           std::vector<SpriteInstance>{{25, 80, kBase + kWood, 155 * kKey, 30000, fog, span, 0},

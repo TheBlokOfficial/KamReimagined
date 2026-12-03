@@ -117,7 +117,7 @@ vec2 fogPerPixel() {
     }
     // Black covers only the ground in front of the foot row; at or behind it the sprite stays explored.
     float explored = vGround.y > float(footRow) * kSpritePixelsPerTile ? fog.x : 1.0;
-    float visible = mode == 1 ? (foot >= 0.999 ? 1.0 : 0.0) : fog.y;
+    float visible = foot >= 0.999 ? 1.0 : 0.0;
     return vec2(explored, min(visible, explored));
 }
 

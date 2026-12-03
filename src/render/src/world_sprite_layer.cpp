@@ -101,36 +101,17 @@ namespace kr::render {
             std::int32_t anchorY = 0; // the same, lifted
             std::int32_t sortKey = 0;
             std::uint32_t archiveBase = 0;
-            // SpriteInstance::reserved0..2: fogFootCode(FogFoot::House) with the foot below the bottom plan
-            // row, its fogFootSpan and the lift.
+            // SpriteInstance::reserved0 (fogFootCode, Ground) and reserved2 (the lift).
             std::uint32_t fogTile = 0;
-            std::uint32_t fogSpan = 0;
             std::uint32_t lift = 0;
         };
-
-        // The foot vertices of a house: the bottom edge of its lowest plan row (always the position row,
-        // it holds the entrance), from the left vertex of its first tile to the right one of its last.
-        std::uint32_t houseFootSpan(const data::HouseTypeDefinition& type, std::int32_t x) {
-            const auto& row = type.plan[data::kHousePlanPositionRow];
-            std::int32_t first = -1;
-            std::int32_t last = -1;
-            for (std::size_t column = 0; column < row.size(); ++column) {
-                if (row[column] != data::HousePlanTile::None) {
-                    const std::int32_t tile = x + static_cast<std::int32_t>(column) -
-                                              static_cast<std::int32_t>(data::kHousePlanPositionColumn);
-                    first = first < 0 ? tile : first;
-                    last = tile;
-                }
-            }
-            return first < 0 ? fogFootSpan(x, x + 1) : fogFootSpan(std::max(first, 0), last + 1);
-        }
 
         void addLayer(const HousePlacement& place, const SpriteGeometry& sprite, std::int32_t slot,
                       std::int32_t moveX, std::int32_t moveY, std::uint8_t team,
                       std::vector<SpriteInstance>& out, std::uint32_t reveal = kRevealFull) {
             out.push_back({place.anchorX + sprite.pivotX + moveX, place.anchorY + sprite.pivotY + moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), team),
-                           place.sortKey, reveal, place.fogTile, place.fogSpan, place.lift});
+                           place.sortKey, reveal, place.fogTile, 0, place.lift});
         }
 
         // Build supply sprites (houses.dat slots 259.. timber, 266.. stone, one per count 1..6): their
@@ -151,7 +132,7 @@ namespace kr::render {
             const data::HouseBuildSupplyOffset& move = record.buildSupply[ware][level];
             out.push_back({place.anchorX + move.moveX, place.anchorY + move.moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), 0),
-                           place.sortKey, kRevealFull, place.fogTile, place.fogSpan, place.lift});
+                           place.sortKey, kRevealFull, place.fogTile, 0, place.lift});
         }
 
     }
@@ -266,8 +247,7 @@ namespace kr::render {
                                        house.y * kTile - lift,
                                        houseSortKey(*record, sprites, *body, house.y),
                                        archiveBase,
-                                       fogFootCode(FogFoot::House, house.y + 1),
-                                       houseFootSpan(type, house.x),
+                                       fogFootCode(FogFoot::Ground, house.y),
                                        static_cast<std::uint32_t>(lift)};
             if (house.build != sim::BuildState::Done) {
                 if (house.woodStep > 0) {

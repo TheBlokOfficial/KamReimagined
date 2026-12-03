@@ -168,9 +168,8 @@ bilinearly gives the soft edge exactly as Remake's per-vertex shading, with no v
 texel. Ground-level objects (stones, bushes, mushrooms, twigs and the like) count as terrain: every pixel takes the fog of the
 ground under it. Trees (flag from object data): grey is one shade for the whole tree, taken from its foot vertex; black
 follows the foot vertex, so if the foot vertex is black the tree is drawn like ground, otherwise black covers only the
-pixels whose ground lies in front of the foot row, never at or behind it. Houses follow the tree rule with the foot row
-being the front (entrance) row of the footprint mask; their grey is per pixel, like ground. Other sprites sample their
-ground tile.
+pixels whose ground lies in front of the foot row, never at or behind it. Houses are drawn under the fog like ground; only trees have the foot rule. Other sprites
+sample their ground tile.
 `WorldDrawFilter::visibleTiles` (`game_session.cpp:174`) hides units; houses and objects outside visible tiles are
 drawn from the memories. Animation state is per vertex in the view, never in `sim`.
 
