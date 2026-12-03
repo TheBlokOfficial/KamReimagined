@@ -964,6 +964,10 @@ namespace kr::sim {
     void World::tick() {
         ++m_tick;
         m_events.clear();
+        // Writes between ticks (mission setup, tests) are the starting map, not changes a hand remembers;
+        // dropping them keeps the unsaved journals out of the outcome of a save and load.
+        m_terrain.clearTileWrites();
+        m_fieldWrites.clear();
 
         // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
         regenerateHitPoints();
@@ -999,6 +1003,9 @@ namespace kr::sim {
                 issued.command);
         }
         m_pending.clear();
+        // Against this tick's 10a planes: a tile changed in grey keeps its state from before the tick for
+        // the hands that explored it; one a command changed while the hand saw it keeps the new state if it
+        // turns grey at the next 10a, a tick late (ADR-0029, as seenHouses).
         m_lastTerrainDirty = dirty;
         sweepUnits();
         if (!dirty.empty()) {
@@ -1021,6 +1028,8 @@ namespace kr::sim {
         updateGoals();
         // ADR-0025 G6: the charts read the tick's final statistics.
         sampleCharts();
+        // Last of the tick's writes.
+        rememberChangedTiles();
 
         // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests

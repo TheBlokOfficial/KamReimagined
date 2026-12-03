@@ -4,6 +4,7 @@
 #include <kr/sim/direction.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/pool.hpp>
+#include <kr/sim/terrain.hpp>
 #include <kr/sim/unit.hpp>
 
 #include <array>
@@ -51,6 +52,23 @@ namespace kr::sim {
 
     // The record of `house` as seen now; also what draws a live house, so both share one path.
     [[nodiscard]] SeenHouse seenHouseOf(EntityId<House> id, const House& house) noexcept;
+
+    // What a hand sees of a tile (ADR-0029 "Memories", seenTiles): the map object, overlay, lock, deposit and
+    // the field registry entry of tile index `tile` (row-major). Heights and corner kinds stay live.
+    struct SeenTile {
+        static constexpr std::uint8_t kNoField = 255; // fieldKind of a tile without a field entry
+
+        std::uint32_t tile = 0;
+        std::uint8_t object = Terrain::kNoObject;
+        TileOverlay overlay = TileOverlay::None;
+        TileLock lock = TileLock::None;
+        std::uint8_t deposit = kDepositNone;
+        std::uint8_t fieldKind = kNoField; // a FieldKind value or kNoField; the other field bytes 0 then
+        std::uint8_t fieldAge = 0;
+        bool fieldStubble = false;
+
+        friend bool operator==(const SeenTile&, const SeenTile&) = default;
+    };
 
     // Per hand, the bits of the hands that receive its reveals: bit Y of [X] is set iff X sees Y as Ally
     // (directed, not transitive), never X itself.
@@ -107,6 +125,19 @@ namespace kr::sim {
         // when none (always in classic).
         [[nodiscard]] const SeenHouse* seenHouseAt(std::uint8_t hand, TilePos tile,
                                                    const data::HouseTypeTable& houseTypes) const noexcept;
+        // `hand`'s remembered tiles by ascending tile, each only where the hand last saw something else than
+        // the live state; dynamic mode only, empty in classic. An entry exists only on an explored tile the
+        // hand does not see, and is erased at the step 10a that shows the tile again.
+        [[nodiscard]] std::span<const SeenTile> seenTiles(std::uint8_t hand) const noexcept {
+            return hand < kMaxPlayers ? std::span<const SeenTile>(m_seenTiles[hand])
+                                      : std::span<const SeenTile>();
+        }
+        // `hand`'s entry for tile index `tile`; null when none.
+        [[nodiscard]] const SeenTile* seenTileAt(std::uint8_t hand, std::uint32_t tile) const noexcept;
+        // The tick's changed tiles, each with its state before the tick's first change, by strictly
+        // ascending tile: a hand that has explored one but does not see it and has no entry for it keeps that
+        // state. Dynamic mode only.
+        void rememberTiles(std::span<const SeenTile> before);
 
         // Debug and load checks: a rebuilt `viewers` equals the live one and every viewed tile is explored;
         // every house row and house record names a known type.
@@ -158,6 +189,7 @@ namespace kr::sim {
         std::vector<FogSource> m_unitSources;  // by ascending slot
         std::vector<FogSource> m_houseSources; // by ascending slot
         std::array<std::vector<SeenHouse>, kMaxPlayers> m_seenHouses; // per hand, dynamic only
+        std::array<std::vector<SeenTile>, kMaxPlayers> m_seenTiles;   // per hand, dynamic only
         // Derived, never saved or hashed.
         std::array<std::vector<std::uint16_t>, kMaxPlayers> m_viewers; // per hand, dynamic only; empty = none
         // Per tile, bit H set iff m_viewers[H] > 0 there: a footprint test reads one plane, not one per hand.

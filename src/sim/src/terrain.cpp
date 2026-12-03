@@ -48,21 +48,40 @@ namespace kr::sim {
         }
     }
 
+    void Terrain::noteTileWrite(std::size_t tile) {
+        m_tileWrites.push_back({static_cast<std::uint32_t>(tile), m_objects[tile], m_overlays[tile],
+                                m_locks[tile], m_deposits[tile]});
+    }
+
     void Terrain::setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept {
-        m_objects[tileIndex(x, y)] = object;
+        const std::size_t tile = tileIndex(x, y);
+        if (m_objects[tile] != object) {
+            noteTileWrite(tile);
+            m_objects[tile] = object;
+        }
     }
 
     void Terrain::setTileOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept {
         const auto value = static_cast<std::uint8_t>(overlay);
         assert(value <= kTileOverlayMax && "Terrain: unknown tile overlay");
-        m_overlays[tileIndex(x, y)] =
+        const std::size_t tile = tileIndex(x, y);
+        const std::uint8_t stored =
             value <= kTileOverlayMax ? value : static_cast<std::uint8_t>(TileOverlay::None);
+        if (m_overlays[tile] != stored) {
+            noteTileWrite(tile);
+            m_overlays[tile] = stored;
+        }
     }
 
     void Terrain::setTileLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept {
         const auto value = static_cast<std::uint8_t>(lock);
         assert(value <= kTileLockMax && "Terrain: unknown tile lock");
-        m_locks[tileIndex(x, y)] = value <= kTileLockMax ? value : static_cast<std::uint8_t>(TileLock::None);
+        const std::size_t tile = tileIndex(x, y);
+        const std::uint8_t stored = value <= kTileLockMax ? value : static_cast<std::uint8_t>(TileLock::None);
+        if (m_locks[tile] != stored) {
+            noteTileWrite(tile);
+            m_locks[tile] = stored;
+        }
     }
 
     void Terrain::setTileBase(std::int32_t x, std::int32_t y, std::uint8_t base) noexcept {
@@ -77,7 +96,12 @@ namespace kr::sim {
 
     void Terrain::setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept {
         assert(isValidDeposit(deposit) && "Terrain: invalid deposit");
-        m_deposits[tileIndex(x, y)] = isValidDeposit(deposit) ? deposit : kDepositNone;
+        const std::size_t tile = tileIndex(x, y);
+        const std::uint8_t stored = isValidDeposit(deposit) ? deposit : kDepositNone;
+        if (m_deposits[tile] != stored) {
+            noteTileWrite(tile);
+            m_deposits[tile] = stored;
+        }
     }
 
     // Dimensions first: they size the arrays on load, and two maps with the same byte count but a different

@@ -114,8 +114,12 @@ namespace kr::sim {
     void World::setField(const FieldEntry& entry) {
         const auto found = std::ranges::lower_bound(m_fields, entry.tile, {}, &FieldEntry::tile);
         if (found != m_fields.end() && found->tile == entry.tile) {
+            if (*found != entry) {
+                m_fieldWrites.emplace_back(entry.tile, *found);
+            }
             *found = entry;
         } else {
+            m_fieldWrites.emplace_back(entry.tile, std::nullopt);
             m_fields.insert(found, entry);
         }
         queueFieldGrowth(entry);
@@ -123,6 +127,67 @@ namespace kr::sim {
         const auto width = static_cast<std::uint32_t>(m_terrain.width());
         m_tickDirty.include(static_cast<std::int32_t>(entry.tile % width),
                             static_cast<std::int32_t>(entry.tile / width), TerrainDirtyMask::Field);
+    }
+
+    SeenTile World::liveTile(std::uint32_t tile) const noexcept {
+        SeenTile look{.tile = tile,
+                      .object = m_terrain.objects()[tile],
+                      .overlay = static_cast<TileOverlay>(m_terrain.overlays()[tile]),
+                      .lock = static_cast<TileLock>(m_terrain.locks()[tile]),
+                      .deposit = m_terrain.deposits()[tile]};
+        const auto found = std::ranges::lower_bound(m_fields, tile, {}, &FieldEntry::tile);
+        if (found != m_fields.end() && found->tile == tile) {
+            look.fieldKind = static_cast<std::uint8_t>(found->kind);
+            look.fieldAge = found->age;
+            look.fieldStubble = found->stubble;
+        }
+        return look;
+    }
+
+    SeenTile World::seenTile(std::uint8_t hand, TilePos tile) const noexcept {
+        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+        const SeenTile* remembered = m_fog.seenTileAt(hand, index);
+        return remembered != nullptr ? *remembered : liveTile(index);
+    }
+
+    // Each journal's first row of a tile holds its state before the tick; a tile back to that state, like
+    // placeField's probe of the stage object, is no change.
+    void World::rememberChangedTiles() {
+        if (m_fog.mode() == FogMode::Dynamic && (!m_terrain.tileWrites().empty() || !m_fieldWrites.empty())) {
+            std::vector<Terrain::TileWrite> terrainWrites(m_terrain.tileWrites().begin(),
+                                                          m_terrain.tileWrites().end());
+            std::ranges::stable_sort(terrainWrites, {}, &Terrain::TileWrite::tile);
+            std::ranges::stable_sort(m_fieldWrites, {}, [](const auto& row) { return row.first; });
+            std::vector<SeenTile> before;
+            for (std::size_t i = 0; i < terrainWrites.size(); ++i) {
+                const Terrain::TileWrite& row = terrainWrites[i];
+                if (i == 0 || terrainWrites[i - 1].tile != row.tile) {
+                    SeenTile look = liveTile(row.tile);
+                    look.object = row.object;
+                    look.overlay = static_cast<TileOverlay>(row.overlay);
+                    look.lock = static_cast<TileLock>(row.lock);
+                    look.deposit = row.deposit;
+                    before.push_back(look);
+                }
+            }
+            for (std::size_t i = 0; i < m_fieldWrites.size(); ++i) {
+                const auto& [tile, entry] = m_fieldWrites[i];
+                if (i != 0 && m_fieldWrites[i - 1].first == tile) {
+                    continue;
+                }
+                auto at = std::ranges::lower_bound(before, tile, {}, &SeenTile::tile);
+                if (at == before.end() || at->tile != tile) {
+                    at = before.insert(at, liveTile(tile));
+                }
+                at->fieldKind = entry ? static_cast<std::uint8_t>(entry->kind) : SeenTile::kNoField;
+                at->fieldAge = entry ? entry->age : std::uint8_t{0};
+                at->fieldStubble = entry && entry->stubble;
+            }
+            std::erase_if(before, [this](const SeenTile& look) { return look == liveTile(look.tile); });
+            m_fog.rememberTiles(before);
+        }
+        m_terrain.clearTileWrites();
+        m_fieldWrites.clear();
     }
 
 }

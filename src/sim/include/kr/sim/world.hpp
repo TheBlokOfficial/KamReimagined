@@ -268,6 +268,9 @@ namespace kr::sim {
         [[nodiscard]] std::span<const FieldEntry> fields() const noexcept { return m_fields; }
         // The entry on `tile`; none for a tile without one or off the map.
         [[nodiscard]] std::optional<FieldEntry> fieldAt(TilePos tile) const noexcept;
+        // What `hand` sees of `tile` (ADR-0029 seenTiles): its remembered look while it has an entry there,
+        // else the live one; live for a hand >= kMaxPlayers. Precondition: `tile` is on the map.
+        [[nodiscard]] SeenTile seenTile(std::uint8_t hand, TilePos tile) const noexcept;
         // A field a mission laid (SET_FIELD, SET_WINEFIELD and their _STAGED forms) after its houses; it
         // replaces an entry on the same tile; the mission stage becomes the stage's first age. False and no
         // change for a tile off the map or locked Fenced, Digged or House, a stage outside its kind's
@@ -700,6 +703,10 @@ namespace kr::sim {
         // Puts the entry into the registry, replacing one on the same tile, and a growing one on the field
         // growth wheel; the caller checked it.
         void setField(const FieldEntry& entry);
+        // Fog memory (ADR-0029 seenTiles): the live look of tile index `tile`, and the end-of-tick hand-over
+        // of the tick's terrain and field journals to the fog.
+        [[nodiscard]] SeenTile liveTile(std::uint32_t tile) const noexcept;
+        void rememberChangedTiles();
 
         void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
@@ -1460,7 +1467,10 @@ namespace kr::sim {
         std::vector<TreeAge> m_trees;            // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
         std::vector<FieldEntry> m_fields;        // by strictly ascending tile
-        std::vector<IssuedCommand> m_pending;    // in enqueue order; saved and hashed
+        // The field registry's change journal, as Terrain::tileWrites: per changing write the tile and its
+        // entry before it, in write order. Transient: cleared at the start and drained at the end of a tick.
+        std::vector<std::pair<std::uint32_t, std::optional<FieldEntry>>> m_fieldWrites;
+        std::vector<IssuedCommand> m_pending; // in enqueue order; saved and hashed
         // Terrain changes of the tick in progress, or of calls since the last tick(); not state.
         TerrainDirty m_tickDirty;
         TerrainDirty m_lastTerrainDirty;

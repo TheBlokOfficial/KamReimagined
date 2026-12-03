@@ -74,6 +74,9 @@ namespace kr::sim {
         for (std::vector<SeenHouse>& records : m_seenHouses) {
             records.clear();
         }
+        for (std::vector<SeenTile>& entries : m_seenTiles) {
+            entries.clear();
+        }
         m_viewerHands.clear();
         m_unitSources.clear();
         m_houseSources.clear();
@@ -359,6 +362,15 @@ namespace kr::sim {
                  return FogSource{id.slot, id.generation, house.x, house.y, house.owner, house.type, radius};
              });
         updateSeenHouses(houses, houseTypes);
+        // A tile seen again shows the live state, so its entry goes.
+        const auto width = static_cast<std::uint32_t>(m_width);
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            std::erase_if(m_seenTiles[hand], [&](const SeenTile& entry) {
+                return isVisible(static_cast<std::uint8_t>(hand),
+                                 {static_cast<std::int32_t>(entry.tile % width),
+                                  static_cast<std::int32_t>(entry.tile / width)});
+            });
+        }
     }
 
     std::uint32_t FogState::footprintViewers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
@@ -534,6 +546,81 @@ namespace kr::sim {
             }
         }
 
+        // Entries lie on tiles of the map the hand has explored, by strictly ascending tile.
+        template <class Ar, class Entries>
+        void visitSeenTiles(Ar& ar, Entries& entries, bool dynamic, const std::vector<std::uint8_t>& explored,
+                            std::size_t tiles) {
+            auto count = static_cast<std::uint32_t>(entries.size());
+            ar.count(count, static_cast<std::uint32_t>(kMaxTiles));
+            ar.check(dynamic || count == 0);
+            if constexpr (Ar::kLoading) {
+                entries.assign(count, {});
+            }
+            const auto visitRow = [&ar](auto& row) {
+                ar.value(row.tile);
+                ar.value(row.object);
+                ar.value(row.overlay);
+                ar.value(row.lock);
+                ar.value(row.deposit);
+                ar.value(row.fieldKind);
+                ar.value(row.fieldAge);
+                ar.value(row.fieldStubble);
+            };
+            if constexpr (std::is_same_v<Ar, core::SchemaArchive>) {
+                const SeenTile sample{};
+                visitRow(sample);
+            }
+            for (std::size_t i = 0; i < entries.size() && ar.ok(); ++i) {
+                auto& row = entries[i];
+                visitRow(row);
+                // FieldKind (world.hpp) has Corn = 0 and Wine = 1.
+                const bool fieldValid = row.fieldKind <= 1 || (row.fieldKind == SeenTile::kNoField &&
+                                                               row.fieldAge == 0 && !row.fieldStubble);
+                const bool seen = row.tile < tiles && !explored.empty() &&
+                                  ((explored[row.tile >> 3U] >> (row.tile & 7U)) & 1U) != 0;
+                ar.check(seen && static_cast<std::uint8_t>(row.overlay) <= kTileOverlayMax &&
+                         static_cast<std::uint8_t>(row.lock) <= kTileLockMax && isValidDeposit(row.deposit) &&
+                         fieldValid && (i == 0 || entries[i - 1].tile < row.tile));
+            }
+        }
+
+    }
+
+    const SeenTile* FogState::seenTileAt(std::uint8_t hand, std::uint32_t tile) const noexcept {
+        if (hand >= kMaxPlayers) {
+            return nullptr;
+        }
+        const std::vector<SeenTile>& entries = m_seenTiles[hand];
+        const auto at = std::ranges::lower_bound(entries, tile, {}, &SeenTile::tile);
+        return at != entries.end() && at->tile == tile ? &*at : nullptr;
+    }
+
+    void FogState::rememberTiles(std::span<const SeenTile> before) {
+        if (m_mode != FogMode::Dynamic || before.empty()) {
+            return;
+        }
+        const auto width = static_cast<std::uint32_t>(m_width);
+        std::vector<SeenTile> added;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (m_explored[hand].empty()) {
+                continue;
+            }
+            const auto id = static_cast<std::uint8_t>(hand);
+            std::vector<SeenTile>& entries = m_seenTiles[hand];
+            added.clear();
+            for (const SeenTile& look : before) {
+                const TilePos tile{static_cast<std::int32_t>(look.tile % width),
+                                   static_cast<std::int32_t>(look.tile / width)};
+                if (isExplored(id, tile) && !isVisible(id, tile) && seenTileAt(id, look.tile) == nullptr) {
+                    added.push_back(look);
+                }
+            }
+            if (!added.empty()) {
+                const auto middle = static_cast<std::ptrdiff_t>(entries.size());
+                entries.insert(entries.end(), added.begin(), added.end());
+                std::ranges::inplace_merge(entries, entries.begin() + middle, {}, &SeenTile::tile);
+            }
+        }
     }
 
     template <class Ar, class Self> void FogState::visit(Ar& ar, Self& self) {
@@ -556,6 +643,10 @@ namespace kr::sim {
         visitSources(ar, self.m_houseSources);
         for (auto& records : self.m_seenHouses) {
             visitSeenHouses(ar, records, self.m_mode == FogMode::Dynamic);
+        }
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            visitSeenTiles(ar, self.m_seenTiles[hand], self.m_mode == FogMode::Dynamic, self.m_explored[hand],
+                           tiles);
         }
     }
 

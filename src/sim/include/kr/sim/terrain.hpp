@@ -253,6 +253,20 @@ namespace kr::sim {
                     m_overlays, m_locks,  m_tileBases, m_deposits};
         }
 
+        // A tile's object, overlay, lock and deposit before a write that changed one of them.
+        struct TileWrite {
+            std::uint32_t tile = 0;
+            std::uint8_t object = kNoObject;
+            std::uint8_t overlay = 0;
+            std::uint8_t lock = 0;
+            std::uint8_t deposit = kDepositNone;
+        };
+        // The change journal of the fog memory (ADR-0029 seenTiles): one row per changing write of an object,
+        // overlay, lock or deposit since the last clear, in write order, so the first row of a tile holds its
+        // state before them all. Not saved or hashed: its owner drains and clears it within a tick.
+        [[nodiscard]] std::span<const TileWrite> tileWrites() const noexcept { return m_tileWrites; }
+        void clearTileWrites() noexcept { m_tileWrites.clear(); }
+
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays
         // match them and every kind, overlay, lock, base override, mine-site and deposit byte is valid; a
@@ -264,6 +278,7 @@ namespace kr::sim {
 
     private:
         template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
+        void noteTileWrite(std::size_t tile);
 
         std::int32_t m_width = 0;
         std::int32_t m_height = 0;
@@ -275,6 +290,7 @@ namespace kr::sim {
         std::vector<std::uint8_t> m_tileBases; // per tile
         std::vector<std::uint8_t> m_mineSites; // per tile: kMineSite* bits
         std::vector<std::uint8_t> m_deposits;  // per tile: kDepositNone or a deposit byte
+        std::vector<TileWrite> m_tileWrites;
     };
 
 }
