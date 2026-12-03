@@ -100,8 +100,6 @@ namespace kr::render {
         // Ground while the foot is unexplored. Otherwise black covers only pixels whose ground lies in front
         // of (below) the foot row, and grey is one shade from the foot: visible as it is, else grey.
         Tree = 1,
-        // Like Tree, but grey is per pixel like Ground.
-        House = 2,
     };
 
     // SpriteInstance::reserved0 of a sprite shaded per pixel; reserved1 then holds fogFootSpan and reserved2
