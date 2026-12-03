@@ -1,4 +1,5 @@
 {
+  "sight": 6,
   "houses": [
     {"id": 0, "key": "sawmill", "scriptId": 0, "guiIcon": 301, "maxBuilders": 8, "releasedBy": "woodcutter", "plan": ["0000", "0000", "1111", "1211"], "inputs": ["trunk"], "outputs": ["timber"], "worker": "carpenter", "statsSlot": [10, 0]},
     {"id": 1, "key": "iron_smithy", "scriptId": 1, "guiIcon": 302, "maxBuilders": 8, "releasedBy": "iron_mine", "plan": ["0000", "0000", "1111", "1121"], "inputs": ["iron_ore", "coal"], "outputs": ["iron"], "scarceOffer": true, "worker": "metallurgist", "statsSlot": [7, 1]},

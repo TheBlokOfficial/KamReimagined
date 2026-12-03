@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Dynamic fog: a completed house with nobody inside is blind (fog-of-war.md, Sight sources): the empty woodcutter (houses.dat sight 10) explores nothing around it, not even its own cells, while the militia far to the east sees its own disc.",
+  "description": "Dynamic fog: a completed house with nobody inside is blind (fog-of-war.md, Sight sources): the empty woodcutter (house sight 6, houses.json) explores nothing around it, not even its own cells or tile (12, 6) at the edge of that radius, while the militia far to the east sees its own disc.",
   "seed": 1,
   "fog": "dynamic",
   "terrain": {

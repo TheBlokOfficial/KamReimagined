@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Dynamic fog: a house sees only while an own unit is inside (fog-of-war.md, Sight sources). The barracks (houses.dat sight 13) reaches tile (20, 6) from its east cells while the recruit is in; the recruit is equipped and the axe fighter walks out to the door, whose sight 9 does not reach that far, so the tile stays explored but is no longer visible.",
+  "description": "Dynamic fog: a house sees only while an own unit is inside (fog-of-war.md, Sight sources). The barracks (house sight 6, houses.json) reaches tile (13, 6) but not (14, 6) from its east cells and tile (12, 2) from its north-east cell while the recruit is in; the recruit is equipped and the axe fighter walks out to the door, whose sight 9 does not reach (12, 2), so that tile stays explored but is no longer visible.",
   "seed": 1,
   "fog": "dynamic",
   "terrain": {
@@ -35,9 +35,11 @@
     { "tick": 10, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
   ],
   "expect": [
-    { "at": 5, "tile": [20, 6], "explored": true, "visible": true },
+    { "at": 5, "tile": [13, 6], "explored": true, "visible": true },
+    { "at": 5, "tile": [14, 6], "explored": false },
+    { "at": 5, "tile": [12, 2], "explored": true, "visible": true },
     { "at": 200, "house": "barracks", "recruits": 0 },
     { "at": 200, "groups": "axe_fighter", "min": 1, "max": 1 },
-    { "at": 200, "tile": [20, 6], "explored": true, "visible": false }
+    { "at": 200, "tile": [12, 2], "explored": true, "visible": false }
   ]
 }
