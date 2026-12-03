@@ -78,6 +78,7 @@ przekład.
 | `localHand` | liczba 0–255 | opcjonalne, `0` | ręka sterowana w grze; `--hand` nadpisuje | — |
 | `defaultGoals` | `"none"`, `"build"` albo `"fight"` | opcjonalne, `"none"` | domyślne cele misji z flag mapy (`OriginalMap::defaultGoals`): każda ręka z początkowym stanem dostaje cel przetrwania na sobie i cel zwycięstwa na każdej wrogiej ręce (warunek 3 dla `build`, 4 dla `fight`), obok `players[].goals` | `CanAddDefaultGoals`, `AddDefaultGoals` |
 | `fog` | `"classic"` albo `"dynamic"` | opcjonalne, `"classic"` | tryb mgły wojny (ADR-0029, `FogMode`): `classic` pokazuje kafel po odkryciu, `dynamic` tylko to, co widzą źródła w tym ticku; każda ręka ma własną mgłę, a ręka Y dostaje odkrycia ręki X, gdy X widzi Y jako sojusznika (`allyOf`, jednostronnie, bez łańcuchów) | `World::startFog` |
+| `explored` | `"all"` | opcjonalne, brak | każda ręka z `players` odkrywa całą mapę na starcie, jak `!CLEAR_UP 255`; rozkazy i plany sprawdzają odkrycie (ADR-0029 S7), więc scenariusz, który nie testuje mgły, a rozkazuje lub planuje poza zasięgiem wzroku, potrzebuje tego klucza | `!CLEAR_UP` |
 | `terrain.legend` | obiekt: znak → wpis | wymagane | patrz „Teren” | `.map` (kafle, wysokości, obiekty) |
 | `terrain.rows` | tablica tekstów | wymagane, niepusta | wiersze kafli, od góry | `.map` |
 | `roads` | tablica `[x, y]` | opcjonalne, pusta | kafle z drogą, kładzione przed domami (wejścia domów też są drogą); kafel poza siatką jest błędem przekładu (`roads[i]`) | — |

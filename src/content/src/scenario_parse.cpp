@@ -147,9 +147,9 @@ namespace kr::content::scenario_parse {
         int format = 0;
         if (!isObject(root, "the file") ||
             !keys(root, "",
-                  {"format", "description", "seed", "localHand", "defaultGoals", "fog", "terrain", "roads",
-                   "fields", "players", "houses", "units", "groups", "orders", "expect", "checks", "slow",
-                   "knownBug"}) ||
+                  {"format", "description", "seed", "localHand", "defaultGoals", "fog", "explored", "terrain",
+                   "roads", "fields", "players", "houses", "units", "groups", "orders", "expect", "checks",
+                   "slow", "knownBug"}) ||
             !integerMember(root, "format", "", format)) {
             return false;
         }
@@ -192,6 +192,16 @@ namespace kr::content::scenario_parse {
             } else if (text != "classic") {
                 return fail(fog, "fog", "must be \"classic\" or \"dynamic\"");
             }
+        }
+        if (const JsonValue explored = root.find("explored"); explored.valid()) {
+            std::string_view text;
+            if (!readString(explored, "explored", text, m_error)) {
+                return false;
+            }
+            if (text != "all") {
+                return fail(explored, "explored", "must be \"all\"");
+            }
+            m_file.exploredAll = true;
         }
         if (const JsonValue slow = root.find("slow");
             slow.valid() && !readBool(slow, "slow", m_file.slow, m_error)) {

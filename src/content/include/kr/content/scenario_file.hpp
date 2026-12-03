@@ -529,6 +529,8 @@ namespace kr::content {
         std::uint8_t localHand = 0;
         DefaultGoals defaultGoals = DefaultGoals::None; // the mission flags' default goals (OriginalMap)
         sim::FogMode fog = sim::FogMode::Classic;       // ADR-0029; a file without the header is classic
+        bool exploredAll =
+            false; // "explored": "all", every player's `!CLEAR_UP` of the whole map (ADR-0029 S7)
         ScenarioTerrain terrain;
         std::vector<ScenarioPoint> roads;       // tiles laid with a road before the houses are placed
         std::vector<ScenarioFieldSetup> fields; // in file order

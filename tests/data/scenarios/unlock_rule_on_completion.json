@@ -2,6 +2,7 @@
   "format": 1,
   "description": "A rule fires when the house completes (ADR-0026): the school plan of stats_plan_build.json is finished on tick 2977, and the rule school -> watch_tower (granted) opens the watch tower on that same tick, not before. Without the rule the tower stays closed behind the quarry.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },

@@ -81,8 +81,15 @@ namespace kr::sim {
 
     bool World::canSetRallyPoint(const House& house, TilePos tile) const noexcept {
         if (house.buildState != BuildState::Done || !isBarracks(house) ||
-            !m_terrain.containsTile(tile.x, tile.y) ||
-            !m_passability.passable(tile.x, tile.y, Passability::Walk)) {
+            !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        // No route check on an unexplored tile, so the answer tells nothing of what the owner has not seen;
+        // a recruit then skips an unreachable point (joinGroupOnExit).
+        if (!m_fog.isExplored(house.owner, tile)) {
+            return true;
+        }
+        if (!m_passability.passable(tile.x, tile.y, Passability::Walk)) {
             return false;
         }
         const TilePos door = doorOf(*this, house);

@@ -32,12 +32,14 @@ namespace kr::sim {
         [[nodiscard]] virtual bool revealed(std::uint8_t hand, TilePos tile) const noexcept;
     };
 
-    // The inputs of `world` today: its plans (World::plansAt), the other defaults. Valid while `world` lives.
+    // The inputs of `world` today: its plans (World::plansAt) and its fog, where a plan needs a tile the hand
+    // has explored, visible or not (ADR-0029 S7). Valid while `world` lives.
     class WorldBuildInputs : public BuildQueryInputs {
     public:
         explicit WorldBuildInputs(const World& world) noexcept : m_world(&world) {}
 
         [[nodiscard]] std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept override;
+        [[nodiscard]] bool revealed(std::uint8_t hand, TilePos tile) const noexcept override;
 
     private:
         const World* m_world;
@@ -77,7 +79,8 @@ namespace kr::sim {
                                                 std::int32_t y) noexcept;
 
     // A road (P9), corn or wine (P10) plan of `hand` on `tile`; false for PlanKind::House. A tile holding an
-    // own or allied plan of any kind refuses it; toggling an own plan off is the command's business.
+    // own or allied plan of any kind refuses it, and so does one `inputs` does not reveal; toggling an own
+    // plan off is the command's business.
     [[nodiscard]] bool canPlanField(const World& world, const BuildQueryInputs& inputs, std::uint8_t hand,
                                     TilePos tile, PlanKind kind) noexcept;
 

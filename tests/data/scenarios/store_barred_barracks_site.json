@@ -2,6 +2,7 @@
   "format": 1,
   "description": "G5 slice 8b-4b, D8 (economy-g5-market-panel.md section 5; World::storeBarred). A barracks plan placed at tick 0 (a sawmill unlocks it) is fenced by a builder at tick 17 and stays a site without materials. A store with 2 axes is ordered to TakeOut at tick 20 (flip at 31). A site does not bar the store, so the axes are evacuated to the Delivery store west. Ticks measured in our sim.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },

@@ -295,8 +295,8 @@ namespace kr::sim {
         // The living house whose plan covers `tile`; empty for any other tile, including one off the map.
         [[nodiscard]] EntityId<House> houseAt(TilePos tile) const noexcept;
         // Whether SetRallyPoint{house, tile} would pass the route check, whoever issues it: a complete
-        // barracks and a walkable tile on the map that the door, or the tile beside it, reaches. The input
-        // asks it too.
+        // barracks and a walkable tile on the map that the door, or the tile beside it, reaches; a tile the
+        // owner has not explored skips the route check (ADR-0029 S7). The input asks it too.
         [[nodiscard]] bool canSetRallyPoint(EntityId<House> house, TilePos tile) const noexcept;
         // The house-panel commands as a rule on a House value (command-feedback-recon CF2), so a caller
         // folding pendingCommands() into a copy holds no rules of its own: World::apply runs these through
@@ -550,8 +550,9 @@ namespace kr::sim {
         // bornTick the group turns arrived members to the direction, sends idle stragglers back to their
         // slots (at most pushbackLimit() times per order) and ends the order once all are idle and done.
         // Returns false and changes nothing for a group that is not alive or a `tile` that is not a vertex of
-        // the map (KaM Remake's map includes the vertex column and row past the last tile). The
-        // order gate (acceptsGroupOrder) is the caller's.
+        // the map (KaM Remake's map includes the vertex column and row past the last tile). A `tile` the
+        // leader cannot reach (canGroupWalkTo) is replaced by reachableWalkTarget(), for every source; none
+        // found: false, no change. The order gate (acceptsGroupOrder) is the caller's.
         bool orderGroupWalk(EntityId<Group> id, TilePos tile, std::optional<Direction> direction,
                             OrderSource source);
         // KaM Remake TKMUnitGroup.CanWalkTo with distance 0 (ADR-0010 pkt 10), the UI's test before a walk
@@ -571,11 +572,13 @@ namespace kr::sim {
         // formation, facing its order direction or, after an attack, the leader's: a melee group to the
         // target's next tile, a ranged one around its station (rangedAttackStation()). False and no change
         // for a group that is not alive or a target that is not a living, not dying enemy of the group's
-        // owner. False for a ranged group without a route to its station, whose order ends.
+        // owner, or, from any source but Mission, one the owner does not see (ADR-0029 S7). False for a
+        // ranged group without a route to its station, whose order ends.
         bool orderGroupAttackUnit(EntityId<Group> id, EntityId<Unit> target, OrderSource source);
         // ADR-0011 pkt 13 (KaM Remake OrderAttackHouse): the group clears its offenders and attacks `house`
         // without a formation (combat.md E14). False and no change for a group that is not alive, a ranged
-        // group (until its house attack exists) or a house that is not a living enemy of the group's owner.
+        // group (until its house attack exists) or a house that is not a living enemy of the group's owner,
+        // or, from any source but Mission, one the owner does not know (FogState::knowsHouse, ADR-0029 S7).
         bool orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source);
 
         // ADR-0011 pkt 14 (KaM Remake OrderStorm): the group clears its offenders and targets and every
@@ -1052,6 +1055,12 @@ namespace kr::sim {
         void endFight(Unit& unit) noexcept;
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
                             GroupOrderKind kind, bool forced = true);
+        // orderGroupWalk's target for `vertex`: itself when the leader reaches it (or has no area to
+        // compare), else the nearest tile it reaches within a fixed radius; none when there is no such tile.
+        [[nodiscard]] std::optional<TilePos> reachableWalkTarget(const Group& group,
+                                                                 TilePos vertex) const noexcept;
+        // canGroupWalkTo's test for the leader and an on-map `tile`.
+        [[nodiscard]] bool leaderReaches(const Unit& leader, TilePos tile) const noexcept;
         // The march of an AttackUnit order on the living `target`, for the command and its repeat. False
         // when a ranged group finds no station: its order ends (None).
         bool issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);

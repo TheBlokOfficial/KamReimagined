@@ -2,6 +2,7 @@
   "format": 1,
   "description": "Result-row unit counters in a fight (ADR-0025 G5, g5-map.md U1): nine swordsmen of hand 0 beat nine axe fighters of hand 1, as in melee_9v9_sword_axe. Every death adds to the owner's warriorsLost and to the killer hand's unitsKilled, so hand 1 loses 9 and hand 0 kills 9. One swordsman falls too (8 of 9 survive at this seed), and hand 0's loss is hand 1's kill. No citizen dies.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },

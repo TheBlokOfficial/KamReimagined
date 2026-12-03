@@ -128,6 +128,39 @@ namespace kr::sim {
         return false;
     }
 
+    bool FogState::knowsHouse(std::uint8_t hand, EntityId<House> id, const House& house,
+                              const data::HouseTypeTable& houseTypes) const noexcept {
+        if (hand >= kMaxPlayers || receivesFrom(hand, house.owner)) {
+            return true;
+        }
+        if (house.type < houseTypes.types.size()) {
+            const HouseCells cells = houseCells(houseTypes.types[house.type].plan, {house.x, house.y});
+            for (std::size_t i = 0; i < cells.count; ++i) {
+                if (isVisible(hand, cells.tiles[i])) {
+                    return true;
+                }
+            }
+        }
+        return std::ranges::any_of(seenHouses(hand), [id](const SeenHouse& record) {
+            return record.slot == id.slot && record.generation == id.generation;
+        });
+    }
+
+    const SeenHouse* FogState::seenHouseAt(std::uint8_t hand, TilePos tile,
+                                           const data::HouseTypeTable& houseTypes) const noexcept {
+        for (const SeenHouse& record : seenHouses(hand)) {
+            if (record.type >= houseTypes.types.size()) {
+                continue;
+            }
+            const HouseCells cells = houseCells(houseTypes.types[record.type].plan, {record.x, record.y});
+            if (std::find(cells.tiles.begin(), cells.tiles.begin() + cells.count, tile) !=
+                cells.tiles.begin() + cells.count) {
+                return &record;
+            }
+        }
+        return nullptr;
+    }
+
     const std::vector<FogState::Offset>& FogState::unitStamp(std::uint8_t radius) {
         if (m_unitStamps.size() <= radius) {
             m_unitStamps.resize(std::size_t{radius} + 1);

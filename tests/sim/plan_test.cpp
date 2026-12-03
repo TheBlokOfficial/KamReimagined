@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
@@ -64,8 +65,8 @@ namespace {
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         kr::data::FieldStages stages;
         stages.corn.resize(1);
-        return World(kr::sim::Terrain(24, 24), kSeed, houseTypes(), std::move(units), {kinds.table, objects},
-                     {}, {}, stages);
+        return withMapExplored(World(kr::sim::Terrain(24, 24), kSeed, houseTypes(), std::move(units),
+                                     {kinds.table, objects}, {}, {}, stages));
     }
 
     // Unit type 0 is the builder (A1).

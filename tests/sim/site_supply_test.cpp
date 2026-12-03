@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
@@ -139,8 +140,8 @@ namespace {
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         kr::data::FieldStages stages;
         stages.corn.resize(1);
-        return World(std::move(terrain), 7, std::move(types), std::move(units), {kinds.table, objects}, {},
-                     std::move(economy), stages, wares);
+        return withMapExplored(World(std::move(terrain), 7, std::move(types), std::move(units),
+                                     {kinds.table, objects}, {}, std::move(economy), stages, wares));
     }
 
     std::vector<Delivery> records(const World& world) {

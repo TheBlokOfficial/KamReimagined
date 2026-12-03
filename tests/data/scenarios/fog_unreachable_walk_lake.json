@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "description": "Unreachable walk target (ADR-0029 S7): hand 0's militia is ordered to walk to (16,5), inside a lake (x 14-18, full map height) that nobody has explored. At apply the target is replaced by the nearest passable tile of the leader's walk area within radius 16: (13,5), distance 3 on the west shore; (19,5) is also at distance 3 but lies on the other side of the lake, in another area. The group ends on (13,5).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass", "~": "water" },
+    "rows": [
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~..........",
+      "..............~~~~~.........."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [2, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [ { "tick": 5, "group": "scout", "walk": [16, 5], "facing": "E" } ],
+  "expect": [
+    { "at": 4, "tile": [16, 5], "explored": false },
+    { "at": 4, "group": "scout", "inside": [2, 5, 2, 5] },
+    { "at": 600, "group": "scout", "alive": 1, "orderDone": true, "inside": [13, 5, 13, 5] }
+  ]
+}

@@ -28,6 +28,8 @@ namespace kr::sim {
         constexpr std::int32_t kFractionBits = 30;
         constexpr std::uint64_t kOne = std::uint64_t{1} << kFractionBits;
         constexpr std::uint64_t kLn2 = 744261118; // ln 2 in 30-bit fixed point
+        // fog-of-war.md "Unreachable target": the fixed bound of the search for a reachable walk target.
+        constexpr std::int32_t kWalkTargetSearchRadius = 16;
 
         // log2(value) in fixed point, value >= 1: the fraction bit by bit from the squared mantissa.
         std::uint64_t log2Fixed(std::uint64_t value) noexcept {
@@ -125,13 +127,61 @@ namespace kr::sim {
             (direction && static_cast<std::int32_t>(*direction) >= kDirectionCount)) {
             return false;
         }
+        const std::optional<TilePos> target = reachableWalkTarget(*group, tile);
+        if (!target) {
+            return false;
+        }
         static_assert(static_cast<std::uint8_t>(GroupOrderKind::Player) ==
                           static_cast<std::uint8_t>(OrderSource::Player) + 1 &&
                       static_cast<std::uint8_t>(GroupOrderKind::Mission) ==
                           static_cast<std::uint8_t>(OrderSource::Mission) + 1);
-        issueGroupWalk(*group, tile, direction,
+        issueGroupWalk(*group, *target, direction,
                        static_cast<GroupOrderKind>(static_cast<std::uint8_t>(source) + 1));
         return true;
+    }
+
+    // fog-of-war.md "Unreachable target": the nearest tile of the leader's area within
+    // kWalkTargetSearchRadius, by distance, then y, then x. A walk may be ordered onto unexplored tiles, so
+    // its target may be water.
+    std::optional<TilePos> World::reachableWalkTarget(const Group& group, TilePos vertex) const noexcept {
+        const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
+        // The vertex past the last tile column or row is tested by the tile it closes.
+        const TilePos tile{std::min(vertex.x, m_terrain.width() - 1),
+                           std::min(vertex.y, m_terrain.height() - 1)};
+        // Without a leader on a passable tile there is no area to compare with: the walk keeps its target.
+        if (leader == nullptr ||
+            !m_passability.passable(leader->next.x, leader->next.y, passabilityOf(leader->type)) ||
+            leaderReaches(*leader, tile)) {
+            return vertex;
+        }
+        constexpr std::int32_t kRadius = kWalkTargetSearchRadius;
+        std::optional<TilePos> best;
+        std::int64_t bestDistance = 0;
+        // Rows, then columns, run upward, so a later tile of equal distance never replaces the first.
+        for (std::int32_t dy = -kRadius; dy <= kRadius; ++dy) {
+            for (std::int32_t dx = -kRadius; dx <= kRadius; ++dx) {
+                const std::int64_t distance = std::int64_t{dx} * dx + std::int64_t{dy} * dy;
+                const TilePos at{tile.x + dx, tile.y + dy};
+                if (distance > std::int64_t{kRadius} * kRadius || (best && distance >= bestDistance) ||
+                    !m_terrain.containsTile(at.x, at.y) || !leaderReaches(*leader, at)) {
+                    continue;
+                }
+                best = at;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    bool World::leaderReaches(const Unit& leader, TilePos tile) const noexcept {
+        const Passability passability = passabilityOf(leader.type);
+        const TilePos from = leader.next;
+        if (!m_passability.passable(from.x, from.y, passability) ||
+            !m_passability.passable(tile.x, tile.y, passability)) {
+            return false;
+        }
+        return m_passability.walkConnectAt(tile.x, tile.y, passability) ==
+               m_passability.walkConnectAt(from.x, from.y, passability);
     }
 
     bool World::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
@@ -140,17 +190,7 @@ namespace kr::sim {
             return false;
         }
         const Unit* leader = m_units.get(group->members.front());
-        if (leader == nullptr) {
-            return false;
-        }
-        const Passability passability = passabilityOf(leader->type);
-        const TilePos from = leader->next;
-        if (!m_passability.passable(from.x, from.y, passability) ||
-            !m_passability.passable(tile.x, tile.y, passability)) {
-            return false;
-        }
-        return m_passability.walkConnectAt(tile.x, tile.y, passability) ==
-               m_passability.walkConnectAt(from.x, from.y, passability);
+        return leader != nullptr && leaderReaches(*leader, tile);
     }
 
     bool World::orderGroupHalt(EntityId<Group> id) {
@@ -192,7 +232,8 @@ namespace kr::sim {
         Group* group = m_groups.get(id);
         const Unit* victim = m_units.get(target);
         if (group == nullptr || !m_groups.isAlive(id) || victim == nullptr || !m_units.isAlive(target) ||
-            isDeadOrDying(*victim) || !isEnemy(*this, group->owner, victim->owner)) {
+            isDeadOrDying(*victim) || !isEnemy(*this, group->owner, victim->owner) ||
+            (source != OrderSource::Mission && !m_fog.isVisible(group->owner, victim->next))) {
             return false;
         }
         // ADR-0011 pkt 12: only the command clears the offenders, never its repeat.
@@ -264,7 +305,9 @@ namespace kr::sim {
         Group* group = m_groups.get(id);
         const House* target = m_houses.get(house);
         if (group == nullptr || !m_groups.isAlive(id) || target == nullptr || !m_houses.isAlive(house) ||
-            !isEnemy(*this, group->owner, target->owner)) {
+            !isEnemy(*this, group->owner, target->owner) ||
+            (source != OrderSource::Mission &&
+             !m_fog.knowsHouse(group->owner, house, *target, m_houseTypes))) {
             return false;
         }
         // As for an attack on a unit, only the command clears the offenders.

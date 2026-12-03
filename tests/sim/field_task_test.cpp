@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/house_types.hpp>
@@ -86,9 +87,9 @@ namespace {
         for (std::int32_t y = 8; y <= 9; ++y) {
             terrain.setTileOverlay(11, y, TileOverlay::Road);
         }
-        return World(std::move(terrain), 7, std::move(types), std::move(units), {kinds.table, elements},
-                     kr::sim::TreeRules({}, {}, {}, elements, {}), std::vector<kr::data::HouseEconomy>(1),
-                     stages, wares);
+        return withMapExplored(World(std::move(terrain), 7, std::move(types), std::move(units),
+                                     {kinds.table, elements}, kr::sim::TreeRules({}, {}, {}, elements, {}),
+                                     std::vector<kr::data::HouseEconomy>(1), stages, wares));
     }
 
     // A builder who walked to a field plan of `kind` on kField and has just run phase 1. With `wood`, a

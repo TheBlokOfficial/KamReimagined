@@ -98,6 +98,15 @@ namespace kr::sim {
             return hand < kMaxPlayers ? std::span<const SeenHouse>(m_seenHouses[hand])
                                       : std::span<const SeenHouse>();
         }
+        // ADR-0029 S7, the one knowledge gate of orders: `hand` knows the living `house` when it receives its
+        // owner's reveals, sees a tile of its footprint, or remembers it as last seen. True for a hand >=
+        // kMaxPlayers.
+        [[nodiscard]] bool knowsHouse(std::uint8_t hand, EntityId<House> id, const House& house,
+                                      const data::HouseTypeTable& houseTypes) const noexcept;
+        // `hand`'s record of a house whose footprint covers `tile`, the first by (slot, generation); null
+        // when none (always in classic).
+        [[nodiscard]] const SeenHouse* seenHouseAt(std::uint8_t hand, TilePos tile,
+                                                   const data::HouseTypeTable& houseTypes) const noexcept;
 
         // Debug and load checks: a rebuilt `viewers` equals the live one and every viewed tile is explored;
         // every house row and house record names a known type.

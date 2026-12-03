@@ -2,6 +2,7 @@
   "format": 1,
   "description": "Statistics counters through a build (economy-g5-market-panel.md ST2): a school plan (the mission-placed store releases it) counts wip 1 from the tick after the order; the builder turning the plan into a site changes nothing (still wip 1, quantity 0, open 0 while it is built); on completion wip falls to 0 and quantity and open rise to 1 on the same tick. Completion lands on tick 2977 and the counters move on that same tick (the house reads done from then); ticks measured in our sim.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },

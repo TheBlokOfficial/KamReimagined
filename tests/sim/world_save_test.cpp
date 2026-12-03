@@ -1,3 +1,4 @@
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/core/archive.hpp>
@@ -171,8 +172,9 @@ namespace {
         types.types[1].accepts = kr::data::HouseAccepts::None;
         std::vector<kr::data::HouseEconomy> economy(2);
         economy[1].inputs = {0};
-        World world(std::move(terrain), kSeed, std::move(types), unitDefinitions(), passabilityRules(),
-                    treeRules(), std::move(economy), fieldStages());
+        World world =
+            withMapExplored(World(std::move(terrain), kSeed, std::move(types), unitDefinitions(),
+                                  passabilityRules(), treeRules(), std::move(economy), fieldStages()));
         REQUIRE(world.fellTree({2, 10}));
         REQUIRE(world.insertMissionField({10, 2}, kr::sim::FieldKind::Corn, 1));
         world.setHandController(1, kr::sim::HandController::Ai);
@@ -498,7 +500,7 @@ TEST_CASE("Queued commands are saved, hashed and applied in their order after a 
 
 TEST_CASE("An attack order marches on the target's next tile and survives a round trip (ADR-0011 pkt 12)",
           "[sim][save]") {
-    World world = makeWorld();
+    World world = withMapExplored(makeWorld());
     const std::vector<World::MemberPlacement> members{
         {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
     const EntityId<Group> group = world.insertGroup(0, Direction::N, 3, members);
@@ -519,13 +521,13 @@ TEST_CASE("An attack order marches on the target's next tile and survives a roun
     world.tick();
 
     const auto bytes = kr::sim::saveWorld(world);
-    World loaded = makeWorld();
+    World loaded = withMapExplored(makeWorld());
     REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
     CHECK(stateHash(loaded) == stateHash(world));
     CHECK(kr::sim::saveWorld(loaded) == bytes);
     CHECK(loaded.groups().get(group)->targetUnit == enemy);
     // The targets are part of the hash.
-    World other = makeWorld();
+    World other = withMapExplored(makeWorld());
     REQUIRE(kr::sim::loadWorld(bytes, other) == ReadError::None);
     REQUIRE(other.orderGroupHalt(group));
     CHECK(stateHash(other) != stateHash(loaded));
@@ -890,12 +892,12 @@ TEST_CASE("A construction site is saved and hashed; load checks its footprint lo
 TEST_CASE("Plans are saved, hashed and indexed again on load; a builder that is no unit is rejected "
           "(ADR-0018 pkt 3, 15)",
           "[sim][save]") {
-    World world = makeWorld();
+    World world = withMapExplored(makeWorld());
     const EntityId<kr::sim::HousePlan> house = world.placeHousePlan(0, 0, 6, 6); // tiles x 4..6, y 4..6
     REQUIRE_FALSE(house.empty());
     REQUIRE_FALSE(world.addFieldPlan(1, {10, 10}, kr::sim::PlanKind::Corn).empty());
     const std::vector<std::byte> bytes = kr::sim::saveWorld(world);
-    World loaded = makeWorld();
+    World loaded = withMapExplored(makeWorld());
     REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
     CHECK(stateHash(loaded) == stateHash(world));
     CHECK(kr::sim::saveWorld(loaded) == bytes);
@@ -910,7 +912,7 @@ TEST_CASE("Plans are saved, hashed and indexed again on load; a builder that is 
     built.builder = EntityId<kr::sim::Unit>{.slot = 0, .generation = 1};
     std::vector<std::byte> broken = bytes;
     replaceOnce(broken, housePlanRecord(plan), housePlanRecord(built));
-    World target = makeWorld();
+    World target = withMapExplored(makeWorld());
     CHECK(kr::sim::loadWorld(broken, target) == ReadError::InvalidValue);
 }
 
@@ -922,8 +924,8 @@ TEST_CASE("A builder walking to its plan is saved and loaded; a one-sided or sha
     const auto builderWorld = [] {
         kr::sim::UnitDefinitions definitions = unitDefinitions();
         definitions.types.types[0].key = "builder";
-        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules(),
-                     treeRules());
+        return withMapExplored(World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions),
+                                     passabilityRules(), treeRules()));
     };
     World world = builderWorld();
     const EntityId<kr::sim::Unit> builder =
@@ -1376,7 +1378,8 @@ TEST_CASE("A destroyed house frees its tiles, ends the walks to it and the save 
 TEST_CASE("A house attack order is saved, hashed and ends once its house is destroyed (ADR-0011 pkt 13)",
           "[sim][save][combat]") {
     const auto makeLimited = [] {
-        return World(Terrain(16, 16), kSeed, houseTypes(), houseAttackDefinitions(), passabilityRules());
+        return withMapExplored(
+            World(Terrain(16, 16), kSeed, houseTypes(), houseAttackDefinitions(), passabilityRules()));
     };
     // Every member has taken the attack on `house` and waits in phase 0, or has none of it.
     const auto membersAttack = [](const World& world, EntityId<Group> group, EntityId<kr::sim::House> house) {
@@ -1463,7 +1466,8 @@ TEST_CASE("A melee group destroys a house phase by phase, the same after a save 
           "[sim][save][combat]") {
     const auto makeAttacking = [] {
         kr::sim::UnitDefinitions definitions = houseAttackDefinitions();
-        return World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules());
+        return withMapExplored(
+            World(Terrain(16, 16), kSeed, houseTypes(), std::move(definitions), passabilityRules()));
     };
     const std::vector<World::MemberPlacement> members{
         {kSoldier, {7, 12}, 100}, {kSoldier, {8, 12}, 101}, {kSoldier, {9, 12}, 102}};
@@ -1604,7 +1608,7 @@ TEST_CASE("loadWorld bounds a house or plan anchor and needs a footprint tile on
           "[sim][save]") {
     using kr::sim::House;
     using kr::sim::TileLock;
-    World world = makeWorld();
+    World world = withMapExplored(makeWorld());
     const EntityId<House> id = world.insertBuiltHouse(0, 0, 14, 14); // plan tiles x 12..14, y 12..14
     const EntityId<kr::sim::HousePlan> planId = world.placeHousePlan(0, 0, 6, 6);
     REQUIRE_FALSE(id.empty());
@@ -1633,7 +1637,7 @@ TEST_CASE("loadWorld bounds a house or plan anchor and needs a footprint tile on
         std::vector<std::byte> bytes = saved;
         replaceOnce(bytes, recordOf(house), recordOf(at));
         replaceOnce(bytes, houseLocks, locks);
-        World target = makeWorld();
+        World target = withMapExplored(makeWorld());
         return kr::sim::loadWorld(bytes, target);
     };
     // A house at the edge may stand partly off the map (a mission's SET_STOCK there).

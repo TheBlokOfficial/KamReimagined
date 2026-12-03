@@ -390,6 +390,12 @@ namespace kr::content {
 
         imported.map->defaultGoals = file.defaultGoals;
         imported.map->fightMode = file.defaultGoals == DefaultGoals::Fight;
+        if (file.exploredAll) {
+            for (std::size_t i = 0; i < file.players.size(); ++i) {
+                imported.map->clearUps.push_back(
+                    {.hand = static_cast<std::uint8_t>(i), .all = true, .at = {}, .radius = 0});
+            }
+        }
         content::PopulatedIds placed;
         sim::World world = buildWorld(*imported.map, sim, file.seed, &placed, file.fog);
         const auto missing = [](const auto& list) {

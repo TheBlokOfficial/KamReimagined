@@ -1,3 +1,5 @@
+#include "fog_setup.hpp"
+
 #include <kr/data/house_types.hpp>
 #include <kr/data/libx_file.hpp>
 #include <kr/data/localized_texts.hpp>
@@ -51,9 +53,9 @@ namespace {
         distribution.rows.push_back(
             {.ware = "coal", .id = 6, .slots = {{.house = "smithy", .houseType = kSmithy, .initial = 3}}});
         const std::array<data::MapElement, data::kMapElementCount> objects{};
-        return sim::World(sim::Terrain(16, 16), 2, houses, std::move(definitions),
-                          sim::PassabilityRules(kinds.table, objects), {}, std::move(economy), {}, {}, {},
-                          std::move(distribution));
+        return withMapExplored(sim::World(sim::Terrain(16, 16), 2, houses, std::move(definitions),
+                                          sim::PassabilityRules(kinds.table, objects), {}, std::move(economy),
+                                          {}, {}, {}, std::move(distribution)));
     }
 
     data::WareTable makeWares() {
