@@ -146,8 +146,7 @@ namespace kr::menu {
                 request.match.fightMode = m_singleMap.selectedFightMode();
                 request.match.hand = m_singleMap.selectedHand();
                 request.match.color = m_singleMap.selectedColor();
-                // ADR-0029: a skirmish from the menu plays dynamic fog; campaigns and scenarios stay classic.
-                request.match.dynamicFog = true;
+                request.match.dynamicFog = m_singleMap.selectedDynamicFog(); // ADR-0029
                 return request;
             }
             case SingleMapAction::Back:
