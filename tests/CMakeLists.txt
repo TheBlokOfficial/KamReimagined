@@ -268,7 +268,8 @@ kr_add_tests(game
         game/projectile_sprites_test.cpp
         game/unit_sprites_test.cpp
         game/autosave_test.cpp
-        game/alert_tracker_test.cpp)
+        game/alert_tracker_test.cpp
+        game/seen_view_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
 target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_game_tests PRIVATE
