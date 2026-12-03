@@ -49,6 +49,10 @@ namespace kr::game {
         return at != m_tiles.end() ? std::span<const sim::PlanOnTile>(at->second) : m_world->plansAt(tile);
     }
 
+    bool PendingPlans::revealed(std::uint8_t hand, sim::TilePos tile) const noexcept {
+        return sim::WorldBuildInputs(*m_world).revealed(hand, tile);
+    }
+
     std::vector<sim::PlanOnTile>& PendingPlans::touch(sim::TilePos tile) {
         const auto [at, inserted] = m_tiles.try_emplace({tile.x, tile.y});
         if (inserted) {

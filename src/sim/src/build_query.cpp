@@ -134,6 +134,10 @@ namespace kr::sim {
         return true;
     }
 
+    bool WorldBuildInputs::revealed(std::uint8_t hand, TilePos tile) const noexcept {
+        return m_world->fog().isExplored(hand, tile);
+    }
+
     HousePlanCheck checkHousePlan(const World& world, const BuildQueryInputs& inputs, std::uint8_t hand,
                                   std::uint8_t type, std::int32_t x, std::int32_t y) noexcept {
         HousePlanCheck check;
@@ -229,7 +233,8 @@ namespace kr::sim {
             kind == PlanKind::Road
                 ? tileRoadable(ground, rules)
                 : ground.overlay != TileOverlay::Dig4 && !world.fieldAt(tile) && tileIsSoil(ground, rules);
-        return groundFits && !ownOrAlliedPlanAt(world, inputs, hand, tile, false);
+        return groundFits && inputs.revealed(hand, tile) &&
+               !ownOrAlliedPlanAt(world, inputs, hand, tile, false);
     }
 
     std::span<const PlanOnTile> planAt(const BuildQueryInputs& inputs, TilePos tile) noexcept {

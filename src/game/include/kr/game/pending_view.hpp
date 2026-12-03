@@ -51,6 +51,8 @@ namespace kr::game {
         explicit PendingPlans(const sim::World& world);
 
         [[nodiscard]] std::span<const sim::PlanOnTile> plansAt(sim::TilePos tile) const noexcept override;
+        // The world's own (sim::WorldBuildInputs), as the queue reveals nothing.
+        [[nodiscard]] bool revealed(std::uint8_t hand, sim::TilePos tile) const noexcept override;
 
         // House plans the queue adds, and the world's own that it removes.
         [[nodiscard]] std::span<const sim::HousePlan> addedHouses() const noexcept { return m_added; }

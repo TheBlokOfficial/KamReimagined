@@ -7,8 +7,18 @@ namespace kr::game {
                                                const std::optional<GroupSelection>& selection,
                                                sim::EntityId<sim::Unit> unit, sim::TilePos tile) {
         if (!selection || !selectionHolds(world, *selection) ||
-            world.groups().get(selection->group)->owner != hand || !world.fog().isVisible(hand, tile)) {
+            world.groups().get(selection->group)->owner != hand) {
             return std::nullopt;
+        }
+        // ADR-0029 S7: off the visible tiles only a remembered house (a ghost) is a target; the sim's
+        // knowledge gate takes the same records.
+        if (!world.fog().isVisible(hand, tile)) {
+            const sim::SeenHouse* ghost = world.fog().seenHouseAt(hand, tile, world.houseTypes());
+            if (ghost == nullptr || !sim::isEnemy(world, hand, ghost->owner)) {
+                return std::nullopt;
+            }
+            return sim::OrderGroupAttackHouse{selection->group,
+                                              sim::EntityId<sim::House>{ghost->slot, ghost->generation}};
         }
         if (isPickableUnit(world, unit) && sim::isEnemy(world, hand, world.units().get(unit)->owner)) {
             return sim::OrderGroupAttackUnit{selection->group, unit};

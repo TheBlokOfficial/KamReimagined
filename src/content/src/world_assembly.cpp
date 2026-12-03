@@ -472,7 +472,7 @@ namespace kr::content {
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
         world.startFog(fog);
         // ADR-0029 start order: the initial stamps (startFog), `!CLEAR_UP`, then the mission's start actions.
-        // The discs are not kept as initial revealers until the first-storehouse rule (S7) needs them.
+        // The discs are not kept: the first-storehouse rule was dropped in S7, as no mission needs it.
         for (const MissionClearUp& clearUp : map.clearUps) {
             if (clearUp.all) {
                 world.exploreFogAll(clearUp.hand);
