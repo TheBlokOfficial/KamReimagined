@@ -92,9 +92,11 @@ vec2 fogAtGround(vec2 ground) {
     ivec2 tile = clamp(ivec2(floor(point)), ivec2(0), vertices - 2);
     vec2 local = clamp(point - vec2(tile), 0.0, 1.0) * kTileTexels;
     vec2 uv = clamp(floor(local) + 0.5, 0.5, kTileTexels - 0.5) / kTileTexels;
-    vec4 corners = vec4(texelFetch(uFog, tile, 0).r, texelFetch(uFog, tile + ivec2(1, 0), 0).r,
-                        texelFetch(uFog, tile + ivec2(0, 1), 0).r, texelFetch(uFog, tile + ivec2(1, 1), 0).r);
-    return fogAtPoint(corners, uv);
+    vec2 nw = texelFetch(uFog, tile, 0).rg;
+    vec2 ne = texelFetch(uFog, tile + ivec2(1, 0), 0).rg;
+    vec2 sw = texelFetch(uFog, tile + ivec2(0, 1), 0).rg;
+    vec2 se = texelFetch(uFog, tile + ivec2(1, 1), 0).rg;
+    return fogAtPoint(vec4(nw.x, ne.x, sw.x, se.x), vec4(nw.y, ne.y, sw.y, se.y), uv);
 }
 
 // FogFoot of sprite_renderer.hpp: (explored, visible) coverage of a pixel shaded per pixel.
@@ -108,16 +110,17 @@ vec2 fogPerPixel() {
     int footRow = clamp(vFogTile & 0xFFFF, 0, vertices.y - 1);
     int x0 = clamp(vFootSpan & 0xFFFF, 0, vertices.x - 1);
     int x1 = clamp(vFootSpan >> 16, x0, vertices.x - 1);
-    float foot = 0.0;
+    vec2 foot = vec2(0.0);
     for (int x = x0; x <= x1; ++x) {
-        foot = max(foot, texelFetch(uFog, ivec2(x, footRow), 0).r);
+        foot = max(foot, texelFetch(uFog, ivec2(x, footRow), 0).rg);
     }
-    if (foot == 0.0) {
+    if (foot.x == 0.0) {
         return fog; // an unexplored foot: drawn like the ground
     }
-    // Black covers only the ground in front of the foot row; at or behind it the sprite stays explored.
-    float explored = vGround.y > float(footRow) * kSpritePixelsPerTile ? fog.x : 1.0;
-    float visible = foot >= 0.999 ? 1.0 : 0.0;
+    // Black covers only the ground in front of the foot row; at or behind it the sprite stays as explored
+    // as its foot.
+    float explored = vGround.y > float(footRow) * kSpritePixelsPerTile ? fog.x : foot.x;
+    float visible = foot.y;
     return vec2(explored, min(visible, explored));
 }
 
@@ -151,8 +154,9 @@ void main() {
         if (nearest == 0.0) {
             discard;
         }
-        float level = texture(uFog, (vec2(tile) + 1.0) / vec2(textureSize(uFog, 0))).r;
-        colour = fogShadeLevel(colour, max(level, kFogGrey));
+        vec2 fog = texture(uFog, (vec2(tile) + 1.0) / vec2(textureSize(uFog, 0))).rg;
+        // At least as explored as the nearest explored corner: 1 in steady state, rising with the explore fade.
+        colour = fogShade(colour, max(fog.x, nearest), fog.y);
     }
     fragColour = vec4(colour, 1.0 - (1.0 - base.a) * (1.0 - mask));
 }
@@ -256,8 +260,8 @@ void main() {
     fragColour = texelFetch(uAtlas, texel, 0);
     if (uFogOn) {
         // The fog of the decal's tile, like a sprite standing on it.
-        float level = texture(uFog, (vec2(vTile) + 1.0) / vec2(textureSize(uFog, 0))).r;
-        fragColour.rgb = fogShadeLevel(fragColour.rgb, level);
+        vec2 fog = texture(uFog, (vec2(vTile) + 1.0) / vec2(textureSize(uFog, 0))).rg;
+        fragColour.rgb = fogShade(fragColour.rgb, fog.x, fog.y);
     }
 }
 )glsl";

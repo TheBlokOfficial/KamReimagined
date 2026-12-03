@@ -408,7 +408,7 @@ namespace kr::render {
         glClearTexImage(impl.overlays.get(), 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, nullptr);
         // No fog until setFog(): everything visible.
         impl.fog = createDataTexture(GL_RG8, view.vertexWidth(), view.vertexHeight(), GL_LINEAR);
-        constexpr std::array<std::uint8_t, 2> kVisible{255, 0};
+        constexpr std::array<std::uint8_t, 2> kVisible{255, 255};
         glClearTexImage(impl.fog.get(), 0, GL_RG, GL_UNSIGNED_BYTE, kVisible.data());
         const std::size_t tileCount =
             static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height);

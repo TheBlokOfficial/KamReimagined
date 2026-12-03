@@ -76,21 +76,27 @@ namespace kr::game {
         for (std::size_t i = 0; i < count; ++i) {
             Vertex& v = m_vertices[i];
             const std::uint8_t goal = target[i * 2];
-            const float x = static_cast<float>(i % static_cast<std::size_t>(vertexWidth));
-            const float y = static_cast<float>(i / static_cast<std::size_t>(vertexWidth));
-            const float noise = valueNoise(x * kNoiseScale + seconds * kNoiseDrift, y * kNoiseScale);
+            // Steady coverages of the level: any level above 0 is explored, only 255 is visible.
+            const float goalExplored = goal > 0 ? 255.0F : 0.0F;
+            const float goalVisible = goal == 255 ? 255.0F : 0.0F;
             if (snap) {
-                v.shown = v.from = static_cast<float>(goal);
+                v.explored = v.fromExplored = goalExplored;
+                v.visible = v.fromVisible = goalVisible;
                 v.target = goal;
             } else if (goal != v.target) {
-                v.from = v.shown;
+                v.fromExplored = v.explored;
+                v.fromVisible = v.visible;
                 v.target = goal;
+                v.transition = v.explored < 255.0F ? Explore : Grey;
                 v.startNs = nowNs;
-                v.delay = noise * kNoiseSpread;
+                const float x = static_cast<float>(i % static_cast<std::size_t>(vertexWidth));
+                const float y = static_cast<float>(i / static_cast<std::size_t>(vertexWidth));
+                v.delay = valueNoise(x * kNoiseScale + seconds * kNoiseDrift, y * kNoiseScale) * kNoiseSpread;
             }
-            const float before = v.shown;
-            if (v.shown != static_cast<float>(v.target)) {
-                const FogVariant variant = m_variant[(v.from == 0.0F || v.target == 0) ? Explore : Grey];
+            const float beforeExplored = v.explored;
+            const float beforeVisible = v.visible;
+            if (v.explored != goalExplored || v.visible != goalVisible) {
+                const FogVariant variant = m_variant[v.transition];
                 const float elapsed = static_cast<float>(nowNs - v.startNs) * 1e-9F;
                 float t = 1.0F;
                 if (variant == FogVariant::Noise) {
@@ -98,12 +104,17 @@ namespace kr::game {
                 } else if (variant != FogVariant::Instant) {
                     t = std::clamp(elapsed / fadeSeconds(variant), 0.0F, 1.0F);
                 }
-                v.shown = t >= 1.0F ? static_cast<float>(v.target)
-                                    : v.from + (static_cast<float>(v.target) - v.from) * t;
+                if (t >= 1.0F) {
+                    v.explored = goalExplored;
+                    v.visible = goalVisible;
+                } else {
+                    v.explored = v.fromExplored + (goalExplored - v.fromExplored) * t;
+                    v.visible = v.fromVisible + (goalVisible - v.fromVisible) * t;
+                }
             }
-            moving = moving || v.shown != before;
-            out[i * 2] = static_cast<std::uint8_t>(std::lround(v.shown));
-            out[i * 2 + 1] = static_cast<std::uint8_t>(std::lround(noise * 255.0F));
+            moving = moving || v.explored != beforeExplored || v.visible != beforeVisible;
+            out[i * 2] = static_cast<std::uint8_t>(std::lround(v.explored));
+            out[i * 2 + 1] = static_cast<std::uint8_t>(std::lround(v.visible));
         }
         return moving || snap;
     }
