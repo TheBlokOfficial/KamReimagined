@@ -34,7 +34,12 @@ namespace kr::render {
             const sim::TerrainView& view;
             std::span<const SpriteGeometry> sprites;
             std::vector<SpriteInstance>& out;
+            std::span<const data::MapObjectRules> rules;
         };
+
+        FogFoot fogFootOf(const ObjectContext& context, std::uint8_t id) {
+            return id < context.rules.size() && context.rules[id].tree ? FogFoot::Tree : FogFoot::Ground;
+        }
 
         const SpriteGeometry* geometryOf(std::span<const SpriteGeometry> sprites, std::int16_t step) {
             if (step < 0 || static_cast<std::size_t>(step) >= sprites.size() ||
@@ -47,7 +52,8 @@ namespace kr::render {
         // RenderMapElement1 / AddSpriteBy: the height is taken once at the foot of the first frame, so a
         // sprite does not bob while frames of different sizes play.
         void addSprite(const ObjectContext& context, const data::MapElement& element, std::int32_t anchorX,
-                       std::int32_t anchorY, std::uint32_t frame, std::int32_t tileX, std::int32_t tileY) {
+                       std::int32_t anchorY, std::uint32_t frame, std::int32_t tileX, std::int32_t tileY,
+                       FogFoot fogFoot) {
             const std::int16_t step = element.steps[frame];
             const SpriteGeometry* current = geometryOf(context.sprites, step);
             const SpriteGeometry* first = geometryOf(context.sprites, element.steps[0]);
@@ -57,11 +63,11 @@ namespace kr::render {
             const std::int32_t footHalfX = 2 * (anchorX + first->pivotX) + first->width;
             const std::int32_t footY = anchorY + first->pivotY + first->height;
             const std::int32_t lift = spriteLiftAt(context.view, footHalfX, footY);
-            // The object stands at its tile's top-left vertex: the whole sprite, corn sub-sprites included,
-            // takes that vertex's one fog shade.
+            // The object's foot is its tile's top-left vertex, corn sub-sprites included.
             context.out.push_back({anchorX + current->pivotX, anchorY - lift + current->pivotY,
                                    static_cast<std::uint32_t>(step), footY * kSortKeyScale, kRevealFull,
-                                   fogVertexCode(tileX, tileY)});
+                                   fogFootCode(fogFoot, tileY), fogFootSpan(tileX, tileX),
+                                   static_cast<std::uint32_t>(lift)});
         }
 
         void addObject(const ObjectContext& context, std::uint8_t id, const data::MapElement& element,
@@ -73,8 +79,8 @@ namespace kr::render {
             const std::uint32_t count = element.frameCount;
             for (const SubSprite& sub : layout) {
                 const std::uint32_t frame = (tick % count + sub.frameOffset) % count;
-                addSprite(context, element, tileX * kTile + sub.x, tileY * kTile + sub.y, frame, tileX,
-                          tileY);
+                addSprite(context, element, tileX * kTile + sub.x, tileY * kTile + sub.y, frame, tileX, tileY,
+                          fogFootOf(context, id));
             }
         }
 
@@ -144,8 +150,9 @@ namespace kr::render {
 
     void collectMapObjects(const sim::TerrainView& view, const MapElementTable& elements,
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
-                           std::vector<SpriteInstance>& out) {
-        const ObjectContext context{view, sprites, out};
+                           std::vector<SpriteInstance>& out,
+                           std::span<const data::MapObjectRules> objectRules) {
+        const ObjectContext context{view, sprites, out, objectRules};
         const std::int32_t x1 = std::min(clip.x1, view.width);
         const std::int32_t y1 = std::min(clip.y1, view.height);
         for (std::int32_t y = std::max(clip.y0, 0); y < y1; ++y) {
@@ -171,14 +178,16 @@ namespace kr::render {
 
     void collectFallingTrees(const sim::TerrainView& view, const MapElementTable& elements,
                              std::span<const SpriteGeometry> sprites, std::uint32_t tick,
-                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out) {
-        const ObjectContext context{view, sprites, out};
+                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out,
+                             std::span<const data::MapObjectRules> objectRules) {
+        const ObjectContext context{view, sprites, out, objectRules};
         std::erase_if(trees, [&](const FallingTree& tree) {
             const data::MapElement& element = elements[tree.element];
             const std::int32_t frame = fallFrame(tree.startTick, tick, element.frameCount);
             if (frame >= 0) {
                 addSprite(context, element, tree.tileX * kTile, tree.tileY * kTile,
-                          static_cast<std::uint32_t>(frame), tree.tileX, tree.tileY);
+                          static_cast<std::uint32_t>(frame), tree.tileX, tree.tileY,
+                          fogFootOf(context, tree.element));
             }
             return frame < 0;
         });
