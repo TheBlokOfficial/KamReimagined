@@ -259,6 +259,7 @@ kr_add_tests(game
         game/group_panel_spec_test.cpp
         game/hand_name_test.cpp
         game/fog_texture_test.cpp
+        game/fog_animation_test.cpp
         game/house_panel_test.cpp
         game/pending_view_test.cpp
         game/game_input_test.cpp

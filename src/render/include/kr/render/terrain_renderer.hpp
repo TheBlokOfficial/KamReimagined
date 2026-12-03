@@ -119,9 +119,10 @@ namespace kr::render {
         [[nodiscard]] std::uint32_t heightsTexture() const noexcept;
 
         // Uploads the fog of war: RG8, `vertexWidth` x `vertexHeight` texels, row by row, one per map vertex
-        // (R the visibility level 0..255 with kFogGreyLevel for explored-but-not-visible, G the animation
-        // phase, unused yet). Ignored when the size is not the terrain's vertex size. setTerrain() resets the
-        // fog to all visible.
+        // (R the explored coverage, G the visible coverage, 0..255 each; steady states are (0, 0) unexplored,
+        // (255, 0) explored but not visible, (255, 255) visible, and the fog animation uploads values in
+        // between). Two channels so unexplored can fade straight to visible without a grey stop. Ignored
+        // when the size is not the terrain's vertex size. setTerrain() resets the fog to all visible.
         void setFog(std::int32_t vertexWidth, std::int32_t vertexHeight, std::span<const std::uint8_t> rg);
 
         // GL name of the fog texture (RG8, bilinear), 0 before setTerrain(); for passes that darken their

@@ -37,7 +37,7 @@ uint animLayerCount(uint info) {
 layout(binding = 0) uniform usampler2D uHeights;    // R8UI, (W + 1) x (H + 1) vertices
 layout(binding = 1) uniform usampler2D uAppearance; // RGBA16UI, W x H tiles: packTileLook()
 layout(binding = 4) uniform usampler2D uOverlays;   // R16UI, W x H tiles: overlay picture, 0 = none
-layout(binding = 5) uniform sampler2D uFog;         // RG8, (W + 1) x (H + 1) vertices: R fog level
+layout(binding = 5) uniform sampler2D uFog;         // RG8, (W + 1) x (H + 1) vertices: R explored, G visible
 
 uniform ivec2 uMapSize;    // in tiles
 uniform ivec2 uFirstTile;   // top-left tile of the drawn range
@@ -50,7 +50,8 @@ out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
 flat out vec4 vLight; // corner lights: top-left, top-right, bottom-left, bottom-right
 flat out uvec4 vLook; // packed TileLook
 flat out uint vOverlay;
-flat out vec4 vFog;   // corner fog levels, same order as vLight; interpolated per texel in the fragment stage
+flat out vec4 vFog;   // corner explored coverages, same order as vLight; interpolated per texel in the fragment stage
+flat out vec4 vFogVisible; // corner visible coverages, same order
 
 // Two triangles split along the NW-SE diagonal, as in KaM Remake.
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
@@ -95,8 +96,12 @@ void main() {
                   lightAt(tile + ivec2(1, 1)));
     vLook = texelFetch(uAppearance, tile, 0);
     vOverlay = texelFetch(uOverlays, tile, 0).r;
-    vFog = vec4(texelFetch(uFog, tile, 0).r, texelFetch(uFog, tile + ivec2(1, 0), 0).r,
-                texelFetch(uFog, tile + ivec2(0, 1), 0).r, texelFetch(uFog, tile + ivec2(1, 1), 0).r);
+    vec2 fogNW = texelFetch(uFog, tile, 0).rg;
+    vec2 fogNE = texelFetch(uFog, tile + ivec2(1, 0), 0).rg;
+    vec2 fogSW = texelFetch(uFog, tile + ivec2(0, 1), 0).rg;
+    vec2 fogSE = texelFetch(uFog, tile + ivec2(1, 1), 0).rg;
+    vFog = vec4(fogNW.x, fogNE.x, fogSW.x, fogSE.x);
+    vFogVisible = vec4(fogNW.y, fogNE.y, fogSW.y, fogSE.y);
 }
 )glsl";
 
@@ -116,6 +121,7 @@ flat in vec4 vLight;
 flat in uvec4 vLook;
 flat in uint vOverlay;
 flat in vec4 vFog;
+flat in vec4 vFogVisible;
 
 out vec4 oColour;
 
@@ -283,7 +289,7 @@ float brightnessAt(vec2 local) {
 // centre falls in. The quad's diagonal joins the two corners that differ least, so a lone odd corner gets its
 // own triangle; a tie keeps the NW-SE diagonal (fogAtPoint, fog_shading.hpp, shared with the sprites).
 vec2 fogAt(vec2 local) {
-    return fogAtPoint(vFog, texelCentre(local));
+    return fogAtPoint(vFog, vFogVisible, texelCentre(local));
 }
 
 // The unlit colour of a pixel sampled at tile-local point `local`, footprint `stepX`, `stepY`: the

@@ -18,9 +18,11 @@ namespace kr::game {
         // The two separately animated transitions.
         enum Transition : std::size_t { Explore = 0, Grey = 1 };
 
-        // Moves the shown levels toward `target` (R of the RG8 vertex buffer built by buildFogVertices).
-        // Writes RG8 to `out`: R the animated level, G the per-vertex noise phase. Returns true when
-        // a shown level changed, so the caller uploads only then.
+        // Moves the shown coverages toward `target` (R of the RG8 vertex buffer built by buildFogVertices).
+        // Writes RG8 to `out` as TerrainRenderer::setFog takes it: R the explored and G the visible coverage,
+        // both moved together, so unexplored fades straight to visible. The transition (and its variant) is
+        // picked by the start state: Explore while the vertex is not fully explored yet, Grey otherwise.
+        // Returns true when a shown coverage changed, so the caller uploads only then.
         bool step(std::span<const std::uint8_t> target, std::int32_t vertexWidth, std::int64_t nowNs,
                   std::vector<std::uint8_t>& out);
         // Drops the state: the next step shows the target at once (hand change).
@@ -33,9 +35,12 @@ namespace kr::game {
 
     private:
         struct Vertex {
-            float shown = 0.0F;
-            float from = 0.0F;
-            std::uint8_t target = 0;
+            float explored = 0.0F; // shown coverages, 0..255
+            float visible = 0.0F;
+            float fromExplored = 0.0F;
+            float fromVisible = 0.0F;
+            std::uint8_t target = 0; // level as built by buildFogVertices
+            Transition transition = Explore;
             std::int64_t startNs = 0;
             float delay = 0.0F; // seconds, noise dissolve
         };
