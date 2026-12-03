@@ -1,5 +1,6 @@
 // Anchor tests from ADR-0011 point 18 not covered by the implementation slices: HP and regeneration (E10),
 // death (E11) and the group in a fight (E12).
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/combat_rules.hpp>
@@ -103,7 +104,8 @@ namespace {
             definitions.outOfTheWay = movement.rules.outOfTheWay;
             definitions.jam = movement.rules.jam;
         }
-        return World(kr::sim::Terrain(16, 16), 7, {}, std::move(definitions), passabilityRules());
+        return withMapExplored(
+            World(kr::sim::Terrain(16, 16), 7, {}, std::move(definitions), passabilityRules()));
     }
 
     EntityId<Group> placeGroup(World& world, std::uint8_t owner, UnitType type, std::uint8_t perRow,

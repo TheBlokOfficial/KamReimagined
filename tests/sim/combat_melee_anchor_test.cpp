@@ -1,5 +1,6 @@
 // Anchor tests from ADR-0011 point 18 not covered by the implementation slices: enemy detection and the melee
 // cycle (combat.md E4-E6, anchors C9, C11, C13, C16, C18, C19, C22-C26).
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/core/random.hpp>
@@ -108,7 +109,8 @@ namespace {
             definitions.outOfTheWay = shipped.rules.outOfTheWay;
             definitions.jam = shipped.rules.jam;
         }
-        return World(kr::sim::Terrain(16, 16), seed, {}, std::move(definitions), passabilityRules());
+        return withMapExplored(
+            World(kr::sim::Terrain(16, 16), seed, {}, std::move(definitions), passabilityRules()));
     }
 
     EntityId<Unit> member(World& world, std::uint8_t owner, TilePos tile, std::uint8_t type = 0) {

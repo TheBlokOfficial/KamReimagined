@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/combat_rules.hpp>
@@ -131,7 +132,8 @@ namespace {
             definitions.outOfTheWay = movement.rules.outOfTheWay;
             definitions.jam = movement.rules.jam;
         }
-        return World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
+        return withMapExplored(
+            World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules()));
     }
 
     void placeMember(World& world, std::uint8_t owner, TilePos tile, UnitType type = kMilitia) {

@@ -1,4 +1,5 @@
 #include "archive_helpers.hpp"
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/core/random.hpp>
@@ -98,7 +99,8 @@ namespace {
         definitions.types.render.stillFrames = {10, 11, 12, 13, 14, 15, 16, 17};
         definitions.types.rules.decayPeriod = 10; // units.json: 1 point per 10 ticks
         definitions.stats.resize(3);
-        return World(std::move(terrain), kSeed, {}, std::move(definitions), passabilityRules());
+        return withMapExplored(
+            World(std::move(terrain), kSeed, {}, std::move(definitions), passabilityRules()));
     }
 
     kr::core::RandomStream stream(std::uint32_t nonce) {
