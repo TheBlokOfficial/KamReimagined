@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/map_elements.hpp>
+#include <kr/data/map_object_rules.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -40,10 +41,13 @@ namespace kr::render {
     // addition (row by row, a tile's sub-sprites in its order); sortKey is the foot y of the object's first
     // animation frame in kSortKeyScale units, for the one stable sort of the whole list. Skipped: no object,
     // the invisible wall (61), objects without frames, frames whose sprite slot is negative or empty in
-    // `sprites`. `tick` is the animation step, shared by all objects.
+    // `sprites`. `tick` is the animation step, shared by all objects. Every sprite is shaded by the fog per
+    // pixel (fogFootCode) with its foot at the tile's top-left vertex: FogFoot::Tree for an id whose
+    // `objectRules` entry is a tree, FogFoot::Ground otherwise and for ids past the end of `objectRules`.
     void collectMapObjects(const sim::TerrainView& view, const MapElementTable& elements,
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
-                           std::vector<SpriteInstance>& out);
+                           std::vector<SpriteInstance>& out,
+                           std::span<const data::MapObjectRules> objectRules = {});
 
     // A felled tree's falling animation (economy-woodcutter-render.md): the species' `fall` element played
     // once over the stump from the tick of felling.
@@ -63,6 +67,7 @@ namespace kr::render {
     // sorts like an object on its tile and, added after the objects, sits over the stump of a tie.
     void collectFallingTrees(const sim::TerrainView& view, const MapElementTable& elements,
                              std::span<const SpriteGeometry> sprites, std::uint32_t tick,
-                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out);
+                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out,
+                             std::span<const data::MapObjectRules> objectRules = {});
 
 }

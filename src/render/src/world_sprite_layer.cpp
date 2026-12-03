@@ -101,16 +101,36 @@ namespace kr::render {
             std::int32_t anchorY = 0; // the same, lifted
             std::int32_t sortKey = 0;
             std::uint32_t archiveBase = 0;
-            // fogTileCode of the position tile: an own house on grey ground is darkened like a map object.
+            // SpriteInstance::reserved0..2: fogFootCode(FogFoot::House) with the foot below the bottom plan
+            // row, its fogFootSpan and the lift.
             std::uint32_t fogTile = 0;
+            std::uint32_t fogSpan = 0;
+            std::uint32_t lift = 0;
         };
+
+        // The foot vertices of a house: the bottom edge of its lowest plan row (always the position row,
+        // it holds the entrance), from the left vertex of its first tile to the right one of its last.
+        std::uint32_t houseFootSpan(const data::HouseTypeDefinition& type, std::int32_t x) {
+            const auto& row = type.plan[data::kHousePlanPositionRow];
+            std::int32_t first = -1;
+            std::int32_t last = -1;
+            for (std::size_t column = 0; column < row.size(); ++column) {
+                if (row[column] != data::HousePlanTile::None) {
+                    const std::int32_t tile = x + static_cast<std::int32_t>(column) -
+                                              static_cast<std::int32_t>(data::kHousePlanPositionColumn);
+                    first = first < 0 ? tile : first;
+                    last = tile;
+                }
+            }
+            return first < 0 ? fogFootSpan(x, x + 1) : fogFootSpan(std::max(first, 0), last + 1);
+        }
 
         void addLayer(const HousePlacement& place, const SpriteGeometry& sprite, std::int32_t slot,
                       std::int32_t moveX, std::int32_t moveY, std::uint8_t team,
                       std::vector<SpriteInstance>& out, std::uint32_t reveal = kRevealFull) {
             out.push_back({place.anchorX + sprite.pivotX + moveX, place.anchorY + sprite.pivotY + moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), team),
-                           place.sortKey, reveal, place.fogTile});
+                           place.sortKey, reveal, place.fogTile, place.fogSpan, place.lift});
         }
 
         // Build supply sprites (houses.dat slots 259.. timber, 266.. stone, one per count 1..6): their
@@ -131,7 +151,7 @@ namespace kr::render {
             const data::HouseBuildSupplyOffset& move = record.buildSupply[ware][level];
             out.push_back({place.anchorX + move.moveX, place.anchorY + move.moveY,
                            spriteWithTeam(place.archiveBase + static_cast<std::uint32_t>(slot), 0),
-                           place.sortKey, kRevealFull, place.fogTile});
+                           place.sortKey, kRevealFull, place.fogTile, place.fogSpan, place.lift});
         }
 
     }
@@ -242,9 +262,13 @@ namespace kr::render {
             // One height for the whole house: the bottom left vertex of the position tile, LandExt[Y + 1, X]
             // (house-render.md §1), sampled exactly at the vertex so nothing is interpolated.
             const std::int32_t lift = spriteLiftAt(view, 2 * house.x * kTile, (house.y + 1) * kTile);
-            const HousePlacement place{house.x * kTile, house.y * kTile - lift,
-                                       houseSortKey(*record, sprites, *body, house.y), archiveBase,
-                                       fogTileCode(house.x, house.y)};
+            const HousePlacement place{house.x * kTile,
+                                       house.y * kTile - lift,
+                                       houseSortKey(*record, sprites, *body, house.y),
+                                       archiveBase,
+                                       fogFootCode(FogFoot::House, house.y + 1),
+                                       houseFootSpan(type, house.x),
+                                       static_cast<std::uint32_t>(lift)};
             if (house.build != sim::BuildState::Done) {
                 if (house.woodStep > 0) {
                     if (const SpriteGeometry* wood = geometryOf(sprites, record->woodPic)) {
@@ -359,12 +383,15 @@ namespace kr::render {
     WorldSpriteLayer::WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                                        const MapElementTable& elements, data::HouseDatFile houseDat,
                                        data::HouseTypeTable houseTypes,
-                                       std::optional<data::MarketLook> market)
+                                       std::optional<data::MarketLook> market,
+                                       std::span<const data::MapObjectRules> objectRules)
         : m_renderer(std::move(renderer)), m_archives(std::move(archives)), m_elements(elements),
           m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)), m_market(std::move(market)),
           m_objectExtent(mapObjectSpriteExtent(m_elements, geometry(WorldArchive::Trees))),
           m_houseReach(
               houseSpriteReach(m_houseDat, geometry(WorldArchive::Houses), m_market ? &*m_market : nullptr)) {
+        std::ranges::copy(objectRules.first(std::min(objectRules.size(), m_objectRules.size())),
+                          m_objectRules.begin());
         assert(m_renderer.archiveCount() == kWorldArchiveCount);
         // collectMapObjects emits archive slots, which are global slots only for the first archive.
         assert(m_renderer.archiveBase(static_cast<std::size_t>(WorldArchive::Trees)) == 0);
@@ -394,13 +421,13 @@ namespace kr::render {
         m_instances.clear();
         collectMapObjects(view, m_elements, geometry(WorldArchive::Trees),
                           mapObjectClip(camera, viewport, view.width, view.height, m_objectExtent), tick,
-                          m_instances);
+                          m_instances, m_objectRules);
     }
 
     void WorldSpriteLayer::addFallingTrees(std::vector<FallingTree>& trees) {
         assert(m_frameOpen && "addFallingTrees outside beginFrame..finishFrame");
         collectFallingTrees(m_frame.view, m_elements, geometry(WorldArchive::Trees), m_frame.tick, trees,
-                            m_instances);
+                            m_instances, m_objectRules);
     }
 
     void WorldSpriteLayer::addHouses(std::span<const HouseDrawItem> houses) {

@@ -84,7 +84,8 @@ namespace kr::game {
                     .generatedSeed = options.mapSeed,
                     .seed = 0,
                     .hand = std::nullopt,
-                    .color = std::nullopt};
+                    .color = std::nullopt,
+                    .dynamicFog = options.dynamicFog};
         }
 
         // The match seed is an input of the match like the map, not simulation state, so it may come from the

@@ -50,6 +50,9 @@ namespace kr::game {
         // --smooth-units: draw units between their positions of the last two ticks. Off by default: KaM
         // Remake moves a unit together with its animation frame once per tick, so its feet do not slide.
         bool smoothUnits = false;
+        // --dynamic-fog: a --map or generated match plays dynamic fog (ADR-0029), as a skirmish from the menu
+        // does; without it the command line keeps classic fog. Until the S5 mode selector lands.
+        bool dynamicFog = false;
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.
         std::string language = "pol";
