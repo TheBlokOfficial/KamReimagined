@@ -422,6 +422,11 @@ namespace kr::content {
         std::optional<bool> visible;
         // Whether `forHand` remembers another hand's house covering the tile (FogState::seenHouses).
         std::optional<bool> seenHouse;
+        // Memory of tile looks (FogState::seenTiles) for `forHand`: whether it holds an entry for the tile,
+        // and the object and overlay it reads there (World::seenTile: the entry, else the live look).
+        std::optional<bool> remembered;
+        std::optional<std::uint8_t> seenObject;
+        std::optional<ScenarioOverlay> seenOverlay;
     };
 
     enum class ScenarioTimeKind : std::uint8_t {

@@ -984,6 +984,22 @@ namespace kr::content {
                      });
                  flag(c, "seenHouse", c.entry.tile.seenHouse, seen);
              }},
+            {"remembered", kTile, parseBool<t, &TE::remembered>,
+             [](C& c) {
+                 const auto index = static_cast<std::uint32_t>(c.world.terrain().tileIndex(c.tile.x, c.tile.y));
+                 flag(c, "remembered", c.entry.tile.remembered,
+                      c.world.fog().seenTileAt(c.entry.tile.forHand, index) != nullptr);
+             }},
+            {"seenObject", kTile, parseInt<t, &TE::seenObject>,
+             [](C& c) {
+                 number(c, "seenObject", c.world.seenTile(c.entry.tile.forHand, c.tile).object,
+                        c.entry.tile.seenObject);
+             }},
+            {"seenOverlay", kTile, parseName<t, &TE::seenOverlay, kOverlayNames>,
+             [](C& c) {
+                 tileName<&TE::seenOverlay, kOverlayNames>(
+                     c, "seenOverlay", static_cast<std::size_t>(c.world.seenTile(c.entry.tile.forHand, c.tile).overlay));
+             }},
             {"lock", kTile, parseName<t, &TE::lock, kLockNames>,
              [](C& c) {
                  tileName<&TE::lock, kLockNames>(
