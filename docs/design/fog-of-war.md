@@ -29,12 +29,13 @@ Own and allied units and houses are always drawn live. Terrain heights are drawn
 a small leak, accepted).
 
 **Sight sources.** Every own unit except animals, with its `units.dat` sight radius (workers and recruits 4, warriors
-9, scout 13 as Remake's code patch), also while inside a house (its tile; harmless next to the house's own sight); a house
-is never a source itself (owner, session 143, replacing session 140's "always"): while an own unit is inside a
-completed house, that unit sees from every cell of the house's build area, the union of discs of the house's
-`houses.dat` sight radius centred on each cell (Remake's activated-house reveal), so an empty house is blind and the
-house's reach switches with every entry and exit. Market sight is 10 as Remake's override, kept in
-`assets_src/houses/market.json`, not in code. A house site sees nothing (Remake: radius 2). Own houses are always drawn
+9, scout 13 as Remake's code patch), also while inside a house (from the entrance tile). A completed house is a
+source from its build area only while an own unit is inside it, with radius 6 for every type (the root `sight` of
+`assets_src/houses/houses.json`, owner, 2026-12-03); a house site never is. Remake's completed house always sees with
+its `houses.dat` radius (10–18), which made the storehouse, school and inn flicker widely as serfs came and went; the
+Market's `market.json` sight applies only if the root value is removed. Planned exception, not implemented: a
+watchtower with a recruit inside sees about 1.5 times a soldier's sight (13–14 instead of 9), as a per-house `sight`
+key. Own houses are always drawn
 live, greyed on grey tiles like plans; last-seen memories are for other hands' houses only. Allies share both layers (Remake `ShareFOW`,
 default on); the sharing direction is defined by the fog groups in Design.
 
@@ -163,7 +164,7 @@ scripted attacks still find the player. Wired in the AI ADR.
 **Render.** The game layer builds an RG8 texture of `(W+1)×(H+1)` vertices from the local hand's group: channel one 0
 unexplored, a middle value grey, 255 visible; channel two the per-vertex animation phase. A vertex texture sampled
 bilinearly gives the soft edge exactly as Remake's per-vertex shading, with no vertex triangles. Terrain samples it per
-texel; sprites sample it at their ground tile. Whether that lights a whole house whose roof overlaps black ground,
+texel. Map objects (trees, stones and the like) sample it per pixel at the ground point under each pixel (owner, 2026-12-03), so a tree rooted on a grey corner may show a visible crown; other sprites sample their ground tile. Whether that lights a whole house whose roof overlaps black ground,
 where Remake's screen-space multiply darkens it, is for the owner to judge once the first render is visible.
 `WorldDrawFilter::visibleTiles` (`game_session.cpp:174`) hides units; houses and objects outside visible tiles are
 drawn from the memories. Animation state is per vertex in the view, never in `sim`.
