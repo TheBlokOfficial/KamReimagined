@@ -17,7 +17,7 @@ namespace kr::data {
     // data file (assets_src/objects/map_objects.json, ADR-0005). Objects are KaM Remake object ids 0..255.
     //
     // File format, one object per line; objects that are not listed keep every default:
-    //   {"objects": [{"id": 0, "killByRoad": "nwCorner"}, ...],
+    //   {"objects": [{"id": 0, "killByRoad": "nwCorner"}, {"id": 88, "tree": true}, ...],
     //    "fields": {"corn": [{"tile": 62, "object": "keep", "fromAge": 0}, {"tile": 59, "fromAge": 7}, ...,
     //                        {"tile": 63, "stubble": true}],
     //               "wine": [...]},
@@ -39,6 +39,10 @@ namespace kr::data {
 
     struct MapObjectRules {
         KillByRoad killByRoad = KillByRoad::Never;
+        // "tree": a tall object (tree, dead tree, palm) under the fog: one shade from its foot, and black
+        // covers it only in front of the foot. Default false: the object takes the fog of the ground under
+        // it.
+        bool tree = false;
     };
 
     // One growth stage of a corn field or a vineyard (KaM Remake TKMTerrain.SetField): the field's base tile

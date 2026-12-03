@@ -92,10 +92,26 @@ namespace kr::render {
         return static_cast<std::uint32_t>(x + 1) | (static_cast<std::uint32_t>(y + 1) << 16U);
     }
 
-    // SpriteInstance::reserved0 of a map object standing on vertex (x, y): the whole sprite takes the one fog
-    // shade of that vertex (visible: as it is, explored: grey, unexplored: not drawn).
-    [[nodiscard]] constexpr std::uint32_t fogVertexCode(std::int32_t x, std::int32_t y) noexcept {
-        return fogTileCode(x, y) | 0x80000000U;
+    // How a sprite shaded per pixel (fogFootCode) treats the fog of its foot: vertex row `footRow`, vertices
+    // x0..x1 of SpriteInstance::reserved1 (fogFootSpan); a foot is explored or visible when any of them is.
+    enum class FogFoot : std::uint32_t {
+        // Every pixel takes the fog of the ground under it, like the terrain beside it; the foot is unused.
+        Ground = 0,
+        // Ground while the foot is unexplored. Otherwise black covers only pixels whose ground lies in front
+        // of (below) the foot row, and grey is one shade from the foot: visible as it is, else grey.
+        Tree = 1,
+        // Like Tree, but grey is per pixel like Ground.
+        House = 2,
+    };
+
+    // SpriteInstance::reserved0 of a sprite shaded per pixel; reserved1 then holds fogFootSpan and reserved2
+    // the terrain lift already subtracted from y (sprite pixels), to find the ground under each pixel.
+    [[nodiscard]] constexpr std::uint32_t fogFootCode(FogFoot mode, std::int32_t footRow) noexcept {
+        return 0x80000000U | (static_cast<std::uint32_t>(mode) << 29U) |
+               (static_cast<std::uint32_t>(footRow) & 0xFFFFU);
+    }
+    [[nodiscard]] constexpr std::uint32_t fogFootSpan(std::int32_t x0, std::int32_t x1) noexcept {
+        return (static_cast<std::uint32_t>(x0) & 0xFFFFU) | (static_cast<std::uint32_t>(x1) << 16U);
     }
 
     // One sprite to draw. The layout is the GPU buffer's (std430, two ivec4).
@@ -111,10 +127,10 @@ namespace kr::render {
         // Below kRevealFull the sprite shows only the pixels whose body mask exceeds 1 - reveal / kRevealFull
         // (a house under construction); the mask is then no team colour. kRevealFull: drawn as it is.
         std::uint32_t reveal = kRevealFull;
-        // fogTileCode of the ground tile whose fog darkens the sprite; fogVertexCode: the fog of one vertex;
-        // 0: not darkened.
+        // fogTileCode of the ground tile whose fog darkens the sprite; fogFootCode: per pixel; 0: not
+        // darkened.
         std::uint32_t reserved0 = 0;
-        // Padding to two ivec4; unused.
+        // With fogFootCode only: fogFootSpan of the foot vertices and the terrain lift in sprite pixels.
         std::uint32_t reserved1 = 0;
         std::uint32_t reserved2 = 0;
 

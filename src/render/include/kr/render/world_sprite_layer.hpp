@@ -138,7 +138,8 @@ namespace kr::render {
         WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                          const MapElementTable& elements, data::HouseDatFile houseDat,
                          data::HouseTypeTable houseTypes,
-                         std::optional<data::MarketLook> market = std::nullopt);
+                         std::optional<data::MarketLook> market = std::nullopt,
+                         std::span<const data::MapObjectRules> objectRules = {});
 
         // Player colours in owner order, then the two selection colours (withSelectionColors).
         void setTeamColors(std::span<const data::Rgb8> colors);
@@ -164,8 +165,9 @@ namespace kr::render {
         std::uint32_t addSprites(std::span<const SpriteInstance> sprites);
         // Sorts the frame's list (SpriteSorter) and draws it over what is already drawn.
         void finishFrame();
-        // TerrainRenderer::fogTexture() for the following frames (0: no fog): map objects are darkened by the
-        // fog of their tile. Set it each frame, the texture is replaced by TerrainRenderer::setTerrain().
+        // TerrainRenderer::fogTexture() for the following frames (0: no fog): map objects, houses and the
+        // sprites added by the caller are darkened by the fog at their foot. Set it each frame, the texture
+        // is replaced by TerrainRenderer::setTerrain().
         void setFogTexture(std::uint32_t texture) noexcept { m_fogTexture = texture; }
         // The last finished frame in draw order (back to front, SpriteSorter's order) as frame indices, the
         // order of addition counted from the map objects: what a picking test walks from the end to find the
@@ -198,6 +200,8 @@ namespace kr::render {
         std::optional<data::MarketLook> m_market;
         std::int32_t m_objectExtent = 0;
         std::int32_t m_houseReach = 0;
+        std::array<data::MapObjectRules, 256>
+            m_objectRules{}; // copy of the constructor's span, ids past it default
         Frame m_frame;
         std::uint32_t m_fogTexture = 0;
         bool m_frameOpen = false; // between beginFrame and finishFrame; add* and finishFrame need it
