@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "Attack orders need a known target (ADR-0029 S7). Hand 0's militia starts far from hand 1's store, which it has never seen: the attack order at tick 5 is refused and the group stays put. It then walks east, sees the store (a seenHouses record), walks back out of sight (the store is remembered as a ghost) and the attack order at tick 900 is accepted: the group sets off toward the store.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [30, 8] } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [4, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "attackHouse": "store" },
+    { "tick": 200, "group": "scout", "walk": [24, 5], "facing": "E" },
+    { "tick": 500, "group": "scout", "walk": [4, 5], "facing": "E" },
+    { "tick": 900, "group": "scout", "attackHouse": "store" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [30, 8], "seenHouse": false },
+    { "at": 150, "group": "scout", "inside": [4, 5, 4, 5], "orderDone": true },
+    { "by": 450, "tile": [30, 8], "seenHouse": true },
+    { "at": 890, "tile": [30, 8], "visible": false, "seenHouse": true },
+    { "at": 890, "group": "scout", "inside": [0, 0, 6, 10] },
+    { "at": 1500, "group": "scout", "distance": { "house": "store", "max100": 300 } }
+  ]
+}

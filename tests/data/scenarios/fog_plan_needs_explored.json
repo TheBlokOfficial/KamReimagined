@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "Plans refused on never-explored tiles (ADR-0029 S7): hand 0 has a store at (4,10) and a militia at (12,5) and sees only around them (dynamic fog). A school plan on the never-explored tile (34,10) is refused; a road plan there too; a school plan next to the store, on an explored tile, is accepted.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "timber": 20, "stone": 20 } } ],
+  "groups": [ { "id": "guard", "type": "militia", "owner": 0, "at": [12, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "hand": 0, "housePlan": { "type": "school", "at": [34, 10] } },
+    { "tick": 5, "hand": 0, "fieldPlan": { "kind": "road", "at": [34, 6] } },
+    { "tick": 5, "hand": 0, "housePlan": { "type": "school", "at": [12, 10] } }
+  ],
+  "expect": [
+    { "at": 2, "tile": [34, 10], "explored": false },
+    { "at": 2, "tile": [12, 10], "explored": true },
+    { "at": 20, "tile": [34, 10], "plan": "none" },
+    { "at": 20, "tile": [34, 6], "plan": "none" },
+    { "at": 20, "tile": [12, 10], "plan": "house" }
+  ]
+}
