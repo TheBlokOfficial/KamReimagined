@@ -39,6 +39,10 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 
 ## Look and UI
 
+**Fog transition animation choice.** The owner picks the explore and visible↔grey variants late in development, after
+people have played; first impression: instant. Until then the F9-F11 panel (`src/game/src/fog_debug_animation.*`)
+stays, then it and the unused variants go.
+
 - Field fences: [fences.md](design/fences.md).
 - Animation smoothing, smoother movement frames: [proposal](research/kam-remake/animation-interpolation.md).
 - UI scale: [deviation #16](design/deviations.md).
