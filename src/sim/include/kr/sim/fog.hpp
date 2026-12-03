@@ -54,7 +54,7 @@ namespace kr::sim {
     [[nodiscard]] SeenHouse seenHouseOf(EntityId<House> id, const House& house) noexcept;
 
     // What a hand sees of a tile (ADR-0029 "Memories", seenTiles): the map object, overlay, lock, deposit and
-    // the field registry entry of tile index `tile` (row-major). Heights and corner kinds stay live.
+    // the field registry entry of tile index `tile` (row-major). Heights and corner kinds are SeenVertex.
     struct SeenTile {
         static constexpr std::uint8_t kNoField = 255; // fieldKind of a tile without a field entry
 
@@ -68,6 +68,17 @@ namespace kr::sim {
         bool fieldStubble = false;
 
         friend bool operator==(const SeenTile&, const SeenTile&) = default;
+    };
+
+    // What a hand sees of a vertex (fog-of-war.md "Memories": heights are remembered too): the height and
+    // terrain kind of vertex index `vertex` (row-major over (W + 1) x (H + 1)). A vertex counts as explored
+    // or visible when any of the (up to) 4 tiles sharing it is, so a seen tile always shows live corners.
+    struct SeenVertex {
+        std::uint32_t vertex = 0;
+        std::uint8_t height = 0;
+        TerrainKind kind = TerrainKind::Grass;
+
+        friend bool operator==(const SeenVertex&, const SeenVertex&) = default;
     };
 
     // Per hand, the bits of the hands that receive its reveals: bit Y of [X] is set iff X sees Y as Ally
@@ -138,6 +149,13 @@ namespace kr::sim {
         // ascending tile: a hand that has explored one but does not see it and has no entry for it keeps that
         // state. Dynamic mode only.
         void rememberTiles(std::span<const SeenTile> before);
+        // The same for vertices (SeenVertex), with a vertex explored or visible as any tile sharing it.
+        [[nodiscard]] std::span<const SeenVertex> seenVertices(std::uint8_t hand) const noexcept {
+            return hand < kMaxPlayers ? std::span<const SeenVertex>(m_seenVertices[hand])
+                                      : std::span<const SeenVertex>();
+        }
+        [[nodiscard]] const SeenVertex* seenVertexAt(std::uint8_t hand, std::uint32_t vertex) const noexcept;
+        void rememberVertices(std::span<const SeenVertex> before);
 
         // Debug and load checks: a rebuilt `viewers` equals the live one and every viewed tile is explored;
         // every house row and house record names a known type.
@@ -188,8 +206,9 @@ namespace kr::sim {
             m_explored;                        // per hand, a bit per tile; empty = none
         std::vector<FogSource> m_unitSources;  // by ascending slot
         std::vector<FogSource> m_houseSources; // by ascending slot
-        std::array<std::vector<SeenHouse>, kMaxPlayers> m_seenHouses; // per hand, dynamic only
-        std::array<std::vector<SeenTile>, kMaxPlayers> m_seenTiles;   // per hand, dynamic only
+        std::array<std::vector<SeenHouse>, kMaxPlayers> m_seenHouses;    // per hand, dynamic only
+        std::array<std::vector<SeenTile>, kMaxPlayers> m_seenTiles;      // per hand, dynamic only
+        std::array<std::vector<SeenVertex>, kMaxPlayers> m_seenVertices; // per hand, dynamic only
         // Derived, never saved or hashed.
         std::array<std::vector<std::uint16_t>, kMaxPlayers> m_viewers; // per hand, dynamic only; empty = none
         // Per tile, bit H set iff m_viewers[H] > 0 there: a footprint test reads one plane, not one per hand.

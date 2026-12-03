@@ -267,6 +267,16 @@ namespace kr::sim {
         [[nodiscard]] std::span<const TileWrite> tileWrites() const noexcept { return m_tileWrites; }
         void clearTileWrites() noexcept { m_tileWrites.clear(); }
 
+        // A vertex's height and kind before a write that changed one of them.
+        struct VertexWrite {
+            std::uint32_t vertex = 0;
+            std::uint8_t height = 0;
+            std::uint8_t kind = 0;
+        };
+        // The vertex journal of the fog memory (ADR-0029, seen vertices), kept like tileWrites().
+        [[nodiscard]] std::span<const VertexWrite> vertexWrites() const noexcept { return m_vertexWrites; }
+        void clearVertexWrites() noexcept { m_vertexWrites.clear(); }
+
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays
         // match them and every kind, overlay, lock, base override, mine-site and deposit byte is valid; a
@@ -279,6 +289,7 @@ namespace kr::sim {
     private:
         template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
         void noteTileWrite(std::size_t tile);
+        void noteVertexWrite(std::size_t vertex);
 
         std::int32_t m_width = 0;
         std::int32_t m_height = 0;
@@ -291,6 +302,7 @@ namespace kr::sim {
         std::vector<std::uint8_t> m_mineSites; // per tile: kMineSite* bits
         std::vector<std::uint8_t> m_deposits;  // per tile: kDepositNone or a deposit byte
         std::vector<TileWrite> m_tileWrites;
+        std::vector<VertexWrite> m_vertexWrites;
     };
 
 }

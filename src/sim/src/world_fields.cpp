@@ -150,6 +150,14 @@ namespace kr::sim {
         return remembered != nullptr ? *remembered : liveTile(index);
     }
 
+    SeenVertex World::seenVertex(std::uint8_t hand, TilePos vertex) const noexcept {
+        const auto index = static_cast<std::uint32_t>(m_terrain.vertexIndex(vertex.x, vertex.y));
+        const SeenVertex* remembered = m_fog.seenVertexAt(hand, index);
+        return remembered != nullptr ? *remembered
+                                     : SeenVertex{index, m_terrain.heights()[index],
+                                                  static_cast<TerrainKind>(m_terrain.kinds()[index])};
+    }
+
     // Each journal's first row of a tile holds its state before the tick; a tile back to that state, like
     // placeField's probe of the stage object, is no change.
     void World::rememberChangedTiles() {
@@ -186,7 +194,23 @@ namespace kr::sim {
             std::erase_if(before, [this](const SeenTile& look) { return look == liveTile(look.tile); });
             m_fog.rememberTiles(before);
         }
+        if (m_fog.mode() == FogMode::Dynamic && !m_terrain.vertexWrites().empty()) {
+            std::vector<Terrain::VertexWrite> writes(m_terrain.vertexWrites().begin(),
+                                                     m_terrain.vertexWrites().end());
+            std::ranges::stable_sort(writes, {}, &Terrain::VertexWrite::vertex);
+            std::vector<SeenVertex> before;
+            for (std::size_t i = 0; i < writes.size(); ++i) {
+                const Terrain::VertexWrite& row = writes[i];
+                if ((i == 0 || writes[i - 1].vertex != row.vertex) &&
+                    (row.height != m_terrain.heights()[row.vertex] ||
+                     row.kind != m_terrain.kinds()[row.vertex])) {
+                    before.push_back({row.vertex, row.height, static_cast<TerrainKind>(row.kind)});
+                }
+            }
+            m_fog.rememberVertices(before);
+        }
         m_terrain.clearTileWrites();
+        m_terrain.clearVertexWrites();
         m_fieldWrites.clear();
     }
 

@@ -28,7 +28,15 @@ namespace kr::sim {
 
     void Terrain::setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
         static_assert(kMaxHeight == 255, "every uint8 height must be in range");
-        m_heights[vertexIndex(x, y)] = height;
+        const std::size_t vertex = vertexIndex(x, y);
+        if (m_heights[vertex] != height) {
+            noteVertexWrite(vertex);
+            m_heights[vertex] = height;
+        }
+    }
+
+    void Terrain::noteVertexWrite(std::size_t vertex) {
+        m_vertexWrites.push_back({static_cast<std::uint32_t>(vertex), m_heights[vertex], m_kinds[vertex]});
     }
 
     void Terrain::setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept {
@@ -36,6 +44,7 @@ namespace kr::sim {
         if (m_kinds[vertexIndex(x, y)] == value) {
             return;
         }
+        noteVertexWrite(vertexIndex(x, y));
         m_kinds[vertexIndex(x, y)] = value;
         // The override describes the original tile, whose corners no longer match (ADR-0004 point 8).
         for (std::int32_t ty = y - 1; ty <= y; ++ty) {
