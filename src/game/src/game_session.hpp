@@ -2,6 +2,7 @@
 
 #include "build_cursor.hpp"
 #include "content_scenario_driver.hpp"
+#include "fog_debug_animation.hpp"
 #include "map_view.hpp"
 
 #include <kr/content/save_file.hpp>
@@ -102,6 +103,8 @@ namespace kr::game {
         [[nodiscard]] std::optional<std::pair<float, float>> unitMapPoint(sim::EntityId<sim::Unit> id) const;
 
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
+        // Temporary fog animation debug panel (fog_debug_animation.hpp).
+        [[nodiscard]] FogAnimation& fogAnimation() noexcept { return m_fogAnimation; }
 
         // The hand whose mission outcome ends the match; other hands' outcomes do not.
         void setLocalHand(std::uint8_t hand) noexcept { m_localHand = hand; }
@@ -202,6 +205,8 @@ namespace kr::game {
         std::uint64_t m_fogTick = 0;
         std::uint8_t m_fogHand = 0;
         bool m_fogBuilt = false;
+        FogAnimation m_fogAnimation;          // temporary, see fog_debug_animation.hpp
+        std::vector<std::uint8_t> m_fogShown; // animated RG8 uploaded to the terrain
     };
 
 }

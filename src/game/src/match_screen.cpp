@@ -108,7 +108,10 @@ namespace kr::game {
         phaseRender();
 
         m_title.onFrame(m_window, context.nowNs, m_session.world().tickCount(),
-                        editStatus(m_input, m_session.world().terrainView()));
+                        editStatus(m_input, m_session.world().terrainView()) +
+                            (m_session.fogAnimation().panelOpen()
+                                 ? " | " + m_session.fogAnimation().panelText()
+                                 : std::string()));
         if (m_restarting && m_restart) {
             return *m_restart;
         }
@@ -274,6 +277,20 @@ namespace kr::game {
                 break;
             case HoldChoice::None:
                 break;
+            }
+        }
+        // Temporary fog animation panel (fog_debug_animation.hpp): F9 shows it in the title, F10 and F11
+        // cycle.
+        if (!blocksInput()) {
+            FogAnimation& fog = m_session.fogAnimation();
+            if (hotkeys.wasPressed(platform::Key::F9)) {
+                fog.togglePanel();
+            }
+            if (hotkeys.wasPressed(platform::Key::F10)) {
+                fog.cycle(FogAnimation::Explore);
+            }
+            if (hotkeys.wasPressed(platform::Key::F11)) {
+                fog.cycle(FogAnimation::Grey);
             }
         }
         // Only the game clock is scaled; the camera above keeps real time. The speed keys work in the P

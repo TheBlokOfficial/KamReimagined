@@ -9,6 +9,7 @@
 #include <kr/sim/world_save.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -138,15 +139,23 @@ namespace kr::game {
 
     void GameSession::updateFog(std::uint8_t hand) {
         const std::uint64_t tick = m_world.tickCount();
-        if (m_fogBuilt && m_fogTick == tick && m_fogHand == hand) {
-            return;
-        }
         const sim::TerrainView terrain = m_world.terrainView();
-        buildFogVertices(m_world.fog(), hand, terrain.width, terrain.height, m_fog);
-        m_terrainRenderer.setFog(terrain.vertexWidth(), terrain.vertexHeight(), m_fog.vertices);
-        m_fogTick = tick;
-        m_fogHand = hand;
-        m_fogBuilt = true;
+        if (!m_fogBuilt || m_fogTick != tick || m_fogHand != hand) {
+            if (m_fogHand != hand) {
+                m_fogAnimation.reset();
+            }
+            buildFogVertices(m_world.fog(), hand, terrain.width, terrain.height, m_fog);
+            m_fogTick = tick;
+            m_fogHand = hand;
+            m_fogBuilt = true;
+        }
+        // Wall-clock time: the animation is presentation only, the sim never sees it.
+        const std::int64_t nowNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                       std::chrono::steady_clock::now().time_since_epoch())
+                                       .count();
+        if (m_fogAnimation.step(m_fog.vertices, terrain.vertexWidth(), nowNs, m_fogShown)) {
+            m_terrainRenderer.setFog(terrain.vertexWidth(), terrain.vertexHeight(), m_fogShown);
+        }
     }
 
     void GameSession::drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view,

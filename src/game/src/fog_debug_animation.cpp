@@ -1,0 +1,120 @@
+#include "fog_debug_animation.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+
+namespace kr::game {
+
+    namespace {
+
+        constexpr float kNoiseSpread = 0.75F; // seconds the dissolve edge needs to cross the noise range
+        constexpr float kNoiseFade = 0.25F;   // seconds one vertex takes once the edge reached it
+        constexpr float kNoiseScale = 0.25F;  // noise cells per vertex
+        constexpr float kNoiseDrift = 0.6F;   // noise cells per second
+
+        float hash(std::int32_t x, std::int32_t y) {
+            auto h = static_cast<std::uint32_t>(x) * 374761393U + static_cast<std::uint32_t>(y) * 668265263U;
+            h = (h ^ (h >> 13)) * 1274126177U;
+            return static_cast<float>((h ^ (h >> 16)) & 0xFFFFU) / 65535.0F;
+        }
+
+        // Value noise 0..1, smooth between lattice points.
+        float valueNoise(float x, float y) {
+            const float fx = std::floor(x);
+            const float fy = std::floor(y);
+            const auto ix = static_cast<std::int32_t>(fx);
+            const auto iy = static_cast<std::int32_t>(fy);
+            const float tx = (x - fx) * (x - fx) * (3.0F - 2.0F * (x - fx));
+            const float ty = (y - fy) * (y - fy) * (3.0F - 2.0F * (y - fy));
+            const float top = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * tx;
+            const float bottom = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * tx;
+            return top + (bottom - top) * ty;
+        }
+
+        float fadeSeconds(FogVariant variant) {
+            switch (variant) {
+            case FogVariant::Fade250:
+                return 0.25F;
+            case FogVariant::Fade500:
+                return 0.5F;
+            case FogVariant::Fade1000:
+                return 1.0F;
+            default:
+                return 0.0F;
+            }
+        }
+
+        const char* variantName(FogVariant variant) {
+            switch (variant) {
+            case FogVariant::Instant:
+                return "instant";
+            case FogVariant::Fade250:
+                return "fade 0.25 s";
+            case FogVariant::Fade500:
+                return "fade 0.5 s";
+            case FogVariant::Fade1000:
+                return "fade 1 s";
+            case FogVariant::Noise:
+                return "noise dissolve";
+            }
+            return "";
+        }
+
+    }
+
+    bool FogAnimation::step(std::span<const std::uint8_t> target, std::int32_t vertexWidth,
+                            std::int64_t nowNs, std::vector<std::uint8_t>& out) {
+        const std::size_t count = target.size() / 2;
+        const bool snap = m_vertices.size() != count;
+        if (snap) {
+            m_vertices.assign(count, {});
+        }
+        out.resize(count * 2);
+        const float seconds = static_cast<float>(nowNs) * 1e-9F;
+        bool moving = false;
+        for (std::size_t i = 0; i < count; ++i) {
+            Vertex& v = m_vertices[i];
+            const std::uint8_t goal = target[i * 2];
+            const float x = static_cast<float>(i % static_cast<std::size_t>(vertexWidth));
+            const float y = static_cast<float>(i / static_cast<std::size_t>(vertexWidth));
+            const float noise = valueNoise(x * kNoiseScale + seconds * kNoiseDrift, y * kNoiseScale);
+            if (snap) {
+                v.shown = v.from = static_cast<float>(goal);
+                v.target = goal;
+            } else if (goal != v.target) {
+                v.from = v.shown;
+                v.target = goal;
+                v.startNs = nowNs;
+                v.delay = noise * kNoiseSpread;
+            }
+            const float before = v.shown;
+            if (v.shown != static_cast<float>(v.target)) {
+                const FogVariant variant = m_variant[(v.from == 0.0F || v.target == 0) ? Explore : Grey];
+                const float elapsed = static_cast<float>(nowNs - v.startNs) * 1e-9F;
+                float t = 1.0F;
+                if (variant == FogVariant::Noise) {
+                    t = std::clamp((elapsed - v.delay) / kNoiseFade, 0.0F, 1.0F);
+                } else if (variant != FogVariant::Instant) {
+                    t = std::clamp(elapsed / fadeSeconds(variant), 0.0F, 1.0F);
+                }
+                v.shown = t >= 1.0F ? static_cast<float>(v.target)
+                                    : v.from + (static_cast<float>(v.target) - v.from) * t;
+            }
+            moving = moving || v.shown != before;
+            out[i * 2] = static_cast<std::uint8_t>(std::lround(v.shown));
+            out[i * 2 + 1] = static_cast<std::uint8_t>(std::lround(noise * 255.0F));
+        }
+        return moving || snap;
+    }
+
+    void FogAnimation::cycle(Transition which) {
+        m_variant[which] = static_cast<FogVariant>((static_cast<int>(m_variant[which]) + 1) % 5);
+    }
+
+    std::string FogAnimation::panelText() const {
+        return std::string("FOG [F10 explore: ") + variantName(m_variant[Explore]) +
+               "] [F11 grey: " + variantName(m_variant[Grey]) + "]";
+    }
+
+}
