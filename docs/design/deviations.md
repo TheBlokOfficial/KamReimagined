@@ -241,11 +241,12 @@ oceny w grze, dodatki (znaczniki oddziałów, sygnał ataku, animacja kadru) po 
 <a id="d67"></a>
 ### #67 Serwer multiplayer: lokalny i dedykowany
 
-**Remake:** gracz tworzy serwer z poziomu gry; jest też osobny serwer dedykowany, na którym pierwszy gracz, który
-wejdzie, zostaje hostem.
+**Remake:** gracz tworzy serwer z poziomu gry; jest też osobny build serwera dedykowanego, na którym pierwszy gracz,
+który wejdzie, zostaje hostem i jest nim, dopóki na serwerze siedzi (co dzieje się z rolą po jego wyjściu, ustali
+research przed projektem multiplayera).
 **U nas:** to samo, dwie formy. Serwer lokalny tworzony z gry, jak w Remake'u. Osobny build serwera w osobnym folderze,
-sama konsola, stawiany obok gry; pierwszy gracz, który na niego wejdzie, zostaje hostem i ma uprawnienia do zmiany
-mapy, ustawień i podobnych rzeczy.
+sama konsola, stawiany obok gry; pierwszy gracz, który na niego wejdzie, zostaje hostem na czas pobytu na serwerze i
+ma uprawnienia do zmiany mapy, ustawień i podobnych rzeczy.
 **Dlaczego:** zgodne z Remake'iem; zapisane jako kierunek produktu przed projektem multiplayera.
 **Status:** Przyjęte (kierunek właściciela, sesja 147). Realizacja razem z multiplayerem.
 
