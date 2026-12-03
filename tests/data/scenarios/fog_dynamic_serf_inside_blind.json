@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "Dynamic fog: units other than a house's assigned worker change nothing (owner's rule, session 144). A serf enters the store, which has no worker kind, to take trunks and enters the sawmill, which has no carpenter yet, to hand them over; neither house becomes a source. Tile (3, 2), which the store's house sight 6 (houses.json) would reach from its top cells, and tile (10, 3), which the sawmill's would, stay unexplored; the serf's own sight 4 along the road and at both doors reaches neither.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11] ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "trunk": 5 } },
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10] }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [6, 11] } ],
+  "expect": [
+    { "by": 52, "house": "store", "outputMax": { "trunk": 4 } },
+    { "by": 160, "house": "mill", "inputMin": { "trunk": 1 } },
+    { "at": 200, "house": "store", "hasWorker": false },
+    { "at": 200, "house": "mill", "hasWorker": false },
+    { "at": 200, "tile": [3, 2], "explored": false },
+    { "at": 200, "tile": [10, 3], "explored": false }
+  ]
+}

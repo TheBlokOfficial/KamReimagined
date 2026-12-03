@@ -106,7 +106,6 @@ namespace kr::sim {
         // Per hand, itself and the hands it receives from, so a read walks a mask, not the alliance rows.
         std::array<std::uint32_t, kMaxPlayers> m_feeders{};
         std::vector<FogSource> m_scratch;
-        std::vector<std::uint8_t> m_occupied; // by house slot: an own unit is inside; scratch of update()
         std::vector<std::vector<Offset>> m_unitStamps; // by radius
         std::vector<HouseStamp> m_houseStamps;
     };

@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "Dynamic fog: a house sees with its house sight 6 (houses.json) only while its assigned worker is inside (owner's rule, session 144). The carpenter walks into the sawmill, whose full timber output keeps it resting inside; from then tile (10, 3), six tiles north of the sawmill's top cells, is visible, while (10, 2) one further stays unexplored. Before the carpenter is in, (10, 3) is unexplored, and its own sight 4 from the entrance or the walk never reaches it.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "trunk": 1, "timber": 5 } } ],
+  "units": [ { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 12] } ],
+  "expect": [
+    { "at": 1, "tile": [10, 3], "explored": false },
+    { "by": 60, "unit": "carpenter", "insideHouse": true },
+    { "at": 100, "unit": "carpenter", "insideHouse": true },
+    { "at": 100, "house": "mill", "hasWorker": true },
+    { "at": 100, "tile": [10, 3], "explored": true, "visible": true },
+    { "at": 100, "tile": [10, 2], "explored": false }
+  ]
+}
