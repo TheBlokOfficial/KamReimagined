@@ -7,10 +7,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 144](sessions/2026-12-03-phase5-fog-objects-houses-alliances.md)). Sesje
-   142–144: mgła S1, S2 z poprawkami S2b/S2c, S3 (dane i słownictwo scenariuszy), widzenie domów tylko z kimś w środku
-   (promień 6), mgła per ręka z kierunkowym dzieleniem między sojusznikami zrobione; dalej podział obiektów mapy na
-   drzewa i płaskie oraz widzenie domu tylko z jego pracownikiem (zasady w notatce), potem S4–S5. Projekt: ADR-0029
+1. **Faza 5: implementacja** ([notatka sesji 145](sessions/2026-12-03-phase5-fog-render-s4.md)). Sesje
+   142–145: mgła S1–S4, mgła per ręka z kierunkowym dzieleniem, widzenie domu tylko z jego pracownikiem, render
+   (wszystko pod mgłą, drzewa z regułą stopy) zrobione; dalej diagnoza opóźnienia łucznika, potem S5 i S6. Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S5](decisions/0029-fog-of-war.md) (rdzeń, render jako pierwszy widoczny efekt, dane i słownictwo
@@ -43,4 +42,4 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S3, S2b–S2c, widzenie domów z obsadą (sesje 142–143), mgła per ręka z dzieleniem i cieniowanie obiektów mapy (sesja 144). Kolejny audyt na koniec fazy 5.
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S4, S2b–S2c, widzenie domów, mgła per ręka z dzieleniem i render obiektów (sesje 142–145). Kolejny audyt na koniec fazy 5.

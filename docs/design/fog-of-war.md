@@ -200,7 +200,7 @@ removed on the tick a scout sees it, not before. No animation tests before the o
 | S6 | `seenHouses`: last-seen enemy houses, drawn as ghosts | `sim` fog, `game` draw | ~250 |
 | S7 | Orders without probing: attack only known houses, walk and rally on unexplored tiles accepted, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception with the campaign mission check; gates for player and AI sources only, `OrderSource::Mission` exempt | `sim` queries, `game` input | ~200 |
 | S8 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
-| S9 | `seenTiles`: sparse last-seen object, overlay, field stage and lock, the setter and field registry hook, drawn from the memory | `sim` fog, `game` draw | ~250 |
+| S9 | `seenTiles`: sparse last-seen object, overlay, field stage, lock, terrain type and vertex heights (stone mining changes the terrain itself), the setter and field registry hook, drawn from the memory; terrain transitions are computed from the player's view (visible live, grey remembered), so a remembered tile next to a newly seen one blends instead of a hard edge (owner, session 145) | `sim` fog, `game` draw | ~250 |
 | S10 | Player view of terrain (S9a): the view function incl. unexplored ring, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
 | S11 | Plan recheck and grey orders (S9b): slot 10a recheck, worker walk check through the view, arrow and rally on grey targets by believed passability | `sim` plan and group order, `game` input | ~200 |
 
