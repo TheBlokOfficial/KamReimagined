@@ -45,6 +45,9 @@ namespace kr::menu {
         // the dropdown is disabled.
         [[nodiscard]] std::optional<data::Rgb8> selectedColor() const { return m_chosenColor; }
 
+        // The "Dynamic fog" checkbox (ADR-0029); reset to the map type's default when a map is selected.
+        [[nodiscard]] bool selectedDynamicFog() const noexcept { return m_fogDynamic; }
+
     private:
         // Fills the Color dropdown for the chosen location and keeps its row.
         void showColors(ui::UiTree& tree);
@@ -85,6 +88,8 @@ namespace kr::menu {
         std::vector<data::Rgb8> m_mpColors; // the palette of the Color dropdown
         int m_lastColor = 0;                // its row, kept across maps
         std::optional<data::Rgb8> m_chosenColor;
+        ui::ControlId m_dynamicFog = ui::kNoControl;
+        bool m_fogDynamic = true;
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         int m_selected = ui::kNoListKey;

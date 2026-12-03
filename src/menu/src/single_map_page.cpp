@@ -1,3 +1,4 @@
+#include <kr/data/own_texts.hpp>
 #include <kr/menu/single_map_page.hpp>
 
 #include <algorithm>
@@ -28,6 +29,7 @@ namespace kr::menu {
         constexpr int kLocationX = 205;
         constexpr int kLocationLabelY = 330;
         constexpr int kLocationWidth = 150;
+        constexpr int kFogY = 405;      // the "Dynamic fog" checkbox under the location dropdown
         constexpr int kColorText = 532; // "Color"
         constexpr int kColorWidth = 80;
         constexpr int kColorSeparator =
@@ -121,6 +123,10 @@ namespace kr::menu {
         m_color = tree.addDropdown(
             {kPadSide + kHalf - kColorWidth, kPadVert + kLocationLabelY + 20, kColorWidth, 20}, page);
         tree.control(m_color).enabled = false;
+        m_dynamicFog = tree.addCheckbox({kPadSide + kLocationX, kPadVert + kFogY, kHalf - kLocationX, 20},
+                                        texts.text(data::kTextDynamicFog), page);
+        tree.control(m_dynamicFog).font = ui::FontId::Metal;
+        tree.control(m_dynamicFog).value = 1;
         m_mpColors = importData.mpPlayerColors;
         const std::array<std::pair<int, int>, 2> rows = {
             {{kAlliesText, kAlliesY}, {kEnemiesText, kEnemiesY}}};
@@ -302,6 +308,10 @@ namespace kr::menu {
     }
 
     void SingleMapPage::showSelection(ui::UiTree& tree) {
+        // ADR-0029: a chosen map resets the fog to its type's default. The list holds skirmish maps only
+        // (campaign missions are not listed), so the default is dynamic.
+        tree.control(m_dynamicFog).value = 1;
+        m_fogDynamic = true;
         if (m_selected == ui::kNoListKey) {
             tree.control(m_title).text.clear();
             tree.control(m_description).text.clear();
@@ -401,6 +411,11 @@ namespace kr::menu {
                     change.index > 0
                         ? tree.dropdownItems(m_color)[static_cast<std::size_t>(change.index)].swatch
                         : std::nullopt;
+            }
+        }
+        for (const ui::UiCheckChange& change : update.checkChanges) {
+            if (change.control == m_dynamicFog) {
+                m_fogDynamic = change.checked;
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {
