@@ -9,8 +9,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 1. **Faza 5: implementacja** ([notatka sesji 146](sessions/2026-12-03-phase5-fog-s5-s6-s8.md)). Sesje
    142–146: mgła S1–S6 i S8, mgła per ręka z kierunkowym dzieleniem, widzenie domu tylko z jego pracownikiem, render
-   (wszystko pod mgłą, drzewa z regułą stopy), wrogie budynki jako ostatnio widziane zrobione; dalej naprawa
-   zanikania mgły i wybór wariantu animacji, potem S7 i S9–S11. Projekt: ADR-0029
+   (wszystko pod mgłą, drzewa z regułą stopy), wrogie budynki jako ostatnio widziane zrobione; dalej S7 i S9–S11, a po S9 minimapa przycięta do odkrytego obszaru
+   ([#66](design/deviations.md#d66), [research](research/kam-remake/minimap.md); dalej notatka projektowa i
+   plasterki). Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S5](decisions/0029-fog-of-war.md) (rdzeń, render jako pierwszy widoczny efekt, dane i słownictwo

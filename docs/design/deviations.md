@@ -25,6 +25,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [50](#d50) | Wojsko 1:1 z Remake'iem na razie | Rozgrywka | | Przyjęte |
 | [57](#d57) | Cele misji widoczne w grze | Rozgrywka | | Przyjęte |
 | [65](#d65) | Cykl dnia i nocy | Rozgrywka | | Proponowane |
+| [66](#d66) | Minimapa przycięta do odkrytego obszaru | Rozgrywka | | Przyjęte |
 | [1](#d1) | Kafle przejść i maski | Techniczne | Teren i kamera | Przyjęte |
 | [4](#d4) | Model siatki | Techniczne | Teren i kamera | Przyjęte |
 | [5](#d5) | Przekątne układy rogów | Techniczne | Teren i kamera | Przyjęte |
@@ -206,6 +207,23 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 **U nas:** opcja meczu, domyślnie wyłączona. Noc krótsza od dnia, np. 20 min dnia i 10 min nocy, z ok. minutowym świtem i zmierzchem (proporcje do ustalenia). W nocy zasięg widzenia wszystkich jednostek wynosi ok. 2/3, zmienia się skokowo o całe kafle i jest liczony z numeru ticku, więc deterministycznie. Ma znaczenie taktyczne w grze sieciowej; wieża zyskuje na wartości. Wizualnie: globalna korekta koloru w shaderze (przyciemnienie z chłodnym odcieniem); proceduralna poświata (addytywny radialny gradient) przy drzwiach i w miejscach z ogniem w istniejących animacjach domów (np. kuźnia, piekarnia); pozycje świateł jako dane per typ domu, bez nowych grafik. Do sprawdzenia, czy sprite'y domów mają pochodnie.
 **Dlaczego:** klimat i taktyka w grze sieciowej.
 **Status:** Proponowane (pomysł właściciela, 2026-12-03; tylko do omówienia, nie przyjęty).
+
+<a id="d66"></a>
+### #66 Minimapa przycięta do odkrytego obszaru, drogi bez właściciela
+
+**Remake:** minimapa 176×176 pokazuje całą mapę (piksel na pole, skalowanie z zachowaniem proporcji, odświeżana co 10
+ticków); gracz od razu widzi rozmiar mapy i swoje położenie. Drogi i budynki mają kolor właściciela, pól zboża i wina
+nie rysuje. Własność dróg i pól nie ma skutków w rozgrywce (rolnik pracuje na każdym polu, po drogach chodzi każdy)
+([research](../research/kam-remake/minimap.md)).
+**U nas:** minimapa pokazuje prostokąt obejmujący odkryty obszar gracza z marginesem i rośnie w miarę odkrywania, jak w
+Cywilizacji; bez mgły (tryb klasyczny po `!CLEAR_UP`) obejmuje odpowiednio więcej. Obraz liczony w stałej rozdzielczości
+piksel na pole kadru i skalowany na GPU do panelu z zachowaniem proporcji. Drogi nie mają logicznego właściciela (w
+symulacji już go nie mają) i na minimapie mają jeden neutralny kolor, różny od szarych kolorów graczy (Grey
+`#838383`, Black `#1B1B1B`, White). Pola zboża i wina: do decyzji, czy jak w Remake'u niewidoczne, czy w tym samym lub
+osobnym neutralnym kolorze.
+**Dlaczego:** rozmiar mapy i własne położenie są wiedzą zdobywaną zwiadem, jak reszta mgły; kolor właściciela na
+drogach sugerował własność, której nie ma.
+**Status:** Przyjęte (decyzja właściciela, sesja 146); pola do decyzji. Realizacja w fazie 5 po mgle S9.
 
 # Część 2: Zmiany techniczne i drobne
 
