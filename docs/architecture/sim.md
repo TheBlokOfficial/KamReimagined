@@ -82,7 +82,8 @@ names are the target, members are today's.
 | `Snapshots` | Snapshots | `m_previousSnapshot`, `m_currentSnapshot`, `m_projectileSnapshot` |
 
 Visibility, objectives and triggers each get their own struct, saved and hashed. Visibility (`FogState`) saves its
-`explored` planes (one per hand) and the source table written at slot 10a; the `viewers` counts are rebuilt on load from that saved
+`explored` planes (one per hand), the source table written at slot 10a and the `seenHouses` records refreshed there
+(dynamic mode); the `viewers` counts are rebuilt on load from that saved
 table, not from current positions, and a debug check compares the rebuilt copy with the live one.
 
 **Units and houses are shared registries.** `World` owns both pools; creation and removal go through registry

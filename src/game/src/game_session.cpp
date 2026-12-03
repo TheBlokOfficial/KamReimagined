@@ -188,7 +188,8 @@ namespace kr::game {
         const sim::TerrainView terrain = m_world.terrainView();
         const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
                                      .visibleTiles = m_fog.visibleTiles,
-                                     .ownHand = hand};
+                                     .ownHand = hand,
+                                     .seenHouses = m_world.fog().seenHouses(hand)};
         SelectedFlag flag;
         const sim::Group* selected = m_world.groups().get(selectedGroup);
         if (selected != nullptr && selected->owner < m_playerColors.size()) {

@@ -42,12 +42,13 @@ the owner is rechecked at 10a and removed if it conflicts; the worker's walk che
 walk and rally targets check only believed passability. Orders under fog follow the table in the note.
 
 **Queries and gates.** `isExplored(hand, tile)` and `isVisible(hand, tile)` read the hand's own state and replace the
-`fullyRevealed` stub; enemy search, the ranged check, attack on a known house and world sounds use them. The computer
+`fullyRevealed` stub; enemy search, the ranged check, attack on a known house and world sounds use them (attack on a
+known house also reads the `seenHouses` records and comes with slice S7). The computer
 player is bound by the same queries, with a mission flag to ignore fog; it is wired in the AI ADR.
 
 **Save and hash.** `explored`, the source table, the memories and the initial revealers are saved and hashed.
 `viewers` is rebuilt on load from the source table, and a debug invariant check compares it with the live one. World
-save version 82. No `float` or `double` in state.
+save version 83. No `float` or `double` in state.
 
 **Amendments to architecture documents.** This ADR amends two statements, and the files change when the code lands:
 - [sim.md](../architecture/sim.md): slot 10a is now used (sources and `viewers`), and visibility is rebuilt on load from
@@ -66,8 +67,9 @@ recorded in [ADR-0031](0031-mission-events.md):
   reveal). In dynamic mode a cover ends with `explored = (viewers > 0)`, so visible always implies explored.
 
 **Amendment (sessions 144-145, per hand).** Fog is kept per hand, not per fog group; the sharing rule is in Decision.
-Explored state survives an alliance break. `seenHouses` and `seenTiles` are not in `FogState` yet: they come with
-slices S6 and S9. The house sight rule (assigned worker only) is in [fog-of-war.md](../design/fog-of-war.md).
+Explored state survives an alliance break. `seenHouses` is in `FogState` since slice S6 (records of houses of hands
+the hand does not receive reveals from, taken only from visibility, erased when the footprint is seen and the house is
+gone); `seenTiles` comes with slice S9. The house sight rule (assigned worker only) is in [fog-of-war.md](../design/fog-of-war.md).
 
 **Render.** The game layer builds an RG8 vertex texture from the local hand's state (visibility, animation phase) that
 terrain and sprites sample; enemy units outside visible tiles are hidden, houses and objects come from the memories.

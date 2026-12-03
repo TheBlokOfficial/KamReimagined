@@ -20,9 +20,9 @@ is black with a one-tile soft edge.
 hand's units and buildings. Explored but not visible is drawn with a subtle grey (darkened and desaturated), never
 black. There:
 
-- enemy units are not drawn, nor are their projectiles, group flags, corpses and house fire (hidden like units);
-- enemy houses are drawn as last seen (stage, damage, still standing even if destroyed meanwhile) until the tile is
-  seen again;
+- enemy units are not drawn, nor are their projectiles, group flags and corpses (hidden like units);
+- enemy houses are drawn as last seen (stage, damage, still standing even if destroyed meanwhile) until any footprint
+  tile is seen again; the ghost shows no live change: it keeps its last-seen fire, without animation or ware piles;
 - map objects, roads and fields are drawn as last seen (a felled forest stays standing until seen again).
 
 Own and allied units and houses are always drawn live. Terrain heights are drawn live (a site flattened in grey shows;
@@ -115,9 +115,11 @@ the mission events slices (TODO).
 - `explored`: one bit per tile, sticky;
 - `viewers`: a `uint16` count per tile of sources covering it; visible means `viewers > 0`;
 - the source table: one row per source (entity id, owner hand, stamped tile, stamp id), in entity slot order;
-- `seenHouses`: the last-seen record of each enemy house the hand has seen (id, type, position, stage, damage step,
-  alive), ordered by house id, refreshed while any footprint tile is visible and otherwise left as last seen (entity
-  ids carry a generation, so a record cannot name a newer house in a reused slot);
+- `seenHouses`: the last-seen record of each house the hand has seen of a hand it does not receive reveals from (id,
+  owner, type, position, build state and progress, damage, a site's delivered timber and stone), ordered by house id,
+  refreshed while any footprint tile is visible, otherwise left as last seen, and erased when a footprint tile is
+  visible and the house is gone (entity ids carry a generation, so a record cannot name a newer house in a reused
+  slot). Records come only from visibility;
 - `seenTiles`: a sparse diff memory, an ordered map tile to the last-seen map object, overlay (road/field byte), field
   stage and tile lock. Written by one `World` hook called from the terrain setters (`setTileObject`, `setTileOverlay`,
   `setTileLock`) and from the field registry set and remove, not at dirty-rect growth (locks and tree stages that keep
@@ -146,7 +148,7 @@ stamp stays for jumps. This is an optimisation, not part of the first slices.
 **Save and hash.** `explored`, the source table, `seenHouses`, `seenTiles` and the initial revealers are saved and
 hashed (a few bytes per source; memories sparse). `viewers` is rebuilt on load from the source table, not from current
 positions, and a debug invariant check (step 16) compares the rebuilt copy with the live one. A world save version bump
-(now 82). The ADR amends the statements in [sim.md](../architecture/sim.md) and
+(now 83). The ADR amends the statements in [sim.md](../architecture/sim.md) and
 [game-map.md](../architecture/game-map.md) that visibility is not rebuilt on load and that per-hand counters are saved
 and hashed.
 

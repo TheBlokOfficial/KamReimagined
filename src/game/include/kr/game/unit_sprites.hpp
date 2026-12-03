@@ -37,6 +37,9 @@ namespace kr::game {
         // The viewing player, whose own houses are always drawn live, also on grey ground (fog-of-war.md,
         // Sight sources); empty: none.
         std::optional<std::uint8_t> ownHand;
+        // The viewing player's last-seen records of other hands' houses (sim::FogState::seenHouses), drawn
+        // where the footprint is not visible; a visible footprint draws the live house instead.
+        std::span<const sim::SeenHouse> seenHouses{};
     };
 
     // The group whose flag draws with team colour index `team` (render::selectedFlagTeam) instead of its

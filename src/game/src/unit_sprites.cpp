@@ -7,6 +7,7 @@
 #include <kr/sim/group.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/house_animation.hpp>
+#include <kr/sim/house_cells.hpp>
 #include <kr/sim/snapshot.hpp>
 
 #include <algorithm>
@@ -106,6 +107,48 @@ namespace kr::game {
             }
             const std::size_t index = view.tileIndex(tile.x, tile.y);
             return index < filter.visibleTiles.size() && filter.visibleTiles[index] != 0;
+        }
+
+        bool footprintVisible(const WorldDrawFilter& filter, const sim::World& world, std::uint8_t type,
+                              sim::TilePos position) {
+            const data::HouseTypeTable& types = world.houseTypes();
+            if (filter.visibleTiles.empty() || type >= types.types.size()) {
+                return filter.visibleTiles.empty();
+            }
+            const sim::HouseCells cells = sim::houseCells(types.types[type].plan, position);
+            return std::any_of(
+                cells.tiles.begin(), cells.tiles.begin() + cells.count,
+                [&](sim::TilePos tile) { return isVisible(filter, world.terrainView(), tile); });
+        }
+
+        // What a house shows without its live state (work, wares, market): all a site shows, and a finished
+        // house's body and fire. A live house and a last-seen record both start here.
+        render::HouseDrawItem houseItem(const sim::World& world, const sim::SeenHouse& look) {
+            render::HouseDrawItem item;
+            item.type = look.type;
+            item.owner = look.owner;
+            item.x = look.x;
+            item.y = look.y;
+            item.build = look.buildState;
+            if (look.buildState != sim::BuildState::Done) {
+                // A site shows its build steps and delivered wares. The cost is the economy table's, which
+                // is the type's own or its houses.dat record's.
+                const auto& economy = world.houseEconomy();
+                const data::HouseBuildCost cost =
+                    look.type < economy.size() ? economy[look.type].cost : data::HouseBuildCost{};
+                const render::HouseBuildSteps steps = render::houseBuildSteps(
+                    static_cast<std::uint32_t>(std::max(look.progress, 0)), cost.wood, cost.stone);
+                item.woodStep = static_cast<std::uint16_t>(steps.wood);
+                item.stoneStep = static_cast<std::uint16_t>(steps.stone);
+                item.woodSupply = look.woodSupply;
+                item.stoneSupply = look.stoneSupply;
+                return item;
+            }
+            const auto& maxHealth = world.unitDefinitions().houseMaxHealth;
+            if (look.type < maxHealth.size()) {
+                item.fire = render::houseFireLevel(look.damage, maxHealth[look.type]);
+            }
+            return item;
         }
 
         bool inClip(const render::TileRect& clip, sim::TilePos tile) {
@@ -469,42 +512,39 @@ namespace kr::game {
         };
         const auto addHouses = [&](std::uint32_t owner) {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
+            // Another hand's house is drawn live where its footprint is visible, else as last seen (frozen,
+            // no live state); own and allied houses are always live (fog-of-war.md). Ghosts merge by slot.
+            std::size_t ghost = 0;
+            const auto addGhosts = [&](std::uint32_t untilSlot) {
+                for (; ghost < filter.seenHouses.size() && filter.seenHouses[ghost].slot < untilSlot;
+                     ++ghost) {
+                    const sim::SeenHouse& look = filter.seenHouses[ghost];
+                    if (look.owner == owner &&
+                        !footprintVisible(filter, world, look.type, {look.x, look.y})) {
+                        out.houses.push_back(houseItem(world, look));
+                    }
+                }
+            };
             houses.take(owner, [&](std::uint32_t slot) {
-                const sim::House& house = *world.houses().get(world.houses().idAt(slot));
-                if (house.owner != filter.ownHand && !isVisible(filter, context.view, {house.x, house.y})) {
+                addGhosts(slot);
+                const sim::EntityId<sim::House> id = world.houses().idAt(slot);
+                const sim::House& house = *world.houses().get(id);
+                const bool live = filter.ownHand && world.fog().receivesFrom(*filter.ownHand, house.owner);
+                if (!live && !footprintVisible(filter, world, house.type, {house.x, house.y})) {
                     return;
                 }
+                render::HouseDrawItem item = houseItem(world, sim::seenHouseOf(id, house));
                 if (house.buildState != sim::BuildState::Done) {
-                    // A site shows its build steps and delivered wares, no animation or ware stacks. The
-                    // cost is the economy table's, which is the type's own or its houses.dat record's.
-                    const auto& economy = world.houseEconomy();
-                    const data::HouseBuildCost cost =
-                        house.type < economy.size() ? economy[house.type].cost : data::HouseBuildCost{};
-                    const render::HouseBuildSteps steps = render::houseBuildSteps(
-                        static_cast<std::uint32_t>(std::max(house.progress, 0)), cost.wood, cost.stone);
-                    render::HouseDrawItem item;
-                    item.type = house.type;
-                    item.owner = house.owner;
-                    item.x = house.x;
-                    item.y = house.y;
-                    item.build = house.buildState;
-                    item.woodStep = static_cast<std::uint16_t>(steps.wood);
-                    item.stoneStep = static_cast<std::uint16_t>(steps.stone);
-                    item.woodSupply =
-                        static_cast<std::uint8_t>(std::min<std::uint16_t>(house.wareIn[0], 255));
-                    item.stoneSupply =
-                        static_cast<std::uint8_t>(std::min<std::uint16_t>(house.wareIn[1], 255));
                     out.houses.push_back(item);
                     return;
                 }
                 const sim::HouseAnimation animation = sim::houseAnimation(world, house);
-                render::HouseDrawItem item{house.type,      house.owner,    house.x,        house.y,
-                                           animation.state, animation.work, animation.step, house.wareIn,
-                                           house.wareOut,   house.beastAge};
-                const auto& maxHealth = context.world.unitDefinitions().houseMaxHealth;
-                if (house.type < maxHealth.size()) {
-                    item.fire = render::houseFireLevel(house.damage, maxHealth[house.type]);
-                }
+                item.state = animation.state;
+                item.work = animation.work;
+                item.workStep = animation.step;
+                item.wareIn = house.wareIn;
+                item.wareOut = house.wareOut;
+                item.beastAge = house.beastAge;
                 // The marketplace shows the one ware with the most In + Out (lowest id on a tie).
                 for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
                     const auto total = static_cast<std::uint16_t>(
@@ -517,6 +557,7 @@ namespace kr::game {
                 }
                 out.houses.push_back(item);
             });
+            addGhosts(std::numeric_limits<std::uint32_t>::max());
             closeRun(out, WorldDrawBatch::Kind::Houses, begin);
         };
 

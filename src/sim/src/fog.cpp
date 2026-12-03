@@ -40,6 +40,24 @@ namespace kr::sim {
 
     }
 
+    SeenHouse seenHouseOf(EntityId<House> id, const House& house) noexcept {
+        const bool site = house.buildState != BuildState::Done;
+        const auto supply = [site](std::uint16_t count) {
+            return static_cast<std::uint8_t>(site ? std::min<std::uint16_t>(count, 255) : 0);
+        };
+        return {id.slot,
+                id.generation,
+                house.x,
+                house.y,
+                house.owner,
+                house.type,
+                house.buildState,
+                house.progress,
+                house.damage,
+                supply(house.wareIn[0]),
+                supply(house.wareIn[1])};
+    }
+
     FogState::FogState(std::int32_t width, std::int32_t height) : m_width(width), m_height(height) {
         start(FogMode::Classic);
         setReceivers({});
@@ -53,6 +71,10 @@ namespace kr::sim {
         for (std::vector<std::uint16_t>& plane : m_viewers) {
             plane.clear();
         }
+        for (std::vector<SeenHouse>& records : m_seenHouses) {
+            records.clear();
+        }
+        m_viewerHands.clear();
         m_unitSources.clear();
         m_houseSources.clear();
     }
@@ -211,6 +233,10 @@ namespace kr::sim {
         if (dynamic && viewers.empty()) {
             viewers.assign(tiles, 0);
         }
+        if (dynamic && m_viewerHands.empty()) {
+            m_viewerHands.assign(tiles, 0);
+        }
+        const std::uint32_t handBit = 1U << source.hand;
         const std::vector<Offset>& offsets =
             house ? houseStamp(houseTypes, source.houseType, source.radius) : unitStamp(source.radius);
         for (const Offset& offset : offsets) {
@@ -221,6 +247,8 @@ namespace kr::sim {
             const std::size_t index = tileIndex(tile);
             if (dynamic) {
                 viewers[index] = static_cast<std::uint16_t>(add ? viewers[index] + 1 : viewers[index] - 1);
+                m_viewerHands[index] =
+                    viewers[index] > 0 ? m_viewerHands[index] | handBit : m_viewerHands[index] & ~handBit;
             }
             const auto bit = static_cast<std::uint8_t>(1U << (index & 7U));
             for (std::size_t i = 0; i < exploredCount; ++i) {
@@ -297,6 +325,66 @@ namespace kr::sim {
                      house.type < definitions.houseSight.size() ? definitions.houseSight[house.type] : 0);
                  return FogSource{id.slot, id.generation, house.x, house.y, house.owner, house.type, radius};
              });
+        updateSeenHouses(houses, houseTypes);
+    }
+
+    std::uint32_t FogState::footprintViewers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
+                                             TilePos position) const noexcept {
+        if (m_viewerHands.empty() || type >= houseTypes.types.size()) {
+            return 0;
+        }
+        std::uint32_t hands = 0;
+        const HouseCells cells = houseCells(houseTypes.types[type].plan, position);
+        for (std::size_t i = 0; i < cells.count; ++i) {
+            const TilePos tile = cells.tiles[i];
+            if (tile.x >= 0 && tile.y >= 0 && tile.x < m_width && tile.y < m_height) {
+                hands |= m_viewerHands[tileIndex(tile)];
+            }
+        }
+        return hands;
+    }
+
+    // Every alive house costs one footprint read of the viewer-hand plane, independent of the hand count;
+    // only houses someone sees touch the records.
+    void FogState::updateSeenHouses(const Pool<House>& houses, const data::HouseTypeTable& houseTypes) {
+        if (m_mode != FogMode::Dynamic) {
+            return;
+        }
+        const auto byId = [](const SeenHouse& record) { return std::pair{record.slot, record.generation}; };
+        houses.forEachAlive([&](EntityId<House> id, const House& house) {
+            if (house.owner >= kMaxPlayers) {
+                return;
+            }
+            const std::uint32_t viewers = footprintViewers(houseTypes, house.type, {house.x, house.y});
+            // A hand sees the house when it or a hand it receives from has a viewer on the footprint.
+            std::uint32_t seeing = 0;
+            for (std::uint32_t rest = viewers; rest != 0; rest &= rest - 1U) {
+                const auto viewer = static_cast<std::size_t>(std::countr_zero(rest));
+                seeing |= (1U << viewer) | m_receivers[viewer];
+            }
+            for (; seeing != 0; seeing &= seeing - 1U) {
+                const auto hand = static_cast<std::uint8_t>(std::countr_zero(seeing));
+                if (receivesFrom(hand, house.owner)) {
+                    continue;
+                }
+                std::vector<SeenHouse>& records = m_seenHouses[hand];
+                const auto at =
+                    std::ranges::lower_bound(records, std::pair{id.slot, id.generation}, {}, byId);
+                const SeenHouse look = seenHouseOf(id, house);
+                if (at != records.end() && at->slot == id.slot && at->generation == id.generation) {
+                    *at = look;
+                } else {
+                    records.insert(at, look);
+                }
+            }
+        });
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            std::erase_if(m_seenHouses[hand], [&](const SeenHouse& record) {
+                return !houses.isAlive({record.slot, record.generation}) &&
+                       (footprintViewers(houseTypes, record.type, {record.x, record.y}) & m_feeders[hand]) !=
+                           0;
+            });
+        }
     }
 
     void FogState::rebuildViewers(const data::HouseTypeTable& houseTypes, const FogReceivers& receivers) {
@@ -304,6 +392,7 @@ namespace kr::sim {
         for (std::vector<std::uint16_t>& viewers : m_viewers) {
             std::ranges::fill(viewers, std::uint16_t{0});
         }
+        std::ranges::fill(m_viewerHands, 0U);
         if (m_mode != FogMode::Dynamic) {
             return;
         }
@@ -319,6 +408,9 @@ namespace kr::sim {
     bool FogState::viewersMatchSources(const data::HouseTypeTable& houseTypes) const {
         FogState rebuilt = *this;
         rebuilt.rebuildViewers(houseTypes, m_receivers);
+        if (m_viewerHands != rebuilt.m_viewerHands) {
+            return false;
+        }
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
             const std::vector<std::uint16_t>& live = m_viewers[hand];
             const std::vector<std::uint16_t>& fresh = rebuilt.m_viewers[hand];
@@ -338,7 +430,11 @@ namespace kr::sim {
 
     bool FogState::houseTypesBelow(std::size_t count) const noexcept {
         return std::ranges::all_of(m_houseSources,
-                                   [count](const FogSource& s) { return s.houseType < count; });
+                                   [count](const FogSource& s) { return s.houseType < count; }) &&
+               std::ranges::all_of(m_seenHouses, [count](const std::vector<SeenHouse>& records) {
+                   return std::ranges::all_of(records,
+                                              [count](const SeenHouse& r) { return r.type < count; });
+               });
     }
 
     namespace {
@@ -371,6 +467,40 @@ namespace kr::sim {
             }
         }
 
+        template <class Ar, class Records> void visitSeenHouses(Ar& ar, Records& records, bool dynamic) {
+            auto count = static_cast<std::uint32_t>(records.size());
+            ar.count(count, kMaxSources);
+            ar.check(dynamic || count == 0);
+            if constexpr (Ar::kLoading) {
+                records.assign(count, {});
+            }
+            const auto visitRow = [&ar](auto& row) {
+                ar.value(row.slot);
+                ar.value(row.generation);
+                ar.value(row.x);
+                ar.value(row.y);
+                ar.value(row.owner);
+                ar.value(row.type);
+                ar.value(row.buildState);
+                ar.value(row.progress);
+                ar.value(row.damage);
+                ar.value(row.woodSupply);
+                ar.value(row.stoneSupply);
+            };
+            if constexpr (std::is_same_v<Ar, core::SchemaArchive>) {
+                const SeenHouse sample{};
+                visitRow(sample);
+            }
+            for (std::size_t i = 0; i < records.size() && ar.ok(); ++i) {
+                auto& row = records[i];
+                visitRow(row);
+                ar.check(row.generation != 0 && row.owner < kMaxPlayers &&
+                         row.buildState <= BuildState::Done && row.damage >= 0 &&
+                         (i == 0 || std::pair{records[i - 1].slot, records[i - 1].generation} <
+                                        std::pair{row.slot, row.generation}));
+            }
+        }
+
     }
 
     template <class Ar, class Self> void FogState::visit(Ar& ar, Self& self) {
@@ -381,6 +511,7 @@ namespace kr::sim {
             for (auto& plane : self.m_viewers) {
                 plane.clear();
             }
+            self.m_viewerHands.clear();
         }
         const std::size_t tiles =
             static_cast<std::size_t>(self.m_width) * static_cast<std::size_t>(self.m_height);
@@ -390,6 +521,9 @@ namespace kr::sim {
         }
         visitSources(ar, self.m_unitSources);
         visitSources(ar, self.m_houseSources);
+        for (auto& records : self.m_seenHouses) {
+            visitSeenHouses(ar, records, self.m_mode == FogMode::Dynamic);
+        }
     }
 
     template void FogState::visit<core::SaveArchive, const FogState>(core::SaveArchive&, const FogState&);

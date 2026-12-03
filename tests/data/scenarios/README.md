@@ -371,7 +371,8 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 | `healthMin`, `healthMax` | liczba ≥ 0 | zdrowie tego domu `>=` / `<=` n; brak domu jest błędem; `healthMin <= healthMax` |
 | `plan` | `none`, `house`, `road`, `corn`, `wine` | plan na kaflu: `none` to żaden plan, inna wartość to plan tego rodzaju |
 | `explored`, `visible` | `true` / `false` | mgła wojny (ADR-0029): kafel odkryty / widoczny dla ręki `forHand` (jej własne źródła i źródła rąk, które widzą ją jako sojusznika) (`FogState::isExplored`, `isVisible`); w trybie `classic` odkryty znaczy widoczny |
-| `forHand` | liczba 0–255, opcjonalne, `0` | klucz wpisu kafla, nie warunek: ręka, której mgłę czyta `explored`/`visible`; nazwa `hand` jest zajęta przez podmiot „ręka”, więc nie nadaje się |
+| `seenHouse` | `true` / `false` | pamięć mgły (ADR-0029, S6): ręka `forHand` pamięta dom innej ręki (nie swój ani sojusznika, od którego dostaje widok), którego obrys obejmuje kafel (`FogState::seenHouses`); zapis zostaje, gdy dom zniknie z widoku, i znika, gdy ręka zobaczy obrys zniszczonego domu; w trybie `classic` zawsze `false` |
+| `forHand` | liczba 0–255, opcjonalne, `0` | klucz wpisu kafla, nie warunek: ręka, której mgłę czyta `explored`/`visible`/`seenHouse`; nazwa `hand` jest zajęta przez podmiot „ręka”, więc nie nadaje się |
 
 **Pułapka: `by` z `orderDone: true`.** Rozkaz z `tick: t` działa dopiero w ticku `t+1`, a w ticku 0 oddział nie ma
 jeszcze żadnego rozkazu, więc `{ "by": N, "group": …, "orderDone": true }` zalicza się już w ticku 0, zanim rozkaz

@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "Dynamic fog memory (ADR-0029 seenHouses, slice S6): hand 0's militia sees hand 1's store, so hand 0 remembers it. The militia walks east and the store stays remembered out of sight; hand 1 demolishes it there, and the record stays (destroyed in grey). The militia walks back, sees the empty footprint, and the record is erased.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [9, 8] } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [5, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [34, 5], "facing": "E" },
+    { "tick": 610, "hand": 1, "demolish": { "house": "store" } },
+    { "tick": 660, "group": "scout", "walk": [5, 5], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [9, 8], "visible": true, "seenHouse": true },
+    { "at": 3, "tile": [9, 8], "forHand": 1, "seenHouse": false },
+    { "at": 600, "tile": [9, 8], "visible": false, "seenHouse": true },
+    { "at": 620, "house": "store", "destroyed": true },
+    { "at": 650, "tile": [9, 8], "visible": false, "seenHouse": true },
+    { "at": 1400, "tile": [9, 8], "visible": true, "seenHouse": false }
+  ]
+}
