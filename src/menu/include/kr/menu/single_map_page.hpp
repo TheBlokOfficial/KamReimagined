@@ -90,6 +90,7 @@ namespace kr::menu {
         std::optional<data::Rgb8> m_chosenColor;
         ui::ControlId m_dynamicFog = ui::kNoControl;
         bool m_fogDynamic = true;
+        int m_fogMap = ui::kNoListKey; // the map the checkbox was last reset for
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         int m_selected = ui::kNoListKey;
