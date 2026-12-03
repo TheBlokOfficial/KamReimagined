@@ -471,6 +471,16 @@ namespace kr::content {
         setMissionGoals(world, goals, data.goalSets);
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
         world.startFog(fog);
+        // ADR-0029 start order: the initial stamps (startFog), `!CLEAR_UP`, then the mission's start actions.
+        // The discs are not kept as initial revealers until the first-storehouse rule (S7) needs them.
+        for (const MissionClearUp& clearUp : map.clearUps) {
+            if (clearUp.all) {
+                world.exploreFogAll(clearUp.hand);
+            } else {
+                world.exploreFog(clearUp.hand, {clearUp.at.x + 1, clearUp.at.y + 1}, clearUp.radius);
+            }
+        }
+        // The mission's start actions (ADR-0031 E6) go here.
         if (failures != PopulateFailures{}) {
             std::fprintf(stderr,
                          "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "

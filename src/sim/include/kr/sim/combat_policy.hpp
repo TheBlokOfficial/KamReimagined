@@ -23,10 +23,6 @@ namespace kr::sim {
     // matrix says (combat-alliances.md §4).
     [[nodiscard]] bool isEnemy(const World& world, std::uint8_t owner, std::uint8_t other) noexcept;
 
-    // Whether `hand` sees `tile` without fog. Always true until the fog ADR (Q8). Called only from this
-    // policy.
-    [[nodiscard]] bool fullyRevealed(const World& world, std::uint8_t hand, TilePos tile) noexcept;
-
     // Whether `unit` can be targeted at all: not inside a house (economy-g1-production.md W6). Called only
     // from this policy.
     [[nodiscard]] bool isVisible(const Unit& unit) noexcept;

@@ -51,6 +51,12 @@ namespace kr::sim {
                     const data::HouseTypeTable& houseTypes, const FogReceivers& receivers);
         // `viewers` from the source table and the read masks from `receivers`, after a load.
         void rebuildViewers(const data::HouseTypeTable& houseTypes, const FogReceivers& receivers);
+        // Mission start reveals (`!CLEAR_UP`, fog-of-war.md "Mission data"): `explored` of `hand` and its
+        // receivers, never `visible`, for the tiles a unit standing at the tile left-above `vertex` would
+        // stamp with sight `radius` (none for a negative one), or for the whole map. A hand >= kMaxPlayers
+        // has none.
+        void explore(std::uint8_t hand, TilePos vertex, std::int32_t radius);
+        void exploreAll(std::uint8_t hand);
         // A future mid-match alliance X -> Y would OR X's explored plane into Y's here once, as still
         // sources never re-stamp (Remake's SyncFogOfWar); alliances do not change mid-match yet.
 
@@ -88,6 +94,8 @@ namespace kr::sim {
         void apply(const FogSource& source, bool house, const data::HouseTypeTable& houseTypes, bool add,
                    bool reveal);
         void setReceivers(const FogReceivers& receivers) noexcept;
+        // Fills `out` with the explored planes of `hand` and its receivers, allocating empty ones; the count.
+        std::size_t exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out);
         const std::vector<Offset>& unitStamp(std::uint8_t radius);
         const std::vector<Offset>& houseStamp(const data::HouseTypeTable& houseTypes, std::uint8_t type,
                                               std::uint8_t radius);

@@ -144,6 +144,11 @@ namespace kr::sim {
         // stamps the initial sources. Each hand keeps its own fog; hand Y also receives hand X's reveals
         // while alliance(X, Y) is Ally. State: saved and hashed.
         void startFog(FogMode mode);
+        // After startFog, before tick 1: the mission's `!CLEAR_UP` (FogState::explore / exploreAll).
+        void exploreFog(std::uint8_t hand, TilePos vertex, std::int32_t radius) {
+            m_fog.explore(hand, vertex, radius);
+        }
+        void exploreFogAll(std::uint8_t hand) { m_fog.exploreAll(hand); }
         [[nodiscard]] const FogState& fog() const noexcept { return m_fog; }
 
         // Sets `hand`'s lock mode for house type `type` (economy-g2-construction.md K1, K4); every mode

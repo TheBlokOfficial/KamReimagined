@@ -486,6 +486,41 @@ TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game]
     CHECK(world.alliance(1, 2) == Alliance::Enemy); // the later command wins
 }
 
+// fog-of-war.md "Mission data": CLEAR_UP x y r explores for the current player a disc around vertex
+// (x + 1, y + 1), or the whole map for x = 255 (not a point on the map); a centre off the map and a command
+// before SET_CURR_PLAYER are skipped. The explored tiles reach the hands the player sees as Ally.
+TEST_CASE("CLEAR_UP explores a disc or the whole map for the current player", "[game][mission][fog]") {
+    const auto result = loadMission(flatMap(), "!CLEAR_UP 1 1 1 !SET_CURR_PLAYER 0 !SET_ALLIANCE 3 1 "
+                                               "!CLEAR_UP 1 1 1 !CLEAR_UP 40 1 3 !SET_CURR_PLAYER 2 "
+                                               "!CLEAR_UP 255 40 0");
+    using kr::content::MissionClearUp;
+    CHECK(result.map->clearUps ==
+          std::vector<MissionClearUp>{{.hand = 0, .all = false, .at = {1, 1}, .radius = 1},
+                                      {.hand = 2, .all = true, .at = {}, .radius = 0}});
+
+    kr::sim::World world(result.map->terrain, 1);
+    CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
+    world.startFog(kr::sim::FogMode::Dynamic);
+    world.exploreFog(0, {2, 2}, 1);
+    world.exploreFogAll(2);
+    const kr::sim::FogState& fog = world.fog();
+    for (const std::uint8_t hand : std::array<std::uint8_t, 2>{0, 3}) {
+        CHECK(fog.isExplored(hand, {1, 1}));
+        CHECK(fog.isExplored(hand, {0, 2})); // one tile from the vertex
+        CHECK(fog.isExplored(hand, {3, 2}));
+        CHECK_FALSE(fog.isExplored(hand, {4, 2}));
+        CHECK_FALSE(fog.isExplored(hand, {0, 0})); // the corner is sqrt(2) away
+        CHECK_FALSE(fog.isVisible(hand, {1, 1}));  // explored only
+    }
+    CHECK_FALSE(fog.isExplored(1, {1, 1}));
+    const kr::sim::Terrain& terrain = world.terrain();
+    for (std::int32_t y = 0; y < terrain.height(); ++y) {
+        for (std::int32_t x = 0; x < terrain.width(); ++x) {
+            CHECK(fog.isExplored(2, {x, y}));
+        }
+    }
+}
+
 // mission-goals.md P0..P3: ADD_GOAL is a victory goal and ADD_LOST_GOAL a survive goal; the status is
 // ignored; a message id drops an ADD_GOAL but keeps an ADD_LOST_GOAL; conditions outside 3, 4, 6, 7, 8 and
 // targets outside the hands are dropped; a command before SET_CURR_PLAYER belongs to no hand.

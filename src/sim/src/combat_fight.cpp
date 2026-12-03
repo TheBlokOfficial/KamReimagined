@@ -184,7 +184,7 @@ namespace kr::sim {
             }
             if (ranged) {
                 return withinRangedRange(*this, unit, opponent->logicalTile()) &&
-                       fullyRevealed(*this, unit.owner, opponent->next);
+                       m_fog.isVisible(unit.owner, opponent->next);
             }
             return inMeleeReach(unit.next, opponent->logicalTile()) &&
                    m_passability.canStepDiagonal(unit.next, opponent->logicalTile());

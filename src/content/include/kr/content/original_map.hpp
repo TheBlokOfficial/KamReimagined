@@ -87,6 +87,17 @@ namespace kr::content {
         friend bool operator==(const MissionAlliance&, const MissionAlliance&) = default;
     };
 
+    // A !CLEAR_UP x y r of `hand`, the current player (fog-of-war.md "Mission data"): explores the disc of
+    // radius `radius` around vertex (x + 1, y + 1), or the whole map when x is 255 (`all`, the rest unused).
+    struct MissionClearUp {
+        std::uint8_t hand = 0;
+        bool all = false;
+        sim::TilePos at;
+        std::int32_t radius = 0;
+
+        friend bool operator==(const MissionClearUp&, const MissionClearUp&) = default;
+    };
+
     // An ADD_GOAL (Victory) or ADD_LOST_GOAL (Survive) of `hand`, the current player (mission-goals-end.md,
     // "Goals in the file"): the Remake condition number (3, 4, 6, 7 or 8; the others are dropped when parsed)
     // and the target hand it asks about. Whether the target is an enabled hand and what the condition means
@@ -157,6 +168,7 @@ namespace kr::content {
         // replace its hands' houseLocks (ADR-0026). Rules whose house script id names no type are dropped.
         std::vector<MissionUnlockRule> unlockRules = {};
         std::vector<MissionGoal> goals = {};            // ADD_GOAL and ADD_LOST_GOAL, in mission order
+        std::vector<MissionClearUp> clearUps = {};      // in mission order
         DefaultGoals defaultGoals = DefaultGoals::None; // set by assembleMatch from the map's flags
         // A fighting mission (the request's flag or SET_TACTIC, set by assembleMatch): the charts sample
         // every 30 ticks instead of 150 (ADR-0025 G6).
