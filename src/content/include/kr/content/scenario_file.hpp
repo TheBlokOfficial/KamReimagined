@@ -420,6 +420,8 @@ namespace kr::content {
         std::uint8_t forHand = 0;
         std::optional<bool> explored;
         std::optional<bool> visible;
+        // Whether `forHand` remembers another hand's house covering the tile (FogState::seenHouses).
+        std::optional<bool> seenHouse;
     };
 
     enum class ScenarioTimeKind : std::uint8_t {

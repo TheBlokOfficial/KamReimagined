@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace kr::sim {
@@ -28,6 +29,28 @@ namespace kr::sim {
 
         friend bool operator==(const FogSource&, const FogSource&) = default;
     };
+
+    // A hand's last-seen record of another hand's house (ADR-0029 "Memories"): what drawing it needs, the
+    // fire and build steps derived from these at draw time. Ordered by (slot, generation), so a record of
+    // a destroyed house stays apart from a newer house in its reused slot.
+    struct SeenHouse {
+        std::uint32_t slot = 0;
+        std::uint32_t generation = 0;
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::uint8_t owner = 0;
+        std::uint8_t type = 0;
+        BuildState buildState = BuildState::Fenced;
+        std::int32_t progress = 0;
+        std::int32_t damage = 0;
+        std::uint8_t woodSupply = 0; // a site's delivered timber and stone (House::wareIn[0], [1])
+        std::uint8_t stoneSupply = 0;
+
+        friend bool operator==(const SeenHouse&, const SeenHouse&) = default;
+    };
+
+    // The record of `house` as seen now; also what draws a live house, so both share one path.
+    [[nodiscard]] SeenHouse seenHouseOf(EntityId<House> id, const House& house) noexcept;
 
     // Per hand, the bits of the hands that receive its reveals: bit Y of [X] is set iff X sees Y as Ally
     // (directed, not transitive), never X itself.
@@ -64,9 +87,20 @@ namespace kr::sim {
         // Both true for a hand >= kMaxPlayers; false off the map. Classic: visible means explored.
         [[nodiscard]] bool isExplored(std::uint8_t hand, TilePos tile) const noexcept;
         [[nodiscard]] bool isVisible(std::uint8_t hand, TilePos tile) const noexcept;
+        // Whether `hand` gets `other`'s reveals (itself included): `other`'s houses are drawn live for it and
+        // never remembered. False for a hand >= kMaxPlayers.
+        [[nodiscard]] bool receivesFrom(std::uint8_t hand, std::uint8_t other) const noexcept {
+            return hand < kMaxPlayers && other < kMaxPlayers && ((m_feeders[hand] >> other) & 1U) != 0;
+        }
+        // `hand`'s last-seen records of houses of hands it does not receive from, by (slot, generation);
+        // dynamic mode only, empty in classic.
+        [[nodiscard]] std::span<const SeenHouse> seenHouses(std::uint8_t hand) const noexcept {
+            return hand < kMaxPlayers ? std::span<const SeenHouse>(m_seenHouses[hand])
+                                      : std::span<const SeenHouse>();
+        }
 
         // Debug and load checks: a rebuilt `viewers` equals the live one and every viewed tile is explored;
-        // every house row names a known type.
+        // every house row and house record names a known type.
         [[nodiscard]] bool viewersMatchSources(const data::HouseTypeTable& houseTypes) const;
         [[nodiscard]] bool houseTypesBelow(std::size_t count) const noexcept;
 
@@ -94,6 +128,12 @@ namespace kr::sim {
         void apply(const FogSource& source, bool house, const data::HouseTypeTable& houseTypes, bool add,
                    bool reveal);
         void setReceivers(const FogReceivers& receivers) noexcept;
+        // End of step 10a, dynamic only: refreshes the records of houses a hand sees now and erases those
+        // whose footprint it sees while the house is gone; an unseen record stays as last seen.
+        void updateSeenHouses(const Pool<House>& houses, const data::HouseTypeTable& houseTypes);
+        // The hands with a viewer on any footprint tile of a house of `type` at `position`.
+        [[nodiscard]] std::uint32_t footprintViewers(const data::HouseTypeTable& houseTypes,
+                                                     std::uint8_t type, TilePos position) const noexcept;
         // Fills `out` with the explored planes of `hand` and its receivers, allocating empty ones; the count.
         std::size_t exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out);
         const std::vector<Offset>& unitStamp(std::uint8_t radius);
@@ -108,8 +148,11 @@ namespace kr::sim {
             m_explored;                        // per hand, a bit per tile; empty = none
         std::vector<FogSource> m_unitSources;  // by ascending slot
         std::vector<FogSource> m_houseSources; // by ascending slot
+        std::array<std::vector<SeenHouse>, kMaxPlayers> m_seenHouses; // per hand, dynamic only
         // Derived, never saved or hashed.
         std::array<std::vector<std::uint16_t>, kMaxPlayers> m_viewers; // per hand, dynamic only; empty = none
+        // Per tile, bit H set iff m_viewers[H] > 0 there: a footprint test reads one plane, not one per hand.
+        std::vector<std::uint32_t> m_viewerHands;
         FogReceivers m_receivers{};
         // Per hand, itself and the hands it receives from, so a read walks a mask, not the alliance rows.
         std::array<std::uint32_t, kMaxPlayers> m_feeders{};

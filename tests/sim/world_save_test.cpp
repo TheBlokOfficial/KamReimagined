@@ -362,6 +362,7 @@ namespace {
         SaveVersion{81, 0x5A46'8F7B'0053'A5ECULL}, // FogState (ADR-0029 S1)
         SaveVersion{82,
                     0xA616'174F'6A30'303DULL}, // FogState per hand, no fog groups (directed alliance sharing)
+        SaveVersion{83, 0xCCAF'8C98'756D'6E97ULL}, // FogState seenHouses records (ADR-0029 S6)
     };
 }
 

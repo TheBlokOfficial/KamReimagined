@@ -970,6 +970,20 @@ namespace kr::content {
              [](C& c) {
                  flag(c, "visible", c.entry.tile.visible, c.world.fog().isVisible(c.entry.tile.forHand, c.tile));
              }},
+            {"seenHouse", kTile, parseBool<t, &TE::seenHouse>,
+             [](C& c) {
+                 const auto& types = c.world.houseTypes().types;
+                 const bool seen =
+                     std::ranges::any_of(c.world.fog().seenHouses(c.entry.tile.forHand), [&](const sim::SeenHouse& r) {
+                         if (r.type >= types.size()) {
+                             return false;
+                         }
+                         const sim::HouseCells cells = sim::houseCells(types[r.type].plan, {r.x, r.y});
+                         return std::find(cells.tiles.begin(), cells.tiles.begin() + cells.count, c.tile) !=
+                                cells.tiles.begin() + cells.count;
+                     });
+                 flag(c, "seenHouse", c.entry.tile.seenHouse, seen);
+             }},
             {"lock", kTile, parseName<t, &TE::lock, kLockNames>,
              [](C& c) {
                  tileName<&TE::lock, kLockNames>(
