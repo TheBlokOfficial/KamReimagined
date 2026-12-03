@@ -198,6 +198,10 @@ namespace kr::game {
                 result.options.smoothUnits = true;
                 continue;
             }
+            if (arg == "--dynamic-fog") {
+                result.options.dynamicFog = true;
+                continue;
+            }
             if (arg == "--terrain-editor") {
                 result.options.terrainEditor = true;
                 continue;
