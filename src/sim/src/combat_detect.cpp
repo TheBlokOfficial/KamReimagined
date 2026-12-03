@@ -118,9 +118,10 @@ namespace kr::sim {
                 for (std::int32_t x = x0; x <= x1; ++x) {
                     const EntityId<Unit> id = world.unitAt({x, y});
                     const Unit* target = id.empty() || id == seekerId ? nullptr : world.units().get(id);
+                    // Fog binds AI hands too until the AI ADR wires its ignore-fog mission flag.
                     if (target == nullptr || !isEnemy(world, seeker->owner, target->owner) ||
                         goneOrDying(world, id, *target) || !isVisible(*target) ||
-                        !fullyRevealed(world, seeker->owner, target->next)) {
+                        !world.fog().isVisible(seeker->owner, target->next)) {
                         continue;
                     }
                     bool inRange = false;

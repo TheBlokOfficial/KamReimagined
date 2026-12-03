@@ -207,6 +207,10 @@ namespace kr::content::detail {
                     addAlliance(command);
                     return;
                 }
+                if (name == "CLEAR_UP") { // before the shared map filter: x = 255 is not on the map
+                    addClearUp(command);
+                    return;
+                }
                 if (name == "BLOCK_HOUSE" || name == "RELEASE_HOUSE" || name == "RELEASE_ALL_HOUSES") {
                     addHouseLock(command);
                     return;
@@ -518,6 +522,23 @@ namespace kr::content::detail {
                     {.hand = static_cast<std::uint8_t>(*m_hand),
                      .other = static_cast<std::uint8_t>(*other),
                      .alliance = command.param(1) == 1 ? sim::Alliance::Ally : sim::Alliance::Enemy});
+            }
+
+            // CLEAR_UP x y r: x = 255 explores the whole map whatever y and r are; otherwise a disc whose
+            // centre KaM Remake checks with PointInMap, dropping it off the map.
+            void addClearUp(const data::MissionCommand& command) {
+                const auto x = command.param(0);
+                const auto hand = static_cast<std::uint8_t>(*m_hand);
+                if (x == 255) {
+                    m_result.clearUps.push_back({.hand = hand, .all = true, .at = {}, .radius = 0});
+                    return;
+                }
+                const auto y = command.param(1);
+                if (!x || !y || !isPointInMap(*x, *y)) {
+                    return;
+                }
+                m_result.clearUps.push_back(
+                    {.hand = hand, .all = false, .at = {*x, *y}, .radius = command.param(2).value_or(0)});
             }
 
             // BLOCK_HOUSE / RELEASE_HOUSE take a house script id as SET_HOUSE does, RELEASE_ALL_HOUSES none;

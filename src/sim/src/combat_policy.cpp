@@ -18,10 +18,6 @@ namespace kr::sim {
         return world.alliance(owner, other) == Alliance::Enemy;
     }
 
-    bool fullyRevealed(const World& /*world*/, std::uint8_t /*hand*/, TilePos /*tile*/) noexcept {
-        return true;
-    }
-
     bool isVisible(const Unit& unit) noexcept {
         return !unit.insideHouse;
     }

@@ -1,3 +1,5 @@
+#include "fog_setup.hpp"
+
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -47,9 +49,9 @@ namespace {
             record.stats.hitPoints = 5;
         }
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
-        return kr::sim::World(kr::sim::Terrain(16, 16), 1, wallType(),
-                              kr::sim::makeUnitDefinitions(types.table, dat, {}),
-                              kr::sim::PassabilityRules(kinds.table, objects));
+        return withMapExplored(kr::sim::World(kr::sim::Terrain(16, 16), 1, wallType(),
+                                              kr::sim::makeUnitDefinitions(types.table, dat, {}),
+                                              kr::sim::PassabilityRules(kinds.table, objects)));
     }
 
     // Hand 0's group is selected; hand 1 has a serf and a house, hand 0 a serf and a house of its own.

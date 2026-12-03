@@ -1,6 +1,7 @@
 // A ranged group's attack on a house (ADR-0011 pkt 13, combat.md E14 tests C64, C65, C67; research
 // combat-house-attack.md §2.2).
 
+#include "fog_setup.hpp"
 #include "unit_condition.hpp"
 
 #include <kr/data/combat_rules.hpp>
@@ -138,7 +139,7 @@ namespace {
         World world(kr::sim::Terrain(24, 24), kSeed, std::move(houses), std::move(definitions),
                     passabilityRules());
         REQUIRE_FALSE(world.insertBuiltHouse(0, 1, 12, 12).empty());
-        return world;
+        return withMapExplored(std::move(world));
     }
 
     EntityId<kr::sim::Group> placeMember(World& world, std::uint8_t owner, TilePos tile, UnitType type) {

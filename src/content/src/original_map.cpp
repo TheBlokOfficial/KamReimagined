@@ -241,6 +241,7 @@ namespace kr::content {
         result.map->alliances = std::move(applied.alliances);
         result.map->houseLocks = std::move(applied.houseLocks);
         result.map->goals = std::move(applied.goals);
+        result.map->clearUps = std::move(applied.clearUps);
         result.map->fields = std::move(applied.fields);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);

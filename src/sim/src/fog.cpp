@@ -136,6 +136,67 @@ namespace kr::sim {
         return stamp.offsets;
     }
 
+    std::size_t FogState::exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out) {
+        const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
+        // The hand's plane and those of its receivers; OR-only, so their order does not matter.
+        std::size_t count = 0;
+        for (std::uint32_t rest = (1U << hand) | m_receivers[hand]; rest != 0; rest &= rest - 1U) {
+            std::vector<std::uint8_t>& plane = m_explored[static_cast<std::size_t>(std::countr_zero(rest))];
+            if (plane.empty()) {
+                plane.assign((tiles + 7) / 8, 0);
+            }
+            out[count++] = plane.data();
+        }
+        return count;
+    }
+
+    void FogState::explore(std::uint8_t hand, TilePos vertex, std::int32_t radius) {
+        if (hand >= kMaxPlayers || radius < 0) {
+            return;
+        }
+        std::array<std::uint8_t*, kMaxPlayers> explored{};
+        const std::size_t count = exploredPlanes(hand, explored);
+        // addDisc's rule, clipped to the map first so a huge radius stays cheap.
+        const std::int64_t r2 = std::int64_t{radius} * radius;
+        const auto clip = [](std::int64_t value, std::int32_t edge) {
+            return static_cast<std::int32_t>(std::clamp<std::int64_t>(value, 0, edge - 1));
+        };
+        const std::int32_t x0 = clip(std::int64_t{vertex.x} - radius - 1, m_width);
+        const std::int32_t x1 = clip(std::int64_t{vertex.x} + radius, m_width);
+        const std::int32_t y0 = clip(std::int64_t{vertex.y} - radius - 1, m_height);
+        const std::int32_t y1 = clip(std::int64_t{vertex.y} + radius, m_height);
+        for (std::int32_t y = y0; y <= y1; ++y) {
+            for (std::int32_t x = x0; x <= x1; ++x) {
+                const std::int64_t gx = cornerGap(x, vertex.x);
+                const std::int64_t gy = cornerGap(y, vertex.y);
+                if (gx * gx + gy * gy > r2) {
+                    continue;
+                }
+                const std::size_t index = tileIndex({x, y});
+                const auto bit = static_cast<std::uint8_t>(1U << (index & 7U));
+                for (std::size_t i = 0; i < count; ++i) {
+                    explored[i][index >> 3U] = static_cast<std::uint8_t>(explored[i][index >> 3U] | bit);
+                }
+            }
+        }
+    }
+
+    void FogState::exploreAll(std::uint8_t hand) {
+        if (hand >= kMaxPlayers) {
+            return;
+        }
+        std::array<std::uint8_t*, kMaxPlayers> explored{};
+        const std::size_t count = exploredPlanes(hand, explored);
+        const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
+        for (std::size_t i = 0; i < count; ++i) {
+            std::fill_n(explored[i], tiles / 8, std::uint8_t{0xFF});
+            if (tiles % 8 != 0) {
+                explored[i][tiles / 8] =
+                    static_cast<std::uint8_t>(explored[i][tiles / 8] | ((1U << (tiles % 8)) - 1U));
+            }
+        }
+    }
+
     void FogState::apply(const FogSource& source, bool house, const data::HouseTypeTable& houseTypes,
                          bool add, bool reveal) {
         const bool dynamic = m_mode == FogMode::Dynamic;
@@ -144,20 +205,8 @@ namespace kr::sim {
             return;
         }
         const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
-        // The owner's plane and those of its receivers; OR-only, so their order does not matter.
         std::array<std::uint8_t*, kMaxPlayers> explored{};
-        std::size_t exploredCount = 0;
-        if (reveal) {
-            const std::uint32_t targets = (1U << source.hand) | m_receivers[source.hand];
-            for (std::uint32_t rest = targets; rest != 0; rest &= rest - 1U) {
-                std::vector<std::uint8_t>& plane =
-                    m_explored[static_cast<std::size_t>(std::countr_zero(rest))];
-                if (plane.empty()) {
-                    plane.assign((tiles + 7) / 8, 0);
-                }
-                explored[exploredCount++] = plane.data();
-            }
-        }
+        const std::size_t exploredCount = reveal ? exploredPlanes(source.hand, explored) : 0;
         std::vector<std::uint16_t>& viewers = m_viewers[source.hand];
         if (dynamic && viewers.empty()) {
             viewers.assign(tiles, 0);

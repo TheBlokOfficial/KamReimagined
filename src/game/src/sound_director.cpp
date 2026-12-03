@@ -405,7 +405,7 @@ namespace kr::game {
                                   std::optional<bool> strike) {
         // Rolled before the fog check, as Remake draws it on every call; stateless, so no stream advances.
         const bool cry = pick(tick, attacker.slot, KindBattleCry, kBattleCryChance) == 0;
-        if (!sim::fullyRevealed(world, localHand, tile)) {
+        if (!world.fog().isVisible(localHand, tile)) {
             return;
         }
         if (cry) {
@@ -455,19 +455,19 @@ namespace kr::game {
                         }
                     } else if constexpr (std::is_same_v<Event, sim::HouseStruck>) {
                         // A warrior hitting a house plays the strike's hit sound at the attacker.
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                        if (world.fog().isVisible(localHand, e.tile)) {
                             playStrike(true, tick, e.attacker.slot + KindHouseStruck, e.tile);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::ProjectileFired>) {
-                        if (sim::fullyRevealed(world, localHand, e.from)) {
+                        if (world.fog().isVisible(localHand, e.from)) {
                             play(kLaunch[static_cast<std::size_t>(e.type)], centreOf(e.from));
                         }
                     } else if constexpr (std::is_same_v<Event, sim::ProjectileNear>) {
-                        if (sim::fullyRevealed(world, localHand, e.target)) {
+                        if (world.fog().isVisible(localHand, e.target)) {
                             play(kArrowHit, centreOf(e.target));
                         }
                     } else if constexpr (std::is_same_v<Event, sim::UnitDied>) {
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                        if (world.fog().isVisible(localHand, e.tile)) {
                             playDeath(tick, world, e);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::HouseDestroyed>) {
@@ -475,19 +475,19 @@ namespace kr::game {
                                              static_cast<float>(e.tiles.y0 + e.tiles.y1) * 0.5F});
                     } else if constexpr (std::is_same_v<Event, sim::TreeFelled>) {
                         // Economy sounds are fog-gated too (KM_Terrain.pas:3244, KM_Houses.pas:2074).
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                        if (world.fog().isVisible(localHand, e.tile)) {
                             play(kTreeDown, centreOf(e.tile));
                         }
                     } else if constexpr (std::is_same_v<Event, sim::HouseWorkSound>) {
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                        if (world.fog().isVisible(localHand, e.tile)) {
                             playHouseWork(world, e);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::WorkerStepSound>) {
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                        if (world.fog().isVisible(localHand, e.tile)) {
                             playWorkerStep(world, e);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::BeastNoise>) {
-                        if (sim::fullyRevealed(world, localHand, e.tile)) {
+                        if (world.fog().isVisible(localHand, e.tile)) {
                             playBeastNoise(tick, world, e);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::MarketTraded>) {
@@ -497,7 +497,7 @@ namespace kr::game {
                         const sim::House* house = world.houses().get(e.house);
                         if (m_trade && house != nullptr) {
                             const sim::TilePos tile{.x = house->x, .y = house->y};
-                            if (sim::fullyRevealed(world, localHand, tile)) {
+                            if (world.fog().isVisible(localHand, tile)) {
                                 const Spot at = centreOf(tile);
                                 (void)m_audio.playSoundAt(*m_trade, at.first, at.second, 1.0F);
                             }

@@ -7,7 +7,7 @@ namespace kr::game {
                                                const std::optional<GroupSelection>& selection,
                                                sim::EntityId<sim::Unit> unit, sim::TilePos tile) {
         if (!selection || !selectionHolds(world, *selection) ||
-            world.groups().get(selection->group)->owner != hand || !sim::fullyRevealed(world, hand, tile)) {
+            world.groups().get(selection->group)->owner != hand || !world.fog().isVisible(hand, tile)) {
             return std::nullopt;
         }
         if (isPickableUnit(world, unit) && sim::isEnemy(world, hand, world.units().get(unit)->owner)) {

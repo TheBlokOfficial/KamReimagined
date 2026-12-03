@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "description": "Dynamic fog gates enemy search (fog-of-war.md, Queries and gates; Remake KM_UnitActionFight ValidTargetToAttack: a ranged unit ignores opponents under fog). The standing bowman has the enemy serf within its 4..10.99 range but beyond its sight of 9, so it does not shoot. Walked closer, it sees the serf and kills it.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [ { "id": "target", "type": "serf", "owner": 1, "at": [13, 7] } ],
+  "groups": [ { "id": "archer", "type": "bowman", "owner": 0, "at": [3, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 100, "group": "archer", "walk": [6, 6], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 0, "group": "archer", "distance": { "tile": [13, 7], "min100": 1000, "max100": 1099 } },
+    { "during": [1, 100], "tile": [13, 7], "visible": false },
+    { "during": [0, 100], "unit": "target", "alive": true },
+    { "at": 100, "group": "archer", "inside": [3, 5, 3, 5] },
+    { "by": 180, "tile": [13, 7], "visible": true },
+    { "by": 400, "unit": "target", "alive": false }
+  ]
+}
