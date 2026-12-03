@@ -11,7 +11,16 @@
 
 namespace kr::game {
 
-    enum class FogVariant : std::uint8_t { Instant, Fade250, Fade500, Fade1000, Noise };
+    enum class FogVariant : std::uint8_t {
+        Instant,
+        Fade100,
+        Fade125,
+        Fade250,
+        Fade500,
+        Fade1000,
+        Noise,
+        Count
+    };
 
     class FogAnimation {
     public:

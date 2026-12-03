@@ -34,6 +34,10 @@ namespace kr::game {
 
         float fadeSeconds(FogVariant variant) {
             switch (variant) {
+            case FogVariant::Fade100:
+                return 0.1F;
+            case FogVariant::Fade125:
+                return 0.125F;
             case FogVariant::Fade250:
                 return 0.25F;
             case FogVariant::Fade500:
@@ -49,6 +53,10 @@ namespace kr::game {
             switch (variant) {
             case FogVariant::Instant:
                 return "instant";
+            case FogVariant::Fade100:
+                return "fade 0.1 s";
+            case FogVariant::Fade125:
+                return "fade 0.125 s";
             case FogVariant::Fade250:
                 return "fade 0.25 s";
             case FogVariant::Fade500:
@@ -57,6 +65,8 @@ namespace kr::game {
                 return "fade 1 s";
             case FogVariant::Noise:
                 return "noise dissolve";
+            case FogVariant::Count:
+                break;
             }
             return "";
         }
@@ -120,7 +130,8 @@ namespace kr::game {
     }
 
     void FogAnimation::cycle(Transition which) {
-        m_variant[which] = static_cast<FogVariant>((static_cast<int>(m_variant[which]) + 1) % 5);
+        m_variant[which] = static_cast<FogVariant>((static_cast<int>(m_variant[which]) + 1) %
+                                                   static_cast<int>(FogVariant::Count));
     }
 
     std::string FogAnimation::panelText() const {
