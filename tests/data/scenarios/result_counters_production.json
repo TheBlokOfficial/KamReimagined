@@ -2,6 +2,7 @@
   "format": 1,
   "description": "Result-row production counters (ADR-0025 G5, g5-map.md H1, W1): a school site finishing on tick 2977 as in stats_plan_build counts housesBuilt on that tick, not before; mission-placed houses never count. A stables with five 3-old beasts and 1 corn releases a horse on tick 168 as in stables_release, which is hand 0's warfareProduced 1 (horses count with arms). The store, a non-arms producer, adds nothing.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },

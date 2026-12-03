@@ -2,6 +2,7 @@
   "format": 1,
   "description": "Two idle serfs supply a dug school site from a store holding timber and stone (one door, so equal distance). KaM Remake (KM_HandLogistics.pas 1550-1585): a site bid has no noise and no +20 per piece, stone +0.1 tile, so every timber piece goes before the first stone. Ticks are ours.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },

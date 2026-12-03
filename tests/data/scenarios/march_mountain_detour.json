@@ -2,6 +2,7 @@
   "format": 1,
   "description": "Nine swordsmen are ordered to the far side of a mountain. Within 30 ticks of the order's effect every one must have left the 3-tile start block (3 steps at ~6 ticks plus ~10 ticks slack), none may stand longer than 30 ticks (5 steps), and the group must keep to the southern, shorter side (5 rows round vs 7).",
   "seed": 3,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass", "M": "mountain" },

@@ -2,6 +2,7 @@
   "format": 1,
   "description": "Nine swordsmen against nine axe fighters on open grass, both groups ordered to attack (combat-fight.md sek. 6, 12). Hit chance per blow = (min(Attack div Defence, 100) + 1) / 101: sword vs axe (Def 2) 28/101 = 27.7%, axe vs sword (Def 3) 12/101 = 11.9%, one HP per hit, all have 3 HP, so the swordsmen win. A duel takes about 3/0.277 = 11 blows; at 10-13 ticks per blow cycle that is ~110-140 ticks, the slowest of nine duels takes about twice that, plus ~60 ticks of approach: the axe fighters are all dead by tick 600 (measured: ~250). Swordsmen lose each duel with probability ~13%, so at least 5 of 9 survive.",
   "seed": 1,
+  "explored": "all",
   "localHand": 0,
   "terrain": {
     "legend": { ".": "grass" },
