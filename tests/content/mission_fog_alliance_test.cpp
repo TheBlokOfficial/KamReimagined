@@ -72,6 +72,13 @@ TEST_CASE("Campaign missions: each hand's fog adds the reveals of the hands that
         INFO(result.error);
         REQUIRE(result.ok());
         ++missions;
+        // Each hand's own reveals come from the same mission with every alliance Enemy, built in full so the
+        // start reveals after the initial stamps (`!CLEAR_UP`) are in it too. buildWorld() takes the terrain,
+        // so the copy is made first.
+        kr::content::OriginalMap alone = *result.map;
+        for (kr::content::MissionAlliance& alliance : alone.alliances) {
+            alliance.alliance = kr::sim::Alliance::Enemy;
+        }
         kr::sim::World world =
             kr::content::buildWorld(*result.map, data->sim, 1, nullptr, kr::sim::FogMode::Dynamic);
         // Hands past the last one that owns a unit or takes part in an alliance neither see nor receive.
@@ -91,7 +98,6 @@ TEST_CASE("Campaign missions: each hand's fog adds the reveals of the hands that
         }
         const FogMasks shared = readFog(world, hands);
 
-        // Each hand's own reveals: the same start with every alliance broken.
         std::array<std::uint32_t, kr::sim::kMaxPlayers>
             feeders{}; // per Y, itself and every X with X -> Y Ally
         for (std::uint8_t x = 0; x < kr::sim::kMaxPlayers; ++x) {
@@ -105,13 +111,9 @@ TEST_CASE("Campaign missions: each hand's fog adds the reveals of the hands that
                                 : 0;
             }
         }
-        for (std::uint8_t x = 0; x < kr::sim::kMaxPlayers; ++x) {
-            for (std::uint8_t y = 0; y < kr::sim::kMaxPlayers; ++y) {
-                world.setAlliance(x, y, kr::sim::Alliance::Enemy);
-            }
-        }
-        world.startFog(kr::sim::FogMode::Dynamic);
-        const FogMasks own = readFog(world, hands);
+        const kr::sim::World unallied =
+            kr::content::buildWorld(alone, data->sim, 1, nullptr, kr::sim::FogMode::Dynamic);
+        const FogMasks own = readFog(unallied, hands);
 
         for (std::uint8_t y = 0; y < hands; ++y) {
             std::size_t wrong = 0;
