@@ -223,7 +223,8 @@ Minimapa pokazuje to co mapa przy mgle: nieodkryte czarne, szare z pamięci tere
 wrogie jednostki tylko na widocznych polach; w trybie klasycznym jak w Remake'u. Drogi nie mają logicznego właściciela (w
 symulacji już go nie mają) i na minimapie mają jeden neutralny kolor, różny od szarych kolorów graczy (Grey
 `#838383`, Black `#1B1B1B`, White); to prototyp, czytelność oceni właściciel w grze. Pola zboża i wina jak w Remake'u
-niewidoczne.
+niewidoczne. Pomysł do prototypu: bez kropek jednostek; oddziały jako znacznik z oryginalnego sprite'a flagi oddziału w
+kolorze właściciela (bez nowych grafik), cywile pominięci, kolor gracza niosą domy i znaczniki.
 **Dlaczego:** rozmiar mapy i własne położenie są wiedzą zdobywaną zwiadem, jak reszta mgły; kolor właściciela na
 drogach sugerował własność, której nie ma.
 **Status:** Przyjęte (decyzja właściciela, sesja 146). Realizacja w fazie 5 po mgle S9: najpierw prosta wersja do
