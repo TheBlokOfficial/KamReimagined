@@ -45,10 +45,9 @@ live, greyed on grey tiles like plans; last-seen memories are for other hands' h
 default on); sharing is directed: hand Y receives hand X's reveals iff `alliance(X, Y)` is `Ally` (Design).
 
 **Mission data.** `!CLEAR_UP x y r` explores a disc around `(x+1,y+1)` at the start; `x = 255` explores the whole map
-(research model Q2; the earlier `r = 255` reading was wrong). The discs are also kept per hand as initial
-revealers: the first storehouse plan may be placed inside them even on a tile that is not visible (Remake
-`CheckTileInitialRevelation`, `dist² < r²`). The slice that implements this exception checks the campaign missions
-whether any needs it, and drops the exception if none does. Scripted reveal and cover (TPR01-03, TPR05) come with the mission events
+(research model Q2; the earlier `r = 255` reading was wrong). Remake's exception that lets the first storehouse plan
+be placed inside these discs (`CheckTileInitialRevelation`) is dropped in S7, with the discs' storage: only
+`!CHOOSE_LOC` enables it, and no campaign mission uses that command. Scripted reveal and cover (TPR01-03, TPR05) come with the mission events
 format ([mission-events.md](mission-events.md)), not here. Start order, all before tick 1: the initial
 stamps, `!CLEAR_UP`, then the mission's start actions, so a scripted cover is never undone. In dynamic mode a cover
 ends with `explored = (viewers > 0)`, so a visible tile is always explored.
@@ -77,7 +76,7 @@ own sight covers the site.
 
 | Remake leak | Here |
 |---|---|
-| Plans on unexplored tiles refused with `sfxCantPlace` | House, road and field plans can be placed on any explored tile, visible or grey, in both modes (owner, session 141: visible-only would make building a city awkward); only never-explored tiles are refused, looking the same as a terrain refusal. On grey tiles the marks and the command validation read the player view of terrain (above), so neither leaks. Exception: the first storehouse inside the initial revealers (kept unless the mission check drops it) |
+| Plans on unexplored tiles refused with `sfxCantPlace` | House, road and field plans can be placed on any explored tile, visible or grey, in both modes (owner, session 141: visible-only would make building a city awkward); only never-explored tiles are refused, looking the same as a terrain refusal. On grey tiles the marks and the command validation read the player view of terrain (above), so neither leaks. Remake's first-storehouse exception is dropped (no mission needs it) |
 | L1: right-click on a hidden house issues an attack | An attack targets only houses the hand knows (visible, or remembered as last seen); otherwise it is a walk order |
 | L2, L3: the direction arrow and walk voice depend on passability of hidden tiles | On an unexplored tile the walk order is always accepted with arrow and voice; on a grey tile the arrow tests only the believed passability of the target through the player view (a per-tile view cannot give connectivity); the WalkConnect comparison runs only for a visible target; see the unreachable-target rule below |
 | L4: rally and cut points check the route on hidden tiles | Accepted on unexplored tiles without the route check; on grey tiles only the believed passability of the target is checked through the player view; the route check runs for a visible target |
@@ -126,7 +125,9 @@ the mission events slices (TODO).
   passability do not touch the dirty rect). It writes only when the tile is explored, not visible for the hand and has
   no entry yet; the entry is erased when the tile turns visible. No entry means "as live", which is exact because every
   change under grey is recorded. Size follows the changes made in grey areas, not the map.
-- the initial revealer discs.
+
+The initial revealer (`!CLEAR_UP`) discs are not kept: they only explore at the start, and the first-storehouse
+exception that would read them is dropped (S7).
 
 In classic mode `viewers`, the source table and the memories are not kept: visible is defined as explored.
 
@@ -145,7 +146,7 @@ changes, not per tick. Cost is proportional to moving sources times disc area, n
 8 delta stamps per radius (one per step direction) cut a one-tile move from two full discs to about `4R` tiles; the full
 stamp stays for jumps. This is an optimisation, not part of the first slices.
 
-**Save and hash.** `explored`, the source table, `seenHouses`, `seenTiles` and the initial revealers are saved and
+**Save and hash.** `explored`, the source table, `seenHouses` and `seenTiles` are saved and
 hashed (a few bytes per source; memories sparse). `viewers` is rebuilt on load from the source table, not from current
 positions, and a debug invariant check (step 16) compares the rebuilt copy with the live one. A world save version bump
 (now 83). The ADR amends the statements in [sim.md](../architecture/sim.md) and
@@ -200,7 +201,7 @@ removed on the tick a scout sees it, not before. No animation tests before the o
 | S4 | Gates: `fullyRevealed` replaced, enemy search and ranged check, `!CLEAR_UP` and initial revealers, mode in match setup and save; existing scenario differences examined | `sim`, `content`, `game` | ~200 |
 | S5 | Mode selector in the match setup menu | `menu` | ~80 |
 | S6 | `seenHouses`: last-seen enemy houses, drawn as ghosts | `sim` fog, `game` draw | ~250 |
-| S7 | Orders without probing: attack only known houses, walk and rally on unexplored tiles accepted, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception with the campaign mission check; gates for player and AI sources only, `OrderSource::Mission` exempt | `sim` queries, `game` input | ~200 |
+| S7 | Orders without probing: attack only known houses, walk and rally on unexplored tiles accepted, unreachable-target search, plans refused on never-explored tiles (the first-storehouse exception dropped: no mission needs it); gates for player and AI sources only, `OrderSource::Mission` exempt | `sim` queries, `game` input | ~200 |
 | S8 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
 | S9 | `seenTiles`: sparse last-seen object, overlay, field stage, lock, terrain type and vertex heights (stone mining changes the terrain itself), the setter and field registry hook, drawn from the memory; terrain transitions are computed from the player's view (visible live, grey remembered), so a remembered tile next to a newly seen one blends instead of a hard edge (owner, session 145) | `sim` fog, `game` draw | ~250 |
 | S10 | Player view of terrain (S9a): the view function incl. unexplored ring, placement queries and marks read it | `sim` build queries, `game` input | ~250 |

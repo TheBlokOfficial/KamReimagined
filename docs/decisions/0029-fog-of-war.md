@@ -17,8 +17,8 @@ the technical decisions and the slices. It does not repeat the note.
 **Modes.** `dynamic` (default) and `classic` (Remake's static fog), a match setting stored in the save. Campaign
 missions default to `classic`; a scenario file without a `fog` header is `classic`.
 
-**State in `sim`.** A `FogState` owned by `World`, one entry per hand: `explored` bits, `viewers` counts, a source
-table and the initial revealers. In classic mode only `explored` is kept. Details in the note, section Design.
+**State in `sim`.** A `FogState` owned by `World`, one entry per hand: `explored` bits, `viewers` counts and a source
+table; the `!CLEAR_UP` discs only explore at the start and are not kept. In classic mode only `explored` is kept. Details in the note, section Design.
 
 **Sharing.** Hand Y receives hand X's reveals iff `alliance(X, Y)` is `Ally`. The relation is directed and not
 transitive. `explored` is sticky, so an alliance break keeps what the hand has already seen. There are no fog groups.
@@ -46,7 +46,7 @@ walk and rally targets check only believed passability. Orders under fog follow 
 known house also reads the `seenHouses` records and comes with slice S7). The computer
 player is bound by the same queries, with a mission flag to ignore fog; it is wired in the AI ADR.
 
-**Save and hash.** `explored`, the source table, the memories and the initial revealers are saved and hashed.
+**Save and hash.** `explored`, the source table and the memories are saved and hashed.
 `viewers` is rebuilt on load from the source table, and a debug invariant check compares it with the live one. World
 save version 83. No `float` or `double` in state.
 
@@ -85,7 +85,7 @@ Animation is per vertex in the view, never in `sim`; the owner picks among the v
 | S4 | Gates: `fullyRevealed` replaced, enemy search, ranged check, `!CLEAR_UP`, initial revealers, mode in setup and save | `sim`, `content`, `game` | ~200 |
 | S5 | Mode selector in the match setup menu | `menu` | ~80 |
 | S6 | `seenHouses`, enemy houses drawn as last seen | `sim` fog, `game` draw | ~250 |
-| S7 | Orders without probing, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception with the campaign mission check (dropped if no mission needs it) | `sim` queries, `game` input | ~200 |
+| S7 | Orders without probing, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception dropped (no mission needs it) | `sim` queries, `game` input | ~200 |
 | S8 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
 | S9 | `seenTiles` and its setter hook, drawn from the memory | `sim` fog, `game` draw | ~250 |
 | S10 | Player view of terrain, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
