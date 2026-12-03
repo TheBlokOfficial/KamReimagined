@@ -17,9 +17,12 @@ namespace kr::game {
     // house plan of `hand` (W3, W5). The `pending` plan commands the sim has not run yet show their result at
     // once. A decal on a tile that `explored` (one byte per
     // tile, FogBuffers::exploredTiles; empty: all explored) does not mark is dropped. `guiBase` and
-    // `guiCount` locate the GUI.rxx archive in the sprite atlas.
-    void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
-                            std::uint32_t guiBase, std::size_t guiCount, const PendingPlans& pending,
-                            std::span<const std::uint8_t> explored, std::vector<render::GroundDecal>& out);
+    // `guiCount` locate the GUI.rxx archive in the sprite atlas. `terrain` and `fields` are what the viewing
+    // hand sees (SeenTerrainView), so a fence on a remembered tile is as last seen.
+    void appendGroundDecals(const sim::World& world, const sim::TerrainView& terrain,
+                            std::span<const sim::FieldEntry> fields, std::uint8_t hand,
+                            const render::TileRect& visible, std::uint32_t guiBase, std::size_t guiCount,
+                            const PendingPlans& pending, std::span<const std::uint8_t> explored,
+                            std::vector<render::GroundDecal>& out);
 
 }

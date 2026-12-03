@@ -26,6 +26,7 @@ kr_add_module(game
         src/panel_layout.cpp
         src/pending_view.cpp
         src/panel_ui.cpp
+        src/seen_view.cpp
         src/shell.cpp
         src/sound_director.cpp
         src/startup_assets.cpp

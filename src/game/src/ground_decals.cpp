@@ -36,11 +36,14 @@ namespace kr::game {
         constexpr std::array<std::uint32_t, 4> kFenceHorizontal = {0, 463, 461, 462};
         constexpr std::array<std::uint32_t, 4> kFenceVertical = {0, 467, 465, 466};
 
-        Fence fenceAt(const sim::World& world, const sim::TerrainView& terrain, int x, int y) {
+        Fence fenceAt(std::span<const sim::FieldEntry> fields, const sim::TerrainView& terrain, int x,
+                      int y) {
             if (x < 0 || x >= terrain.width || y < 0 || y >= terrain.height) {
                 return kOffMap;
             }
-            if (const auto field = world.fieldAt({x, y})) {
+            const auto tile = static_cast<std::uint32_t>(y * terrain.width + x);
+            const auto field = std::ranges::lower_bound(fields, tile, {}, &sim::FieldEntry::tile);
+            if (field != fields.end() && field->tile == tile) {
                 return field->kind == sim::FieldKind::Corn ? kCorn : kWine;
             }
             const auto lock = static_cast<sim::TileLock>(
@@ -61,7 +64,7 @@ namespace kr::game {
         }
 
         // One lookup per tile of the visible rect plus a one-tile margin for the neighbours.
-        void appendFences(const sim::World& world, const sim::TerrainView& terrain,
+        void appendFences(std::span<const sim::FieldEntry> fields, const sim::TerrainView& terrain,
                           std::span<const std::uint8_t> explored, const render::TileRect& visible,
                           std::uint32_t base, std::size_t guiCount, std::vector<render::GroundDecal>& out) {
             const int width = visible.x1 - visible.x0 + 2;
@@ -73,7 +76,7 @@ namespace kr::game {
             for (int row = 0; row < height; ++row) {
                 for (int column = 0; column < width; ++column) {
                     kinds[static_cast<std::size_t>(row * width + column)] =
-                        fenceAt(world, terrain, visible.x0 + column - 1, visible.y0 + row - 1);
+                        fenceAt(fields, terrain, visible.x0 + column - 1, visible.y0 + row - 1);
                 }
             }
             for (int y = visible.y0; y < visible.y1; ++y) {
@@ -132,13 +135,14 @@ namespace kr::game {
         }
     }
 
-    void appendGroundDecals(const sim::World& world, std::uint8_t hand, const render::TileRect& visible,
-                            std::uint32_t guiBase, std::size_t guiCount, const PendingPlans& pending,
-                            std::span<const std::uint8_t> explored, std::vector<render::GroundDecal>& out) {
+    void appendGroundDecals(const sim::World& world, const sim::TerrainView& terrain,
+                            std::span<const sim::FieldEntry> fields, std::uint8_t hand,
+                            const render::TileRect& visible, std::uint32_t guiBase, std::size_t guiCount,
+                            const PendingPlans& pending, std::span<const std::uint8_t> explored,
+                            std::vector<render::GroundDecal>& out) {
         const auto& types = world.houseTypes().types;
-        const sim::TerrainView terrain = world.terrainView();
         // Fences first: they lie under the plans (W10), and the draw follows list order.
-        appendFences(world, terrain, explored, visible, guiBase, guiCount, out);
+        appendFences(fields, terrain, explored, visible, guiBase, guiCount, out);
         const auto inView = [&](sim::TilePos tile) {
             return tile.x >= visible.x0 && tile.x < visible.x1 && tile.y >= visible.y0 && tile.y < visible.y1;
         };

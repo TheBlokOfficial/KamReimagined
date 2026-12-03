@@ -4,6 +4,7 @@
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
 #include "map_view.hpp"
+#include "seen_view.hpp"
 
 #include <kr/content/save_file.hpp>
 #include <kr/data/color.hpp>
@@ -162,6 +163,8 @@ namespace kr::game {
         // Fills m_decals with the ground decals of `hand` in view and draws them.
         // Rebuilds m_fog and uploads it to the terrain when the tick or `hand` changed since the last call.
         void updateFog(std::uint8_t hand);
+        // Updates m_seenView and the terrain for the tiles the hand's memory changed since the last frame.
+        void updateSeenView(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
         void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
                               const PendingPlans& pending);
         void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
@@ -205,6 +208,7 @@ namespace kr::game {
         std::uint64_t m_fogTick = 0;
         std::uint8_t m_fogHand = 0;
         bool m_fogBuilt = false;
+        SeenTerrainView m_seenView;           // the hand's remembered objects, roads, fields and locks
         FogAnimation m_fogAnimation;          // temporary, see fog_debug_animation.hpp
         std::vector<std::uint8_t> m_fogShown; // animated RG8 uploaded to the terrain
     };

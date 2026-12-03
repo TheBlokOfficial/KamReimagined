@@ -86,10 +86,12 @@ namespace kr::game {
             }
         }
         const sim::TerrainDirty& dirty = m_world.lastTerrainDirty();
+        m_seenView.syncDirty(m_world, dirty);
         if (sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Field)) {
-            m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
+            m_terrainRenderer.setFieldGrounds(
+                render::fieldGrounds(m_seenView.fields(m_world), m_world.fieldStages()));
         }
-        m_terrainRenderer.update(m_world.terrainView(), dirty);
+        m_terrainRenderer.update(m_seenView.view(m_world), dirty);
         if (afterTick) {
             afterTick(m_world.tickCount());
         }
@@ -119,6 +121,7 @@ namespace kr::game {
         // Objects animate with the same tick as the terrain (map-objects-render.md §2).
         const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
         updateFog(hand);
+        updateSeenView(camera, map.size, hand);
         m_terrainRenderer.draw(camera, map.size, tick);
         if (m_sprites) {
             drawGroundDecals(camera, map.size, hand, pending);
@@ -158,14 +161,35 @@ namespace kr::game {
         }
     }
 
+    // Brings the hand's view of the map (remembered objects, roads, fields, locks) in step with its memory:
+    // the tiles whose entry appeared, changed or went get an extra renderer update, and the tiles on screen
+    // take the live state of what changed without a dirty report (object stages, locks).
+    void GameSession::updateSeenView(const render::TerrainCamera& camera, render::Viewport view,
+                                     std::uint8_t hand) {
+        const render::TileRect changed = m_seenView.update(m_world, hand);
+        if (!changed.empty()) {
+            m_terrainRenderer.setFieldGrounds(
+                render::fieldGrounds(m_seenView.fields(m_world), m_world.fieldStages()));
+            sim::TerrainDirty extra;
+            extra.include(changed.x0, changed.y0, sim::TerrainDirtyMask::Overlay);
+            extra.include(changed.x1, changed.y1,
+                          sim::TerrainDirtyMask::Field | sim::TerrainDirtyMask::Deposit);
+            m_terrainRenderer.update(m_seenView.view(m_world), extra);
+        }
+        const sim::TerrainView live = m_world.terrainView();
+        const render::TileRect visible = render::visibleTiles(camera, view, live.width, live.height);
+        m_seenView.syncRect(m_world, {visible.x0 - 1, visible.y0 - 1, visible.x1 + 1, visible.y1 + 1});
+    }
+
     void GameSession::drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view,
                                        std::uint8_t hand, const PendingPlans& pending) {
-        const sim::TerrainView terrain = m_world.terrainView();
+        const sim::TerrainView terrain = m_seenView.view(m_world);
         const render::TileRect visible = render::visibleTiles(camera, view, terrain.width, terrain.height);
         const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
         const std::size_t guiCount = m_sprites->geometry(render::WorldArchive::Gui).size();
         m_decals.clear();
-        appendGroundDecals(m_world, hand, visible, base, guiCount, pending, m_fog.exploredTiles, m_decals);
+        appendGroundDecals(m_world, terrain, m_seenView.fields(m_world), hand, visible, base, guiCount,
+                           pending, m_fog.exploredTiles, m_decals);
         m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
         m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
     }
