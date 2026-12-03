@@ -25,8 +25,8 @@ black. There:
   tile is seen again; the ghost shows no live change: it keeps its last-seen fire, without animation or ware piles;
 - map objects, roads and fields are drawn as last seen (a felled forest stays standing until seen again).
 
-Own and allied units and houses are always drawn live. Terrain heights are drawn live (a site flattened in grey shows;
-a small leak, accepted).
+Own and allied units and houses are always drawn live. Terrain heights are drawn as last seen too (slice S9b): a site
+flattened or a mountain mined away in grey must not show while the remembered stone still stands.
 
 **Resources under fog.** Workers (woodcutter, stonemason, miner) act on the real world, as in Remake. The grey tile
 shows its last-seen state once the terrain memory (S9, `seenTiles`) lands; until then grey tiles show live state. No
