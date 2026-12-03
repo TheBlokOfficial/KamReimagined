@@ -41,50 +41,34 @@ namespace kr::sim {
     }
 
     FogState::FogState(std::int32_t width, std::int32_t height) : m_width(width), m_height(height) {
-        std::array<std::uint32_t, kMaxPlayers> none{};
-        start(FogMode::Classic, none);
+        start(FogMode::Classic);
+        setReceivers({});
     }
 
-    void FogState::start(FogMode mode, const std::array<std::uint32_t, kMaxPlayers>& shares) {
-        constexpr std::uint8_t kNone = 0xFF;
-        m_handGroup.fill(kNone);
-        std::uint8_t next = 0;
-        for (std::uint32_t first = 0; first < kMaxPlayers; ++first) {
-            if (m_handGroup[first] != kNone) {
-                continue;
-            }
-            std::uint32_t component = 1U << first;
-            for (std::uint32_t grown = 0; grown != component;) {
-                grown = component;
-                for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
-                    if (((grown >> hand) & 1U) != 0) {
-                        component |= shares[hand];
-                    }
-                }
-            }
-            bool clique = true;
-            for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
-                if (((component >> hand) & 1U) != 0 &&
-                    ((shares[hand] | (1U << hand)) & component) != component) {
-                    clique = false;
-                }
-            }
-            for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
-                if (((component >> hand) & 1U) != 0) {
-                    m_handGroup[hand] = clique ? next : next++;
-                }
-            }
-            next = clique ? static_cast<std::uint8_t>(next + 1) : next;
-        }
+    void FogState::start(FogMode mode) {
         m_mode = mode;
-        m_explored.assign(next, {});
-        m_viewers.assign(next, {});
+        for (std::vector<std::uint8_t>& plane : m_explored) {
+            plane.clear();
+        }
+        for (std::vector<std::uint16_t>& plane : m_viewers) {
+            plane.clear();
+        }
         m_unitSources.clear();
         m_houseSources.clear();
     }
 
-    std::uint8_t FogState::groupOf(std::uint8_t hand) const noexcept {
-        return hand < kMaxPlayers ? m_handGroup[hand] : static_cast<std::uint8_t>(groupCount());
+    void FogState::setReceivers(const FogReceivers& receivers) noexcept {
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            m_receivers[hand] = receivers[hand] & ((1U << kMaxPlayers) - 1U) & ~(1U << hand);
+            m_feeders[hand] = 1U << hand;
+        }
+        for (std::uint32_t from = 0; from < kMaxPlayers; ++from) {
+            for (std::uint32_t to = 0; to < kMaxPlayers; ++to) {
+                if (((m_receivers[from] >> to) & 1U) != 0) {
+                    m_feeders[to] |= 1U << from;
+                }
+            }
+        }
     }
 
     std::size_t FogState::tileIndex(TilePos tile) const noexcept {
@@ -99,7 +83,7 @@ namespace kr::sim {
         if (tile.x < 0 || tile.y < 0 || tile.x >= m_width || tile.y >= m_height) {
             return false;
         }
-        const std::vector<std::uint8_t>& plane = m_explored[m_handGroup[hand]];
+        const std::vector<std::uint8_t>& plane = m_explored[hand];
         const std::size_t index = tileIndex(tile);
         return !plane.empty() && ((plane[index >> 3U] >> (index & 7U)) & 1U) != 0;
     }
@@ -111,8 +95,15 @@ namespace kr::sim {
         if (tile.x < 0 || tile.y < 0 || tile.x >= m_width || tile.y >= m_height) {
             return false;
         }
-        const std::vector<std::uint16_t>& plane = m_viewers[m_handGroup[hand]];
-        return !plane.empty() && plane[tileIndex(tile)] > 0;
+        const std::size_t index = tileIndex(tile);
+        for (std::uint32_t feeders = m_feeders[hand]; feeders != 0; feeders &= feeders - 1U) {
+            const std::vector<std::uint16_t>& plane =
+                m_viewers[static_cast<std::size_t>(std::countr_zero(feeders))];
+            if (!plane.empty() && plane[index] > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     const std::vector<FogState::Offset>& FogState::unitStamp(std::uint8_t radius) {
@@ -146,17 +137,28 @@ namespace kr::sim {
     }
 
     void FogState::apply(const FogSource& source, bool house, const data::HouseTypeTable& houseTypes,
-                         bool add) {
+                         bool add, bool reveal) {
         const bool dynamic = m_mode == FogMode::Dynamic;
-        if (!add && !dynamic) {
+        reveal = reveal && add;
+        if (!reveal && !dynamic) {
             return;
         }
         const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
-        std::vector<std::uint8_t>& explored = m_explored[source.group];
-        std::vector<std::uint16_t>& viewers = m_viewers[source.group];
-        if (explored.empty()) {
-            explored.assign((tiles + 7) / 8, 0);
+        // The owner's plane and those of its receivers; OR-only, so their order does not matter.
+        std::array<std::uint8_t*, kMaxPlayers> explored{};
+        std::size_t exploredCount = 0;
+        if (reveal) {
+            const std::uint32_t targets = (1U << source.hand) | m_receivers[source.hand];
+            for (std::uint32_t rest = targets; rest != 0; rest &= rest - 1U) {
+                std::vector<std::uint8_t>& plane =
+                    m_explored[static_cast<std::size_t>(std::countr_zero(rest))];
+                if (plane.empty()) {
+                    plane.assign((tiles + 7) / 8, 0);
+                }
+                explored[exploredCount++] = plane.data();
+            }
         }
+        std::vector<std::uint16_t>& viewers = m_viewers[source.hand];
         if (dynamic && viewers.empty()) {
             viewers.assign(tiles, 0);
         }
@@ -171,9 +173,9 @@ namespace kr::sim {
             if (dynamic) {
                 viewers[index] = static_cast<std::uint16_t>(add ? viewers[index] + 1 : viewers[index] - 1);
             }
-            if (add) {
-                explored[index >> 3U] =
-                    static_cast<std::uint8_t>(explored[index >> 3U] | (1U << (index & 7U)));
+            const auto bit = static_cast<std::uint8_t>(1U << (index & 7U));
+            for (std::size_t i = 0; i < exploredCount; ++i) {
+                explored[i][index >> 3U] = static_cast<std::uint8_t>(explored[i][index >> 3U] | bit);
             }
         }
     }
@@ -187,7 +189,7 @@ namespace kr::sim {
         std::size_t old = 0;
         pool.forEachAlive([&](EntityId<T> id, const T& entity) {
             while (old < rows.size() && rows[old].slot < id.slot) {
-                apply(rows[old++], house, houseTypes, false);
+                apply(rows[old++], house, houseTypes, false, false);
             }
             const std::optional<FogSource> wanted = describe(id, entity);
             if (old < rows.size() && rows[old].slot == id.slot) {
@@ -196,21 +198,23 @@ namespace kr::sim {
                     m_scratch.push_back(previous);
                     return;
                 }
-                apply(previous, house, houseTypes, false);
+                apply(previous, house, houseTypes, false, false);
             }
             if (wanted) {
-                apply(*wanted, house, houseTypes, true);
+                apply(*wanted, house, houseTypes, true, true);
                 m_scratch.push_back(*wanted);
             }
         });
         while (old < rows.size()) {
-            apply(rows[old++], house, houseTypes, false);
+            apply(rows[old++], house, houseTypes, false, false);
         }
         rows.swap(m_scratch);
     }
 
     void FogState::update(const Pool<Unit>& units, const Pool<House>& houses,
-                          const UnitDefinitions& definitions, const data::HouseTypeTable& houseTypes) {
+                          const UnitDefinitions& definitions, const data::HouseTypeTable& houseTypes,
+                          const FogReceivers& receivers) {
+        setReceivers(receivers);
         diff(m_unitSources, units, false, houseTypes,
              [&](EntityId<Unit> id, const Unit& unit) -> std::optional<FogSource> {
                  const auto type = static_cast<std::size_t>(unit.type);
@@ -222,7 +226,7 @@ namespace kr::sim {
                                   id.generation,
                                   tile.x,
                                   tile.y,
-                                  m_handGroup[unit.owner],
+                                  unit.owner,
                                   0,
                                   radiusOf(definitions.stats[type].sight)};
              });
@@ -246,44 +250,45 @@ namespace kr::sim {
                  }
                  const std::uint8_t radius = radiusOf(
                      house.type < definitions.houseSight.size() ? definitions.houseSight[house.type] : 0);
-                 return FogSource{id.slot,    id.generation, house.x, house.y, m_handGroup[house.owner],
-                                  house.type, radius};
+                 return FogSource{id.slot, id.generation, house.x, house.y, house.owner, house.type, radius};
              });
     }
 
-    void FogState::rebuildViewers(const data::HouseTypeTable& houseTypes) {
+    void FogState::rebuildViewers(const data::HouseTypeTable& houseTypes, const FogReceivers& receivers) {
+        setReceivers(receivers);
         for (std::vector<std::uint16_t>& viewers : m_viewers) {
             std::ranges::fill(viewers, std::uint16_t{0});
         }
         if (m_mode != FogMode::Dynamic) {
             return;
         }
+        // No reveal: `explored` is saved state, and the receivers may differ from those of the stamps.
         for (const FogSource& source : m_unitSources) {
-            apply(source, false, houseTypes, true);
+            apply(source, false, houseTypes, true, false);
         }
         for (const FogSource& source : m_houseSources) {
-            apply(source, true, houseTypes, true);
+            apply(source, true, houseTypes, true, false);
         }
     }
 
     bool FogState::viewersMatchSources(const data::HouseTypeTable& houseTypes) const {
         FogState rebuilt = *this;
-        rebuilt.rebuildViewers(houseTypes);
-        for (std::size_t group = 0; group < m_viewers.size(); ++group) {
-            const std::vector<std::uint16_t>& live = m_viewers[group];
-            const std::vector<std::uint16_t>& fresh = rebuilt.m_viewers[group];
+        rebuilt.rebuildViewers(houseTypes, m_receivers);
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            const std::vector<std::uint16_t>& live = m_viewers[hand];
+            const std::vector<std::uint16_t>& fresh = rebuilt.m_viewers[hand];
             if (live != fresh) {
                 return false;
             }
+            const std::vector<std::uint8_t>& explored = m_explored[hand];
             for (std::size_t index = 0; index < live.size(); ++index) {
-                const std::vector<std::uint8_t>& explored = m_explored[group];
                 if (live[index] > 0 &&
                     (explored.empty() || ((explored[index >> 3U] >> (index & 7U)) & 1U) == 0)) {
                     return false;
                 }
             }
         }
-        return rebuilt.m_explored == m_explored;
+        return true;
     }
 
     bool FogState::houseTypesBelow(std::size_t count) const noexcept {
@@ -293,7 +298,7 @@ namespace kr::sim {
 
     namespace {
 
-        template <class Ar, class Rows> void visitSources(Ar& ar, Rows& rows, std::size_t groupCount) {
+        template <class Ar, class Rows> void visitSources(Ar& ar, Rows& rows) {
             auto count = static_cast<std::uint32_t>(rows.size());
             ar.count(count, kMaxSources);
             if constexpr (Ar::kLoading) {
@@ -304,7 +309,7 @@ namespace kr::sim {
                 ar.value(row.generation);
                 ar.value(row.x);
                 ar.value(row.y);
-                ar.value(row.group);
+                ar.value(row.hand);
                 ar.value(row.houseType);
                 ar.value(row.radius);
             };
@@ -316,7 +321,7 @@ namespace kr::sim {
             for (std::size_t i = 0; i < rows.size() && ar.ok(); ++i) {
                 auto& row = rows[i];
                 visitRow(row);
-                ar.check(row.generation != 0 && row.group < groupCount &&
+                ar.check(row.generation != 0 && row.hand < kMaxPlayers &&
                          (i == 0 || rows[i - 1].slot < row.slot));
             }
         }
@@ -327,15 +332,10 @@ namespace kr::sim {
         ar.marker("fog");
         ar.value(self.m_mode);
         ar.check(self.m_mode <= FogMode::Dynamic);
-        auto groups = static_cast<std::uint32_t>(self.m_explored.size());
-        ar.count(groups, kMaxPlayers);
         if constexpr (Ar::kLoading) {
-            self.m_explored.assign(groups, {});
-            self.m_viewers.assign(groups, {});
-        }
-        for (auto& group : self.m_handGroup) {
-            ar.value(group);
-            ar.check(group < groups);
+            for (auto& plane : self.m_viewers) {
+                plane.clear();
+            }
         }
         const std::size_t tiles =
             static_cast<std::size_t>(self.m_width) * static_cast<std::size_t>(self.m_height);
@@ -343,8 +343,8 @@ namespace kr::sim {
             ar.bytes(plane, kMaxTiles / 8);
             ar.check(plane.empty() || plane.size() == (tiles + 7) / 8);
         }
-        visitSources(ar, self.m_unitSources, groups);
-        visitSources(ar, self.m_houseSources, groups);
+        visitSources(ar, self.m_unitSources);
+        visitSources(ar, self.m_houseSources);
     }
 
     template void FogState::visit<core::SaveArchive, const FogState>(core::SaveArchive&, const FogState&);

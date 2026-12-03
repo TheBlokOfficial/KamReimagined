@@ -140,10 +140,10 @@ namespace kr::sim {
         // isEnemy() (combat_policy.hpp), which also covers animals.
         [[nodiscard]] Alliance alliance(std::uint8_t hand, std::uint8_t other) const noexcept;
 
-        // ADR-0029, before tick 1 once hands, alliances, houses and units are in place: fog groups from the
-        // mutual Ally pairs not in `fogShare` (each pair names two hands that do not share fog), then the
-        // initial stamps. Alliance changes after it do not regroup. State: saved and hashed.
-        void startFog(FogMode mode, std::span<const std::pair<std::uint8_t, std::uint8_t>> fogShare = {});
+        // ADR-0029, before tick 1 once hands, alliances, houses and units are in place: clears the fog and
+        // stamps the initial sources. Each hand keeps its own fog; hand Y also receives hand X's reveals
+        // while alliance(X, Y) is Ally. State: saved and hashed.
+        void startFog(FogMode mode);
         [[nodiscard]] const FogState& fog() const noexcept { return m_fog; }
 
         // Sets `hand`'s lock mode for house type `type` (economy-g2-construction.md K1, K4); every mode
@@ -1357,6 +1357,8 @@ namespace kr::sim {
         void updateProjectiles();
         // Step 10a (ADR-0029): the fog sources diffed against the units and houses.
         void updateFog();
+        // Per hand X, the hands Y with alliance(X, Y) == Ally, from m_enemies.
+        [[nodiscard]] FogReceivers fogReceivers() const noexcept;
         // The landing's effect (ADR-0011 pkt 8): hit-test, proximity roll, a unit's damage or a house's.
         void landProjectile(EntityId<Projectile> id, const Projectile& projectile);
 

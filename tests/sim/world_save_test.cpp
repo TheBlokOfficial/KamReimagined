@@ -360,6 +360,8 @@ namespace {
         SaveVersion{79, 0x072B'0CFC'DD1B'13F2ULL}, // HandStats result-row counters (ADR-0025 G5)
         SaveVersion{80, 0x4500'4B5F'5400'3D97ULL}, // waresProduced and the chart history (ADR-0025 G6)
         SaveVersion{81, 0x5A46'8F7B'0053'A5ECULL}, // FogState (ADR-0029 S1)
+        SaveVersion{82,
+                    0xA616'174F'6A30'303DULL}, // FogState per hand, no fog groups (directed alliance sharing)
     };
 }
 
