@@ -196,6 +196,23 @@ TEST_CASE("parseHouseTypes rejects bad keys, ids and mines", "[data][houses]") {
     CHECK_FALSE(kr::data::readHouseTypes("does/not/exist/houses.json").ok());
 }
 
+// One sight radius for every house type at the top level (owner decision, ADR-0029 house sight); absent:
+// houses.dat's per record.
+TEST_CASE("parseHouseTypes reads the optional top-level sight", "[data][houses]") {
+    const std::string entry = R"([{"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1,
+                                   "plan": ["0000", "0000", "0000", "0120"]}])";
+    const auto plain = parseHouseTypes(R"({"houses": )" + entry + "}");
+    REQUIRE(plain.ok());
+    CHECK_FALSE(plain.table.sight);
+    const auto six = parseHouseTypes(R"({"sight": 6, "houses": )" + entry + "}");
+    INFO(six.error.toString());
+    REQUIRE(six.ok());
+    CHECK(six.table.sight == std::optional<std::int16_t>{6});
+    CHECK_FALSE(parseHouseTypes(R"({"sight": -1, "houses": )" + entry + "}").ok());
+    CHECK_FALSE(parseHouseTypes(R"({"sight": 256, "houses": )" + entry + "}").ok());
+    CHECK_FALSE(parseHouseTypes(R"({"sight": "6", "houses": )" + entry + "}").ok());
+}
+
 TEST_CASE("parseHouseTypes reads wares, worker, accepts and overrides", "[data][houses]") {
     const auto house = [](const std::string& fields) {
         return parseHouseTypes(houseJson(

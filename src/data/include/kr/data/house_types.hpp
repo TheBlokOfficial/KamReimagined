@@ -59,6 +59,9 @@ namespace kr::data {
     // `maxGold` (optional, 0..65535, needs exactly one input) makes a house the town hall: it asks for its
     // input (gold) up to this count, stock and gold en route together, and turns back a delivery past it
     // (economy-g5-townhall-gold.md: Max(5, highest town hall troop gold cost) in KaM Remake).
+    // `sight` (optional, top level next to `houses`, 0..255) is the sight radius in tiles of every house
+    // type, in place of houses.dat's per-record radius (owner decision: a house sees as its cells plus a
+    // ring); absent: houses.dat's radius, market.json's for the marketplace.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -160,6 +163,7 @@ namespace kr::data {
 
     struct HouseTypeTable {
         std::vector<HouseTypeDefinition> types; // indexed by id
+        std::optional<std::int16_t> sight{};    // every type's sight radius; nullopt: houses.dat's
 
         // Id of the type with this script id; nullopt when no type has it.
         [[nodiscard]] std::optional<std::size_t> typeOfScriptId(std::uint8_t scriptId) const noexcept;

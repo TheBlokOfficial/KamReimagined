@@ -562,13 +562,19 @@ namespace kr::data {
         JsonError error;
         JsonValue housesValue;
         std::vector<JsonValue> entries;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"houses"}, error) ||
+        std::int16_t sight = 0;
+        if (!expectObject(root, "the file", error) || !checkKeys(root, {"houses", "sight"}, error) ||
             !requireMember(root, "houses", housesValue, error) ||
-            !readArray(housesValue, "'houses'", entries, error)) {
+            !readArray(housesValue, "'houses'", entries, error) ||
+            (root.find("sight").valid() &&
+             !readIntegerMember(root, "sight", sight, error, std::int16_t{0}, std::int16_t{255}))) {
             return failure(std::move(error));
         }
 
         HouseTypesResult result;
+        if (root.find("sight").valid()) {
+            result.table.sight = sight;
+        }
         std::vector<std::string> releasedKeys(entries.size());
         for (std::size_t i = 0; i < entries.size(); ++i) {
             if (!readType(entries[i], result.table.types.emplace_back(), releasedKeys[i], error)) {

@@ -221,7 +221,8 @@ namespace kr::content {
         for (const data::HouseTypeDefinition& type : data.houseTypes.types) {
             const bool known =
                 type.scriptId < data.houseDat.records.size() && data.houseDat.records[type.scriptId];
-            units.houseSight.push_back(known ? data.houseDat.records[type.scriptId]->sight : std::int16_t{0});
+            units.houseSight.push_back(data.houseTypes.sight.value_or(
+                known ? data.houseDat.records[type.scriptId]->sight : std::int16_t{0}));
         }
 
         // As house_work.json: the sim gets the trigger columns only.
@@ -289,9 +290,10 @@ namespace kr::content {
                 return out;
             }
         }
-        // The marketplace has no houses.dat record; its sight is the look file's (Remake's override).
+        // The marketplace has no houses.dat record; its sight is the look file's (Remake's override) unless
+        // houses.json sets one radius for every type.
         for (std::size_t id = 0; id < data.houseTypes.types.size(); ++id) {
-            if (data.houseTypes.types[id].market && id < units.houseSight.size()) {
+            if (data.houseTypes.types[id].market && !data.houseTypes.sight && id < units.houseSight.size()) {
                 units.houseSight[id] = look.look.sight;
             }
         }
