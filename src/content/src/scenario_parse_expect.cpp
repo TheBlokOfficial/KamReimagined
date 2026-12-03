@@ -274,7 +274,7 @@ namespace kr::content::scenario_parse {
         if (conditions == 0) {
             return fail(value, path, "needs at least one condition");
         }
-        // The fog group a tile entry reads (explored, visible); `hand` is taken by the hand subject.
+        // The hand whose fog a tile entry reads (explored, visible); `hand` is taken by the hand subject.
         if (const JsonValue forHand = value.find("forHand"); forHand.valid()) {
             if (entry.subject != ScenarioSubjectKind::Tile) {
                 return fail(forHand, memberPath(path, "forHand"), "is only a key of a tile entry");

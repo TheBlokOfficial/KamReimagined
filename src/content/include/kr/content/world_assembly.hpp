@@ -104,7 +104,7 @@ namespace kr::content {
     // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import already
     // checked every place, so anything populateWorld() cannot insert is a bug and is reported on stderr.
     // Takes the map's terrain. `ids`, if given, receives the entities as populateWorld() reports them.
-    // Ends with sim::World::startFog(`fog`), so the fog groups see the mission's alliances.
+    // Ends with sim::World::startFog(`fog`), so fog sharing follows the mission's alliances.
     [[nodiscard]] sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed,
                                         PopulatedIds* ids = nullptr,
                                         sim::FogMode fog = sim::FogMode::Classic);

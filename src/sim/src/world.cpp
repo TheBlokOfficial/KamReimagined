@@ -167,7 +167,7 @@ namespace kr::sim {
         m_projectileSnapshot.capture(m_projectiles, m_tick);
         rebuildGrowthWheel();
         rebuildFieldWheel();
-        m_fog.rebuildViewers(m_houseTypes);
+        m_fog.rebuildViewers(m_houseTypes, fogReceivers());
     }
 
     EntityId<Unit> World::unitAt(TilePos tile) const noexcept {
@@ -846,28 +846,21 @@ namespace kr::sim {
         return ((m_enemies[hand] >> other) & 1U) != 0 ? Alliance::Enemy : Alliance::Ally;
     }
 
-    void World::startFog(FogMode mode, std::span<const std::pair<std::uint8_t, std::uint8_t>> fogShare) {
-        std::array<std::uint32_t, kMaxPlayers> shares{};
-        for (std::uint8_t hand = 0; hand < kMaxPlayers; ++hand) {
-            for (std::uint8_t other = 0; other < kMaxPlayers; ++other) {
-                if (other != hand && alliance(hand, other) == Alliance::Ally &&
-                    alliance(other, hand) == Alliance::Ally) {
-                    shares[hand] |= 1U << other;
-                }
-            }
-        }
-        for (const auto& [a, b] : fogShare) {
-            if (a < kMaxPlayers && b < kMaxPlayers) {
-                shares[a] &= ~(1U << b);
-                shares[b] &= ~(1U << a);
-            }
-        }
-        m_fog.start(mode, shares);
+    void World::startFog(FogMode mode) {
+        m_fog.start(mode);
         updateFog();
     }
 
     void World::updateFog() {
-        m_fog.update(m_units, m_houses, m_unitDefinitions, m_houseTypes);
+        m_fog.update(m_units, m_houses, m_unitDefinitions, m_houseTypes, fogReceivers());
+    }
+
+    FogReceivers World::fogReceivers() const noexcept {
+        FogReceivers receivers{};
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            receivers[hand] = ~m_enemies[hand] & kAllHands & ~(1U << hand);
+        }
+        return receivers;
     }
 
     void World::setHouseLock(std::uint8_t hand, std::uint8_t type, HouseLock mode) noexcept {

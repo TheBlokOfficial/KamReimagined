@@ -66,11 +66,6 @@ namespace {
         return World(Terrain(kWidth, kHeight), kSeed, {}, unitDefinitions(), passabilityRules());
     }
 
-    void ally(World& world, std::uint8_t a, std::uint8_t b) {
-        world.setAlliance(a, b, Alliance::Ally);
-        world.setAlliance(b, a, Alliance::Ally);
-    }
-
     // A serf of hand 0 that walked `steps` tiles east from (2, 2) under dynamic fog.
     World walkedWorld(std::size_t steps) {
         World world = makeWorld();
@@ -90,31 +85,46 @@ namespace {
 
 }
 
-// ADR-0029 fog groups: a clique of mutual alliances shares one group; a one-way Ally or a connected set
-// that is not a clique gives each hand its own group; a fogShare pair breaks a clique.
-TEST_CASE("Fog groups are cliques of mutual alliances", "[sim][fog]") {
-    World world = makeWorld();
-    ally(world, 0, 1);
-    ally(world, 1, 2);
-    ally(world, 0, 2);
-    ally(world, 4, 5); // 4-5-6 is a chain, 4 and 6 enemies
-    ally(world, 5, 6);
-    world.setAlliance(7, 8, Alliance::Ally); // one way only
-    world.startFog(FogMode::Dynamic);
-    const kr::sim::FogState& fog = world.fog();
-    CHECK(fog.groupOf(0) == fog.groupOf(1));
-    CHECK(fog.groupOf(0) == fog.groupOf(2));
-    CHECK(fog.groupOf(0) != fog.groupOf(3));
-    CHECK(fog.groupOf(4) != fog.groupOf(5));
-    CHECK(fog.groupOf(5) != fog.groupOf(6));
-    CHECK(fog.groupOf(4) != fog.groupOf(6));
-    CHECK(fog.groupOf(7) != fog.groupOf(8));
+namespace {
 
-    const std::array<std::pair<std::uint8_t, std::uint8_t>, 1> share{{{0, 1}}};
-    world.startFog(FogMode::Dynamic, share);
-    CHECK(world.fog().groupOf(0) != world.fog().groupOf(1));
-    CHECK(world.fog().groupOf(0) != world.fog().groupOf(2));
-    CHECK(world.fog().groupOf(1) != world.fog().groupOf(2));
+    constexpr TilePos kWestSerf{2, 2};  // hand 0
+    constexpr TilePos kEastSerf{16, 2}; // hand 1
+
+    // Hand 0's serf in the west, hand 1's in the east, alliances 0 -> 1 and 1 -> 2 one way only.
+    World chainWorld() {
+        World world = makeWorld();
+        REQUIRE_FALSE(world.insertUnit(kSerf, 0, kWestSerf, Direction::E, 1000).empty());
+        REQUIRE_FALSE(world.insertUnit(kSerf, 1, kEastSerf, Direction::W, 1000).empty());
+        world.setAlliance(0, 1, Alliance::Ally);
+        world.setAlliance(1, 2, Alliance::Ally);
+        world.startFog(FogMode::Dynamic);
+        return world;
+    }
+
+}
+
+// Remake RevealForTeam (alliance-map.md 1): hand Y receives hand X's reveals iff X sees Y as Ally, directed
+// and not transitive.
+TEST_CASE("Fog sharing follows directed alliances, not their chains", "[sim][fog]") {
+    World world = chainWorld();
+    const kr::sim::FogState& fog = world.fog();
+    CHECK(fog.isVisible(1, kWestSerf)); // 0 -> 1
+    CHECK(fog.isExplored(1, kWestSerf));
+    CHECK_FALSE(fog.isVisible(0, kEastSerf)); // 1 -> 0 is Enemy
+    CHECK_FALSE(fog.isExplored(0, kEastSerf));
+    CHECK(fog.isVisible(2, kEastSerf));       // 1 -> 2
+    CHECK_FALSE(fog.isVisible(2, kWestSerf)); // 0 -> 1 -> 2 does not chain
+    CHECK_FALSE(fog.isExplored(2, kWestSerf));
+    CHECK_FALSE(fog.isExplored(3, kWestSerf));
+    CHECK_FALSE(fog.isExplored(3, kEastSerf));
+
+    SECTION("a break keeps the shared tiles explored but stops showing them") {
+        world.setAlliance(0, 1, Alliance::Enemy);
+        world.tick();
+        CHECK(world.fog().isExplored(1, kWestSerf));
+        CHECK_FALSE(world.fog().isVisible(1, kWestSerf));
+        CHECK(world.fog().isVisible(0, kWestSerf));
+    }
 }
 
 TEST_CASE("Dynamic fog: a unit explores and shows its disc, leaving keeps it explored only", "[sim][fog]") {
@@ -150,6 +160,25 @@ TEST_CASE("Fog survives a save and load: same hash, viewers rebuilt from the sou
             INFO(x << ", " << y);
             CHECK(loaded.fog().isVisible(0, {x, y}) == world.fog().isVisible(0, {x, y}));
             CHECK(loaded.fog().isExplored(0, {x, y}) == world.fog().isExplored(0, {x, y}));
+        }
+    }
+}
+
+TEST_CASE("Shared fog survives a save and load for every hand", "[sim][fog]") {
+    const World world = chainWorld();
+    const auto bytes = saveState(world);
+    World loaded = makeWorld();
+    REQUIRE(loadState(bytes, loaded) == ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+    CHECK(loaded.fog().viewersMatchSources(loaded.houseTypes()));
+    CHECK(loaded.fog().isVisible(1, kWestSerf));
+    for (std::uint8_t hand = 0; hand < 4; ++hand) {
+        for (std::int32_t y = 0; y < kHeight; ++y) {
+            for (std::int32_t x = 0; x < kWidth; ++x) {
+                INFO(int{hand} << ": " << x << ", " << y);
+                CHECK(loaded.fog().isVisible(hand, {x, y}) == world.fog().isVisible(hand, {x, y}));
+                CHECK(loaded.fog().isExplored(hand, {x, y}) == world.fog().isExplored(hand, {x, y}));
+            }
         }
     }
 }
