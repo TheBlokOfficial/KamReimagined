@@ -112,6 +112,8 @@ namespace kr::render {
         // fogTileCode of the ground tile whose fog darkens the sprite; kFogPerPixel: per pixel; 0: not
         // darkened.
         std::uint32_t reserved0 = 0;
+        // Ground y of the sprite's foot in sprite pixels (an int32 stored as is); read only with
+        // kFogPerPixel: pixels above the foot also sample the fog at the foot row and take the brighter.
         std::uint32_t reserved1 = 0;
         // Terrain lift already subtracted from y, in sprite pixels; read only with kFogPerPixel, to find the
         // ground under each pixel.

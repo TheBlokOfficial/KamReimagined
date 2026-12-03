@@ -34,7 +34,8 @@ flat out int vPage;
 flat out int vTeam;         // 0: no team colour
 flat out int vReveal;       // 65535: drawn whole, below: revealed by the body mask
 flat out int vFogTile;      // SpriteInstance::reserved0: (tile x + 1) | (tile y + 1) << 16, -1 = per pixel, 0 = no fog
-out vec2 vGround;           // sprite pixel of the ground under the vertex (the terrain lift added back)
+flat out int vFootY;        // SpriteInstance::reserved1: ground y of the foot, sprite pixels
+out vec2 vGround;          // sprite pixel of the ground under the vertex (the terrain lift added back)
 
 const ivec2 kCorners[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 
@@ -43,6 +44,7 @@ void main() {
     ivec4 second = uInstances[2 * (gl_VertexID / 6) + 1];
     vReveal = second.x;
     vFogTile = second.y;
+    vFootY = second.z;
     uint slot = uint(instance.z) & 0xFFFFFFu; // kSpriteSlotMask
     uvec4 entry = slot < uint(uEntries.length()) ? uEntries[slot] : uvec4(0u);
     ivec2 size = ivec2(entry.y & 0xFFFFu, entry.y >> 16);
@@ -78,6 +80,7 @@ flat in int vTeam;
 flat in int vReveal;
 flat in int vFogTile;
 in vec2 vGround;
+flat in int vFootY;
 
 out vec4 fragColour;
 
@@ -112,8 +115,12 @@ void main() {
     vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
     if (uFogOn && vFogTile == -1) {
         // Map objects: under the fog like the terrain, shaded per pixel (a black pixel is drawn black).
+        // The brighter of the ground under the pixel and the same x at the foot row (pixels above the foot,
+        // a crown over black, never go darker than the trunk). The max is taken of the shaded colours:
+        // fogShade is monotone in both coverages, so this is the brighter look per channel.
         vec2 fog = fogAtGround(vGround);
-        colour = fogShade(colour, fog.x, fog.y);
+        vec2 footFog = fogAtGround(vec2(vGround.x, max(vGround.y, float(vFootY))));
+        colour = max(fogShade(colour, fog.x, fog.y), fogShade(colour, footFog.x, footFog.y));
     } else if (uFogOn && vFogTile != 0) {
         // The fog of the sprite's ground tile: its centre is the middle of the four corner vertices.
         ivec2 tile = ivec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1;

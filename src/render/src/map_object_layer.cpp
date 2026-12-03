@@ -60,7 +60,8 @@ namespace kr::render {
             // Each pixel takes the fog of the ground under it, like the terrain beside the object.
             context.out.push_back({anchorX + current->pivotX, anchorY - lift + current->pivotY,
                                    static_cast<std::uint32_t>(step), footY * kSortKeyScale, kRevealFull,
-                                   kFogPerPixel, 0, static_cast<std::uint32_t>(lift)});
+                                   kFogPerPixel, static_cast<std::uint32_t>(footY),
+                                   static_cast<std::uint32_t>(lift)});
         }
 
         void addObject(const ObjectContext& context, std::uint8_t id, const data::MapElement& element,
