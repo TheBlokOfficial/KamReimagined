@@ -230,22 +230,18 @@ namespace kr::sim {
                                   0,
                                   radiusOf(definitions.stats[type].sight)};
              });
-        // A house is never a source by itself (fog-of-war.md "Sight sources"): an own unit inside a completed
-        // house sees with the house's reach, so the house's row exists only while one is in.
-        m_occupied.assign(houses.slotCount(), 0);
-        units.forEachAlive([&](EntityId<Unit>, const Unit& unit) {
-            if (!unit.insideHouse || unit.owner >= kMaxPlayers || isDeadOrDying(unit)) {
-                return;
-            }
-            const House* house = houses.get(unit.insideOf);
-            if (house != nullptr && house->owner == unit.owner && unit.insideOf.slot < m_occupied.size()) {
-                m_occupied[unit.insideOf.slot] = 1;
-            }
-        });
+        // A house is never a source by itself (fog-of-war.md "Sight sources"): its assigned worker inside a
+        // completed house sees with the house's reach (session 144). Other units inside change nothing, and a
+        // house whose type has no worker never sees.
         diff(m_houseSources, houses, true, houseTypes,
              [&](EntityId<House> id, const House& house) -> std::optional<FogSource> {
                  if (house.owner >= kMaxPlayers || house.type >= houseTypes.types.size() ||
-                     house.buildState != BuildState::Done || m_occupied[id.slot] == 0) {
+                     house.buildState != BuildState::Done) {
+                     return std::nullopt;
+                 }
+                 const Unit* worker = units.get(house.worker);
+                 if (worker == nullptr || !worker->insideHouse || worker->insideOf != id ||
+                     worker->owner != house.owner || isDeadOrDying(*worker)) {
                      return std::nullopt;
                  }
                  const std::uint8_t radius = radiusOf(
