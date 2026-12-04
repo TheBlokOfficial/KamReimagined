@@ -67,10 +67,11 @@ namespace kr::ui {
     };
 
     // Sizes of the atlas slots in UiAtlasMap's order: all of `gui`, then the kUiFlagCount flag frames of
-    // Houses_a.rxx (render::uiFlagSprites), then all of `guiMain`.
+    // Houses_a.rxx (render::uiFlagSprites), then all of `guiMain`, then the campaign images.
     [[nodiscard]] std::vector<SpriteSize> spriteSizesOf(std::span<const data::RxxSprite> gui,
                                                         std::span<const data::RxxSprite> flags,
-                                                        std::span<const data::RxxSprite> guiMain = {});
+                                                        std::span<const data::RxxSprite> guiMain = {},
+                                                        std::span<const data::RxxSprite> campaigns = {});
 
     using ControlId = std::size_t;
     inline constexpr ControlId kNoControl = static_cast<ControlId>(-1);
@@ -299,6 +300,11 @@ namespace kr::ui {
         // GUIMain.rxx sprite `number` as a sprite id for a control.
         [[nodiscard]] render::UiSpriteId guiMain(std::int32_t number) const noexcept {
             return m_assets.atlas.guiMain(number);
+        }
+
+        // The map image of campaign `index` (the order of UiFiles::campaignFolders).
+        [[nodiscard]] render::UiSpriteId campaignImage(std::size_t index) const noexcept {
+            return m_assets.atlas.campaignImage(index);
         }
 
         // Controls draw depth-first: a parent, then its children in the order they were added, so a parent

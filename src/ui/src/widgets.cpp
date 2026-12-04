@@ -101,9 +101,10 @@ namespace kr::ui {
 
     std::vector<SpriteSize> spriteSizesOf(std::span<const data::RxxSprite> gui,
                                           std::span<const data::RxxSprite> flags,
-                                          std::span<const data::RxxSprite> guiMain) {
+                                          std::span<const data::RxxSprite> guiMain,
+                                          std::span<const data::RxxSprite> campaigns) {
         std::vector<SpriteSize> sizes;
-        sizes.reserve(gui.size() + render::kUiFlagCount + guiMain.size());
+        sizes.reserve(gui.size() + render::kUiFlagCount + guiMain.size() + campaigns.size());
         for (const data::RxxSprite& sprite : gui) {
             sizes.push_back({sprite.width, sprite.height});
         }
@@ -111,6 +112,9 @@ namespace kr::ui {
             sizes.push_back(i < flags.size() ? SpriteSize{flags[i].width, flags[i].height} : SpriteSize{});
         }
         for (const data::RxxSprite& sprite : guiMain) {
+            sizes.push_back({sprite.width, sprite.height});
+        }
+        for (const data::RxxSprite& sprite : campaigns) {
             sizes.push_back({sprite.width, sprite.height});
         }
         return sizes;

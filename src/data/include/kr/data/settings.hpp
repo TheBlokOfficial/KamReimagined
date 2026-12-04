@@ -74,7 +74,8 @@ namespace kr::data {
     struct MenuMemory {
         int mapRadio = 0;                                    // 0..kMapRadioCount-1
         std::array<std::string, kMapRadioCount> mapPerRadio; // empty = nothing remembered
-        std::string lastSave; // name (file stem) of the save last loaded; the Load page selects it
+        std::string lastSave;     // name (file stem) of the save last loaded; the Load page selects it
+        std::string lastCampaign; // folder name of the campaign selected last on the Campaigns page
 
         bool operator==(const MenuMemory&) const = default;
     };

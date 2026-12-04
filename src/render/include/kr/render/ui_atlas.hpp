@@ -12,14 +12,16 @@ namespace kr::render {
 
     // The UI atlas holds GUI.rxx and the five flag frames of Houses_a.rxx (ADR-0010 pkt 12). Its slots: the
     // GUI.rxx sprites in order (sprite number n is slot n - 1), then the flags, then GUIMain.rxx (the main
-    // menu's sprites).
+    // menu's sprites), then one campaign map image per campaign.
     inline constexpr std::int32_t kUiFlagFirstSprite = 1159; // Houses_a.rxx number of flag frame 0
     inline constexpr std::int32_t kUiFlagCount = 5;
 
     class UiAtlasMap {
     public:
-        constexpr explicit UiAtlasMap(std::size_t guiSpriteCount, std::size_t guiMainSpriteCount = 0) noexcept
-            : m_guiCount(guiSpriteCount), m_guiMainCount(guiMainSpriteCount) {}
+        constexpr explicit UiAtlasMap(std::size_t guiSpriteCount, std::size_t guiMainSpriteCount = 0,
+                                      std::size_t campaignImageCount = 0) noexcept
+            : m_guiCount(guiSpriteCount), m_guiMainCount(guiMainSpriteCount),
+              m_campaignCount(campaignImageCount) {}
 
         // Sprite `number` (1-based, as in the Remake's sources) of GUI.rxx; kNoUiSprite outside the archive.
         [[nodiscard]] constexpr UiSpriteId gui(std::int32_t number) const noexcept {
@@ -40,13 +42,21 @@ namespace kr::render {
                                                  static_cast<std::size_t>(number) - 1)
                        : kNoUiSprite;
         }
+        // Campaign map image `index` (0-based, the order the images were given to UiRenderer::create), the
+        // first sprite of that campaign's images.rxx; kNoUiSprite outside.
+        [[nodiscard]] constexpr UiSpriteId campaignImage(std::size_t index) const noexcept {
+            return index < m_campaignCount
+                       ? static_cast<UiSpriteId>(m_guiCount + kUiFlagCount + m_guiMainCount + index)
+                       : kNoUiSprite;
+        }
         [[nodiscard]] constexpr std::size_t slotCount() const noexcept {
-            return m_guiCount + kUiFlagCount + m_guiMainCount;
+            return m_guiCount + kUiFlagCount + m_guiMainCount + m_campaignCount;
         }
 
     private:
         std::size_t m_guiCount;
         std::size_t m_guiMainCount;
+        std::size_t m_campaignCount;
     };
 
     // Houses_a.rxx's flag frames copied out, in frame order, always kUiFlagCount of them: a missing sprite

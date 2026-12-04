@@ -103,6 +103,9 @@ namespace kr::data {
         if (const auto name = menu.find("lastSave").asString()) {
             settings.menu.lastSave = std::string(*name);
         }
+        if (const auto name = menu.find("lastCampaign").asString()) {
+            settings.menu.lastCampaign = std::string(*name);
+        }
         return settings;
     }
 
@@ -146,6 +149,7 @@ namespace kr::data {
         }
         writer.endArray();
         writer.addString("lastSave", settings.menu.lastSave);
+        writer.addString("lastCampaign", settings.menu.lastCampaign);
         writer.endObject();
         writer.endObject();
         return writeTextFileAtomic(path, writer.finish());
