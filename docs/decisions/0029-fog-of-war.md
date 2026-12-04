@@ -68,11 +68,14 @@ recorded in [ADR-0031](0031-mission-events.md):
 
 **Amendment (sessions 144-145, per hand).** Fog is kept per hand, not per fog group; the sharing rule is in Decision.
 Explored state survives an alliance break. `seenHouses` is in `FogState` since slice S6 (records of houses of hands
-the hand does not receive reveals from, taken only from visibility, erased when the footprint is seen and the house is
+the hand does not receive reveals from, taken only from visibility, erased when a vertex of its view extent is lit and the house is
 gone); `seenTiles` comes with slice S9. The house sight rule (assigned worker only) is in [fog-of-war.md](../design/fog-of-war.md).
 
 **Render.** The game layer builds an RG8 vertex texture from the local hand's state (visibility, animation phase) that
-terrain and sprites sample; enemy units outside visible tiles are hidden, houses and objects come from the memories.
+terrain and sprites sample; enemy units outside visible tiles are hidden, houses and objects come from the memories. The fog is a pure overlay
+(no per-object rule); a corner is lit only when every on-map tile around it is visible or explored, and one "vertex
+lit" rule (`FogState::isVertexLit`) decides a house's view extent and a map object's anchor vertex
+([fog-of-war.md](../design/fog-of-war.md), Render).
 Animation is per vertex in the view, never in `sim`; the owner picks among the variants with a temporary debug panel.
 
 **Slices.** Each at most about 300 production lines; S1 and S2 merge back to back so fog is visible from the start.
@@ -90,6 +93,8 @@ Animation is per vertex in the view, never in `sim`; the owner picks among the v
 | S9 | `seenTiles` and its setter hook, drawn from the memory | `sim` fog, `game` draw | ~250 |
 | S10 | Player view of terrain, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
 | S11 | Plan recheck at 10a, worker walk check through the view, grey arrow and rally | `sim` plan and group order, `game` input | ~200 |
+
+S1-S11 are done (session 148).
 
 ## Alternatives considered
 - **Per-hand state with a read-time union of allies** → needs a rule for which ally's memory wins and a union on every

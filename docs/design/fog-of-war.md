@@ -21,15 +21,17 @@ hand's units and buildings. Explored but not visible is drawn with a subtle grey
 black. There:
 
 - enemy units are not drawn, nor are their projectiles, group flags and corpses (hidden like units);
-- enemy houses are drawn as last seen (stage, damage, still standing even if destroyed meanwhile) until any footprint
-  tile is seen again; the ghost shows no live change: it keeps its last-seen fire, without animation or ware piles;
-- map objects, roads and fields are drawn as last seen (a felled forest stays standing until seen again).
+- enemy houses are drawn as last seen (stage, damage, still standing even if destroyed meanwhile) until any vertex of
+  the house's view extent is lit again (see Render); the ghost shows no live change: it keeps its last-seen fire,
+  without animation or ware piles;
+- map objects, roads and fields are drawn as last seen (a felled forest stays standing until seen again); a map object
+  is live while its anchor vertex (the tile's top-left) is lit, and a tree's fall animation plays only then.
 
 Own and allied units and houses are always drawn live. Terrain heights are drawn as last seen too (slice S9b): a site
 flattened or a mountain mined away in grey must not show while the remembered stone still stands.
 
 **Resources under fog.** Workers (woodcutter, stonemason, miner) act on the real world, as in Remake. The grey tile
-shows its last-seen state once the terrain memory (S9, `seenTiles`) lands; until then grey tiles show live state. No
+shows its last-seen state from the terrain memory (`seenTiles`). No
 "?" bubble and no turn-back for workers.
 
 **Sight sources.** Every own unit except animals, with its `units.dat` sight radius (workers and recruits 4, warriors
@@ -55,7 +57,8 @@ ends with `explored = (viewers > 0)`, so a visible tile is always explored.
 **Animation.** Render-only. A newly explored tile and a tile changing between visible and grey each fade. For the
 owner's choice, a temporary debug panel (hotkey) switches live, separately for the two transitions: instant, fade
 0.25 s, fade 0.5 s, fade 1 s, and a noise dissolve (the edge advances through an animated value-noise threshold).
-After the owner picks one combination the panel and the other variants are removed (owner, session 140).
+Both transitions default to the 0.25 s fade (`fog_debug_animation.hpp`). After the owner picks one combination the
+panel and the other variants are removed (owner, session 140).
 
 **Orders under fog, without probing.** The same rules in both modes, so no order gives feedback about what the hand
 has not seen ([fog-of-war-player.md](../research/kam-remake/fog-of-war-player.md) L1-L4). "Hidden" below means not
@@ -77,7 +80,7 @@ own sight covers the site.
 | Remake leak | Here |
 |---|---|
 | Plans on unexplored tiles refused with `sfxCantPlace` | House, road and field plans can be placed on any explored tile, visible or grey, in both modes (owner, session 141: visible-only would make building a city awkward); only never-explored tiles are refused, looking the same as a terrain refusal. On grey tiles the marks and the command validation read the player view of terrain (above), so neither leaks. Remake's first-storehouse exception is dropped (no mission needs it) |
-| L1: right-click on a hidden house issues an attack | An attack targets only houses the hand knows (visible, or remembered as last seen); otherwise it is a walk order |
+| L1: right-click on a hidden house issues an attack | An attack targets only houses the hand knows (visible, or remembered as last seen); otherwise it is a walk order. An attack ordered on a ghost whose house is gone becomes a walk to the house entrance, and the record is erased on arrival (no leak) |
 | L2, L3: the direction arrow and walk voice depend on passability of hidden tiles | On an unexplored tile the walk order is always accepted with arrow and voice; on a grey tile the arrow tests only the believed passability of the target through the player view (a per-tile view cannot give connectivity); the WalkConnect comparison runs only for a visible target; see the unreachable-target rule below |
 | L4: rally and cut points check the route on hidden tiles | Accepted on unexplored tiles without the route check; on grey tiles only the believed passability of the target is checked through the player view; the route check runs for a visible target |
 | Hidden units selectable or attackable | Not selectable, no attack cursor (as Remake) |
@@ -116,8 +119,8 @@ the mission events slices (TODO).
 - the source table: one row per source (entity id, owner hand, stamped tile, stamp id), in entity slot order;
 - `seenHouses`: the last-seen record of each house the hand has seen of a hand it does not receive reveals from (id,
   owner, type, position, build state and progress, damage, a site's delivered timber and stone), ordered by house id,
-  refreshed while any footprint tile is visible, otherwise left as last seen, and erased when a footprint tile is
-  visible and the house is gone (entity ids carry a generation, so a record cannot name a newer house in a reused
+  refreshed in full while any vertex of the house's view extent is lit, otherwise left as last seen, and erased when
+  such a vertex is lit and the house is gone (entity ids carry a generation, so a record cannot name a newer house in a reused
   slot). Records come only from visibility;
 - `seenTiles`: a sparse diff memory, an ordered map tile to the last-seen map object, overlay (road/field byte), field
   stage and tile lock. Written by one `World` hook called from the terrain setters (`setTileObject`, `setTileOverlay`,
@@ -169,7 +172,15 @@ scripted attacks still find the player. Wired in the AI ADR.
 unexplored, a middle value grey, 255 visible; channel two the per-vertex animation phase. A vertex texture sampled
 bilinearly gives the soft edge exactly as Remake's per-vertex shading, with no vertex triangles. Terrain samples it per
 texel. The fog is a pure overlay: everything (terrain, objects, trees, houses) is drawn and then shaded, and a sprite takes the fog
-of the ground under each of its pixels, like the terrain beside it.
+of the ground under each of its pixels, like the terrain beside it; there is no per-object rule (the tree foot rule
+is gone). A corner is lit only when every on-map tile around it is visible (or explored, for the explored plane), as
+Remake's per-corner shading; a max rule lit an extra ring and made unexplored border tiles look buildable. The plan
+gate is unchanged: a tile is explored when any of its corners is revealed (Remake `CheckTileRevelation`).
+**One "vertex lit" rule** is used everywhere (`FogState::isVertexLit`, `sim::allTilesAtVertex`) and equals what the
+overlay lights. A house is live, and its `seenHouses` record refreshed, while any vertex of its view extent is lit: the
+footprint's vertex rectangle plus `viewRowsAbove` rows (`houses.json`, derived from the `Houses.rxx` sprite pivots);
+it becomes the ghost when none is. A map object is live while its anchor vertex is lit. Other tile memory (roads,
+fields, locks) keeps the tile-visible rule.
 `WorldDrawFilter::visibleTiles` (`game_session.cpp:174`) hides units; houses and objects outside visible tiles are
 drawn from the memories. Animation state is per vertex in the view, never in `sim`.
 
@@ -204,5 +215,5 @@ removed on the tick a scout sees it, not before. No animation tests before the o
 | S10 | Player view of terrain (S9a): the view function incl. unexplored ring, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
 | S11 | Plan recheck and grey orders (S9b): slot 10a recheck, worker walk check through the view, arrow and rally on grey targets by believed passability | `sim` plan and group order, `game` input | ~200 |
 
-Each slice stays within about 300 production lines. S1 and S2 merge back to back so the owner sees fog from the first
+S1-S11 are done (session 148). Each slice stays within about 300 production lines. S1 and S2 merge back to back so the owner sees fog from the first
 merge; S6 precedes S7 because "known house" needs the memory; S10 and S11 follow S9 because the view reads `seenTiles`.
