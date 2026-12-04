@@ -90,28 +90,36 @@ namespace kr::game {
         return std::nullopt;
     }
 
+    std::optional<sim::OrderGroupWalk> GroupMarch::walkOrder(const sim::World& world, std::uint8_t hand,
+                                                             const std::optional<GroupSelection>& selection,
+                                                             sim::TilePos target) {
+        if (!selection || !selectionHolds(world, *selection)) {
+            return std::nullopt;
+        }
+        if (world.groups().get(selection->group)->owner != hand) {
+            return std::nullopt;
+        }
+        // A target off the map has no lock; canOrderWalk rejects it below. The lock is the one the hand
+        // knows (ADR-0029 player view).
+        if (world.terrain().containsTile(target.x, target.y) &&
+            world.playerTile(hand, target).lock == sim::TileLock::House) {
+            return std::nullopt;
+        }
+        if (!world.canOrderWalk(selection->group, target)) {
+            return std::nullopt;
+        }
+        return sim::OrderGroupWalk{selection->group, target, std::nullopt};
+    }
+
     // The sim rejects what the hand may not order (acceptsGroupOrder), as Remake does; the UI only keeps the
     // choice from starting where it cannot lead to a walk.
     void GroupMarch::start(platform::PointerPosition origin, const sim::World& world, std::uint8_t hand,
                            const std::optional<GroupSelection>& selection, const MarchPress& press) {
-        if (!selection || !selectionHolds(world, *selection)) {
-            return;
-        }
-        const sim::Group& group = *world.groups().get(selection->group);
-        if (group.owner != hand) {
+        if (!walkOrder(world, hand, selection, press.target)) {
             return;
         }
         if (isPickableUnit(world, press.unit) && world.units().get(press.unit)->owner != hand) {
             return; // an enemy: the attack of the combat ADR
-        }
-        // A target off the map has no lock; canOrderWalk rejects it below. The lock is the one the hand
-        // knows (ADR-0029 player view).
-        if (world.terrain().containsTile(press.target.x, press.target.y) &&
-            world.playerTile(hand, press.target).lock == sim::TileLock::House) {
-            return;
-        }
-        if (!world.canOrderWalk(selection->group, press.target)) {
-            return;
         }
         m_active = true;
         m_group = selection->group;

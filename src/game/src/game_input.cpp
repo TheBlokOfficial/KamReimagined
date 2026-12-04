@@ -334,19 +334,41 @@ namespace kr::game {
         showRatios(*panel, session);
         const PanelUpdate update = panel->update(input, !m_march.active() && !m_joining);
         m_wheelOnMinimap = update.overMinimap;
-        if (update.minimapAim && m_minimapFit != nullptr && m_minimapFit->imageSize > 0) {
-            // Logical pixels of the 176 px image to its own pixels, then through the minimap's one mapping.
+        const bool minimapReady = m_minimapFit != nullptr && m_minimapFit->imageSize > 0;
+        // Logical pixels of the 176 px image to its own pixels, then through the minimap's one mapping; the
+        // tile is in 1/65536.
+        const auto minimapTile = [&](platform::PointerPosition logical) {
             const float toImage =
                 static_cast<float>(m_minimapFit->imageSize) / static_cast<float>(kMinimapSize);
-            const auto fixed = [&](float logical) {
-                return static_cast<std::int64_t>(
-                    std::lround(logical * toImage * (1 << kMinimapFractionBits)));
+            const auto fixed = [&](float value) {
+                return static_cast<std::int64_t>(std::lround(value * toImage * (1 << kMinimapFractionBits)));
             };
-            const MinimapPoint tile =
-                minimapAimTile(*m_minimapFit, {fixed(update.minimapAim->x), fixed(update.minimapAim->y)},
-                               m_cameraMap.width, m_cameraMap.height);
-            constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
+            return minimapAimTile(*m_minimapFit, {fixed(logical.x), fixed(logical.y)}, m_cameraMap.width,
+                                  m_cameraMap.height);
+        };
+        constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
+        if (update.minimapAim && minimapReady) {
+            const MinimapPoint tile = minimapTile(*update.minimapAim);
             centreCamera(static_cast<float>(tile.x) / kOne, static_cast<float>(tile.y) / kOne, map);
+        }
+        if (update.minimapOrder && minimapReady && m_options.localHand < sim::kMaxPlayers) {
+            const MinimapPoint point = minimapTile(*update.minimapOrder);
+            const sim::TilePos tile{static_cast<std::int32_t>(std::clamp<std::int64_t>(
+                                        point.x >> kMinimapFractionBits, 0, m_cameraMap.width - 1)),
+                                    static_cast<std::int32_t>(std::clamp<std::int64_t>(
+                                        point.y >> kMinimapFractionBits, 0, m_cameraMap.height - 1))};
+            // The main view's right click: a selected own barracks sets its rally point, else the selected
+            // group walks without a direction. (Remake's Town Hall has no rally point here either.)
+            if (selectedOwnBarracks(session.world())) {
+                if (session.world().canSetRallyPoint(m_house, tile)) {
+                    session.enqueue(m_options.localHand, sim::SetRallyPoint{m_house, tile});
+                } else {
+                    raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
+                }
+            } else if (const auto order =
+                           GroupMarch::walkOrder(session.world(), m_options.localHand, m_selection, tile)) {
+                session.enqueue(m_options.localHand, *order);
+            }
         }
         if (!update.ratioTabs.empty()) {
             m_ratiosTab = update.ratioTabs.back();

@@ -74,6 +74,12 @@ namespace kr::game {
         update(const platform::Input& input, const sim::World& world, std::uint8_t hand,
                const std::optional<GroupSelection>& selection, const std::optional<MarchPress>& press);
 
+        // The walk order a right press on `target` gives the selected group when no direction is chosen (the
+        // minimap's), or nothing when the press may not order it: the checks a march starts with.
+        [[nodiscard]] static std::optional<sim::OrderGroupWalk>
+        walkOrder(const sim::World& world, std::uint8_t hand, const std::optional<GroupSelection>& selection,
+                  sim::TilePos target);
+
         // Hides or shows the system cursor and warps it as the choice asks. `hideCursor` is false when
         // there is no UI to draw the image.
         void syncCursor(platform::Window& window, bool hideCursor);
