@@ -83,7 +83,7 @@ namespace kr::game {
             const auto* felled = std::get_if<sim::TreeFelled>(&event);
             // A tree felled where the viewer cannot see falls unseen; its stump is what the memory shows
             // later.
-            if (felled != nullptr && (!m_fogBuilt || m_world.fog().isVisible(m_fogHand, felled->tile))) {
+            if (felled != nullptr && (!m_fogBuilt || m_world.fog().isVertexLit(m_fogHand, felled->tile))) {
                 m_fallingTrees.push_back({felled->tile.x, felled->tile.y, felled->fall,
                                           static_cast<std::uint32_t>(m_world.tickCount())});
             }
