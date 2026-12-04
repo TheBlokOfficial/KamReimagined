@@ -989,6 +989,7 @@ namespace kr::sim {
         updateProjectiles();
         // Step 10a (ADR-0029): after every move and death of the tick, before the commands.
         updateFog();
+        recheckPlans();
         // Canonical order: by hand, issue order within a hand, kNoHand last, so the outcome does not depend
         // on whose commands reached the queue first.
         std::ranges::stable_sort(m_pending, {}, &IssuedCommand::hand);

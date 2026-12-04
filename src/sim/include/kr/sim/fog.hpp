@@ -156,6 +156,13 @@ namespace kr::sim {
         }
         [[nodiscard]] const SeenVertex* seenVertexAt(std::uint8_t hand, std::uint32_t vertex) const noexcept;
         void rememberVertices(std::span<const SeenVertex> before);
+        // The tile indices, ascending, whose look to `hand` (World::playerTile, playerSurroundings) the last
+        // update changed: newly explored ones and those whose remembered tile or corner it dropped. A
+        // per-tick scratch for the plan recheck at step 10a, never saved or hashed.
+        [[nodiscard]] std::span<const std::uint32_t> viewChanged(std::uint8_t hand) const noexcept {
+            return hand < kMaxPlayers ? std::span<const std::uint32_t>(m_viewChanged[hand])
+                                      : std::span<const std::uint32_t>();
+        }
 
         // Debug and load checks: a rebuilt `viewers` equals the live one and every viewed tile is explored;
         // every house row and house record names a known type.
@@ -192,8 +199,10 @@ namespace kr::sim {
         // The hands with a viewer on any footprint tile of a house of `type` at `position`.
         [[nodiscard]] std::uint32_t footprintViewers(const data::HouseTypeTable& houseTypes,
                                                      std::uint8_t type, TilePos position) const noexcept;
-        // Fills `out` with the explored planes of `hand` and its receivers, allocating empty ones; the count.
-        std::size_t exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out);
+        // Fills `out` with the explored planes of `hand` and its receivers, allocating empty ones, and
+        // `hands` with whose they are; the count.
+        std::size_t exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out,
+                                   std::array<std::uint8_t, kMaxPlayers>& hands);
         const std::vector<Offset>& unitStamp(std::uint8_t radius);
         const std::vector<Offset>& houseStamp(const data::HouseTypeTable& houseTypes, std::uint8_t type,
                                               std::uint8_t radius);
@@ -213,6 +222,7 @@ namespace kr::sim {
         std::array<std::vector<std::uint16_t>, kMaxPlayers> m_viewers; // per hand, dynamic only; empty = none
         // Per tile, bit H set iff m_viewers[H] > 0 there: a footprint test reads one plane, not one per hand.
         std::vector<std::uint32_t> m_viewerHands;
+        std::array<std::vector<std::uint32_t>, kMaxPlayers> m_viewChanged; // per hand, the last update's
         FogReceivers m_receivers{};
         // Per hand, itself and the hands it receives from, so a read walks a mask, not the alliance rows.
         std::array<std::uint32_t, kMaxPlayers> m_feeders{};

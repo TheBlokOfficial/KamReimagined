@@ -1170,6 +1170,12 @@ namespace kr::sim {
         // a Fenced site the task then holds, and the builder stays 2 ticks; else the plan is removed
         // (PlanRemoved) and the task ends. No event for the site.
         void openSite(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // Whether the plan still passes P5-P7 without its own keys blocking its tiles, on the live ground or
+        // through its hand's view; the index ends as it began (plan.cpp).
+        [[nodiscard]] bool housePlanHolds(EntityId<HousePlan> id, bool live);
+        // Whether the field or road plan still passes P9/P10 through its hand's view, the plan itself left
+        // out (build_task.cpp).
+        [[nodiscard]] bool fieldPlanHolds(const FieldPlan& plan) const;
         // S5-S7 (build_dig.cpp): walk to the next footprint tile, kDigTicks of work with the flattens, then
         // the tile is Digged. An unreachable tile ends the task and leaves the site Fenced; after the last
         // one updateWalkOut.
@@ -1398,6 +1404,11 @@ namespace kr::sim {
         void updateProjectiles();
         // Step 10a (ADR-0029): the fog sources diffed against the units and houses.
         void updateFog();
+        // Step 10a, after updateFog (ADR-0029 "plans rechecked when they become visible"): a plan whose plan
+        // grid (a house's area and ring) or tile changed in its hand's view this tick is checked again
+        // through the view; failing ones are removed (PlanRemoved), house plans then field plans, in slot
+        // order.
+        void recheckPlans();
         // Per hand X, the hands Y with alliance(X, Y) == Ally, from m_enemies.
         [[nodiscard]] FogReceivers fogReceivers() const noexcept;
         // The landing's effect (ADR-0011 pkt 8): hit-test, proximity roll, a unit's damage or a house's.

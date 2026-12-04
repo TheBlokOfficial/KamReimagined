@@ -215,15 +215,18 @@ namespace kr::sim {
         return stamp.offsets;
     }
 
-    std::size_t FogState::exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out) {
+    std::size_t FogState::exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out,
+                                         std::array<std::uint8_t, kMaxPlayers>& hands) {
         const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
         // The hand's plane and those of its receivers; OR-only, so their order does not matter.
         std::size_t count = 0;
         for (std::uint32_t rest = (1U << hand) | m_receivers[hand]; rest != 0; rest &= rest - 1U) {
-            std::vector<std::uint8_t>& plane = m_explored[static_cast<std::size_t>(std::countr_zero(rest))];
+            const auto owner = static_cast<std::uint8_t>(std::countr_zero(rest));
+            std::vector<std::uint8_t>& plane = m_explored[owner];
             if (plane.empty()) {
                 plane.assign((tiles + 7) / 8, 0);
             }
+            hands[count] = owner;
             out[count++] = plane.data();
         }
         return count;
@@ -234,7 +237,8 @@ namespace kr::sim {
             return;
         }
         std::array<std::uint8_t*, kMaxPlayers> explored{};
-        const std::size_t count = exploredPlanes(hand, explored);
+        std::array<std::uint8_t, kMaxPlayers> hands{};
+        const std::size_t count = exploredPlanes(hand, explored, hands);
         // addDisc's rule, clipped to the map first so a huge radius stays cheap.
         const std::int64_t r2 = std::int64_t{radius} * radius;
         const auto clip = [](std::int64_t value, std::int32_t edge) {
@@ -265,7 +269,8 @@ namespace kr::sim {
             return;
         }
         std::array<std::uint8_t*, kMaxPlayers> explored{};
-        const std::size_t count = exploredPlanes(hand, explored);
+        std::array<std::uint8_t, kMaxPlayers> hands{};
+        const std::size_t count = exploredPlanes(hand, explored, hands);
         const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
         for (std::size_t i = 0; i < count; ++i) {
             std::fill_n(explored[i], tiles / 8, std::uint8_t{0xFF});
@@ -285,7 +290,8 @@ namespace kr::sim {
         }
         const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
         std::array<std::uint8_t*, kMaxPlayers> explored{};
-        const std::size_t exploredCount = reveal ? exploredPlanes(source.hand, explored) : 0;
+        std::array<std::uint8_t, kMaxPlayers> exploredHands{};
+        const std::size_t exploredCount = reveal ? exploredPlanes(source.hand, explored, exploredHands) : 0;
         std::vector<std::uint16_t>& viewers = m_viewers[source.hand];
         if (dynamic && viewers.empty()) {
             viewers.assign(tiles, 0);
@@ -309,7 +315,11 @@ namespace kr::sim {
             }
             const auto bit = static_cast<std::uint8_t>(1U << (index & 7U));
             for (std::size_t i = 0; i < exploredCount; ++i) {
-                explored[i][index >> 3U] = static_cast<std::uint8_t>(explored[i][index >> 3U] | bit);
+                std::uint8_t& byte = explored[i][index >> 3U];
+                if ((byte & bit) == 0) {
+                    byte = static_cast<std::uint8_t>(byte | bit);
+                    m_viewChanged[exploredHands[i]].push_back(static_cast<std::uint32_t>(index));
+                }
             }
         }
     }
@@ -349,6 +359,9 @@ namespace kr::sim {
                           const UnitDefinitions& definitions, const data::HouseTypeTable& houseTypes,
                           const FogReceivers& receivers) {
         setReceivers(receivers);
+        for (std::vector<std::uint32_t>& tiles : m_viewChanged) {
+            tiles.clear();
+        }
         diff(m_unitSources, units, false, houseTypes,
              [&](EntityId<Unit> id, const Unit& unit) -> std::optional<FogSource> {
                  const auto type = static_cast<std::size_t>(unit.type);
@@ -386,16 +399,32 @@ namespace kr::sim {
         // A tile seen again shows the live state, so its entry goes.
         const auto width = static_cast<std::uint32_t>(m_width);
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            std::vector<std::uint32_t>& changed = m_viewChanged[hand];
             std::erase_if(m_seenTiles[hand], [&](const SeenTile& entry) {
-                return isVisible(static_cast<std::uint8_t>(hand),
-                                 {static_cast<std::int32_t>(entry.tile % width),
-                                  static_cast<std::int32_t>(entry.tile / width)});
+                const bool seen = isVisible(static_cast<std::uint8_t>(hand),
+                                            {static_cast<std::int32_t>(entry.tile % width),
+                                             static_cast<std::int32_t>(entry.tile / width)});
+                if (seen) {
+                    changed.push_back(entry.tile);
+                }
+                return seen;
             });
             const auto id = static_cast<std::uint8_t>(hand);
             std::erase_if(m_seenVertices[hand], [&](const SeenVertex& entry) {
-                return anyTileAtVertex(entry.vertex, m_width, m_height,
-                                       [&](TilePos tile) { return isVisible(id, tile); });
+                const bool seen = anyTileAtVertex(entry.vertex, m_width, m_height,
+                                                  [&](TilePos tile) { return isVisible(id, tile); });
+                // A dropped corner changes the look of every tile sharing it, a grey one too.
+                if (seen) {
+                    static_cast<void>(anyTileAtVertex(entry.vertex, m_width, m_height, [&](TilePos tile) {
+                        changed.push_back(static_cast<std::uint32_t>(tileIndex(tile)));
+                        return false;
+                    }));
+                }
+                return seen;
             });
+            std::ranges::sort(changed);
+            const auto duplicates = std::ranges::unique(changed);
+            changed.erase(duplicates.begin(), duplicates.end());
         }
     }
 
