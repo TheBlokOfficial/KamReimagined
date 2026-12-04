@@ -52,3 +52,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0029](0029-fog-of-war.md) | Mgła wojny: grupy mgły, stan w `sim`, widok gracza na teren, plasterki | Accepted (2026-12-02) |
 | [0030](0030-enemy-ai.md) | AI przeciwnika: system w ticku, stan AI, mgła, taktyka, zaopatrzenie armii, budowa miasta | Accepted (2026-12-02) |
 | [0031](0031-mission-events.md) | Zdarzenia misji: format deklaratywny z importu skryptów TSK/TPR, komunikaty | Accepted (2026-12-02) |
+| [0032](0032-minimap.md) | Minimapa: kadr z odkrytego obszaru, obraz z CPU jako tekstura, prezentacja bez stanu w `sim` | Accepted (2026-12-04) |

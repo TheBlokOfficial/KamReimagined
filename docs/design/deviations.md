@@ -226,7 +226,9 @@ nie rysuje. Własność dróg i pól nie ma skutków w rozgrywce (rolnik pracuje
 **U nas:** minimapa pokazuje prostokąt obejmujący odkryty obszar gracza z marginesem i rośnie w miarę odkrywania, jak w
 Cywilizacji: zawsze cały odkryty obszar naraz. Szczegół pola jest stały (każde pole rysowane tak samo, płynne kolory z
 narożników i cieniowanie rzeźby z wysokości), a obraz jest skalowany do panelu; krótszy bok kadru dopełnia czerń
-nieodkrytego terenu. Czy przy bardzo małym kadrze potrzebny jest górny limit powiększenia, okaże się w prototypie.
+nieodkrytego terenu. Kadr ma margines i minimalny rozmiar (na start 4 pola i 32×32, wartości w pliku danych do strojenia w grze), więc
+przy jednej odkrytej kratce minimapa nie pokazuje jednej kratki na cały panel; kadr rośnie skokiem tylko wtedy, gdy
+odkryty obszar z niego wyjdzie, i nigdy się nie kurczy ([ADR-0032](../decisions/0032-minimap.md)).
 Minimapa pokazuje to co mapa przy mgle: nieodkryte czarne, szare z pamięci terenu (S9), wrogie domy z pamięci (S6),
 wrogie jednostki tylko na widocznych polach; w trybie klasycznym jak w Remake'u. Drogi nie mają logicznego właściciela (w
 symulacji już go nie mają) i na minimapie mają jeden neutralny kolor, różny od szarych kolorów graczy (Grey

@@ -39,6 +39,11 @@ implemented. Test `warrior_civilian_switch` (`knownBug`).
 
 ## Look and UI
 
+**Minimap extras.** Remake's alerts (fight pulses, a UI-side wall-clock wave), beacons (80 ticks, 5 per owner) and the
+own/ally/enemy colour mode are not in [ADR-0032](decisions/0032-minimap.md); details in the
+[research](research/kam-remake/minimap.md). Squad markers instead of unit dots wait for the owner's judgement of the
+simple minimap (#66).
+
 **Fog transition animation choice.** The owner picks the explore and visible↔grey variants late in development, after
 people have played; first impression: instant. Until then the F9-F11 panel (`src/game/src/fog_debug_animation.*`)
 stays, then it and the unused variants go.
