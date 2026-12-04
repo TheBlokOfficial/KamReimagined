@@ -93,7 +93,9 @@ split the CPU and freeze the owner's desktop (owner's request, session 138). Wai
 ctest directly only to rerun single failing cases. Run it in the foreground with the
 longest timeout (600000 ms), so it is not moved to the background; never poll it with `Start-Sleep`. A pause over
 5 minutes lets the prompt cache expire and the next turn pays the whole context again (owner's request, session 151).
-If a run was moved to the background anyway, wait for its completion notice instead of sleeping. Its steps, for reference:
+If a run was moved to the background anyway, wait for its completion notice instead of sleeping. Never
+tail a file with `Get-Content -Wait` (it never ends), and stop every background command of your own before returning;
+a leftover keeps the agent alive after its report (session 151). Its steps, for reference:
 
 Environment before every build command (if CLion moved after an update, find `CLion*` in `D:\Programy\JetBrains`):
 
