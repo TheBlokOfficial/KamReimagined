@@ -196,6 +196,7 @@ namespace kr::game {
         if (m_match) {
             applyLive(); // the settings form of the match edits them in place
             m_match->setScrollSpeed(scrollSpeedOfPosition(m_settings.input.scrollSpeed));
+            m_match->setMinimapClassic(m_settings.gameplay.minimapClassic);
         }
         Transition transition = m_match ? m_match->frame() : menuFrame();
         if (m_match && m_ui && m_ui->panel().takeSettingsClosed()) {

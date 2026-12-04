@@ -46,6 +46,7 @@ namespace kr::menu {
         ui::ControlId m_shuffle = ui::kNoControl;
         ui::ControlId m_fullscreen = ui::kNoControl;
         ui::ControlId m_autosave = ui::kNoControl;
+        ui::ControlId m_minimapClassic = ui::kNoControl;
         ui::ControlId m_vsync = ui::kNoControl;
         ui::ControlId m_uiScale = ui::kNoControl;
         ui::ControlId m_scrollSpeed = ui::kNoControl;

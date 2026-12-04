@@ -95,7 +95,10 @@ namespace kr::menu {
         m_autosave = gameplaySection.checkbox(texts.text(123), true, gameplay.autosave);
         gameplaySection.checkbox(texts.text(1221), false);
         gameplaySection.checkbox(texts.text(1429), false);
-        gameplaySection.checkbox(texts.text(1600), false);
+        // The section is full at 768 px: the classic minimap takes the place of the last unused Remake row
+        // (1600).
+        m_minimapClassic =
+            gameplaySection.checkbox(texts.text(data::kTextClassicMinimap), true, gameplay.minimapClassic);
         const ui::Box gameplayBox = gameplaySection.end();
 
         Section replays(tree, page, kColumn2X, bottomOf(gameplayBox) + kSectionGap, texts.text(1103) + ":");
@@ -160,6 +163,8 @@ namespace kr::menu {
                 settings.display.vsync = change.checked;
             } else if (change.control == m_autosave) {
                 settings.gameplay.autosave = change.checked;
+            } else if (change.control == m_minimapClassic) {
+                settings.gameplay.minimapClassic = change.checked;
             } else if (change.control == m_musicDisabled) {
                 settings.audio.musicEnabled = !change.checked;
             } else if (change.control == m_shuffle) {
