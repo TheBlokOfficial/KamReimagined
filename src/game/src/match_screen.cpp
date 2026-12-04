@@ -467,7 +467,11 @@ namespace kr::game {
                                             .imageSize = m_ui->minimapImageSize(),
                                             .wholeMap = false};
                 if (m_minimap.needsRebuild(key)) {
-                    m_minimap.rebuild(world, m_session.seenTerrain(), key);
+                    std::array<data::Rgb8, sim::kMaxPlayers> colours{};
+                    for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
+                        colours[hand] = m_session.playerColor(hand).value_or(data::Rgb8{});
+                    }
+                    m_minimap.rebuild(world, m_session.seenTerrain(), key, colours);
                     m_ui->setMinimapImage(key.imageSize, m_minimap.rgba());
                 }
                 // Every frame, outside the 10-tick image, so it follows the camera and a paused match.

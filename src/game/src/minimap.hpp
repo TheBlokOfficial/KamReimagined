@@ -119,6 +119,31 @@ namespace kr::game {
                                                           const MinimapShading& shading,
                                                           const MinimapFit& fit);
 
+    // What the object passes read. `unfiltered` (a whole-map or spectator image) shows every object, no fog.
+    struct MinimapObjects {
+        const sim::World& world;
+        const sim::TerrainView& seen;
+        const data::MinimapSettings& settings;
+        const MinimapFit& fit;
+        std::uint8_t hand;
+        bool unfiltered;
+        std::span<const data::Rgb8> playerColors; // by hand
+    };
+
+    // The layers, painted in this order, later over earlier; each can be switched off.
+    inline constexpr std::uint8_t kMinimapAnimals = 1;
+    inline constexpr std::uint8_t kMinimapRoads = 2;
+    inline constexpr std::uint8_t kMinimapUnits = 4;
+    inline constexpr std::uint8_t kMinimapHouses = 8;
+    inline constexpr std::uint8_t kMinimapAllLayers = 15;
+
+    // Each fills its tiles' pixels, at least one pixel per tile, in the RGBA `image` of the fit.
+    void paintAnimals(std::vector<std::uint8_t>& image, const MinimapObjects& objects);
+    void paintRoads(std::vector<std::uint8_t>& image, const MinimapObjects& objects);
+    void paintUnits(std::vector<std::uint8_t>& image, const MinimapObjects& objects);
+    void paintHouses(std::vector<std::uint8_t>& image, const MinimapObjects& objects);
+    void paintObjects(std::vector<std::uint8_t>& image, const MinimapObjects& objects, std::uint8_t layers);
+
     // What a rebuilt image depends on besides the 10-tick timer.
     struct MinimapRebuildKey {
         std::uint32_t tickBucket = 0; // tickCount() / 10
@@ -141,8 +166,13 @@ namespace kr::game {
         // run per frame, so the tick is compared by its bucket, not by a counter.
         [[nodiscard]] bool needsRebuild(const MinimapRebuildKey& key) const noexcept;
 
-        // Rebuilds the frame and the image; `seen` is the hand's view of the terrain.
-        void rebuild(const sim::World& world, const sim::TerrainView& seen, const MinimapRebuildKey& key);
+        // Rebuilds the frame and the image; `seen` is the hand's view of the terrain, `playerColors` the flag
+        // colour by hand.
+        void rebuild(const sim::World& world, const sim::TerrainView& seen, const MinimapRebuildKey& key,
+                     std::span<const data::Rgb8> playerColors);
+
+        // Which object layers the next rebuild paints (kMinimap* flags).
+        void setLayers(std::uint8_t layers) noexcept { m_layers = layers; }
 
         [[nodiscard]] const MinimapFit& fit() const noexcept { return m_fit; }
         [[nodiscard]] std::span<const std::uint8_t> rgba() const noexcept { return m_image; }
@@ -153,6 +183,7 @@ namespace kr::game {
         std::vector<std::uint8_t> m_kindWater;
         std::optional<MinimapRebuildKey> m_key;
         std::optional<MinimapFrame> m_frame;
+        std::uint8_t m_layers = kMinimapAllLayers & ~kMinimapAnimals; // animals off by default (owner)
         MinimapFit m_fit;
         std::vector<std::uint8_t> m_image;
     };
