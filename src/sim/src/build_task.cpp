@@ -43,6 +43,11 @@ namespace kr::sim {
 
     }
 
+    bool World::fieldPlanHolds(const FieldPlan& plan) const {
+        const PlansWithout inputs(*this, plan.tile, {.kind = plan.kind, .hand = plan.hand});
+        return canPlanField(*this, inputs, plan.hand, plan.tile, plan.kind);
+    }
+
     void World::updateBuild(EntityId<Unit> id, Unit& unit) {
         auto* task = std::get_if<BuildTask>(&unit.task);
         // F6 (WalkShouldAbandon): every tick of the walk to a field plan, the plan must still be one P9
@@ -50,8 +55,7 @@ namespace kr::sim {
         if (task != nullptr && task->phase == BuildPhase::Walk && task->kind != PlanKind::House &&
             m_fieldPlans.isAlive(task->fieldPlan)) {
             const FieldPlan plan = *m_fieldPlans.get(task->fieldPlan);
-            const PlansWithout inputs(*this, plan.tile, {.kind = plan.kind, .hand = plan.hand});
-            if (!canPlanField(*this, inputs, plan.hand, plan.tile, plan.kind)) {
+            if (!fieldPlanHolds(plan)) {
                 static_cast<void>(removeFieldPlan(plan.hand, plan.tile));
                 return;
             }

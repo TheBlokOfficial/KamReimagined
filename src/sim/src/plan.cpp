@@ -225,14 +225,71 @@ namespace kr::sim {
         return id;
     }
 
+    bool World::housePlanHolds(EntityId<HousePlan> id, bool live) {
+        const HousePlan plan = *m_housePlans.get(id);
+        forEachHousePlanKey(id.slot, plan, [&](PlanKey key) { unindexPlan(key); });
+        const bool holds =
+            checkHousePlan(*this, WorldBuildInputs(*this, live), plan.hand, plan.type, plan.x, plan.y).valid;
+        forEachHousePlanKey(id.slot, plan, [&](PlanKey key) {
+            indexPlan(key, {.kind = PlanKind::House, .hand = plan.hand});
+        });
+        return holds;
+    }
+
+    void World::recheckPlans() {
+        // Whether `hand`'s view changed on a tile of [x0, x1] x [y0, y1], clipped to the map.
+        const auto changedIn = [&](std::uint8_t hand, std::int32_t x0, std::int32_t y0, std::int32_t x1,
+                                   std::int32_t y1) {
+            const std::span<const std::uint32_t> tiles = m_fog.viewChanged(hand);
+            x0 = std::max(x0, 0);
+            x1 = std::min(x1, m_terrain.width() - 1);
+            for (std::int32_t y = std::max(y0, 0);
+                 !tiles.empty() && x0 <= x1 && y <= std::min(y1, m_terrain.height() - 1); ++y) {
+                const auto at = std::ranges::lower_bound(tiles, tileKey(m_terrain, x0, y));
+                if (at != tiles.end() && *at <= tileKey(m_terrain, x1, y)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        // Checked after collecting, so a removal never runs inside a pool walk; a removal only frees ground.
+        std::vector<EntityId<HousePlan>> houses;
+        m_housePlans.forEachAlive([&](EntityId<HousePlan> id, const HousePlan& plan) {
+            const std::int32_t x0 = plan.x - static_cast<std::int32_t>(data::kHousePlanPositionColumn) - 1;
+            const std::int32_t y0 = plan.y - static_cast<std::int32_t>(data::kHousePlanPositionRow) - 1;
+            const auto edge = static_cast<std::int32_t>(data::kHousePlanSize) + 1; // the area and its ring
+            if (changedIn(plan.hand, x0, y0, x0 + edge, y0 + edge)) {
+                houses.push_back(id);
+            }
+        });
+        for (const EntityId<HousePlan> id : houses) {
+            if (!housePlanHolds(id, false)) {
+                const HousePlan plan = *m_housePlans.get(id);
+                const TilePos entrance =
+                    toTilePos(data::entranceTile(m_houseTypes.types[plan.type], plan.x, plan.y));
+                static_cast<void>(removeHousePlan(plan.hand, entrance));
+            }
+        }
+        std::vector<EntityId<FieldPlan>> fields;
+        m_fieldPlans.forEachAlive([&](EntityId<FieldPlan> id, const FieldPlan& plan) {
+            if (changedIn(plan.hand, plan.tile.x, plan.tile.y, plan.tile.x, plan.tile.y)) {
+                fields.push_back(id);
+            }
+        });
+        for (const EntityId<FieldPlan> id : fields) {
+            const FieldPlan plan = *m_fieldPlans.get(id);
+            if (!fieldPlanHolds(plan)) {
+                static_cast<void>(removeFieldPlan(plan.hand, plan.tile));
+            }
+        }
+    }
+
     void World::openSite(EntityId<Unit> id, Unit& unit, BuildTask& task) {
         const EntityId<HousePlan> planId = task.housePlan;
         const HousePlan plan = *m_housePlans.get(planId);
-        // P5 again, without the plan's own keys blocking its tiles, on the live ground: the builder stands
-        // there, though the plan's far ring may lie outside his sight.
-        forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) { unindexPlan(key); });
-        const bool holds =
-            checkHousePlan(*this, WorldBuildInputs(*this, true), plan.hand, plan.type, plan.x, plan.y).valid;
+        // P5 again on the live ground: the builder stands there, though the plan's far ring may lie outside
+        // his sight.
+        const bool holds = housePlanHolds(planId, true);
         const EntityId<House> site = holds ? m_houses.create(House{.type = plan.type,
                                                                    .owner = plan.hand,
                                                                    .x = plan.x,
@@ -241,9 +298,6 @@ namespace kr::sim {
                                                                    .buildState = BuildState::Fenced})
                                            : EntityId<House>{};
         if (site.empty()) {
-            forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) {
-                indexPlan(key, {.kind = PlanKind::House, .hand = plan.hand});
-            });
             if (holds) {
                 dropBuild(id); // no room in the house pool: the plan stays Open
             } else {
@@ -253,6 +307,7 @@ namespace kr::sim {
             }
             return;
         }
+        forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) { unindexPlan(key); });
         m_housePlans.get(planId)->builder = {};
         m_housePlans.kill(planId); // the site takes the plan's place in wip (ST2): no counter changes
         const data::HouseTypeDefinition& type = m_houseTypes.types[plan.type];
