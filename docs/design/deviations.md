@@ -232,12 +232,13 @@ przy jednej odkrytej kratce minimapa nie pokazuje jednej kratki na cały panel; 
 odkryty obszar z niego wyjdzie, i nigdy się nie kurczy ([ADR-0032](../decisions/0032-minimap.md)).
 Minimapa pokazuje to co mapa przy mgle: nieodkryte czarne, szare z pamięci terenu (S9), wrogie domy z pamięci (S6),
 wrogie jednostki tylko na widocznych polach; w trybie klasycznym jak w Remake'u. Drogi nie mają logicznego właściciela (w
-symulacji już go nie mają) i na minimapie mają jeden neutralny kolor, różny od szarych kolorów graczy (Grey
-`#838383`, Black `#1B1B1B`, White); to prototyp, czytelność oceni właściciel w grze. Pola zboża i wina jak w Remake'u
+symulacji już go nie mają) i na minimapie mają jeden neutralny kolor ciepłego szarego bruku (`#6F6B63`, sesja 151), różny od szarych
+kolorów graczy (Grey `#838383`, Black `#1B1B1B`, White); drogi w kolorze właściciela jak w Remake'u czekają w backlogu.
+Jednostki: tylko wojsko jako piksele, cywile pominięci (sesja 151: tragarze na drogach zasłaniali drogi). Pola zboża i wina jak w Remake'u
 niewidoczne. Zwierzęta (stoją na wierzchołkach i nie mają funkcji w rozgrywce) mają warstwę, ale domyślnie wyłączoną.
 Kamera trzyma się tej samej reguły: jej środek nie wychodzi poza kadr minimapy, a teren poza mapą jest czarny jak
 nieodkryty, więc ani przewijanie, ani oddalenie nie zdradza krawędzi mapy; zoom bez zmian, w trybie klasycznym i dla
-widza cała mapa. Pomysł do prototypu: bez kropek jednostek; oddziały jako znacznik z oryginalnego sprite'a flagi oddziału w
+widza cała mapa. Kierunek na później (właściciel, sesja 151): bez kropek jednostek w ogóle; oddziały jako znacznik z oryginalnego sprite'a flagi oddziału w
 kolorze właściciela (bez nowych grafik), cywile pominięci, kolor gracza niosą domy i znaczniki.
 **Dlaczego:** rozmiar mapy i własne położenie są wiedzą zdobywaną zwiadem, jak reszta mgły; kolor właściciela na
 drogach sugerował własność, której nie ma.
