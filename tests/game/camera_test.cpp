@@ -94,33 +94,31 @@ TEST_CASE("cameraTopPad adds the hills lifted over the top edge to 0.75 tiles", 
     CHECK(cameraTopPad(terrain.view()) == Approx(5.25F));
 }
 
-TEST_CASE("clampCamera stops the view exactly at the map edges", "[game][camera]") {
-    // Zoom 1 in 640 x 480: 16 x 12 tiles.
+TEST_CASE("clampCamera bounds the centre to the map without a frame", "[game][camera]") {
     const Camera topLeft = clamped(-100.0F, -100.0F, 1.0F, kMap64, kSmallView);
-    CHECK(topLeft.centreX == 8.0F);
-    CHECK(topLeft.centreY == 6.0F - 0.75F); // the top pad shows above row 0
-    CHECK(drawnAt(topLeft, 0.0F, -0.75F).x == 0.0F);
-    CHECK(drawnAt(topLeft, 0.0F, -0.75F).y == 0.0F);
-
+    CHECK(topLeft.centreX == 0.0F);
+    CHECK(topLeft.centreY == 0.0F);
     const Camera bottomRight = clamped(1000.0F, 1000.0F, 1.0F, kMap64, kSmallView);
-    CHECK(bottomRight.centreX == 64.0F - 8.0F);
-    CHECK(bottomRight.centreY == 64.0F - 6.0F);
-    CHECK(drawnAt(bottomRight, 64.0F, 64.0F).x == 640.0F);
-    CHECK(drawnAt(bottomRight, 64.0F, 64.0F).y == 480.0F);
-
-    // A hill in the top row lets the view go higher.
-    const Camera hill = clamped(0.0F, -100.0F, 1.0F, {64, 64, 5.25F}, kSmallView);
-    CHECK(hill.centreY == 6.0F - 5.25F);
+    CHECK(bottomRight.centreX == 64.0F);
+    CHECK(bottomRight.centreY == 64.0F);
 }
 
-TEST_CASE("clampCamera centres a map narrower than the view", "[game][camera]") {
-    // At the minimum zoom the 64 x 64 map fills the height of 1920 x 1080 and leaves space at the sides.
-    for (const float x : {-50.0F, 10.0F, 100.0F}) {
-        const Camera camera = clamped(x, x, 0.0F, kMap64, kFullHd);
-        CHECK(camera.centreX == 32.0F);
-        CHECK(camera.centreY == Approx((64.0F - 0.75F) * 0.5F));
-        CHECK(drawnAt(camera, 0.0F, 0.0F, kFullHd).x == std::round(960.0F - 32.0F * camera.pixelsPerTile()));
-    }
+TEST_CASE("clampCamera bounds the centre to the frame, edges included", "[game][camera]") {
+    // Deviation 66: the view may show space past the frame; only its centre is bound.
+    const CameraMap map{64, 64, 0.75F, {10, 20, 16, 12}};
+    const Camera low = clamped(-5.0F, -5.0F, 1.0F, map, kSmallView);
+    CHECK(low.centreX == 10.0F);
+    CHECK(low.centreY == 20.0F);
+    const Camera high = clamped(1000.0F, 1000.0F, 1.0F, map, kSmallView);
+    CHECK(high.centreX == 26.0F);
+    CHECK(high.centreY == 32.0F);
+    const Camera inside = clamped(12.5F, 21.5F, 1.0F, map, kSmallView);
+    CHECK(inside.centreX == 12.5F);
+    CHECK(inside.centreY == 21.5F);
+    // A view larger than the frame (zoom 0.5 in 640 x 480 shows 32 x 24 tiles) is not centred.
+    const Camera wide = clamped(11.0F, 21.0F, 0.5F, map, kSmallView);
+    CHECK(wide.centreX == 11.0F);
+    CHECK(wide.centreY == 21.0F);
 }
 
 TEST_CASE("each wheel notch multiplies the zoom, zooming out is not the inverse", "[game][camera]") {
@@ -218,10 +216,10 @@ TEST_CASE("Backspace resets the zoom to 1 and only clamps the position", "[game]
     CHECK(camera.centreX == 64.0F);
     CHECK(camera.centreY == 64.0F);
 
-    Camera nearEdge{3.0F, 64.0F, 3.0F}; // on the map at zoom 3, too close to the edge at zoom 1
-    updateCamera(nearEdge, input, 0.0F, kMap128, kSmallView);
-    CHECK(nearEdge.zoom == 1.0F);
-    CHECK(nearEdge.centreX == 8.0F);
+    Camera outside{-3.0F, 64.0F, 3.0F}; // the centre is bound to the map at any zoom
+    updateCamera(outside, input, 0.0F, kMap128, kSmallView);
+    CHECK(outside.zoom == 1.0F);
+    CHECK(outside.centreX == 0.0F);
 }
 
 TEST_CASE("arrows pan 15 tiles per second at zoom 1, slower when zoomed in", "[game][camera]") {

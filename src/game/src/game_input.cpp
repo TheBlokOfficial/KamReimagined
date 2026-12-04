@@ -105,6 +105,7 @@ namespace kr::game {
             updateFrozen(input, seconds, map, panel);
             return;
         }
+        syncCameraFrame();
         const std::optional<GroupSelection> before = m_selection;
         const sim::EntityId<sim::House> houseBefore = m_house;
         const sim::EntityId<sim::Unit> unitBefore = m_unit;
@@ -130,6 +131,7 @@ namespace kr::game {
 
     void GameInput::updateFrozen(const platform::Input& input, float seconds, const MapRect& map,
                                  PanelUi* panel) {
+        syncCameraFrame();
         if (panel != nullptr) {
             static_cast<void>(panel->update(input, false)); // its buttons and shortcuts order nothing
         }
@@ -148,6 +150,16 @@ namespace kr::game {
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
         m_cameraMap = cameraMap(terrain);
+        syncCameraFrame();
+    }
+
+    void GameInput::syncCameraFrame() noexcept {
+        // Before the first frame exists the camera is bound to the whole map.
+        m_cameraMap.frame = {};
+        if (m_minimapFit != nullptr && m_minimapFit->imageSize > 0) {
+            const MinimapFrame& frame = m_minimapFit->frame;
+            m_cameraMap.frame = {frame.x, frame.y, frame.width, frame.height};
+        }
     }
 
     void GameInput::validateSelection(const sim::World& world) {

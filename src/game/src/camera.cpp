@@ -35,25 +35,17 @@ namespace kr::game {
             return std::clamp(zoom, minZoom(map, view), kMaxZoom);
         }
 
-        // Half the shown extent along one axis, in tiles: half the view, or half the map when it fits.
-        float halfExtent(int viewPixels, float pixelsPerTile, float mapTiles) noexcept {
-            return std::min(static_cast<float>(viewPixels) * 0.5F / pixelsPerTile, mapTiles * 0.5F);
-        }
-
-        // When the map fits the view the bounds meet in one point, and rounding may swap them by an ulp,
-        // which std::clamp does not allow.
-        float clampAxis(float value, float low, float high) noexcept {
-            return std::max(low, std::min(value, high));
-        }
-
-        void clampCentre(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
-            const float pixelsPerTile = camera.pixelsPerTile();
-            const auto width = static_cast<float>(map.width);
-            const auto height = static_cast<float>(map.height);
-            const float halfX = halfExtent(view.width, pixelsPerTile, width);
-            const float halfY = halfExtent(view.height, pixelsPerTile, height + map.topPad);
-            camera.centreX = clampAxis(camera.centreX, halfX, width - halfX);
-            camera.centreY = clampAxis(camera.centreY, halfY - map.topPad, height - halfY);
+        // The centre stays inside the frame, edges included, like a minimap click that clamps to it (which
+        // stops one 1/65536 tile short of the far edge). No top pad: the centre, not the view, is bound, and
+        // a click cannot aim above row 0 either. The view may be larger than the frame; it is not centred.
+        void clampCentre(Camera& camera, const CameraMap& map) noexcept {
+            const CameraFrame frame = map.frame.width > 0 && map.frame.height > 0
+                                          ? map.frame
+                                          : CameraFrame{0, 0, map.width, map.height};
+            camera.centreX = std::clamp(camera.centreX, static_cast<float>(frame.x),
+                                        static_cast<float>(frame.x + frame.width));
+            camera.centreY = std::clamp(camera.centreY, static_cast<float>(frame.y),
+                                        static_cast<float>(frame.y + frame.height));
         }
 
         // Changes the zoom while the map point under `anchor` stays under it (on flat ground and up to the
@@ -199,7 +191,7 @@ namespace kr::game {
     }
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
         camera.zoom = clampZoom(camera.zoom, map, view);
-        clampCentre(camera, map, view);
+        clampCentre(camera, map);
     }
 
     float wheelZoomFactor(float notches, float scrollSpeed) noexcept {
