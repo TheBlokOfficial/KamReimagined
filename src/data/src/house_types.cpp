@@ -390,8 +390,11 @@ namespace kr::data {
                             "accepts",      "overrides",     "maxBuilders",    "releasedBy",  "trains",
                             "trainPhases",  "equips",        "eaterSlots",     "mealTicks",   "mealsPerVisit",
                             "eaterFacing",  "market",        "maxGold",        "inputToggle", "scarceOffer",
-                            "beastAnimSet", "statsSlot"},
+                            "beastAnimSet", "statsSlot",     "viewRowsAbove"},
                            error) ||
+                (entry.find("viewRowsAbove").valid() &&
+                 !readIntegerMember(entry, "viewRowsAbove", type.viewRowsAbove, error, std::uint8_t{0},
+                                    std::uint8_t{8})) ||
                 !readIntegerMember(entry, "maxBuilders", type.maxBuilders, error, std::uint8_t{1}) ||
                 !readReleasedBy(entry, releasedKey, error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||

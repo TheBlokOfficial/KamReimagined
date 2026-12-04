@@ -18,6 +18,25 @@ namespace kr::sim {
     // ADR-0029: Classic shows a tile once explored; Dynamic shows only what sources cover now.
     enum class FogMode : std::uint8_t { Classic, Dynamic };
 
+    // The fog overlay's vertex rule, shared by the sim and the game so both agree: vertex (vx, vy) of a
+    // `width` x `height` tile map is lit when every on-map tile around it passes `visible(tile)` (the
+    // minimum the game's fog texture takes per vertex); a vertex off the map is never lit.
+    template <class Visible>
+    [[nodiscard]] bool allTilesAtVertex(TilePos vertex, std::int32_t width, std::int32_t height,
+                                        const Visible& visible) {
+        if (vertex.x < 0 || vertex.y < 0 || vertex.x > width || vertex.y > height) {
+            return false;
+        }
+        for (std::int32_t ty = vertex.y - 1; ty <= vertex.y; ++ty) {
+            for (std::int32_t tx = vertex.x - 1; tx <= vertex.x; ++tx) {
+                if (tx >= 0 && tx < width && ty >= 0 && ty < height && !visible(TilePos{tx, ty})) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     // One row of the source table: an entity, the hand it sees for and what it stamped.
     struct FogSource {
         std::uint32_t slot = 0;
@@ -116,6 +135,11 @@ namespace kr::sim {
         // Both true for a hand >= kMaxPlayers; false off the map. Classic: visible means explored.
         [[nodiscard]] bool isExplored(std::uint8_t hand, TilePos tile) const noexcept;
         [[nodiscard]] bool isVisible(std::uint8_t hand, TilePos tile) const noexcept;
+        // allTilesAtVertex over isVisible: whether the fog overlay lights `vertex` for `hand`.
+        [[nodiscard]] bool isVertexLit(std::uint8_t hand, TilePos vertex) const noexcept {
+            return allTilesAtVertex(vertex, m_width, m_height,
+                                    [&](TilePos tile) { return isVisible(hand, tile); });
+        }
         // Whether `hand` gets `other`'s reveals (itself included): `other`'s houses are drawn live for it and
         // never remembered. False for a hand >= kMaxPlayers.
         [[nodiscard]] bool receivesFrom(std::uint8_t hand, std::uint8_t other) const noexcept {
@@ -128,7 +152,8 @@ namespace kr::sim {
                                       : std::span<const SeenHouse>();
         }
         // ADR-0029 S7, the one knowledge gate of orders: `hand` knows the living `house` when it receives its
-        // owner's reveals, sees a tile of its footprint, or remembers it as last seen. True for a hand >=
+        // owner's reveals, has a lit vertex of its view extent (data::forEachViewVertex), or remembers it as
+        // last seen. True for a hand >=
         // kMaxPlayers.
         [[nodiscard]] bool knowsHouse(std::uint8_t hand, EntityId<House> id, const House& house,
                                       const data::HouseTypeTable& houseTypes) const noexcept;
@@ -193,9 +218,13 @@ namespace kr::sim {
         void apply(const FogSource& source, bool house, const data::HouseTypeTable& houseTypes, bool add,
                    bool reveal);
         void setReceivers(const FogReceivers& receivers) noexcept;
-        // End of step 10a, dynamic only: refreshes the records of houses a hand sees now and erases those
-        // whose footprint it sees while the house is gone; an unseen record stays as last seen.
+        // End of step 10a, dynamic only: refreshes the records of houses with a vertex of their view extent
+        // lit for the hand and erases those whose footprint it sees while the house is gone; an unseen record
+        // stays as last seen.
         void updateSeenHouses(const Pool<House>& houses, const data::HouseTypeTable& houseTypes);
+        // The hands for which some vertex of the view extent of a house of `type` at `position` is lit.
+        [[nodiscard]] std::uint32_t viewSeers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
+                                              TilePos position) const noexcept;
         // The hands with a viewer on any footprint tile of a house of `type` at `position`.
         [[nodiscard]] std::uint32_t footprintViewers(const data::HouseTypeTable& houseTypes,
                                                      std::uint8_t type, TilePos position) const noexcept;

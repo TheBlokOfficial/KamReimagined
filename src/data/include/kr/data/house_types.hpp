@@ -141,6 +141,9 @@ namespace kr::data {
         std::vector<std::string> equips{};        // barracks: warrior unit keys it equips, UI order
         std::optional<HouseInnRules> inn{};       // the inn only
         std::optional<std::uint16_t> maxGold{};   // the town hall only
+        // Vertex rows above the footprint's top vertex row that the body or site sprite reaches (from the
+        // Houses.rxx pivots, checked by a [kam-remake] test): the house is seen while any of them is lit.
+        std::uint8_t viewRowsAbove = 0;
 
         [[nodiscard]] bool hides(HouseAction action) const noexcept {
             return (hiddenActions >> static_cast<std::uint32_t>(action) & 1U) != 0;
