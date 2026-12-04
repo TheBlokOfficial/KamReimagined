@@ -1,3 +1,5 @@
+#include "footprint_pos.hpp"
+
 #include <kr/core/random.hpp>
 #include <kr/sim/combat_detect.hpp>
 #include <kr/sim/combat_fight.hpp>
@@ -304,6 +306,21 @@ namespace kr::sim {
     bool World::orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source) {
         Group* group = m_groups.get(id);
         const House* target = m_houses.get(house);
+        // ADR-0029 S7: an attack on a remembered house that is gone walks to its entrance, so the hand learns
+        // of the loss only by seeing the empty footprint; dropping the order would tell it at once.
+        if (group != nullptr && m_groups.isAlive(id) && source != OrderSource::Mission &&
+            !m_houses.isAlive(house)) {
+            const auto records = m_fog.seenHouses(group->owner);
+            const auto record = std::ranges::find_if(records, [house](const SeenHouse& seen) {
+                return seen.slot == house.slot && seen.generation == house.generation;
+            });
+            if (record != records.end() && record->type < m_houseTypes.types.size() &&
+                isEnemy(*this, group->owner, record->owner)) {
+                const TilePos entrance =
+                    toTilePos(data::entranceTile(m_houseTypes.types[record->type], record->x, record->y));
+                return orderGroupWalk(id, entrance, std::nullopt, source);
+            }
+        }
         if (group == nullptr || !m_groups.isAlive(id) || target == nullptr || !m_houses.isAlive(house) ||
             !isEnemy(*this, group->owner, target->owner) ||
             (source != OrderSource::Mission &&

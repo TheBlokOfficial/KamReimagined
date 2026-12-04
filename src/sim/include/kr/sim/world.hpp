@@ -582,6 +582,8 @@ namespace kr::sim {
         // without a formation (combat.md E14). False and no change for a group that is not alive, a ranged
         // group (until its house attack exists) or a house that is not a living enemy of the group's owner,
         // or, from any source but Mission, one the owner does not know (FogState::knowsHouse, ADR-0029 S7).
+        // From any source but Mission, a house that is gone but still in the owner's seenHouses records is
+        // walked to instead: orderGroupWalk to its entrance tile.
         bool orderGroupAttackHouse(EntityId<Group> id, EntityId<House> house, OrderSource source);
 
         // ADR-0011 pkt 14 (KaM Remake OrderStorm): the group clears its offenders and targets and every
