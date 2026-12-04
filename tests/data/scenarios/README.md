@@ -273,6 +273,7 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `onSlots` | `true` / `false` | każdy żywy członek stoi na swoim slocie szyku (kafel rozkazu oddziału + przesunięcie slotu), nie jest w kroku, nie ma zadania i patrzy w kierunku oddziału; `false`: żaden nie spełnia wszystkiego naraz |
 | `inside` | `[x0, y0, x1, y1]` | kafel każdego żywego członka leży w prostokącie; brzegi włącznie, `x0 <= x1`, `y0 <= y1` |
 | `distance` | obiekt, patrz niżej | odległość każdego żywego członka od celu leży w przedziale |
+| `canOrderWalk` | `{ "tile": [x, y], "allowed": true/false }` | `World::canOrderWalk(oddział, kafel)` równa się `allowed`: test marszu w UI według tego, co wie właściciel (ADR-0029; kafel nieodkryty lub zapamiętany jako przejezdny jest dozwolony, zapamiętany jako zablokowany nie) |
 | `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
 | `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
 | `foodRequested` | `true` / `false` | flaga `foodRequested` każdego żywego członka (rozkaz `feed` poprosił o jedzenie, jeszcze nic nie oddano) ma tę wartość |
@@ -318,6 +319,7 @@ Jednostka niebędąca żywą nie jest na żadnym kaflu, w żadnym domu, nie ma r
 | `schoolQueue` | tablica 0-5 nazw jednostek | typy w miejscach oczekujących 1..5 po kolei (puste miejsca pominięte), dokładne dopasowanie; pusta tablica: nikt nie czeka |
 | `training` | nazwa jednostki lub `"none"` | typ w miejscu 0 (w szkoleniu) albo `"none"`, gdy miejsce 0 jest puste |
 | `recruits` | liczba | liczba rekrutów w środku koszar (`House::recruits`), dokładne dopasowanie |
+| `rallyPoint` | `[x, y]` / `false` | punkt zbiórki koszar (`House::rallyPoint`), dokładne dopasowanie: kafel albo `false`, gdy punktu nie ma (rozkaz na drzwi go zdejmuje); tylko dla koszar |
 | `eaters` | liczba 0–255 | liczba zajętych miejsc przy stole karczmy (`House::eaters`), dokładne dopasowanie; 0 dla domu bez stołu; zniszczony dom jest błędem |
 | `marketIn`, `marketOut` | obiekt towar → liczba 0–65535, niepusty | zapas wejścia (`House::stock`) i wyjścia (`House::marketOut`) targowiska, dokładne dopasowanie; dom innego typu jest błędem przekładu, zniszczony błędem warunku |
 | `deliveryMode`, `pendingMode` | `"delivery"`, `"closed"` lub `"takeOut"` | rzeczywisty tryb dostaw (`House::deliveryMode`) i oczekujący na przełączenie (`House::pendingMode`), dokładne dopasowanie; zniszczony dom jest błędem warunku |

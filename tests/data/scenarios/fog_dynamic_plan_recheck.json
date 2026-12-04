@@ -44,8 +44,9 @@
     { "at": 3, "tile": [32, 11], "visible": true },
     { "at": 1050, "tile": [29, 8], "visible": false, "overlay": "road", "seenOverlay": "none", "plan": "road" },
     { "at": 1050, "tile": [31, 10], "plan": "house" },
-    { "at": 2500, "tile": [29, 8], "visible": false, "plan": "road" },
-    { "at": 3200, "tile": [29, 8], "visible": true, "plan": "none" },
+    { "at": 2563, "tile": [29, 8], "visible": false, "plan": "road" },
+    { "at": 2564, "tile": [29, 8], "visible": true, "plan": "none" },
+    { "at": 2564, "tile": [31, 10], "plan": "house" },
     { "at": 3200, "tile": [31, 10], "plan": "house" }
   ]
 }
