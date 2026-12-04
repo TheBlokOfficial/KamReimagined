@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai_controllers.hpp"
 #include "build_cursor.hpp"
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
@@ -59,7 +60,9 @@ namespace kr::game {
         // The controllers that queue commands after every tick (ADR-0030); empty: none. With `newMatch` they
         // also run once now, before the first tick; a loaded match passes false, since its saved queue
         // already holds what they queued then. Call before the first advance().
-        void setControllers(content::CommandSource controllers, bool newMatch);
+        void setControllers(std::vector<ai::Assignment> controllers, bool newMatch);
+        // Their parts for a save (ADR-0030 "State"), as they are now; empty for none.
+        [[nodiscard]] std::vector<content::SavedController> savedControllers() const;
 
         // The driver's short verdict, e.g. "expectations passed"; empty until its expectations are all
         // decided and for a match without a driver.
@@ -200,6 +203,7 @@ namespace kr::game {
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
         // The controllers the shared loop runs after every tick, not world state; empty for none yet.
+        ControllerSet m_controllerSet;
         content::CommandSource m_controllers;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;

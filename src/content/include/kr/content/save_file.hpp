@@ -16,11 +16,11 @@
 #include <vector>
 
 // The save container (ADR-0024 "Save container and compatibility"): one `<name>.krsave` file holding a
-// header, the session, the starting snapshot, the command log and the current world. Each part is a
-// length-prefixed block, so the Load list reads the header alone.
+// header, the session, the starting snapshot, the command log, the current world and the AI controllers. Each
+// part is a length-prefixed block, so the Load list reads the header alone.
 namespace kr::content {
 
-    inline constexpr std::uint32_t kSaveContainerVersion = 1;
+    inline constexpr std::uint32_t kSaveContainerVersion = 2; // 2: AI controller parts (ADR-0030)
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -65,12 +65,41 @@ namespace kr::content {
     // the world at that tickCount() before its tick.
     void appendCommandLog(const sim::World& world, std::vector<CommandLogEntry>& log);
 
+    // What plays an AI hand (ADR-0030 "State"): the controller kind and the setup it was made from, as that
+    // setup's own versioned bytes. Stable across controller versions, so a save always restores who plays.
+    struct ControllerAssignment {
+        std::uint8_t hand = 0;
+        std::uint32_t kind = 0;
+        std::uint32_t setupVersion = 0;
+        std::vector<std::byte> setup;
+
+        friend bool operator==(const ControllerAssignment&, const ControllerAssignment&) = default;
+    };
+
+    // The rest of a controller's state, opaque here; one of an unknown kind or version starts it fresh.
+    struct ControllerState {
+        std::uint32_t kind = 0;
+        std::uint32_t version = 0;
+        std::vector<std::byte> bytes;
+
+        friend bool operator==(const ControllerState&, const ControllerState&) = default;
+    };
+
+    struct SavedController {
+        ControllerAssignment assignment;
+        ControllerState state;
+
+        friend bool operator==(const SavedController&, const SavedController&) = default;
+    };
+
     struct SaveFile {
         SaveHeader header;
         SaveSession session;
         std::vector<std::byte> startSnapshot; // sim::saveWorld() before the first tick
         std::vector<CommandLogEntry> commandLog;
         std::vector<std::byte> world; // sim::saveWorld() at the saved tick
+        // The AI hands' controllers at the saved tick, one per hand; outside the world blob and its hash.
+        std::vector<SavedController> controllers;
     };
 
     enum class SaveStatus : std::uint8_t {

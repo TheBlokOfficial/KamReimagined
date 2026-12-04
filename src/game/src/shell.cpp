@@ -532,6 +532,7 @@ namespace kr::game {
         save.startSnapshot = session.startSnapshot();
         save.commandLog = session.commandLog();
         save.world = sim::saveWorld(session.world());
+        save.controllers = session.savedControllers();
         return save;
     }
 
@@ -658,7 +659,8 @@ namespace kr::game {
         content::SaveFile& save = *loaded.save;
         RestoredStart restored{.snapshot = std::move(save.startSnapshot),
                                .log = std::move(save.commandLog),
-                               .camera = save.session.camera};
+                               .camera = save.session.camera,
+                               .controllers = std::move(save.controllers)};
         save.world.clear();
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
         const std::uint8_t localHand = save.session.localHand;
@@ -697,8 +699,11 @@ namespace kr::game {
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};
         }
-        // No hand is AI yet (ADR-0030 S1a assigns them); a loaded match must not rerun the start pass.
-        session.setControllers(controllerSource({}), !restored);
+        // A new match has no AI hand yet (ADR-0030 S1a assigns them), and no controller kind exists to make
+        // a saved one again, so the empty factory drops them; a loaded match must not rerun the start pass.
+        session.setControllers(restored ? restoreControllers(restored->controllers, ai::ControllerFactory{})
+                                        : std::vector<ai::Assignment>{},
+                               !restored);
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName

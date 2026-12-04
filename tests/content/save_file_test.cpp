@@ -186,6 +186,37 @@ TEST_CASE("A truncated or foreign save fails cleanly", "[content][save]") {
     CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Unreadable);
 }
 
+// ADR-0030 "State": the AI controllers' parts are opaque bytes the container keeps as written.
+TEST_CASE("A save round-trips its AI controller parts", "[content][save]") {
+    const fs::path path = tempSave("controllers");
+    SaveFile save = headlessSave();
+    save.controllers = {
+        {.assignment = {.hand = 2, .kind = 7, .setupVersion = 3, .setup = {std::byte{9}, std::byte{8}}},
+         .state = {.kind = 7, .version = 5, .bytes = {std::byte{1}, std::byte{0}, std::byte{255}}}},
+        {.assignment = {.hand = kr::sim::kMaxPlayers - 1, .kind = 1, .setupVersion = 0, .setup = {}},
+         .state = {.kind = 2, .version = 0, .bytes = {}}}};
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto read = kr::content::readSave(path, kFingerprint);
+    REQUIRE(read.status == SaveStatus::Ok);
+    CHECK(read.save->controllers == save.controllers);
+    CHECK(read.save->world == save.world);
+
+    save.controllers[1].assignment.hand = kr::sim::kMaxPlayers;
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt);
+
+    // A container of the version before the controller parts is not read at all.
+    save.controllers.clear();
+    REQUIRE(kr::content::writeSave(path, save));
+    std::string bytes = fileBytes(path);
+    REQUIRE(bytes[4] == static_cast<char>(kr::content::kSaveContainerVersion));
+    bytes[4] = static_cast<char>(1);
+    writeBytes(path, bytes);
+    CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Incompatible);
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Incompatible);
+    fs::remove(path);
+}
+
 // The local hand indexes per-hand state on the first frame, so a hand past the last player is a damaged save.
 TEST_CASE("A save with a local hand past the last player is corrupt", "[content][save]") {
     const fs::path path = tempSave("local_hand");

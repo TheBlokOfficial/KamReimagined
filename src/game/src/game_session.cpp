@@ -64,11 +64,16 @@ namespace kr::game {
         return heightChanged;
     }
 
-    void GameSession::setControllers(content::CommandSource controllers, bool newMatch) {
-        m_controllers = std::move(controllers);
+    void GameSession::setControllers(std::vector<ai::Assignment> controllers, bool newMatch) {
+        m_controllerSet = std::make_shared<std::vector<ai::Assignment>>(std::move(controllers));
+        m_controllers = controllerSource(m_controllerSet);
         if (newMatch) {
             content::startCommandLoop(m_world, m_controllers);
         }
+    }
+
+    std::vector<content::SavedController> GameSession::savedControllers() const {
+        return m_controllerSet ? saveControllers(*m_controllerSet) : std::vector<content::SavedController>{};
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {

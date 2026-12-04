@@ -2,19 +2,17 @@
 
 #include <kr/sim/world.hpp>
 
-#include <memory>
 #include <utility>
 
 namespace kr::game {
 
-    content::CommandSource controllerSource(std::vector<ai::Assignment> controllers) {
-        if (controllers.empty()) {
+    content::CommandSource controllerSource(ControllerSet controllers) {
+        if (!controllers || controllers->empty()) {
             return {};
         }
         // CommandSource is copyable and the controllers are not: the copies share them.
-        auto shared = std::make_shared<std::vector<ai::Assignment>>(std::move(controllers));
-        return [shared](sim::World& world) {
-            for (ai::Assignment& assignment : *shared) {
+        return [controllers = std::move(controllers)](sim::World& world) {
+            for (ai::Assignment& assignment : *controllers) {
                 const sim::PlayerView view(world, assignment.hand);
                 ai::CommandSink sink(assignment.hand, [&world](const sim::IssuedCommand& issued) {
                     world.enqueue(issued.hand, issued.command);
@@ -22,6 +20,36 @@ namespace kr::game {
                 assignment.controller->update(view, sink);
             }
         };
+    }
+
+    std::vector<content::SavedController> saveControllers(const std::vector<ai::Assignment>& controllers) {
+        std::vector<content::SavedController> saved;
+        saved.reserve(controllers.size());
+        for (const ai::Assignment& assignment : controllers) {
+            const ai::Controller& controller = *assignment.controller;
+            saved.push_back({.assignment = {.hand = assignment.hand,
+                                            .kind = controller.kind(),
+                                            .setupVersion = controller.setupVersion(),
+                                            .setup = controller.saveSetup()},
+                             .state = {.kind = controller.kind(),
+                                       .version = controller.stateVersion(),
+                                       .bytes = controller.saveState()}});
+        }
+        return saved;
+    }
+
+    std::vector<ai::Assignment> restoreControllers(std::span<const content::SavedController> saved,
+                                                   const ai::ControllerFactory& factory) {
+        std::vector<ai::Assignment> controllers;
+        for (const content::SavedController& part : saved) {
+            std::unique_ptr<ai::Controller> controller = ai::restoreController(
+                factory, part.assignment.kind, part.assignment.setupVersion, part.assignment.setup,
+                part.state.kind, part.state.version, part.state.bytes);
+            if (controller) {
+                controllers.push_back({.hand = part.assignment.hand, .controller = std::move(controller)});
+            }
+        }
+        return controllers;
     }
 
 }

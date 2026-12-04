@@ -21,7 +21,8 @@ namespace kr::content {
         constexpr std::size_t kPreambleBytes = 12;        // magic, container version, header block length
         constexpr std::size_t kMaxHeaderBytes = 64U * 1024U;
         constexpr std::size_t kTileLookBytes = 4 + 4 * data::kTileLookMaxLayers;
-        constexpr std::size_t kMinLogEntryBytes = 12; // u64 tick and the u32 length of the commands
+        constexpr std::size_t kMinLogEntryBytes = 12;   // u64 tick and the u32 length of the commands
+        constexpr std::size_t kMinControllerBytes = 25; // u8 hand, four u32 fields and two u32 lengths
 
         // Every input of the rules loadWorld() keeps, as loadSimData() reads them; build_menu.json and
         // market.json only feed the UI and drawing.
@@ -207,6 +208,43 @@ namespace kr::content {
             return reader.ok() && reader.remaining() == 0;
         }
 
+        std::vector<std::byte> encodeControllers(const std::vector<SavedController>& controllers) {
+            core::BinaryWriter writer;
+            writer.writeU32(static_cast<std::uint32_t>(controllers.size()));
+            for (const SavedController& controller : controllers) {
+                writer.writeU8(controller.assignment.hand);
+                writer.writeU32(controller.assignment.kind);
+                writer.writeU32(controller.assignment.setupVersion);
+                writer.writeBytes(controller.assignment.setup);
+                writer.writeU32(controller.state.kind);
+                writer.writeU32(controller.state.version);
+                writer.writeBytes(controller.state.bytes);
+            }
+            return writer.takeBuffer();
+        }
+
+        bool decodeControllers(std::span<const std::byte> bytes, std::vector<SavedController>& controllers) {
+            core::BinaryReader reader(bytes);
+            const std::uint32_t count = reader.readU32();
+            if (count > reader.remaining() / kMinControllerBytes) {
+                return false;
+            }
+            controllers.resize(count);
+            for (SavedController& controller : controllers) {
+                controller.assignment.hand =
+                    readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));
+                controller.assignment.kind = reader.readU32();
+                controller.assignment.setupVersion = reader.readU32();
+                const auto setup = reader.readBytes();
+                controller.assignment.setup.assign(setup.begin(), setup.end());
+                controller.state.kind = reader.readU32();
+                controller.state.version = reader.readU32();
+                const auto state = reader.readBytes();
+                controller.state.bytes.assign(state.begin(), state.end());
+            }
+            return reader.ok() && reader.remaining() == 0;
+        }
+
         // The magic, the container version and the header block, from a reader at the start of the file.
         SaveHeaderResult readPreamble(core::BinaryReader& reader, std::uint64_t fingerprint) {
             const std::uint32_t magic = reader.readU32();
@@ -259,6 +297,7 @@ namespace kr::content {
         writer.writeBytes(save.startSnapshot);
         writer.writeBytes(encodeLog(save.commandLog));
         writer.writeBytes(save.world);
+        writer.writeBytes(encodeControllers(save.controllers));
         const std::vector<std::byte>& bytes = writer.buffer();
         return data::writeTextFileAtomic(
             path, std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
@@ -304,7 +343,8 @@ namespace kr::content {
         const auto snapshot = reader.readBytes();
         const bool logOk = decodeLog(reader.readBytes(), save.commandLog);
         const auto world = reader.readBytes();
-        if (!sessionOk || !logOk || !reader.ok() || reader.remaining() != 0) {
+        const bool controllersOk = decodeControllers(reader.readBytes(), save.controllers);
+        if (!sessionOk || !logOk || !controllersOk || !reader.ok() || reader.remaining() != 0) {
             return {.status = SaveStatus::Corrupt, .save = std::nullopt};
         }
         save.startSnapshot.assign(snapshot.begin(), snapshot.end());
