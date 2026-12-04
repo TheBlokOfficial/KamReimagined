@@ -20,6 +20,7 @@ namespace kr::game {
 
         Kind kind = Kind::None;
         MatchResult result = MatchResult::Quit;       // EndMatch
+        bool toCampaign = false;                      // EndMatch: the results Continue of a campaign mission
         std::filesystem::path path;                   // LoadSave, Restart of a loaded match
         std::optional<content::MatchRequest> request; // Restart of a menu match
         std::string text;                             // ShowError
@@ -31,9 +32,10 @@ namespace kr::game {
             transition.path = std::move(path);
             return transition;
         }
-        [[nodiscard]] static Transition endMatch(MatchResult result) {
+        [[nodiscard]] static Transition endMatch(MatchResult result, bool toCampaign = false) {
             Transition transition = ofKind(Kind::EndMatch);
             transition.result = result;
+            transition.toCampaign = toCampaign;
             return transition;
         }
         // Starts the match again from its request. The seed is reset so the shell draws a fresh one.

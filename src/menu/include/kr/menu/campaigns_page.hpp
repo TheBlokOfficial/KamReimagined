@@ -38,6 +38,8 @@ namespace kr::menu {
 
         // The selected campaign; null without a selection.
         [[nodiscard]] const content::CampaignEntry* selected() const noexcept;
+        // The campaign with this id; null when unknown.
+        [[nodiscard]] const content::CampaignEntry* find(const std::string& id) const noexcept;
 
     private:
         void select(ui::UiTree& tree, int key);

@@ -84,6 +84,8 @@ namespace kr::game {
         // What the results screen's Restart button asks for; without it (--map, --scenario) there is no
         // button.
         void setRestart(Transition restart) { m_restart = std::move(restart); }
+        // The match is a campaign mission: its results screen has Continue (to the campaign map).
+        void setCampaign(bool campaign) noexcept { m_campaign = campaign; }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // Classic minimap (whole-map frame, transparent bands), set live from the settings.
@@ -158,6 +160,8 @@ namespace kr::game {
         bool m_verdictTitled = false;         // the scenario's expectation verdict is in the title
         std::optional<ResultsKind> m_results; // the results screen is up with this headline
         std::optional<Transition> m_restart;  // empty: no Restart button
+        bool m_campaign = false;              // results offer Continue to the campaign map
+        bool m_continued = false;             // Continue (not Back to Menu) ended the match
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
         std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave
         std::optional<MatchResult> m_ended; // Back (or no UI to show the popup) ended the match

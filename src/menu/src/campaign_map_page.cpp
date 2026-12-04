@@ -100,6 +100,7 @@ namespace kr::menu {
             return;
         }
         m_selected = mission;
+        m_audioRequest = m_campaign->missions[static_cast<std::size_t>(mission)].briefingAudio;
         m_selectedAtNs = m_clock.nowNs();
         const content::CampaignMission& info = m_campaign->missions[static_cast<std::size_t>(mission)];
         for (std::size_t i = 0; i < m_campaign->missions.size(); ++i) {
@@ -166,6 +167,13 @@ namespace kr::menu {
             }
         }
         return CampaignMapAction::None;
+    }
+
+    bool CampaignMapPage::recordWin(const content::CampaignEntry& campaign, int mission) const {
+        const std::filesystem::path path = data::campaignProgressPath(m_savesDir, campaign.id);
+        data::CampaignProgress progress = data::readCampaignProgress(path);
+        data::recordMissionWin(progress, mission, static_cast<int>(campaign.missions.size()));
+        return data::writeCampaignProgress(path, progress);
     }
 
     std::filesystem::path CampaignMapPage::selectedMapPath() const {

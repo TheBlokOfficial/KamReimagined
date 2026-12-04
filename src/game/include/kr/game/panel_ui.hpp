@@ -120,7 +120,7 @@ namespace kr::game {
     // 280 x 30 buttons at x 30. The rows and charts of G5 and G6 go in the empty area.
     // Playing is the statistics opened during a running match: no header, "Mission time" and Back to game.
     enum class ResultsKind : std::uint8_t { Won, Lost, Canceled, Playing };
-    enum class ResultsChoice : std::uint8_t { None, Restart, Back };
+    enum class ResultsChoice : std::uint8_t { None, Restart, Back, Continue };
     inline constexpr std::int32_t kResultsBackgroundSprite = 7;
     inline constexpr std::int32_t kResultsWallSprite = 17; // the main menu's stone wall
     inline constexpr std::int32_t kResultsWidth = 1024;
@@ -133,6 +133,10 @@ namespace kr::game {
     inline constexpr std::int32_t kResultsButtonWidth = 385; // as wide as the parchment
     inline constexpr std::int32_t kResultsRestartY = 620;
     inline constexpr std::int32_t kResultsBackY = 670;
+    // A campaign mission adds Continue (win: 238, otherwise "To Campaign Map" 1535) above Restart.
+    inline constexpr std::int32_t kResultsContinueY = 570;
+    inline constexpr std::uint32_t kResultsContinueWonText = 238;
+    inline constexpr std::uint32_t kResultsContinueText = 1535;
     inline constexpr std::uint32_t kResultsWonText = 243;
     inline constexpr std::uint32_t kResultsLostText = 244;
     inline constexpr std::uint32_t kResultsCanceledText = 280;
@@ -309,6 +313,9 @@ namespace kr::game {
         // `restartable`. The rows show `stats` of the local hand and the game time of setMatchInfo.
         void showResults(std::optional<ResultsKind> kind, bool restartable, const sim::HandStats& stats,
                          const ResultsCharts& charts, std::int32_t width, std::int32_t height);
+
+        // Whether the next showResults belongs to a campaign mission, which adds the Continue button.
+        void setCampaignResults(bool campaign) noexcept { m_campaignResults = campaign; }
 
         // The results button clicked since the last call, once.
         [[nodiscard]] ResultsChoice takeResultsChoice() noexcept {
@@ -492,6 +499,8 @@ namespace kr::game {
             ui::kNoControl; // the time row's label: its text depends on the kind
         ui::ControlId m_resultsRestart = ui::kNoControl;
         ui::ControlId m_resultsBack = ui::kNoControl;
+        ui::ControlId m_resultsContinue = ui::kNoControl;
+        bool m_campaignResults = false;
         ResultsChoice m_resultsChoice = ResultsChoice::None;
         std::array<ui::ControlId, kChartTabCount> m_chartTabs{};
         ui::ControlId m_chart = ui::kNoControl;
