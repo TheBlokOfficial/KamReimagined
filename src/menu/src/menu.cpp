@@ -49,7 +49,25 @@ namespace kr::menu {
         show(Page::Main);
     }
 
+    bool Menu::recordCampaignWin(const CampaignRef& mission) {
+        const content::CampaignEntry* entry = m_campaigns.find(mission.id);
+        return entry != nullptr && m_campaignMap.recordWin(*entry, mission.mission);
+    }
+
+    void Menu::showCampaignMap(const std::string& id) {
+        const content::CampaignEntry* entry = m_campaigns.find(id);
+        if (entry == nullptr) {
+            show(Page::Main);
+            return;
+        }
+        m_campaignMap.open(m_tree, *entry);
+        show(Page::CampaignMap);
+    }
+
     void Menu::show(Page page) {
+        if (m_current == Page::CampaignMap && page != Page::CampaignMap) {
+            m_campaignMap.stopAudio(); // leaving the map ends the briefing
+        }
         m_current = page;
         ui::ControlId keyList = ui::kNoControl;
         if (page == Page::SingleMap) {
@@ -196,6 +214,8 @@ namespace kr::menu {
                 MenuRequest request{
                     .kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}, .savePath = {}};
                 request.match.mapPath = m_campaignMap.selectedMapPath();
+                m_startedCampaign =
+                    CampaignRef{m_campaignMap.campaign()->id, m_campaignMap.selectedMission()};
                 return request;
             }
             case CampaignMapAction::Back:

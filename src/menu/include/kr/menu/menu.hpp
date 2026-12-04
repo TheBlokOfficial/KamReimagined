@@ -25,6 +25,12 @@
 
 namespace kr::menu {
 
+    // The campaign mission a started match belongs to (mission is 0-based).
+    struct CampaignRef {
+        std::string id;
+        int mission = 0;
+    };
+
     // The main menu (ADR-0024): one widget tree, a page panel centred in the window and one class per page.
     // It reports what the player asked for and reads no simulation state.
     class Menu {
@@ -85,6 +91,24 @@ namespace kr::menu {
             show(Page::Error);
         }
 
+        // The campaign mission the last StartMission request came from, once; none for any other start.
+        [[nodiscard]] std::optional<CampaignRef> takeStartedCampaign() noexcept {
+            return std::exchange(m_startedCampaign, std::nullopt);
+        }
+
+        // A won campaign mission is stored and the next one opens; false when the file could not be written.
+        [[nodiscard]] bool recordCampaignWin(const CampaignRef& mission);
+
+        // The campaign map of `id` with its newest unlocked mission selected; the main page if it is unknown.
+        void showCampaignMap(const std::string& id);
+        void showMain() { show(Page::Main); }
+
+        // The briefing clip the map page asked for since the last call, once; an empty path means stop. The
+        // shell plays it, as the menu cannot reach the audio module.
+        [[nodiscard]] std::optional<std::filesystem::path> takeBriefingAudio() noexcept {
+            return m_campaignMap.takeAudioRequest();
+        }
+
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
 
@@ -110,6 +134,7 @@ namespace kr::menu {
         ui::ControlId m_loadingLabel = ui::kNoControl;
         std::array<ui::ControlId, static_cast<std::size_t>(Page::Count)> m_pages{};
         Page m_current = Page::Main;
+        std::optional<CampaignRef> m_startedCampaign;
         MainPage m_main;
         SinglePlayerPage m_single;
         SingleMapPage m_singleMap;

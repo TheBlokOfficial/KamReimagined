@@ -8,7 +8,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::menu {
@@ -40,6 +42,19 @@ namespace kr::menu {
 
         // The .map next to the selected mission's .dat; empty with nothing selected.
         [[nodiscard]] std::filesystem::path selectedMapPath() const;
+        [[nodiscard]] const content::CampaignEntry* campaign() const noexcept { return m_campaign; }
+        [[nodiscard]] int selectedMission() const noexcept { return m_selected; }
+
+        // A won `mission` of `campaign` is stored: completed, and the next one open. False when the file
+        // could not be written.
+        [[nodiscard]] bool recordWin(const content::CampaignEntry& campaign, int mission) const;
+
+        // The briefing clip to play, once: the selected mission's (an empty path = none, so stop what plays).
+        // A selection and the page opening set it; so does stopAudio.
+        [[nodiscard]] std::optional<std::filesystem::path> takeAudioRequest() noexcept {
+            return std::exchange(m_audioRequest, std::nullopt);
+        }
+        void stopAudio() { m_audioRequest = std::filesystem::path{}; }
 
     private:
         void select(ui::UiTree& tree, int mission);
@@ -51,6 +66,7 @@ namespace kr::menu {
         const content::CampaignEntry* m_campaign = nullptr;
         data::CampaignProgress m_progress;
         int m_selected = -1;
+        std::optional<std::filesystem::path> m_audioRequest;
         platform::Clock m_clock; // UI time: the path dots appear on it
         std::int64_t m_selectedAtNs = 0;
         ui::ControlId m_image = ui::kNoControl;

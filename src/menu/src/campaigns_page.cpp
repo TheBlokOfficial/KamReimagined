@@ -113,6 +113,13 @@ namespace kr::menu {
                    : nullptr;
     }
 
+    const content::CampaignEntry* CampaignsPage::find(const std::string& id) const noexcept {
+        const auto& campaigns = m_catalog.campaigns();
+        const auto found = std::find_if(campaigns.begin(), campaigns.end(),
+                                        [&](const content::CampaignEntry& entry) { return entry.id == id; });
+        return found != campaigns.end() ? &*found : nullptr;
+    }
+
     CampaignsAction CampaignsPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
         for (const ui::UiListSelect& change : update.selections) {
             if (change.control == m_list) {

@@ -178,6 +178,9 @@ namespace kr::game {
         m_resultsRestart =
             m_tree.addMenuButton({kResultsButtonX, kResultsRestartY, kResultsButtonWidth, kMenuButtonHeight},
                                  m_texts.text(kResultsRestartText), m_resultsLayout);
+        m_resultsContinue =
+            m_tree.addMenuButton({kResultsButtonX, kResultsContinueY, kResultsButtonWidth, kMenuButtonHeight},
+                                 m_texts.text(kResultsContinueText), m_resultsLayout);
         m_resultsBack =
             m_tree.addMenuButton({kResultsButtonX, kResultsBackY, kResultsButtonWidth, kMenuButtonHeight},
                                  m_texts.text(kResultsBackText), m_resultsLayout);
@@ -260,6 +263,10 @@ namespace kr::game {
             m_tree.control(m_resultsValues[row]).text = std::to_string(counts[row]);
         }
         m_tree.control(m_resultsValues.back()).text = formatGameTime(m_tickCount);
+        ui::Control& proceed = m_tree.control(m_resultsContinue);
+        proceed.visible = m_campaignResults && !playing;
+        proceed.text =
+            m_texts.text(*kind == ResultsKind::Won ? kResultsContinueWonText : kResultsContinueText);
         m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won && !playing;
         // Citizens, Houses and Resources need an economy: they are off in a fighting mission.
         if (charts.fight) {
@@ -752,6 +759,8 @@ namespace kr::game {
                     m_resultsChoice = ResultsChoice::Restart;
                 } else if (click.control == m_resultsBack) {
                     m_resultsChoice = ResultsChoice::Back;
+                } else if (click.control == m_resultsContinue) {
+                    m_resultsChoice = ResultsChoice::Continue;
                 }
             }
             result.scrollClicked = result.scrollClicked || (click.control == m_army.scroll() &&

@@ -229,6 +229,23 @@ namespace kr::game {
         }
     }
 
+    // The briefing is a music file and the audio module has only the music channel, so it replaces the
+    // playlist's track; once it is stopped the playlist goes on with its next track.
+    void Shell::playBriefing() {
+        const std::optional<std::filesystem::path> clip = m_menu->takeBriefingAudio();
+        if (!clip || m_audio == nullptr) {
+            return;
+        }
+        if (!clip->empty()) {
+            if (const std::string error = m_audio->playMusic(*clip); !error.empty()) {
+                std::fprintf(stderr, "warning: %s\n", error.c_str());
+            }
+            m_briefingPlaying = true;
+        } else if (std::exchange(m_briefingPlaying, false)) {
+            m_audio->nextTrack();
+        }
+    }
+
     void Shell::loadClickSounds() {
         const std::filesystem::path kam = resolveKamDir(m_options);
         // The original click is sound 9 of the effects bank (TKMSoundEffectOriginal.sfxClick); the stone
@@ -337,12 +354,30 @@ namespace kr::game {
                     return 1;
                 }
                 break;
-            case Transition::Kind::EndMatch:
-                endMatch();
+            case Transition::Kind::EndMatch: {
+                const std::optional<menu::CampaignRef> campaign =
+                    std::exchange(m_matchCampaign, std::nullopt);
+                if (!campaign) {
+                    endMatch();
+                    break;
+                }
+                // Only a win changes the progress; Quit and Lost leave it as it was.
+                closeMatch();
+                if (transition.result == MatchResult::Won && !m_menu->recordCampaignWin(*campaign)) {
+                    std::fprintf(stderr, "warning: cannot write the progress of campaign %s\n",
+                                 campaign->id.c_str());
+                }
+                if (transition.toCampaign) {
+                    m_menu->showCampaignMap(campaign->id); // reopens it, so the newly opened flag shows
+                } else {
+                    m_menu->showMain();
+                }
                 break;
+            }
             case Transition::Kind::Restart:
                 // Only menu matches carry a Restart, so the menu exists; it draws the loading page, then the
                 // next frame builds the match as StartMission does.
+                m_menuCampaign = m_matchCampaign; // a restart is the same mission
                 endMatch();
                 m_menu->showLoading();
                 if (transition.request) {
@@ -407,6 +442,7 @@ namespace kr::game {
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
             m_menuRequest = request.match;
+            m_menuCampaign = m_menu->takeStartedCampaign();
             return Transition::startMission();
         case menu::MenuRequest::Kind::Quit:
             return Transition::quit();
@@ -423,6 +459,7 @@ namespace kr::game {
         case menu::MenuRequest::Kind::None:
             break;
         }
+        playBriefing();
         glViewport(0, 0, size.width, size.height);
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -532,6 +569,7 @@ namespace kr::game {
             }
         } else {
             fromMenu = m_menuRequest.has_value();
+            m_matchCampaign = fromMenu ? std::exchange(m_menuCampaign, std::nullopt) : std::nullopt;
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
             if (fromMenu) {
                 restart = Transition::restart(request); // before the seed and --hand are put in
@@ -600,6 +638,7 @@ namespace kr::game {
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt);
+        m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
             m_match->setRestart(std::move(*restart));
         }
@@ -626,6 +665,7 @@ namespace kr::game {
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
                    std::move(restored));
+        m_matchCampaign.reset();
         m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
         return true;
     }

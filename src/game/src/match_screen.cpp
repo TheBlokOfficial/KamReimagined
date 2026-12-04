@@ -120,7 +120,7 @@ namespace kr::game {
         if (!m_loadPath.empty()) {
             return Transition::loadSave(std::move(m_loadPath)); // the shell closes this match silently
         }
-        return m_ended ? Transition::endMatch(*m_ended) : Transition::none();
+        return m_ended ? Transition::endMatch(*m_ended, m_continued) : Transition::none();
     }
 
     // The results screen is a pause source of its own and blocks the player like the hold popup.
@@ -206,6 +206,7 @@ namespace kr::game {
             for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
                 charts.colors[hand] = m_session.playerColor(hand).value_or(data::Rgb8{255, 255, 255});
             }
+            m_ui->panel().setCampaignResults(m_campaign);
             m_ui->panel().showResults(m_results, m_restart.has_value(),
                                       m_session.world().handStats(m_input.localHand()), charts, size.width,
                                       size.height);
@@ -242,6 +243,9 @@ namespace kr::game {
             case ResultsChoice::Restart:
                 m_restarting = m_restart.has_value();
                 break;
+            case ResultsChoice::Continue:
+                m_continued = true;
+                [[fallthrough]];
             case ResultsChoice::Back:
                 if (*m_results == ResultsKind::Playing) { // Back to game: the match goes on
                     m_results.reset();

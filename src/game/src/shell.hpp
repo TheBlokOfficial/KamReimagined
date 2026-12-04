@@ -92,6 +92,8 @@ namespace kr::game {
         void playClicks();
         // The track buttons of the match's menu page, the playlist clock and the title shown on the page.
         void updateMusic();
+        // Plays or stops the briefing clip the campaign map asked for.
+        void playBriefing();
         // Live language switch from the Options page: reloads texts (and fonts if needed), rebuilds the menu
         // and returns to the Options page.
         void switchLanguage(const std::string& code);
@@ -121,6 +123,12 @@ namespace kr::game {
         std::optional<Transition> m_liveTransition; // a transition a live frame produced, for runLoop
         bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
         std::optional<std::filesystem::path> m_pendingLoad; // likewise for the save to continue
+        // The campaign mission of the pending start (from the menu or a Restart) and of the running match;
+        // none for any other match, and a loaded save has no campaign (the save header does not carry it).
+        std::optional<menu::CampaignRef> m_menuCampaign;
+        std::optional<menu::CampaignRef> m_matchCampaign;
+        bool m_briefingPlaying =
+            false; // the briefing clip took the music channel; the playlist resumes after
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
