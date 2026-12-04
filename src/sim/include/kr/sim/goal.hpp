@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 // Mission goals (ADR-0025): conditions in the small condition language of mission-goals-end.md, kept per hand
@@ -50,9 +51,12 @@ namespace kr::sim {
     inline constexpr std::uint32_t kMaxGoalsPerHand = 255;
     inline constexpr std::uint32_t kMaxGoalNodes = 255;
 
-    // Whether `goal` is a well-formed tree World can judge: at least one and at most kMaxGoalNodes nodes,
+    // Whether `nodes` is a well-formed tree World can judge: at least one and at most kMaxGoalNodes nodes,
     // known kinds and operators, a hand below kMaxPlayers, an Outcome of Won or Lost, type bits below the
     // given type counts only, leaves of size 1 and every subtree exactly covered by its children.
+    [[nodiscard]] bool isValidCondition(std::span<const ConditionNode> nodes, std::size_t houseTypeCount,
+                                        std::size_t unitTypeCount) noexcept;
+    // A known kind and a tree isValidCondition takes.
     [[nodiscard]] bool isValidGoal(const Goal& goal, std::size_t houseTypeCount,
                                    std::size_t unitTypeCount) noexcept;
 

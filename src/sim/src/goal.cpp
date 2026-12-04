@@ -33,16 +33,16 @@ namespace kr::sim {
 
     }
 
-    bool isValidGoal(const Goal& goal, std::size_t houseTypeCount, std::size_t unitTypeCount) noexcept {
-        const std::size_t count = goal.nodes.size();
-        if (goal.kind > GoalKind::Survive || count == 0 || count > kMaxGoalNodes ||
-            goal.nodes[0].size != count) {
+    bool isValidCondition(std::span<const ConditionNode> nodes, std::size_t houseTypeCount,
+                          std::size_t unitTypeCount) noexcept {
+        const std::size_t count = nodes.size();
+        if (count == 0 || count > kMaxGoalNodes || nodes[0].size != count) {
             return false;
         }
         const std::uint64_t houseMask = typeBits(houseTypeCount);
         const std::uint64_t unitMask = typeBits(unitTypeCount);
         for (std::size_t i = 0; i < count; ++i) {
-            const ConditionNode& node = goal.nodes[i];
+            const ConditionNode& node = nodes[i];
             if (node.kind > ConditionKind::Any || node.op > CompareOp::AtMost || node.hand >= kMaxPlayers ||
                 (node.outcome != HandOutcome::Won && node.outcome != HandOutcome::Lost) ||
                 (node.houses & ~houseMask) != 0 || (node.units & ~unitMask) != 0 || node.size == 0 ||
@@ -58,7 +58,7 @@ namespace kr::sim {
             // The children must tile the subtree exactly, so no subtree reaches past its parent's.
             const std::size_t end = i + node.size;
             for (std::size_t child = i + 1; child < end;) {
-                const std::size_t step = goal.nodes[child].size;
+                const std::size_t step = nodes[child].size;
                 if (step == 0 || child + step > end) {
                     return false;
                 }
@@ -66,6 +66,10 @@ namespace kr::sim {
             }
         }
         return true;
+    }
+
+    bool isValidGoal(const Goal& goal, std::size_t houseTypeCount, std::size_t unitTypeCount) noexcept {
+        return goal.kind <= GoalKind::Survive && isValidCondition(goal.nodes, houseTypeCount, unitTypeCount);
     }
 
     bool World::setGoals(std::uint8_t hand, std::vector<Goal> goals) {

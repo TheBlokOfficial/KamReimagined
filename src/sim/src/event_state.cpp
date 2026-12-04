@@ -1,0 +1,179 @@
+#include "condition_visit.hpp"
+
+#include <kr/core/archive.hpp>
+#include <kr/sim/event_state.hpp>
+#include <kr/sim/world.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace kr::sim {
+
+    namespace {
+
+        template <class Variant, std::size_t... Index>
+        bool emplaceAction(Variant& action, std::size_t index, std::index_sequence<Index...> /*all*/) {
+            return ((index == Index ? (action.template emplace<Index>(), true) : false) || ...);
+        }
+
+        template <class Ar, class Action> void visitActionFields(Ar& ar, Action& message) {
+            ar.value(message.hand);
+            ar.value(message.text);
+        }
+
+        // u8 alternative index, then the alternative's fields; a load with an unknown index fails.
+        template <class Ar, class Action> void visitAction(Ar& ar, Action& action) {
+            if constexpr (Ar::kLoading) {
+                std::uint8_t index = 0;
+                ar.value(index);
+                if (!ar.ok()) {
+                    return;
+                }
+                if (!emplaceAction(action, index, std::make_index_sequence<std::variant_size_v<EventAction>>{})) {
+                    ar.check(false);
+                    return;
+                }
+            } else {
+                ar.value(static_cast<std::uint8_t>(action.index()));
+            }
+            std::visit([&ar](auto& alternative) { visitActionFields(ar, alternative); }, action);
+        }
+
+        template <class Ar, class Event> void visitEvent(Ar& ar, Event& event) {
+            visitConditionNodes(ar, event.when);
+            ar.value(event.on.kind);
+            ar.value(event.on.hand);
+            ar.value(event.on.by);
+            auto actionCount = static_cast<std::uint32_t>(event.actions.size());
+            ar.count(actionCount, kMaxEventActions);
+            if constexpr (Ar::kLoading) {
+                if (ar.ok()) {
+                    event.actions.resize(actionCount);
+                }
+            }
+            for (auto& action : event.actions) {
+                visitAction(ar, action);
+                if (!ar.ok()) {
+                    return;
+                }
+            }
+            ar.value(event.fired);
+        }
+
+    }
+
+    bool isValidEvent(const MissionEvent& event, std::size_t houseTypeCount, std::size_t unitTypeCount) noexcept {
+        return event.on == EventFilter{} && !event.actions.empty() && event.actions.size() <= kMaxEventActions &&
+               isValidCondition(event.when, houseTypeCount, unitTypeCount) &&
+               std::ranges::all_of(event.actions, [](const EventAction& action) {
+                   return std::visit([](const MessageAction& message) { return message.hand < kMaxPlayers; },
+                                     action);
+               });
+    }
+
+    bool EventState::isValid(std::size_t houseTypeCount, std::size_t unitTypeCount,
+                             std::uint32_t tick) const noexcept {
+        if (events.size() > kMaxMissionEvents) {
+            return false;
+        }
+        std::array<std::size_t, kMaxPlayers> delivered{};
+        for (const MissionEvent& event : events) {
+            if (!isValidEvent(event, houseTypeCount, unitTypeCount)) {
+                return false;
+            }
+            for (const EventAction& action : event.actions) {
+                if (const auto* message = std::get_if<MessageAction>(&action); message != nullptr && event.fired) {
+                    ++delivered[message->hand];
+                }
+            }
+        }
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            const std::vector<MessageLogEntry>& log = logs[hand];
+            if (log.size() > delivered[hand] ||
+                !std::ranges::is_sorted(log, {}, &MessageLogEntry::tick) ||
+                (!log.empty() && log.back().tick > tick)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    template <class Ar, class Self> void EventState::visit(Ar& ar, Self& self) {
+        ar.marker("events");
+        auto eventCount = static_cast<std::uint32_t>(self.events.size());
+        ar.count(eventCount, kMaxMissionEvents);
+        if constexpr (Ar::kLoading) {
+            if (ar.ok()) {
+                self.events.resize(eventCount);
+            }
+        }
+        for (auto& event : self.events) {
+            visitEvent(ar, event);
+            if (!ar.ok()) {
+                return;
+            }
+        }
+        for (auto& log : self.logs) {
+            auto entryCount = static_cast<std::uint32_t>(log.size());
+            ar.count(entryCount, kMaxMissionEvents * kMaxEventActions);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    return;
+                }
+                log.resize(entryCount);
+            }
+            for (auto& entry : log) {
+                ar.value(entry.tick);
+                ar.value(entry.text);
+            }
+        }
+    }
+
+    template void EventState::visit<core::SaveArchive, const EventState>(core::SaveArchive&, const EventState&);
+    template void EventState::visit<core::LoadArchive, EventState>(core::LoadArchive&, EventState&);
+    template void EventState::visit<core::HashArchive, const EventState>(core::HashArchive&, const EventState&);
+    template void EventState::visit<core::SchemaArchive, const EventState>(core::SchemaArchive&,
+                                                                          const EventState&);
+
+    // ADR-0031 slot 15b: in file order; `fired` is set before the actions run.
+    void World::updateEvents() {
+        for (MissionEvent& event : m_missionEvents.events) {
+            if (event.fired || !conditionHolds(event.when, 0)) {
+                continue;
+            }
+            event.fired = true;
+            for (const EventAction& action : event.actions) {
+                std::visit(
+                    [this](const MessageAction& message) {
+                        m_missionEvents.logs[message.hand].push_back({m_tick, message.text});
+                        m_events.emplace_back(MissionMessage{message.hand, message.text});
+                    },
+                    action);
+            }
+        }
+    }
+
+    bool World::setMissionEvents(std::vector<MissionEvent> events) {
+        EventState state;
+        state.events = std::move(events);
+        if (!state.isValid(m_houseTypes.types.size(), m_unitDefinitions.types.types.size(), m_tick)) {
+            return false;
+        }
+        m_missionEvents = std::move(state);
+        return true;
+    }
+
+    std::span<const MessageLogEntry> World::messageLog(std::uint8_t hand) const noexcept {
+        if (hand >= kMaxPlayers) {
+            return {};
+        }
+        return m_missionEvents.logs[hand];
+    }
+
+}

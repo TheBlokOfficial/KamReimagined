@@ -251,11 +251,20 @@ namespace kr::sim {
 
         friend bool operator==(const HandAttacked&, const HandAttacked&) = default;
     };
+    // A mission event's message action delivered `text` (an index into the mission's .libx, resolved at
+    // display time) to `hand`, a Lost hand included (ADR-0031, Remake's script ShowMsg);
+    // World::messageLog keeps the record.
+    struct MissionMessage {
+        std::uint8_t hand = 0;
+        std::uint16_t text = 0;
+
+        friend bool operator==(const MissionMessage&, const MissionMessage&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
                      PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
                      HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked,
-                     BeastNoise>;
+                     BeastNoise, MissionMessage>;
 
 }

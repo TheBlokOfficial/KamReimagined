@@ -1029,6 +1029,8 @@ namespace kr::sim {
         }
         // ADR-0025: after every change to the hand statistics, so a goal is decided in the tick it is met.
         updateGoals();
+        // ADR-0031 slot 15b: the mission events see the goals' result of this tick.
+        updateEvents();
         // ADR-0025 G6: the charts read the tick's final statistics.
         sampleCharts();
         // Last of the tick's writes.

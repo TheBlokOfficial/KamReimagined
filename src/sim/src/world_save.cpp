@@ -1,4 +1,5 @@
 #include "command_visit.hpp"
+#include "condition_visit.hpp"
 #include "ware_slot.hpp"
 #include "world_internal.hpp"
 
@@ -90,26 +91,9 @@ namespace kr::sim {
             return count == kMaxLockableHouseTypes ? ~0U : (1U << count) - 1U;
         }
 
-        // Every field of every node, whatever its kind uses, so the layout does not depend on the values.
         template <class Ar, class G> void visitGoal(Ar& ar, G& goal) {
             ar.value(goal.kind);
-            auto nodeCount = static_cast<std::uint32_t>(goal.nodes.size());
-            ar.count(nodeCount, kMaxGoalNodes);
-            if constexpr (Ar::kLoading) {
-                if (ar.ok()) {
-                    goal.nodes.resize(nodeCount);
-                }
-            }
-            for (auto& node : goal.nodes) {
-                ar.value(node.kind);
-                ar.value(node.op);
-                ar.value(node.hand);
-                ar.value(node.outcome);
-                ar.value(node.value);
-                ar.value(node.houses);
-                ar.value(node.units);
-                ar.value(node.size);
-            }
+            visitConditionNodes(ar, goal.nodes);
         }
 
         // Precondition: sample < chart.size().
