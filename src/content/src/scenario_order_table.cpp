@@ -326,11 +326,12 @@ namespace kr::content {
             return sim::OrderGroupAttackUnit{group, target};
         }
 
-        Cmd attackHouseCommand(const sim::World& world, const ScenarioOrder& order, GroupId group,
+        Cmd attackHouseCommand(const sim::World&, const ScenarioOrder& order, GroupId group,
                                const ScenarioIds& ids) {
-            return withHouse(world, order, ids, [&](sim::EntityId<sim::House> house) {
-                return sim::OrderGroupAttackHouse{group, house};
-            });
+            // A house that is gone is still named, as a player's attack on a remembered house names it
+            // (ADR-0029 S7): the world decides what the order becomes.
+            const auto house = idOf<sim::EntityId<sim::House>>(ids, order.target);
+            return house ? Cmd{sim::OrderGroupAttackHouse{group, *house}} : std::nullopt;
         }
 
         Cmd stormCommand(const sim::World&, const ScenarioOrder&, GroupId group, const ScenarioIds&) {
