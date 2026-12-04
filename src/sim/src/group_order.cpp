@@ -6,6 +6,7 @@
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/formation_assignment.hpp>
 #include <kr/sim/group_combat.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
@@ -193,6 +194,26 @@ namespace kr::sim {
         }
         const Unit* leader = m_units.get(group->members.front());
         return leader != nullptr && leaderReaches(*leader, tile);
+    }
+
+    bool World::believesPassable(std::uint8_t hand, TilePos tile, Passability passability) const noexcept {
+        return (computePassability(playerSurroundings(*this, hand, tile), m_passabilityRules) &
+                passabilityBit(passability)) != 0;
+    }
+
+    bool World::canOrderWalk(EntityId<Group> id, TilePos tile) const noexcept {
+        const Group* group = m_groups.get(id);
+        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        if (!m_fog.isExplored(group->owner, tile)) {
+            return true;
+        }
+        if (m_fog.isVisible(group->owner, tile)) {
+            return canGroupWalkTo(id, tile);
+        }
+        const Unit* leader = m_units.get(group->members.front());
+        return leader != nullptr && believesPassable(group->owner, tile, passabilityOf(leader->type));
     }
 
     bool World::orderGroupHalt(EntityId<Group> id) {
