@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "Walk and rally onto unexplored ground are allowed whatever the live ground is (ADR-0029 S11b): hand 0's militia stands at (6,4) and never sees the water strip at x >= 30, so World::canOrderWalk and the barracks' rally point accept (35,5), which is sea. A visible water tile (9,4) is refused by both. The walk order onto the unreachable target ends on the nearest tile of the leader's area (x = 29). Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass", "~": "water" },
+    "rows": [
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      ".........~....................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~",
+      "..............................~~~~~~~~~~"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "barracks", "type": "barracks", "owner": 0, "at": [4, 10] } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [6, 4], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 10, "hand": 0, "rallyPoint": { "house": "barracks", "at": [35, 5] } },
+    { "tick": 30, "hand": 0, "rallyPoint": { "house": "barracks", "at": [9, 4] } },
+    { "tick": 50, "group": "scout", "walk": [35, 5], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 5, "tile": [35, 5], "explored": false },
+    { "at": 5, "tile": [9, 4], "visible": true },
+    { "at": 5, "group": "scout", "canOrderWalk": { "tile": [35, 5], "allowed": true } },
+    { "at": 5, "group": "scout", "canOrderWalk": { "tile": [9, 4], "allowed": false } },
+    { "at": 5, "group": "scout", "canOrderWalk": { "tile": [7, 4], "allowed": true } },
+    { "at": 20, "house": "barracks", "rallyPoint": [35, 5] },
+    { "at": 40, "house": "barracks", "rallyPoint": [35, 5] },
+    { "by": 900, "group": "scout", "orderDone": true, "inside": [28, 0, 29, 11] }
+  ]
+}

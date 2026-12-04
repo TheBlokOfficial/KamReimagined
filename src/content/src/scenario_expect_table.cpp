@@ -208,6 +208,42 @@ namespace kr::content {
                               entry.group.distance.emplace());
         }
 
+        // {"tile": [x, y], "allowed": true | false}
+        bool parseCanOrderWalk(Parser& p, const JsonValue& object, const ExpectCondition& row,
+                               const std::string& path, E& entry) {
+            const JsonValue value = object.find(row.key);
+            const std::string where = memberPath(path, row.key);
+            std::optional<bool> allowed;
+            if (!p.isObject(value, where) || !p.keys(value, where, {"tile", "allowed"}) ||
+                !p.point(value.find("tile"), memberPath(where, "tile"),
+                         entry.group.canOrderWalk.emplace().tile) ||
+                !p.optionalBool(value, "allowed", where, allowed)) {
+                return false;
+            }
+            if (!allowed) {
+                return p.fail(value, where, "needs allowed");
+            }
+            entry.group.canOrderWalk->allowed = *allowed;
+            return true;
+        }
+
+        // [x, y] for a point set there, false for none.
+        bool parseRallyPoint(Parser& p, const JsonValue& object, const ExpectCondition& row,
+                             const std::string& path, E& entry) {
+            const JsonValue value = object.find(row.key);
+            const std::string where = memberPath(path, row.key);
+            auto& want = entry.house.rallyPoint.emplace();
+            if (value.isArray()) {
+                want.set = true;
+                return p.point(value, where, want.tile);
+            }
+            bool none = true;
+            if (!data::json_fields::readBool(value, where, none, p.error())) {
+                return false;
+            }
+            return !none || p.fail(value, where, "must be [x, y] or false");
+        }
+
         bool parseOnTile(Parser& p, const JsonValue& object, const ExpectCondition& row,
                          const std::string& path, E& entry) {
             return p.point(object.find(row.key), memberPath(path, row.key), entry.unit.onTile.emplace());
@@ -539,6 +575,31 @@ namespace kr::content {
             }
         }
 
+        void groupCanOrderWalk(C& c) {
+            const auto& want = c.entry.group.canOrderWalk;
+            if (!want) {
+                return;
+            }
+            const sim::TilePos tile{want->tile.x, want->tile.y};
+            flag(c, "canOrderWalk " + tileText(tile), want->allowed, c.world.canOrderWalk(c.groupId, tile));
+        }
+
+        void houseRallyPoint(C& c) {
+            const auto& want = c.entry.house.rallyPoint;
+            if (!known(c, want.has_value(), "rallyPoint")) {
+                return;
+            }
+            const auto text = [](const std::optional<sim::TilePos>& tile) {
+                return tile ? tileText(*tile) : std::string("none");
+            };
+            const std::optional<sim::TilePos> expected =
+                want->set ? std::optional(sim::TilePos{want->tile.x, want->tile.y}) : std::nullopt;
+            if (c.house->rallyPoint != expected) {
+                c.add(c.subject + "rallyPoint = " + text(c.house->rallyPoint) + ", expected " +
+                      text(expected));
+            }
+        }
+
         void houseDestroyed(C& c) {
             flag(c, "destroyed", c.entry.house.destroyed, c.house == nullptr);
         }
@@ -810,6 +871,7 @@ namespace kr::content {
                      });
              }},
             {"projectilesMin", kGroup, parseInt<g, &GE::projectilesMin, 1>, groupProjectiles},
+            {"canOrderWalk", kGroup, parseCanOrderWalk, groupCanOrderWalk},
 
             // Unit.
             {"alive", kUnit, parseBool<u, &UE::alive>,
@@ -934,6 +996,7 @@ namespace kr::content {
                             c.entry.house.eaters);
                  }
              }},
+            {"rallyPoint", kHouse, parseRallyPoint, houseRallyPoint},
             {"training", kHouse, parseTraining, houseTraining},
             {"schoolQueue", kHouse, parseList<&HE::schoolQueue, 5>, houseSchoolQueue},
 

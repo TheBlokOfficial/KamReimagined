@@ -278,6 +278,13 @@ namespace kr::content {
         std::optional<std::uint32_t> max100;
     };
 
+    // World::canOrderWalk(group, tile) equals `allowed`: the UI's walk test by what the owner knows
+    // (ADR-0029).
+    struct ScenarioWalkCheck {
+        ScenarioPoint tile;
+        bool allowed = true;
+    };
+
     // Conditions on every living member of a group. `alive` is the exact count of living members;
     // aliveMin / aliveMax bound it (not together with `alive`; min <= max).
     struct ScenarioGroupExpect {
@@ -299,6 +306,13 @@ namespace kr::content {
         // Every living member's foodRequested flag equals it (the Feed order asked food, none handed over
         // yet).
         std::optional<bool> foodRequested;
+        std::optional<ScenarioWalkCheck> canOrderWalk;
+    };
+
+    // A barracks' rally point: `set` false means none is set.
+    struct ScenarioRallyExpect {
+        bool set = false;
+        ScenarioPoint tile;
     };
 
     // The thought a unit shows (sim::shownThought), in sim::UnitThought order; `game` maps it by cast.
@@ -369,6 +383,7 @@ namespace kr::content {
         std::optional<ScenarioDeliveryMode> deliveryMode;     // the real mode
         std::optional<ScenarioDeliveryMode> pendingMode;      // the mode waiting for its flip
         std::optional<ScenarioWoodcutterMode> woodcutterMode; // House::woodcutterMode
+        std::optional<ScenarioRallyExpect> rallyPoint;        // barracks: House::rallyPoint, exact
     };
 
     // Counts over the tiles of `rect`. A tree is a tile holding a growing or full tree, a sapling included

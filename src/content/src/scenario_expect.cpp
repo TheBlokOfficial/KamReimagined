@@ -93,6 +93,7 @@ namespace kr::content {
                     return false;
                 }
                 c.subject = "group " + entry.id + " ";
+                c.groupId = *id;
                 c.group = c.world.groups().get(*id);
                 if (c.group != nullptr) {
                     for (std::size_t i = 0; i < c.group->members.size(); ++i) {
