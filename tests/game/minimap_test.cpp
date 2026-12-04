@@ -26,7 +26,7 @@ namespace {
         return bits;
     }
 
-    const MinimapSettings kSettings{4, 32};
+    const MinimapSettings kSettings; // margin 4, minimum 32
 
 }
 
@@ -234,14 +234,27 @@ TEST_CASE("fogShade levels: unexplored black, remembered grey, visible plain", "
 }
 
 TEST_CASE("minimap settings parse and reject bad files", "[game][minimap]") {
-    const auto good = kr::data::parseMinimapSettings(R"({"margin": 6, "minimumSize": 40})");
+    const auto good = kr::data::parseMinimapSettings(
+        R"({"margin": 6, "minimumSize": 40, "roadColor": "#102030", "animalColors": {"wolf": "#B0B0B0", "fish": "#0080B0"}})");
     REQUIRE(good.ok());
     CHECK(good.settings.margin == 6);
     CHECK(good.settings.minimumSize == 40);
+    CHECK(good.settings.roadColor == kr::data::Rgb8{0x10, 0x20, 0x30});
+    REQUIRE(good.settings.animalColors.size() == 2);
+    CHECK(good.settings.animalColors[1].key == "fish");
+    CHECK(good.settings.animalColors[1].color == kr::data::Rgb8{0x00, 0x80, 0xB0});
 
+    const char* const tail = R"("roadColor": "#102030", "animalColors": {})";
     CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6})").ok());
-    CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6, "minimumSize": 0})").ok());
-    CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6, "minimumSize": 32, "extra": 1})").ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6, "minimumSize": 32})").ok());
+    CHECK_FALSE(
+        kr::data::parseMinimapSettings(std::string(R"({"margin": 6, "minimumSize": 0, )") + tail + "}").ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(
+                    std::string(R"({"margin": 6, "minimumSize": 32, "extra": 1, )") + tail + "}")
+                    .ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(
+                    R"({"margin": 6, "minimumSize": 32, "roadColor": "red", "animalColors": {}})")
+                    .ok());
 }
 
 TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
@@ -250,4 +263,5 @@ TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
     REQUIRE(shipped.ok());
     CHECK(shipped.settings.margin == 4);
     CHECK(shipped.settings.minimumSize == 32);
+    CHECK(shipped.settings.animalColors.size() == 8);
 }

@@ -1,4 +1,15 @@
 {
-    "margin": 4,
-    "minimumSize": 32
+  "margin": 4,
+  "minimumSize": 32,
+  "roadColor": "#C8B48C",
+  "animalColors": {
+    "wolf": "#B0B0B0",
+    "fish": "#0080B0",
+    "watersnake": "#0080B0",
+    "seastar": "#B0B080",
+    "duck": "#B0B080",
+    "crab": "#B0B000",
+    "waterflower": "#B080B0",
+    "waterleaf": "#00B000"
+  }
 }

@@ -1,5 +1,6 @@
 #include "minimap.hpp"
 
+#include <kr/data/house_footprint.hpp>
 #include <kr/game/fog_texture.hpp>
 #include <kr/render/terrain_shading.hpp>
 
@@ -317,17 +318,166 @@ namespace kr::game {
         return image;
     }
 
+    namespace {
+
+        // Fills the pixels of tile (x, y): [floor(start), max(first + 1, ceil(end))), clipped to the drawn
+        // area.
+        void fillTile(std::vector<std::uint8_t>& image, const MinimapFit& fit, std::int32_t x, std::int32_t y,
+                      data::Rgb8 colour) {
+            const MinimapPoint low = tileToPixel(fit, {static_cast<std::int64_t>(x) << kMinimapFractionBits,
+                                                       static_cast<std::int64_t>(y) << kMinimapFractionBits});
+            const MinimapPoint high =
+                tileToPixel(fit, {static_cast<std::int64_t>(x + 1) << kMinimapFractionBits,
+                                  static_cast<std::int64_t>(y + 1) << kMinimapFractionBits});
+            const auto first = [](std::int64_t value) {
+                return static_cast<std::int32_t>(value >> kMinimapFractionBits);
+            };
+            const auto end = [&](std::int64_t value, std::int32_t begin) {
+                const std::int64_t ceiled = (value + (1 << kMinimapFractionBits) - 1) >> kMinimapFractionBits;
+                return static_cast<std::int32_t>(std::max<std::int64_t>(begin + 1, ceiled));
+            };
+            const std::int32_t px0 = first(low.x);
+            const std::int32_t py0 = first(low.y);
+            const std::int32_t xFrom = std::max(px0, fit.offsetX);
+            const std::int32_t xTo = std::min(end(high.x, px0), fit.offsetX + fit.drawWidth);
+            const std::int32_t yFrom = std::max(py0, fit.offsetY);
+            const std::int32_t yTo = std::min(end(high.y, py0), fit.offsetY + fit.drawHeight);
+            for (std::int32_t py = yFrom; py < yTo; ++py) {
+                for (std::int32_t px = xFrom; px < xTo; ++px) {
+                    std::uint8_t* out = &image[(static_cast<std::size_t>(py) * fit.imageSize + px) * 4];
+                    out[0] = colour.r;
+                    out[1] = colour.g;
+                    out[2] = colour.b;
+                }
+            }
+        }
+
+        data::Rgb8 ownerColour(const MinimapObjects& objects, std::uint8_t owner) noexcept {
+            return owner < objects.playerColors.size() ? objects.playerColors[owner] : data::Rgb8{};
+        }
+
+        // The animal's colour by its unit key; none for a type the file does not list.
+        const data::Rgb8* animalColour(const MinimapObjects& objects, const sim::Unit& unit) {
+            const auto& types = objects.world.unitDefinitions().types.types;
+            const auto index = static_cast<std::size_t>(unit.type);
+            if (index >= types.size()) {
+                return nullptr;
+            }
+            for (const data::MinimapAnimalColor& animal : objects.settings.animalColors) {
+                if (animal.key == types[index].key) {
+                    return &animal.color;
+                }
+            }
+            return nullptr;
+        }
+
+    }
+
+    void paintAnimals(std::vector<std::uint8_t>& image, const MinimapObjects& objects) {
+        objects.world.units().forEachAlive([&](sim::EntityId<sim::Unit>, const sim::Unit& unit) {
+            const sim::TilePos tile = unit.logicalTile();
+            if (!sim::isAnimal(unit) ||
+                !(objects.unfiltered || objects.world.fog().isVisible(objects.hand, tile))) {
+                return;
+            }
+            if (const data::Rgb8* colour = animalColour(objects, unit)) {
+                fillTile(image, objects.fit, tile.x, tile.y, *colour);
+            }
+        });
+    }
+
+    void paintRoads(std::vector<std::uint8_t>& image, const MinimapObjects& objects) {
+        const sim::TerrainView& seen = objects.seen;
+        for (std::int32_t y = 0; y < seen.height; ++y) {
+            for (std::int32_t x = 0; x < seen.width; ++x) {
+                const bool road =
+                    seen.overlays[seen.tileIndex(x, y)] == static_cast<std::uint8_t>(sim::TileOverlay::Road);
+                // The seen view shows the live overlay on an unexplored tile, so the check is explicit.
+                if (road && (objects.unfiltered || objects.world.fog().isExplored(objects.hand, {x, y}))) {
+                    fillTile(image, objects.fit, x, y, objects.settings.roadColor);
+                }
+            }
+        }
+    }
+
+    void paintUnits(std::vector<std::uint8_t>& image, const MinimapObjects& objects) {
+        objects.world.units().forEachAlive([&](sim::EntityId<sim::Unit>, const sim::Unit& unit) {
+            if (sim::isAnimal(unit) || unit.insideHouse) {
+                return;
+            }
+            const sim::TilePos tile = unit.logicalTile();
+            const bool shown = objects.unfiltered ||
+                               objects.world.alliance(objects.hand, unit.owner) == sim::Alliance::Ally ||
+                               objects.world.fog().isVisible(objects.hand, tile);
+            if (shown) {
+                fillTile(image, objects.fit, tile.x, tile.y, ownerColour(objects, unit.owner));
+            }
+        });
+    }
+
+    void paintHouses(std::vector<std::uint8_t>& image, const MinimapObjects& objects) {
+        const sim::FogState& fog = objects.world.fog();
+        const auto& types = objects.world.houseTypes().types;
+        // The main view's lit test is a vertex of the view extent; the footprint tiles stand in for it here.
+        const auto litFootprint = [&](const data::HouseTypeDefinition& type, std::int32_t x, std::int32_t y) {
+            bool lit = false;
+            data::forEachFootprintTile(type, x, y, [&](data::FootprintTile tile, data::HousePlanTile) {
+                lit = lit || fog.isVisible(objects.hand, {tile.x, tile.y});
+            });
+            return lit;
+        };
+        const auto paint = [&](const data::HouseTypeDefinition& type, std::int32_t x, std::int32_t y,
+                               std::uint8_t owner) {
+            const data::Rgb8 colour = ownerColour(objects, owner);
+            data::forEachFootprintTile(type, x, y, [&](data::FootprintTile tile, data::HousePlanTile) {
+                fillTile(image, objects.fit, tile.x, tile.y, colour);
+            });
+        };
+        // Live where the hand receives the owner's reveals or sees the house; else as last seen.
+        objects.world.houses().forEachAlive([&](sim::EntityId<sim::House>, const sim::House& house) {
+            if (house.type < types.size() &&
+                (objects.unfiltered || fog.receivesFrom(objects.hand, house.owner) ||
+                 litFootprint(types[house.type], house.x, house.y))) {
+                paint(types[house.type], house.x, house.y, house.owner);
+            }
+        });
+        if (objects.unfiltered) {
+            return;
+        }
+        for (const sim::SeenHouse& look : fog.seenHouses(objects.hand)) {
+            if (look.type < types.size() && !litFootprint(types[look.type], look.x, look.y)) {
+                paint(types[look.type], look.x, look.y, look.owner);
+            }
+        }
+    }
+
+    void paintObjects(std::vector<std::uint8_t>& image, const MinimapObjects& objects, std::uint8_t layers) {
+        if ((layers & kMinimapAnimals) != 0) {
+            paintAnimals(image, objects);
+        }
+        if ((layers & kMinimapRoads) != 0) {
+            paintRoads(image, objects);
+        }
+        if ((layers & kMinimapUnits) != 0) {
+            paintUnits(image, objects);
+        }
+        if ((layers & kMinimapHouses) != 0) {
+            paintHouses(image, objects);
+        }
+    }
+
     Minimap::Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> colors,
                      std::vector<std::uint8_t> kindWater)
-        : m_settings(settings), m_kindColors(std::move(colors)), m_kindWater(std::move(kindWater)) {
+        : m_settings(std::move(settings)), m_kindColors(std::move(colors)),
+          m_kindWater(std::move(kindWater)) {
     }
 
     bool Minimap::needsRebuild(const MinimapRebuildKey& key) const noexcept {
         return !m_key || *m_key != key;
     }
 
-    void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen,
-                          const MinimapRebuildKey& key) {
+    void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen, const MinimapRebuildKey& key,
+                          std::span<const data::Rgb8> playerColors) {
         if (!m_key || m_key->hand != key.hand || m_key->wholeMap != key.wholeMap) {
             m_frame.reset(); // another hand explored other tiles; a frame of the old one could be too large
         }
@@ -346,6 +496,7 @@ namespace kr::game {
             fogLevels[i] = fog.vertices[i * 2];
         }
         m_image = renderMinimap(seen, m_kindColors, {m_kindWater, fogLevels}, m_fit);
+        paintObjects(m_image, {world, seen, m_settings, m_fit, key.hand, whole, playerColors}, m_layers);
         m_key = key;
     }
 
