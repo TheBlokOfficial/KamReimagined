@@ -20,7 +20,9 @@ Conversation in Polish. Documents, code and commits follow CLAUDE.md `## Languag
 2. `reviewer` reviews the design; the result becomes an ADR.
 3. That session ends with the reviewed ADR committed and its slice list (goal, files, line estimate) in the roadmap.
    The next session implements it.
-4. Per slice: a mapping slice (before `sim` slices), the `implementer`, then the orchestrator merges.
+4. Per slice: a mapping slice (before `sim` slices and before any slice that must survey more than a few data
+   files or sources, such as all mission scripts), the `implementer`, then the orchestrator merges. Why: in session
+   154 the E1 implementer spent its budget surveying 34 scripts and returned partial.
 5. `doc-writer` when an API or a decision changed.
 
 There is no code review and no `test-writer` per slice: the user checks the game, and bugs found there go to a fix
