@@ -186,6 +186,40 @@ TEST_CASE("meanTileColors averages the sprite pixels and leaves empty slots blac
     CHECK(kinds[1].g == 0); // tile 5 has no sprite
 }
 
+TEST_CASE("tileLookColour mixes each layer's kind colour over the base by its mask coverage",
+          "[game][minimap]") {
+    kr::data::RxxSprite red;
+    red.index = 1;
+    red.present = true;
+    red.width = 2;
+    red.height = 1;
+    red.rgba = {255, 0, 0, 7, 255, 0, 0, 7}; // red mask 255; a Gradient mask would read alpha
+    kr::data::RxxSprite half;
+    half.index = 2;
+    half.present = true;
+    half.width = 2;
+    half.height = 1;
+    half.rgba = {255, 0, 0, 0, 0, 0, 0, 0};
+    const auto coverage =
+        maskCoverage(std::vector<kr::data::RxxSprite>{red, half}, std::vector<std::uint16_t>{0, 1});
+    REQUIRE(coverage.size() == 2);
+    CHECK(coverage[0] == 255);
+    CHECK(coverage[1] == 128);
+
+    MinimapColours colours;
+    colours.tiles = {{100, 100, 100}};
+    colours.kinds = {{0, 0, 0}, {200, 0, 50}};
+    colours.maskCoverage = coverage;
+    kr::data::TileLook look;
+    CHECK(tileLookColour(look, colours).r == 100); // no layer
+    look.layers[0] = {.kind = 1, .maskImage = 0, .rotation = 0, .corners = 1};
+    CHECK(tileLookColour(look, colours).r == 200);
+    look.layers[0].maskImage = 1;
+    const auto mixed = tileLookColour(look, colours);
+    CHECK(mixed.r == 150);
+    CHECK(mixed.g == 50);
+    CHECK(mixed.b == 75);
+}
 // The numbers of the terrain shader's lightAt (terrain_shaders.hpp): divisor 22 * 17 / 10, water * 1.3 + 0.1.
 TEST_CASE("vertexLight follows the terrain shader's light", "[game][minimap]") {
     using kr::render::vertexLight;

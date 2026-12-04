@@ -2,6 +2,7 @@
 
 #include <kr/data/house_footprint.hpp>
 #include <kr/game/fog_texture.hpp>
+#include <kr/render/terrain_atlas.hpp>
 #include <kr/render/terrain_shading.hpp>
 
 #include <algorithm>
@@ -260,64 +261,114 @@ namespace kr::game {
         return {toByte(shaded.r), toByte(shaded.g), toByte(shaded.b)};
     }
 
+    std::vector<std::uint8_t> maskCoverage(std::span<const data::RxxSprite> tileset,
+                                           std::span<const std::uint16_t> maskTiles) {
+        std::vector<std::uint8_t> coverage(maskTiles.size(), 0);
+        for (std::size_t image = 0; image < maskTiles.size(); ++image) {
+            const std::uint16_t tile = maskTiles[image];
+            for (const data::RxxSprite& sprite : tileset) {
+                const std::size_t pixels = static_cast<std::size_t>(sprite.width) * sprite.height;
+                if (!sprite.present || sprite.index != tile + 1 || pixels == 0 ||
+                    sprite.rgba.size() < pixels * 4) {
+                    continue;
+                }
+                // The terrain shader reads a Gradient mask's alpha and the others' red.
+                const std::size_t channel = image >= render::kFirstGradientMaskImage ? 3 : 0;
+                std::uint64_t sum = 0;
+                for (std::size_t i = 0; i < pixels; ++i) {
+                    sum += sprite.rgba[i * 4 + channel];
+                }
+                coverage[image] = static_cast<std::uint8_t>((sum + pixels / 2) / pixels);
+                break;
+            }
+        }
+        return coverage;
+    }
+
+    data::Rgb8 tileLookColour(const data::TileLook& look, const MinimapColours& colours) noexcept {
+        data::Rgb8 result =
+            look.baseTile < colours.tiles.size() ? colours.tiles[look.baseTile] : data::Rgb8{};
+        for (const data::TileLayerLook& layer : look.layers) {
+            if (layer.kind == 0 || layer.kind >= colours.kinds.size() ||
+                layer.maskImage >= colours.maskCoverage.size()) {
+                continue;
+            }
+            const std::int32_t alpha = colours.maskCoverage[layer.maskImage];
+            const data::Rgb8 over = colours.kinds[layer.kind];
+            const auto mix = [alpha](std::uint8_t under, std::uint8_t top) {
+                return static_cast<std::uint8_t>((under * (255 - alpha) + top * alpha + 127) / 255);
+            };
+            result = {mix(result.r, over.r), mix(result.g, over.g), mix(result.b, over.b)};
+        }
+        return result;
+    }
+
+    namespace {
+        void fillTile(std::vector<std::uint8_t>& image, const MinimapFit& fit, std::int32_t x, std::int32_t y,
+                      data::Rgb8 colour);
+    }
+
     std::vector<std::uint8_t> renderMinimap(const sim::TerrainView& terrain,
-                                            std::span<const data::Rgb8> colors, const MinimapShading& shading,
+                                            std::span<const data::TileLook> looks,
+                                            const MinimapColours& colours, const MinimapShading& shading,
                                             const MinimapFit& fit) {
         const std::int32_t size = fit.imageSize;
         std::vector<std::uint8_t> image(static_cast<std::size_t>(size) * size * 4, 0);
         for (std::size_t i = 3; i < image.size(); i += 4) {
             image[i] = 255;
         }
-        if (terrain.width <= 0 || terrain.height <= 0 || terrain.kinds.empty()) {
+        if (terrain.width <= 0 || terrain.height <= 0 || terrain.kinds.empty() || fit.drawWidth <= 0 ||
+            fit.drawHeight <= 0) {
             return image;
         }
         const auto heightAt = [&](std::int32_t x, std::int32_t y) {
             return static_cast<float>(terrain.heights[terrain.vertexIndex(x, y)]);
         };
-        // Light, then fog, per vertex; the bilinear mix below blends the shaded colours.
-        const auto vertexColor = [&](std::int32_t x, std::int32_t y) {
-            x = clampTo(x, 0, terrain.width);
-            y = clampTo(y, 0, terrain.height);
+        const auto vertexLightAt = [&](std::int32_t x, std::int32_t y) {
             const std::size_t index = terrain.vertexIndex(x, y);
             const std::uint8_t kind = terrain.kinds[index];
             const bool edge = x == 0 || y == 0 || x == terrain.width || y == terrain.height;
             const bool water = kind < shading.kindWater.size() && shading.kindWater[kind] != 0;
-            const float light = edge ? render::kEdgeLight
-                                     : render::vertexLight(heightAt(x, y), heightAt(x, y + 1),
-                                                           heightAt(x - 1, y), false, water);
-            const data::Rgb8 colour = kind < colors.size() ? colors[kind] : data::Rgb8{};
-            return shadeVertexColour(colour, light,
-                                     index < shading.fogLevels.size() ? shading.fogLevels[index] : 255);
+            return edge ? render::kEdgeLight
+                        : render::vertexLight(heightAt(x, y), heightAt(x, y + 1), heightAt(x - 1, y), false,
+                                              water);
         };
-        const std::int64_t maxX = static_cast<std::int64_t>(terrain.width) << kMinimapFractionBits;
-        const std::int64_t maxY = static_cast<std::int64_t>(terrain.height) << kMinimapFractionBits;
-        for (std::int32_t py = fit.offsetY; py < fit.offsetY + fit.drawHeight; ++py) {
-            for (std::int32_t px = fit.offsetX; px < fit.offsetX + fit.drawWidth; ++px) {
-                const MinimapPoint tile = pixelToTile(fit, {minimapPixelCentre(px), minimapPixelCentre(py)});
-                const std::int64_t tx = std::clamp<std::int64_t>(tile.x, 0, maxX);
-                const std::int64_t ty = std::clamp<std::int64_t>(tile.y, 0, maxY);
-                const auto x0 = static_cast<std::int32_t>(tx >> kMinimapFractionBits);
-                const auto y0 = static_cast<std::int32_t>(ty >> kMinimapFractionBits);
-                const auto fx = static_cast<std::int32_t>((tx >> 8) & 255);
-                const auto fy = static_cast<std::int32_t>((ty >> 8) & 255);
-                const data::Rgb8 c00 = vertexColor(x0, y0);
-                const data::Rgb8 c10 = vertexColor(x0 + 1, y0);
-                const data::Rgb8 c01 = vertexColor(x0, y0 + 1);
-                const data::Rgb8 c11 = vertexColor(x0 + 1, y0 + 1);
-                const auto mix = [&](std::uint8_t a, std::uint8_t b, std::uint8_t c, std::uint8_t d) {
-                    const std::int32_t sum =
-                        a * (256 - fx) * (256 - fy) + b * fx * (256 - fy) + c * (256 - fx) * fy + d * fx * fy;
-                    return static_cast<std::uint8_t>((sum + 32768) >> 16);
-                };
-                std::uint8_t* out = &image[(static_cast<std::size_t>(py) * size + px) * 4];
-                out[0] = mix(c00.r, c10.r, c01.r, c11.r);
-                out[1] = mix(c00.g, c10.g, c01.g, c11.g);
-                out[2] = mix(c00.b, c10.b, c01.b, c11.b);
+        const auto fogAt = [&](std::int32_t x, std::int32_t y) {
+            const std::size_t index = terrain.vertexIndex(x, y);
+            return index < shading.fogLevels.size() ? static_cast<std::int32_t>(shading.fogLevels[index])
+                                                    : 255;
+        };
+        // Only the tiles under the drawn area; a pixel centre inside it lies in the tile that covers it.
+        const auto tileAt = [&](std::int32_t px, std::int32_t py) {
+            const MinimapPoint tile = pixelToTile(fit, {minimapPixelCentre(px), minimapPixelCentre(py)});
+            return std::pair{static_cast<std::int32_t>(tile.x >> kMinimapFractionBits),
+                             static_cast<std::int32_t>(tile.y >> kMinimapFractionBits)};
+        };
+        const auto first = tileAt(fit.offsetX, fit.offsetY);
+        const auto last = tileAt(fit.offsetX + fit.drawWidth - 1, fit.offsetY + fit.drawHeight - 1);
+        const std::int32_t x0 = clampTo(first.first, 0, terrain.width - 1);
+        const std::int32_t y0 = clampTo(first.second, 0, terrain.height - 1);
+        const std::int32_t x1 = clampTo(last.first, 0, terrain.width - 1);
+        const std::int32_t y1 = clampTo(last.second, 0, terrain.height - 1);
+        for (std::int32_t y = y0; y <= y1; ++y) {
+            for (std::int32_t x = x0; x <= x1; ++x) {
+                const std::size_t tile = static_cast<std::size_t>(y) * terrain.width + x;
+                // Without a look (a renderer that holds none) the tile shows its north-west vertex's kind.
+                const std::uint8_t kind = terrain.kinds[terrain.vertexIndex(x, y)];
+                const data::Rgb8 base = tile < looks.size()           ? tileLookColour(looks[tile], colours)
+                                        : kind < colours.kinds.size() ? colours.kinds[kind]
+                                                                      : data::Rgb8{};
+                // The mean of the four corners, as the main view blends them across the tile.
+                const float light = (vertexLightAt(x, y) + vertexLightAt(x + 1, y) + vertexLightAt(x, y + 1) +
+                                     vertexLightAt(x + 1, y + 1)) *
+                                    0.25F;
+                const std::int32_t fog =
+                    (fogAt(x, y) + fogAt(x + 1, y) + fogAt(x, y + 1) + fogAt(x + 1, y + 1) + 2) / 4;
+                fillTile(image, fit, x, y, shadeVertexColour(base, light, static_cast<std::uint8_t>(fog)));
             }
         }
         return image;
     }
-
     namespace {
 
         // Fills the pixels of tile (x, y): [floor(start), max(first + 1, ceil(end))), clipped to the drawn
@@ -466,17 +517,17 @@ namespace kr::game {
         }
     }
 
-    Minimap::Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> colors,
+    Minimap::Minimap(data::MinimapSettings settings, MinimapColours colours,
                      std::vector<std::uint8_t> kindWater)
-        : m_settings(std::move(settings)), m_kindColors(std::move(colors)),
-          m_kindWater(std::move(kindWater)) {
+        : m_settings(std::move(settings)), m_colours(std::move(colours)), m_kindWater(std::move(kindWater)) {
     }
 
     bool Minimap::needsRebuild(const MinimapRebuildKey& key) const noexcept {
         return !m_key || *m_key != key;
     }
 
-    void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen, const MinimapRebuildKey& key,
+    void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen,
+                          std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
                           std::span<const data::Rgb8> playerColors) {
         if (!m_key || m_key->hand != key.hand || m_key->wholeMap != key.wholeMap) {
             m_frame.reset(); // another hand explored other tiles; a frame of the old one could be too large
@@ -495,7 +546,7 @@ namespace kr::game {
         for (std::size_t i = 0; i < fogLevels.size(); ++i) {
             fogLevels[i] = fog.vertices[i * 2];
         }
-        m_image = renderMinimap(seen, m_kindColors, {m_kindWater, fogLevels}, m_fit);
+        m_image = renderMinimap(seen, looks, m_colours, {m_kindWater, fogLevels}, m_fit);
         paintObjects(m_image, {world, seen, m_settings, m_fit, key.hand, whole, playerColors}, m_layers);
         m_key = key;
     }

@@ -164,7 +164,10 @@ namespace kr::game {
         // Taken before the terrain kinds move into the assets.
         auto baseTiles = simData.data->terrainKinds.baseTiles();
         // The minimap's terrain colours; the sprites leave the CPU once the renderer has them.
-        auto kinds = kindColors(baseTiles, meanTileColors(tileset.file.sprites));
+        MinimapColours colours;
+        colours.tiles = meanTileColors(tileset.file.sprites);
+        colours.kinds = kindColors(baseTiles, colours.tiles);
+        colours.maskCoverage = maskCoverage(tileset.file.sprites, maskTiles.tileIds);
         std::vector<std::uint8_t> kindWater;
         for (const data::TerrainKindInfo& kind : simData.data->terrainKinds.kinds) {
             kindWater.push_back(kind.water ? 1 : 0);
@@ -174,7 +177,7 @@ namespace kr::game {
                              .importData = std::move(*importData.data),
                              .maskTiles = std::move(maskTiles.tileIds),
                              .tileset = std::move(tileset.file.sprites),
-                             .kindColors = std::move(kinds),
+                             .minimapColours = std::move(colours),
                              .kindWater = std::move(kindWater),
                              .overlays = std::nullopt,
                              .trees = {},

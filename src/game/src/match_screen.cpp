@@ -82,7 +82,7 @@ namespace kr::game {
                              Autosave autosave, SaveAs saveAs)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
           m_mapName(host.mapName), m_options(host.options), m_session(std::move(session)),
-          m_minimap(host.minimapSettings, host.kindColors, host.kindWater),
+          m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize(), m_window.contentScale())
                                     : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
@@ -471,7 +471,7 @@ namespace kr::game {
                     for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
                         colours[hand] = m_session.playerColor(hand).value_or(data::Rgb8{});
                     }
-                    m_minimap.rebuild(world, m_session.seenTerrain(), key, colours);
+                    m_minimap.rebuild(world, m_session.seenTerrain(), m_session.tileLooks(), key, colours);
                     m_ui->setMinimapImage(key.imageSize, m_minimap.rgba());
                 }
                 // Every frame, outside the 10-tick image, so it follows the camera and a paused match.

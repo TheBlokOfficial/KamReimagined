@@ -56,7 +56,7 @@ namespace kr::game {
         GameUi* ui; // null: a UI file is missing, the world has the whole window
         const ApplicationOptions& options;
         const data::MinimapSettings& minimapSettings;
-        const std::vector<data::Rgb8>& kindColors;  // minimap colour per terrain kind
+        const MinimapColours& minimapColours;       // minimap colour tables
         const std::vector<std::uint8_t>& kindWater; // per terrain kind, non-zero for water
         SoundDirector* sound = nullptr;             // null: silent run or no sound bank
         std::string mapName;                        // shown on the Menu page; empty when the match has none
