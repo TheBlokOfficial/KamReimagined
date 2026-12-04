@@ -34,6 +34,18 @@ namespace kr::data {
         return chain;
     }
 
+    LocalizedTexts loadMapTexts(const std::filesystem::path& folder, const std::string& stem,
+                                std::span<const std::string> languageChain) {
+        std::vector<TextLibrary> libraries;
+        for (const std::string& code : languageChain) {
+            LibxReadResult libx = readLibx(folder / (stem + "." + code + ".libx"));
+            if (libx.ok()) {
+                libraries.push_back(std::move(libx.library));
+            }
+        }
+        return LocalizedTexts(std::move(libraries));
+    }
+
     const std::string* LocalizedTexts::find(std::uint32_t id) const noexcept {
         for (const TextLibrary& library : m_chain) {
             if (const std::string* text = library.find(id)) {

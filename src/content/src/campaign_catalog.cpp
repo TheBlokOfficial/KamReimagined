@@ -19,18 +19,6 @@ namespace kr::content {
         constexpr std::uint32_t kMissionNameId =
             200; // in the mission's own libx; the shipped TSK/TPR have none
 
-        data::LocalizedTexts loadChain(const std::filesystem::path& folder, const std::string& stem,
-                                       std::span<const std::string> languageChain) {
-            std::vector<data::TextLibrary> libraries;
-            for (const std::string& code : languageChain) {
-                data::LibxReadResult libx = data::readLibx(folder / (stem + "." + code + ".libx"));
-                if (libx.ok()) {
-                    libraries.push_back(std::move(libx.library));
-                }
-            }
-            return data::LocalizedTexts(std::move(libraries));
-        }
-
         std::string textOrEmpty(const data::LocalizedTexts& texts, std::uint32_t id) {
             const std::string* text = texts.find(id);
             return text != nullptr ? *text : std::string();
@@ -51,7 +39,7 @@ namespace kr::content {
             }
             entry.id = info->id;
             entry.folder = folder;
-            const data::LocalizedTexts texts = loadChain(folder, "text", languageChain);
+            const data::LocalizedTexts texts = data::loadMapTexts(folder, "text", languageChain);
             entry.title = textOrEmpty(texts, kTitleId);
             entry.description = textOrEmpty(texts, kDescriptionId);
             std::error_code error;
@@ -68,7 +56,8 @@ namespace kr::content {
                 mission.nodes = source.nodes;
                 mission.briefingCorner = source.briefingCorner;
                 mission.briefing = textOrEmpty(texts, kBriefingBaseId + static_cast<std::uint32_t>(i));
-                mission.name = textOrEmpty(loadChain(missionDir, stem, languageChain), kMissionNameId);
+                mission.name =
+                    textOrEmpty(data::loadMapTexts(missionDir, stem, languageChain), kMissionNameId);
                 if (mission.name.empty()) {
                     // The shipped campaigns name a mission by the campaign's template ("TSK %d").
                     std::string pattern = textOrEmpty(texts, kTitleTemplateId);

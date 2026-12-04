@@ -88,6 +88,7 @@ namespace kr::content {
             writer.writeString(header.buildId);
             writer.writeI64(header.saveTime);
             writer.writeString(header.mapName);
+            writer.writeString(header.mapPath);
             writer.writeU8(static_cast<std::uint8_t>(header.mode));
             writer.writeU32(header.gameTicks);
             writer.writeU8(header.localHand);
@@ -102,6 +103,7 @@ namespace kr::content {
             header.buildId = reader.readString();
             header.saveTime = reader.readI64();
             header.mapName = reader.readString();
+            header.mapPath = reader.readString();
             header.mode = readMode(reader);
             header.gameTicks = reader.readU32();
             header.localHand = readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));

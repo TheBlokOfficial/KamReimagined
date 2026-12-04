@@ -84,6 +84,7 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
                    .buildId = "build 1",
                    .saveTime = 1'800'000'000,
                    .mapName = "Feed",
+                   .mapPath = "maps/Feed/Feed.map",
                    .gameTicks = scenario.world.tickCount(),
                    .localHand = 2};
     save.session.playerColors[3] = {10, 20, 30};
@@ -103,6 +104,7 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
     CHECK(header.header->buildId == "build 1");
     CHECK(header.header->saveTime == 1'800'000'000);
     CHECK(header.header->mapName == "Feed");
+    CHECK(header.header->mapPath == "maps/Feed/Feed.map");
     CHECK(header.header->gameTicks == 50);
     CHECK(header.header->localHand == 2);
 

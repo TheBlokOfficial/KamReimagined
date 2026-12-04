@@ -20,7 +20,8 @@
 // part is a length-prefixed block, so the Load list reads the header alone.
 namespace kr::content {
 
-    inline constexpr std::uint32_t kSaveContainerVersion = 2; // 2: AI controller parts (ADR-0030)
+    inline constexpr std::uint32_t kSaveContainerVersion =
+        3; // 2: AI controller parts (ADR-0030), 3: map path in the header
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -36,6 +37,7 @@ namespace kr::content {
         std::string buildId;       // display only
         std::int64_t saveTime = 0; // seconds since the Unix epoch, UTC
         std::string mapName;
+        std::string mapPath; // the map file; the mission's libx files sit beside it. Empty: no mission texts
         MissionMode mode = MissionMode::Build;
         std::uint32_t gameTicks = 0;
         std::uint8_t localHand = 0;

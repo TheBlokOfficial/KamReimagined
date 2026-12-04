@@ -24,6 +24,8 @@ namespace kr::content {
         std::array<data::Rgb8, kMaxPlayers> playerColors{};
         std::uint8_t localHand = 0;
         std::string mapName; // the map file's name without extension; empty for a generated world
+        std::string
+            mapPath; // the map file as requested (the mission's texts sit beside it); empty when generated
         MissionMode mode = MissionMode::Build;
         std::vector<std::string> notes; // what the caller prints to stderr, one line each
     };

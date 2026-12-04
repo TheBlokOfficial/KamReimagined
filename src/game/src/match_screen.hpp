@@ -8,6 +8,7 @@
 #include "sound_director.hpp"
 #include "transition.hpp"
 
+#include <kr/data/localized_texts.hpp>
 #include <kr/game/alert_tracker.hpp>
 #include <kr/game/application.hpp>
 #include <kr/platform/clock.hpp>
@@ -60,6 +61,7 @@ namespace kr::game {
         const std::vector<std::uint8_t>& kindWater; // per terrain kind, non-zero for water
         SoundDirector* sound = nullptr;             // null: silent run or no sound bank
         std::string mapName;                        // shown on the Menu page; empty when the match has none
+        data::LocalizedTexts missionTexts; // the mission's own libx in the UI language; empty without one
     };
 
     // One running match with its input: the frame of the match phases (moved from the former Application).
@@ -88,6 +90,8 @@ namespace kr::game {
         void setCampaign(bool campaign) noexcept { m_campaign = campaign; }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
+        // The mission's texts: a script message's text id resolves here (ADR-0031).
+        [[nodiscard]] const data::LocalizedTexts& missionTexts() const noexcept { return m_missionTexts; }
         // Classic minimap (whole-map frame, transparent bands), set live from the settings.
         void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
 
@@ -145,6 +149,7 @@ namespace kr::game {
         SoundDirector* m_sound;
         AlertTracker m_alerts; // the local hand's attack alerts, sounded through m_sound
         std::string m_mapName; // the Menu page's "Map:" line
+        data::LocalizedTexts m_missionTexts;
         const ApplicationOptions& m_options;
         GameSession m_session;
         bool m_minimapClassic = false;

@@ -154,6 +154,17 @@ TEST_CASE("KaM Remake serf unit name is text 58 in Polish and English", "[data][
     CHECK(eng.texts.text(58) == "Serf");
 }
 
+TEST_CASE("loadMapTexts resolves a mission text over the language chain", "[data][libx][kam-remake]") {
+    const char* root = std::getenv("KR_KAM_REMAKE_DIR");
+    if (root == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+    const fs::path folder = fs::path(root) / "Campaigns" / "The Shattered Kingdom" / "TSK04";
+    const std::vector<std::string> chain{"zzz", "eng"}; // no file for the first code: eng answers
+    const kr::data::LocalizedTexts texts = kr::data::loadMapTexts(folder, "TSK04", chain);
+    CHECK(texts.text(0).starts_with("Thou hast made good progress"));
+}
+
 TEST_CASE("LocalizedTexts::text(id, arg) fills the first %s", "[data][libx]") {
     std::vector<kr::data::TextLibrary> chain;
     chain.push_back(kr::data::parseLibx("630:Error in %s|and %s\n631:No argument\n"));

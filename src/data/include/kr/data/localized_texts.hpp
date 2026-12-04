@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,6 +41,11 @@ namespace kr::data {
     private:
         std::vector<TextLibrary> m_chain;
     };
+
+    // The texts of one map or mission: `<folder>/<stem>.<code>.libx` for every code of `languageChain` that
+    // exists and reads, in chain order. Empty when none does.
+    [[nodiscard]] LocalizedTexts loadMapTexts(const std::filesystem::path& folder, const std::string& stem,
+                                              std::span<const std::string> languageChain);
 
     enum class LocalizedTextsError : std::uint8_t {
         None,

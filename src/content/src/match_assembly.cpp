@@ -108,6 +108,7 @@ namespace kr::content {
                                     .playerColors = map->playerColors,
                                     .localHand = localHand,
                                     .mapName = request.mapPath.stem().string(),
+                                    .mapPath = request.mapPath.string(),
                                     .mode = map->fightMode ? MissionMode::Fight : MissionMode::Build,
                                     .notes = std::move(notes)},
                 .error = {}};

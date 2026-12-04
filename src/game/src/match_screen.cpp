@@ -81,8 +81,8 @@ namespace kr::game {
                              const GameInput::Options& inputOptions, const std::string& scenarioDescription,
                              Autosave autosave, SaveAs saveAs)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
-          m_mapName(host.mapName), m_options(host.options), m_session(std::move(session)),
-          m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
+          m_mapName(host.mapName), m_missionTexts(host.missionTexts), m_options(host.options),
+          m_session(std::move(session)), m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize(), m_window.contentScale())
                                     : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),

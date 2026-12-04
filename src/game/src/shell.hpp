@@ -76,7 +76,10 @@ namespace kr::game {
         void enterMatch(sim::World world, data::SavedTerrainLook look,
                         const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                         std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
-                        const std::string& description, std::optional<RestoredStart> restored);
+                        const std::string& description, std::optional<RestoredStart> restored,
+                        const std::string& missionPath);
+        // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
+        [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         void closeMatch();
         void endMatch();
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.

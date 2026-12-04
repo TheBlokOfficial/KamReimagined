@@ -59,16 +59,9 @@ namespace kr::content {
                 return texts;
             }
             // Only the chain's files that exist; a text missing in the first language falls to the next.
-            std::vector<data::TextLibrary> libraries;
-            if (info->smallDescLibx >= 0 || info->bigDescLibx >= 0) {
-                for (const std::string& code : languageChain) {
-                    data::LibxReadResult libx = data::readLibx(folder / (name + "." + code + ".libx"));
-                    if (libx.ok()) {
-                        libraries.push_back(std::move(libx.library));
-                    }
-                }
-            }
-            const data::LocalizedTexts localized(std::move(libraries));
+            const data::LocalizedTexts localized = info->smallDescLibx >= 0 || info->bigDescLibx >= 0
+                                                       ? data::loadMapTexts(folder, name, languageChain)
+                                                       : data::LocalizedTexts();
             const auto resolve = [&localized](const std::string& literal, int id) {
                 const std::string* text = id >= 0 ? localized.find(static_cast<std::uint32_t>(id)) : nullptr;
                 return text != nullptr ? *text : literal;

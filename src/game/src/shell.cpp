@@ -602,14 +602,17 @@ namespace kr::game {
             return false;
         }
         std::vector<std::string> notes;
+        std::string missionPath;
         if (setup) {
             notes = std::move(setup->notes);
+            missionPath = setup->mapPath;
         }
         m_saveTemplate.reset();
         if (setup && fromMenu && m_rulesFingerprint) {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = setup->mapName;
+            save.header.mapPath = setup->mapPath;
             save.header.mode = setup->mode;
             save.header.localHand = setup->localHand;
             save.session.playerColors = setup->playerColors;
@@ -639,7 +642,7 @@ namespace kr::game {
             std::fprintf(stderr, "%s\n", note.c_str());
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
-                   scenario ? scenario->description : std::string{}, std::nullopt);
+                   scenario ? scenario->description : std::string{}, std::nullopt, missionPath);
         m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
             m_match->setRestart(std::move(*restart));
@@ -665,18 +668,28 @@ namespace kr::game {
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
         const std::uint8_t localHand = save.session.localHand;
         data::SavedTerrainLook look = save.session.look;
+        const std::string missionPath = save.header.mapPath;
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
-                   std::move(restored));
+                   std::move(restored), missionPath);
         m_matchCampaign.reset();
         m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
         return true;
     }
 
+    data::LocalizedTexts Shell::missionTexts(const std::string& mapPath) const {
+        if (mapPath.empty() || !m_ui) {
+            return {};
+        }
+        const std::filesystem::path map(mapPath);
+        return data::loadMapTexts(map.parent_path(), map.stem().string(), m_ui->languageChain());
+    }
+
     void Shell::enterMatch(sim::World world, data::SavedTerrainLook look,
                            const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                            std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
-                           const std::string& description, std::optional<RestoredStart> restored) {
+                           const std::string& description, std::optional<RestoredStart> restored,
+                           const std::string& missionPath) {
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
@@ -714,10 +727,10 @@ namespace kr::game {
             m_ui->panel().attachSettings(m_settings);
         }
         m_match.emplace(
-            MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
-                      m_assets.minimapSettings, m_assets.minimapColours, m_assets.kindWater,
-                      m_soundDirector ? &*m_soundDirector : nullptr,
-                      m_saveTemplate ? m_saveTemplate->header.mapName : description},
+            MatchHost{
+                m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options, m_assets.minimapSettings,
+                m_assets.minimapColours, m_assets.kindWater, m_soundDirector ? &*m_soundDirector : nullptr,
+                m_saveTemplate ? m_saveTemplate->header.mapName : description, missionTexts(missionPath)},
             std::move(session), inputOptions, description,
             m_saveTemplate ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
                 autosave(running, camera);
