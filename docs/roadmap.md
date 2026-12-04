@@ -10,9 +10,18 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 1. **Faza 5: implementacja** ([notatka sesji 152](sessions/2026-12-04-campaign-k1-k4-ai-as-player.md)). Mgła
    gotowa (sesje 142–148, S1–S11), minimapa gotowa (sesje 150–151, [ADR-0032](decisions/0032-minimap.md)).
    Kampania (z fazy 6, wyciągnięta wcześniej, żeby testować AI na misjach) gotowa w sesji 152: lista kampanii, mapa
-   kampanii z briefingiem, odblokowanie po wygranej ([kod](design/campaign-recon/code-map.md)). Dalej: przepisanie
-   ADR-0030 pod AI jako gracza ([#10](design/deviations.md#d10), sesja 152), przegląd z właścicielem plasterków AI z
-   tym, co każdy pokaże w grze, potem plasterki AI testowane na misjach kampanii; zdarzenia misji E1–E3. Projekt: ADR-0029
+   kampanii z briefingiem, odblokowanie po wygranej ([kod](design/campaign-recon/code-map.md)). Plan sesji (uzgodniony
+   w sesji 152):
+   1. Przygotowanie: przepisanie ADR-0030 pod AI jako gracza ([#10](design/deviations.md#d10)) z listą komend gracza
+      potrzebnych klasycznemu AI; research „macierz misji” (każda misja TSK i TPR: pozycje obronne, ataki, szkolenie,
+      budowa, zdarzenia), z której wynika, która misja staje się grywalna po którym plasterku; przejście z
+      właścicielem listy plasterków z tym, co każdy pokaże w grze.
+   2. AI rdzeń: S1 (kontroler AI jako gracz, oddziały idą na pozycje), S2 (odpowiedź na atak), S3 (ataki); po S3
+      pierwsze misje bojowe do testów AI.
+   3. Równolegle w osobnych worktree'ach: szkolenie w koszarach (S4) i zdarzenia misji E1–E3.
+   4. Dalej: taktyka i mgła dla AI (S5–S7), zdarzenia E4–E7, na końcu budowa miasta przez AI (S8–S12).
+
+   Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S11](decisions/0029-fog-of-war.md): zrobiona;

@@ -20,6 +20,8 @@ lossless (per widget: type, style, sprite, font, colour, alignment, anchors), an
 **Open for the owner.** Menu buttons use the stone pinned to the page (#53); Remake windows it by screen position,
 which differs only when the window is not 1024x768. The owner judges whether the button backgrounds now match.
 
-**Next steps.** Fixes from the owner's campaign checks first. Then rewrite ADR-0030 for the AI-as-player model (player
-command set the classic AI needs, controller state in the save, checkpoint for host migration), walk the AI slice list
-with the owner, and start the AI slices on campaign missions. Mission events E1-E3 are still pending.
+**Next steps.** Fixes from the owner's campaign checks first. Then the session plan agreed with the owner, kept in the
+[roadmap](../roadmap.md): a preparation session (ADR-0030 rewrite for the AI-as-player model with the player commands
+the classic AI needs, controller state in the save and the host checkpoint; a "mission matrix" research of what each
+TSK and TPR mission uses; the AI slice walk-through with the owner), then AI S1-S3, then S4 with events E1-E3 in
+parallel worktrees, then the rest.
