@@ -80,7 +80,10 @@ namespace kr::game {
         m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),
                                  static_cast<std::uint32_t>(m_world.tickCount()));
         for (const sim::WorldEvent& event : events) {
-            if (const auto* felled = std::get_if<sim::TreeFelled>(&event)) {
+            const auto* felled = std::get_if<sim::TreeFelled>(&event);
+            // A tree felled where the viewer cannot see falls unseen; its stump is what the memory shows
+            // later.
+            if (felled != nullptr && (!m_fogBuilt || m_world.fog().isVisible(m_fogHand, felled->tile))) {
                 m_fallingTrees.push_back({felled->tile.x, felled->tile.y, felled->fall,
                                           static_cast<std::uint32_t>(m_world.tickCount())});
             }
@@ -166,14 +169,23 @@ namespace kr::game {
     // take the live state of what changed without a dirty report (object stages, locks).
     void GameSession::updateSeenView(const render::TerrainCamera& camera, render::Viewport view,
                                      std::uint8_t hand) {
-        const render::TileRect changed = m_seenView.update(m_world, hand);
-        if (!changed.empty()) {
+        const SeenTerrainView::Change change = m_seenView.update(m_world, hand);
+        if (!change.empty()) {
+            const render::TileRect& changed = change.tiles;
             m_terrainRenderer.setFieldGrounds(
                 render::fieldGrounds(m_seenView.fields(m_world), m_world.fieldStages()));
             sim::TerrainDirty extra;
-            extra.include(changed.x0, changed.y0, sim::TerrainDirtyMask::Overlay);
-            extra.include(changed.x1, changed.y1,
-                          sim::TerrainDirtyMask::Field | sim::TerrainDirtyMask::Deposit);
+            if (!changed.empty()) {
+                extra.include(changed.x0, changed.y0, sim::TerrainDirtyMask::Overlay);
+                extra.include(changed.x1, changed.y1,
+                              sim::TerrainDirtyMask::Field | sim::TerrainDirtyMask::Deposit);
+            }
+            if (!change.vertices.empty()) {
+                extra.include(change.vertices.x0, change.vertices.y0,
+                              sim::TerrainDirtyMask::Height | sim::TerrainDirtyMask::Kind);
+                extra.include(change.vertices.x1 - 1, change.vertices.y1 - 1,
+                              sim::TerrainDirtyMask::Height | sim::TerrainDirtyMask::Kind);
+            }
             m_terrainRenderer.update(m_seenView.view(m_world), extra);
         }
         const sim::TerrainView live = m_world.terrainView();
