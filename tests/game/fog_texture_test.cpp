@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -57,7 +58,7 @@ namespace {
 
 // ADR-0029 S2: a serf of hand 0 walks 10 tiles east under dynamic fog, so its start is explored but out of
 // sight, its surroundings visible and the far east unexplored.
-TEST_CASE("Fog vertices take the highest level of the tiles that touch them", "[game][fog]") {
+TEST_CASE("Fog vertices take the lowest level of the on-map tiles that touch them", "[game][fog]") {
     World world(Terrain(kWidth, kHeight), 1, {}, unitDefinitions(), passabilityRules());
     const auto serf = world.insertUnit(kr::sim::UnitType{0}, 0, {2, 2}, Direction::E, 1000);
     REQUIRE_FALSE(serf.empty());
@@ -85,17 +86,20 @@ TEST_CASE("Fog vertices take the highest level of the tiles that touch them", "[
     CHECK(out.visibleTiles[2 * kWidth + 3] == 0);
     CHECK(out.visibleTiles[5 * kWidth + 19] == 0);
 
-    // Wherever a vertex touches a visible tile it is 255, else the grey of an explored tile, else 0.
+    // A vertex is at a level only when every on-map tile around it is: 255 if all visible, grey if all
+    // explored, else 0.
     for (std::int32_t vy = 0; vy <= kHeight; ++vy) {
         for (std::int32_t vx = 0; vx <= kWidth; ++vx) {
-            std::uint8_t expected = 0;
+            std::uint8_t expected = 255;
             for (std::int32_t ty = vy - 1; ty <= vy; ++ty) {
                 for (std::int32_t tx = vx - 1; tx <= vx; ++tx) {
-                    if (fog.isVisible(0, {tx, ty})) {
-                        expected = 255;
-                    } else if (fog.isExplored(0, {tx, ty}) && expected < kGrey) {
-                        expected = kGrey;
+                    if (tx < 0 || ty < 0 || tx >= kWidth || ty >= kHeight) {
+                        continue;
                     }
+                    if (fog.isVisible(0, {tx, ty})) {
+                        continue;
+                    }
+                    expected = fog.isExplored(0, {tx, ty}) ? std::min(expected, kGrey) : std::uint8_t{0};
                 }
             }
             REQUIRE(levelAt(out, vx, vy) == expected);
