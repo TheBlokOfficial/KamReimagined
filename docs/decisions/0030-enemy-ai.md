@@ -121,6 +121,15 @@ the log with no controllers; the save and load checks save and restore the contr
 - [game-map.md](../architecture/game-map.md): the `ai` module's open questions point here;
 - [fog-of-war.md](../design/fog-of-war.md): the per-hand knowledge flag and what it does and does not affect.
 
+**Scope and the target AI (owner, 2026-12-04).** The project's focus is the target AI built from scratch for skirmish
+and procedural maps; the campaigns are a test ground, and nobody may play them through. So only S0a to S4 are built
+now. S5 to S12 are not built as specified here: tactics, the mayor and town building are designed later as shared
+building blocks of the target AI, and the campaign controller gets them configured from its `AiSetup`. Nothing in S0a
+to S4 may constrain that design: the controller interface, `PlayerView`, the command sink, the save parts and the
+army-supply blocks (barracks equipping, threat response) are shaped as a general library; what is campaign-only
+(`SET_AI_*` import, the defence-position fill rule, the attack schedule, Remake-exact timers) stays in the classic
+controller on top of it. The rules of S5 to S12 below remain the behaviour reference for that later design.
+
 **Slices.** Each at most about 300 production lines. The order follows the "playable after" line of the
 [mission matrix](../research/kam-remake/mission-matrix/README.md): S3 makes 6 of 34 missions playable, S4 19, and
 with mission events E1 to E4 ([ADR-0031](0031-mission-events.md)), which run in parallel worktrees, 26 after S4 and E4.

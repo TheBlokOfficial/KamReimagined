@@ -98,7 +98,11 @@ Inaczej niż w Remake'u, gdzie AI liczy się w ticku na każdym kliencie i wydaj
 musi być deterministyczne, replay i zapisy nie zależą od wersji AI; komendy AI dochodzą 1–2 ticki później. Cały stan
 kontrolera da się zapisać i odtworzyć: jest w zapisie gry, a przy serwerze lokalnym host rozsyła co kilka sekund punkt
 kontrolny, od którego nowy host wznawia AI po wypadnięciu starego (migracja w fazie multiplayer, #67). Brakujące
-rozkazy klasycznego AI stają się zwykłymi komendami gracza. ADR-0030 do przepisania pod ten model przed plasterkami AI.
+rozkazy klasycznego AI stają się zwykłymi komendami gracza. ADR-0030 przepisany pod ten model (sesja 153).
+**Docelowe AI na pierwszym planie (sesja 153):** fokus to docelowe AI potyczek budowane od zera; kampanie są
+poligonem, nie celem. Klasyczne AI dostaje tylko fundament i ekonomię armii (S0a–S4) jako ogólną bibliotekę, która nie
+może wiązać przyszłego projektu; taktyka, burmistrz i budowa miasta powstaną jako klocki docelowego AI, a kampania
+dostanie je skonfigurowane z ustawień misji. Skrypty kampanii tylko tam, gdzie misja bez nich się psuje.
 **Status:** Przyjęte (decyzja użytkownika, sesja 8; postawa z ustawień misji i taktyka: sesja 112; bez poziomów trudności: sesja 141; wymienne kontrolery: sesja 147; AI jako gracz: sesja 152). AI kampanii w fazie 5, strategia potyczek na mapach proceduralnych razem z generatorem.
 
 <a id="d11"></a>

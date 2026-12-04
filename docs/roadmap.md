@@ -7,19 +7,17 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 152](sessions/2026-12-04-campaign-k1-k4-ai-as-player.md)). Mgła
-   gotowa (sesje 142–148, S1–S11), minimapa gotowa (sesje 150–151, [ADR-0032](decisions/0032-minimap.md)).
-   Kampania (z fazy 6, wyciągnięta wcześniej, żeby testować AI na misjach) gotowa w sesji 152: lista kampanii, mapa
-   kampanii z briefingiem, odblokowanie po wygranej ([kod](design/campaign-recon/code-map.md)). Plan sesji (uzgodniony
-   w sesji 152):
-   1. Przygotowanie: przepisanie ADR-0030 pod AI jako gracza ([#10](design/deviations.md#d10)) z listą komend gracza
-      potrzebnych klasycznemu AI; research „macierz misji” (każda misja TSK i TPR: pozycje obronne, ataki, szkolenie,
-      budowa, zdarzenia), z której wynika, która misja staje się grywalna po którym plasterku; przejście z
-      właścicielem listy plasterków z tym, co każdy pokaże w grze.
-   2. AI rdzeń: S1 (kontroler AI jako gracz, oddziały idą na pozycje), S2 (odpowiedź na atak), S3 (ataki); po S3
-      pierwsze misje bojowe do testów AI.
-   3. Równolegle w osobnych worktree'ach: szkolenie w koszarach (S4) i zdarzenia misji E1–E3.
-   4. Dalej: taktyka i mgła dla AI (S5–S7), zdarzenia E4–E7, na końcu budowa miasta przez AI (S8–S12).
+1. **Faza 5: implementacja** ([notatka sesji 153](sessions/2026-12-04-ai-preparation.md)). Mgła, minimapa i
+   kampania gotowe. Przygotowanie AI zrobione w sesji 153: [macierz misji](research/kam-remake/mission-matrix/README.md),
+   ADR-0030 przepisany pod AI jako gracza i przyjęty. Fokus to docelowe AI potyczek budowane od zera; kampanie są
+   poligonem ([#10](design/deviations.md#d10)). Plan:
+   1. AI fundament: S0a (wspólna pętla komend, log komend w scenariuszach), S0b (moduł `ai`, `PlayerView`, zapis
+      stanu AI); równolegle w osobnym worktree zdarzenia E1–E3 (komunikaty, pierwszy w TSK04).
+   2. S1a, S1b (oddziały AI idą na pozycje obronne), S2 (odpowiedź na atak, zdarzenie `UnitAttacked`), S3f i S3
+      (wiedza AI o mapie, fale ataków: 6 misji grywalnych), S4 (koszary i import zapasów: 19 misji); równolegle E4
+      (rozkazy ze skryptu: 26 misji).
+   3. Potem projekt docelowego AI: taktyka, burmistrz i budowa miasta jako wspólne klocki (S5–S12 z ADR-0030 tylko
+      jako wzorzec zachowania); skrypty kampanii E5–E8 tylko tam, gdzie misja bez nich się psuje.
 
    Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
@@ -29,8 +27,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    - (b) [zdarzenia misji](decisions/0031-mission-events.md): research R0b zrobiony
      ([czasy skryptów](research/kam-remake/mission-script-timing.md)), dalej mapowanie i E1–E3
      (pierwszy widoczny komunikat w TSK04), E4–E5b, E6 po mgle S1/S3/S4, E7, E8 po plasterkach AI;
-   - (c) [AI](decisions/0030-enemy-ai.md): S1a–S6, S7 po mgle S4/S6/S7, potem S8–S12 (budowa miasta na końcu; AI
-     kampanii głównie szkoli i uzbraja).
+   - (c) [AI](decisions/0030-enemy-ai.md): teraz S0a–S4; S5–S12 później jako klocki docelowego AI.
 
    Wczesne plasterki mgły oraz zdarzeń i AI dotykają różnych plików, więc mogą iść równolegle w osobnych
    worktree'ach.
