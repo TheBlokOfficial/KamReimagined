@@ -78,6 +78,12 @@ namespace kr::game {
                 return;
             }
             camera.wheelCarry -= notches;
+            if (placement.wheelAtCentre) {
+                zoomAround(camera, clampZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), map, view),
+                           {static_cast<float>(view.width) * 0.5F, static_cast<float>(view.height) * 0.5F},
+                           view);
+                return;
+            }
             if (placement.mouseCaptured || !pointerOverView(input, placement.viewX, view)) {
                 return; // KaM Remake zooms only with the pointer over the map
             }

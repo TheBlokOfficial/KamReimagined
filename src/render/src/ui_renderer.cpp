@@ -70,13 +70,14 @@ void main() {
 }
 )glsl";
 
-        // Modes: 0 solid, 1 sprite, 2 glyph mask, 3 glyph multiply, 4 bevel edge, 5 sprite lightness. The
-        // output is premultiplied (blend ONE, ONE_MINUS_SRC_ALPHA) except for modes 4 (rgb is the multiplier
-        // of (DST_COLOR, ONE)) and 5 (added, blend ONE, ONE).
+        // Modes: 0 solid, 1 sprite, 2 glyph mask, 3 glyph multiply, 4 bevel edge, 5 sprite lightness, 6
+        // dynamic image. The output is premultiplied (blend ONE, ONE_MINUS_SRC_ALPHA) except for modes 4 (rgb
+        // is the multiplier of (DST_COLOR, ONE)) and 5 (added, blend ONE, ONE).
         constexpr const char* kUiFragment = R"glsl(
 layout(binding = 0) uniform sampler2DArray uAtlas;
 layout(binding = 1) uniform sampler2DArray uMasks;
 layout(binding = 2) uniform sampler2D uFont;
+layout(binding = 3) uniform sampler2D uImage;
 
 in vec2 vUv;
 flat in vec4 vColour;
@@ -106,6 +107,9 @@ void main() {
             fragColour = vec4(base.rgb * base.a * (1.0 - mask) * vColour.rgb + vTeam.rgb * mask,
                               1.0 - (1.0 - base.a) * (1.0 - mask));
         }
+    } else if (vMode == 6) {
+        vec4 image = texelFetch(uImage, texel, 0);
+        fragColour = vec4(image.rgb * image.a, image.a);
     } else {
         vec4 glyph = texelFetch(uFont, texel, 0);
         if (vMode == 2) {
@@ -126,6 +130,7 @@ void main() {
             kGlyphMultiply = 3,
             kBevelEdge = 4,
             kSpriteLight = 5,
+            kImage = 6,
         };
 
         struct Vertex {
@@ -168,6 +173,11 @@ void main() {
             std::int32_t height = 0;
         };
 
+        struct ImageSize {
+            std::int32_t width = 0; // 0: no image
+            std::int32_t height = 0;
+        };
+
         ScreenRect intersect(const ScreenRect& a, const ScreenRect& b) {
             const std::int32_t x0 = std::max(a.x, b.x);
             const std::int32_t y0 = std::max(a.y, b.y);
@@ -180,9 +190,9 @@ void main() {
         class Batch {
         public:
             // `vertices` and `runs` are the caller's, kept between frames; cleared here.
-            Batch(const SpriteAtlasLayout& layout, const std::vector<FontPage>& fonts,
+            Batch(const SpriteAtlasLayout& layout, const std::vector<FontPage>& fonts, ImageSize image,
                   std::vector<Vertex>& vertexBuffer, std::vector<Run>& runBuffer)
-                : vertices(vertexBuffer), runs(runBuffer), m_layout(layout), m_fonts(fonts) {
+                : vertices(vertexBuffer), runs(runBuffer), m_layout(layout), m_fonts(fonts), m_image(image) {
                 vertices.clear();
                 runs.clear();
             }
@@ -260,6 +270,16 @@ void main() {
                           static_cast<float>(glyph.srcX + glyph.srcWidth),
                           static_cast<float>(glyph.srcY + glyph.srcHeight)},
                          0, glyph.color, {});
+            }
+
+            void emit(const UiImage& image) {
+                if (m_image.width <= 0 || image.width <= 0 || image.height <= 0) {
+                    return;
+                }
+                textured(RunBlend::Premultiplied, std::nullopt, kImage, image.x, image.y, image.width,
+                         image.height,
+                         {0.0F, 0.0F, static_cast<float>(m_image.width), static_cast<float>(m_image.height)},
+                         0, {1.0F, 1.0F, 1.0F, 1.0F}, {});
             }
 
             void emit(const UiPushScissor& push) {
@@ -375,6 +395,7 @@ void main() {
 
             const SpriteAtlasLayout& m_layout;
             const std::vector<FontPage>& m_fonts;
+            ImageSize m_image;
             std::optional<ScreenRect> m_scissor;
             std::vector<std::optional<ScreenRect>> m_scissorStack;
         };
@@ -389,6 +410,8 @@ void main() {
         SpriteAtlasLayout layout;
         std::optional<UiAtlasMap> map;
         std::vector<FontPage> fonts;
+        GlTexture image;
+        ImageSize imageSize;
         GLint viewportLocation = -1;
         // The offscreen target of a scale above 100 and the pass that filters it onto the framebuffer.
         GlProgram compositeProgram;
@@ -498,12 +521,35 @@ void main() {
         }
     }
 
+    void UiRenderer::setDynamicImage(std::int32_t width, std::int32_t height,
+                                     std::span<const std::uint8_t> rgba) {
+        Impl& impl = *m_impl;
+        if (width <= 0 || height <= 0 ||
+            rgba.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4) {
+            impl.image.reset(0);
+            impl.imageSize = {};
+            return;
+        }
+        if (impl.imageSize.width != width || impl.imageSize.height != height) {
+            GLuint name = 0;
+            glCreateTextures(GL_TEXTURE_2D, 1, &name);
+            glTextureStorage2D(name, 1, GL_RGBA8, width, height);
+            glTextureParameteri(name, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(name, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            impl.image.reset(name);
+            impl.imageSize = {width, height};
+        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTextureSubImage2D(impl.image.get(), 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    }
+
     void UiRenderer::draw(const UiDrawList& list, Viewport framebuffer, std::int32_t percent) const {
         Impl& impl = *m_impl;
         if (list.commands().empty() || framebuffer.width <= 0 || framebuffer.height <= 0) {
             return;
         }
-        Batch batch(impl.layout, impl.fonts, impl.batchVertices, impl.batchRuns);
+        Batch batch(impl.layout, impl.fonts, impl.imageSize, impl.batchVertices, impl.batchRuns);
         for (const UiCommand& command : list.commands()) {
             batch.add(command);
         }
@@ -558,6 +604,7 @@ void main() {
         glBindVertexArray(impl.vao.get());
         glBindTextureUnit(0, impl.atlas.atlas.get());
         glBindTextureUnit(1, impl.atlas.masks.get());
+        glBindTextureUnit(3, impl.image.get());
         for (const Run& run : batch.runs) {
             switch (run.blend) {
             case RunBlend::Premultiplied:

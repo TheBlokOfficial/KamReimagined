@@ -193,6 +193,41 @@ namespace kr::game {
         const std::int32_t height = framebuffer.height * 100 / m_scale; // logical, the UI's pixels
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
+        if (m_minimapSide != minimapImageSize()) {
+            // Temporary test pattern until the minimap builder (M2) supplies the image at this size.
+            const std::int32_t side = minimapImageSize();
+            const std::int32_t unit = side / kMinimapSize;
+            std::vector<std::uint8_t> pixels(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) *
+                                             4);
+            for (std::int32_t y = 0; y < side; ++y) {
+                for (std::int32_t x = 0; x < side; ++x) {
+                    std::array<std::uint8_t, 3> color{};
+                    const std::int32_t border = 2 * unit;
+                    if (y < border) {
+                        color = {255, 0, 0}; // top red, left green, bottom blue, right yellow
+                    } else if (x < border) {
+                        color = {0, 255, 0};
+                    } else if (y >= side - border) {
+                        color = {0, 0, 255};
+                    } else if (x >= side - border) {
+                        color = {255, 255, 0};
+                    } else {
+                        const bool light = ((x / (8 * unit)) + (y / (8 * unit))) % 2 == 0;
+                        color = light ? std::array<std::uint8_t, 3>{200, 200, 200}
+                                      : std::array<std::uint8_t, 3>{60, 60, 60};
+                    }
+                    const std::size_t at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(side) +
+                                            static_cast<std::size_t>(x)) *
+                                           4;
+                    pixels[at] = color[0];
+                    pixels[at + 1] = color[1];
+                    pixels[at + 2] = color[2];
+                    pixels[at + 3] = 255;
+                }
+            }
+            setMinimapImage(side, pixels);
+        }
+        m_list.image({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
         if (march) {
             const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
             render::UiSprite image;
@@ -204,6 +239,14 @@ namespace kr::game {
             m_list.sprite(image);
         }
         m_renderer.draw(m_list, framebuffer, m_scale);
+    }
+
+    void GameUi::setMinimapImage(std::int32_t side, std::span<const std::uint8_t> rgba) {
+        if (side != minimapImageSize()) {
+            return;
+        }
+        m_renderer.setDynamicImage(side, side, rgba);
+        m_minimapSide = side;
     }
 
     int GameUi::frameScale(platform::FramebufferSize framebuffer, float contentScale) {

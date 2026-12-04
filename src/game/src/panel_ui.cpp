@@ -666,6 +666,15 @@ namespace kr::game {
         result.captured =
             update.captured ||
             (input.pointerInside() && input.pointer().x < static_cast<float>(kPanelWidth * m_scale / 100));
+        {
+            const auto factor = static_cast<float>(m_scale) / 100.0F;
+            const platform::PointerPosition pointer = input.pointer();
+            result.overMinimap = input.pointerInside() &&
+                                 pointer.x >= static_cast<float>(kMinimapX) * factor &&
+                                 pointer.x < static_cast<float>(kMinimapX + kMinimapSize) * factor &&
+                                 pointer.y >= static_cast<float>(kMinimapY) * factor &&
+                                 pointer.y < static_cast<float>(kMinimapY + kMinimapSize) * factor;
+        }
         for (const ui::UiClick& click : update.clicks) {
             const auto clicked = std::ranges::find(m_tabs, click.control);
             if (clicked != m_tabs.end()) {

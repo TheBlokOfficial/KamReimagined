@@ -151,7 +151,19 @@ namespace kr::render {
         friend bool operator==(const UiPopScissor&, const UiPopScissor&) = default;
     };
 
-    using UiCommand = std::variant<UiRect, UiSprite, UiGlyph, UiLine, UiQuad, UiPushScissor, UiPopScissor>;
+    // The renderer's dynamic image (UiRenderer::setDynamicImage) stretched over a logical rectangle, nearest
+    // sampled, straight alpha. Draws nothing while no image is set.
+    struct UiImage {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+
+        friend bool operator==(const UiImage&, const UiImage&) = default;
+    };
+
+    using UiCommand =
+        std::variant<UiRect, UiSprite, UiGlyph, UiLine, UiQuad, UiPushScissor, UiPopScissor, UiImage>;
 
     class UiDrawList {
     public:
@@ -162,6 +174,7 @@ namespace kr::render {
         void glyph(const UiGlyph& glyph);
         void line(const UiLine& line);
         void quad(const UiQuad& quad);
+        void image(const UiImage& image);
         // Every push needs its pop before the list is drawn.
         void pushScissor(std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height);
         // Precondition: scissorDepth() > 0.

@@ -30,6 +30,10 @@ namespace kr::render {
         m_commands.emplace_back(quad);
     }
 
+    void UiDrawList::image(const UiImage& image) {
+        m_commands.emplace_back(image);
+    }
+
     void UiDrawList::pushScissor(std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height) {
         m_commands.emplace_back(UiPushScissor{x, y, width, height});
         ++m_scissorDepth;

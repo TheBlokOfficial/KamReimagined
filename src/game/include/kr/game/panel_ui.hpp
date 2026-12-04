@@ -58,6 +58,8 @@ namespace kr::game {
         // The world must not see the mouse: the pointer is over a control or in the panel column (x < 224),
         // or a press that began on a control is going on.
         bool captured = false;
+        // The pointer is over the minimap: it is captured, but the wheel still belongs to the map zoom.
+        bool overMinimap = false;
         bool tabClicked = false;        // a tab was clicked with either button
         bool tabClosed = false;         // ... and it was the pressed one, so its page closes
         bool buildTabClicked = false;   // ... and it opens the Build page

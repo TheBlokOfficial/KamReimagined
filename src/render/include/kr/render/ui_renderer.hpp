@@ -49,6 +49,17 @@ namespace kr::render {
         // Replaces the glyph pages of all fonts; a page with inconsistent dimensions draws nothing.
         void setFontPages(std::span<const UiFontPageImage> pages);
 
+        // The pixels per logical pixel the list is rasterised at for a UI scale `percent`: 1 at 100, 2 above
+        // (the offscreen pass). An image of logical size * this maps 1:1 onto the intermediate.
+        [[nodiscard]] static constexpr std::int32_t rasterFactor(std::int32_t percent) noexcept {
+            return percent > 100 ? 2 : 1;
+        }
+
+        // Replaces the dynamic image UiImage commands draw: `rgba` holds width * height pixels, row-major,
+        // straight alpha. The texture is reallocated only when the size changes; a call with the same size is
+        // a plain upload. Empty or inconsistent input removes the image.
+        void setDynamicImage(std::int32_t width, std::int32_t height, std::span<const std::uint8_t> rgba);
+
         // Draws `list` over the framebuffer of `framebuffer` pixels: sets the viewport to the whole buffer
         // and leaves blending and scissoring off. The scissor stack must be balanced
         // (UiDrawList::scissorDepth() == 0). The list's pixels are logical: each covers `percent` / 100

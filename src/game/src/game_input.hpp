@@ -203,7 +203,8 @@ namespace kr::game {
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
-                              bool mouseCaptured, const std::optional<ScreenPointer>& screen);
+                              bool mouseCaptured, const std::optional<ScreenPointer>& screen,
+                              bool wheelAtCentre = false);
         // update() without the world: the UI still runs, so its press state stays in step, but its results
         // are dropped; the drags end; the camera keys work.
         void updateFrozen(const platform::Input& input, float seconds, const MapRect& map, PanelUi* panel);
@@ -260,6 +261,8 @@ namespace kr::game {
         bool m_overOwnUnit = false;
         bool m_overOwnHouse = false;
         bool m_overEnemy = false;
+        // The panel saw the pointer over the minimap this frame: the wheel zooms the map from its centre.
+        bool m_wheelOnMinimap = false;
         // The right button went down in the map with nothing holding the mouse, so its release may order an
         // attack; one that went down on the panel and comes up over an enemy may not.
         bool m_rightDownInMap = false;
