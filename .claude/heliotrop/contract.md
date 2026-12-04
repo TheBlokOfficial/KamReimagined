@@ -60,6 +60,11 @@ A slice kind goes back to opus when it starts producing more bugs.
 - Returns are short: status, branch and commit, check result, changed paths. Only a departure from the brief, a blocker
   or an open decision adds an "Attention" part. A mapping slice returns its design findings; the excerpts stay in its
   file.
+- UI research is lossless: per visible widget of the screen it gives type, style (button style, bevel), background
+  sprite or panel, font, colour, alignment, margins, anchors, position and size, taken from Remake's code. A UI
+  implementation brief pastes or points to that table and the implementer ticks every row against it before `done`.
+  Why: session 152 researched the campaign screens for positions only; the implementers guessed the styles and the
+  owner found wrong button backgrounds, a missing panel, wrong fonts and header colours.
 - A `partial` return first writes what it learned to a file and returns only its path: a researcher into its note
   (findings so far plus an "Open" list), an implementer into `docs/design/<area>-recon/<slice>-handover.md` (what is
   done, files touched, the remaining steps with the paths and functions it found), committed on its branch. The next
