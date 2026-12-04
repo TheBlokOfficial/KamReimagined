@@ -363,15 +363,12 @@ namespace kr::render {
     WorldSpriteLayer::WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                                        const MapElementTable& elements, data::HouseDatFile houseDat,
                                        data::HouseTypeTable houseTypes,
-                                       std::optional<data::MarketLook> market,
-                                       std::span<const data::MapObjectRules> objectRules)
+                                       std::optional<data::MarketLook> market)
         : m_renderer(std::move(renderer)), m_archives(std::move(archives)), m_elements(elements),
           m_houseDat(std::move(houseDat)), m_houseTypes(std::move(houseTypes)), m_market(std::move(market)),
           m_objectExtent(mapObjectSpriteExtent(m_elements, geometry(WorldArchive::Trees))),
           m_houseReach(
               houseSpriteReach(m_houseDat, geometry(WorldArchive::Houses), m_market ? &*m_market : nullptr)) {
-        std::ranges::copy(objectRules.first(std::min(objectRules.size(), m_objectRules.size())),
-                          m_objectRules.begin());
         assert(m_renderer.archiveCount() == kWorldArchiveCount);
         // collectMapObjects emits archive slots, which are global slots only for the first archive.
         assert(m_renderer.archiveBase(static_cast<std::size_t>(WorldArchive::Trees)) == 0);
@@ -401,13 +398,13 @@ namespace kr::render {
         m_instances.clear();
         collectMapObjects(view, m_elements, geometry(WorldArchive::Trees),
                           mapObjectClip(camera, viewport, view.width, view.height, m_objectExtent), tick,
-                          m_instances, m_objectRules);
+                          m_instances);
     }
 
     void WorldSpriteLayer::addFallingTrees(std::vector<FallingTree>& trees) {
         assert(m_frameOpen && "addFallingTrees outside beginFrame..finishFrame");
         collectFallingTrees(m_frame.view, m_elements, geometry(WorldArchive::Trees), m_frame.tick, trees,
-                            m_instances, m_objectRules);
+                            m_instances);
     }
 
     void WorldSpriteLayer::addHouses(std::span<const HouseDrawItem> houses) {

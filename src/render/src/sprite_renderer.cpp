@@ -99,29 +99,9 @@ vec2 fogAtGround(vec2 ground) {
     return fogAtPoint(vec4(nw.x, ne.x, sw.x, se.x), vec4(nw.y, ne.y, sw.y, se.y), uv);
 }
 
-// FogFoot of sprite_renderer.hpp: (explored, visible) coverage of a pixel shaded per pixel.
+// (explored, visible) coverage of a pixel shaded per pixel: the fog of the ground under it (FogFoot::Ground).
 vec2 fogPerPixel() {
-    vec2 fog = fogAtGround(vGround);
-    int mode = (vFogTile >> 29) & 3;
-    if (mode == 0) {
-        return fog;
-    }
-    ivec2 vertices = textureSize(uFog, 0);
-    int footRow = clamp(vFogTile & 0xFFFF, 0, vertices.y - 1);
-    int x0 = clamp(vFootSpan & 0xFFFF, 0, vertices.x - 1);
-    int x1 = clamp(vFootSpan >> 16, x0, vertices.x - 1);
-    vec2 foot = vec2(0.0);
-    for (int x = x0; x <= x1; ++x) {
-        foot = max(foot, texelFetch(uFog, ivec2(x, footRow), 0).rg);
-    }
-    if (foot.x == 0.0) {
-        return fog; // an unexplored foot: drawn like the ground
-    }
-    // Black covers only the ground in front of the foot row; at or behind it the sprite stays as explored
-    // as its foot.
-    float explored = vGround.y > float(footRow) * kSpritePixelsPerTile ? fog.x : foot.x;
-    float visible = foot.y;
-    return vec2(explored, min(visible, explored));
+    return fogAtGround(vGround);
 }
 
 void main() {

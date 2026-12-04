@@ -331,14 +331,9 @@ namespace kr::data {
         for (const JsonValue& entry : entries) {
             std::uint8_t id = 0;
             MapObjectRules rules;
-            if (!expectObject(entry, "an object", error) ||
-                !checkKeys(entry, {"id", "killByRoad", "tree"}, error) ||
+            if (!expectObject(entry, "an object", error) || !checkKeys(entry, {"id", "killByRoad"}, error) ||
                 !readIntegerMember(entry, "id", id, error) ||
                 !readKillByRoad(entry, rules.killByRoad, error)) {
-                return failure(std::move(error));
-            }
-            if (const JsonValue tree = entry.find("tree");
-                tree.valid() && !readBool(tree, "'tree'", rules.tree, error)) {
                 return failure(std::move(error));
             }
             if (definedOnLine[id]) {

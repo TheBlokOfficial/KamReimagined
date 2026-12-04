@@ -110,19 +110,6 @@ TEST_CASE("parseMapObjectRules rejects unknown values, keys and repeated ids", "
     CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3, "kill": "west"}]})").ok());
     CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 256}]})").ok());
     CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3}, {"id": 3}]})").ok());
-    CHECK_FALSE(kr::data::parseMapObjectRules(R"({"objects": [{"id": 3, "tree": "yes"}]})").ok());
-}
-
-TEST_CASE("parseMapObjectRules reads the optional tree flag, false by default", "[data][objects]") {
-    const auto parsed = kr::data::parseMapObjectRules(
-        R"({"objects": [{"id": 3, "tree": true}, {"id": 4, "killByRoad": "west", "tree": false}, {"id": 5}]})");
-    INFO(parsed.error.toString());
-    REQUIRE(parsed.ok());
-    CHECK(parsed.table.at(3).tree);
-    CHECK_FALSE(parsed.table.at(4).tree);
-    CHECK(parsed.table.at(4).killByRoad == KillByRoad::West);
-    CHECK_FALSE(parsed.table.at(5).tree);
-    CHECK_FALSE(parsed.table.at(6).tree);
 }
 
 TEST_CASE("every KaM Remake campaign mission parses", "[data][mission][kam]") {

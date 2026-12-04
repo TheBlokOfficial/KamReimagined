@@ -55,7 +55,7 @@ namespace kr::game {
         };
 
         std::vector<Vertex> m_vertices;
-        FogVariant m_variant[2] = {FogVariant::Fade500, FogVariant::Fade500};
+        FogVariant m_variant[2] = {FogVariant::Fade250, FogVariant::Fade250};
         bool m_panel = false;
     };
 
