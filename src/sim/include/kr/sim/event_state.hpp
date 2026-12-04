@@ -48,7 +48,7 @@ namespace kr::sim {
         std::vector<ConditionNode> when; // a condition tree as a goal's, pre-order
         EventFilter on;
         std::vector<EventAction> actions; // run in order when the event fires
-        bool fired = false;               // set in the tick it fires, before its actions; it never fires again
+        bool fired = false; // set in the tick it fires, before its actions; it never fires again
 
         friend bool operator==(const MissionEvent&, const MissionEvent&) = default;
     };

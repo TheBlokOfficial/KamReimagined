@@ -1,9 +1,9 @@
 # E2 handover (ADR-0031 slice E2, partial)
 
-Branch `feat/events-e2`. Read together with `e2-map.md` (excerpts and decisions). The build is NOT green yet: the code
-below is written but never compiled, and `World` does not declare what `event_state.cpp` defines.
+Branch `feat/events-e2`. Read together with `e2-map.md` (excerpts and decisions). The `sim` half is done, builds
+warning-free and the quick suite is green; the `content` and scenario half remains.
 
-## Done (uncompiled)
+## Done
 
 - `src/sim/include/kr/sim/goal.hpp`, `src/sim/src/goal.cpp`: validator split into
   `isValidCondition(span<const ConditionNode>, houseTypeCount, unitTypeCount)`; `isValidGoal` = kind check + it.
@@ -19,21 +19,14 @@ below is written but never compiled, and `World` does not declare what `event_st
   last <= tick), and the World members `updateEvents()`, `setMissionEvents(std::vector<MissionEvent>)`,
   `messageLog(hand)`. They use the member name `m_missionEvents`.
 - `src/sim/src/world.cpp`: `updateEvents();` called right after `updateGoals();` in `tick()`.
+- `src/sim/CMakeLists.txt`, `world.hpp` (`setMissionEvents`, `messageLog`, `updateEvents`, `m_missionEvents`),
+  `world_save.cpp` (`EventState` block after the goals, checked by `isValid` on load; one fingerprinted event per
+  `EventAction` alternative), `kWorldSaveVersion` 86 with its row, and the `[sim][save]` case "Mission events and
+  message logs are saved, loaded and hashed..." in `tests/sim/world_save_test.cpp` (round trip with one fired and one
+  pending event, load rejection of a log entry without a fired message).
 
 ## Remaining
 
-1. `src/sim/CMakeLists.txt`: add `src/event_state.cpp` to SOURCES (sorted).
-2. `world.hpp`: `#include <kr/sim/event_state.hpp>`; public, next to `setGoals` (:199): `bool setMissionEvents(...)`
-   (false and no change for an invalid list; clears the logs) and `std::span<const MessageLogEntry>
-   messageLog(std::uint8_t hand) const noexcept` (empty for hand >= kMaxPlayers); private next to `updateGoals`
-   (:1008): `void updateEvents();`; member after `m_outcomes` (:1495): `EventState m_missionEvents;`.
-3. `world_save.cpp` `visitFields`: after the goals loop (before `Terrain::visit`): `EventState::visit(ar,
-   self.m_missionEvents);` then `if constexpr (Ar::kLoading) { ar.check(self.m_missionEvents.isValid(houseTypeCount,
-   unitTypeCount, self.m_tick)); }`, return if `!ar.ok()`. In `worldSchemaFingerprint`, per `EventAction`
-   alternative: `archive.marker(Alternative::kSchemaName)` then visit an `EventState` holding one event with one
-   node, that alternative and one log entry (pattern of `visitAlternative`, :56-66).
-4. `world_save.hpp:20` `kWorldSaveVersion` 85 -> 86; append `SaveVersion{86, <new>}` to `kSaveVersions` in
-   `tests/sim/world_save_test.cpp:369` (the failing test prints the new fingerprint).
 5. `content`: `eventsDir` after `unlocksDir` in `MissionTerrainRules` (original_map.hpp:224) and `ImportData`
    (world_assembly.hpp:83, set `dataDir / "events"` at world_assembly.cpp:433, pass in `makeMissionRules`
    :447-458); `OriginalMap::events` (`std::vector<sim::MissionEvent>`); in `loadMapFile` after `applyUnlockFile`
@@ -47,7 +40,5 @@ below is written but never compiled, and `World` does not declare what `event_st
    in `ScenarioHandExpect` (scenario_file.hpp:498-516), checks over `World::messageLog(hand)`.
 7. Tests: scenario `tests/data/scenarios/<name>.json` with an event `time >= 10` messaging hand 0, expectations
    `{"at": 9, "hand": 0, "messageCount": 0}` and `{"at": 10, "hand": 0, "message": K}` (R0b,
-   mission-script-timing.md:19-25: GameTime N is our tick N; `>= 10` fires in tick 10); a `[sim][save]` case in
-   world_save_test.cpp: save at a tick with one fired and one pending event, load, equal hash and equal logs after
-   both run on; a load rejecting a log longer than the fired messages (patch the count with `replaceOnce`) if cheap.
+   mission-script-timing.md:19-25: GameTime N is our tick N; `>= 10` fires in tick 10).
 8. Format, `tools/check.ps1 -BuildDir build/events-e1`, quick suite green, commit.

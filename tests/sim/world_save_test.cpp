@@ -10,6 +10,7 @@
 #include <kr/data/movement_rules.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/sim/event_state.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_save.hpp>
 
@@ -248,6 +249,13 @@ namespace {
         return writer.takeBuffer();
     }
 
+    std::vector<std::byte> eventStateRecord(const kr::sim::EventState& state) {
+        kr::core::BinaryWriter writer;
+        kr::core::SaveArchive archive(writer);
+        kr::sim::EventState::visit(archive, state);
+        return writer.takeBuffer();
+    }
+
     // Replaces the only occurrence of `from` in `bytes` with `to`, of the same size.
     void replaceOnce(std::vector<std::byte>& bytes, const std::vector<std::byte>& from,
                      const std::vector<std::byte>& to) {
@@ -367,6 +375,7 @@ namespace {
         SaveVersion{83, 0xCCAF'8C98'756D'6E97ULL}, // FogState seenHouses records (ADR-0029 S6)
         SaveVersion{84, 0x7D5A'7B7C'59BE'E8F5ULL}, // FogState seenTiles memory (ADR-0029 S9a)
         SaveVersion{85, 0xE2D9'9D3B'BAC1'F770ULL}, // FogState seenVertices memory (ADR-0029 S9b)
+        SaveVersion{86, 0x86EE'F861'E96B'C445ULL}, // mission events and message logs (ADR-0031 E2)
     };
 }
 
@@ -668,6 +677,62 @@ TEST_CASE("Goals and hand outcomes are saved, loaded and hashed (ADR-0025)", "[s
     CHECK(stateHash(decided) == stateHash(world));
     decided.tick(); // a decided hand is not judged again
     CHECK(std::ranges::count(decided.lastEvents(), kr::sim::WorldEvent{kr::sim::HandWon{1}}) == 0);
+}
+
+TEST_CASE(
+    "Mission events and message logs are saved, loaded and hashed; a log with no fired message behind it "
+    "is rejected (ADR-0031)",
+    "[sim][save]") {
+    using kr::sim::MissionEvent;
+    const auto messageFrom = [](std::uint32_t tick, std::uint8_t hand, std::uint16_t text) {
+        MissionEvent event;
+        event.when.push_back(
+            {.kind = kr::sim::ConditionKind::Time, .op = kr::sim::CompareOp::AtLeast, .value = tick});
+        event.actions.emplace_back(kr::sim::MessageAction{.hand = hand, .text = text});
+        return event;
+    };
+    const std::vector<MissionEvent> events{messageFrom(3, 0, 7), messageFrom(20, 1, 9)};
+    World eventless = makeWorld();
+    World world = makeWorld();
+    CHECK_FALSE(world.setMissionEvents({MissionEvent{}})); // no action
+    REQUIRE(world.setMissionEvents(events));
+    CHECK(stateHash(world) != stateHash(eventless));
+    while (world.tickCount() < 10) {
+        world.tick();
+    }
+    const std::vector<kr::sim::MessageLogEntry> delivered(world.messageLog(0).begin(),
+                                                          world.messageLog(0).end());
+    REQUIRE(delivered.size() == 1);
+    CHECK(delivered[0].text == 7);
+    CHECK(world.messageLog(1).empty());
+
+    // One event fired and one pending: both copies deliver the second in the same tick.
+    const std::vector<std::byte> bytes = kr::sim::saveWorld(world);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(std::ranges::equal(loaded.messageLog(0), delivered));
+    while (world.tickCount() < 25) {
+        world.tick();
+        loaded.tick();
+    }
+    REQUIRE(world.messageLog(1).size() == 1);
+    CHECK(std::ranges::equal(loaded.messageLog(1), world.messageLog(1)));
+    CHECK(stateHash(loaded) == stateHash(world));
+
+    // The same block with the first event pending holds a log entry no fired message wrote.
+    kr::sim::EventState saved;
+    saved.events = events;
+    saved.events[0].fired = true;
+    saved.logs[0] = delivered;
+    kr::sim::EventState unfired = saved;
+    unfired.events[0].fired = false;
+    std::vector<std::byte> broken = bytes;
+    replaceOnce(broken, eventStateRecord(saved), eventStateRecord(unfired));
+    World target = makeWorld();
+    const std::uint64_t before = stateHash(target);
+    CHECK(kr::sim::loadWorld(broken, target) == ReadError::InvalidValue);
+    CHECK(stateHash(target) == before);
 }
 
 TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {

@@ -82,6 +82,21 @@ namespace kr::sim {
             (visitOne.template operator()<I>(), ...);
         }
 
+        // An event per action alternative, with a condition node and a log entry an unrun world lacks.
+        template <std::size_t... I>
+        void visitEventActionAlternatives(core::SchemaArchive& archive, std::index_sequence<I...> /*all*/) {
+            const auto visitOne = [&archive]<std::size_t Index>() {
+                archive.marker(std::variant_alternative_t<Index, EventAction>::kSchemaName);
+                EventState state;
+                MissionEvent& event = state.events.emplace_back();
+                event.when.emplace_back();
+                event.actions.emplace_back().template emplace<Index>();
+                state.logs[0].emplace_back();
+                EventState::visit(archive, std::as_const(state));
+            };
+            (visitOne.template operator()<I>(), ...);
+        }
+
         // Far above what players queue between two ticks; bounds what a corrupt count can allocate.
         constexpr std::uint32_t kMaxPendingCommands = 65536;
 
@@ -119,6 +134,7 @@ namespace kr::sim {
         visitAlternatives(archive, &Unit::task, std::make_index_sequence<std::variant_size_v<UnitTask>>{});
         // Likewise the queued commands: an empty queue shows only its count.
         visitCommandAlternatives(archive, std::make_index_sequence<std::variant_size_v<Command>>{});
+        visitEventActionAlternatives(archive, std::make_index_sequence<std::variant_size_v<EventAction>>{});
         Pool<Unit> units(2);
         const EntityId<Unit> freed = units.create(Unit{});
         static_cast<void>(units.create(Unit{}));
@@ -253,6 +269,17 @@ namespace kr::sim {
                     break;
                 }
             }
+        }
+        if (!ar.ok()) {
+            return;
+        }
+        EventState::visit(ar, self.m_missionEvents);
+        if constexpr (Ar::kLoading) {
+            // Fired and run without further checks, so a load takes only lists setMissionEvents would take.
+            ar.check(self.m_missionEvents.isValid(houseTypeCount, unitTypeCount, self.m_tick));
+        }
+        if (!ar.ok()) {
+            return;
         }
         Terrain::visit(ar, self.m_terrain);
         if (!ar.ok()) {

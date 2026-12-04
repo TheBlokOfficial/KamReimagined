@@ -35,7 +35,8 @@ namespace kr::sim {
                 if (!ar.ok()) {
                     return;
                 }
-                if (!emplaceAction(action, index, std::make_index_sequence<std::variant_size_v<EventAction>>{})) {
+                if (!emplaceAction(action, index,
+                                   std::make_index_sequence<std::variant_size_v<EventAction>>{})) {
                     ar.check(false);
                     return;
                 }
@@ -68,8 +69,10 @@ namespace kr::sim {
 
     }
 
-    bool isValidEvent(const MissionEvent& event, std::size_t houseTypeCount, std::size_t unitTypeCount) noexcept {
-        return event.on == EventFilter{} && !event.actions.empty() && event.actions.size() <= kMaxEventActions &&
+    bool isValidEvent(const MissionEvent& event, std::size_t houseTypeCount,
+                      std::size_t unitTypeCount) noexcept {
+        return event.on == EventFilter{} && !event.actions.empty() &&
+               event.actions.size() <= kMaxEventActions &&
                isValidCondition(event.when, houseTypeCount, unitTypeCount) &&
                std::ranges::all_of(event.actions, [](const EventAction& action) {
                    return std::visit([](const MessageAction& message) { return message.hand < kMaxPlayers; },
@@ -88,15 +91,15 @@ namespace kr::sim {
                 return false;
             }
             for (const EventAction& action : event.actions) {
-                if (const auto* message = std::get_if<MessageAction>(&action); message != nullptr && event.fired) {
+                if (const auto* message = std::get_if<MessageAction>(&action);
+                    message != nullptr && event.fired) {
                     ++delivered[message->hand];
                 }
             }
         }
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
             const std::vector<MessageLogEntry>& log = logs[hand];
-            if (log.size() > delivered[hand] ||
-                !std::ranges::is_sorted(log, {}, &MessageLogEntry::tick) ||
+            if (log.size() > delivered[hand] || !std::ranges::is_sorted(log, {}, &MessageLogEntry::tick) ||
                 (!log.empty() && log.back().tick > tick)) {
                 return false;
             }
@@ -135,11 +138,13 @@ namespace kr::sim {
         }
     }
 
-    template void EventState::visit<core::SaveArchive, const EventState>(core::SaveArchive&, const EventState&);
+    template void EventState::visit<core::SaveArchive, const EventState>(core::SaveArchive&,
+                                                                         const EventState&);
     template void EventState::visit<core::LoadArchive, EventState>(core::LoadArchive&, EventState&);
-    template void EventState::visit<core::HashArchive, const EventState>(core::HashArchive&, const EventState&);
+    template void EventState::visit<core::HashArchive, const EventState>(core::HashArchive&,
+                                                                         const EventState&);
     template void EventState::visit<core::SchemaArchive, const EventState>(core::SchemaArchive&,
-                                                                          const EventState&);
+                                                                           const EventState&);
 
     // ADR-0031 slot 15b: in file order; `fired` is set before the actions run.
     void World::updateEvents() {

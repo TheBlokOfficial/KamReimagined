@@ -10,6 +10,7 @@
 #include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
+#include <kr/sim/event_state.hpp>
 #include <kr/sim/fog.hpp>
 #include <kr/sim/goal.hpp>
 #include <kr/sim/group.hpp>
@@ -202,6 +203,13 @@ namespace kr::sim {
         // Playing until `hand`'s goals decide it, then Won or Lost for good (HandWon / HandLost in that
         // tick); Playing for a hand >= kMaxPlayers. State: saved and hashed.
         [[nodiscard]] HandOutcome handOutcome(std::uint8_t hand) const noexcept;
+
+        // Replaces the mission events (ADR-0031), judged in file order right after the goals every tick, and
+        // clears the message logs. False and no change for a list EventState::isValid rejects for this
+        // world's type tables. State: saved and hashed.
+        bool setMissionEvents(std::vector<MissionEvent> events);
+        // The messages events delivered to `hand`, in delivery order; empty for a hand >= kMaxPlayers.
+        [[nodiscard]] std::span<const MessageLogEntry> messageLog(std::uint8_t hand) const noexcept;
 
         // `hand`'s statistics (economy-g5-market-panel.md ST1, ST2): one entry per house type and per unit
         // type of this world, changed in the tick of the event they follow (a plan placed or removed, a site
@@ -1006,6 +1014,8 @@ namespace kr::sim {
         void updateLogistics();
         // ADR-0025: decides the undecided hands from their goals (goal.cpp).
         void updateGoals();
+        // ADR-0031: fires the events whose condition holds, in file order (event_state.cpp).
+        void updateEvents();
         // ADR-0025 G6: appends a chart sample on a sampling tick (goal.cpp).
         void sampleCharts();
         // Whether the subtree of `nodes` rooted at `index` holds now; `nodes` passed isValidGoal.
@@ -1493,9 +1503,10 @@ namespace kr::sim {
         // Per hand (ADR-0025): the mission's goals, set once at setup, and what they decided.
         std::array<std::vector<Goal>, kMaxPlayers> m_goals;
         std::array<HandOutcome, kMaxPlayers> m_outcomes{};
-        JamMeter m_jam;                          // per tile of m_terrain
-        FogState m_fog;                          // per tile of m_terrain; its viewers are derived
-        std::vector<TreeAge> m_trees;            // by strictly ascending tile
+        EventState m_missionEvents;   // ADR-0031: the mission's events and the message logs they wrote
+        JamMeter m_jam;               // per tile of m_terrain
+        FogState m_fog;               // per tile of m_terrain; its viewers are derived
+        std::vector<TreeAge> m_trees; // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
         std::vector<FieldEntry> m_fields;        // by strictly ascending tile
         // The field registry's change journal, as Terrain::tileWrites: per changing write the tile and its
