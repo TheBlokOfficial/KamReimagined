@@ -24,6 +24,7 @@ kr_add_module(data
         src/market_look.cpp
         src/market_ratios.cpp
         src/minimap_settings.cpp
+        src/mission_events.cpp
         src/mission_script.cpp
         src/mission_unlocks.cpp
         src/movement_rules.cpp
