@@ -1,6 +1,5 @@
-#include <kr/data/campaign_info.hpp>
-
 #include <kr/core/binary_stream.hpp>
+#include <kr/data/campaign_info.hpp>
 
 #include <fstream>
 #include <iterator>
@@ -56,7 +55,8 @@ namespace kr::data {
         if (!stream) {
             return std::nullopt;
         }
-        const std::vector<char> raw((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        const std::vector<char> raw((std::istreambuf_iterator<char>(stream)),
+                                    std::istreambuf_iterator<char>());
         return parseCampaignInfo(std::as_bytes(std::span(raw)));
     }
 

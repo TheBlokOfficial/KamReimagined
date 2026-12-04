@@ -53,8 +53,8 @@ namespace kr::game {
         // --dynamic-fog: a --map or generated match plays dynamic fog (ADR-0029), as a skirmish from the menu
         // does; without it the command line keeps classic fog. Until the S5 mode selector lands.
         bool dynamicFog = false;
-        // --unlock-campaigns: development and testing switch; every campaign mission is selectable regardless of
-        // the saved progress.
+        // --unlock-campaigns: development and testing switch; every campaign mission is selectable regardless
+        // of the saved progress.
         bool unlockCampaigns = false;
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.

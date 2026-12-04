@@ -1,6 +1,5 @@
-#include <kr/data/campaign_progress.hpp>
-
 #include <kr/data/campaign_info.hpp>
+#include <kr/data/campaign_progress.hpp>
 #include <kr/data/json.hpp>
 
 #include <fstream>
@@ -14,7 +13,8 @@ namespace kr::data {
     }
 
     bool isMissionCompleted(const CampaignProgress& progress, int mission) noexcept {
-        return mission >= 0 && mission < kMaxCampaignMissions && ((progress.completedMask >> mission) & 1U) != 0;
+        return mission >= 0 && mission < kMaxCampaignMissions &&
+               ((progress.completedMask >> mission) & 1U) != 0;
     }
 
     void recordMissionWin(CampaignProgress& progress, int mission, int missionCount) noexcept {

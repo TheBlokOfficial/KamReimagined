@@ -22,9 +22,9 @@ namespace {
 
     // Two missions: the first with one node and the bottom-left corner, the second with none.
     std::vector<std::byte> sampleInfo() {
-        return bytesOf({3, 0, 'T', 'S', 'K', 2, //
-                        0xa7, 0x00, 0x9d, 0x02, 1, 0xec, 0x00, 0x34, 0x02, 1, //
-                        0x9e, 0x00, 0xc5, 0x01, 0, 0});
+        return bytesOf({3,    0,    'T',  'S',  'K', 2,                         //
+                        0xa7, 0x00, 0x9d, 0x02, 1,   0xec, 0x00, 0x34, 0x02, 1, //
+                        0x9e, 0x00, 0xc5, 0x01, 0,   0});
     }
 
 }
@@ -74,7 +74,8 @@ TEST_CASE("campaign progress unlocks only by wins and never lowers", "[data][cam
 
 TEST_CASE("campaign progress round-trips through its file", "[data][campaign]") {
     const auto dir = std::filesystem::temp_directory_path() /
-                     ("kr_campaign_progress_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                     ("kr_campaign_progress_" +
+                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     const auto path = campaignProgressPath(dir, "TSK");
     CHECK(readCampaignProgress(path) == CampaignProgress{});
 

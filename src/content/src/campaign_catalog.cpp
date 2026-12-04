@@ -1,5 +1,4 @@
 #include <kr/content/campaign_catalog.hpp>
-
 #include <kr/data/libx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 
@@ -17,7 +16,8 @@ namespace kr::content {
         constexpr std::uint32_t kLegacyTitleTemplateId = 1; // "TSK %d"
         constexpr std::uint32_t kTitleTemplateId = 3;
         constexpr std::uint32_t kBriefingBaseId = 10;
-        constexpr std::uint32_t kMissionNameId = 200; // in the mission's own libx; the shipped TSK/TPR have none
+        constexpr std::uint32_t kMissionNameId =
+            200; // in the mission's own libx; the shipped TSK/TPR have none
 
         data::LocalizedTexts loadChain(const std::filesystem::path& folder, const std::string& stem,
                                        std::span<const std::string> languageChain) {
@@ -117,7 +117,8 @@ namespace kr::content {
                 catalog.m_campaigns.push_back(std::move(entry));
             }
         }
-        std::ranges::sort(catalog.m_campaigns, {}, [](const CampaignEntry& e) { return e.folder.filename(); });
+        std::ranges::sort(catalog.m_campaigns, {},
+                          [](const CampaignEntry& e) { return e.folder.filename(); });
         return catalog;
     }
 
