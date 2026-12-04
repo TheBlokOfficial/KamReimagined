@@ -427,6 +427,11 @@ namespace kr::content {
         std::optional<bool> remembered;
         std::optional<std::uint8_t> seenObject;
         std::optional<ScenarioOverlay> seenOverlay;
+        // The height (0..255) and terrain kind name `forHand` reads at the tile's top-left vertex
+        // (World::seenVertex: its remembered entry, else the live vertex); the kind resolves like `kind`.
+        std::optional<std::uint8_t> seenHeight;
+        std::optional<std::string> seenVertexKind;
+        std::uint8_t seenVertexKindId = 0; // filled at load from `seenVertexKind`
     };
 
     enum class ScenarioTimeKind : std::uint8_t {

@@ -37,6 +37,14 @@ namespace kr::content {
                 }
                 entry.tile.kindId = *kind;
             }
+            if (entry.subject == ScenarioSubjectKind::Tile && entry.tile.seenVertexKind) {
+                const auto kind = sim.terrainKinds.findByName(*entry.tile.seenVertexKind);
+                if (!kind) {
+                    return fail(source, indexed("expect", i, "seenVertexKind"),
+                                "unknown terrain kind '" + *entry.tile.seenVertexKind + "'");
+                }
+                entry.tile.seenVertexKindId = *kind;
+            }
             if (entry.subject == ScenarioSubjectKind::Unit && entry.unit.carrying &&
                 *entry.unit.carrying != "none") {
                 const auto ware = sim.wares.idOfKey(*entry.unit.carrying);

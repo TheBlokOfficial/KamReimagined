@@ -365,7 +365,8 @@ namespace {
         SaveVersion{82,
                     0xA616'174F'6A30'303DULL}, // FogState per hand, no fog groups (directed alliance sharing)
         SaveVersion{83, 0xCCAF'8C98'756D'6E97ULL}, // FogState seenHouses records (ADR-0029 S6)
-        SaveVersion{84, 0x7D5A'7B7C'59BE'E8F5ULL},                   // FogState seenTiles memory (ADR-0029 S9a)
+        SaveVersion{84, 0x7D5A'7B7C'59BE'E8F5ULL}, // FogState seenTiles memory (ADR-0029 S9a)
+        SaveVersion{85, 0xE2D9'9D3B'BAC1'F770ULL}, // FogState seenVertices memory (ADR-0029 S9b)
     };
 }
 

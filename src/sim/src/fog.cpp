@@ -38,6 +38,24 @@ namespace kr::sim {
             }
         }
 
+        // Whether any of the (up to) 4 tiles sharing vertex index `vertex` of a `width` x `height` tile map
+        // passes `test(tile)`.
+        template <class Test>
+        [[nodiscard]] bool anyTileAtVertex(std::uint32_t vertex, std::int32_t width, std::int32_t height,
+                                           const Test& test) {
+            const auto vertexWidth = static_cast<std::uint32_t>(width) + 1U;
+            const auto vx = static_cast<std::int32_t>(vertex % vertexWidth);
+            const auto vy = static_cast<std::int32_t>(vertex / vertexWidth);
+            for (std::int32_t ty = vy - 1; ty <= vy; ++ty) {
+                for (std::int32_t tx = vx - 1; tx <= vx; ++tx) {
+                    if (tx >= 0 && tx < width && ty >= 0 && ty < height && test(TilePos{tx, ty})) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
     }
 
     SeenHouse seenHouseOf(EntityId<House> id, const House& house) noexcept {
@@ -75,6 +93,9 @@ namespace kr::sim {
             records.clear();
         }
         for (std::vector<SeenTile>& entries : m_seenTiles) {
+            entries.clear();
+        }
+        for (std::vector<SeenVertex>& entries : m_seenVertices) {
             entries.clear();
         }
         m_viewerHands.clear();
@@ -370,6 +391,11 @@ namespace kr::sim {
                                  {static_cast<std::int32_t>(entry.tile % width),
                                   static_cast<std::int32_t>(entry.tile / width)});
             });
+            const auto id = static_cast<std::uint8_t>(hand);
+            std::erase_if(m_seenVertices[hand], [&](const SeenVertex& entry) {
+                return anyTileAtVertex(entry.vertex, m_width, m_height,
+                                       [&](TilePos tile) { return isVisible(id, tile); });
+            });
         }
     }
 
@@ -584,6 +610,46 @@ namespace kr::sim {
             }
         }
 
+        // Entries lie on vertices of the map next to a tile the hand has explored, by strictly ascending
+        // vertex.
+        template <class Ar, class Entries>
+        void visitSeenVertices(Ar& ar, Entries& entries, bool dynamic,
+                               const std::vector<std::uint8_t>& explored, std::int32_t width,
+                               std::int32_t height) {
+            const std::size_t vertices =
+                (static_cast<std::size_t>(width) + 1) * (static_cast<std::size_t>(height) + 1);
+            auto count = static_cast<std::uint32_t>(entries.size());
+            ar.count(count, static_cast<std::uint32_t>((Terrain::kMaxEdge + 1) * (Terrain::kMaxEdge + 1)));
+            ar.check(dynamic || count == 0);
+            if constexpr (Ar::kLoading) {
+                entries.assign(count, {});
+            }
+            const auto visitRow = [&ar](auto& row) {
+                ar.value(row.vertex);
+                ar.value(row.height);
+                ar.value(row.kind);
+            };
+            if constexpr (std::is_same_v<Ar, core::SchemaArchive>) {
+                const SeenVertex sample{};
+                visitRow(sample);
+            }
+            for (std::size_t i = 0; i < entries.size() && ar.ok(); ++i) {
+                auto& row = entries[i];
+                visitRow(row);
+                const bool seen = row.vertex < vertices && !explored.empty() &&
+                                  anyTileAtVertex(
+                                      row.vertex, width, height,
+                                      [&](TilePos tile) {
+                                          const auto index = static_cast<std::size_t>(tile.y) *
+                                                                 static_cast<std::size_t>(width) +
+                                                             static_cast<std::size_t>(tile.x);
+                                          return ((explored[index >> 3U] >> (index & 7U)) & 1U) != 0;
+                                      });
+                ar.check(seen && isValidTerrainKind(static_cast<std::uint8_t>(row.kind)) &&
+                         (i == 0 || entries[i - 1].vertex < row.vertex));
+            }
+        }
+
     }
 
     const SeenTile* FogState::seenTileAt(std::uint8_t hand, std::uint32_t tile) const noexcept {
@@ -623,6 +689,44 @@ namespace kr::sim {
         }
     }
 
+    const SeenVertex* FogState::seenVertexAt(std::uint8_t hand, std::uint32_t vertex) const noexcept {
+        if (hand >= kMaxPlayers) {
+            return nullptr;
+        }
+        const std::vector<SeenVertex>& entries = m_seenVertices[hand];
+        const auto at = std::ranges::lower_bound(entries, vertex, {}, &SeenVertex::vertex);
+        return at != entries.end() && at->vertex == vertex ? &*at : nullptr;
+    }
+
+    void FogState::rememberVertices(std::span<const SeenVertex> before) {
+        if (m_mode != FogMode::Dynamic || before.empty()) {
+            return;
+        }
+        std::vector<SeenVertex> added;
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (m_explored[hand].empty()) {
+                continue;
+            }
+            const auto id = static_cast<std::uint8_t>(hand);
+            std::vector<SeenVertex>& entries = m_seenVertices[hand];
+            added.clear();
+            const auto explored = [&](TilePos tile) { return isExplored(id, tile); };
+            const auto visible = [&](TilePos tile) { return isVisible(id, tile); };
+            for (const SeenVertex& look : before) {
+                if (anyTileAtVertex(look.vertex, m_width, m_height, explored) &&
+                    !anyTileAtVertex(look.vertex, m_width, m_height, visible) &&
+                    seenVertexAt(id, look.vertex) == nullptr) {
+                    added.push_back(look);
+                }
+            }
+            if (!added.empty()) {
+                const auto middle = static_cast<std::ptrdiff_t>(entries.size());
+                entries.insert(entries.end(), added.begin(), added.end());
+                std::ranges::inplace_merge(entries, entries.begin() + middle, {}, &SeenVertex::vertex);
+            }
+        }
+    }
+
     template <class Ar, class Self> void FogState::visit(Ar& ar, Self& self) {
         ar.marker("fog");
         ar.value(self.m_mode);
@@ -647,6 +751,10 @@ namespace kr::sim {
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
             visitSeenTiles(ar, self.m_seenTiles[hand], self.m_mode == FogMode::Dynamic, self.m_explored[hand],
                            tiles);
+        }
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            visitSeenVertices(ar, self.m_seenVertices[hand], self.m_mode == FogMode::Dynamic,
+                              self.m_explored[hand], self.m_width, self.m_height);
         }
     }
 

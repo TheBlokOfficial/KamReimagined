@@ -1000,6 +1000,19 @@ namespace kr::content {
                  tileName<&TE::seenOverlay, kOverlayNames>(
                      c, "seenOverlay", static_cast<std::size_t>(c.world.seenTile(c.entry.tile.forHand, c.tile).overlay));
              }},
+            {"seenHeight", kTile, parseInt<t, &TE::seenHeight>,
+             [](C& c) {
+                 number(c, "seenHeight", c.world.seenVertex(c.entry.tile.forHand, c.tile).height,
+                        c.entry.tile.seenHeight);
+             }},
+            {"seenVertexKind", kTile, parseString<t, &TE::seenVertexKind>,
+             [](C& c) {
+                 const auto held = static_cast<std::uint8_t>(c.world.seenVertex(c.entry.tile.forHand, c.tile).kind);
+                 if (c.entry.tile.seenVertexKind && held != c.entry.tile.seenVertexKindId) {
+                     c.add(c.subject + "seenVertexKind = " + std::to_string(held) + ", expected " +
+                           *c.entry.tile.seenVertexKind);
+                 }
+             }},
             {"lock", kTile, parseName<t, &TE::lock, kLockNames>,
              [](C& c) {
                  tileName<&TE::lock, kLockNames>(

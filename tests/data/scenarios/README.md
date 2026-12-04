@@ -376,7 +376,9 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 | `remembered` | `true` / `false` | pamięć mgły (ADR-0029, S9a): ręka `forHand` ma zapis wyglądu kafla (`FogState::seenTileAt`); zapis powstaje, gdy kafel zmienia się poza jej widokiem, i znika, gdy go znów zobaczy; w trybie `classic` zawsze `false` |
 | `seenObject` | liczba 0–255 | obiekt kafla tak, jak go widzi ręka `forHand` (`World::seenTile`: zapamiętany, a bez zapisu żywy; 255 to brak obiektu) |
 | `seenOverlay` | jak `overlay` | nakładka kafla tak, jak ją widzi ręka `forHand` (jak `seenObject`) |
-| `forHand` | liczba 0–255, opcjonalne, `0` | klucz wpisu kafla, nie warunek: ręka, której mgłę czyta `explored`/`visible`/`seenHouse`/`remembered`/`seenObject`/`seenOverlay`; nazwa `hand` jest zajęta przez podmiot „ręka”, więc nie nadaje się |
+| `seenHeight` | liczba 0–255 | wysokość lewego górnego wierzchołka kafla (w jednostkach symulacji 0–255, nie Remake'a) tak, jak ją widzi ręka `forHand` (ADR-0029, S9b, `World::seenVertex`: zapamiętana, a bez zapisu żywa); wierzchołek jest odkryty/widoczny, gdy odkryty/widoczny jest którykolwiek z kafli wokół niego |
+| `seenVertexKind` | nazwa rodzaju terenu, jak `kind` | rodzaj terenu tego wierzchołka tak, jak go widzi ręka `forHand` (jak `seenHeight`) |
+| `forHand` | liczba 0–255, opcjonalne, `0` | klucz wpisu kafla, nie warunek: ręka, której mgłę czyta `explored`/`visible`/`seenHouse`/`remembered`/`seenObject`/`seenOverlay`/`seenHeight`/`seenVertexKind`; nazwa `hand` jest zajęta przez podmiot „ręka”, więc nie nadaje się |
 
 **Pułapka: `by` z `orderDone: true`.** Rozkaz z `tick: t` działa dopiero w ticku `t+1`, a w ticku 0 oddział nie ma
 jeszcze żadnego rozkazu, więc `{ "by": N, "group": …, "orderDone": true }` zalicza się już w ticku 0, zanim rozkaz

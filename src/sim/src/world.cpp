@@ -967,6 +967,7 @@ namespace kr::sim {
         // Writes between ticks (mission setup, tests) are the starting map, not changes a hand remembers;
         // dropping them keeps the unsaved journals out of the outcome of a save and load.
         m_terrain.clearTileWrites();
+        m_terrain.clearVertexWrites();
         m_fieldWrites.clear();
 
         // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
