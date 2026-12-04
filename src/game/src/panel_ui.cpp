@@ -682,6 +682,11 @@ namespace kr::game {
             } else if (pressed && result.overMinimap) {
                 m_minimapDrag = true;
             }
+            if (result.overMinimap && input.wasPressed(platform::MouseButton::Right)) {
+                result.minimapOrder =
+                    platform::PointerPosition{pointer.x / factor - static_cast<float>(kMinimapX),
+                                              pointer.y / factor - static_cast<float>(kMinimapY)};
+            }
             if (m_minimapDrag) {
                 result.minimapAim =
                     platform::PointerPosition{pointer.x / factor - static_cast<float>(kMinimapX),

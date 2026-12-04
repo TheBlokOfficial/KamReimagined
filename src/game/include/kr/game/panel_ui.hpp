@@ -64,6 +64,8 @@ namespace kr::game {
         // button is held, also off the image): the pointer in logical pixels from the image's top-left
         // corner, 0..176 on it.
         std::optional<platform::PointerPosition> minimapAim;
+        // A right press on the minimap image, in the same pixels as minimapAim.
+        std::optional<platform::PointerPosition> minimapOrder;
         bool tabClicked = false;        // a tab was clicked with either button
         bool tabClosed = false;         // ... and it was the pressed one, so its page closes
         bool buildTabClicked = false;   // ... and it opens the Build page
