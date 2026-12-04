@@ -99,6 +99,9 @@ namespace kr::game {
         bool mouseCaptured = false; // the UI holds the mouse: the wheel and a new middle drag are ignored
         // Edge panning: off while the window is unfocused or without a polled pointer (nullopt).
         std::optional<ScreenPointer> screen;
+        // The pointer is over the minimap: the wheel zooms around the centre of the map view, whether or not
+        // the pointer is inside it or the UI holds the mouse.
+        bool wheelAtCentre = false;
     };
 
     // One frame of input, then clampCamera. Wheel notches zoom around the map point under the pointer

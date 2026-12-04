@@ -83,6 +83,15 @@ namespace kr::game {
         // direction image of a group march, drawn last.
         void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt);
 
+        // The minimap image's side in pixels at the current UI scale: 176 logical pixels times the renderer's
+        // raster factor (1 at scale 100, 2 above), so it maps 1:1 onto the intermediate the list is drawn at.
+        [[nodiscard]] std::int32_t minimapImageSize() const noexcept {
+            return kMinimapSize * render::UiRenderer::rasterFactor(m_scale);
+        }
+        // Hands the minimap image over: `rgba` is side * side pixels, straight alpha, row-major, with side ==
+        // minimapImageSize(). Uploaded now; draw() shows it until the next call. A wrong size is ignored.
+        void setMinimapImage(std::int32_t side, std::span<const std::uint8_t> rgba);
+
         // The main menu over the whole framebuffer, with this UI's renderer and fonts; the menu is built from
         // assets() and texts().
         void drawMenu(const menu::Menu& menu, render::Viewport framebuffer);
@@ -134,6 +143,7 @@ namespace kr::game {
         bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
         int m_chosenScale = data::kUiScaleAuto; // the setting
+        std::int32_t m_minimapSide = 0;         // side of the image in the renderer, 0: none
         int m_scale = 100; // in force for the last frameScale(); draw and the cursors use it
     };
 

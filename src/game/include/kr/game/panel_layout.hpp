@@ -20,6 +20,11 @@ namespace kr::game {
     inline constexpr std::int32_t kSidebarBottomSprite = 404;
     inline constexpr std::int32_t kSidebarSwordsY = 200;
 
+    // The minimap control, over the panel background (minimap.md Place): 176 x 176 at (10, 10).
+    inline constexpr std::int32_t kMinimapX = 10;
+    inline constexpr std::int32_t kMinimapY = 10;
+    inline constexpr std::int32_t kMinimapSize = 176;
+
     // The swords 554 show when the window is at least this many pixels tall (Remake's
     // PANEL_MIN_HEIGHT).
     inline constexpr std::int32_t kSwordsMinHeight = 750;

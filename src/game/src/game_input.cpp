@@ -117,7 +117,7 @@ namespace kr::game {
             showStats(*panel, session); // a selection from the statistics page leaves that page shown
             showRatios(*panel, session);
         }
-        updateCameraStep(input, seconds, map, mouseCaptured, screen);
+        updateCameraStep(input, seconds, map, mouseCaptured, screen, m_wheelOnMinimap);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
@@ -311,6 +311,7 @@ namespace kr::game {
 
     bool GameInput::updateUi(const platform::Input& input, float seconds, const MapRect& map, PanelUi* panel,
                              GameSession& session) {
+        m_wheelOnMinimap = false;
         if (panel == nullptr) {
             return false;
         }
@@ -328,6 +329,7 @@ namespace kr::game {
         showStats(*panel, session);
         showRatios(*panel, session);
         const PanelUpdate update = panel->update(input, !m_march.active() && !m_joining);
+        m_wheelOnMinimap = update.overMinimap;
         if (!update.ratioTabs.empty()) {
             m_ratiosTab = update.ratioTabs.back();
         }
@@ -1035,8 +1037,9 @@ namespace kr::game {
     // mouseCaptured is for the wheel and the middle-button drag, which belong to the map only when the UI
     // did not take the mouse. Edge panning ignores it (ADR-0010 point 5).
     void GameInput::updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
-                                     bool mouseCaptured, const std::optional<ScreenPointer>& screen) {
-        const CameraPlacement placement{map.x, mouseCaptured, screen};
+                                     bool mouseCaptured, const std::optional<ScreenPointer>& screen,
+                                     bool wheelAtCentre) {
+        const CameraPlacement placement{map.x, mouseCaptured, screen, wheelAtCentre};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
                      placement, m_options.scrollSpeed);
     }
