@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "Plans read the player view (ADR-0029, slice S10): hand 0's militia sees hand 1's area, then walks away. In grey, hand 1 opens a school site at (33,10) and builds a road tile at (29,8). Hand 0, remembering empty ground, places a school plan over the site and a road plan on the road: both accepted, and the road plan survives while hand 0's builder walks to it (F6 reads the view). Hand 2 sees hand 1's area (hand 1 sees it as Ally) and its school plan over the visible site is refused. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "roads": [ [23, 8], [24, 8], [25, 8], [26, 8], [27, 8], [28, 8] ],
+  "players": [ { "hand": 0 }, { "hand": 1, "allyOf": [2] }, { "hand": 2 } ],
+  "houses": [
+    { "id": "store0", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 5 } },
+    { "id": "store1", "type": "store", "owner": 1, "at": [24, 7], "wares": { "stone": 5 } },
+    { "id": "store2", "type": "store", "owner": 2, "at": [12, 10] }
+  ],
+  "units": [
+    { "id": "builder0", "type": "builder", "owner": 0, "at": [3, 11] },
+    { "id": "serf", "type": "serf", "owner": 1, "at": [25, 8] },
+    { "id": "builder1", "type": "builder", "owner": 1, "at": [26, 8] },
+    { "id": "digger", "type": "builder", "owner": 1, "at": [31, 11] }
+  ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [31, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [8, 3], "facing": "W" },
+    { "tick": 500, "hand": 1, "housePlan": { "type": "school", "at": [33, 10] } },
+    { "tick": 500, "hand": 1, "fieldPlan": { "kind": "road", "at": [29, 8] } },
+    { "tick": 1400, "hand": 0, "fieldPlan": { "kind": "road", "at": [29, 8] } },
+    { "tick": 1450, "hand": 0, "housePlan": { "type": "school", "at": [33, 10] } },
+    { "tick": 1450, "hand": 2, "housePlan": { "type": "school", "at": [34, 10] } }
+  ],
+  "expect": [
+    { "at": 3, "tile": [29, 8], "visible": true },
+    { "at": 3, "tile": [33, 10], "visible": true },
+    { "at": 1400, "tile": [29, 8], "visible": false, "overlay": "road", "seenOverlay": "none" },
+    { "at": 1400, "tile": [32, 9], "visible": false, "lock": "digged", "remembered": true },
+    { "at": 1400, "tile": [33, 9], "forHand": 2, "visible": true },
+    { "at": 1430, "tile": [29, 8], "plan": "road" },
+    { "at": 1470, "tile": [32, 9], "plan": "house" },
+    { "at": 1470, "tile": [34, 9], "plan": "none" },
+    { "at": 1600, "tile": [29, 8], "plan": "road" }
+  ]
+}

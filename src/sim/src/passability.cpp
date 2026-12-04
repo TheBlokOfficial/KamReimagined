@@ -1,10 +1,15 @@
 #include <kr/sim/passability.hpp>
+#include <kr/sim/world.hpp>
 
 #include <cstdlib>
 
 namespace kr::sim {
 
     namespace {
+
+        // Tile corner offsets, clockwise from the top left (TileSurroundings order).
+        constexpr std::array<std::int32_t, 4> kCornerX{0, 1, 1, 0};
+        constexpr std::array<std::int32_t, 4> kCornerY{0, 0, 1, 1};
 
         // KaM Remake thresholds of CheckHeightPass(hpWalking), in Remake height units.
         constexpr std::int32_t kWalkStep = 25;
@@ -201,8 +206,6 @@ namespace kr::sim {
 
     TileSurroundings tileSurroundings(const Terrain& terrain, std::int32_t x, std::int32_t y,
                                       HeightScale scale) noexcept {
-        static constexpr std::array<std::int32_t, 4> kCornerX{0, 1, 1, 0};
-        static constexpr std::array<std::int32_t, 4> kCornerY{0, 0, 1, 1};
         TileSurroundings tile;
         for (std::size_t corner = 0; corner < 4; ++corner) {
             const std::int32_t vx = x + kCornerX[corner];
@@ -217,6 +220,30 @@ namespace kr::sim {
         tile.base = decodeTileBase(terrain.tileBaseAt(x, y));
         tile.deposit = terrain.depositAt(x, y);
         return tile;
+    }
+
+    TileSurroundings playerSurroundings(const World& world, std::uint8_t hand, TilePos tile) noexcept {
+        TileSurroundings ground = tileSurroundings(world.terrain(), tile.x, tile.y, HeightScale::Terrain);
+        const FogState& fog = world.fog();
+        const bool explored = fog.isExplored(hand, tile);
+        // Nothing remembered differs from live, so an explored tile reads live.
+        if (explored && fog.seenTiles(hand).empty() && fog.seenVertices(hand).empty()) {
+            return ground;
+        }
+        const SeenTile look = world.playerTile(hand, tile);
+        ground.object = look.object;
+        ground.overlay = look.overlay;
+        ground.lock = look.lock;
+        ground.deposit = look.deposit;
+        if (explored) {
+            for (std::size_t corner = 0; corner < 4; ++corner) {
+                const SeenVertex vertex =
+                    world.seenVertex(hand, {tile.x + kCornerX[corner], tile.y + kCornerY[corner]});
+                ground.cornerKinds[corner] = static_cast<std::uint8_t>(vertex.kind);
+                ground.cornerHeights[corner] = vertex.height;
+            }
+        }
+        return ground;
     }
 
 }

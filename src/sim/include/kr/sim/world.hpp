@@ -275,6 +275,10 @@ namespace kr::sim {
         // while it has an entry there, else the live ones; live for a hand >= kMaxPlayers. Precondition:
         // `vertex` is a vertex of the map.
         [[nodiscard]] SeenVertex seenVertex(std::uint8_t hand, TilePos vertex) const noexcept;
+        // What `hand` believes is on `tile` (ADR-0029 player view): seenTile on a tile it has explored, empty
+        // ground (no object, overlay, lock, deposit or field) on one it has not, so nothing there leaks.
+        // Precondition: `tile` is on the map.
+        [[nodiscard]] SeenTile playerTile(std::uint8_t hand, TilePos tile) const noexcept;
         // A field a mission laid (SET_FIELD, SET_WINEFIELD and their _STAGED forms) after its houses; it
         // replaces an entry on the same tile; the mission stage becomes the stage's first age. False and no
         // change for a tile off the map or locked Fenced, Digged or House, a stage outside its kind's

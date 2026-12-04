@@ -17,9 +17,9 @@
 
 namespace kr::sim {
 
-    // What the query needs from state later slices add; the defaults: no plans and every tile revealed (fog
-    // of war, phase 4). Whether the hand may build the type (K2) comes from World::houseUnlocked. An
-    // implementation must be deterministic and must not change state.
+    // What the query needs from state later slices add; the defaults: no plans, every tile revealed and the
+    // live ground (no fog of war). Whether the hand may build the type (K2) comes from World::houseUnlocked.
+    // An implementation must be deterministic and must not change state.
     class BuildQueryInputs {
     public:
         BuildQueryInputs() = default;
@@ -30,19 +30,26 @@ namespace kr::sim {
         // Every plan on `tile`, of any hand, in the tile index's fixed order.
         [[nodiscard]] virtual std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept;
         [[nodiscard]] virtual bool revealed(std::uint8_t hand, TilePos tile) const noexcept;
+        // Whether the query reads the live ground; else the ground as the hand believes it (ADR-0029 player
+        // view: World::playerTile, playerSurroundings), so the cursor and the commands leak nothing.
+        [[nodiscard]] virtual bool live() const noexcept;
     };
 
-    // The inputs of `world` today: its plans (World::plansAt) and its fog, where a plan needs a tile the hand
-    // has explored, visible or not (ADR-0029 S7). Valid while `world` lives.
+    // The inputs of `world` today: its plans (World::plansAt), its fog, where a plan needs a tile the hand
+    // has explored, visible or not (ADR-0029 S7), and the hand's view of the ground unless `live`, which
+    // only opening a site wants (its builder stands there). Valid while `world` lives.
     class WorldBuildInputs : public BuildQueryInputs {
     public:
-        explicit WorldBuildInputs(const World& world) noexcept : m_world(&world) {}
+        explicit WorldBuildInputs(const World& world, bool live = false) noexcept
+            : m_world(&world), m_live(live) {}
 
         [[nodiscard]] std::span<const PlanOnTile> plansAt(TilePos tile) const noexcept override;
         [[nodiscard]] bool revealed(std::uint8_t hand, TilePos tile) const noexcept override;
+        [[nodiscard]] bool live() const noexcept override { return m_live; }
 
     private:
         const World* m_world;
+        bool m_live;
     };
 
     // Build cursor marks (P13; the GUI maps them to KaM Remake's TC_OUTLINE, TC_ENTRANCE, TC_BLOCK,

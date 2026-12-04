@@ -3,6 +3,7 @@
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/sim/direction.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <array>
@@ -172,5 +173,14 @@ namespace kr::sim {
     // terrain.containsTile(x, y).
     [[nodiscard]] TileSurroundings tileSurroundings(const Terrain& terrain, std::int32_t x, std::int32_t y,
                                                     HeightScale scale) noexcept;
+
+    class World;
+
+    // Tile `tile` of `world` as `hand` believes it (ADR-0029 player view), in HeightScale::Terrain: object,
+    // overlay, lock and deposit from World::playerTile; corner heights and kinds remembered on a grey tile
+    // (World::seenVertex) and live on a visible or unexplored one. The base override and the mine-site bits
+    // stay live: the fog keeps no memory of them. Precondition: `tile` is on the map.
+    [[nodiscard]] TileSurroundings playerSurroundings(const World& world, std::uint8_t hand,
+                                                      TilePos tile) noexcept;
 
 }

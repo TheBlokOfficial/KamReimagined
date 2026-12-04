@@ -228,10 +228,11 @@ namespace kr::sim {
     void World::openSite(EntityId<Unit> id, Unit& unit, BuildTask& task) {
         const EntityId<HousePlan> planId = task.housePlan;
         const HousePlan plan = *m_housePlans.get(planId);
-        // P5 again, without the plan's own keys blocking its tiles.
+        // P5 again, without the plan's own keys blocking its tiles, on the live ground: the builder stands
+        // there, though the plan's far ring may lie outside his sight.
         forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) { unindexPlan(key); });
         const bool holds =
-            checkHousePlan(*this, WorldBuildInputs(*this), plan.hand, plan.type, plan.x, plan.y).valid;
+            checkHousePlan(*this, WorldBuildInputs(*this, true), plan.hand, plan.type, plan.x, plan.y).valid;
         const EntityId<House> site = holds ? m_houses.create(House{.type = plan.type,
                                                                    .owner = plan.hand,
                                                                    .x = plan.x,
