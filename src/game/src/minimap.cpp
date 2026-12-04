@@ -517,6 +517,18 @@ namespace kr::game {
         }
     }
 
+    void clearBands(std::vector<std::uint8_t>& image, const MinimapFit& fit) {
+        for (std::int32_t py = 0; py < fit.imageSize; ++py) {
+            const bool rowDrawn = py >= fit.offsetY && py < fit.offsetY + fit.drawHeight;
+            for (std::int32_t px = 0; px < fit.imageSize; ++px) {
+                if (!rowDrawn || px < fit.offsetX || px >= fit.offsetX + fit.drawWidth) {
+                    // Premultiplied, so every channel goes to zero with the alpha.
+                    std::fill_n(&image[(static_cast<std::size_t>(py) * fit.imageSize + px) * 4], 4, 0);
+                }
+            }
+        }
+    }
+
     Minimap::Minimap(data::MinimapSettings settings, MinimapColours colours,
                      std::vector<std::uint8_t> kindWater)
         : m_settings(std::move(settings)), m_colours(std::move(colours)), m_kindWater(std::move(kindWater)) {
@@ -529,17 +541,20 @@ namespace kr::game {
     void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen,
                           std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
                           std::span<const data::Rgb8> playerColors) {
-        if (!m_key || m_key->hand != key.hand || m_key->wholeMap != key.wholeMap) {
+        if (!m_key || m_key->hand != key.hand || m_key->classic != key.classic) {
             m_frame.reset(); // another hand explored other tiles; a frame of the old one could be too large
         }
-        const bool whole = key.wholeMap || key.hand >= sim::kMaxPlayers;
+        // A spectator sees everything; classic mode only widens the frame and keeps fog and object filters.
+        const bool unfiltered = key.hand >= sim::kMaxPlayers;
+        const bool wholeFrame = key.classic || unfiltered;
         const ExploredBox box =
-            whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(key.hand), seen.width, seen.height);
-        m_frame = nextFrame(m_frame, box, seen.width, seen.height, m_settings, whole);
+            wholeFrame ? ExploredBox{}
+                       : exploredBox(world.fog().exploredBits(key.hand), seen.width, seen.height);
+        m_frame = nextFrame(m_frame, box, seen.width, seen.height, m_settings, wholeFrame);
         m_fit = fitFrame(*m_frame, key.imageSize);
-        // The target levels, not the main view's animated ones; a whole-map image has no fog.
+        // The target levels, not the main view's animated ones; an unfiltered image has no fog.
         FogBuffers fog;
-        if (!whole) {
+        if (!unfiltered) {
             buildFogVertices(world.fog(), key.hand, seen.width, seen.height, fog);
         }
         std::vector<std::uint8_t> fogLevels(fog.vertices.size() / 2);
@@ -547,7 +562,10 @@ namespace kr::game {
             fogLevels[i] = fog.vertices[i * 2];
         }
         m_image = renderMinimap(seen, looks, m_colours, {m_kindWater, fogLevels}, m_fit);
-        paintObjects(m_image, {world, seen, m_settings, m_fit, key.hand, whole, playerColors}, m_layers);
+        if (key.classic) {
+            clearBands(m_image, m_fit);
+        }
+        paintObjects(m_image, {world, seen, m_settings, m_fit, key.hand, unfiltered, playerColors}, m_layers);
         m_key = key;
     }
 

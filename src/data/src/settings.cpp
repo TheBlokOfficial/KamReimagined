@@ -78,7 +78,9 @@ namespace kr::data {
         readBool(display, "loadFullFonts", settings.display.loadFullFonts);
 
         readInt(root.find("input"), "scrollSpeed", 0, kMaxScrollSpeed, settings.input.scrollSpeed);
-        readBool(root.find("gameplay"), "autosave", settings.gameplay.autosave);
+        const JsonValue gameplay = root.find("gameplay");
+        readBool(gameplay, "autosave", settings.gameplay.autosave);
+        readBool(gameplay, "minimapClassic", settings.gameplay.minimapClassic);
 
         const JsonValue audio = root.find("audio");
         readInt(audio, "sfxVolume", 0, kMaxVolume, settings.audio.sfxVolume);
@@ -128,6 +130,7 @@ namespace kr::data {
         writer.endObject();
         writer.beginObject("gameplay");
         writer.addBool("autosave", settings.gameplay.autosave);
+        writer.addBool("minimapClassic", settings.gameplay.minimapClassic);
         writer.endObject();
         writer.beginObject("audio");
         writer.addInt("sfxVolume", settings.audio.sfxVolume);

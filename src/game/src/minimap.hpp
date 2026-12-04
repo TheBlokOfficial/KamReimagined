@@ -161,6 +161,9 @@ namespace kr::game {
     void paintHouses(std::vector<std::uint8_t>& image, const MinimapObjects& objects);
     void paintObjects(std::vector<std::uint8_t>& image, const MinimapObjects& objects, std::uint8_t layers);
 
+    // Sets the pixels outside the drawn area (the bands) to transparent black.
+    void clearBands(std::vector<std::uint8_t>& image, const MinimapFit& fit);
+
     // What a rebuilt image depends on besides the 10-tick timer.
     struct MinimapRebuildKey {
         std::uint32_t tickBucket = 0; // tickCount() / 10
@@ -170,7 +173,7 @@ namespace kr::game {
         std::int32_t windowWidth = 0;
         std::int32_t windowHeight = 0;
         std::int32_t imageSize = 0;
-        bool wholeMap = false;
+        bool classic = false; // whole-map frame with transparent bands; fog and filters stay
         friend bool operator==(const MinimapRebuildKey&, const MinimapRebuildKey&) = default;
     };
 

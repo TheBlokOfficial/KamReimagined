@@ -465,7 +465,7 @@ namespace kr::game {
                                             .windowWidth = size.width,
                                             .windowHeight = size.height,
                                             .imageSize = m_ui->minimapImageSize(),
-                                            .wholeMap = false};
+                                            .classic = m_minimapClassic};
                 if (m_minimap.needsRebuild(key)) {
                     std::array<data::Rgb8, sim::kMaxPlayers> colours{};
                     for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {

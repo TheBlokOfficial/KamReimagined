@@ -86,6 +86,8 @@ namespace kr::game {
         void setRestart(Transition restart) { m_restart = std::move(restart); }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
+        // Classic minimap (whole-map frame, transparent bands), set live from the settings.
+        void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
 
     private:
         // What one frame reads from the clock and the window; valid for that frame only.
@@ -143,6 +145,7 @@ namespace kr::game {
         std::string m_mapName; // the Menu page's "Map:" line
         const ApplicationOptions& m_options;
         GameSession m_session;
+        bool m_minimapClassic = false;
         Minimap m_minimap;   // the sidebar's overview image, rebuilt in render()
         int m_uiScale = 100; // the UI scale of the frame in percent (ui_scale.hpp); the panel is that wide
         MapRect m_map;       // the map view, set every frame
