@@ -144,6 +144,8 @@ namespace kr::menu {
             }
         }
         ui::ColumnListState& list = tree.columnList(m_list);
+        list.showLines = true; // Remake's ColumnBox_Maps.ShowLines
+        list.headerAlign = ui::TextAlign::Center;
         // Remake's offsets 0 / 50 / 100 / 380: mode icon, location count,
         // title, size class.
         list.columns = {

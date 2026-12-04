@@ -1003,7 +1003,6 @@ namespace kr::ui {
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
     void UiTree::drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const {
-        const Control& c = m_controls[id];
         const ColumnListState& state = m_lists.at(id);
         const int headerH = state.showHeader ? state.headerHeight : 0;
         const auto centredY = [this](FontId font, std::string_view text, int top, int height) {
@@ -1022,7 +1021,8 @@ namespace kr::ui {
                 const ListColumn& column = state.columns[i];
                 const int left = abs.x + column.offset;
                 const int width = state.columnWidth(i, listW);
-                drawBevel(list, {left, abs.y, width, headerH}, c.edgeAlpha, c.backAlpha);
+                // TKMListHeader's own alphas (edge 0.75, back 0.5), not the list's.
+                drawBevel(list, {left, abs.y, width, headerH}, 0.75F, 0.5F);
                 if (const SpriteSize glyph = m_assets.spriteSize(column.glyph); glyph.width > 0) {
                     render::UiSprite sprite;
                     sprite.sprite = column.glyph;
@@ -1033,7 +1033,7 @@ namespace kr::ui {
                     list.sprite(sprite);
                 } else {
                     TextOptions options;
-                    options.align = TextAlign::Center;
+                    options.align = state.headerAlign;
                     options.boxWidth = width - 8;
                     drawText(list, FontId::Outline, column.header, left + 4,
                              centredY(FontId::Outline, column.header, abs.y, headerH) + 2, options,

@@ -41,8 +41,8 @@ namespace kr::menu {
         list.rowHeight = kRowHeight;
         list.headerHeight = kRowHeight;
         list.columns = {{0, texts.text(kTitleText), render::kNoUiSprite, ui::TextAlign::Left},
-                        {305, texts.text(kMissionsText), render::kNoUiSprite, ui::TextAlign::Center},
-                        {405, texts.text(kUnlockedText), render::kNoUiSprite, ui::TextAlign::Center}};
+                        {305, texts.text(kMissionsText), render::kNoUiSprite, ui::TextAlign::Left},
+                        {405, texts.text(kUnlockedText), render::kNoUiSprite, ui::TextAlign::Left}};
         tree.addBevel({kOriginX + kPreviewX, kOriginY + 30, kPreviewWidth, 260}, page);
         m_image =
             tree.addImage({kOriginX + kPreviewX + 4, kOriginY + 34, 337, 252}, render::kNoUiSprite, page);
