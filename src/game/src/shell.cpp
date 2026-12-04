@@ -438,7 +438,9 @@ namespace kr::game {
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
                        m_assets.importData, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
-                       m_options.savesDir, m_rulesFingerprint);
+                       m_options.savesDir, m_rulesFingerprint,
+                       content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain()),
+                       m_ui->campaignFolders(), m_options.unlockCampaigns);
     }
 
     void Shell::switchLanguage(const std::string& code) {

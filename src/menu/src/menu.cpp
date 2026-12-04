@@ -22,15 +22,20 @@ namespace kr::menu {
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
                const content::ImportData& importData, const data::MenuMemory& memory,
                data::Settings& settings, const LanguageList& languages, std::filesystem::path savesDir,
-               std::optional<std::uint64_t> fingerprint)
+               std::optional<std::uint64_t> fingerprint, content::CampaignCatalog campaigns,
+               std::vector<std::string> campaignImageFolders, bool unlockCampaigns)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       memory),
           m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, settings, languages),
           m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts),
+          m_campaigns(m_tree, m_pages[static_cast<std::size_t>(Page::Campaigns)], texts, std::move(campaigns),
+                      std::move(campaignImageFolders), savesDir, unlockCampaigns, memory),
+          m_campaignMap(m_tree, m_pages[static_cast<std::size_t>(Page::CampaignMap)], texts),
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave) {
         ui::Control& background = m_tree.control(m_background);
@@ -51,6 +56,9 @@ namespace kr::menu {
         } else if (page == Page::Load) {
             m_load.open(m_tree); // a fresh scan on every opening
             keyList = m_load.list();
+        } else if (page == Page::Campaigns) {
+            m_campaigns.open(m_tree); // later progress shows
+            keyList = m_campaigns.list();
         }
         m_tree.setKeyList(keyList);
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
@@ -102,6 +110,9 @@ namespace kr::menu {
                 break;
             }
             switch (m_single.update(update)) {
+            case SinglePlayerAction::Campaigns:
+                show(Page::Campaigns);
+                break;
             case SinglePlayerAction::PlaySingleMap:
                 show(Page::SingleMap);
                 break;
@@ -154,6 +165,32 @@ namespace kr::menu {
                 break;
             case SingleMapAction::None:
                 break;
+            }
+            break;
+        case Page::Campaigns:
+            if (input.wasPressed(platform::Key::Escape)) {
+                show(Page::SinglePlayer);
+                break;
+            }
+            switch (m_campaigns.update(m_tree, update)) {
+            case CampaignsAction::Start:
+                m_campaignMap.open(m_tree, m_campaigns.selected()->title);
+                show(Page::CampaignMap);
+                break;
+            case CampaignsAction::Back:
+                show(Page::SinglePlayer);
+                break;
+            case CampaignsAction::None:
+                break;
+            }
+            break;
+        case Page::CampaignMap:
+            if (input.wasPressed(platform::Key::Escape)) {
+                show(Page::Campaigns);
+                break;
+            }
+            if (m_campaignMap.update(update) == CampaignMapAction::Back) {
+                show(Page::Campaigns);
             }
             break;
         case Page::Options:

@@ -1,6 +1,8 @@
 kr_add_module(menu
         DEPS core platform data render ui content
         SOURCES
+        src/campaign_map_page.cpp
+        src/campaigns_page.cpp
         src/error_page.cpp
         src/ingame_load.cpp
         src/ingame_save.cpp
