@@ -16,7 +16,7 @@ namespace kr::menu {
         // Town Tutorial, Battle Tutorial, Campaigns, Play Single Map, Load Saved Game, Back.
         constexpr std::array<ButtonSpec, 6> kButtons{{{282, 0, false},
                                                       {283, 40, false},
-                                                      {227, 100, false},
+                                                      {227, 100, true},
                                                       {230, 160, true},
                                                       {233, 200, true},
                                                       {232, 290, true}}};
@@ -34,7 +34,9 @@ namespace kr::menu {
             const ui::ControlId button = tree.addMenuButton(
                 {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);
             tree.control(button).enabled = spec.enabled;
-            if (spec.text == 230) {
+            if (spec.text == 227) {
+                m_campaigns = button;
+            } else if (spec.text == 230) {
                 m_play = button;
             } else if (spec.text == 233) {
                 m_load = button;
@@ -48,6 +50,9 @@ namespace kr::menu {
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
+            }
+            if (click.control == m_campaigns) {
+                return SinglePlayerAction::Campaigns;
             }
             if (click.control == m_play) {
                 return SinglePlayerAction::PlaySingleMap;

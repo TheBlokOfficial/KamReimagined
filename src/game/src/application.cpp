@@ -120,6 +120,9 @@ namespace kr::game {
             options.languageGiven || settings.language.empty() ? options.language : settings.language;
         auto uiAssets =
             loadUiAssets(resolveKamDir(options), options.dataDir, language, settings.display.loadFullFonts);
+        if (uiAssets) {
+            loadCampaignImages(options.campaignsDir, *uiAssets);
+        }
         auto created = platform::Window::create(settings.display.windowWidth, settings.display.windowHeight,
                                                 std::string(core::engineName()));
         if (!created.ok()) {

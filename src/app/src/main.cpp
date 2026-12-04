@@ -17,6 +17,7 @@ int main(int argc, char** argv) {
     if (const auto installDir = kr::platform::installDir(); !installDir.empty()) {
         commandLine.options.dataDir = installDir / "data";
         commandLine.options.mapsDir = installDir / "Maps";
+        commandLine.options.campaignsDir = installDir / "Campaigns";
         commandLine.options.settingsPath = installDir / "settings.json";
         commandLine.options.savesDir = installDir / "Saves";
     }

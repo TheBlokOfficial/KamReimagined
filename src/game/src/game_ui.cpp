@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace kr::game {
@@ -71,6 +72,24 @@ namespace kr::game {
         }
         static_cast<UiLanguage&>(assets) = std::move(*text);
         return assets;
+    }
+
+    void loadCampaignImages(const std::filesystem::path& campaignsDir, UiFiles& assets) {
+        std::error_code ec;
+        std::vector<std::filesystem::path> folders;
+        for (const auto& entry : std::filesystem::directory_iterator(campaignsDir, ec)) {
+            if (entry.is_directory(ec)) {
+                folders.push_back(entry.path());
+            }
+        }
+        std::sort(folders.begin(), folders.end());
+        for (const std::filesystem::path& folder : folders) {
+            auto images = data::readRxx(folder / "images.rxx", data::RxxLayout::Standard);
+            if (images.ok() && !images.file.sprites.empty() && images.file.sprites.front().present) {
+                assets.campaigns.push_back(std::move(images.file.sprites.front()));
+                assets.campaignFolders.push_back(folder.filename().string());
+            }
+        }
     }
 
     std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
@@ -144,7 +163,8 @@ namespace kr::game {
                                 std::span<const data::RxxSprite> houses, const UiFonts& fonts) {
             ui::UiAssets result;
             result.atlas = atlas;
-            result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses), assets.guiMain);
+            result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses), assets.guiMain,
+                                                   assets.campaigns);
             std::uint32_t firstPage = 0;
             for (std::size_t i = 0; i < ui::kFontCount; ++i) {
                 const bool tinted = i == static_cast<std::size_t>(ui::FontId::Game) ||
@@ -162,7 +182,7 @@ namespace kr::game {
         : m_renderer(std::move(renderer)), m_fonts(std::make_unique<UiFonts>(std::move(assets.fonts))),
           m_panel(treeAssets(m_renderer.atlas(), assets, houses, *m_fonts), std::move(assets.texts)),
           m_languageChain(std::move(assets.languageChain)), m_languages(std::move(assets.languages)),
-          m_atlasSet(assets.atlasSet) {
+          m_campaignFolders(std::move(assets.campaignFolders)), m_atlasSet(assets.atlasSet) {
         setFontPages();
         for (std::int32_t i = 0; i < kMarchSpriteCount; ++i) {
             const auto number = static_cast<std::size_t>(kMarchFirstSprite + i);
@@ -180,7 +200,7 @@ namespace kr::game {
     }
 
     std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses) {
-        auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain);
+        auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain, assets.campaigns);
         if (!renderer.ok()) {
             std::fprintf(stderr, "warning: %s; the game starts without UI\n", renderer.error.c_str());
             return std::nullopt;

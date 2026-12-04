@@ -48,6 +48,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.menu.mapRadio = 2;
     settings.menu.mapPerRadio[1] = "Map \"with\" quotes";
     settings.menu.mapPerRadio[2] = "Żółw";
+    settings.menu.lastCampaign = "The Shattered Kingdom";
     settings.language = "svk";
 
     const auto file = dir.path / "settings.json";
