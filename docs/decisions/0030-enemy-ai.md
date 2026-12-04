@@ -1,6 +1,8 @@
 # ADR-0030: Enemy AI
 
-- **Status:** Accepted
+- **Status:** Accepted; to be revised before the AI slices: session 152 moved every AI outside the tick as a player
+  (deviation #10, "AI jako gracz"), which replaces the inside-the-tick model, the outbox and the saved and hashed
+  `AiState` below
 - **Date:** 2026-12-02
 - **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after a
   design review (session 141); the player-visible direction (one AI, posture from mission data, smarter tactics, no

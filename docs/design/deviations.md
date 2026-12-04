@@ -91,10 +91,15 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 człowiek: odczyt świata tymi samymi zapytaniami (związanymi mgłą) i te same komendy. Konkretne AI to wymienne
 kontrolery za tym interfejsem: najpierw klasyczne AI kampanii (zachowanie z `SET_AI_*`), później mądrzejsze AI potyczek;
 misja albo lobby wybiera kontroler dla ręki. Interfejs powstaje z potrzeb AI klasycznego; wspólne klocki (oddziały,
-planowanie budowy, wybór celu) jako biblioteka dla obu. Otwarte do przeglądu ADR-0030: czy AI liczy się w ticku na
-każdym kliencie (musi być deterministyczne, replay zależy od wersji AI), czy jak gracz tylko u hosta, a jego komendy
-trafiają do kolejki i replayu (rekomendacja orkiestratora: to drugie).
-**Status:** Przyjęte (decyzja użytkownika, sesja 8; postawa z ustawień misji i taktyka: sesja 112; bez poziomów trudności: sesja 141; wymienne kontrolery: sesja 147). AI kampanii w fazie 5, strategia potyczek na mapach proceduralnych razem z generatorem.
+planowanie budowy, wybór celu) jako biblioteka dla obu.
+**AI jako gracz (sesja 152):** każde AI, także klasyczne, liczy się poza symulacją tylko tam, gdzie jest władza gry
+(serwer: lokalny w grze albo dedykowany), a jego komendy idą do kolejki, sieci i replayu jak komendy człowieka.
+Inaczej niż w Remake'u, gdzie AI liczy się w ticku na każdym kliencie i wydaje rozkazy z pominięciem komend. AI nie
+musi być deterministyczne, replay i zapisy nie zależą od wersji AI; komendy AI dochodzą 1–2 ticki później. Cały stan
+kontrolera da się zapisać i odtworzyć: jest w zapisie gry, a przy serwerze lokalnym host rozsyła co kilka sekund punkt
+kontrolny, od którego nowy host wznawia AI po wypadnięciu starego (migracja w fazie multiplayer, #67). Brakujące
+rozkazy klasycznego AI stają się zwykłymi komendami gracza. ADR-0030 do przepisania pod ten model przed plasterkami AI.
+**Status:** Przyjęte (decyzja użytkownika, sesja 8; postawa z ustawień misji i taktyka: sesja 112; bez poziomów trudności: sesja 141; wymienne kontrolery: sesja 147; AI jako gracz: sesja 152). AI kampanii w fazie 5, strategia potyczek na mapach proceduralnych razem z generatorem.
 
 <a id="d11"></a>
 ### #11 Edytor map
