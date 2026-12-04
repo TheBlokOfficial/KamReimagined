@@ -4,6 +4,7 @@
 #include "game_session.hpp"
 #include "game_ui.hpp"
 #include "map_view.hpp"
+#include "minimap.hpp"
 #include "sound_director.hpp"
 #include "transition.hpp"
 
@@ -54,8 +55,10 @@ namespace kr::game {
         TitleStats& title;
         GameUi* ui; // null: a UI file is missing, the world has the whole window
         const ApplicationOptions& options;
-        SoundDirector* sound = nullptr; // null: silent run or no sound bank
-        std::string mapName;            // shown on the Menu page; empty when the match has none
+        const data::MinimapSettings& minimapSettings;
+        const std::vector<data::Rgb8>& kindColors; // minimap colour per terrain kind
+        SoundDirector* sound = nullptr;            // null: silent run or no sound bank
+        std::string mapName;                       // shown on the Menu page; empty when the match has none
     };
 
     // One running match with its input: the frame of the match phases (moved from the former Application).
@@ -139,6 +142,7 @@ namespace kr::game {
         std::string m_mapName; // the Menu page's "Map:" line
         const ApplicationOptions& m_options;
         GameSession m_session;
+        Minimap m_minimap;   // the sidebar's overview image, rebuilt in render()
         int m_uiScale = 100; // the UI scale of the frame in percent (ui_scale.hpp); the panel is that wide
         MapRect m_map;       // the map view, set every frame
         GameInput m_input;
