@@ -34,8 +34,9 @@ namespace kr::menu {
           m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, settings, languages),
           m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts),
           m_campaigns(m_tree, m_pages[static_cast<std::size_t>(Page::Campaigns)], texts, std::move(campaigns),
-                      std::move(campaignImageFolders), savesDir, unlockCampaigns, memory),
-          m_campaignMap(m_tree, m_pages[static_cast<std::size_t>(Page::CampaignMap)], texts),
+                      campaignImageFolders, savesDir, unlockCampaigns, memory),
+          m_campaignMap(m_tree, m_pages[static_cast<std::size_t>(Page::CampaignMap)], texts,
+                        std::move(campaignImageFolders), savesDir, unlockCampaigns),
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave) {
         ui::Control& background = m_tree.control(m_background);
@@ -174,7 +175,7 @@ namespace kr::menu {
             }
             switch (m_campaigns.update(m_tree, update)) {
             case CampaignsAction::Start:
-                m_campaignMap.open(m_tree, m_campaigns.selected()->title);
+                m_campaignMap.open(m_tree, *m_campaigns.selected());
                 show(Page::CampaignMap);
                 break;
             case CampaignsAction::Back:
@@ -189,8 +190,19 @@ namespace kr::menu {
                 show(Page::Campaigns);
                 break;
             }
-            if (m_campaignMap.update(update) == CampaignMapAction::Back) {
+            switch (m_campaignMap.update(m_tree, update)) {
+            case CampaignMapAction::Start: {
+                // The hand is the mission file's own first human one (hand left empty).
+                MenuRequest request{
+                    .kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}, .savePath = {}};
+                request.match.mapPath = m_campaignMap.selectedMapPath();
+                return request;
+            }
+            case CampaignMapAction::Back:
                 show(Page::Campaigns);
+                break;
+            case CampaignMapAction::None:
+                break;
             }
             break;
         case Page::Options:
