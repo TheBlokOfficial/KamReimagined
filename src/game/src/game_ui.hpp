@@ -53,7 +53,15 @@ namespace kr::game {
     struct UiFiles : UiLanguage {
         std::vector<data::RxxSprite> gui;     // GUI.rxx
         std::vector<data::RxxSprite> guiMain; // GUIMain.rxx
+        // The map image (first sprite of images.rxx) of each campaign folder, by folder name; the atlas slots
+        // after GUIMain's. Filled by loadCampaignImages.
+        std::vector<data::RxxSprite> campaigns;
+        std::vector<std::string> campaignFolders;
     };
+
+    // Reads `<campaignsDir>/<folder>/images.rxx` of every folder, in name order, into `assets`; a folder
+    // without a readable image is left out. A missing directory adds nothing.
+    void loadCampaignImages(const std::filesystem::path& campaignsDir, UiFiles& assets);
 
     // locales.txt, text.<language>.libx and the fonts (all atlases for a locale that needsFullFonts or when
     // `fullFonts` is set), plus our own texts from `<ownDataDir>/texts/ui_texts.json` behind them (a broken
@@ -115,6 +123,10 @@ namespace kr::game {
             return m_languageChain;
         }
         [[nodiscard]] const std::vector<data::LocaleInfo>& languages() const noexcept { return m_languages; }
+        // The campaign folders that have a map image, in the order of the atlas slots.
+        [[nodiscard]] const std::vector<std::string>& campaignFolders() const noexcept {
+            return m_campaignFolders;
+        }
         // Whether all font atlases are loaded; fonts are only ever upgraded, as in Remake.
         [[nodiscard]] bool fontsFull() const noexcept { return m_atlasSet == data::FntxAtlasSet::All; }
         // Switches to a language loaded by loadUiLanguage(): texts, chain and, when the font atlases differ,
@@ -138,6 +150,7 @@ namespace kr::game {
         PanelUi m_panel; // holds the texts
         std::vector<std::string> m_languageChain;
         std::vector<data::LocaleInfo> m_languages;
+        std::vector<std::string> m_campaignFolders;
         data::FntxAtlasSet m_atlasSet; // of the fonts now loaded
         // The sprites of the cursors, kept until the window exists to build them on the first showCursor.
         std::array<data::RxxSprite, kCursorKindCount> m_cursorSprites;
