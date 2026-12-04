@@ -11,7 +11,7 @@ namespace {
 
     constexpr std::int64_t kSecond = 1'000'000'000;
 
-    // Cycles `which` from the default Fade500 to `steps` variants on (1: Fade1000, 2: Noise, 3: Instant).
+    // Cycles `which` from the default Fade250 to `steps` variants on (2: Fade1000, 4: Instant).
     void cycleTimes(FogAnimation& animation, FogAnimation::Transition which, int steps) {
         for (int i = 0; i < steps; ++i) {
             animation.cycle(which);
@@ -23,7 +23,7 @@ namespace {
 // Output is RG8 (R explored, G visible coverage); a fade shows only through values in between.
 TEST_CASE("FogAnimation fades visible to grey part-way after half of a 1 s fade", "[game][fog]") {
     FogAnimation animation;
-    cycleTimes(animation, FogAnimation::Grey, 1);
+    cycleTimes(animation, FogAnimation::Grey, 2);
     std::vector<std::uint8_t> target{255, 0};
     std::vector<std::uint8_t> shown;
     CHECK(animation.step(target, 1, 0, shown));
@@ -44,8 +44,8 @@ TEST_CASE("FogAnimation fades visible to grey part-way after half of a 1 s fade"
 // coverages together, even with the grey transition set to instant.
 TEST_CASE("FogAnimation fades unexplored straight to visible with the explore variant", "[game][fog]") {
     FogAnimation animation;
-    cycleTimes(animation, FogAnimation::Explore, 1);
-    cycleTimes(animation, FogAnimation::Grey, 3);
+    cycleTimes(animation, FogAnimation::Explore, 2);
+    cycleTimes(animation, FogAnimation::Grey, 4);
     std::vector<std::uint8_t> target{0, 0};
     std::vector<std::uint8_t> shown;
     animation.step(target, 1, 0, shown);
@@ -62,7 +62,7 @@ TEST_CASE("FogAnimation fades unexplored straight to visible with the explore va
 
 TEST_CASE("FogAnimation fades unexplored to grey without visible coverage", "[game][fog]") {
     FogAnimation animation;
-    cycleTimes(animation, FogAnimation::Explore, 1);
+    cycleTimes(animation, FogAnimation::Explore, 2);
     std::vector<std::uint8_t> target{0, 0};
     std::vector<std::uint8_t> shown;
     animation.step(target, 1, 0, shown);

@@ -168,11 +168,8 @@ scripted attacks still find the player. Wired in the AI ADR.
 **Render.** The game layer builds an RG8 texture of `(W+1)×(H+1)` vertices from the local hand's own state: channel one 0
 unexplored, a middle value grey, 255 visible; channel two the per-vertex animation phase. A vertex texture sampled
 bilinearly gives the soft edge exactly as Remake's per-vertex shading, with no vertex triangles. Terrain samples it per
-texel. Ground-level objects (stones, bushes, mushrooms, twigs and the like) count as terrain: every pixel takes the fog of the
-ground under it. Trees (flag from object data): grey is one shade for the whole tree, taken from its foot vertex; black
-follows the foot vertex, so if the foot vertex is black the tree is drawn like ground, otherwise black covers only the
-pixels whose ground lies in front of the foot row, never at or behind it. Houses are drawn under the fog like ground; only trees have the foot rule. Other sprites
-sample their ground tile.
+texel. The fog is a pure overlay: everything (terrain, objects, trees, houses) is drawn and then shaded, and a sprite takes the fog
+of the ground under each of its pixels, like the terrain beside it.
 `WorldDrawFilter::visibleTiles` (`game_session.cpp:174`) hides units; houses and objects outside visible tiles are
 drawn from the memories. Animation state is per vertex in the view, never in `sim`.
 

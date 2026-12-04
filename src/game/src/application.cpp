@@ -49,8 +49,7 @@ namespace kr::game {
                 std::move(*sprites.renderer),
                 {render::spriteGeometry(assets.trees), render::spriteGeometry(assets.houses),
                  render::spriteGeometry(assets.units), render::spriteGeometry(assets.gui)},
-                assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes, assets.sim.marketLook,
-                assets.importData.objectRules.objects);
+                assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes, assets.sim.marketLook);
         }
 
         // The formats Remake's Music scan accepts.

@@ -34,12 +34,7 @@ namespace kr::render {
             const sim::TerrainView& view;
             std::span<const SpriteGeometry> sprites;
             std::vector<SpriteInstance>& out;
-            std::span<const data::MapObjectRules> rules;
         };
-
-        FogFoot fogFootOf(const ObjectContext& context, std::uint8_t id) {
-            return id < context.rules.size() && context.rules[id].tree ? FogFoot::Tree : FogFoot::Ground;
-        }
 
         const SpriteGeometry* geometryOf(std::span<const SpriteGeometry> sprites, std::int16_t step) {
             if (step < 0 || static_cast<std::size_t>(step) >= sprites.size() ||
@@ -80,7 +75,7 @@ namespace kr::render {
             for (const SubSprite& sub : layout) {
                 const std::uint32_t frame = (tick % count + sub.frameOffset) % count;
                 addSprite(context, element, tileX * kTile + sub.x, tileY * kTile + sub.y, frame, tileX, tileY,
-                          fogFootOf(context, id));
+                          FogFoot::Ground);
             }
         }
 
@@ -150,9 +145,8 @@ namespace kr::render {
 
     void collectMapObjects(const sim::TerrainView& view, const MapElementTable& elements,
                            std::span<const SpriteGeometry> sprites, const TileRect& clip, std::uint32_t tick,
-                           std::vector<SpriteInstance>& out,
-                           std::span<const data::MapObjectRules> objectRules) {
-        const ObjectContext context{view, sprites, out, objectRules};
+                           std::vector<SpriteInstance>& out) {
+        const ObjectContext context{view, sprites, out};
         const std::int32_t x1 = std::min(clip.x1, view.width);
         const std::int32_t y1 = std::min(clip.y1, view.height);
         for (std::int32_t y = std::max(clip.y0, 0); y < y1; ++y) {
@@ -178,16 +172,14 @@ namespace kr::render {
 
     void collectFallingTrees(const sim::TerrainView& view, const MapElementTable& elements,
                              std::span<const SpriteGeometry> sprites, std::uint32_t tick,
-                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out,
-                             std::span<const data::MapObjectRules> objectRules) {
-        const ObjectContext context{view, sprites, out, objectRules};
+                             std::vector<FallingTree>& trees, std::vector<SpriteInstance>& out) {
+        const ObjectContext context{view, sprites, out};
         std::erase_if(trees, [&](const FallingTree& tree) {
             const data::MapElement& element = elements[tree.element];
             const std::int32_t frame = fallFrame(tree.startTick, tick, element.frameCount);
             if (frame >= 0) {
                 addSprite(context, element, tree.tileX * kTile, tree.tileY * kTile,
-                          static_cast<std::uint32_t>(frame), tree.tileX, tree.tileY,
-                          fogFootOf(context, tree.element));
+                          static_cast<std::uint32_t>(frame), tree.tileX, tree.tileY, FogFoot::Ground);
             }
             return frame < 0;
         });

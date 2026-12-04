@@ -138,8 +138,7 @@ namespace kr::render {
         WorldSpriteLayer(SpriteRenderer renderer, WorldArchiveGeometry archives,
                          const MapElementTable& elements, data::HouseDatFile houseDat,
                          data::HouseTypeTable houseTypes,
-                         std::optional<data::MarketLook> market = std::nullopt,
-                         std::span<const data::MapObjectRules> objectRules = {});
+                         std::optional<data::MarketLook> market = std::nullopt);
 
         // Player colours in owner order, then the two selection colours (withSelectionColors).
         void setTeamColors(std::span<const data::Rgb8> colors);
@@ -200,8 +199,6 @@ namespace kr::render {
         std::optional<data::MarketLook> m_market;
         std::int32_t m_objectExtent = 0;
         std::int32_t m_houseReach = 0;
-        std::array<data::MapObjectRules, 256>
-            m_objectRules{}; // copy of the constructor's span, ids past it default
         Frame m_frame;
         std::uint32_t m_fogTexture = 0;
         bool m_frameOpen = false; // between beginFrame and finishFrame; add* and finishFrame need it

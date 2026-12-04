@@ -92,14 +92,10 @@ namespace kr::render {
         return static_cast<std::uint32_t>(x + 1) | (static_cast<std::uint32_t>(y + 1) << 16U);
     }
 
-    // How a sprite shaded per pixel (fogFootCode) treats the fog of its foot: vertex row `footRow`, vertices
-    // x0..x1 of SpriteInstance::reserved1 (fogFootSpan); a foot is explored or visible when any of them is.
+    // How a sprite shaded per pixel (fogFootCode) takes the fog: every pixel takes the fog of the ground
+    // under it, like the terrain beside it (the fog is a pure overlay); the foot row and span are unused.
     enum class FogFoot : std::uint32_t {
-        // Every pixel takes the fog of the ground under it, like the terrain beside it; the foot is unused.
         Ground = 0,
-        // Ground while the foot is unexplored. Otherwise black covers only pixels whose ground lies in front
-        // of (below) the foot row, and grey is one shade from the foot: visible as it is, else grey.
-        Tree = 1,
     };
 
     // SpriteInstance::reserved0 of a sprite shaded per pixel; reserved1 then holds fogFootSpan and reserved2
