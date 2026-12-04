@@ -80,7 +80,7 @@ namespace kr::game {
         m_direction = marchDirection(pointer.x - m_origin.x, pointer.y - m_origin.y);
         if (input.wasReleased(platform::MouseButton::Right) || !input.isDown(platform::MouseButton::Right)) {
             std::optional<sim::OrderGroupWalk> order;
-            if (world.canGroupWalkTo(m_group, m_target)) {
+            if (world.canOrderWalk(m_group, m_target)) {
                 order = sim::OrderGroupWalk{m_group, m_target, m_direction};
             }
             release();
@@ -104,13 +104,13 @@ namespace kr::game {
         if (isPickableUnit(world, press.unit) && world.units().get(press.unit)->owner != hand) {
             return; // an enemy: the attack of the combat ADR
         }
-        // A target off the map has no lock; canGroupWalkTo rejects it below.
-        const sim::Terrain& terrain = world.terrain();
-        if (terrain.containsTile(press.target.x, press.target.y) &&
-            terrain.lockAt(press.target.x, press.target.y) == sim::TileLock::House) {
+        // A target off the map has no lock; canOrderWalk rejects it below. The lock is the one the hand
+        // knows (ADR-0029 player view).
+        if (world.terrain().containsTile(press.target.x, press.target.y) &&
+            world.playerTile(hand, press.target).lock == sim::TileLock::House) {
             return;
         }
-        if (!world.canGroupWalkTo(selection->group, press.target)) {
+        if (!world.canOrderWalk(selection->group, press.target)) {
             return;
         }
         m_active = true;

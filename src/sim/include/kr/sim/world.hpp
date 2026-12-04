@@ -572,6 +572,12 @@ namespace kr::sim {
         // Units never block, whoever stands on `tile`. True implies orderGroupWalk() takes
         // `tile`.
         [[nodiscard]] bool canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept;
+        // ADR-0029 S11, the UI's test before a walk order, by what the group's owner knows: any tile of the
+        // map it has not explored, canGroupWalkTo() on a visible tile, and on a grey one whether the owner
+        // believes it passable for the leader's type (no route check, the remembered ground may be stale;
+        // orderGroupWalk() then picks the nearest reachable tile). Classic fog: canGroupWalkTo() when
+        // explored.
+        [[nodiscard]] bool canOrderWalk(EntityId<Group> id, TilePos tile) const noexcept;
         // KaM Remake OrderHalt: a walk to the leader's next tile while the group walks, else to the last
         // order tile, in the current direction. False for a group that is not alive.
         bool orderGroupHalt(EntityId<Group> id);
@@ -1078,6 +1084,10 @@ namespace kr::sim {
                                                                  TilePos vertex) const noexcept;
         // canGroupWalkTo's test for the leader and an on-map `tile`.
         [[nodiscard]] bool leaderReaches(const Unit& leader, TilePos tile) const noexcept;
+        // Whether `hand` believes the on-map `tile` passable for `passability`: computePassability over the
+        // player view (playerSurroundings), so a grey tile reads as remembered.
+        [[nodiscard]] bool believesPassable(std::uint8_t hand, TilePos tile,
+                                            Passability passability) const noexcept;
         // The march of an AttackUnit order on the living `target`, for the command and its repeat. False
         // when a ranged group finds no station: its order ends (None).
         bool issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
