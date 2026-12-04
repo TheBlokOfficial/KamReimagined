@@ -4,6 +4,7 @@
 #include <kr/game/fog_texture.hpp>
 #include <kr/render/terrain_atlas.hpp>
 #include <kr/render/terrain_shading.hpp>
+#include <kr/sim/unit_kind.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -456,7 +457,8 @@ namespace kr::game {
 
     void paintUnits(std::vector<std::uint8_t>& image, const MinimapObjects& objects) {
         objects.world.units().forEachAlive([&](sim::EntityId<sim::Unit>, const sim::Unit& unit) {
-            if (sim::isAnimal(unit) || unit.insideHouse) {
+            // Civilians are not drawn: they would constantly cover the roads (deviation 66).
+            if (!sim::isWarrior(objects.world, unit) || unit.insideHouse) {
                 return;
             }
             const sim::TilePos tile = unit.logicalTile();
