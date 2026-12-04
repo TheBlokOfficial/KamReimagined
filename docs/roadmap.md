@@ -7,7 +7,7 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 148](sessions/2026-12-04-phase5-fog-close-minimap-next.md)). Mgła
+1. **Faza 5: implementacja** ([notatka sesji 149](sessions/2026-12-04-phase5-minimap-design.md)). Mgła
    gotowa (sesje 142–148, S1–S11). Dalej minimapa przycięta do odkrytego obszaru
    ([#66](design/deviations.md#d66), [ADR-0032](decisions/0032-minimap.md), [projekt](design/minimap.md)): plasterki
    M1–M7 (ścieżka obrazu, kadr i teren, prostokąt kamery i klik, światło i mgła, obiekty, prawy klik, tryb
