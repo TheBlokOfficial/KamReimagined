@@ -90,7 +90,10 @@ merges, and lists it all in the end report.
 **Every build and test run goes through `tools/check.ps1`** (`-BuildDir build/<name>` in a worktree, `-Target`,
 `-NoTests`, `-Full`): it queues runs machine-wide with a mutex and lowers their priority, so parallel agents do not
 split the CPU and freeze the owner's desktop (owner's request, session 138). Waiting in its queue is normal. Run
-ctest directly only to rerun single failing cases. Its steps, for reference:
+ctest directly only to rerun single failing cases. Run it in the foreground with the
+longest timeout (600000 ms), so it is not moved to the background; never poll it with `Start-Sleep`. A pause over
+5 minutes lets the prompt cache expire and the next turn pays the whole context again (owner's request, session 151).
+If a run was moved to the background anyway, wait for its completion notice instead of sleeping. Its steps, for reference:
 
 Environment before every build command (if CLion moved after an update, find `CLion*` in `D:\Programy\JetBrains`):
 
