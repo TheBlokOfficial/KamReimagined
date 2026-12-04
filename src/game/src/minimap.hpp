@@ -127,6 +127,10 @@ namespace kr::game {
     // channel (Remake), clamped; fog level 0 is black, the grey level the darkened look, 255 plain.
     [[nodiscard]] data::Rgb8 shadeVertexColour(data::Rgb8 colour, float light,
                                                std::uint8_t fogLevel) noexcept;
+    // A tile's fog level is the brightest of its four corners (Remake CheckTileRev), so a tile touching
+    // seen ground is never blacked or greyed by its unseen corners.
+    [[nodiscard]] std::uint8_t tileFogLevel(std::uint8_t a, std::uint8_t b, std::uint8_t c,
+                                            std::uint8_t d) noexcept;
     // The same without fog.
     [[nodiscard]] data::Rgb8 lightColour(data::Rgb8 colour, float light) noexcept;
 
