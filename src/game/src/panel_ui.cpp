@@ -674,6 +674,20 @@ namespace kr::game {
                                  pointer.x < static_cast<float>(kMinimapX + kMinimapSize) * factor &&
                                  pointer.y >= static_cast<float>(kMinimapY) * factor &&
                                  pointer.y < static_cast<float>(kMinimapY + kMinimapSize) * factor;
+            // Like the track bar: the press starts the drag, the held button continues it, release or a lost
+            // focus ends it. A tap shorter than a frame still aims once.
+            const bool pressed = input.wasPressed(platform::MouseButton::Left);
+            if (input.focusLost() || (!pressed && !input.isDown(platform::MouseButton::Left))) {
+                m_minimapDrag = false;
+            } else if (pressed && result.overMinimap) {
+                m_minimapDrag = true;
+            }
+            if (m_minimapDrag) {
+                result.minimapAim =
+                    platform::PointerPosition{pointer.x / factor - static_cast<float>(kMinimapX),
+                                              pointer.y / factor - static_cast<float>(kMinimapY)};
+                m_minimapDrag = input.isDown(platform::MouseButton::Left);
+            }
         }
         for (const ui::UiClick& click : update.clicks) {
             const auto clicked = std::ranges::find(m_tabs, click.control);

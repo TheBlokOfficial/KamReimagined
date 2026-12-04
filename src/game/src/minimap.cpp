@@ -138,6 +138,65 @@ namespace kr::game {
                         fit.drawHeight / height};
     }
 
+    MinimapPoint minimapAimTile(const MinimapFit& fit, MinimapPoint pixel, std::int32_t mapWidth,
+                                std::int32_t mapHeight) noexcept {
+        const auto clampPixel = [](std::int64_t value, std::int32_t offset, std::int32_t length) {
+            return std::clamp<std::int64_t>(
+                value, static_cast<std::int64_t>(offset) << kMinimapFractionBits,
+                (static_cast<std::int64_t>(offset + length) << kMinimapFractionBits) - 1);
+        };
+        const MinimapPoint tile = pixelToTile(fit, {clampPixel(pixel.x, fit.offsetX, fit.drawWidth),
+                                                    clampPixel(pixel.y, fit.offsetY, fit.drawHeight)});
+        return {
+            std::clamp<std::int64_t>(tile.x, 0, static_cast<std::int64_t>(mapWidth) << kMinimapFractionBits),
+            std::clamp<std::int64_t>(tile.y, 0,
+                                     static_cast<std::int64_t>(mapHeight) << kMinimapFractionBits)};
+    }
+
+    MinimapViewEdges minimapViewEdges(const MinimapFit& fit, MinimapPoint min, MinimapPoint max) noexcept {
+        MinimapViewEdges edges;
+        if (fit.imageSize <= 0) {
+            return edges;
+        }
+        const MinimapPoint low = tileToPixel(fit, min);
+        const MinimapPoint high = tileToPixel(fit, max);
+        // The rectangle covers the pixels [low, high); its edges are the first and last of them.
+        const auto firstPixel = [](std::int64_t value) {
+            return static_cast<std::int32_t>(value >> kMinimapFractionBits);
+        };
+        const auto lastPixel = [](std::int64_t value, std::int32_t first) {
+            return std::max(first, static_cast<std::int32_t>((value - 1) >> kMinimapFractionBits));
+        };
+        const std::int32_t left = firstPixel(low.x);
+        const std::int32_t top = firstPixel(low.y);
+        const std::int32_t right = lastPixel(high.x, left);
+        const std::int32_t bottom = lastPixel(high.y, top);
+        const std::int32_t areaX1 = fit.offsetX + fit.drawWidth - 1;
+        const std::int32_t areaY1 = fit.offsetY + fit.drawHeight - 1;
+        const std::int32_t runX0 = std::max(left, fit.offsetX);
+        const std::int32_t runX1 = std::min(right, areaX1);
+        const std::int32_t runY0 = std::max(top, fit.offsetY);
+        const std::int32_t runY1 = std::min(bottom, areaY1);
+        const auto inX = [&](std::int32_t x) { return x >= fit.offsetX && x <= areaX1; };
+        const auto inY = [&](std::int32_t y) { return y >= fit.offsetY && y <= areaY1; };
+        if (runY0 <= runY1) {
+            if (inX(left)) {
+                edges[0] = MinimapSegment{left, runY0, left, runY1};
+            }
+            if (inX(right)) {
+                edges[2] = MinimapSegment{right, runY0, right, runY1};
+            }
+        }
+        if (runX0 <= runX1) {
+            if (inY(top)) {
+                edges[1] = MinimapSegment{runX0, top, runX1, top};
+            }
+            if (inY(bottom)) {
+                edges[3] = MinimapSegment{runX0, bottom, runX1, bottom};
+            }
+        }
+        return edges;
+    }
     std::vector<data::Rgb8> meanTileColors(std::span<const data::RxxSprite> tileset) {
         std::vector<data::Rgb8> colors(tileset.size());
         for (const data::RxxSprite& sprite : tileset) {
