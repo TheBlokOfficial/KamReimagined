@@ -53,6 +53,8 @@ namespace kr::game {
         [[nodiscard]] std::span<const sim::PlanOnTile> plansAt(sim::TilePos tile) const noexcept override;
         // The world's own (sim::WorldBuildInputs), as the queue reveals nothing.
         [[nodiscard]] bool revealed(std::uint8_t hand, sim::TilePos tile) const noexcept override;
+        // The hand's view of the ground, as the sim's plan commands read it.
+        [[nodiscard]] bool live() const noexcept override { return false; }
 
         // House plans the queue adds, and the world's own that it removes.
         [[nodiscard]] std::span<const sim::HousePlan> addedHouses() const noexcept { return m_added; }

@@ -158,6 +158,13 @@ namespace kr::sim {
                                                   static_cast<TerrainKind>(m_terrain.kinds()[index])};
     }
 
+    SeenTile World::playerTile(std::uint8_t hand, TilePos tile) const noexcept {
+        if (!m_fog.isExplored(hand, tile)) {
+            return SeenTile{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y))};
+        }
+        return seenTile(hand, tile);
+    }
+
     // Each journal's first row of a tile holds its state before the tick; a tile back to that state, like
     // placeField's probe of the stage object, is no change.
     void World::rememberChangedTiles() {

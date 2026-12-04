@@ -45,14 +45,34 @@ namespace kr::sim {
             return false;
         }
 
+        // The ground the query reads: live for live inputs, else as `hand` believes it (ADR-0029 player
+        // view). Tiles on the map.
+        struct Ground {
+            const World& world;
+            std::uint8_t hand;
+            bool live;
+
+            [[nodiscard]] TileLock lockAt(TilePos tile) const noexcept {
+                return live ? world.terrain().lockAt(tile.x, tile.y) : world.playerTile(hand, tile).lock;
+            }
+            [[nodiscard]] bool fieldAt(TilePos tile) const noexcept {
+                return live ? world.fieldAt(tile).has_value()
+                            : world.playerTile(hand, tile).fieldKind != SeenTile::kNoField;
+            }
+            [[nodiscard]] TileSurroundings at(TilePos tile) const noexcept {
+                return live ? tileSurroundings(world.terrain(), tile.x, tile.y, HeightScale::Terrain)
+                            : playerSurroundings(world, hand, tile);
+            }
+        };
+
         // No lock on the tile and no house's lock in its 3x3, which lies on the map inside inset 1.
-        [[nodiscard]] bool unlockedAround(const Terrain& terrain, TilePos tile) noexcept {
-            if (terrain.lockAt(tile.x, tile.y) != TileLock::None) {
+        [[nodiscard]] bool unlockedAround(const Ground& ground, TilePos tile) noexcept {
+            if (ground.lockAt(tile) != TileLock::None) {
                 return false;
             }
             for (std::int32_t dy = -1; dy <= 1; ++dy) {
                 for (std::int32_t dx = -1; dx <= 1; ++dx) {
-                    if (footprintLock(terrain.lockAt(tile.x + dx, tile.y + dy))) {
+                    if (footprintLock(ground.lockAt({tile.x + dx, tile.y + dy}))) {
                         return false;
                     }
                 }
@@ -61,27 +81,26 @@ namespace kr::sim {
         }
 
         // P6 for a tile inside inset 1.
-        [[nodiscard]] bool houseGroundAt(const World& world, TilePos tile) noexcept {
-            const Terrain& terrain = world.terrain();
-            if (world.fieldAt(tile) || !unlockedAround(terrain, tile)) {
+        [[nodiscard]] bool houseGroundAt(const Ground& view, TilePos tile) noexcept {
+            if (view.fieldAt(tile) || !unlockedAround(view, tile)) {
                 return false;
             }
-            const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
-            const PassabilityRules& rules = world.passabilityRules();
+            const TileSurroundings ground = view.at(tile);
+            const PassabilityRules& rules = view.world.passabilityRules();
             return (ground.object == Terrain::kNoObject || rules.canBeRemoved(ground.object)) &&
                    slopeBelow(ground.cornerHeights, ground.heightScale, kHouseSlope) &&
                    tileRoadable(ground, rules);
         }
 
-        // P8 for a tile inside inset 1: the mine's ore instead of the house ground, and a mine's slope.
-        [[nodiscard]] bool mineGroundAt(const World& world, TilePos tile, std::uint8_t ore) noexcept {
-            const Terrain& terrain = world.terrain();
-            if ((terrain.mineSiteAt(tile.x, tile.y) & ore) == 0 || !unlockedAround(terrain, tile)) {
+        // P8 for a tile inside inset 1: the mine's ore instead of the house ground, and a mine's slope. The
+        // ore bit is live: the fog keeps no memory of it.
+        [[nodiscard]] bool mineGroundAt(const Ground& view, TilePos tile, std::uint8_t ore) noexcept {
+            if ((view.world.terrain().mineSiteAt(tile.x, tile.y) & ore) == 0 || !unlockedAround(view, tile)) {
                 return false;
             }
-            const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
+            const TileSurroundings ground = view.at(tile);
             return (ground.object == Terrain::kNoObject ||
-                    world.passabilityRules().canBeRemoved(ground.object)) &&
+                    view.world.passabilityRules().canBeRemoved(ground.object)) &&
                    slopeBelow(ground.cornerHeights, ground.heightScale, kMineSlope);
         }
 
@@ -138,6 +157,10 @@ namespace kr::sim {
         return m_world->fog().isExplored(hand, tile);
     }
 
+    bool BuildQueryInputs::live() const noexcept {
+        return true;
+    }
+
     HousePlanCheck checkHousePlan(const World& world, const BuildQueryInputs& inputs, std::uint8_t hand,
                                   std::uint8_t type, std::int32_t x, std::int32_t y) noexcept {
         HousePlanCheck check;
@@ -153,6 +176,7 @@ namespace kr::sim {
                    : mine                                    ? MarkerKind::BlockMine
                                                              : MarkerKind::Block;
         };
+        const Ground view{.world = world, .hand = hand, .live = inputs.live()};
         MarkGrid grid(x, y);
         bool valid = true;
 
@@ -167,7 +191,7 @@ namespace kr::sim {
                     }
                     return;
                 }
-                if (mine ? mineGroundAt(world, tile, ore) : houseGroundAt(world, tile)) {
+                if (mine ? mineGroundAt(view, tile, ore) : houseGroundAt(view, tile)) {
                     grid.markFirst(tile, planTile == data::HousePlanTile::Entrance ? MarkerKind::Entrance
                                                                                    : MarkerKind::Outline);
                     return;
@@ -176,7 +200,7 @@ namespace kr::sim {
                 for (std::int32_t dy = -1; dy <= 1; ++dy) {
                     for (std::int32_t dx = -1; dx <= 1; ++dx) {
                         const TilePos next{tile.x + dx, tile.y + dy};
-                        if ((dx != 0 || dy != 0) && footprintLock(terrain.lockAt(next.x, next.y))) {
+                        if ((dx != 0 || dy != 0) && footprintLock(view.lockAt(next))) {
                             grid.markFirst(next, MarkerKind::Block);
                         }
                     }
@@ -220,7 +244,8 @@ namespace kr::sim {
         if (kind == PlanKind::House || !terrain.containsTile(tile.x, tile.y)) {
             return false;
         }
-        const TileSurroundings ground = tileSurroundings(terrain, tile.x, tile.y, HeightScale::Terrain);
+        const Ground view{.world = world, .hand = hand, .live = inputs.live()};
+        const TileSurroundings ground = view.at(tile);
         const PassabilityRules& rules = world.passabilityRules();
         if (ground.lock != TileLock::None || rules.allBlocked(ground.object) ||
             ground.overlay == TileOverlay::Road ||
@@ -229,10 +254,9 @@ namespace kr::sim {
         }
         // A road may replace a field (P15); a crop needs soil and a tile that is not a field or a dug site
         // yet.
-        const bool groundFits =
-            kind == PlanKind::Road
-                ? tileRoadable(ground, rules)
-                : ground.overlay != TileOverlay::Dig4 && !world.fieldAt(tile) && tileIsSoil(ground, rules);
+        const bool groundFits = kind == PlanKind::Road ? tileRoadable(ground, rules)
+                                                       : ground.overlay != TileOverlay::Dig4 &&
+                                                             !view.fieldAt(tile) && tileIsSoil(ground, rules);
         return groundFits && inputs.revealed(hand, tile) &&
                !ownOrAlliedPlanAt(world, inputs, hand, tile, false);
     }
