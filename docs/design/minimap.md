@@ -91,7 +91,13 @@ dots (#66 prototype idea, after the simple version is judged).
 
 **Done in session 150:** M1-M6. Animals have a layer that is off by default (owner). M6 sets rally points for Barracks
 only (the main view does not for Town Hall); the Woodcutters cutting point has no sim command and is in the backlog.
-Session 150 replaced the bilinear raster with M2b (owner found it blurry).
+Session 150 replaced the planned bilinear raster with M2b (owner found it blurry).
+
+**Done in session 151:** M2b, M7, M8. A tile's colour is its base-tile mean with the transition layers mixed over it
+by mask coverage. Its light is the mean of its four corners, and its fog is the brightest corner, as in Remake, so the
+seen edge has no grey band. The classic-mode checkbox took the place of the options page's unused disabled placeholder
+row, and it applies at once, also in a match. The camera centre is clamped to the frame with its edges included, and
+the top pad no longer applies to that clamp.
 
 **Tests.** Critical tests in `tests/game/`: the frame rule (growth only when the box leaves the frame, margin, minimum,
 clamping, whole map), the fit and the pixel-to-tile round trip, the main-colour averaging, and the C++ light function
