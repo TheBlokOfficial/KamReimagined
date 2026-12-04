@@ -1,5 +1,7 @@
 #include "startup_assets.hpp"
 
+#include "minimap.hpp"
+
 #include <kr/data/map_elements.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/tile_look_conversion.hpp>
@@ -100,6 +102,15 @@ namespace kr::game {
             if (overlays.ok()) {
                 assets.overlays = overlays.rules;
             }
+            const auto minimapPath = options.dataDir / "ui" / "minimap.json";
+            const auto minimap = data::readMinimapSettings(minimapPath);
+            if (!acceptDataFile(minimapPath, minimap, "the minimap frame uses its default margin and size",
+                                error)) {
+                return false;
+            }
+            if (minimap.ok()) {
+                assets.minimapSettings = minimap.settings;
+            }
             return true;
         }
 
@@ -152,17 +163,21 @@ namespace kr::game {
         }
         // Taken before the terrain kinds move into the assets.
         auto baseTiles = simData.data->terrainKinds.baseTiles();
+        // The minimap's terrain colours; the sprites leave the CPU once the renderer has them.
+        auto tileColors = meanTileColors(tileset.file.sprites);
         StartupAssets assets{.sim = std::move(*simData.data),
                              .baseTiles = std::move(baseTiles),
                              .importData = std::move(*importData.data),
                              .maskTiles = std::move(maskTiles.tileIds),
                              .tileset = std::move(tileset.file.sprites),
+                             .tileColors = std::move(tileColors),
                              .overlays = std::nullopt,
                              .trees = {},
                              .houses = {},
                              .houseDat = {},
                              .units = {},
-                             .gui = {}};
+                             .gui = {},
+                             .minimapSettings = {}};
         loadMapObjectAssets(kamDir, assets);
         loadHouseAssets(kamDir, assets);
         loadUnitSprites(kamDir, assets);

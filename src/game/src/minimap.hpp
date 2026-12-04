@@ -1,0 +1,125 @@
+#pragma once
+
+#include <kr/data/color.hpp>
+#include <kr/data/minimap_settings.hpp>
+#include <kr/data/rxx_file.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/sim/fog.hpp>
+#include <kr/sim/terrain.hpp>
+#include <kr/sim/world.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace kr::game {
+
+    // A rectangle of tiles: x..x+width-1, y..y+height-1.
+    struct MinimapFrame {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+        friend bool operator==(const MinimapFrame&, const MinimapFrame&) = default;
+    };
+
+    // Bounding box of the explored tiles, inclusive; empty when nothing is explored.
+    struct ExploredBox {
+        bool empty = true;
+        std::int32_t x0 = 0;
+        std::int32_t y0 = 0;
+        std::int32_t x1 = 0;
+        std::int32_t y1 = 0;
+    };
+
+    // Scans a fog explored plane (bit y * width + x). A row without a set bit costs one byte test per 8
+    // tiles.
+    [[nodiscard]] ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width,
+                                          std::int32_t height);
+
+    // The frame after the explored box changed. Kept while the box lies inside `current`; otherwise the box
+    // plus the margin, at least the minimum size, centred on the box and clamped to the map, joined with
+    // `current` so the frame never shrinks. The whole map when `wholeMap` is set. With nothing explored:
+    // `current`, or the minimum frame centred on the map.
+    [[nodiscard]] MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
+                                         std::int32_t mapWidth, std::int32_t mapHeight,
+                                         const data::MinimapSettings& settings, bool wholeMap);
+
+    // Positions in tiles or pixels in 1/65536 units; a pixel's centre is its index + 0.5.
+    inline constexpr std::int32_t kMinimapFractionBits = 16;
+    struct MinimapPoint {
+        std::int64_t x = 0;
+        std::int64_t y = 0;
+    };
+    [[nodiscard]] constexpr std::int64_t minimapPixelCentre(std::int32_t pixel) noexcept {
+        return (static_cast<std::int64_t>(pixel) << kMinimapFractionBits) + (1 << (kMinimapFractionBits - 1));
+    }
+
+    // The frame fitted into a square image: aspect kept, the longer side fills it, the shorter is centred.
+    struct MinimapFit {
+        MinimapFrame frame;
+        std::int32_t imageSize = 0;
+        std::int32_t offsetX = 0; // the drawn area inside the image, in pixels; the rest is band
+        std::int32_t offsetY = 0;
+        std::int32_t drawWidth = 0;
+        std::int32_t drawHeight = 0;
+    };
+    [[nodiscard]] MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize);
+
+    // Pixel position (continuous, 1/65536 pixel) to tile position, and back. Not clamped: a point on a band
+    // maps outside the frame; the caller clamps.
+    [[nodiscard]] MinimapPoint pixelToTile(const MinimapFit& fit, MinimapPoint pixel) noexcept;
+    [[nodiscard]] MinimapPoint tileToPixel(const MinimapFit& fit, MinimapPoint tile) noexcept;
+
+    // Mean RGB of every present tileset sprite, indexed by tile id (sprite index - 1); black for an empty
+    // slot.
+    [[nodiscard]] std::vector<data::Rgb8> meanTileColors(std::span<const data::RxxSprite> tileset);
+
+    // Colour of every terrain kind: the mean colour of its base tile; black when the tile has no sprite.
+    [[nodiscard]] std::vector<data::Rgb8> kindColors(std::span<const data::TerrainBaseTile> baseTiles,
+                                                     std::span<const data::Rgb8> tileColors);
+
+    // Opaque RGBA, imageSize x imageSize, row-major: each pixel is the bilinear blend of the four vertex
+    // colours around its tile position, bands black.
+    [[nodiscard]] std::vector<std::uint8_t> renderMinimap(const sim::TerrainView& terrain,
+                                                          std::span<const data::Rgb8> kindColors,
+                                                          const MinimapFit& fit);
+
+    // What a rebuilt image depends on besides the 10-tick timer.
+    struct MinimapRebuildKey {
+        std::uint32_t tickBucket = 0; // tickCount() / 10
+        std::uint8_t hand = 0;
+        sim::FogMode fogMode = sim::FogMode::Classic;
+        std::int32_t uiScale = 100;
+        std::int32_t windowWidth = 0;
+        std::int32_t windowHeight = 0;
+        std::int32_t imageSize = 0;
+        bool wholeMap = false;
+        friend bool operator==(const MinimapRebuildKey&, const MinimapRebuildKey&) = default;
+    };
+
+    class Minimap {
+    public:
+        Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> kindColors);
+
+        // True when the image is missing or the key differs from the one it was built for. Several ticks may
+        // run per frame, so the tick is compared by its bucket, not by a counter.
+        [[nodiscard]] bool needsRebuild(const MinimapRebuildKey& key) const noexcept;
+
+        // Rebuilds the frame and the image; `seen` is the hand's view of the terrain.
+        void rebuild(const sim::World& world, const sim::TerrainView& seen, const MinimapRebuildKey& key);
+
+        [[nodiscard]] const MinimapFit& fit() const noexcept { return m_fit; }
+        [[nodiscard]] std::span<const std::uint8_t> rgba() const noexcept { return m_image; }
+
+    private:
+        data::MinimapSettings m_settings;
+        std::vector<data::Rgb8> m_kindColors;
+        std::optional<MinimapRebuildKey> m_key;
+        std::optional<MinimapFrame> m_frame;
+        MinimapFit m_fit;
+        std::vector<std::uint8_t> m_image;
+    };
+
+}

@@ -1,7 +1,9 @@
 #pragma once
 
 #include <kr/content/world_assembly.hpp>
+#include <kr/data/color.hpp>
 #include <kr/data/house_dat.hpp>
+#include <kr/data/minimap_settings.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/tile_overlays.hpp>
@@ -25,6 +27,8 @@ namespace kr::game {
         // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
         std::vector<std::uint16_t> maskTiles;
         std::vector<data::RxxSprite> tileset;
+        // Mean colour of every tileset sprite, by tile id; the minimap's terrain colours. Outlives `tileset`.
+        std::vector<data::Rgb8> tileColors;
         // Road and dig stage pictures; none = overlays are not drawn.
         std::optional<data::TileOverlayRules> overlays;
         // Map object sprites and definitions; empty trees = objects are not drawn.
@@ -36,6 +40,8 @@ namespace kr::game {
         std::vector<data::RxxSprite> units;
         // GUI.rxx for the marks that lie on the world; empty = they are not drawn.
         std::vector<data::RxxSprite> gui;
+        // Minimap margin and minimum size; the defaults without assets_src/ui/minimap.json.
+        data::MinimapSettings minimapSettings;
     };
 
     // --kam-dir, else KR_KAM_REMAKE_DIR; empty when neither is set.

@@ -139,6 +139,12 @@ namespace kr::sim {
         [[nodiscard]] FogMode mode() const noexcept { return m_mode; }
         // Both true for a hand >= kMaxPlayers; false off the map. Classic: visible means explored.
         [[nodiscard]] bool isExplored(std::uint8_t hand, TilePos tile) const noexcept;
+        // The hand's explored plane for presentation scans: bit i (byte i >> 3, bit i & 7) is tile y * width
+        // + x. Empty for a hand >= kMaxPlayers (everything explored) and for a hand that explored nothing.
+        [[nodiscard]] std::span<const std::uint8_t> exploredBits(std::uint8_t hand) const noexcept {
+            return hand < kMaxPlayers ? std::span<const std::uint8_t>(m_explored[hand])
+                                      : std::span<const std::uint8_t>();
+        }
         [[nodiscard]] bool isVisible(std::uint8_t hand, TilePos tile) const noexcept;
         // allTilesAtVertex over isVisible: whether the fog overlay lights `vertex` for `hand`.
         [[nodiscard]] bool isVertexLit(std::uint8_t hand, TilePos vertex) const noexcept {
