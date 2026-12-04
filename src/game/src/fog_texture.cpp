@@ -14,7 +14,8 @@ namespace kr::game {
         out.visibleTiles.assign(w * h, 0);
         out.exploredTiles.assign(w * h, 0);
         out.vertices.assign(vertexW * (h + 1) * 2, 0);
-        // Tile levels first, then each vertex takes the maximum of its tiles.
+        // Tile levels first, then each vertex takes the minimum of its on-map tiles, so a corner is lit only
+        // where plans are accepted (a tile is explored when any of its corners is revealed).
         std::vector<std::uint8_t> levels(w * h, 0);
         for (std::int32_t y = 0; y < height; ++y) {
             for (std::int32_t x = 0; x < width; ++x) {
@@ -31,10 +32,10 @@ namespace kr::game {
         }
         for (std::size_t vy = 0; vy <= h; ++vy) {
             for (std::size_t vx = 0; vx <= w; ++vx) {
-                std::uint8_t level = 0;
+                std::uint8_t level = 255;
                 for (std::size_t ty = vy == 0 ? 0 : vy - 1; ty <= vy && ty < h; ++ty) {
                     for (std::size_t tx = vx == 0 ? 0 : vx - 1; tx <= vx && tx < w; ++tx) {
-                        level = std::max(level, levels[ty * w + tx]);
+                        level = std::min(level, levels[ty * w + tx]);
                     }
                 }
                 out.vertices[(vy * vertexW + vx) * 2] = level;
