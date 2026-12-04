@@ -1,6 +1,7 @@
 kr_add_module(game
-        DEPS core platform data sim content render ui menu audio
+        DEPS core platform data sim content render ui menu audio ai
         SOURCES
+        src/ai_controllers.cpp
         src/alert_tracker.cpp
         src/application.cpp
         src/autosave.cpp

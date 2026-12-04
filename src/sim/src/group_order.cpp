@@ -256,7 +256,7 @@ namespace kr::sim {
         const Unit* victim = m_units.get(target);
         if (group == nullptr || !m_groups.isAlive(id) || victim == nullptr || !m_units.isAlive(target) ||
             isDeadOrDying(*victim) || !isEnemy(*this, group->owner, victim->owner) ||
-            (source != OrderSource::Mission && !m_fog.isVisible(group->owner, victim->next))) {
+            (source != OrderSource::Mission && !m_fog.knowsUnit(group->owner, *victim))) {
             return false;
         }
         // ADR-0011 pkt 12: only the command clears the offenders, never its repeat.

@@ -1,0 +1,81 @@
+#include <kr/sim/combat_policy.hpp>
+#include <kr/sim/player_view.hpp>
+#include <kr/sim/world.hpp>
+
+namespace kr::sim {
+
+    std::uint32_t PlayerView::tickCount() const noexcept {
+        return m_world->tickCount();
+    }
+
+    bool PlayerView::isExplored(TilePos tile) const noexcept {
+        return m_world->fog().isExplored(m_hand, tile);
+    }
+
+    bool PlayerView::isVisible(TilePos tile) const noexcept {
+        return m_world->fog().isVisible(m_hand, tile);
+    }
+
+    bool PlayerView::knowsUnit(EntityId<Unit> id) const noexcept {
+        const Unit* unit = m_world->units().get(id);
+        return unit != nullptr && m_world->units().isAlive(id) && m_world->fog().knowsUnit(m_hand, *unit);
+    }
+
+    bool PlayerView::knowsHouse(EntityId<House> id) const noexcept {
+        const House* house = m_world->houses().get(id);
+        return house != nullptr && m_world->houses().isAlive(id) &&
+               m_world->fog().knowsHouse(m_hand, id, *house, m_world->houseTypes());
+    }
+
+    bool PlayerView::isEnemy(std::uint8_t other) const noexcept {
+        return sim::isEnemy(*m_world, m_hand, other);
+    }
+
+    bool PlayerView::isAlly(std::uint8_t other) const noexcept {
+        return m_hand < kMaxPlayers && other < kMaxPlayers &&
+               m_world->alliance(m_hand, other) == Alliance::Ally;
+    }
+
+    void PlayerView::forEachOwnUnit(const Visitor<Unit>& visit) const {
+        m_world->units().forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
+            if (unit.owner == m_hand && !isDeadOrDying(unit)) {
+                visit(id, unit);
+            }
+        });
+    }
+
+    void PlayerView::forEachOwnGroup(const Visitor<Group>& visit) const {
+        m_world->groups().forEachAlive([&](EntityId<Group> id, const Group& group) {
+            if (group.owner == m_hand) {
+                visit(id, group);
+            }
+        });
+    }
+
+    void PlayerView::forEachOwnHouse(const Visitor<House>& visit) const {
+        m_world->houses().forEachAlive([&](EntityId<House> id, const House& house) {
+            if (house.owner == m_hand) {
+                visit(id, house);
+            }
+        });
+    }
+
+    void PlayerView::forEachKnownEnemyUnit(const Visitor<Unit>& visit) const {
+        const FogState& fog = m_world->fog();
+        m_world->units().forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
+            if (isEnemy(unit.owner) && fog.knowsUnit(m_hand, unit)) {
+                visit(id, unit);
+            }
+        });
+    }
+
+    void PlayerView::forEachKnownEnemyHouse(const Visitor<House>& visit) const {
+        const FogState& fog = m_world->fog();
+        m_world->houses().forEachAlive([&](EntityId<House> id, const House& house) {
+            if (isEnemy(house.owner) && fog.knowsHouse(m_hand, id, house, m_world->houseTypes())) {
+                visit(id, house);
+            }
+        });
+    }
+
+}

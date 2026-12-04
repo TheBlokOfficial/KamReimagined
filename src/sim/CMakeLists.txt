@@ -39,6 +39,7 @@ kr_add_module(sim
         src/pathfinder.cpp
         src/placement.cpp
         src/plan.cpp
+        src/player_view.cpp
         src/projectile.cpp
         src/school.cpp
         src/snapshot.cpp

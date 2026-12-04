@@ -209,6 +209,13 @@ add_test(NAME ui.boundary.no_sim_include
 add_test(NAME menu.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DMODULE_DIR=${PROJECT_SOURCE_DIR}/src/menu -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)
 
+kr_add_tests(ai
+    SOURCES
+        ai/command_sink_test.cpp)
+
+add_test(NAME ai.boundary.no_world_include
+    COMMAND ${CMAKE_COMMAND} -DMODULE_DIR=${PROJECT_SOURCE_DIR}/src/ai -P ${PROJECT_SOURCE_DIR}/tools/ai_boundary/no_world_include.cmake)
+
 kr_add_tests(content
     SOURCES
         content/original_map_test.cpp
@@ -228,6 +235,7 @@ kr_add_tests(content
         content/hungry_idle_serf_save_test.cpp
         content/mission_determinism_test.cpp
         content/mission_fog_alliance_test.cpp
+        content/player_view_test.cpp
         content/state_hash_dump_test.cpp
         content/save_file_test.cpp
     DEPS render)

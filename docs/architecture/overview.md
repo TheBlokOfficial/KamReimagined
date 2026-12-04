@@ -16,19 +16,19 @@
                  ┌──────────────────────────────┐
                  │ app        (main, bootstrap) │
                  └──────────────┬───────────────┘
-                 ┌──────────────▼─────────────────────┐
-                 │ game  (stany: menu, sesja,         │
-                 │   wejście → komendy, kamera)       │
-                 └─┬──────┬──────┬──────┬───────────┬─┘
-          ┌────────▼┐ ┌───▼───┐ ┌▼─────┐ ┌▼──────┐  │
-          │ ui      │ │render │ │audio │ │ net   │  │   prezentacja / I/O
-          └───┬─────┘ └──┬────┘ └──┬───┘ └──┬────┘  │
-              │          │         │        │   ┌───▼─────┐
-              │          │         │        │   │ content │   misje, scenariusze
-              │          │         │        │   └───┬─────┘
-          ┌───▼──────────▼─────────▼────────▼───────▼──┐
-          │ sim  (deterministyczna symulacja)          │
-          └────────────────┬───────────────────────────┘
+                 ┌──────────────▼─────────────────────────────────┐
+                 │ game  (stany: menu, sesja,                     │
+                 │   wejście → komendy, kamera)                   │
+                 └─┬──────┬──────┬──────┬───────────┬───────────┬─┘
+          ┌────────▼┐ ┌───▼───┐ ┌▼─────┐ ┌▼──────┐  │           │
+          │ ui      │ │render │ │audio │ │ net   │  │           │   prezentacja / I/O
+          └───┬─────┘ └──┬────┘ └──┬───┘ └──┬────┘  │           │
+              │          │         │        │   ┌───▼─────┐ ┌───▼──┐
+              │          │         │        │   │ content │ │ ai   │   misje, scenariusze; gracze komputerowi
+              │          │         │        │   └───┬─────┘ └───┬──┘
+          ┌───▼──────────▼─────────▼────────▼───────▼───────────▼──┐
+          │ sim  (deterministyczna symulacja)                      │
+          └────────────────┬───────────────────────────────────────┘
           ┌────────────────▼───────────────────┐   ┌──────────┐
           │ data (definicje gry, ładowanie map)│   │ platform │
           └────────────────┬───────────────────┘   └────┬─────┘
@@ -44,12 +44,13 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `core` | Typy bazowe, fixed-point, RNG, kontenery, logowanie, asercje, strumienie binarne, hash stanu | — |
 | `platform` | Okno, kontekst GL, wejście, czas, system plików, wątki (GLFW) | core |
 | `data` | Parsowanie formatów KaM (rx/rxx, palety, .map/.dat, definicje, teksty) do neutralnych struktur; definicje gry | core |
-| `sim` | Stan świata i tick: teren, gracze, jednostki, budynki, ekonomia, pathfinding, walka, AI, skrypty misji | core, data |
+| `sim` | Stan świata i tick: teren, gracze, jednostki, budynki, ekonomia, pathfinding, walka, skrypty misji; bez AI (moduł `ai` czyta stan tylko przez `PlayerView`) | core, data |
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |
 | `audio` | Dźwięki i muzyka (miniaudio), neutralne bufory PCM i własne słownictwo `Cue`/`Music`; nie zna `sim` ani `data`, [ADR-0028](../decisions/0028-sound.md) | core |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Lobby, transport, lockstep (wymiana komend, sumy kontrolne) | core, sim |
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md) | core, data, sim |
+| `ai` | Gracze komputerowi: kontrolery czytające tylko `sim::PlayerView` swojej ręki i wydające zwykłe komendy gracza przez przypięty do ręki sink; nie włącza `kr/sim/world.hpp` (test `ai.boundary.no_world_include`), [ADR-0030](../decisions/0030-enemy-ai.md) | core, data, sim |
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
 | `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy, edytor map | wszystkie powyżej |
 | `app` | `main()`, konfiguracja (ścieżki z `platform::installDir`), złożenie zależności | game, platform |

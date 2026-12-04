@@ -168,6 +168,11 @@ namespace kr::sim {
         // kMaxPlayers.
         [[nodiscard]] bool knowsHouse(std::uint8_t hand, EntityId<House> id, const House& house,
                                       const data::HouseTypeTable& houseTypes) const noexcept;
+        // The unit counterpart, the visibility test of the attack-unit order (ADR-0030 "Fog"): `hand` knows
+        // `unit` when it is not dead or dying and `hand` sees the tile it is stepping onto (Unit::next).
+        [[nodiscard]] bool knowsUnit(std::uint8_t hand, const Unit& unit) const noexcept {
+            return !isDeadOrDying(unit) && isVisible(hand, unit.next);
+        }
         // `hand`'s record of a house whose footprint covers `tile`, the first by (slot, generation); null
         // when none (always in classic).
         [[nodiscard]] const SeenHouse* seenHouseAt(std::uint8_t hand, TilePos tile,

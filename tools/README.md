@@ -16,6 +16,8 @@ Narzędzia pomocnicze projektu.
 
 `asset_import` (`tools/asset_import/`): przy budowie czyta skrypty Pascala misji kampanii z instalacji Remake (`Campaigns/*/<misja>/<misja>.script`) i zapisuje `data/unlocks/<kampania>/<misja>.unlock.json` (blokady domów, ADR-0026); uruchomienie: `asset_import [--events] <kamDir> <dataDir> <misja>...`, wywoływane przez `src/app/CMakeLists.txt` dla 22 skryptowych misji TSK i TPR (blokady ręki 0; skrypt poza ramą kończy import błędem). Z `--events` zapisuje `data/events/<kampania>/<misja>.events.json` (komunikaty czasowe z `OnTick`, ADR-0031) dla wszystkich 34 misji; misja bez zdarzeń nie dostaje pliku.
 
+`no_world_include.cmake` (`tools/ai_boundary/`): pilnuje granicy modułu `ai` (ADR-0030), czyli że nic pod `src/ai` nie włącza `kr/sim/world.hpp` i kontrolery czytają świat tylko przez `sim::PlayerView`; uruchamiany przez ctest jako `ai.boundary.no_world_include` w szybkim zestawie, ręcznie: `cmake -DMODULE_DIR=src/ai -P tools/ai_boundary/no_world_include.cmake`.
+
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 `window_spike` (`tools/window_spike/`): tymczasowy spike, samo okno GLFW z hintami gry (bez własnej procedury okna), do porównania animacji maksymalizacji; cel wyłączony domyślnie: `cmake --preset debug -DKR_BUILD_WINDOW_SPIKE=ON`, potem zbudować cel `window_spike`.

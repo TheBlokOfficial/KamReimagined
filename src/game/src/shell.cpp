@@ -1,5 +1,6 @@
 #include "shell.hpp"
 
+#include "ai_controllers.hpp"
 #include "content_scenario_driver.hpp"
 
 #include <kr/content/map_catalog.hpp>
@@ -696,6 +697,8 @@ namespace kr::game {
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};
         }
+        // No hand is AI yet (ADR-0030 S1a assigns them); a loaded match must not rerun the start pass.
+        session.setControllers(controllerSource({}), !restored);
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName
