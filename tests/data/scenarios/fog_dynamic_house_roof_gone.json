@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A destroyed house's record goes by the same view-extent rule that sees the house (ADR-0029, house view vertices): hand 0's militia (sight 9) sees only the roof vertex (21,11) of hand 1's store, no footprint tile (as in fog_dynamic_house_roof_seen.json). Hand 1 demolishes the store: hand 0 sees it gone, so its record is erased.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [20, 14] } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [21, 2], "count": 1, "columns": 1, "facing": "S" } ],
+  "orders": [
+    { "tick": 10, "hand": 1, "demolish": { "house": "store" } }
+  ],
+  "expect": [
+    { "at": 3, "tile": [20, 14], "seenHouse": true },
+    { "at": 3, "tile": [20, 12], "visible": false },
+    { "at": 20, "house": "store", "destroyed": true },
+    { "at": 30, "tile": [20, 14], "visible": false, "seenHouse": false }
+  ]
+}

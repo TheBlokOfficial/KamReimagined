@@ -359,7 +359,7 @@ namespace kr::sim {
 
     void FogState::update(const Pool<Unit>& units, const Pool<House>& houses,
                           const UnitDefinitions& definitions, const data::HouseTypeTable& houseTypes,
-                          const FogReceivers& receivers) {
+                          const FogReceivers& receivers, const LiveTile& live) {
         setReceivers(receivers);
         for (std::vector<std::uint32_t>& tiles : m_viewChanged) {
             tiles.clear();
@@ -398,20 +398,10 @@ namespace kr::sim {
                  return FogSource{id.slot, id.generation, house.x, house.y, house.owner, house.type, radius};
              });
         updateSeenHouses(houses, houseTypes);
-        // A tile seen again shows the live state, so its entry goes.
-        const auto width = static_cast<std::uint32_t>(m_width);
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
             std::vector<std::uint32_t>& changed = m_viewChanged[hand];
-            std::erase_if(m_seenTiles[hand], [&](const SeenTile& entry) {
-                const bool seen = isVisible(static_cast<std::uint8_t>(hand),
-                                            {static_cast<std::int32_t>(entry.tile % width),
-                                             static_cast<std::int32_t>(entry.tile / width)});
-                if (seen) {
-                    changed.push_back(entry.tile);
-                }
-                return seen;
-            });
             const auto id = static_cast<std::uint8_t>(hand);
+            settleSeenTiles(id, live);
             std::erase_if(m_seenVertices[hand], [&](const SeenVertex& entry) {
                 const bool seen = anyTileAtVertex(entry.vertex, m_width, m_height,
                                                   [&](TilePos tile) { return isVisible(id, tile); });
@@ -430,20 +420,32 @@ namespace kr::sim {
         }
     }
 
-    std::uint32_t FogState::footprintViewers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
-                                             TilePos position) const noexcept {
-        if (m_viewerHands.empty() || type >= houseTypes.types.size()) {
-            return 0;
-        }
-        std::uint32_t hands = 0;
-        const HouseCells cells = houseCells(houseTypes.types[type].plan, position);
-        for (std::size_t i = 0; i < cells.count; ++i) {
-            const TilePos tile = cells.tiles[i];
-            if (tile.x >= 0 && tile.y >= 0 && tile.x < m_width && tile.y < m_height) {
-                hands |= m_viewerHands[tileIndex(tile)];
+    // A seen tile shows its live look, but its object only while the object's anchor, the tile's top-left
+    // vertex, is lit; until then the entry keeps the last-seen object over the live rest.
+    void FogState::settleSeenTiles(std::uint8_t hand, const LiveTile& live) {
+        const auto width = static_cast<std::uint32_t>(m_width);
+        std::vector<std::uint32_t>& changed = m_viewChanged[hand];
+        std::vector<SeenTile>& entries = m_seenTiles[hand];
+        std::size_t kept = 0;
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            SeenTile entry = entries[i];
+            const TilePos tile{static_cast<std::int32_t>(entry.tile % width),
+                               static_cast<std::int32_t>(entry.tile / width)};
+            if (isVisible(hand, tile)) {
+                SeenTile settled = live(entry.tile);
+                if (isVertexLit(hand, tile) || settled.object == entry.object) {
+                    changed.push_back(entry.tile);
+                    continue;
+                }
+                settled.object = entry.object;
+                if (!(settled == entry)) {
+                    entry = settled;
+                    changed.push_back(entry.tile);
+                }
             }
+            entries[kept++] = entry;
         }
-        return hands;
+        entries.resize(kept);
     }
 
     std::uint32_t FogState::viewSeers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
@@ -508,8 +510,7 @@ namespace kr::sim {
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
             std::erase_if(m_seenHouses[hand], [&](const SeenHouse& record) {
                 return !houses.isAlive({record.slot, record.generation}) &&
-                       (footprintViewers(houseTypes, record.type, {record.x, record.y}) & m_feeders[hand]) !=
-                           0;
+                       ((viewSeers(houseTypes, record.type, {record.x, record.y}) >> hand) & 1U) != 0;
             });
         }
     }
@@ -717,7 +718,7 @@ namespace kr::sim {
         return at != entries.end() && at->tile == tile ? &*at : nullptr;
     }
 
-    void FogState::rememberTiles(std::span<const SeenTile> before) {
+    void FogState::rememberTiles(std::span<const SeenTile> before, const LiveTile& live) {
         if (m_mode != FogMode::Dynamic || before.empty()) {
             return;
         }
@@ -733,8 +734,31 @@ namespace kr::sim {
             for (const SeenTile& look : before) {
                 const TilePos tile{static_cast<std::int32_t>(look.tile % width),
                                    static_cast<std::int32_t>(look.tile / width)};
-                if (isExplored(id, tile) && !isVisible(id, tile) && seenTileAt(id, look.tile) == nullptr) {
-                    added.push_back(look);
+                if (!isExplored(id, tile)) {
+                    continue;
+                }
+                const auto at = std::ranges::lower_bound(entries, look.tile, {}, &SeenTile::tile);
+                const bool remembered = at != entries.end() && at->tile == look.tile;
+                if (!isVisible(id, tile)) {
+                    if (!remembered) {
+                        added.push_back(look);
+                    }
+                    continue;
+                }
+                // Seen, so only the object can stay as last seen (settleSeenTiles).
+                SeenTile settled = live(look.tile);
+                const std::uint8_t object = remembered ? at->object : look.object;
+                if (isVertexLit(id, tile) || object == settled.object) {
+                    if (remembered) {
+                        entries.erase(at);
+                    }
+                    continue;
+                }
+                settled.object = object;
+                if (remembered) {
+                    *at = settled;
+                } else {
+                    added.push_back(settled);
                 }
             }
             if (!added.empty()) {
