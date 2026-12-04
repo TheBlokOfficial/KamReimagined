@@ -7,12 +7,14 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_object_rules.hpp>
+#include <kr/data/mission_events.hpp>
 #include <kr/data/mission_script.hpp>
 #include <kr/data/mission_unlocks.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
+#include <kr/sim/event_state.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
@@ -173,7 +175,12 @@ namespace kr::content {
         // A fighting mission (the request's flag or SET_TACTIC, set by assembleMatch): the charts sample
         // every 30 ticks instead of 150 (ADR-0025 G6).
         bool fightMode = false;
+        // The mission's events file (loadMapFile) or a scenario's, in file order (ADR-0031).
+        std::vector<sim::MissionEvent> events = {};
     };
+
+    // The rules of a parsed events file as World takes them: a `time` condition becomes one Time node.
+    [[nodiscard]] std::vector<sim::MissionEvent> toSimEvents(const data::MissionEvents& file);
 
     // What a mission script laid on the map, for diagnostics.
     struct MissionTerrainStats {
@@ -224,6 +231,9 @@ namespace kr::content {
         // <dataDir>/unlocks: loadMapFile() looks for <campaign folder>/<map name>.unlock.json here
         // (ADR-0026); empty = no unlock files.
         std::filesystem::path unlocksDir = {};
+        // <dataDir>/events: loadMapFile() looks for <campaign folder>/<map name>.events.json here
+        // (ADR-0031); empty = no events files.
+        std::filesystem::path eventsDir = {};
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does

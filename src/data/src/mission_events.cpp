@@ -69,6 +69,23 @@ namespace kr::data {
             return true;
         }
 
+        bool readEventItems(const JsonValue& list, const std::vector<JsonValue>& items,
+                            std::vector<MissionEvent>& out, JsonError& error) {
+            if (items.size() > kMaxMissionEvents) {
+                error =
+                    list.error("'events' holds more than " + std::to_string(kMaxMissionEvents) + " events");
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                MissionEvent event;
+                if (!readEvent(item, event, error)) {
+                    return false;
+                }
+                out.push_back(std::move(event));
+            }
+            return true;
+        }
+
         MissionEventsResult build(const JsonParseResult& parsed) {
             if (!parsed.ok()) {
                 return {.events = std::nullopt, .error = parsed.error.toString()};
@@ -87,17 +104,8 @@ namespace kr::data {
                 if (version != kMissionEventsVersion) {
                     error = root.find("version").error("unsupported events file version " +
                                                        std::to_string(version));
-                } else if (items.size() > kMaxMissionEvents) {
-                    error = eventList.error("'events' holds more than " + std::to_string(kMaxMissionEvents) +
-                                            " events");
                 } else {
-                    for (const JsonValue& item : items) {
-                        MissionEvent event;
-                        if (!readEvent(item, event, error)) {
-                            break;
-                        }
-                        result.events.push_back(std::move(event));
-                    }
+                    readEventItems(eventList, items, result.events, error);
                 }
             }
             if (!error.empty()) {
@@ -107,6 +115,11 @@ namespace kr::data {
             return {.events = std::move(result), .error = {}};
         }
 
+    }
+
+    bool readMissionEventList(const JsonValue& list, std::vector<MissionEvent>& out, JsonError& error) {
+        std::vector<JsonValue> items;
+        return jf::readArray(list, "'events'", items, error) && readEventItems(list, items, out, error);
     }
 
     MissionEventsResult parseMissionEvents(std::string_view text) {

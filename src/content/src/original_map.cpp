@@ -82,6 +82,29 @@ namespace kr::content {
             return {};
         }
 
+        // The mission's events file, if there is one: <eventsDir>/<campaign folder>/<map name>.events.json
+        // (ADR-0031). Missing = no events; unreadable = an error. Empty on success, else the reason.
+        std::string applyEventsFile(const std::filesystem::path& mapPath, const MissionTerrainRules& rules,
+                                    OriginalMap& map) {
+            if (rules.eventsDir.empty()) {
+                return {};
+            }
+            const std::filesystem::path absolute = std::filesystem::absolute(mapPath);
+            const std::filesystem::path file = rules.eventsDir /
+                                               absolute.parent_path().parent_path().filename() /
+                                               (mapPath.stem().string() + ".events.json");
+            std::error_code ignored;
+            if (!std::filesystem::is_regular_file(file, ignored)) {
+                return {};
+            }
+            const data::MissionEventsResult events = data::readMissionEvents(file);
+            if (!events.ok()) {
+                return events.error;
+            }
+            map.events = toSimEvents(*events.events);
+            return {};
+        }
+
         std::string sizeText(std::int32_t x, std::int32_t y) {
             return std::to_string(x) + " x " + std::to_string(y);
         }
@@ -292,8 +315,30 @@ namespace kr::content {
             if (std::string error = applyUnlockFile(mapPath, *rules, *result.map); !error.empty()) {
                 return fail(std::move(error));
             }
+            if (std::string error = applyEventsFile(mapPath, *rules, *result.map); !error.empty()) {
+                return fail(std::move(error));
+            }
         }
         return result;
+    }
+
+    std::vector<sim::MissionEvent> toSimEvents(const data::MissionEvents& file) {
+        std::vector<sim::MissionEvent> events;
+        events.reserve(file.events.size());
+        for (const data::MissionEvent& source : file.events) {
+            sim::MissionEvent event;
+            // TimeOp and CompareOp list Equal, AtLeast, AtMost in the same order.
+            event.when.push_back({.kind = sim::ConditionKind::Time,
+                                  .op = static_cast<sim::CompareOp>(source.when.op),
+                                  .value = source.when.ticks,
+                                  .size = 1});
+            for (const data::EventAction& action : source.actions) {
+                const auto& message = std::get<data::MessageAction>(action);
+                event.actions.push_back(sim::MessageAction{.hand = message.hand, .text = message.text});
+            }
+            events.push_back(std::move(event));
+        }
+        return events;
     }
 
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids) {

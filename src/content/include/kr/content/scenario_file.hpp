@@ -510,6 +510,10 @@ namespace kr::content {
         std::optional<std::uint32_t> warfareProduced;
         std::optional<std::uint32_t>
             chartSamples; // samples in the hand's chart history, 0 for an uncharted hand
+        // The hand's message log (ADR-0031): `messageCount` its length; `message` a text index delivered at
+        // or before the check tick (the log keeps every delivery, so "by" holds for any later check too).
+        std::optional<std::uint32_t> messageCount;
+        std::optional<std::uint16_t> message;
         std::vector<ScenarioStatCount> houses;
         std::vector<ScenarioStatCount> units;
         std::vector<ScenarioUnlockedExpect> unlocked;
@@ -563,8 +567,9 @@ namespace kr::content {
         std::vector<ScenarioHouse> houses;
         std::vector<ScenarioUnit> units;
         std::vector<ScenarioGroup> groups;
-        std::vector<ScenarioOrder> orders;  // in file order, ticks never decrease
-        std::vector<ScenarioExpect> expect; // in file order
+        std::vector<data::MissionEvent> events; // "events": the mission events file's rules (ADR-0031)
+        std::vector<ScenarioOrder> orders;      // in file order, ticks never decrease
+        std::vector<ScenarioExpect> expect;     // in file order
         ScenarioChecks checks;
         bool slow = false;    // runs longer than about a second: the evaluator tags it [slow]
         std::string knownBug; // non-empty: the scenario reproduces this open bug

@@ -147,9 +147,9 @@ namespace kr::content::scenario_parse {
         int format = 0;
         if (!isObject(root, "the file") ||
             !keys(root, "",
-                  {"format", "description", "seed", "localHand", "defaultGoals", "fog", "explored", "terrain",
-                   "roads", "fields", "players", "houses", "units", "groups", "orders", "expect", "checks",
-                   "slow", "knownBug"}) ||
+                  {"format",  "description", "seed",   "localHand", "defaultGoals", "fog",     "explored",
+                   "terrain", "roads",       "fields", "players",   "houses",       "units",   "groups",
+                   "events",  "orders",      "expect", "checks",    "slow",         "knownBug"}) ||
             !integerMember(root, "format", "", format)) {
             return false;
         }
@@ -215,6 +215,11 @@ namespace kr::content::scenario_parse {
             m_file.knownBug = std::string(text);
         }
         if (const JsonValue checks = root.find("checks"); checks.valid() && !readChecks(checks)) {
+            return false;
+        }
+        // The rules of a mission events file (ADR-0031): the array of its "events" key.
+        if (const JsonValue events = root.find("events");
+            events.valid() && !data::readMissionEventList(events, m_file.events, m_error)) {
             return false;
         }
         // Houses, units and groups are all read before the orders and expectations that refer to

@@ -431,6 +431,7 @@ namespace kr::content {
         data.mpPlayerColors = std::move(mpPlayerColors.colors);
 
         data.unlocksDir = dataDir / "unlocks";
+        data.eventsDir = dataDir / "events";
 
         const auto palettePath = kamDir / "data" / "gfx" / "pal0.bbm";
         const auto palette = data::readPalette(palettePath);
@@ -454,7 +455,8 @@ namespace kr::content {
                                    importData.palette ? &*importData.palette : nullptr,
                                    &sim.unitDefinitions,
                                    &sim.deposits,
-                                   importData.unlocksDir};
+                                   importData.unlocksDir,
+                                   importData.eventsDir};
     }
 
     sim::World makeRulesWorld(const SimData& data, std::uint64_t seed) {
@@ -469,6 +471,9 @@ namespace kr::content {
         std::vector<MissionGoal> goals = map.goals;
         addDefaultGoals(world, map.defaultGoals, goals);
         setMissionGoals(world, goals, data.goalSets);
+        if (!world.setMissionEvents(map.events)) {
+            std::fprintf(stderr, "warning: the mission's events are invalid, dropped\n");
+        }
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
         world.startFog(fog);
         // ADR-0029 start order: the initial stamps (startFog), `!CLEAR_UP`, then the mission's start actions.

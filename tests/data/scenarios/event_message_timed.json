@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A timed mission event (time >= 10, message 0 to hand 0, the TSK04 start message) fires in tick 10 and not 9, once, and only the addressed hand gets it (ADR-0031, mission-script-timing.md Q1: GameTime N is our tick N).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [4, 10] } ],
+  "units": [
+    { "type": "serf", "owner": 0, "at": [3, 3] },
+    { "type": "serf", "owner": 1, "at": [12, 12] }
+  ],
+  "events": [
+    { "when": { "time": { "op": ">=", "ticks": 10 } }, "do": [ { "message": { "hand": 0, "text": 0 } } ] }
+  ],
+  "expect": [
+    { "during": [0, 9], "hand": 0, "messageCount": 0 },
+    { "at": 10, "hand": 0, "messageCount": 1, "message": 0 },
+    { "at": 40, "hand": 0, "messageCount": 1 },
+    { "during": [0, 40], "hand": 1, "messageCount": 0 }
+  ]
+}

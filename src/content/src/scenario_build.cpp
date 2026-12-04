@@ -388,6 +388,7 @@ namespace kr::content {
             return result;
         }
 
+        imported.map->events = toSimEvents({.events = file.events});
         imported.map->defaultGoals = file.defaultGoals;
         imported.map->fightMode = file.defaultGoals == DefaultGoals::Fight;
         if (file.exploredAll) {

@@ -1160,6 +1160,22 @@ namespace kr::content {
              [](C& c) {
                  handCounter<&HandE::warfareProduced, &sim::HandStats::warfareProduced>(c, "warfareProduced");
              }},
+            {"messageCount", kHand, parseInt<hd, &HandE::messageCount>,
+             [](C& c) {
+                 number(c, "messageCount", c.world.messageLog(c.entry.hand.hand).size(),
+                        c.entry.hand.messageCount);
+             }},
+            {"message", kHand, parseInt<hd, &HandE::message>,
+             [](C& c) {
+                 const auto want = c.entry.hand.message;
+                 const auto log = c.world.messageLog(c.entry.hand.hand);
+                 if (want && std::ranges::none_of(log, [&](const sim::MessageLogEntry& entry) {
+                         return entry.text == *want;
+                     })) {
+                     c.add(c.subject + "message " + std::to_string(*want) + " not delivered, log holds " +
+                           std::to_string(log.size()));
+                 }
+             }},
             {"chartSamples", kHand, parseInt<hd, &HandE::chartSamples>,
              [](C& c) {
                  number(c, "chartSamples", c.world.handChart(c.entry.hand.hand).size(), c.entry.hand.chartSamples);

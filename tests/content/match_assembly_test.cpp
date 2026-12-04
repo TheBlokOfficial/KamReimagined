@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 
 namespace {
 
@@ -109,4 +110,39 @@ TEST_CASE("a campaign mission's ADD_GOAL and ADD_LOST_GOAL reach the map in file
                                  {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 3, .target = 2},
                                  {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 4, .target = 1},
                                  {.hand = 0, .kind = MissionGoalKind::Victory, .condition = 4, .target = 2}});
+}
+
+// ADR-0031 E2: loadMapFile reads <eventsDir>/<campaign>/<map>.events.json. The file is written here in the
+// shape of TSK04's import output (one `time >= 10` event messaging hand 0, text 0); the first tick it holds
+// is 10 (mission-script-timing.md Q1).
+TEST_CASE("a campaign mission's events file reaches its world and fires in tick 10", "[content][match]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path eventsDir = fs::temp_directory_path() / "kr_events_e2_test";
+    fs::create_directories(eventsDir / "The Shattered Kingdom");
+    kr::data::MissionEvents file;
+    file.events.push_back({.when = {.op = kr::data::TimeOp::AtLeast, .ticks = 10},
+                           .actions = {kr::data::MessageAction{.hand = 0, .text = 0}}});
+    {
+        std::ofstream out(eventsDir / "The Shattered Kingdom" / "TSK04.events.json");
+        out << kr::data::writeMissionEvents(file);
+    }
+    kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
+    rules.eventsDir = eventsDir;
+    std::string note;
+    auto loaded = kr::content::loadMapFile(tsk04Path(), data->import.transitions, &rules, note);
+    fs::remove_all(eventsDir);
+    REQUIRE(loaded.ok());
+    REQUIRE(loaded.map->events.size() == 1);
+    kr::sim::World world = kr::content::buildWorld(*loaded.map, data->sim, kSeed);
+    for (int tick = 0; tick < 9; ++tick) {
+        world.tick();
+    }
+    CHECK(world.messageLog(0).empty());
+    world.tick();
+    REQUIRE(world.messageLog(0).size() == 1);
+    CHECK(world.messageLog(0).front().tick == 10);
+    CHECK(world.messageLog(0).front().text == 0);
 }

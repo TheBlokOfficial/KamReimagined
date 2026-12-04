@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/data/json.hpp>
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -64,6 +66,10 @@ namespace kr::data {
     // counts above the limits are errors.
     [[nodiscard]] MissionEventsResult parseMissionEvents(std::string_view text);
     [[nodiscard]] MissionEventsResult readMissionEvents(const std::filesystem::path& path);
+
+    // The same rules from an already parsed JSON array (a scenario file's "events"); appends to `out`.
+    [[nodiscard]] bool readMissionEventList(const JsonValue& list, std::vector<MissionEvent>& out,
+                                            JsonError& error);
 
     // The file's text; the inverse of parseMissionEvents.
     [[nodiscard]] std::string writeMissionEvents(const MissionEvents& events);
