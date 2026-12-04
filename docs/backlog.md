@@ -70,6 +70,10 @@ stays, then it and the unused variants go.
   empty for now ([m8-map.md](design/main-menu-recon/m8-map.md)).
 - Dropdown: keyboard navigation, scroll bar graphic for lists over 10 rows (wheel only today), the empty-state caption
   (T300 "Location" on the location dropdown); Color dropdown does not keep its index across maps.
+- Campaign leftovers (session 152): campaign id in the save header (a mid-mission save loaded later loses the campaign
+  context, so a win does not unlock); campaign description as a scrollable memo (a wrapped label inside the bevel
+  today); the column list's unfocused selection style ($66666666); results header `RESULTS_X_PADDING` unchecked;
+  briefing mp3 plays on the music channel and menu music resumes on the next track.
 - Minimap roads in the owner's colour, as Remake (`KM_MinimapGame.pas:105-115`; Remake shows no fields or vineyards
   and colours a road tile with a unit on it by that unit). The sim has no tile owner: it needs a per-tile owner array,
   set and cleared at ~8 road writes, saved and hashed with a save version bump, and kept in fog memory. One sim slice

@@ -7,13 +7,12 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 151](sessions/2026-12-04-phase5-minimap-m2b-m8.md)). Mgła
-   gotowa (sesje 142–148, S1–S11). Minimapa przycięta do odkrytego obszaru
-   ([#66](design/deviations.md#d66), [ADR-0032](decisions/0032-minimap.md), [projekt](design/minimap.md))
-   skończona (sesje 150–151, M1–M8 i M2b). Dalej zdarzenia misji E1–E3 i AI. Przed AI sesja rozmowy z
-   właścicielem: trzy egzemplarze AI (kampanijne wg ADR-0030, ewentualne AI z Remake'a do gry swobodnej, własne mądre
-   AI), decyzja czy egzemplarz z Remake'a w ogóle robimy, i przejście lista plasterków z tym, co każdy pokaże w grze (przed plasterkami AI przegląd ADR-0030 wg
-   kierunku z #10, punkt 5 [starej notatki](sessions/2026-12-03-phase5-fog-s7-s9.md)). Projekt: ADR-0029
+1. **Faza 5: implementacja** ([notatka sesji 152](sessions/2026-12-04-campaign-k1-k4-ai-as-player.md)). Mgła
+   gotowa (sesje 142–148, S1–S11), minimapa gotowa (sesje 150–151, [ADR-0032](decisions/0032-minimap.md)).
+   Kampania (z fazy 6, wyciągnięta wcześniej, żeby testować AI na misjach) gotowa w sesji 152: lista kampanii, mapa
+   kampanii z briefingiem, odblokowanie po wygranej ([kod](design/campaign-recon/code-map.md)). Dalej: przepisanie
+   ADR-0030 pod AI jako gracza ([#10](design/deviations.md#d10), sesja 152), przegląd z właścicielem plasterków AI z
+   tym, co każdy pokaże w grze, potem plasterki AI testowane na misjach kampanii; zdarzenia misji E1–E3. Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S11](decisions/0029-fog-of-war.md): zrobiona;
