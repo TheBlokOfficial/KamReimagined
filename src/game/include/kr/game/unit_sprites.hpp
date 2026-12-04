@@ -38,7 +38,8 @@ namespace kr::game {
         // Sight sources); empty: none.
         std::optional<std::uint8_t> ownHand;
         // The viewing player's last-seen records of other hands' houses (sim::FogState::seenHouses), drawn
-        // where the footprint is not visible; a visible footprint draws the live house instead.
+        // where no vertex of the view extent (data::forEachViewVertex) is lit; a lit one draws the live
+        // house.
         std::span<const sim::SeenHouse> seenHouses{};
     };
 

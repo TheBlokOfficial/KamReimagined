@@ -15,7 +15,9 @@ namespace kr::game {
         out.exploredTiles.assign(w * h, 0);
         out.vertices.assign(vertexW * (h + 1) * 2, 0);
         // Tile levels first, then each vertex takes the minimum of its on-map tiles, so a corner is lit only
-        // where plans are accepted (a tile is explored when any of its corners is revealed).
+        // where plans are accepted (a tile is explored when any of its corners is revealed). A vertex at 255
+        // is exactly sim::allTilesAtVertex over isVisible (FogState::isVertexLit), the rule houses are seen
+        // by.
         std::vector<std::uint8_t> levels(w * h, 0);
         for (std::int32_t y = 0; y < height; ++y) {
             for (std::int32_t x = 0; x < width; ++x) {

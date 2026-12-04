@@ -1,4 +1,5 @@
 #include <kr/core/archive.hpp>
+#include <kr/data/house_footprint.hpp>
 #include <kr/sim/fog.hpp>
 #include <kr/sim/house_cells.hpp>
 #include <kr/sim/terrain.hpp>
@@ -158,11 +159,12 @@ namespace kr::sim {
             return true;
         }
         if (house.type < houseTypes.types.size()) {
-            const HouseCells cells = houseCells(houseTypes.types[house.type].plan, {house.x, house.y});
-            for (std::size_t i = 0; i < cells.count; ++i) {
-                if (isVisible(hand, cells.tiles[i])) {
-                    return true;
-                }
+            bool lit = false;
+            data::forEachViewVertex(
+                houseTypes.types[house.type], house.x, house.y,
+                [&](data::FootprintTile vertex) { lit = lit || isVertexLit(hand, {vertex.x, vertex.y}); });
+            if (lit) {
+                return true;
             }
         }
         return std::ranges::any_of(seenHouses(hand), [id](const SeenHouse& record) {
@@ -415,7 +417,37 @@ namespace kr::sim {
         return hands;
     }
 
-    // Every alive house costs one footprint read of the viewer-hand plane, independent of the hand count;
+    std::uint32_t FogState::viewSeers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
+                                      TilePos position) const noexcept {
+        if (m_viewerHands.empty() || type >= houseTypes.types.size()) {
+            return 0;
+        }
+        // isVertexLit for every hand at once: a tile is visible to the hands with a viewer on it and their
+        // receivers, and a vertex is lit for the hands every tile around it is visible to.
+        const auto seersOf = [&](TilePos tile) {
+            std::uint32_t seers = 0;
+            for (std::uint32_t rest = m_viewerHands[tileIndex(tile)]; rest != 0; rest &= rest - 1U) {
+                const auto viewer = static_cast<std::size_t>(std::countr_zero(rest));
+                seers |= (1U << viewer) | m_receivers[viewer];
+            }
+            return seers;
+        };
+        std::uint32_t hands = 0;
+        data::forEachViewVertex(
+            houseTypes.types[type], position.x, position.y, [&](data::FootprintTile vertex) {
+                std::uint32_t lit = (1U << kMaxPlayers) - 1U;
+                // The visitor always passes, so the result says only whether the vertex is on the map.
+                if (allTilesAtVertex({vertex.x, vertex.y}, m_width, m_height, [&](TilePos tile) {
+                        lit &= seersOf(tile);
+                        return true;
+                    })) {
+                    hands |= lit;
+                }
+            });
+        return hands;
+    }
+
+    // Every alive house costs one view-extent read of the viewer-hand plane, independent of the hand count;
     // only houses someone sees touch the records.
     void FogState::updateSeenHouses(const Pool<House>& houses, const data::HouseTypeTable& houseTypes) {
         if (m_mode != FogMode::Dynamic) {
@@ -426,14 +458,9 @@ namespace kr::sim {
             if (house.owner >= kMaxPlayers) {
                 return;
             }
-            const std::uint32_t viewers = footprintViewers(houseTypes, house.type, {house.x, house.y});
-            // A hand sees the house when it or a hand it receives from has a viewer on the footprint.
-            std::uint32_t seeing = 0;
-            for (std::uint32_t rest = viewers; rest != 0; rest &= rest - 1U) {
-                const auto viewer = static_cast<std::size_t>(std::countr_zero(rest));
-                seeing |= (1U << viewer) | m_receivers[viewer];
-            }
-            for (; seeing != 0; seeing &= seeing - 1U) {
+            // A hand sees the house while any vertex of its view extent is lit for it.
+            for (std::uint32_t seeing = viewSeers(houseTypes, house.type, {house.x, house.y}); seeing != 0;
+                 seeing &= seeing - 1U) {
                 const auto hand = static_cast<std::uint8_t>(std::countr_zero(seeing));
                 if (receivesFrom(hand, house.owner)) {
                     continue;

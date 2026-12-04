@@ -63,6 +63,19 @@ namespace kr::data {
         return rect;
     }
 
+    // Calls visit(FootprintTile vertex) for each vertex of the house's view extent, row by row: the vertex
+    // rectangle of footprintBounds extended up by type.viewRowsAbove rows, as the sprite is drawn above its
+    // footprint. Vertex (vx, vy) is the top-left corner of tile (vx, vy); vertices may lie off the map.
+    template <typename Visitor>
+    constexpr void forEachViewVertex(const HouseTypeDefinition& type, int x, int y, Visitor&& visit) {
+        const FootprintRect rect = footprintBounds(type, x, y);
+        for (int vy = rect.top - static_cast<int>(type.viewRowsAbove); vy <= rect.bottom + 1; ++vy) {
+            for (int vx = rect.left; vx <= rect.right + 1; ++vx) {
+                visit(FootprintTile{vx, vy});
+            }
+        }
+    }
+
     // The anchor of a house whose entrance is at (entranceX, entranceY); entranceTile is the inverse.
     [[nodiscard]] inline FootprintTile anchorOfEntrance(const HouseTypeDefinition& type, int entranceX,
                                                         int entranceY) noexcept {

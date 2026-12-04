@@ -7,7 +7,6 @@
 #include <kr/sim/group.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/house_animation.hpp>
-#include <kr/sim/house_cells.hpp>
 #include <kr/sim/snapshot.hpp>
 
 #include <algorithm>
@@ -109,16 +108,23 @@ namespace kr::game {
             return index < filter.visibleTiles.size() && filter.visibleTiles[index] != 0;
         }
 
-        bool footprintVisible(const WorldDrawFilter& filter, const sim::World& world, std::uint8_t type,
-                              sim::TilePos position) {
+        bool viewVisible(const WorldDrawFilter& filter, const sim::World& world, std::uint8_t type,
+                         sim::TilePos position) {
             const data::HouseTypeTable& types = world.houseTypes();
             if (filter.visibleTiles.empty() || type >= types.types.size()) {
                 return filter.visibleTiles.empty();
             }
-            const sim::HouseCells cells = sim::houseCells(types.types[type].plan, position);
-            return std::any_of(
-                cells.tiles.begin(), cells.tiles.begin() + cells.count,
-                [&](sim::TilePos tile) { return isVisible(filter, world.terrainView(), tile); });
+            // The sim's rule (FogState::isVertexLit) over the same per-tile visibility: live while any vertex
+            // of the view extent is lit.
+            const sim::TerrainView& view = world.terrainView();
+            bool lit = false;
+            data::forEachViewVertex(
+                types.types[type], position.x, position.y, [&](data::FootprintTile vertex) {
+                    lit = lit || sim::allTilesAtVertex(
+                                     {vertex.x, vertex.y}, view.width, view.height,
+                                     [&](sim::TilePos tile) { return isVisible(filter, view, tile); });
+                });
+            return lit;
         }
 
         // What a house shows without its live state (work, wares, market): all a site shows, and a finished
@@ -512,15 +518,15 @@ namespace kr::game {
         };
         const auto addHouses = [&](std::uint32_t owner) {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
-            // Another hand's house is drawn live where its footprint is visible, else as last seen (frozen,
-            // no live state); own and allied houses are always live (fog-of-war.md). Ghosts merge by slot.
+            // Another hand's house is drawn live while a vertex of its view extent is lit, else as last seen
+            // (frozen, no live state); own and allied houses are always live (fog-of-war.md). Ghosts merge by
+            // slot.
             std::size_t ghost = 0;
             const auto addGhosts = [&](std::uint32_t untilSlot) {
                 for (; ghost < filter.seenHouses.size() && filter.seenHouses[ghost].slot < untilSlot;
                      ++ghost) {
                     const sim::SeenHouse& look = filter.seenHouses[ghost];
-                    if (look.owner == owner &&
-                        !footprintVisible(filter, world, look.type, {look.x, look.y})) {
+                    if (look.owner == owner && !viewVisible(filter, world, look.type, {look.x, look.y})) {
                         out.houses.push_back(houseItem(world, look));
                     }
                 }
@@ -530,7 +536,7 @@ namespace kr::game {
                 const sim::EntityId<sim::House> id = world.houses().idAt(slot);
                 const sim::House& house = *world.houses().get(id);
                 const bool live = filter.ownHand && world.fog().receivesFrom(*filter.ownHand, house.owner);
-                if (!live && !footprintVisible(filter, world, house.type, {house.x, house.y})) {
+                if (!live && !viewVisible(filter, world, house.type, {house.x, house.y})) {
                     return;
                 }
                 render::HouseDrawItem item = houseItem(world, sim::seenHouseOf(id, house));
