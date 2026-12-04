@@ -62,6 +62,7 @@ kr_add_tests(data
         data/palette_colors_test.cpp
         data/fntx_reader_test.cpp
         data/fntx_kam_remake_test.cpp
+        data/campaign_test.cpp
         data/libx_reader_test.cpp
         data/map_info_file_test.cpp
         data/libx_kam_remake_test.cpp
@@ -213,6 +214,7 @@ kr_add_tests(content
         content/mission_units_test.cpp
         content/world_assembly_test.cpp
         content/match_assembly_test.cpp
+        content/campaign_kam_remake_test.cpp
         content/map_catalog_test.cpp
         content/map_locations_test.cpp
         content/scenario_file_test.cpp
