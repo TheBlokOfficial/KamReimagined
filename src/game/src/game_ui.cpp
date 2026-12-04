@@ -194,6 +194,18 @@ namespace kr::game {
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
         m_list.image({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
+        {
+            // The edges are image pixels; the list's pixels are 1 / rasterFactor of them, so a 1 px edge
+            // stays 1 logical px.
+            const std::int32_t factor = render::UiRenderer::rasterFactor(m_scale);
+            for (const std::optional<MinimapSegment>& edge : m_minimapView) {
+                if (edge) {
+                    m_list.fillRect({kMinimapX + edge->x0 / factor, kMinimapY + edge->y0 / factor,
+                                     edge->x1 / factor - edge->x0 / factor + 1,
+                                     edge->y1 / factor - edge->y0 / factor + 1, render::UiColor{}});
+                }
+            }
+        }
         if (march) {
             const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
             render::UiSprite image;

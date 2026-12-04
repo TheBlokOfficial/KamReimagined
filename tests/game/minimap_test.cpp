@@ -124,6 +124,42 @@ TEST_CASE("pixelToTile and tileToPixel are inverse and map the draw area onto th
     }
 }
 
+TEST_CASE("minimapAimTile clamps a band press to the frame, then the tile to the map", "[game][minimap]") {
+    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176); // 176 x 88 drawn, bands above and below
+    const auto pixel = [](std::int64_t x, std::int64_t y) {
+        return MinimapPoint{x << kMinimapFractionBits, y << kMinimapFractionBits};
+    };
+    const std::int64_t one = std::int64_t{1} << kMinimapFractionBits;
+    const MinimapPoint top = minimapAimTile(fit, pixel(0, 5), 256, 256);
+    CHECK(top.y >= 20 * one);
+    CHECK(top.y < 21 * one);
+    const MinimapPoint bottom = minimapAimTile(fit, pixel(175, 1000), 256, 256);
+    CHECK(bottom.y < 52 * one);
+    CHECK(bottom.y >= 51 * one);
+    CHECK(bottom.x >= 73 * one);
+    // The frame reaches past a small map: the map wins.
+    CHECK(minimapAimTile(fit, pixel(175, 88), 40, 30).x == 40 * one);
+    CHECK(minimapAimTile(fit, pixel(175, 88), 40, 30).y == 30 * one);
+}
+
+TEST_CASE("minimapViewEdges skips an edge outside the drawn area and clips the others", "[game][minimap]") {
+    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176);
+    const std::int64_t one = std::int64_t{1} << kMinimapFractionBits;
+    const auto tile = [&](std::int64_t x, std::int64_t y) { return MinimapPoint{x * one, y * one}; };
+    const MinimapViewEdges inside = minimapViewEdges(fit, tile(20, 30), tile(40, 40));
+    for (const auto& edge : inside) {
+        CHECK(edge.has_value());
+    }
+    const MinimapViewEdges outside = minimapViewEdges(fit, tile(200, 200), tile(220, 220));
+    for (const auto& edge : outside) {
+        CHECK_FALSE(edge.has_value());
+    }
+    // Left of the frame: no left edge, the others run from the area's left side.
+    const MinimapViewEdges partial = minimapViewEdges(fit, tile(0, 30), tile(30, 40));
+    CHECK_FALSE(partial[0].has_value());
+    REQUIRE(partial[1].has_value());
+    CHECK(partial[1]->x0 == fit.offsetX);
+}
 TEST_CASE("meanTileColors averages the sprite pixels and leaves empty slots black", "[game][minimap]") {
     kr::data::RxxSprite lit;
     lit.index = 1;

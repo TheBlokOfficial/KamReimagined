@@ -10,6 +10,7 @@
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_picking.hpp>
 
+#include <cmath>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -211,6 +212,7 @@ namespace kr::game {
         }
         const auto selectedBefore = m_input.selection();
         const auto citizenBefore = m_input.unitSelection();
+        m_input.setMinimapFit(&m_minimap.fit());
         m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
                        m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
                        frame.screen, !blocksInput());
@@ -472,6 +474,14 @@ namespace kr::game {
                     m_minimap.rebuild(world, m_session.seenTerrain(), key);
                     m_ui->setMinimapImage(key.imageSize, m_minimap.rgba());
                 }
+                // Every frame, outside the 10-tick image, so it follows the camera and a paused match.
+                const VisibleTiles view = visibleTiles(m_input.camera(), m_map.size);
+                const auto fixed = [](float tiles) {
+                    return static_cast<std::int64_t>(
+                        std::lround(tiles * static_cast<float>(1 << kMinimapFractionBits)));
+                };
+                m_ui->setMinimapView(minimapViewEdges(m_minimap.fit(), {fixed(view.x0), fixed(view.y0)},
+                                                      {fixed(view.x1), fixed(view.y1)}));
                 m_ui->draw({size.width, size.height}, m_input.march().image());
             }
         }

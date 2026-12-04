@@ -304,8 +304,12 @@ namespace kr::game {
         }
         // A tile i spans [i, i + 1), so its centre is i + 0.5.
         const int entranceX = entry.pos.x + world.houseTypes().types[type].entranceOffsetX();
-        m_camera.centreX = static_cast<float>(entranceX) + 0.5F;
-        m_camera.centreY = static_cast<float>(entry.pos.y) + 0.5F;
+        centreCamera(static_cast<float>(entranceX) + 0.5F, static_cast<float>(entry.pos.y) + 0.5F, map);
+    }
+
+    void GameInput::centreCamera(float tileX, float tileY, const MapRect& map) noexcept {
+        m_camera.centreX = tileX;
+        m_camera.centreY = tileY;
         clampCamera(m_camera, m_cameraMap, map.size);
     }
 
@@ -330,6 +334,20 @@ namespace kr::game {
         showRatios(*panel, session);
         const PanelUpdate update = panel->update(input, !m_march.active() && !m_joining);
         m_wheelOnMinimap = update.overMinimap;
+        if (update.minimapAim && m_minimapFit != nullptr && m_minimapFit->imageSize > 0) {
+            // Logical pixels of the 176 px image to its own pixels, then through the minimap's one mapping.
+            const float toImage =
+                static_cast<float>(m_minimapFit->imageSize) / static_cast<float>(kMinimapSize);
+            const auto fixed = [&](float logical) {
+                return static_cast<std::int64_t>(
+                    std::lround(logical * toImage * (1 << kMinimapFractionBits)));
+            };
+            const MinimapPoint tile =
+                minimapAimTile(*m_minimapFit, {fixed(update.minimapAim->x), fixed(update.minimapAim->y)},
+                               m_cameraMap.width, m_cameraMap.height);
+            constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
+            centreCamera(static_cast<float>(tile.x) / kOne, static_cast<float>(tile.y) / kOne, map);
+        }
         if (!update.ratioTabs.empty()) {
             m_ratiosTab = update.ratioTabs.back();
         }

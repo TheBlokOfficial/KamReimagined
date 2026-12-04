@@ -191,6 +191,12 @@ namespace kr::game {
         return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
     }
 
+    VisibleTiles visibleTiles(const Camera& camera, render::Viewport view) noexcept {
+        const float halfWidth = static_cast<float>(view.width) * 0.5F / camera.pixelsPerTile();
+        const float halfHeight = static_cast<float>(view.height) * 0.5F / camera.pixelsPerTile();
+        return {camera.centreX - halfWidth, camera.centreY - halfHeight, camera.centreX + halfWidth,
+                camera.centreY + halfHeight};
+    }
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
         camera.zoom = clampZoom(camera.zoom, map, view);
         clampCentre(camera, map, view);

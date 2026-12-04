@@ -60,6 +60,10 @@ namespace kr::game {
         bool captured = false;
         // The pointer is over the minimap: it is captured, but the wheel still belongs to the map zoom.
         bool overMinimap = false;
+        // A left press on the minimap image, and each frame of the drag that follows (it goes on while the
+        // button is held, also off the image): the pointer in logical pixels from the image's top-left
+        // corner, 0..176 on it.
+        std::optional<platform::PointerPosition> minimapAim;
         bool tabClicked = false;        // a tab was clicked with either button
         bool tabClosed = false;         // ... and it was the pressed one, so its page closes
         bool buildTabClicked = false;   // ... and it opens the Build page
@@ -504,6 +508,7 @@ namespace kr::game {
         std::array<ui::ControlId, kTabCount> m_tabs{};
         std::int32_t m_height = -1;
         int m_scale = 100;
+        bool m_minimapDrag = false; // a left press began on the minimap image and the button is still held
     };
 
 }

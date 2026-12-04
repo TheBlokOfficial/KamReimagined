@@ -2,6 +2,7 @@
 
 #include "game_session.hpp"
 #include "map_view.hpp"
+#include "minimap.hpp"
 
 #include <kr/data/ware_types.hpp>
 #include <kr/game/camera.hpp>
@@ -125,6 +126,11 @@ namespace kr::game {
         [[nodiscard]] std::uint8_t localHand() const noexcept { return m_options.localHand; }
         [[nodiscard]] bool terrainEditorEnabled() const noexcept { return m_options.terrainEditor; }
         [[nodiscard]] const Camera& camera() const noexcept { return m_camera; }
+        // Centres the camera on a point in tile units, clamped as everywhere else.
+        void centreCamera(float tileX, float tileY, const MapRect& map) noexcept;
+        // The minimap's fit, as of its last rebuild, for turning a press on the image into a tile; it must
+        // outlive the input. Null: the image does not act.
+        void setMinimapFit(const MinimapFit* fit) noexcept { m_minimapFit = fit; }
         [[nodiscard]] const TerrainEditor& editor() const noexcept { return m_editor; }
         [[nodiscard]] const std::optional<render::TerrainPick>& hover() const noexcept { return m_hover; }
         // The group the player selected (a left click on one of its warriors) and the warrior clicked; empty
@@ -263,6 +269,7 @@ namespace kr::game {
         bool m_overEnemy = false;
         // The panel saw the pointer over the minimap this frame: the wheel zooms the map from its centre.
         bool m_wheelOnMinimap = false;
+        const MinimapFit* m_minimapFit = nullptr;
         // The right button went down in the map with nothing holding the mouse, so its release may order an
         // attack; one that went down on the panel and comes up over an enemy may not.
         bool m_rightDownInMap = false;

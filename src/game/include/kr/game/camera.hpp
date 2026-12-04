@@ -66,6 +66,15 @@ namespace kr::game {
     // no space past the map's edges unless the whole map fits, and then the map is centred.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
 
+    // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into
+    // view are not counted.
+    struct VisibleTiles {
+        float x0 = 0.0F;
+        float y0 = 0.0F;
+        float x1 = 0.0F;
+        float y1 = 0.0F;
+    };
+    [[nodiscard]] VisibleTiles visibleTiles(const Camera& camera, render::Viewport view) noexcept;
     // Zoom factor of one wheel notch towards the user (negative notches zoom out): 1 + notches * step,
     // so zooming out is not the inverse of zooming in, as in KaM Remake.
     [[nodiscard]] float wheelZoomFactor(float notches, float scrollSpeed = kScrollSpeed) noexcept;

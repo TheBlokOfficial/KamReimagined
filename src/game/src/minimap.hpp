@@ -8,6 +8,7 @@
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/world.hpp>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -72,6 +73,23 @@ namespace kr::game {
     [[nodiscard]] MinimapPoint pixelToTile(const MinimapFit& fit, MinimapPoint pixel) noexcept;
     [[nodiscard]] MinimapPoint tileToPixel(const MinimapFit& fit, MinimapPoint tile) noexcept;
 
+    // The tile a pointer over the image points at: a pixel on a band clamps to the drawn area first, then the
+    // tile to the map [0, mapWidth] x [0, mapHeight]. The click and the view rectangle share the mapping.
+    [[nodiscard]] MinimapPoint minimapAimTile(const MinimapFit& fit, MinimapPoint pixel,
+                                              std::int32_t mapWidth, std::int32_t mapHeight) noexcept;
+
+    // One edge of the view rectangle: an inclusive run of image pixels, one pixel thick.
+    struct MinimapSegment {
+        std::int32_t x0 = 0;
+        std::int32_t y0 = 0;
+        std::int32_t x1 = 0;
+        std::int32_t y1 = 0;
+    };
+    // Left, top, right, bottom; empty when the edge lies outside the drawn area, clipped to it otherwise.
+    using MinimapViewEdges = std::array<std::optional<MinimapSegment>, 4>;
+    // The edges of the tile rectangle [min, max] (tile units, 1/65536) in the image.
+    [[nodiscard]] MinimapViewEdges minimapViewEdges(const MinimapFit& fit, MinimapPoint min,
+                                                    MinimapPoint max) noexcept;
     // Mean RGB of every present tileset sprite, indexed by tile id (sprite index - 1); black for an empty
     // slot.
     [[nodiscard]] std::vector<data::Rgb8> meanTileColors(std::span<const data::RxxSprite> tileset);
