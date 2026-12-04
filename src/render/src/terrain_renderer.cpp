@@ -373,6 +373,10 @@ namespace kr::render {
     TerrainRenderer& TerrainRenderer::operator=(TerrainRenderer&& other) noexcept = default;
     TerrainRenderer::~TerrainRenderer() = default;
 
+    std::span<const data::TileLook> TerrainRenderer::looks() const noexcept {
+        return m_impl->looks;
+    }
+
     std::size_t TerrainRenderer::tileLayerCount() const noexcept {
         return m_impl->layerCount;
     }

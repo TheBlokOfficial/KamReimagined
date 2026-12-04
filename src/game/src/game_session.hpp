@@ -106,6 +106,10 @@ namespace kr::game {
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
         // The terrain as the local hand last saw it; current after draw().
         [[nodiscard]] sim::TerrainView seenTerrain() const { return m_seenView.view(m_world); }
+        // The tile looks the main view draws, by tile, following seenTerrain() as of the last update.
+        [[nodiscard]] std::span<const data::TileLook> tileLooks() const noexcept {
+            return m_terrainRenderer.looks();
+        }
         // Temporary fog animation debug panel (fog_debug_animation.hpp).
         [[nodiscard]] FogAnimation& fogAnimation() noexcept { return m_fogAnimation; }
 

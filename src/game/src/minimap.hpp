@@ -4,6 +4,7 @@
 #include <kr/data/minimap_settings.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/data/tile_look.hpp>
 #include <kr/sim/fog.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/world.hpp>
@@ -98,7 +99,24 @@ namespace kr::game {
     [[nodiscard]] std::vector<data::Rgb8> kindColors(std::span<const data::TerrainBaseTile> baseTiles,
                                                      std::span<const data::Rgb8> tileColors);
 
-    // Per-vertex shading of the image. Empty `fogLevels` means no fog.
+    // The colour tables a tile's colour is composed from.
+    struct MinimapColours {
+        std::vector<data::Rgb8> tiles;          // mean colour by tile id
+        std::vector<data::Rgb8> kinds;          // mean colour of each terrain kind's base tile
+        std::vector<std::uint8_t> maskCoverage; // by mask image: mean mask alpha, 0..255
+    };
+
+    // Mean mask alpha of each mask image (tile ids `maskTiles`): the red channel, the alpha channel for a
+    // Gradient mask, as the terrain shader reads them; 0 for a missing sprite.
+    [[nodiscard]] std::vector<std::uint8_t> maskCoverage(std::span<const data::RxxSprite> tileset,
+                                                         std::span<const std::uint16_t> maskTiles);
+
+    // The tile as the main view draws it, in one colour: the base tile's mean with each layer's kind colour
+    // mixed over it by its mask coverage, in layer order.
+    [[nodiscard]] data::Rgb8 tileLookColour(const data::TileLook& look,
+                                            const MinimapColours& colours) noexcept;
+
+    // Per-tile shading of the image. Empty `fogLevels` means no fog. Empty `fogLevels` means no fog.
     struct MinimapShading {
         std::span<const std::uint8_t> kindWater; // per terrain kind: non-zero for water
         std::span<const std::uint8_t>
@@ -112,12 +130,11 @@ namespace kr::game {
     // The same without fog.
     [[nodiscard]] data::Rgb8 lightColour(data::Rgb8 colour, float light) noexcept;
 
-    // Opaque RGBA, imageSize x imageSize, row-major: each pixel is the bilinear blend of the four shaded
-    // vertex colours around its tile position, bands black.
-    [[nodiscard]] std::vector<std::uint8_t> renderMinimap(const sim::TerrainView& terrain,
-                                                          std::span<const data::Rgb8> kindColors,
-                                                          const MinimapShading& shading,
-                                                          const MinimapFit& fit);
+    // Opaque RGBA, imageSize x imageSize, row-major: every tile a flat square of its look's colour (`looks`
+    // by tile, row-major), lit and fogged by the mean of its four corners; bands black.
+    [[nodiscard]] std::vector<std::uint8_t>
+    renderMinimap(const sim::TerrainView& terrain, std::span<const data::TileLook> looks,
+                  const MinimapColours& colours, const MinimapShading& shading, const MinimapFit& fit);
 
     // What the object passes read. `unfiltered` (a whole-map or spectator image) shows every object, no fog.
     struct MinimapObjects {
@@ -159,16 +176,16 @@ namespace kr::game {
 
     class Minimap {
     public:
-        Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> kindColors,
-                std::vector<std::uint8_t> kindWater);
+        Minimap(data::MinimapSettings settings, MinimapColours colours, std::vector<std::uint8_t> kindWater);
 
         // True when the image is missing or the key differs from the one it was built for. Several ticks may
         // run per frame, so the tick is compared by its bucket, not by a counter.
         [[nodiscard]] bool needsRebuild(const MinimapRebuildKey& key) const noexcept;
 
-        // Rebuilds the frame and the image; `seen` is the hand's view of the terrain, `playerColors` the flag
-        // colour by hand.
-        void rebuild(const sim::World& world, const sim::TerrainView& seen, const MinimapRebuildKey& key,
+        // Rebuilds the frame and the image; `seen` is the hand's view of the terrain, `looks` the tile looks
+        // the main view draws for it, `playerColors` the flag colour by hand.
+        void rebuild(const sim::World& world, const sim::TerrainView& seen,
+                     std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
                      std::span<const data::Rgb8> playerColors);
 
         // Which object layers the next rebuild paints (kMinimap* flags).
@@ -179,7 +196,7 @@ namespace kr::game {
 
     private:
         data::MinimapSettings m_settings;
-        std::vector<data::Rgb8> m_kindColors;
+        MinimapColours m_colours;
         std::vector<std::uint8_t> m_kindWater;
         std::optional<MinimapRebuildKey> m_key;
         std::optional<MinimapFrame> m_frame;

@@ -97,6 +97,9 @@ namespace kr::render {
         // Tileset sprites uploaded as texture layers (TileAtlas::layerTiles).
         [[nodiscard]] std::size_t tileLayerCount() const noexcept;
 
+        // The effective look of every tile (fields' grounds included), row-major; empty before setTerrain().
+        [[nodiscard]] std::span<const data::TileLook> looks() const noexcept;
+
         // Uploads the whole terrain; mapSeed picks the rotations of computed looks. `saved` is the map
         // file's look (tileLook()); one that does not fit the view is ignored.
         void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,

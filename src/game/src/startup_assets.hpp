@@ -1,5 +1,7 @@
 #pragma once
 
+#include "minimap.hpp"
+
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/house_dat.hpp>
@@ -27,9 +29,9 @@ namespace kr::game {
         // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
         std::vector<std::uint16_t> maskTiles;
         std::vector<data::RxxSprite> tileset;
-        // Minimap colour of every terrain kind (mean of its base tile), taken before `tileset` leaves the
-        // CPU.
-        std::vector<data::Rgb8> kindColors;
+        // The minimap's colour tables (tile and kind means, mask coverage), taken before `tileset` leaves
+        // the CPU.
+        MinimapColours minimapColours;
         // Per terrain kind, non-zero for water: the minimap's light lifts water.
         std::vector<std::uint8_t> kindWater;
         // Road and dig stage pictures; none = overlays are not drawn.
