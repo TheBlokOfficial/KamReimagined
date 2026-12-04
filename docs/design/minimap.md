@@ -54,7 +54,9 @@ view (Remake shows it like visible terrain under static fog; we follow our main 
 | 3 | Unit, not an animal, not inside a house | own and allied always, enemy on a visible tile | owner's colour |
 | 4 | House | as the main view shows it: own always; others live where the hand sees them, from `seenHouses` memory otherwise; in classic fog (`seenHouses` empty) live on explored tiles | owner's colour over its footprint |
 
-This is Remake's priority: a house covers units, a unit covers a road, an animal on a road shows the road. Corn and
+This is Remake's priority: a house covers units, a unit covers a road, an animal on a road shows the road. Each row
+is a separate layer pass over the image, switchable on its own, so the unit dots can later be turned off and replaced
+by squad markers (#66), drawn as sprites in the per-frame overlay like the view rectangle rather than as pixels. Corn and
 wine fields are not drawn. Houses and units are walked with `forEachAlive` in slot order.
 
 **View rectangle.** A white 1 px axis-aligned rectangle of the camera's visible tiles, mapped into the frame; an edge
