@@ -74,7 +74,7 @@ stays, then it and the unused variants go.
   and colours a road tile with a unit on it by that unit). The sim has no tile owner: it needs a per-tile owner array,
   set and cleared at ~8 road writes, saved and hashed with a save version bump, and kept in fog memory. One sim slice
   of ~130-170 lines with the minimap read folded in. It retires "roads without an owner" in
-  [#66](design/deviations.md#d66). Session 151 drew roads dark cobble (`assets_src/ui/minimap.json`) as the cheap
+  [#66](design/deviations.md#d66). Session 151 drew roads warm grey cobble (`assets_src/ui/minimap.json`) as the cheap
   fix.
 
 ## Economy
