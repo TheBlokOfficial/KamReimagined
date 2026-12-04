@@ -852,7 +852,8 @@ namespace kr::sim {
     }
 
     void World::updateFog() {
-        m_fog.update(m_units, m_houses, m_unitDefinitions, m_houseTypes, fogReceivers());
+        m_fog.update(m_units, m_houses, m_unitDefinitions, m_houseTypes, fogReceivers(),
+                     [this](std::uint32_t tile) { return liveTile(tile); });
     }
 
     FogReceivers World::fogReceivers() const noexcept {

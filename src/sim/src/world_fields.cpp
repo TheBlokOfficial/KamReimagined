@@ -199,7 +199,7 @@ namespace kr::sim {
                 at->fieldStubble = entry && entry->stubble;
             }
             std::erase_if(before, [this](const SeenTile& look) { return look == liveTile(look.tile); });
-            m_fog.rememberTiles(before);
+            m_fog.rememberTiles(before, [this](std::uint32_t tile) { return liveTile(tile); });
         }
         if (m_fog.mode() == FogMode::Dynamic && !m_terrain.vertexWrites().empty()) {
             std::vector<Terrain::VertexWrite> writes(m_terrain.vertexWrites().begin(),

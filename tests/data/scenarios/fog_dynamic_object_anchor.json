@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A map object is seen through its anchor, its tile's top-left vertex (ADR-0029 seenTiles, fog object rule): hand 0's militia (sight 9) at (21,2) sees tile (12,2), the west edge of its sight, but not (11,2), so the tree's anchor vertex (12,2) is not lit. Hand 1's woodcutter fells the tree: hand 0 keeps the standing tree on the visible tile. The militia steps west to (19,2), the vertex lights, and the memory entry goes.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "..............................",
+      "..............................",
+      "............T.................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 1, "at": [13, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 1, "at": [13, 12] } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [21, 2], "count": 1, "columns": 1, "facing": "S" } ],
+  "orders": [
+    { "tick": 1, "hand": 1, "setWoodcutterMode": { "house": "hut", "mode": "fellOnly" } },
+    { "tick": 900, "group": "scout", "walk": [19, 2], "facing": "S" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [12, 2], "visible": true, "remembered": false, "seenObject": 90 },
+    { "at": 3, "tile": [11, 2], "visible": false },
+    { "at": 880, "area": [0, 0, 29, 15], "treesMax": 0 },
+    { "at": 880, "tile": [12, 2], "visible": true, "remembered": true, "seenObject": 90 },
+    { "at": 1100, "tile": [12, 2], "visible": true, "remembered": false }
+  ]
+}

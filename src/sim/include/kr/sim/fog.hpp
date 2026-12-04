@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -104,6 +105,9 @@ namespace kr::sim {
     // (directed, not transitive), never X itself.
     using FogReceivers = std::array<std::uint32_t, kMaxPlayers>;
 
+    // The live look of tile index `tile` (World::liveTile), for the memory rules that keep part of an entry.
+    using LiveTile = std::function<SeenTile(std::uint32_t)>;
+
     // Fog of war per hand (ADR-0029): `explored` is sticky, one bit per tile, written into the owner of a
     // source and its receivers at reveal time, so a later break keeps what was shared. In dynamic mode
     // `viewers` counts the hand's own sources covering a tile and is derived from the source table, never
@@ -117,9 +121,10 @@ namespace kr::sim {
         void start(FogMode mode);
         // Step 10a: diffs the units and houses, in slot order, against the source table. `receivers` comes
         // from the world's alliances (saved and hashed there) and applies to the reveals of this call and
-        // to the reads until the next one.
+        // to the reads until the next one. `live` settles the remembered tiles (seenTiles).
         void update(const Pool<Unit>& units, const Pool<House>& houses, const UnitDefinitions& definitions,
-                    const data::HouseTypeTable& houseTypes, const FogReceivers& receivers);
+                    const data::HouseTypeTable& houseTypes, const FogReceivers& receivers,
+                    const LiveTile& live);
         // `viewers` from the source table and the read masks from `receivers`, after a load.
         void rebuildViewers(const data::HouseTypeTable& houseTypes, const FogReceivers& receivers);
         // Mission start reveals (`!CLEAR_UP`, fog-of-war.md "Mission data"): `explored` of `hand` and its
@@ -162,8 +167,11 @@ namespace kr::sim {
         [[nodiscard]] const SeenHouse* seenHouseAt(std::uint8_t hand, TilePos tile,
                                                    const data::HouseTypeTable& houseTypes) const noexcept;
         // `hand`'s remembered tiles by ascending tile, each only where the hand last saw something else than
-        // the live state; dynamic mode only, empty in classic. An entry exists only on an explored tile the
-        // hand does not see, and is erased at the step 10a that shows the tile again.
+        // the live state; dynamic mode only, empty in classic. An entry exists only on an explored tile.
+        // On a tile the hand does not see it holds the whole last-seen look. The map object is seen only
+        // through its anchor, the tile's top-left vertex (isVertexLit): on a seen tile whose anchor is not
+        // lit an entry holds the live look but the last-seen object, and exists only while that object
+        // differs from the live one. Step 10a erases or settles the entries of tiles it shows again.
         [[nodiscard]] std::span<const SeenTile> seenTiles(std::uint8_t hand) const noexcept {
             return hand < kMaxPlayers ? std::span<const SeenTile>(m_seenTiles[hand])
                                       : std::span<const SeenTile>();
@@ -172,8 +180,8 @@ namespace kr::sim {
         [[nodiscard]] const SeenTile* seenTileAt(std::uint8_t hand, std::uint32_t tile) const noexcept;
         // The tick's changed tiles, each with its state before the tick's first change, by strictly
         // ascending tile: a hand that has explored one but does not see it and has no entry for it keeps that
-        // state. Dynamic mode only.
-        void rememberTiles(std::span<const SeenTile> before);
+        // state; one that sees it but not its anchor keeps the object (seenTiles). Dynamic mode only.
+        void rememberTiles(std::span<const SeenTile> before, const LiveTile& live);
         // The same for vertices (SeenVertex), with a vertex explored or visible as any tile sharing it.
         [[nodiscard]] std::span<const SeenVertex> seenVertices(std::uint8_t hand) const noexcept {
             return hand < kMaxPlayers ? std::span<const SeenVertex>(m_seenVertices[hand])
@@ -219,15 +227,15 @@ namespace kr::sim {
                    bool reveal);
         void setReceivers(const FogReceivers& receivers) noexcept;
         // End of step 10a, dynamic only: refreshes the records of houses with a vertex of their view extent
-        // lit for the hand and erases those whose footprint it sees while the house is gone; an unseen record
+        // lit for the hand and erases, by the same rule, those of houses that are gone; an unseen record
         // stays as last seen.
         void updateSeenHouses(const Pool<House>& houses, const data::HouseTypeTable& houseTypes);
         // The hands for which some vertex of the view extent of a house of `type` at `position` is lit.
         [[nodiscard]] std::uint32_t viewSeers(const data::HouseTypeTable& houseTypes, std::uint8_t type,
                                               TilePos position) const noexcept;
-        // The hands with a viewer on any footprint tile of a house of `type` at `position`.
-        [[nodiscard]] std::uint32_t footprintViewers(const data::HouseTypeTable& houseTypes,
-                                                     std::uint8_t type, TilePos position) const noexcept;
+        // Step 10a: erases `hand`'s tile entries the view now shows whole and settles those whose object
+        // only stays remembered (seenTiles), adding their tiles to m_viewChanged.
+        void settleSeenTiles(std::uint8_t hand, const LiveTile& live);
         // Fills `out` with the explored planes of `hand` and its receivers, allocating empty ones, and
         // `hands` with whose they are; the count.
         std::size_t exploredPlanes(std::uint8_t hand, std::array<std::uint8_t*, kMaxPlayers>& out,
