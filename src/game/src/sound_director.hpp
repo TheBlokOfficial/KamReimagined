@@ -83,8 +83,11 @@ namespace kr::game {
         // The message notice (Remake's gain 2, non-attenuated) of the local
         // hand's message, dropped when another one sounded within 100 ms. The present sim message events call
         // it (not for a lost hand); the HUD message slice calls it for the rest (troop hungry, script
-        // messages).
-        void playMessageNotice();
+        // messages). Script messages come at Remake's gain 4.
+        void playMessageNotice(float gain = 2.0F);
+
+        // The message window's Open (true) or Close (false) sound at gain 1.
+        void playMessageWindow(bool open);
 
         // A non-attenuated UI sound by Remake ordinal (place marker, cant place, click) at `gain`; mute when
         // the clip is not loaded.

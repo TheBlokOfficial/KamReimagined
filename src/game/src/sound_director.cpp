@@ -20,6 +20,8 @@ namespace kr::game {
         constexpr std::size_t kPlaceMarker = 8;
         constexpr std::size_t kClick = 9;
         constexpr std::size_t kCantPlace = 30;
+        constexpr std::size_t kMessageOpen = 31;
+        constexpr std::size_t kMessageClose = 32;
         // Remake's music fade for victory and defeat (KM_Music.pas:110).
         constexpr float kMusicFadeSeconds = 2.0F;
         constexpr std::array<std::size_t, 15> kMeleeHit{34, 35, 36, 41, 42, 44, 45, 46,
@@ -73,7 +75,7 @@ namespace kr::game {
         load(kTreeDown);
         load(kHouseDestroy);
         load(kMessageNotice);
-        for (const std::size_t ordinal : {kPlaceMarker, kClick, kCantPlace}) {
+        for (const std::size_t ordinal : {kPlaceMarker, kClick, kCantPlace, kMessageOpen, kMessageClose}) {
             load(ordinal);
         }
         for (const std::size_t ordinal : kMeleeHit) {
@@ -345,7 +347,7 @@ namespace kr::game {
                          static_cast<float>(clip.samples.size()) / static_cast<float>(clip.sampleRate)};
     }
 
-    void SoundDirector::playMessageNotice() {
+    void SoundDirector::playMessageNotice(float gain) {
         const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                                std::chrono::steady_clock::now().time_since_epoch())
                                .count();
@@ -353,8 +355,10 @@ namespace kr::game {
             return;
         }
         m_lastNoticeMs = nowMs;
-        m_audio.playSound(*m_effects[kMessageNotice], 2.0F);
+        m_audio.playSound(*m_effects[kMessageNotice], gain);
     }
+
+    void SoundDirector::playMessageWindow(bool open) { playUi(open ? kMessageOpen : kMessageClose, 1.0F); }
 
     void SoundDirector::playUi(std::size_t ordinal, float gain) {
         if (ordinal < m_effects.size() && m_effects[ordinal]) {
