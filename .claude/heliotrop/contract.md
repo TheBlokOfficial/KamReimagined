@@ -60,6 +60,11 @@ A slice kind goes back to opus when it starts producing more bugs.
 - Returns are short: status, branch and commit, check result, changed paths. Only a departure from the brief, a blocker
   or an open decision adds an "Attention" part. A mapping slice returns its design findings; the excerpts stay in its
   file.
+- A `partial` return first writes what it learned to a file and returns only its path: a researcher into its note
+  (findings so far plus an "Open" list), an implementer into `docs/design/<area>-recon/<slice>-handover.md` (what is
+  done, files touched, the remaining steps with the paths and functions it found), committed on its branch. The next
+  slice's brief points to that file and the orchestrator deletes it after the merge. Why: knowledge carried only in
+  the report has to pass through the orchestrator's context to reach the next slice.
 
 **Slice order.** A stage's slice list lets the owner check each merged slice in game as early as possible.
 
