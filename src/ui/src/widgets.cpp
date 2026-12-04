@@ -1102,8 +1102,9 @@ namespace kr::ui {
                 options.boxWidth = width;
                 const bool sub = static_cast<int>(j) == state.subTextColumn && !listRow.subText.empty();
                 // With a sub-text the two lines share the row: the title on the upper half, the hint below.
-                const int textY = sub ? rowY + 4 : centredY(FontId::Metal, cells[j], rowY, state.rowHeight);
-                drawText(list, FontId::Metal, cells[j], cellX + 4, textY + 2, options, width);
+                const FontId cellFont = m_controls[id].font;
+                const int textY = sub ? rowY + 4 : centredY(cellFont, cells[j], rowY, state.rowHeight);
+                drawText(list, cellFont, cells[j], cellX + 4, textY + 2, options, width);
                 if (sub) {
                     options.defaultColor = 0xFFB0B0B0U;
                     drawText(list, FontId::Grey, listRow.subText, cellX + 4, rowY + state.rowHeight / 2 + 2,

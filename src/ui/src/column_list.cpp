@@ -93,6 +93,8 @@ namespace kr::ui {
     ControlId UiTree::addColumnList(Box box, ControlId parent) {
         const ControlId id = add(ControlKind::ColumnList, box, parent);
         m_lists.emplace(id, ColumnListState{});
+        // The cell font; Remake's list default is the Metal-looking one, the campaigns list asks for Grey.
+        m_controls[id].font = FontId::Metal;
         return id;
     }
 

@@ -130,7 +130,7 @@ namespace kr::game {
     inline constexpr std::int32_t kResultsHeaderWidth = 900;
     inline constexpr std::int32_t kResultsHeaderHeight = 20;
     inline constexpr std::int32_t kResultsButtonX = 30;
-    inline constexpr std::int32_t kResultsButtonWidth = 385; // as wide as the parchment
+    inline constexpr std::int32_t kResultsButtonWidth = 280; // Remake's KM_GUIGameResultsSP :499-509
     inline constexpr std::int32_t kResultsRestartY = 620;
     inline constexpr std::int32_t kResultsBackY = 670;
     // A campaign mission adds Continue (win: 238, otherwise "To Campaign Map" 1535) above Restart.
