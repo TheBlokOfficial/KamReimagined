@@ -6,6 +6,7 @@
 #include "map_view.hpp"
 #include "seen_view.hpp"
 
+#include <kr/content/command_loop.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
@@ -54,6 +55,11 @@ namespace kr::game {
         // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
         // observes the world at tick 0 and after every tick. Call before the first advance().
         void setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver);
+
+        // The controllers that queue commands after every tick (ADR-0030); empty: none. With `newMatch` they
+        // also run once now, before the first tick; a loaded match passes false, since its saved queue
+        // already holds what they queued then. Call before the first advance().
+        void setControllers(content::CommandSource controllers, bool newMatch);
 
         // The driver's short verdict, e.g. "expectations passed"; empty until its expectations are all
         // decided and for a match without a driver.
@@ -193,6 +199,8 @@ namespace kr::game {
         std::vector<content::CommandLogEntry> m_commandLog;
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
+        // The controllers the shared loop runs after every tick, not world state; empty for none yet.
+        content::CommandSource m_controllers;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer& m_terrainRenderer;

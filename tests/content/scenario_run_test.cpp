@@ -1,16 +1,23 @@
+#include "scenario_support.hpp"
+
+#include <kr/content/command_loop.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/content/scenario_file.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/scenario_palette.hpp>
+#include <kr/sim/command_codec.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -144,4 +151,44 @@ TEST_CASE("a resumed run starts at the first order not yet due", "[game][scenari
     CHECK(resumed.cursor() == 3);
     resumed.advance(6);
     CHECK(resumed.cursor() == 4);
+}
+
+TEST_CASE("a controller's commands are logged and replay without the controller", "[game][scenario]") {
+    // ADR-0030 "Single command loop": the controller runs before the first tick and after every tick; what
+    // it queues after tick N-1 is in the log entry of tick N, and the start snapshot plus the log alone give
+    // the same world.
+    auto scenario = build("");
+    const auto group = std::get<kr::sim::EntityId<kr::sim::Group>>(scenario.ids.find("west")->second);
+    const kr::sim::TilePos start = leaderTile(scenario);
+    std::vector<std::uint32_t> calls;
+    const kr::content::CommandSource controller = [&](kr::sim::World& world) {
+        calls.push_back(world.tickCount());
+        if (world.tickCount() == 5) {
+            world.enqueue(
+                0, kr::sim::OrderGroupWalk{.group = group, .tile = {3, 10}, .direction = std::nullopt});
+        }
+    };
+    const std::vector<std::byte> startSnapshot = kr::content::testing::saveToMemory(scenario.world);
+    std::vector<kr::content::CommandLogEntry> log;
+    kr::content::ScenarioRun run(scenario, controller, &log);
+    run.start();
+    run.advance(60);
+
+    REQUIRE(calls.size() == 61);
+    CHECK(calls.front() == 0);
+    CHECK(calls.back() == 60);
+    REQUIRE(log.size() == 1);
+    CHECK(log.front().tick == 5);
+    const auto logged = kr::sim::decodeCommands(log.front().commands);
+    REQUIRE(logged);
+    REQUIRE(logged->size() == 1);
+    CHECK(logged->front().hand == 0);
+    CHECK(std::holds_alternative<kr::sim::OrderGroupWalk>(logged->front().command));
+    CHECK(leaderTile(scenario) != start);
+
+    auto replay = build("");
+    REQUIRE(kr::content::testing::replayLog(replay, startSnapshot, log, 60, {}));
+    CHECK(calls.size() == 61);
+    CHECK(kr::content::testing::stateHash(replay.world) == kr::content::testing::stateHash(scenario.world));
+    CHECK(leaderTile(replay) == leaderTile(scenario));
 }

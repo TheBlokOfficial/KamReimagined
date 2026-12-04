@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <span>
+#include <utility>
 
 namespace kr::content {
 
@@ -41,14 +42,22 @@ namespace kr::content {
         return index;
     }
 
-    ScenarioRun::ScenarioRun(Scenario& scenario)
-        : m_scenario(scenario), m_cursor(firstDueOrder(scenario.orders, scenario.world.tickCount())) {
+    ScenarioRun::ScenarioRun(Scenario& scenario, CommandSource controllers, std::vector<CommandLogEntry>* log)
+        : m_scenario(scenario), m_cursor(firstDueOrder(scenario.orders, scenario.world.tickCount())),
+          m_controllers(std::move(controllers)), m_log(log) {
     }
 
-    void ScenarioRun::advance(std::uint32_t ticks) {
+    void ScenarioRun::start() {
+        startCommandLoop(m_scenario.world, m_controllers);
+    }
+
+    void ScenarioRun::advance(std::uint32_t ticks, const CommandSource& observe) {
+        const CommandTick sources{.preTick = [this](sim::World& world) { issueDue(world); },
+                                  .log = m_log,
+                                  .observe = observe,
+                                  .controllers = m_controllers};
         for (std::uint32_t i = 0; i < ticks; ++i) {
-            issueDue(m_scenario.world);
-            m_scenario.world.tick();
+            runCommandTick(m_scenario.world, sources);
         }
     }
 

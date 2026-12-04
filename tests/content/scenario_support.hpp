@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/command_loop.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/state_hasher.hpp>
@@ -83,6 +84,28 @@ namespace kr::content::testing {
     inline void loadFromMemory(const std::vector<std::byte>& bytes, Scenario& scenario) {
         const core::ReadError error = sim::loadWorld(bytes, scenario.world);
         REQUIRE(error == core::ReadError::None);
+    }
+
+    // Replays a recorded run (ADR-0030): loads `startSnapshot` into `scenario` (fresh, of the same file),
+    // then until tick `end` queues each tick's logged commands, ticks and calls `observe(world)`. No
+    // controllers and no scripted orders run: the log alone has to give the recorded run. False when an
+    // entry does not decode or one is left unreplayed.
+    [[nodiscard]] inline bool replayLog(Scenario& scenario, const std::vector<std::byte>& startSnapshot,
+                                        const std::vector<CommandLogEntry>& log, std::uint32_t end,
+                                        const CommandSource& observe) {
+        loadFromMemory(startSnapshot, scenario);
+        std::size_t cursor = 0;
+        bool decoded = true;
+        const CommandTick sources{
+            .preTick =
+                [&](sim::World& world) { decoded = enqueueLoggedCommands(world, log, cursor) && decoded; },
+            .log = nullptr,
+            .observe = observe,
+            .controllers = {}};
+        while (scenario.world.tickCount() < end) {
+            runCommandTick(scenario.world, sources);
+        }
+        return decoded && cursor == log.size();
     }
 
 }

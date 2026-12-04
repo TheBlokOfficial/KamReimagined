@@ -25,12 +25,15 @@
 namespace {
 
     namespace fs = std::filesystem;
+    using kr::content::CommandLogEntry;
+    using kr::content::CommandSource;
     using kr::content::Scenario;
     using kr::content::ScenarioEvaluator;
     using kr::content::ScenarioRun;
     using kr::content::testing::kHashEvery;
     using kr::content::testing::loadFromMemory;
     using kr::content::testing::loadScenarioFile;
+    using kr::content::testing::replayLog;
     using kr::content::testing::saveToMemory;
     using kr::content::testing::scenarioData;
     using kr::content::testing::stateHash;
@@ -48,13 +51,18 @@ namespace {
         return files;
     }
 
-    // Runs `scenario` to `end`; `onTick(world)` is called at tick 0 and after every World::tick().
-    template <class F> void runObserved(Scenario& scenario, std::uint32_t end, F&& onTick) {
-        ScenarioRun run(scenario);
-        onTick(scenario.world);
+    // Runs `scenario` to `end` through the command loop into `log`. `observe(world)` is called at tick 0 and
+    // after every World::tick(), before the controllers (where the replay, which has none, compares);
+    // `settled(world)` after the controllers, where a save keeps what they queued.
+    void runRecorded(Scenario& scenario, std::uint32_t end, std::vector<CommandLogEntry>& log,
+                     const CommandSource& observe, const CommandSource& settled) {
+        ScenarioRun run(scenario, {}, &log);
+        observe(scenario.world);
+        run.start();
+        settled(scenario.world);
         while (scenario.world.tickCount() < end) {
-            run.advance(1);
-            onTick(scenario.world);
+            run.advance(1, observe);
+            settled(scenario.world);
         }
     }
 
@@ -90,18 +98,24 @@ namespace {
         HashSeries first;
         std::vector<std::byte> saved;
         std::uint64_t hashAtSave = 0;
-        runObserved(scenario, end, [&](const kr::sim::World& world) {
-            evaluator.observe(world);
-            watch.observe(world);
-            const std::uint32_t tick = world.tickCount();
-            if (tick > 0 && tick % kHashEvery == 0) {
-                first.sampled.push_back(stateHash(world));
-            }
-            if (tick == saveTick) {
-                saved = saveToMemory(world);
-                hashAtSave = stateHash(world);
-            }
-        });
+        const std::vector<std::byte> startSnapshot = saveToMemory(scenario.world); // before the first tick
+        std::vector<CommandLogEntry> log;
+        runRecorded(
+            scenario, end, log,
+            [&](const kr::sim::World& world) {
+                evaluator.observe(world);
+                watch.observe(world);
+                const std::uint32_t tick = world.tickCount();
+                if (tick > 0 && tick % kHashEvery == 0) {
+                    first.sampled.push_back(stateHash(world));
+                }
+            },
+            [&](const kr::sim::World& world) {
+                if (world.tickCount() == saveTick) {
+                    saved = saveToMemory(world);
+                    hashAtSave = stateHash(world);
+                }
+            });
         first.last = stateHash(scenario.world);
 
         for (const auto& failure : evaluator.failures()) {
@@ -117,12 +131,13 @@ namespace {
             fail(text);
         }
 
-        // replay: a second run from the file gives the same hash at every sample.
+        // replay (ADR-0030): the start snapshot plus the first run's command log, with no scripted orders and
+        // no controllers, gives the same hash at every sample.
         {
             Scenario again = loadScenarioFile(path);
             std::size_t index = 0;
             bool differs = false;
-            runObserved(again, end, [&](const kr::sim::World& world) {
+            const bool replayed = replayLog(again, startSnapshot, log, end, [&](const kr::sim::World& world) {
                 const std::uint32_t tick = world.tickCount();
                 if (tick > 0 && tick % kHashEvery == 0 && !differs) {
                     const std::uint64_t hash = stateHash(world);
@@ -135,6 +150,9 @@ namespace {
                     ++index;
                 }
             });
+            if (!replayed) {
+                fail("replay: the command log does not decode or was not replayed to its end");
+            }
         }
 
         // save/load: the world saved mid-run, loaded into a new scenario and run on, ends as the first run.

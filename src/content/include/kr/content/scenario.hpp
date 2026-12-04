@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/command_loop.hpp>
 #include <kr/content/scenario_file.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/saved_terrain_look.hpp>
@@ -81,14 +82,20 @@ namespace kr::content {
     [[nodiscard]] std::size_t firstDueOrder(std::span<const ScenarioOrder> orders,
                                             std::uint32_t tickCount) noexcept;
 
-    // Runs a scenario tick by tick without a clock. Holds the cursor; the scenario must outlive it. After a
-    // loadWorld into scenario.world, make a new ScenarioRun.
+    // Runs a scenario tick by tick without a clock, through runCommandTick(). Holds the cursor; the scenario
+    // (and `log`) must outlive it. After a loadWorld into scenario.world, make a new ScenarioRun.
+    // `controllers` run after every tick; `log`, if set, records every tick's commands.
     class ScenarioRun {
     public:
-        explicit ScenarioRun(Scenario& scenario);
+        explicit ScenarioRun(Scenario& scenario, CommandSource controllers = {},
+                             std::vector<CommandLogEntry>* log = nullptr);
 
-        // `ticks` times: issueDueOrders(), then World::tick().
-        void advance(std::uint32_t ticks);
+        // The controllers' run before the first tick (startCommandLoop()): for a new run only, after its
+        // start snapshot, never after a load.
+        void start();
+
+        // `ticks` times: issueDueOrders(), the log, World::tick(), `observe` (if set), the controllers.
+        void advance(std::uint32_t ticks, const CommandSource& observe = {});
 
         // The orders due at world.tickCount(), for a world kept outside the scenario (the game's session
         // owns its world and ticks it itself); advance() is this and World::tick().
@@ -99,6 +106,8 @@ namespace kr::content {
     private:
         Scenario& m_scenario;
         std::size_t m_cursor = 0;
+        CommandSource m_controllers;
+        std::vector<CommandLogEntry>* m_log = nullptr;
     };
 
 }

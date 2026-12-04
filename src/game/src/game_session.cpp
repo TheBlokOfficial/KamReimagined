@@ -64,17 +64,31 @@ namespace kr::game {
         return heightChanged;
     }
 
+    void GameSession::setControllers(content::CommandSource controllers, bool newMatch) {
+        m_controllers = std::move(controllers);
+        if (newMatch) {
+            content::startCommandLoop(m_world, m_controllers);
+        }
+    }
+
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
-        if (m_driver) {
-            m_driver->beforeTick(m_world);
-        }
-        beforeTick(m_world);
-        // Every route a command takes (player, terrain editor, scenario script) ends in the world's queue.
-        content::appendCommandLog(m_world, m_commandLog);
-        m_world.tick();
-        if (m_driver) {
-            m_driver->afterTick(m_world);
-        }
+        // Every route a command takes (scenario script, player, terrain editor, controllers) ends in the
+        // world's queue, and the shared loop logs it before the tick that applies it.
+        content::runCommandTick(m_world, {.preTick =
+                                              [&](sim::World& world) {
+                                                  if (m_driver) {
+                                                      m_driver->beforeTick(world);
+                                                  }
+                                                  beforeTick(world);
+                                              },
+                                          .log = &m_commandLog,
+                                          .observe =
+                                              [this](const sim::World& world) {
+                                                  if (m_driver) {
+                                                      m_driver->afterTick(world);
+                                                  }
+                                              },
+                                          .controllers = m_controllers});
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),
