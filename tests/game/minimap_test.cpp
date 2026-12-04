@@ -267,6 +267,14 @@ TEST_CASE("fogShade levels: unexplored black, remembered grey, visible plain", "
     CHECK(shadeVertexColour(colour, 1.0F, 255).r == 255);
 }
 
+TEST_CASE("a tile's fog is the brightest corner, so no grey band at the edge of the seen area",
+          "[game][minimap]") {
+    // Remake KM_FogOfWar.pas:457 CheckTileRev takes the max of the four corners.
+    CHECK(tileFogLevel(0, 0, 0, 255) == 255);
+    CHECK(tileFogLevel(0, 0, 0, kr::render::kFogGreyLevel) == kr::render::kFogGreyLevel);
+    CHECK(tileFogLevel(0, 0, 0, 0) == 0);
+}
+
 TEST_CASE("minimap settings parse and reject bad files", "[game][minimap]") {
     const auto good = kr::data::parseMinimapSettings(
         R"({"margin": 6, "minimumSize": 40, "roadColor": "#102030", "animalColors": {"wolf": "#B0B0B0", "fish": "#0080B0"}})");

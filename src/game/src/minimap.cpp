@@ -261,6 +261,10 @@ namespace kr::game {
         return {toByte(shaded.r), toByte(shaded.g), toByte(shaded.b)};
     }
 
+    std::uint8_t tileFogLevel(std::uint8_t a, std::uint8_t b, std::uint8_t c, std::uint8_t d) noexcept {
+        return std::max(std::max(a, b), std::max(c, d));
+    }
+
     std::vector<std::uint8_t> maskCoverage(std::span<const data::RxxSprite> tileset,
                                            std::span<const std::uint16_t> maskTiles) {
         std::vector<std::uint8_t> coverage(maskTiles.size(), 0);
@@ -335,8 +339,7 @@ namespace kr::game {
         };
         const auto fogAt = [&](std::int32_t x, std::int32_t y) {
             const std::size_t index = terrain.vertexIndex(x, y);
-            return index < shading.fogLevels.size() ? static_cast<std::int32_t>(shading.fogLevels[index])
-                                                    : 255;
+            return index < shading.fogLevels.size() ? shading.fogLevels[index] : std::uint8_t{255};
         };
         // Only the tiles under the drawn area; a pixel centre inside it lies in the tile that covers it.
         const auto tileAt = [&](std::int32_t px, std::int32_t py) {
@@ -362,9 +365,9 @@ namespace kr::game {
                 const float light = (vertexLightAt(x, y) + vertexLightAt(x + 1, y) + vertexLightAt(x, y + 1) +
                                      vertexLightAt(x + 1, y + 1)) *
                                     0.25F;
-                const std::int32_t fog =
-                    (fogAt(x, y) + fogAt(x + 1, y) + fogAt(x, y + 1) + fogAt(x + 1, y + 1) + 2) / 4;
-                fillTile(image, fit, x, y, shadeVertexColour(base, light, static_cast<std::uint8_t>(fog)));
+                const std::uint8_t fog =
+                    tileFogLevel(fogAt(x, y), fogAt(x + 1, y), fogAt(x, y + 1), fogAt(x + 1, y + 1));
+                fillTile(image, fit, x, y, shadeVertexColour(base, light, fog));
             }
         }
         return image;
