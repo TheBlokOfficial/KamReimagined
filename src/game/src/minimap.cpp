@@ -365,8 +365,8 @@ namespace kr::game {
                 const float light = (vertexLightAt(x, y) + vertexLightAt(x + 1, y) + vertexLightAt(x, y + 1) +
                                      vertexLightAt(x + 1, y + 1)) *
                                     0.25F;
-                const std::uint8_t fog = tileFogLevel(fogAt(x, y), fogAt(x + 1, y), fogAt(x, y + 1),
-                                                      fogAt(x + 1, y + 1));
+                const std::uint8_t fog =
+                    tileFogLevel(fogAt(x, y), fogAt(x + 1, y), fogAt(x, y + 1), fogAt(x + 1, y + 1));
                 fillTile(image, fit, x, y, shadeVertexColour(base, light, fog));
             }
         }
