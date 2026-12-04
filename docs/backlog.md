@@ -5,6 +5,9 @@ it moves to the roadmap and leaves this file.
 
 ## Military
 
+- Woodcutters cutting point (Remake sets it by right click, also on the minimap): no sim state or command yet; needs a
+  command, save and hash, then the minimap right click from slice M6.
+
 Known bugs left open when phase 2 closed ([session 54 report](archive/sessions/2026-10/2026-10-30-astar-shape-ranged-facing.md),
 "Otwarte"). Tests marked `knownBug` pin the current wrong behaviour.
 

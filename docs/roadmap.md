@@ -7,16 +7,16 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 149](sessions/2026-12-04-phase5-minimap-design.md)). Mgła
-   gotowa (sesje 142–148, S1–S11). Dalej minimapa przycięta do odkrytego obszaru
-   ([#66](design/deviations.md#d66), [ADR-0032](decisions/0032-minimap.md), [projekt](design/minimap.md)): plasterki
-   M1–M7 (ścieżka obrazu, kadr i teren, prostokąt kamery i klik, światło i mgła, obiekty, prawy klik, tryb
-   klasyczny); potem zdarzenia misji E1–E3 i AI (przed plasterkami AI przegląd ADR-0030 wg
+1. **Faza 5: implementacja** ([notatka sesji 150](sessions/2026-12-04-phase5-minimap-m1-m6.md)). Mgła
+   gotowa (sesje 142–148, S1–S11). Minimapa przycięta do odkrytego obszaru
+   ([#66](design/deviations.md#d66), [ADR-0032](decisions/0032-minimap.md), [projekt](design/minimap.md)): M1–M6
+   zrobione (sesja 150); dalej M2b (ostre piksele z grafiki kafla), M7 (tryb klasyczny), M8 (kamera w kadrze
+   minimapy), cel: minimapa skończona w następnej sesji; potem zdarzenia misji E1–E3 i AI (przed plasterkami AI przegląd ADR-0030 wg
    kierunku z #10, punkt 5 [starej notatki](sessions/2026-12-03-phase5-fog-s7-s9.md)). Projekt: ADR-0029
    mgła wojny ([#12](design/deviations.md#d12)), ADR-0030 AI przeciwnika ([#10](design/deviations.md#d10)) i ADR-0031
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S11](decisions/0029-fog-of-war.md): zrobiona;
-   - (a2) [minimapa M1–M7](decisions/0032-minimap.md): ADR i przegląd zrobione (sesja 149), dalej M1;
+   - (a2) [minimapa](decisions/0032-minimap.md): M1–M6 zrobione (sesja 150), dalej M2b, M7, M8;
    - (b) [zdarzenia misji](decisions/0031-mission-events.md): research R0b zrobiony
      ([czasy skryptów](research/kam-remake/mission-script-timing.md)), dalej mapowanie i E1–E3
      (pierwszy widoczny komunikat w TSK04), E4–E5b, E6 po mgle S1/S3/S4, E7, E8 po plasterkach AI;

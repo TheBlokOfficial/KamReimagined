@@ -16,7 +16,8 @@ smooth per-tile detail (#66). Our UI had no dynamic image path and no per-tile t
 As in [the design note](../design/minimap.md), which holds the details and the slice list M1-M7:
 - the minimap is presentation only (`game` builds, `ui` places, `render` draws); nothing enters `sim`, saves or hashes;
 - `game` rasterises an RGBA image at the panel's physical size on the CPU every 10 ticks and on frame, hand, mode or
-  scale changes, by bilinear sampling of vertex colours from `SeenTerrainView`; `render` shows it as a dynamic texture
+  scale changes, each tile a flat square in the mean colour of its seen tile sprite (session 150 replaced the bilinear
+  vertex sampling, which the owner found blurry); `render` shows it as a dynamic texture
   through a new UI draw command; the view rectangle is a per-frame overlay;
 - the frame is the explored bounding box, rescanned from the explored plane at each rebuild, with a margin and a
   minimum from a data file, growing only when the box leaves it and never shrinking; classic mode shows the whole map;

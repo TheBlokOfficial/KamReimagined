@@ -224,8 +224,9 @@ ticków); gracz od razu widzi rozmiar mapy i swoje położenie. Drogi i budynki 
 nie rysuje. Własność dróg i pól nie ma skutków w rozgrywce (rolnik pracuje na każdym polu, po drogach chodzi każdy)
 ([research](../research/kam-remake/minimap.md)).
 **U nas:** minimapa pokazuje prostokąt obejmujący odkryty obszar gracza z marginesem i rośnie w miarę odkrywania, jak w
-Cywilizacji: zawsze cały odkryty obszar naraz. Szczegół pola jest stały (każde pole rysowane tak samo, płynne kolory z
-narożników i cieniowanie rzeźby z wysokości), a obraz jest skalowany do panelu; krótszy bok kadru dopełnia czerń
+Cywilizacji: zawsze cały odkryty obszar naraz. Szczegół pola jest stały (każde pole to jednolity, ostry kwadrat w średnim
+kolorze swojej grafiki, więc przejścia dają kafle przejściowe mapy, plus cieniowanie rzeźby z wysokości; płynne kolory z
+narożników odrzucone w sesji 150 jako rozmyte), a obraz jest skalowany do panelu; krótszy bok kadru dopełnia czerń
 nieodkrytego terenu. Kadr ma margines i minimalny rozmiar (na start 4 pola i 32×32, wartości w pliku danych do strojenia w grze), więc
 przy jednej odkrytej kratce minimapa nie pokazuje jednej kratki na cały panel; kadr rośnie skokiem tylko wtedy, gdy
 odkryty obszar z niego wyjdzie, i nigdy się nie kurczy ([ADR-0032](../decisions/0032-minimap.md)).
@@ -233,11 +234,14 @@ Minimapa pokazuje to co mapa przy mgle: nieodkryte czarne, szare z pamięci tere
 wrogie jednostki tylko na widocznych polach; w trybie klasycznym jak w Remake'u. Drogi nie mają logicznego właściciela (w
 symulacji już go nie mają) i na minimapie mają jeden neutralny kolor, różny od szarych kolorów graczy (Grey
 `#838383`, Black `#1B1B1B`, White); to prototyp, czytelność oceni właściciel w grze. Pola zboża i wina jak w Remake'u
-niewidoczne. Pomysł do prototypu: bez kropek jednostek; oddziały jako znacznik z oryginalnego sprite'a flagi oddziału w
+niewidoczne. Zwierzęta (stoją na wierzchołkach i nie mają funkcji w rozgrywce) mają warstwę, ale domyślnie wyłączoną.
+Kamera trzyma się tej samej reguły: jej środek nie wychodzi poza kadr minimapy, a teren poza mapą jest czarny jak
+nieodkryty, więc ani przewijanie, ani oddalenie nie zdradza krawędzi mapy; zoom bez zmian, w trybie klasycznym i dla
+widza cała mapa. Pomysł do prototypu: bez kropek jednostek; oddziały jako znacznik z oryginalnego sprite'a flagi oddziału w
 kolorze właściciela (bez nowych grafik), cywile pominięci, kolor gracza niosą domy i znaczniki.
 **Dlaczego:** rozmiar mapy i własne położenie są wiedzą zdobywaną zwiadem, jak reszta mgły; kolor właściciela na
 drogach sugerował własność, której nie ma.
-**Status:** Przyjęte (decyzja właściciela, sesja 146). Realizacja w fazie 5 po mgle S9: najpierw prosta wersja do
+**Status:** Przyjęte (decyzja właściciela, sesja 146; ostre piksele, zwierzęta i kamera w sesji 150). Realizacja w fazie 5 po mgle S9: najpierw prosta wersja do
 oceny w grze, dodatki (znaczniki oddziałów, sygnał ataku, animacja kadru) po ocenie.
 
 <a id="d67"></a>

@@ -86,6 +86,12 @@ dots (#66 prototype idea, after the simple version is judged).
 | M5 | Objects: animals, roads, units, houses in Remake's order; road and animal colours in the data file | `minimap.cpp`, data file | ~180 |
 | M6 | Right click: army walk, rally and cutting points; none in replay or spectate | `panel_ui.cpp`, `match_screen.cpp` | ~80 |
 | M7 | Classic mode setting with transparent bands; spectator whole map | settings, `minimap.cpp` | ~60 |
+| M2b | Sharp pixels: each tile a flat square in the mean colour of its seen tile sprite (transition tiles give the transitions), replacing the bilinear vertex colours; light kept; check that remembered terrain keeps the tile look | `minimap.cpp`, tileset colours | ~80 |
+| M8 | Camera bound to the frame: camera centre clamped to the minimap frame, off-map area drawn black like unexplored; zoom unchanged; whole map in classic mode and for a spectator (#66) | `camera.cpp`, `match_screen.cpp`, terrain render | ~80 |
+
+**Done in session 150:** M1-M6. Animals have a layer that is off by default (owner). M6 sets rally points for Barracks
+only (the main view does not for Town Hall); the Woodcutters cutting point has no sim command and is in the backlog.
+Session 150 replaced the bilinear raster with M2b (owner found it blurry).
 
 **Tests.** Critical tests in `tests/game/`: the frame rule (growth only when the box leaves the frame, margin, minimum,
 clamping, whole map), the fit and the pixel-to-tile round trip, the main-colour averaging, and the C++ light function
