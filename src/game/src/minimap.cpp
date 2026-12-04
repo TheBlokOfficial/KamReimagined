@@ -1,7 +1,11 @@
 #include "minimap.hpp"
 
+#include <kr/game/fog_texture.hpp>
+#include <kr/render/terrain_shading.hpp>
+
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <utility>
 
 namespace kr::game {
@@ -231,8 +235,33 @@ namespace kr::game {
         return colors;
     }
 
+    data::Rgb8 lightColour(data::Rgb8 colour, float light) noexcept {
+        const auto add = static_cast<std::int32_t>(std::lround(light * 64.0F));
+        const auto lit = [add](std::uint8_t channel) {
+            return static_cast<std::uint8_t>(clampTo(channel + add, 0, 255));
+        };
+        return {lit(colour.r), lit(colour.g), lit(colour.b)};
+    }
+
+    data::Rgb8 shadeVertexColour(data::Rgb8 colour, float light, std::uint8_t fogLevel) noexcept {
+        const data::Rgb8 lit = lightColour(colour, light);
+        if (fogLevel == 255) {
+            return lit;
+        }
+        const auto toUnit = [](std::uint8_t channel) { return static_cast<float>(channel) / 255.0F; };
+        const auto toByte = [](float channel) {
+            return static_cast<std::uint8_t>(
+                clampTo(static_cast<std::int32_t>(std::lround(channel * 255.0F)), 0, 255));
+        };
+        // The grey level is explored and not visible; the main view's visible share of it is 0.
+        const render::ShadeColour shaded =
+            render::fogShade({toUnit(lit.r), toUnit(lit.g), toUnit(lit.b)}, fogLevel > 0 ? 1.0F : 0.0F, 0.0F);
+        return {toByte(shaded.r), toByte(shaded.g), toByte(shaded.b)};
+    }
+
     std::vector<std::uint8_t> renderMinimap(const sim::TerrainView& terrain,
-                                            std::span<const data::Rgb8> colors, const MinimapFit& fit) {
+                                            std::span<const data::Rgb8> colors, const MinimapShading& shading,
+                                            const MinimapFit& fit) {
         const std::int32_t size = fit.imageSize;
         std::vector<std::uint8_t> image(static_cast<std::size_t>(size) * size * 4, 0);
         for (std::size_t i = 3; i < image.size(); i += 4) {
@@ -241,11 +270,23 @@ namespace kr::game {
         if (terrain.width <= 0 || terrain.height <= 0 || terrain.kinds.empty()) {
             return image;
         }
+        const auto heightAt = [&](std::int32_t x, std::int32_t y) {
+            return static_cast<float>(terrain.heights[terrain.vertexIndex(x, y)]);
+        };
+        // Light, then fog, per vertex; the bilinear mix below blends the shaded colours.
         const auto vertexColor = [&](std::int32_t x, std::int32_t y) {
-            const std::uint8_t kind =
-                terrain
-                    .kinds[terrain.vertexIndex(clampTo(x, 0, terrain.width), clampTo(y, 0, terrain.height))];
-            return kind < colors.size() ? colors[kind] : data::Rgb8{};
+            x = clampTo(x, 0, terrain.width);
+            y = clampTo(y, 0, terrain.height);
+            const std::size_t index = terrain.vertexIndex(x, y);
+            const std::uint8_t kind = terrain.kinds[index];
+            const bool edge = x == 0 || y == 0 || x == terrain.width || y == terrain.height;
+            const bool water = kind < shading.kindWater.size() && shading.kindWater[kind] != 0;
+            const float light = edge ? render::kEdgeLight
+                                     : render::vertexLight(heightAt(x, y), heightAt(x, y + 1),
+                                                           heightAt(x - 1, y), false, water);
+            const data::Rgb8 colour = kind < colors.size() ? colors[kind] : data::Rgb8{};
+            return shadeVertexColour(colour, light,
+                                     index < shading.fogLevels.size() ? shading.fogLevels[index] : 255);
         };
         const std::int64_t maxX = static_cast<std::int64_t>(terrain.width) << kMinimapFractionBits;
         const std::int64_t maxY = static_cast<std::int64_t>(terrain.height) << kMinimapFractionBits;
@@ -276,8 +317,9 @@ namespace kr::game {
         return image;
     }
 
-    Minimap::Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> colors)
-        : m_settings(settings), m_kindColors(std::move(colors)) {
+    Minimap::Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> colors,
+                     std::vector<std::uint8_t> kindWater)
+        : m_settings(settings), m_kindColors(std::move(colors)), m_kindWater(std::move(kindWater)) {
     }
 
     bool Minimap::needsRebuild(const MinimapRebuildKey& key) const noexcept {
@@ -294,7 +336,16 @@ namespace kr::game {
             whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(key.hand), seen.width, seen.height);
         m_frame = nextFrame(m_frame, box, seen.width, seen.height, m_settings, whole);
         m_fit = fitFrame(*m_frame, key.imageSize);
-        m_image = renderMinimap(seen, m_kindColors, m_fit);
+        // The target levels, not the main view's animated ones; a whole-map image has no fog.
+        FogBuffers fog;
+        if (!whole) {
+            buildFogVertices(world.fog(), key.hand, seen.width, seen.height, fog);
+        }
+        std::vector<std::uint8_t> fogLevels(fog.vertices.size() / 2);
+        for (std::size_t i = 0; i < fogLevels.size(); ++i) {
+            fogLevels[i] = fog.vertices[i * 2];
+        }
+        m_image = renderMinimap(seen, m_kindColors, {m_kindWater, fogLevels}, m_fit);
         m_key = key;
     }
 

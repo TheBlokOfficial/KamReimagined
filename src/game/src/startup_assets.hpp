@@ -30,6 +30,8 @@ namespace kr::game {
         // Minimap colour of every terrain kind (mean of its base tile), taken before `tileset` leaves the
         // CPU.
         std::vector<data::Rgb8> kindColors;
+        // Per terrain kind, non-zero for water: the minimap's light lifts water.
+        std::vector<std::uint8_t> kindWater;
         // Road and dig stage pictures; none = overlays are not drawn.
         std::optional<data::TileOverlayRules> overlays;
         // Map object sprites and definitions; empty trees = objects are not drawn.

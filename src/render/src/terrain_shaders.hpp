@@ -66,17 +66,16 @@ bool isWater(ivec2 tile) {
 }
 
 // KaM Remake UpdateLighting: light comes from the lower left, so a vertex above the mean of its south and west
-// neighbours is lit and one below it is shaded; the map border fades to black. Remake divides by 22 in its
-// height units; ours are scaled by 17 / 10 (ADR-0004, point 10), so the divisor is 22 * 17 / 10 = 37.4.
-// Water is lit more and slightly brighter overall; the border stays black.
+// neighbours is lit and one below it is shaded; the map border fades to black. The constants come from the
+// preamble (terrain_shading.hpp), which the minimap shares: vertexLight is the C++ twin of this function.
 float lightAt(ivec2 vertex) {
     if (vertex.x == 0 || vertex.y == 0 || vertex.x == uMapSize.x || vertex.y == uMapSize.y) {
-        return -1.0;
+        return kEdgeLight;
     }
     float slope = heightAt(vertex) - (heightAt(vertex + ivec2(0, 1)) + heightAt(vertex - ivec2(1, 0))) * 0.5;
-    float light = clamp(slope / 37.4, -1.0, 1.0);
+    float light = clamp(slope / kLightDivisor, -1.0, 1.0);
     if (isWater(vertex)) {
-        light = clamp(light * 1.3 + 0.1, -1.0, 1.0);
+        light = clamp(light * kWaterLightScale + kWaterLightBias, -1.0, 1.0);
     }
     return light;
 }

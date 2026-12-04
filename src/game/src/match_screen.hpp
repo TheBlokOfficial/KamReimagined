@@ -56,9 +56,10 @@ namespace kr::game {
         GameUi* ui; // null: a UI file is missing, the world has the whole window
         const ApplicationOptions& options;
         const data::MinimapSettings& minimapSettings;
-        const std::vector<data::Rgb8>& kindColors; // minimap colour per terrain kind
-        SoundDirector* sound = nullptr;            // null: silent run or no sound bank
-        std::string mapName;                       // shown on the Menu page; empty when the match has none
+        const std::vector<data::Rgb8>& kindColors;  // minimap colour per terrain kind
+        const std::vector<std::uint8_t>& kindWater; // per terrain kind, non-zero for water
+        SoundDirector* sound = nullptr;             // null: silent run or no sound bank
+        std::string mapName;                        // shown on the Menu page; empty when the match has none
     };
 
     // One running match with its input: the frame of the match phases (moved from the former Application).
