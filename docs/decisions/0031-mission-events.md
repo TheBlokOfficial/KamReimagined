@@ -66,7 +66,7 @@ E1-E3 merge back to back so the first message is visible with the first merge.
 | E3 | Message stack and window, LIBX text, open, close, delete, horn at gain 4 via an audio gain overload; first visible slice: TSK04 tick 10 | `game`, `ui`, `audio` | ~250 |
 | E4 | Group actions with `OrderSource::Mission`, group and house references, importer P7, P8; visible: TPR06 waves, TSK02 attack | `sim`, `content`, `tools/asset_import` | ~260 |
 | E5a | JSON `count`/`all`/`any`/`outcome`, importer P10; visible: TSK01 armies-dead message | `data`, `content`, `tools/asset_import` | ~150 |
-| E5b | `UnitAttacked`, `on attacked` with attacker binding, importer P9; visible: TSK01 attack response | `sim`, `content`, `tools/asset_import` | ~150 |
+| E5b | `on attacked` with attacker binding on the `UnitAttacked` event added by [ADR-0030](0030-enemy-ai.md) S2 (reused, not added again), importer P9; visible: TSK01 attack response | `sim`, `content`, `tools/asset_import` | ~150 |
 | E6 | `fogShare` as fog-group input, `coverFog`, `reveal`, `revealAroundOwn`, start order; importer P4, P5; visible: TPR01 start view | `content`, `sim` fog, `tools/asset_import` | ~250 |
 | E7 | Start `randomCondition` (P3); visible as AI troops getting hungry | `content`, `sim`, `tools/asset_import` | ~120 |
 | E8 | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2) | `sim`, `content`, `tools/asset_import` | ~200 |
