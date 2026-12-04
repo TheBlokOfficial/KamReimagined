@@ -342,9 +342,17 @@ TEST_CASE("Visible tiles leave out units, flags and houses on hidden tiles", "[g
     const WorldDrawList list = build(world, dat, sprites, {.visibleTiles = visible, .ownHand = {}});
     REQUIRE(list.sprites.size() == 1);
     CHECK(list.sprites[0].y < 8 * 40 + 24);
-    // Row 8 crosses the house's footprint (rows 7 to 9) though not its entrance: another hand's house is
-    // drawn when any footprint tile is visible.
-    CHECK(list.houses.size() == 1);
+    // Row 8 crosses the house's footprint (rows 7 to 9), yet lights no vertex: every vertex needs all its
+    // tiles visible, and those of vertex rows 8 and 9 reach rows 7 and 9.
+    CHECK(list.houses.empty());
+    // Rows 9 and 10 light vertex row 10, the bottom edge of the view extent: another hand's house is drawn
+    // while any vertex of it is lit.
+    for (std::int32_t x = 0; x < view.width; ++x) {
+        visible[view.tileIndex(x, 8)] = 0;
+        visible[view.tileIndex(x, 9)] = 1;
+        visible[view.tileIndex(x, 10)] = 1;
+    }
+    CHECK(build(world, dat, sprites, {.visibleTiles = visible, .ownHand = {}}).houses.size() == 1);
     std::ranges::fill(visible, std::uint8_t{0});
     for (std::int32_t x = 0; x < view.width; ++x) {
         visible[view.tileIndex(x, 10)] = 1;
