@@ -202,3 +202,6 @@ food request, the timer reset when none is ([economy-g4-warrior-food.md](researc
   responding. Plan: create the window first, draw a loading frame (title, version, status line, progress bar from
   existing UI elements), parse files on a worker thread, upload to the GPU in steps with event pumping between them.
   Needs a deviations.md entry first.
+- Fog test gap: no scenario pins that a house plan on grey ground follows remembered heights (S10). Scenario
+  vocabulary cannot change terrain heights without a plan check; needs a key that sets heights at a tick (or houses
+  placed as construction sites) first.
