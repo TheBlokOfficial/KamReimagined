@@ -1,8 +1,8 @@
 #include "shell.hpp"
 
-#include "ai_controllers.hpp"
 #include "content_scenario_driver.hpp"
 
+#include <kr/content/controller_set.hpp>
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/scenario.hpp>
@@ -701,9 +701,10 @@ namespace kr::game {
         }
         // A new match has no AI hand yet (ADR-0030 S1a assigns them), and no controller kind exists to make
         // a saved one again, so the empty factory drops them; a loaded match must not rerun the start pass.
-        session.setControllers(restored ? restoreControllers(restored->controllers, ai::ControllerFactory{})
-                                        : std::vector<ai::Assignment>{},
-                               !restored);
+        session.setControllers(
+            restored ? content::restoreControllers(restored->controllers, ai::ControllerFactory{})
+                     : std::vector<ai::Assignment>{},
+            !restored);
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName

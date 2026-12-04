@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ai_controllers.hpp"
 #include "build_cursor.hpp"
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
@@ -8,6 +7,7 @@
 #include "seen_view.hpp"
 
 #include <kr/content/command_loop.hpp>
+#include <kr/content/controller_set.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
@@ -203,7 +203,7 @@ namespace kr::game {
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
         // The controllers the shared loop runs after every tick, not world state; empty for none yet.
-        ControllerSet m_controllerSet;
+        content::ControllerSet m_controllerSet;
         content::CommandSource m_controllers;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;

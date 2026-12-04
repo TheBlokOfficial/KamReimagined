@@ -1,6 +1,8 @@
 #include "scenario_checks.hpp"
 #include "scenario_support.hpp"
 
+#include <kr/ai/controller.hpp>
+#include <kr/content/controller_set.hpp>
 #include <kr/content/scenario_expect.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -14,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -27,6 +30,11 @@ namespace {
     namespace fs = std::filesystem;
     using kr::content::CommandLogEntry;
     using kr::content::CommandSource;
+    using kr::content::ControllerSet;
+    using kr::content::controllerSource;
+    using kr::content::restoreControllers;
+    using kr::content::saveControllers;
+    using kr::content::SavedController;
     using kr::content::Scenario;
     using kr::content::ScenarioEvaluator;
     using kr::content::ScenarioRun;
@@ -54,9 +62,10 @@ namespace {
     // Runs `scenario` to `end` through the command loop into `log`. `observe(world)` is called at tick 0 and
     // after every World::tick(), before the controllers (where the replay, which has none, compares);
     // `settled(world)` after the controllers, where a save keeps what they queued.
-    void runRecorded(Scenario& scenario, std::uint32_t end, std::vector<CommandLogEntry>& log,
-                     const CommandSource& observe, const CommandSource& settled) {
-        ScenarioRun run(scenario, {}, &log);
+    void runRecorded(Scenario& scenario, const ControllerSet& controllers, std::uint32_t end,
+                     std::vector<CommandLogEntry>& log, const CommandSource& observe,
+                     const CommandSource& settled) {
+        ScenarioRun run(scenario, controllerSource(controllers), &log);
         observe(scenario.world);
         run.start();
         settled(scenario.world);
@@ -64,6 +73,13 @@ namespace {
             run.advance(1, observe);
             settled(scenario.world);
         }
+    }
+
+    // The controllers of a loaded save. Scenario files declare no AI yet (ADR-0030 S1a), so the parts, and
+    // the set, are empty and the run keeps no controller source.
+    ControllerSet restoredControllers(const std::vector<SavedController>& parts) {
+        return std::make_shared<std::vector<kr::ai::Assignment>>(
+            restoreControllers(parts, kr::ai::ControllerFactory{}));
     }
 
     struct HashSeries {
@@ -97,11 +113,13 @@ namespace {
 
         HashSeries first;
         std::vector<std::byte> saved;
+        std::vector<SavedController> savedControllers;
         std::uint64_t hashAtSave = 0;
+        const ControllerSet controllers = std::make_shared<std::vector<kr::ai::Assignment>>();
         const std::vector<std::byte> startSnapshot = saveToMemory(scenario.world); // before the first tick
         std::vector<CommandLogEntry> log;
         runRecorded(
-            scenario, end, log,
+            scenario, controllers, end, log,
             [&](const kr::sim::World& world) {
                 evaluator.observe(world);
                 watch.observe(world);
@@ -113,6 +131,7 @@ namespace {
             [&](const kr::sim::World& world) {
                 if (world.tickCount() == saveTick) {
                     saved = saveToMemory(world);
+                    savedControllers = saveControllers(*controllers);
                     hashAtSave = stateHash(world);
                 }
             });
@@ -170,7 +189,8 @@ namespace {
                 // Covers the saved but unhashed state, such as the older chart samples.
                 fail("save/load at tick " + std::to_string(saveTick) + ": re-saved bytes differ");
             } else {
-                ScenarioRun run(resumed);
+                ScenarioRun run(resumed,
+                                controllerSource(restoredControllers(savedControllers))); // no start()
                 run.advance(end - saveTick);
                 const std::uint64_t hash = stateHash(resumed.world);
                 if (hash != first.last) {
@@ -186,10 +206,13 @@ namespace {
         if (!scenario.orders.empty() && scenario.orders.front().tick < end) {
             const std::uint32_t queueTick = scenario.orders.front().tick;
             Scenario queued = loadScenarioFile(path);
-            ScenarioRun run(queued);
+            const ControllerSet queuedControllers = std::make_shared<std::vector<kr::ai::Assignment>>();
+            ScenarioRun run(queued, controllerSource(queuedControllers));
+            run.start();
             run.advance(queueTick);
             run.issueDue(queued.world);
             const std::vector<std::byte> bytes = saveToMemory(queued.world);
+            const std::vector<SavedController> queuedParts = saveControllers(*queuedControllers);
             Scenario resumed = loadScenarioFile(path);
             loadFromMemory(bytes, resumed);
             if (stateHash(resumed.world) != stateHash(queued.world)) {
@@ -199,7 +222,7 @@ namespace {
                 // The loaded queue holds this tick's orders, so the new run starts after the tick applies
                 // them.
                 resumed.world.tick();
-                ScenarioRun rest(resumed);
+                ScenarioRun rest(resumed, controllerSource(restoredControllers(queuedParts)));
                 rest.advance(end - queueTick - 1);
                 const std::uint64_t hash = stateHash(resumed.world);
                 if (hash != first.last) {

@@ -2,7 +2,7 @@
 
 #include <kr/ai/command_sink.hpp>
 #include <kr/ai/controller.hpp>
-#include <kr/content/command_loop.hpp>
+#include <kr/content/controller_set.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/core/binary_stream.hpp>
@@ -63,56 +63,23 @@ namespace {
         std::uint32_t m_rng = 12'345;
     };
 
-    using Controllers = std::shared_ptr<std::vector<kr::ai::Assignment>>;
+    using kr::content::ControllerSet;
 
-    Controllers freshControllers() {
+    ControllerSet freshControllers() {
         auto controllers = std::make_shared<std::vector<kr::ai::Assignment>>();
         controllers->push_back({.hand = 0, .controller = std::make_unique<CountingController>()});
         return controllers;
     }
 
-    // As the game's adapter: each controller with its hand's view and a sink enqueueing as that hand.
-    kr::content::CommandSource source(const Controllers& controllers) {
-        return [controllers](kr::sim::World& world) {
-            for (kr::ai::Assignment& assignment : *controllers) {
-                const kr::sim::PlayerView view(world, assignment.hand);
-                kr::ai::CommandSink sink(assignment.hand, [&world](const kr::sim::IssuedCommand& issued) {
-                    world.enqueue(issued.hand, issued.command);
-                });
-                assignment.controller->update(view, sink);
-            }
-        };
-    }
-
-    std::vector<SavedController> saveParts(const Controllers& controllers) {
-        std::vector<SavedController> parts;
-        for (const kr::ai::Assignment& assignment : *controllers) {
-            const kr::ai::Controller& controller = *assignment.controller;
-            parts.push_back({.assignment = {.hand = assignment.hand,
-                                            .kind = controller.kind(),
-                                            .setupVersion = controller.setupVersion(),
-                                            .setup = controller.saveSetup()},
-                             .state = {.kind = controller.kind(),
-                                       .version = controller.stateVersion(),
-                                       .bytes = controller.saveState()}});
-        }
-        return parts;
-    }
-
-    Controllers restoreParts(const std::vector<SavedController>& parts) {
+    ControllerSet restoreParts(const std::vector<SavedController>& parts) {
         const kr::ai::ControllerFactory factory =
             [](std::uint32_t kind, std::uint32_t,
                std::span<const std::byte>) -> std::unique_ptr<kr::ai::Controller> {
             return kind == kKind ? std::make_unique<CountingController>() : nullptr;
         };
-        auto controllers = std::make_shared<std::vector<kr::ai::Assignment>>();
-        for (const SavedController& part : parts) {
-            auto controller = kr::ai::restoreController(
-                factory, part.assignment.kind, part.assignment.setupVersion, part.assignment.setup,
-                part.state.kind, part.state.version, part.state.bytes);
-            REQUIRE(controller != nullptr);
-            controllers->push_back({.hand = part.assignment.hand, .controller = std::move(controller)});
-        }
+        auto controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
+            kr::content::restoreControllers(parts, factory));
+        REQUIRE(controllers->size() == parts.size());
         return controllers;
     }
 
@@ -131,25 +98,26 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     kr::content::Scenario whole = loadTestScenario("build_road_work");
     std::vector<CommandLogEntry> wholeLog;
     {
-        kr::content::ScenarioRun run(whole, source(freshControllers()), &wholeLog);
+        kr::content::ScenarioRun run(whole, kr::content::controllerSource(freshControllers()), &wholeLog);
         run.start();
         run.advance(kEnd);
     }
 
     kr::content::Scenario first = loadTestScenario("build_road_work");
-    const Controllers firstControllers = freshControllers();
+    const ControllerSet firstControllers = freshControllers();
     std::vector<CommandLogEntry> firstLog;
-    kr::content::ScenarioRun firstRun(first, source(firstControllers), &firstLog);
+    kr::content::ScenarioRun firstRun(first, kr::content::controllerSource(firstControllers), &firstLog);
     firstRun.start();
     firstRun.advance(kSaveTick);
     const std::vector<std::byte> saved = saveToMemory(first.world);
-    const std::vector<SavedController> parts = saveParts(firstControllers);
+    const std::vector<SavedController> parts = kr::content::saveControllers(*firstControllers);
 
     kr::content::Scenario resumed = loadTestScenario("build_road_work");
     loadFromMemory(saved, resumed);
     std::vector<CommandLogEntry> resumedLog;
     {
-        kr::content::ScenarioRun run(resumed, source(restoreParts(parts)), &resumedLog); // no start(): loaded
+        kr::content::ScenarioRun run(resumed, kr::content::controllerSource(restoreParts(parts)),
+                                     &resumedLog); // no start(): loaded
         run.advance(kEnd - kSaveTick);
     }
 

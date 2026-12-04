@@ -1,12 +1,11 @@
-#include "ai_controllers.hpp"
-
+#include <kr/content/controller_set.hpp>
 #include <kr/sim/world.hpp>
 
 #include <utility>
 
-namespace kr::game {
+namespace kr::content {
 
-    content::CommandSource controllerSource(ControllerSet controllers) {
+    CommandSource controllerSource(ControllerSet controllers) {
         if (!controllers || controllers->empty()) {
             return {};
         }
@@ -22,8 +21,8 @@ namespace kr::game {
         };
     }
 
-    std::vector<content::SavedController> saveControllers(const std::vector<ai::Assignment>& controllers) {
-        std::vector<content::SavedController> saved;
+    std::vector<SavedController> saveControllers(const std::vector<ai::Assignment>& controllers) {
+        std::vector<SavedController> saved;
         saved.reserve(controllers.size());
         for (const ai::Assignment& assignment : controllers) {
             const ai::Controller& controller = *assignment.controller;
@@ -38,10 +37,10 @@ namespace kr::game {
         return saved;
     }
 
-    std::vector<ai::Assignment> restoreControllers(std::span<const content::SavedController> saved,
+    std::vector<ai::Assignment> restoreControllers(std::span<const SavedController> saved,
                                                    const ai::ControllerFactory& factory) {
         std::vector<ai::Assignment> controllers;
-        for (const content::SavedController& part : saved) {
+        for (const SavedController& part : saved) {
             std::unique_ptr<ai::Controller> controller = ai::restoreController(
                 factory, part.assignment.kind, part.assignment.setupVersion, part.assignment.setup,
                 part.state.kind, part.state.version, part.state.bytes);

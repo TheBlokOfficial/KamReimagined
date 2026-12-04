@@ -66,14 +66,15 @@ namespace kr::game {
 
     void GameSession::setControllers(std::vector<ai::Assignment> controllers, bool newMatch) {
         m_controllerSet = std::make_shared<std::vector<ai::Assignment>>(std::move(controllers));
-        m_controllers = controllerSource(m_controllerSet);
+        m_controllers = content::controllerSource(m_controllerSet);
         if (newMatch) {
             content::startCommandLoop(m_world, m_controllers);
         }
     }
 
     std::vector<content::SavedController> GameSession::savedControllers() const {
-        return m_controllerSet ? saveControllers(*m_controllerSet) : std::vector<content::SavedController>{};
+        return m_controllerSet ? content::saveControllers(*m_controllerSet)
+                               : std::vector<content::SavedController>{};
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
