@@ -202,6 +202,10 @@ namespace kr::game {
                 result.options.dynamicFog = true;
                 continue;
             }
+            if (arg == "--unlock-campaigns") {
+                result.options.unlockCampaigns = true;
+                continue;
+            }
             if (arg == "--terrain-editor") {
                 result.options.terrainEditor = true;
                 continue;

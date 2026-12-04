@@ -53,6 +53,9 @@ namespace kr::game {
         // --dynamic-fog: a --map or generated match plays dynamic fog (ADR-0029), as a skirmish from the menu
         // does; without it the command line keeps classic fog. Until the S5 mode selector lands.
         bool dynamicFog = false;
+        // --unlock-campaigns: development and testing switch; every campaign mission is selectable regardless
+        // of the saved progress.
+        bool unlockCampaigns = false;
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.
         std::string language = "pol";
@@ -92,7 +95,8 @@ namespace kr::game {
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json>] "
-        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] [--terrain-editor]";
+        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] "
+        "[--unlock-campaigns (dev/testing: all campaign missions selectable)]";
 
     struct MapPathResult {
         std::filesystem::path path; // the .map file to load

@@ -2,6 +2,8 @@ kr_add_module(data
         DEPS core
         SOURCES
         src/build_menu.cpp
+        src/campaign_info.cpp
+        src/campaign_progress.cpp
         src/combat_rules.cpp
         src/deposit_table.cpp
         src/fntx_file.cpp

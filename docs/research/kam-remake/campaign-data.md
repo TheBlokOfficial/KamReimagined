@@ -24,8 +24,9 @@ later (`:1132-1134`).
 - `Byte` mission count (`fMapCount: Byte`, `:39`, `:511`).
 - Per mission: `TKMPointW Flag` (X, Y as `Word`, `KM_Points.pas:57-58`); `Byte NodeCount`; `NodeCount` × `TKMPointW`
   (campaign-map path dots, max `MAX_CAMP_NODES = 64`); `TKMBriefingCorner` written with `SizeOf` (enum: `bcBottomRight`,
-  `bcBottomLeft`, `:16`, `:520`, `:607`). Size of the enum: not verified (a `TKMBriefingCorner` enum is usually 1 byte in
-  Delphi; check the `SizeOf` in code before writing a reader).
+  `bcBottomLeft`, `:16`, `:520`, `:607`). Verified against the installed TSK and TPR files (our parser consumes them to
+  the last byte): the enum is 1 byte (0 = bottom right, 1 = bottom left) and the `ReadBytes` length prefix is a 2-byte
+  Word (`03 00 'T' 'S' 'K'`, then the count byte).
 - `MAX_CAMP_MAPS = 64` (`:12`). The Flag is the node on the campaign map where the mission flag sits; the nodes are the
   dots drawn between flags (the menu animates them, `KM_GUIMenuCampaign.pas:352-359`).
 
@@ -34,6 +35,8 @@ later (`:1132-1134`).
 - 1 legacy mission title template (`%d`); 3 mission title template (must have one `%d`, may have `%s`);
 - 10 + i briefing text of mission i (0-based);
 - Mission name in the mission's own libx: ID 200 (`KM_ResTexts.pas:19`, `KM_Campaigns.pas:576-577`, `|` replaced by space).
+  The shipped TSK and TPR mission libx files have no ID 200 (ID 0 is the mission's goal hint), so the name is the
+  campaign template (ID 3, else 1) with `%d` = index + 1.
 
 **Mission `.txt`.** Read by `TKMMapTxtInfo.LoadTXTInfo` (`KM_Maps.pas:1152-1230`): line-based keys `Author`, `Version`,
 `BigDesc`/`BigDescLIBX`, `SmallDesc`/`SmallDescLIBX`, `SetCoop`, and others (difficulty levels via `HasDifficultyLevels`).
@@ -102,8 +105,6 @@ File read as UTF-8 with fallback to ANSI. Observable: the mission name and text 
 
 ## Open questions
 
-- Size of the `TKMBriefingCorner` enum and the length prefix of `ReadBytes` (`KM_CommonClasses.pas:465`) for an exact
-  `info.cmp` reader. Not verified: the binary file itself could not be read here.
 - Whether missions 1 to 3 of TSK and TPR use `campaigndata.script` state. Not checked; see
   [campaign-scripts-difficulty.md](campaign-scripts-difficulty.md).
 - Which hand is the human in campaign maps (map-driven, `KM_Game.pas:607`); the rule for AI is in the mission script,
