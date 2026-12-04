@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "A grey tile remembered as blocked refuses walk and rally (ADR-0029 S11b): hand 0's militia sees hand 1's store at (9,8), walks east out of sight, and hand 1 demolishes the store there. Hand 0 still remembers the house, so World::canOrderWalk and the barracks' rally point refuse its tile although the live ground is free. After the militia walks back and sees the empty ground both accept it. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [4, 10] },
+    { "id": "store", "type": "store", "owner": 1, "at": [9, 8] }
+  ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [5, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [34, 5], "facing": "E" },
+    { "tick": 610, "hand": 1, "demolish": { "house": "store" } },
+    { "tick": 660, "hand": 0, "rallyPoint": { "house": "barracks", "at": [9, 8] } },
+    { "tick": 700, "group": "scout", "walk": [5, 5], "facing": "W" },
+    { "tick": 1500, "hand": 0, "rallyPoint": { "house": "barracks", "at": [9, 8] } }
+  ],
+  "expect": [
+    { "at": 3, "tile": [9, 8], "visible": true, "seenHouse": true },
+    { "at": 650, "house": "store", "destroyed": true },
+    { "at": 650, "tile": [9, 8], "visible": false, "seenHouse": true },
+    { "at": 650, "group": "scout", "canOrderWalk": { "tile": [9, 8], "allowed": false } },
+    { "at": 670, "house": "barracks", "rallyPoint": false },
+    { "at": 1400, "tile": [9, 8], "visible": true, "seenHouse": false },
+    { "at": 1400, "group": "scout", "canOrderWalk": { "tile": [9, 8], "allowed": true } },
+    { "at": 1510, "house": "barracks", "rallyPoint": [9, 8] }
+  ]
+}

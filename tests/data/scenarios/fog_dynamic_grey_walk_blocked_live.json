@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "Walk and rally onto a grey tile follow what the owner remembers (ADR-0029 S11b): hand 0's militia sees hand 1's site at (33,10) and walks away; in grey hand 1 digs a school there. Hand 0 remembers open grass, so World::canOrderWalk and the barracks' rally point accept the tile (32,9) that is locked live, and the walk order replaces the unreachable target with the nearest reachable tile. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "roads": [ [23, 8], [24, 8], [25, 8], [26, 8], [27, 8], [28, 8] ],
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [
+    { "id": "barracks", "type": "barracks", "owner": 0, "at": [4, 10] },
+    { "id": "store1", "type": "store", "owner": 1, "at": [24, 7], "wares": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 1, "at": [25, 8] },
+    { "id": "digger", "type": "builder", "owner": 1, "at": [31, 11] }
+  ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [31, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [8, 3], "facing": "W" },
+    { "tick": 500, "hand": 1, "housePlan": { "type": "school", "at": [33, 10] } },
+    { "tick": 1450, "hand": 0, "rallyPoint": { "house": "barracks", "at": [32, 9] } },
+    { "tick": 1450, "group": "scout", "walk": [32, 9], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [32, 9], "visible": true },
+    { "at": 1400, "tile": [32, 9], "visible": false, "explored": true, "lock": "digged", "seenOverlay": "none" },
+    { "at": 1400, "group": "scout", "canOrderWalk": { "tile": [32, 9], "allowed": true } },
+    { "at": 1460, "house": "barracks", "rallyPoint": [32, 9] },
+    { "by": 2800, "group": "scout", "orderDone": true, "distance": { "tile": [32, 9], "min100": 100, "max100": 400 } }
+  ]
+}

@@ -39,6 +39,7 @@ namespace kr::content {
         std::string subject; // starts every failure, ends with a space (a count's does not)
         std::string out;     // the failures of the entry, joined with "; "
         const sim::Group* group = nullptr;
+        sim::EntityId<sim::Group> groupId;
         std::vector<std::pair<std::size_t, const sim::Unit*>> living; // group: slot, living member
         const sim::Unit* unit = nullptr;                              // unit: null when dead or gone
         sim::EntityId<sim::Unit> unitId;
