@@ -6,6 +6,7 @@
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/render/terrain_shading.hpp>
 #include <kr/render/tile_overlays.hpp>
 
 #include <algorithm>
@@ -49,7 +50,8 @@ namespace kr::render {
                    "u;\nconst uint kFirstGradientImage = " + std::to_string(kFirstGradientMaskImage) +
                    "u;\nconst uint kTileInfoOffsetShift = " + std::to_string(kTileInfoOffsetShift) +
                    "u;\nconst uint kOverlayLayerMask = " + std::to_string(kOverlayLayerMask) +
-                   "u;\nconst uint kOverlayRotationShift = " + std::to_string(kOverlayRotationShift) + "u;\n";
+                   "u;\nconst uint kOverlayRotationShift = " + std::to_string(kOverlayRotationShift) +
+                   "u;\n" + lightConstantsGlsl();
         }
 
         // The texel of every overlayEntries() picture; all 0 (nothing drawn) without overlay rules or for a

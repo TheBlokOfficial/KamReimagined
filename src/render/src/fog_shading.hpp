@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/render/terrain_shading.hpp>
 
 #include <string>
 
@@ -15,8 +16,12 @@ namespace kr::render {
     inline std::string fogShadingGlsl() {
         return "const float kFogGrey = " + std::to_string(static_cast<int>(kFogGreyLevel)) +
                ".0 / 255.0;\n"
-               "const float kFogGreyBrightness = 0.6;\n"
-               "const float kFogGreySaturation = 0.5;\n"
+               "const float kFogGreyBrightness = " +
+               std::to_string(kFogGreyBrightness) +
+               ";\n"
+               "const float kFogGreySaturation = " +
+               std::to_string(kFogGreySaturation) +
+               ";\n"
                "vec3 fogShade(vec3 colour, float explored, float visible) {\n"
                "    float luma = dot(colour, vec3(0.299, 0.587, 0.114));\n"
                "    vec3 grey = mix(vec3(luma), colour, kFogGreySaturation) * kFogGreyBrightness;\n"

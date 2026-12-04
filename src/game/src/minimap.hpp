@@ -98,10 +98,25 @@ namespace kr::game {
     [[nodiscard]] std::vector<data::Rgb8> kindColors(std::span<const data::TerrainBaseTile> baseTiles,
                                                      std::span<const data::Rgb8> tileColors);
 
-    // Opaque RGBA, imageSize x imageSize, row-major: each pixel is the bilinear blend of the four vertex
-    // colours around its tile position, bands black.
+    // Per-vertex shading of the image. Empty `fogLevels` means no fog.
+    struct MinimapShading {
+        std::span<const std::uint8_t> kindWater; // per terrain kind: non-zero for water
+        std::span<const std::uint8_t>
+            fogLevels; // per vertex, row-major: 0 unexplored, grey level, 255 visible
+    };
+
+    // The colour of one vertex after light and fog. The light is added, `colour + round(light * 64)` per
+    // channel (Remake), clamped; fog level 0 is black, the grey level the darkened look, 255 plain.
+    [[nodiscard]] data::Rgb8 shadeVertexColour(data::Rgb8 colour, float light,
+                                               std::uint8_t fogLevel) noexcept;
+    // The same without fog.
+    [[nodiscard]] data::Rgb8 lightColour(data::Rgb8 colour, float light) noexcept;
+
+    // Opaque RGBA, imageSize x imageSize, row-major: each pixel is the bilinear blend of the four shaded
+    // vertex colours around its tile position, bands black.
     [[nodiscard]] std::vector<std::uint8_t> renderMinimap(const sim::TerrainView& terrain,
                                                           std::span<const data::Rgb8> kindColors,
+                                                          const MinimapShading& shading,
                                                           const MinimapFit& fit);
 
     // What a rebuilt image depends on besides the 10-tick timer.
@@ -119,7 +134,8 @@ namespace kr::game {
 
     class Minimap {
     public:
-        Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> kindColors);
+        Minimap(data::MinimapSettings settings, std::vector<data::Rgb8> kindColors,
+                std::vector<std::uint8_t> kindWater);
 
         // True when the image is missing or the key differs from the one it was built for. Several ticks may
         // run per frame, so the tick is compared by its bucket, not by a counter.
@@ -134,6 +150,7 @@ namespace kr::game {
     private:
         data::MinimapSettings m_settings;
         std::vector<data::Rgb8> m_kindColors;
+        std::vector<std::uint8_t> m_kindWater;
         std::optional<MinimapRebuildKey> m_key;
         std::optional<MinimapFrame> m_frame;
         MinimapFit m_fit;

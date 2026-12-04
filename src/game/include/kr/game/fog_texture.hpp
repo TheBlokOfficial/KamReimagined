@@ -18,9 +18,10 @@ namespace kr::game {
         std::vector<std::uint8_t> exploredTiles;
     };
 
-    // A vertex takes the highest level of the up to 4 tiles that touch it, so a visible tile is lit at all
-    // four corners and the unexplored ring around it is one tile of soft edge. In classic mode `fog` makes
-    // visible mean explored, so no tile is ever grey. A `hand` the fog does not track sees everything.
+    // A vertex takes the lowest level of the up to 4 tiles that touch it, so a vertex is lit only where all
+    // its tiles are visible and the unexplored ring around them is one tile of soft edge. In classic mode
+    // `fog` makes visible mean explored, so no tile is ever grey. A `hand` the fog does not track sees
+    // everything.
     void buildFogVertices(const sim::FogState& fog, std::uint8_t hand, std::int32_t width,
                           std::int32_t height, FogBuffers& out);
 

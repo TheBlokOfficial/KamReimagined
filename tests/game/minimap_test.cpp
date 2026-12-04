@@ -1,5 +1,8 @@
 #include "minimap.hpp"
 
+#include <kr/render/terrain_shading.hpp>
+
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
@@ -181,6 +184,53 @@ TEST_CASE("meanTileColors averages the sprite pixels and leaves empty slots blac
     const auto kinds = kindColors(bases, colors);
     CHECK(kinds[0].g == 30);
     CHECK(kinds[1].g == 0); // tile 5 has no sprite
+}
+
+// The numbers of the terrain shader's lightAt (terrain_shaders.hpp): divisor 22 * 17 / 10, water * 1.3 + 0.1.
+TEST_CASE("vertexLight follows the terrain shader's light", "[game][minimap]") {
+    using kr::render::vertexLight;
+    CHECK(vertexLight(80, 50, 50, true, false) == -1.0F); // the map border, whatever the slope
+    CHECK(vertexLight(80, 50, 50, true, true) == -1.0F);
+    CHECK(vertexLight(50, 50, 50, false, false) == 0.0F);
+    CHECK(vertexLight(80, 50, 50, false, false) == Catch::Approx(30.0F / 37.4F));
+    CHECK(vertexLight(200, 50, 50, false, false) == 1.0F); // clamped
+    CHECK(vertexLight(0, 20, 17.4F, false, false) == Catch::Approx(-0.5F));
+    CHECK(vertexLight(50, 50, 50, false, true) == Catch::Approx(0.1F));
+    CHECK(vertexLight(0, 20, 17.4F, false, true) == Catch::Approx(-0.55F));
+    CHECK(vertexLight(80, 50, 50, false, true) == 1.0F); // water clamps too
+}
+
+TEST_CASE("the minimap adds the light to each channel and clamps", "[game][minimap]") {
+    const kr::data::Rgb8 base{100, 200, 10};
+    const auto up = lightColour(base, 0.5F); // +32
+    CHECK(up.r == 132);
+    CHECK(up.g == 232);
+    CHECK(up.b == 42);
+    const auto down = lightColour(base, -1.0F); // -64
+    CHECK(down.r == 36);
+    CHECK(down.g == 136);
+    CHECK(down.b == 0); // clamped
+    CHECK(lightColour(base, 1.0F).g == 255);
+    CHECK(lightColour(base, 0.0F).r == 100);
+}
+
+TEST_CASE("fogShade levels: unexplored black, remembered grey, visible plain", "[game][minimap]") {
+    const kr::data::Rgb8 colour{200, 100, 50};
+    const auto black = shadeVertexColour(colour, 0.0F, 0);
+    CHECK(black.r == 0);
+    CHECK(black.g == 0);
+    CHECK(black.b == 0);
+    const auto plain = shadeVertexColour(colour, 0.0F, 255);
+    CHECK(plain.r == 200);
+    CHECK(plain.g == 100);
+    CHECK(plain.b == 50);
+    // luma 0.299 * 200 + 0.587 * 100 + 0.114 * 50 = 124.2; grey = (luma + (c - luma) / 2) * 0.6
+    const auto grey = shadeVertexColour(colour, 0.0F, kr::render::kFogGreyLevel);
+    CHECK(grey.r == 97);
+    CHECK(grey.g == 67);
+    CHECK(grey.b == 52);
+    // The light is applied before the fog.
+    CHECK(shadeVertexColour(colour, 1.0F, 255).r == 255);
 }
 
 TEST_CASE("minimap settings parse and reject bad files", "[game][minimap]") {
