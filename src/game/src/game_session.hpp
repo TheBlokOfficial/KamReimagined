@@ -104,6 +104,8 @@ namespace kr::game {
         [[nodiscard]] std::optional<std::pair<float, float>> unitMapPoint(sim::EntityId<sim::Unit> id) const;
 
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
+        // The terrain as the local hand last saw it; current after draw().
+        [[nodiscard]] sim::TerrainView seenTerrain() const { return m_seenView.view(m_world); }
         // Temporary fog animation debug panel (fog_debug_animation.hpp).
         [[nodiscard]] FogAnimation& fogAnimation() noexcept { return m_fogAnimation; }
 

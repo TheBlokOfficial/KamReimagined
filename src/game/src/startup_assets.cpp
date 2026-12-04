@@ -164,13 +164,13 @@ namespace kr::game {
         // Taken before the terrain kinds move into the assets.
         auto baseTiles = simData.data->terrainKinds.baseTiles();
         // The minimap's terrain colours; the sprites leave the CPU once the renderer has them.
-        auto tileColors = meanTileColors(tileset.file.sprites);
+        auto kinds = kindColors(baseTiles, meanTileColors(tileset.file.sprites));
         StartupAssets assets{.sim = std::move(*simData.data),
                              .baseTiles = std::move(baseTiles),
                              .importData = std::move(*importData.data),
                              .maskTiles = std::move(maskTiles.tileIds),
                              .tileset = std::move(tileset.file.sprites),
-                             .tileColors = std::move(tileColors),
+                             .kindColors = std::move(kinds),
                              .overlays = std::nullopt,
                              .trees = {},
                              .houses = {},

@@ -663,6 +663,7 @@ namespace kr::game {
         }
         m_match.emplace(
             MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
+                      m_assets.minimapSettings, m_assets.kindColors,
                       m_soundDirector ? &*m_soundDirector : nullptr,
                       m_saveTemplate ? m_saveTemplate->header.mapName : description},
             std::move(session), inputOptions, description,

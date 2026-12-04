@@ -27,8 +27,9 @@ namespace kr::game {
         // Backing storage of render::TerrainTileInputs, alive until TerrainRenderer::create() returns.
         std::vector<std::uint16_t> maskTiles;
         std::vector<data::RxxSprite> tileset;
-        // Mean colour of every tileset sprite, by tile id; the minimap's terrain colours. Outlives `tileset`.
-        std::vector<data::Rgb8> tileColors;
+        // Minimap colour of every terrain kind (mean of its base tile), taken before `tileset` leaves the
+        // CPU.
+        std::vector<data::Rgb8> kindColors;
         // Road and dig stage pictures; none = overlays are not drawn.
         std::optional<data::TileOverlayRules> overlays;
         // Map object sprites and definitions; empty trees = objects are not drawn.

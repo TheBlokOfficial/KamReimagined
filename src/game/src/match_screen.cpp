@@ -81,6 +81,7 @@ namespace kr::game {
                              Autosave autosave, SaveAs saveAs)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
           m_mapName(host.mapName), m_options(host.options), m_session(std::move(session)),
+          m_minimap(host.minimapSettings, host.kindColors),
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize(), m_window.contentScale())
                                     : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
@@ -458,6 +459,19 @@ namespace kr::game {
                            m_input.houseSelection(), marks, m_input.localHand(), pending);
             // After the world, with its own whole-window viewport.
             if (m_ui) {
+                const sim::World& world = m_session.world();
+                const MinimapRebuildKey key{.tickBucket = static_cast<std::uint32_t>(world.tickCount() / 10),
+                                            .hand = m_input.localHand(),
+                                            .fogMode = world.fog().mode(),
+                                            .uiScale = m_uiScale,
+                                            .windowWidth = size.width,
+                                            .windowHeight = size.height,
+                                            .imageSize = m_ui->minimapImageSize(),
+                                            .wholeMap = false};
+                if (m_minimap.needsRebuild(key)) {
+                    m_minimap.rebuild(world, m_session.seenTerrain(), key);
+                    m_ui->setMinimapImage(key.imageSize, m_minimap.rgba());
+                }
                 m_ui->draw({size.width, size.height}, m_input.march().image());
             }
         }
