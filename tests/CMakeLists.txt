@@ -71,6 +71,7 @@ kr_add_tests(data
         data/own_texts_test.cpp
         data/scenario_palette_test.cpp
         data/mission_unlocks_test.cpp
+        data/mission_events_test.cpp
         data/goal_sets_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts"
@@ -88,7 +89,8 @@ target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_ima
 
 kr_add_tests(asset_import
     SOURCES
-        asset_import/unlock_script_test.cpp)
+        asset_import/unlock_script_test.cpp
+        asset_import/campaign_script_test.cpp)
 
 kr_add_tests(sim
     SOURCES

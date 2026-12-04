@@ -39,6 +39,29 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
             DEPENDS asset_import ${unlock_scripts}
             COMMENT "Importing mission unlock files")
     list(APPEND KR_GAME_DATA_OUTPUTS "${unlock_stamp}")
+
+    # Mission events (ADR-0031): the time-triggered messages of all 34 campaign scripts; a mission with none gets
+    # no file.
+    set(KR_EVENT_MISSIONS)
+    foreach (n RANGE 1 20)
+        list(APPEND KR_EVENT_MISSIONS "TSK${n}")
+    endforeach ()
+    foreach (n RANGE 1 14)
+        list(APPEND KR_EVENT_MISSIONS "TPR${n}")
+    endforeach ()
+    list(TRANSFORM KR_EVENT_MISSIONS REPLACE "^(TSK|TPR)([0-9])$" "\\10\\2")
+    set(events_stamp "${CMAKE_CURRENT_BINARY_DIR}/data/events/imported.stamp")
+    set(event_scripts)
+    foreach (mission IN LISTS KR_EVENT_MISSIONS)
+        file(GLOB_RECURSE mission_scripts "${KR_KAM_REMAKE_DIR}/Campaigns/*/${mission}/${mission}.script")
+        list(APPEND event_scripts ${mission_scripts})
+    endforeach ()
+    add_custom_command(OUTPUT "${events_stamp}"
+            COMMAND asset_import --events "${KR_KAM_REMAKE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/data" ${KR_EVENT_MISSIONS}
+            COMMAND ${CMAKE_COMMAND} -E touch "${events_stamp}"
+            DEPENDS asset_import ${event_scripts}
+            COMMENT "Importing mission event files")
+    list(APPEND KR_GAME_DATA_OUTPUTS "${events_stamp}")
 endif ()
 add_custom_target(kam_reimagined_data ALL DEPENDS ${KR_GAME_DATA_OUTPUTS})
 add_dependencies(kam_reimagined kam_reimagined_data)

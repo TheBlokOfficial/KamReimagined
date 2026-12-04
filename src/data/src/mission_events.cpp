@@ -19,8 +19,8 @@ namespace kr::data {
                 return false;
             }
             JsonValue time;
-            if (!jf::requireMember(value, "time", time, error) ||
-                !jf::expectObject(time, "'time'", error) || !jf::checkKeys(time, {"op", "ticks"}, error)) {
+            if (!jf::requireMember(value, "time", time, error) || !jf::expectObject(time, "'time'", error) ||
+                !jf::checkKeys(time, {"op", "ticks"}, error)) {
                 return false;
             }
             return jf::readNameMember(time, "op", kOpNames, when.op, error) &&
@@ -34,8 +34,10 @@ namespace kr::data {
             JsonValue body;
             MessageAction message;
             if (!jf::requireMember(value, "message", body, error) ||
-                !jf::expectObject(body, "'message'", error) || !jf::checkKeys(body, {"hand", "text"}, error) ||
-                !jf::readIntegerMember(body, "hand", message.hand, error, std::uint8_t{0}, std::uint8_t{15}) ||
+                !jf::expectObject(body, "'message'", error) ||
+                !jf::checkKeys(body, {"hand", "text"}, error) ||
+                !jf::readIntegerMember(body, "hand", message.hand, error, std::uint8_t{0},
+                                       std::uint8_t{15}) ||
                 !jf::readIntegerMember(body, "text", message.text, error)) {
                 return false;
             }

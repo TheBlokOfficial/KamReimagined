@@ -13,7 +13,8 @@ using namespace kr;
 
 TEST_CASE("a script that is not the shared lock frame is refused", "[asset_import][unlocks]") {
     const asset_import::UnlockImportResult result = asset_import::importMissionUnlocks(
-        "procedure OnMissionStart();\nbegin\n  Actions.HouseAllow(1, 5, false);\nend;",
+        asset_import::readCampaignScript(
+            "procedure OnMissionStart();\nbegin\n  Actions.HouseAllow(1, 5, false);\nend;"),
         data::MissionScript{});
     CHECK_FALSE(result.ok());
     CHECK_FALSE(result.error.empty());
@@ -32,7 +33,8 @@ TEST_CASE("TSK20's script imports into hand 0's start locks and rules", "[asset_
     const data::MissionReadResult dat = data::readMission(dir / "TSK20.dat");
     REQUIRE(dat.ok());
 
-    const asset_import::UnlockImportResult result = asset_import::importMissionUnlocks(text, dat.script);
+    const asset_import::UnlockImportResult result =
+        asset_import::importMissionUnlocks(asset_import::readCampaignScript(text), dat.script);
     INFO(result.error);
     REQUIRE(result.ok());
     REQUIRE(result.unlocks->hands.size() == 1);
@@ -54,7 +56,8 @@ namespace {
                                std::istreambuf_iterator<char>());
         const data::MissionReadResult dat = data::readMission(dir / (mission + ".dat"));
         REQUIRE(dat.ok());
-        const asset_import::UnlockImportResult result = asset_import::importMissionUnlocks(text, dat.script);
+        const asset_import::UnlockImportResult result =
+            asset_import::importMissionUnlocks(asset_import::readCampaignScript(text), dat.script);
         INFO(mission << ": " << result.error);
         REQUIRE(result.ok());
         return result.unlocks->hands.at(0);

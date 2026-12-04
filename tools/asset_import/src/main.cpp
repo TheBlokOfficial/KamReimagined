@@ -1,15 +1,20 @@
 // Build-time importer of Remake campaign data into our own files (ADR-0003, ADR-0026).
 //
-// Usage: asset_import <kamDir> <dataDir> <mission>...
+// Usage: asset_import [--events] <kamDir> <dataDir> <mission>...
 // For each mission name finds Campaigns/<campaign>/<mission>/<mission>.script in the Remake installation and
-// writes <dataDir>/unlocks/<campaign>/<mission>.unlock.json (the house locks the script sets).
+// writes <dataDir>/unlocks/<campaign>/<mission>.unlock.json (the house locks the script sets), or with
+// --events <dataDir>/events/<campaign>/<mission>.events.json (the mission events, only when there are any).
 
+#include <kr/asset_import/campaign_script.hpp>
+#include <kr/asset_import/event_script.hpp>
 #include <kr/asset_import/unlock_script.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/mission_events.hpp>
 #include <kr/data/mission_script.hpp>
 #include <kr/data/mission_unlocks.hpp>
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -32,7 +37,8 @@ namespace {
         return {};
     }
 
-    bool importMission(const fs::path& kamDir, const fs::path& dataDir, const std::string& mission) {
+    bool importMission(const fs::path& kamDir, const fs::path& dataDir, const std::string& mission,
+                       bool events) {
         const fs::path missionDir = findMissionDir(kamDir, mission);
         if (missionDir.empty()) {
             std::fprintf(stderr, "asset_import: no Campaigns/*/%s/%s.script in %s\n", mission.c_str(),
@@ -42,24 +48,50 @@ namespace {
         std::ifstream scriptFile(missionDir / (mission + ".script"), std::ios::binary);
         const std::string scriptText((std::istreambuf_iterator<char>(scriptFile)),
                                      std::istreambuf_iterator<char>());
-        const kr::data::MissionReadResult dat = kr::data::readMission(missionDir / (mission + ".dat"));
-        if (!scriptFile || !dat.ok()) {
-            std::fprintf(stderr, "asset_import: cannot read the %s mission files: %s\n", mission.c_str(),
-                         dat.message.c_str());
+        if (!scriptFile) {
+            std::fprintf(stderr, "asset_import: cannot read the %s script\n", mission.c_str());
             return false;
         }
-        const kr::asset_import::UnlockImportResult imported =
-            kr::asset_import::importMissionUnlocks(scriptText, dat.script);
-        if (!imported.ok()) {
-            std::fprintf(stderr, "asset_import: %s: %s\n", mission.c_str(), imported.error.c_str());
+        const kr::asset_import::CampaignScript script = kr::asset_import::readCampaignScript(scriptText);
+        if (!script.ok()) {
+            std::fprintf(stderr, "asset_import: %s: %s\n", mission.c_str(), script.error.c_str());
             return false;
         }
-        const fs::path output =
-            dataDir / "unlocks" / missionDir.parent_path().filename() / (mission + ".unlock.json");
+        const fs::path campaign = missionDir.parent_path().filename();
+        std::string output;
+        fs::path outputPath;
+        if (events) {
+            const kr::asset_import::EventImportResult imported =
+                kr::asset_import::importMissionEvents(script);
+            if (!imported.ok()) {
+                std::fprintf(stderr, "asset_import: %s: %s\n", mission.c_str(), imported.error.c_str());
+                return false;
+            }
+            if (imported.events->events.empty()) {
+                return true;
+            }
+            outputPath = dataDir / "events" / campaign / (mission + ".events.json");
+            output = kr::data::writeMissionEvents(*imported.events);
+        } else {
+            const kr::data::MissionReadResult dat = kr::data::readMission(missionDir / (mission + ".dat"));
+            if (!dat.ok()) {
+                std::fprintf(stderr, "asset_import: cannot read the %s mission files: %s\n", mission.c_str(),
+                             dat.message.c_str());
+                return false;
+            }
+            const kr::asset_import::UnlockImportResult imported =
+                kr::asset_import::importMissionUnlocks(script, dat.script);
+            if (!imported.ok()) {
+                std::fprintf(stderr, "asset_import: %s: %s\n", mission.c_str(), imported.error.c_str());
+                return false;
+            }
+            outputPath = dataDir / "unlocks" / campaign / (mission + ".unlock.json");
+            output = kr::data::writeMissionUnlocks(*imported.unlocks);
+        }
         std::error_code error;
-        fs::create_directories(output.parent_path(), error);
-        if (!kr::data::writeTextFileAtomic(output, kr::data::writeMissionUnlocks(*imported.unlocks))) {
-            std::fprintf(stderr, "asset_import: cannot write %s\n", output.string().c_str());
+        fs::create_directories(outputPath.parent_path(), error);
+        if (!kr::data::writeTextFileAtomic(outputPath, output)) {
+            std::fprintf(stderr, "asset_import: cannot write %s\n", outputPath.string().c_str());
             return false;
         }
         return true;
@@ -68,13 +100,15 @@ namespace {
 }
 
 int main(int argc, char** argv) {
-    if (argc < 4) {
-        std::fprintf(stderr, "usage: asset_import <kamDir> <dataDir> <mission>...\n");
+    const bool events = argc > 1 && std::strcmp(argv[1], "--events") == 0;
+    const int first = events ? 2 : 1;
+    if (argc < first + 3) {
+        std::fprintf(stderr, "usage: asset_import [--events] <kamDir> <dataDir> <mission>...\n");
         return 2;
     }
     bool ok = true;
-    for (int i = 3; i < argc; ++i) {
-        ok = importMission(argv[1], argv[2], argv[i]) && ok;
+    for (int i = first + 2; i < argc; ++i) {
+        ok = importMission(argv[first], argv[first + 1], argv[i], events) && ok;
     }
     return ok ? 0 : 1;
 }

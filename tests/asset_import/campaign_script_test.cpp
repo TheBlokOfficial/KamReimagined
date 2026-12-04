@@ -1,0 +1,78 @@
+#include <kr/asset_import/campaign_script.hpp>
+#include <kr/asset_import/event_script.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+using namespace kr;
+
+TEST_CASE("a statement off the shared frame is refused with its line", "[asset_import][events]") {
+    const asset_import::CampaignScript script =
+        asset_import::readCampaignScript("procedure OnTick();\nbegin\n  Actions.Mystery(1);\nend;");
+    CHECK_FALSE(script.ok());
+    CHECK(script.error.starts_with("script line 3:"));
+}
+
+TEST_CASE("a difficulty case without a Normal branch is dropped, one with it is refused",
+          "[asset_import][events]") {
+    const asset_import::CampaignScript dropped =
+        asset_import::readCampaignScript("procedure OnMissionStart();\nbegin\n  case "
+                                         "States.MissionDifficulty() of\n    mdEasy1: Actions.Mystery(1);\n"
+                                         "  end;\nend;");
+    CHECK(dropped.ok());
+
+    const asset_import::CampaignScript refused =
+        asset_import::readCampaignScript("procedure OnMissionStart();\nbegin\n  case "
+                                         "States.MissionDifficulty() of\n    mdNormal: Actions.Mystery(1);\n"
+                                         "  end;\nend;");
+    CHECK_FALSE(refused.ok());
+}
+
+TEST_CASE("a timed message becomes one event", "[asset_import][events]") {
+    const asset_import::EventImportResult result = asset_import::importMissionEvents(
+        asset_import::readCampaignScript("procedure OnTick();\nbegin\n  if States.GameTime = 10 then\n    "
+                                         "Actions.ShowMsg(0, '<$0>');\nend;"));
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.events->events.size() == 1);
+    CHECK(result.events->events[0].when.ticks == 10);
+}
+
+TEST_CASE("the 34 campaign scripts read and TSK04 has its one message", "[asset_import][events]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    auto read = [&](const std::string& campaign, const std::string& mission) {
+        std::ifstream file(std::filesystem::path(kamDir) / "Campaigns" / campaign / mission /
+                               (mission + ".script"),
+                           std::ios::binary);
+        REQUIRE(file);
+        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        asset_import::CampaignScript script = asset_import::readCampaignScript(text);
+        INFO(mission << ": " << script.error);
+        REQUIRE(script.ok());
+        const asset_import::EventImportResult events = asset_import::importMissionEvents(script);
+        INFO(mission << ": " << events.error);
+        REQUIRE(events.ok());
+        return *events.events;
+    };
+    for (int n = 1; n <= 20; ++n) {
+        const std::string name = std::string("TSK") + (n < 10 ? "0" : "") + std::to_string(n);
+        const data::MissionEvents events = read("The Shattered Kingdom", name);
+        if (name == "TSK04") {
+            REQUIRE(events.events.size() == 1);
+            CHECK(events.events[0].when.ticks == 10);
+            REQUIRE(events.events[0].actions.size() == 1);
+            CHECK(std::get<data::MessageAction>(events.events[0].actions[0]) == data::MessageAction{0, 0});
+        }
+    }
+    for (int n = 1; n <= 14; ++n) {
+        read("The Peasants Rebellion", std::string("TPR") + (n < 10 ? "0" : "") + std::to_string(n));
+    }
+}

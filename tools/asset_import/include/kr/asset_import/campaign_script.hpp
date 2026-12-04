@@ -37,9 +37,9 @@ namespace kr::asset_import {
         [[nodiscard]] const ScriptProcedure* procedure(std::string_view lowerName) const noexcept;
     };
 
-    // Reads the shared frame of the TSK and TPR scripts (docs/research/kam-remake/campaign-scripts-difficulty.md)
-    // without running them. Only the Normal difficulty is read: every difficulty `case` must have no Normal
-    // branch and is dropped whole.
+    // Reads the shared frame of the TSK and TPR scripts
+    // (docs/research/kam-remake/campaign-scripts-difficulty.md) without running them. Only the Normal
+    // difficulty is read: every difficulty `case` must have no Normal branch and is dropped whole.
     [[nodiscard]] CampaignScript readCampaignScript(std::string_view text);
 
 }

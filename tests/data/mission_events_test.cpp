@@ -1,0 +1,36 @@
+#include <kr/data/mission_events.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+
+using namespace kr;
+
+TEST_CASE("an events file round trips through the writer and the reader", "[data][events]") {
+    data::MissionEvents events;
+    events.events.push_back(
+        {{data::TimeOp::AtLeast, 100}, {data::MessageAction{0, 1}, data::MessageAction{3, 12}}});
+    events.events.push_back({{data::TimeOp::Equal, 0}, {data::MessageAction{15, 65535}}});
+
+    const data::MissionEventsResult read = data::parseMissionEvents(data::writeMissionEvents(events));
+    INFO(read.error);
+    REQUIRE(read.ok());
+    CHECK(*read.events == events);
+}
+
+TEST_CASE("an events file the reader does not know is refused", "[data][events]") {
+    const std::string good =
+        R"({"version":1,"events":[{"when":{"time":{"op":">=","ticks":10}},"do":[{"message":{"hand":0,"text":0}}]}]})";
+    REQUIRE(data::parseMissionEvents(good).ok());
+
+    auto refused = [](std::string text, const std::string& from, const std::string& to) {
+        text.replace(text.find(from), from.size(), to);
+        return !data::parseMissionEvents(text).ok();
+    };
+    CHECK(refused(good, R"("version":1)", R"("version":2)"));
+    CHECK(refused(good, R"("version":1,)", R"("version":1,"extra":0,)"));
+    CHECK(refused(good, R"(">=")", R"("~")"));
+    CHECK(refused(good, R"("message")", R"("teleport")"));
+    CHECK(refused(good, R"("hand":0)", R"("hand":16)"));
+    CHECK(refused(good, R"("do":[{"message":{"hand":0,"text":0}}])", R"("do":[])"));
+}

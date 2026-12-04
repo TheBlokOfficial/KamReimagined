@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <initializer_list>
+#include <optional>
+#include <string>
 #include <utility>
 
 namespace kr::asset_import {
@@ -34,7 +37,8 @@ namespace kr::asset_import {
         }
 
         bool startsWithAny(std::string_view line, std::initializer_list<std::string_view> prefixes) {
-            return std::ranges::any_of(prefixes, [&](std::string_view prefix) { return line.starts_with(prefix); });
+            return std::ranges::any_of(prefixes,
+                                       [&](std::string_view prefix) { return line.starts_with(prefix); });
         }
 
         // `a,b:Integer;`, `g:Byte;`, `p:array[0..3]ofInteger;`, optionally after a `var`.
@@ -52,18 +56,21 @@ namespace kr::asset_import {
             }
             const std::string_view names = line.substr(0, colon);
             return std::ranges::all_of(names,
-                                       [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ','; }) &&
+                                       [](char c) {
+                                           return std::isalnum(static_cast<unsigned char>(c)) || c == '_' ||
+                                                  c == ',';
+                                       }) &&
                    startsWithAny(line.substr(colon + 1), {"boolean", "integer", "byte", "smallint", "array"});
         }
 
-        // Role of one statement of an event procedure, by its lower-case text; nullopt when no role claims it.
-        // The Deferred lines are the patterns of docs/design/mission-events.md that later slices import: P2
-        // ware distribution, P3 hunger, P4 fog sharing, P5 fog cover and reveal, P7 walks, P8 house attacks,
-        // P9 and P10 TSK01's attack response and armies-dead message, P11 unit blocks.
+        // Role of one statement of an event procedure, by its lower-case text; nullopt when no role claims
+        // it. The Deferred lines are the patterns of docs/design/mission-events.md that later slices import:
+        // P2 ware distribution, P3 hunger, P4 fog sharing, P5 fog cover and reveal, P7 walks, P8 house
+        // attacks, P9 and P10 TSK01's attack response and armies-dead message, P11 unit blocks.
         std::optional<LineRole> classify(const std::string& line) {
             if (line.starts_with("begin") || line.starts_with("end") || line.starts_with("{$i") ||
                 (line.starts_with("for") && line.ends_with("do")) || isDeclaration(line) ||
-                line.contains(":=states.playergetall")) {
+                line.find(":=states.playergetall") != std::string::npos) {
                 return LineRole::Frame;
             }
             if (startsWithAny(line, {"lockbuildings(", "traditionalunlock(", "actions.houseallow(",
@@ -80,7 +87,7 @@ namespace kr::asset_import {
                                      "actions.fogcoverall(", "actions.fogrevealcircle(", "actions.grouporder",
                                      "actions.unitblock(", "ifnotbunitsattacked", "ifnotbmessageshowed",
                                      "if((states.", "bunitsattacked:=", "bmessageshowed:="}) ||
-                line.contains(":=states.groupat(")) {
+                line.find(":=states.groupat(") != std::string::npos) {
                 return LineRole::Deferred;
             }
             return std::nullopt;
@@ -158,7 +165,7 @@ namespace kr::asset_import {
         auto fail = [&](std::size_t at, std::string reason) {
             script.error = "script line " + std::to_string(script.numbers[at]) + ": " + std::move(reason) +
                            " '" + script.lines[at] + "'";
-            return std::move(script);
+            return script;
         };
         for (std::size_t i = 0; i < low.size(); ++i) {
             if (low[i].starts_with("procedure") || low[i].starts_with("function")) {
@@ -177,8 +184,10 @@ namespace kr::asset_import {
                 // Only the Normal branch is read, and it is empty: a block with no such label or `else`.
                 const std::size_t last = blockEnd(low, i);
                 if (last == kNotFound ||
-                    std::any_of(low.begin() + static_cast<std::ptrdiff_t>(i), low.begin() + static_cast<std::ptrdiff_t>(last),
-                                [](const std::string& line) { return line.starts_with("mdnormal") || line.starts_with("else"); })) {
+                    std::any_of(low.begin() + static_cast<std::ptrdiff_t>(i),
+                                low.begin() + static_cast<std::ptrdiff_t>(last), [](const std::string& line) {
+                                    return line.starts_with("mdnormal") || line.starts_with("else");
+                                })) {
                     return fail(i, "difficulty case has a Normal branch or is not closed:");
                 }
                 std::fill(script.roles.begin() + static_cast<std::ptrdiff_t>(i),

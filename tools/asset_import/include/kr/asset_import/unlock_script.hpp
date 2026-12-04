@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/asset_import/campaign_script.hpp>
 #include <kr/data/mission_script.hpp>
 #include <kr/data/mission_unlocks.hpp>
 
@@ -27,7 +28,7 @@ namespace kr::asset_import {
         [[nodiscard]] bool ok() const noexcept { return unlocks.has_value(); }
     };
 
-    [[nodiscard]] UnlockImportResult importMissionUnlocks(std::string_view scriptText,
+    [[nodiscard]] UnlockImportResult importMissionUnlocks(const CampaignScript& script,
                                                           const data::MissionScript& mission);
 
 }

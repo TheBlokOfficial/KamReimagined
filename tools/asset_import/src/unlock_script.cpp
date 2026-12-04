@@ -19,37 +19,6 @@ namespace kr::asset_import {
         constexpr std::string_view kAllowCall = "Actions.HouseAllow";
         constexpr std::string_view kUnlockCall = "Actions.HouseUnlock";
 
-        // One source line without its // comment and without any white space, so the frame is matched
-        // whatever the script's layout is.
-        std::string compact(std::string_view line) {
-            if (const std::size_t comment = line.find("//"); comment != std::string_view::npos) {
-                line = line.substr(0, comment);
-            }
-            std::string result;
-            for (const char c : line) {
-                if (c != ' ' && c != '\t' && c != '\r') {
-                    result.push_back(c);
-                }
-            }
-            return result;
-        }
-
-        std::vector<std::string> compactLines(std::string_view text) {
-            std::vector<std::string> lines;
-            std::size_t begin = 0;
-            while (begin <= text.size()) {
-                std::size_t end = text.find('\n', begin);
-                if (end == std::string_view::npos) {
-                    end = text.size();
-                }
-                if (std::string line = compact(text.substr(begin, end - begin)); !line.empty()) {
-                    lines.push_back(std::move(line));
-                }
-                begin = end + 1;
-            }
-            return lines;
-        }
-
         std::size_t countOf(std::string_view haystack, std::string_view needle) {
             std::size_t count = 0;
             for (std::size_t at = haystack.find(needle); at != std::string_view::npos;
@@ -306,8 +275,12 @@ namespace kr::asset_import {
 
     }
 
-    UnlockImportResult importMissionUnlocks(std::string_view scriptText, const data::MissionScript& mission) {
-        const std::vector<std::string> lines = compactLines(scriptText);
+    UnlockImportResult importMissionUnlocks(const CampaignScript& script,
+                                            const data::MissionScript& mission) {
+        if (!script.ok()) {
+            return {std::nullopt, script.error};
+        }
+        const std::vector<std::string>& lines = script.lines;
         std::string joined;
         for (const std::string& line : lines) {
             joined += line;
