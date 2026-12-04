@@ -45,11 +45,22 @@ namespace kr::game {
         }
     };
 
-    // What the camera may show: the map's tiles plus the pad above them for hills lifted over the top edge.
+    // A rectangle of tiles the camera centre is bound to: x..x+width, y..y+height.
+    struct CameraFrame {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+    };
+
+    // What the camera may show: the map's tiles plus the pad above them for hills lifted over the top edge
+    // (the pad sets the minimum zoom).
     struct CameraMap {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
         float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
+        // The explored-area frame the camera centre is bound to; with a zero size the whole map.
+        CameraFrame frame = {};
     };
 
     // How far the highest vertex is lifted above the map's top edge, in tiles (0 when nothing is), plus
@@ -62,8 +73,8 @@ namespace kr::game {
     // kMinZoomFloor..kMaxZoom. `view` is the map view, i.e. the window without side bars.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
-    // Clamps the zoom to minZoom..kMaxZoom, then the centre so the view stays on the map: each axis shows
-    // no space past the map's edges unless the whole map fits, and then the map is centred.
+    // Clamps the zoom to minZoom..kMaxZoom, then the centre (not the whole view) to the frame, or to the
+    // map without one. The view may show space past the edge, which is drawn black.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into
