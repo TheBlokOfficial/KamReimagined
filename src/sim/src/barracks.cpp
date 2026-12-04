@@ -89,6 +89,10 @@ namespace kr::sim {
         if (!m_fog.isExplored(house.owner, tile)) {
             return true;
         }
+        // On a grey tile only what the owner remembers: the live route may differ unseen.
+        if (!m_fog.isVisible(house.owner, tile)) {
+            return believesPassable(house.owner, tile, Passability::Walk);
+        }
         if (!m_passability.passable(tile.x, tile.y, Passability::Walk)) {
             return false;
         }

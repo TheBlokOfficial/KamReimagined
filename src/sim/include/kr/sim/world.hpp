@@ -572,6 +572,12 @@ namespace kr::sim {
         // Units never block, whoever stands on `tile`. True implies orderGroupWalk() takes
         // `tile`.
         [[nodiscard]] bool canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept;
+        // ADR-0029 S11, the UI's test before a walk order, by what the group's owner knows: any tile of the
+        // map it has not explored, canGroupWalkTo() on a visible tile, and on a grey one whether the owner
+        // believes it passable for the leader's type (no route check, the remembered ground may be stale;
+        // orderGroupWalk() then picks the nearest reachable tile). Classic fog: canGroupWalkTo() when
+        // explored.
+        [[nodiscard]] bool canOrderWalk(EntityId<Group> id, TilePos tile) const noexcept;
         // KaM Remake OrderHalt: a walk to the leader's next tile while the group walks, else to the last
         // order tile, in the current direction. False for a group that is not alive.
         bool orderGroupHalt(EntityId<Group> id);
@@ -1078,6 +1084,10 @@ namespace kr::sim {
                                                                  TilePos vertex) const noexcept;
         // canGroupWalkTo's test for the leader and an on-map `tile`.
         [[nodiscard]] bool leaderReaches(const Unit& leader, TilePos tile) const noexcept;
+        // Whether `hand` believes the on-map `tile` passable for `passability`: computePassability over the
+        // player view (playerSurroundings), so a grey tile reads as remembered.
+        [[nodiscard]] bool believesPassable(std::uint8_t hand, TilePos tile,
+                                            Passability passability) const noexcept;
         // The march of an AttackUnit order on the living `target`, for the command and its repeat. False
         // when a ranged group finds no station: its order ends (None).
         bool issueGroupAttack(Group& group, EntityId<Unit> target, GroupOrderKind kind, bool forced);
@@ -1160,6 +1170,12 @@ namespace kr::sim {
         // a Fenced site the task then holds, and the builder stays 2 ticks; else the plan is removed
         // (PlanRemoved) and the task ends. No event for the site.
         void openSite(EntityId<Unit> id, Unit& unit, BuildTask& task);
+        // Whether the plan still passes P5-P7 without its own keys blocking its tiles, on the live ground or
+        // through its hand's view; the index ends as it began (plan.cpp).
+        [[nodiscard]] bool housePlanHolds(EntityId<HousePlan> id, bool live);
+        // Whether the field or road plan still passes P9/P10 through its hand's view, the plan itself left
+        // out (build_task.cpp).
+        [[nodiscard]] bool fieldPlanHolds(const FieldPlan& plan) const;
         // S5-S7 (build_dig.cpp): walk to the next footprint tile, kDigTicks of work with the flattens, then
         // the tile is Digged. An unreachable tile ends the task and leaves the site Fenced; after the last
         // one updateWalkOut.
@@ -1388,6 +1404,11 @@ namespace kr::sim {
         void updateProjectiles();
         // Step 10a (ADR-0029): the fog sources diffed against the units and houses.
         void updateFog();
+        // Step 10a, after updateFog (ADR-0029 "plans rechecked when they become visible"): a plan whose plan
+        // grid (a house's area and ring) or tile changed in its hand's view this tick is checked again
+        // through the view; failing ones are removed (PlanRemoved), house plans then field plans, in slot
+        // order.
+        void recheckPlans();
         // Per hand X, the hands Y with alliance(X, Y) == Ally, from m_enemies.
         [[nodiscard]] FogReceivers fogReceivers() const noexcept;
         // The landing's effect (ADR-0011 pkt 8): hit-test, proximity roll, a unit's damage or a house's.
