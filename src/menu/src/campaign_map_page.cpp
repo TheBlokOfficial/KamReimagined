@@ -17,6 +17,7 @@ namespace kr::menu {
         constexpr int kBackText = 232;
         constexpr std::int64_t kDotPeriodNs = 5 * 100'000'000; // 5 menu ticks of 100 ms
         constexpr float kSelectedLift = 0.4F;
+        constexpr std::uint32_t kFlagNumberColor = 0xFFD0D0D0U; // icLightGray2
 
     }
 
@@ -31,6 +32,7 @@ namespace kr::menu {
         for (int i = 0; i < data::kMaxCampaignMissions; ++i) {
             m_flags.push_back(tree.addImage({}, render::kNoUiSprite, page));
             m_flagNumbers.push_back(tree.addLabel({}, "", ui::FontId::Mini, page, ui::TextAlign::Center));
+            tree.control(m_flagNumbers.back()).textColor = kFlagNumberColor;
         }
         m_panel = tree.addPanel({0, 0, kPanelWidth, 430}, page);
         m_panelImage = tree.addImage({0, 0, kPanelWidth, 430}, tree.gui(410), m_panel);
@@ -41,9 +43,9 @@ namespace kr::menu {
         m_close = tree.addImage({300, 10, 32, 32}, tree.gui(52), m_panel);
         tree.control(m_close).interactive = true;
         const ui::SpriteSize tab = tree.assets().spriteSize(tree.guiMain(491));
-        // Remake puts the tab at the bottom right; above the Start button, which it would cover.
-        m_restore = tree.addImage({kWidth - tab.width, kHeight - 60 - tab.height, tab.width, tab.height},
-                                  tree.guiMain(491), page);
+        // Remake's box: (W - 50, H - 103), clear of the Start button below it.
+        m_restore =
+            tree.addImage({kWidth - 50, kHeight - 103, tab.width, tab.height}, tree.guiMain(491), page);
         tree.control(m_restore).interactive = true;
         m_back = tree.addMenuButton({20, kHeight - 50, 220, 30}, texts.text(kBackText), page);
         m_start = tree.addMenuButton({kWidth - 240, kHeight - 50, 220, 30}, texts.text(kStartText), page);

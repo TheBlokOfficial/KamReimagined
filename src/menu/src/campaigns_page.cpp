@@ -24,6 +24,9 @@ namespace kr::menu {
         constexpr int kStartText = 229;
         constexpr int kBackText = 232;
         constexpr int kRowHeight = 20;
+        constexpr int kHeaderHeight = 24; // TKMListHeader
+        constexpr int kMemoPadX = 4;      // TKMMemo text offset
+        constexpr int kMemoPadY = 3;
 
     }
 
@@ -39,7 +42,7 @@ namespace kr::menu {
         tree.control(m_list).font = ui::FontId::Grey;
         ui::ColumnListState& list = tree.columnList(m_list);
         list.rowHeight = kRowHeight;
-        list.headerHeight = kRowHeight;
+        list.headerHeight = kHeaderHeight;
         list.columns = {{0, texts.text(kTitleText), render::kNoUiSprite, ui::TextAlign::Left},
                         {305, texts.text(kMissionsText), render::kNoUiSprite, ui::TextAlign::Left},
                         {405, texts.text(kUnlockedText), render::kNoUiSprite, ui::TextAlign::Left}};
@@ -49,12 +52,20 @@ namespace kr::menu {
         // Both opposite anchors stretch the image over the box.
         tree.control(m_image).anchors = {true, true, true, true};
         tree.control(m_image).visible = false;
-        // Stands in for Remake's memo: a wrapped label, which does not scroll.
-        m_description = tree.addLabel({kOriginX + kPreviewX, kOriginY + 294, kPreviewWidth, 276}, "",
-                                      ui::FontId::Game, page);
+        // Stands in for Remake's memo (bevel edge 1, back 0.5): a wrapped label inside the bevel, which does
+        // not scroll, as no scrollable text widget exists yet.
+        const ui::ControlId memo =
+            tree.addBevel({kOriginX + kPreviewX, kOriginY + 294, kPreviewWidth, 276}, page);
+        tree.control(memo).edgeAlpha = 1.0F;
+        tree.control(memo).backAlpha = 0.5F;
+        m_description = tree.addLabel({kOriginX + kPreviewX + kMemoPadX, kOriginY + 294 + kMemoPadY,
+                                       kPreviewWidth - 2 * kMemoPadX, 276 - kMemoPadY},
+                                      "", ui::FontId::Game, page);
         tree.control(m_description).wrap = true;
-        tree.addLabel({kOriginX, kOriginY + 585, kPanelWidth, 40}, texts.text(kHintText), ui::FontId::Grey,
-                      page, ui::TextAlign::Center);
+        const ui::ControlId hint =
+            tree.addLabel({kOriginX, kOriginY + 585, kPanelWidth, 40}, texts.text(kHintText),
+                          ui::FontId::Grey, page, ui::TextAlign::Center);
+        tree.control(hint).wrap = true;
         m_back = tree.addMenuButton({kOriginX + 40, kOriginY + 620, 300, 30}, texts.text(kBackText), page);
         m_start = tree.addMenuButton({kOriginX + 524, kOriginY + 620, 300, 30}, texts.text(kStartText), page);
         open(tree);
