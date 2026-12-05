@@ -2,6 +2,7 @@
 
 #include <kr/ai/controller.hpp>
 #include <kr/data/ai_setup.hpp>
+#include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 
 #include <cstdint>
@@ -17,6 +18,13 @@ namespace kr::ai {
 
     [[nodiscard]] constexpr bool isClassicCycleTick(std::uint32_t tick, std::uint8_t hand) noexcept {
         return (tick + hand) % kClassicCycleTicks == 0;
+    }
+
+    // ADR-0030 "Distances": a tile is within a defence position's radius when its diagonal distance x 100 is
+    // at most radius x 100 (KaM Remake GetLengthDiag > Radius is outside).
+    [[nodiscard]] constexpr bool isWithinDefenceRadius(const data::AiDefencePosition& position,
+                                                       sim::TilePos tile) noexcept {
+        return sim::diagLength100({position.x, position.y}, tile) <= std::int32_t{position.radius} * 100;
     }
 
     // The campaign computer player of one hand (ADR-0030), made from the hand's mission AiSetup. The cycle
@@ -41,8 +49,10 @@ namespace kr::ai {
         }
 
     private:
-        // ADR-0030 S1a: frees the positions of dead groups, then sends every idle group without one to the
-        // closest free position of its type it can walk to (ties by list order). S1b brings the fill rule.
+        // ADR-0030 S1b, in KaM Remake's order: frees the positions of dead groups and walks an idle holder
+        // back to its position; an empty position takes the group of the next later position of its type
+        // (re-sort); then every idle group without a position takes the closest one of its type it can walk
+        // to (ties by list order) that is empty, or, for a 1-man group, held below its TROUP_PARAM size.
         void fillDefencePositions(const sim::PlayerView& view, CommandSink& sink);
 
         data::AiSetup m_setup;

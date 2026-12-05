@@ -32,6 +32,15 @@ TEST_CASE("The AI factory makes a ClassicController again from its saved setup",
     CHECK_FALSE(ai::makeController(ai::kClassicControllerKind, original.setupVersion() + 1, setupBytes));
 }
 
+// ADR-0030 "Distances": long axis plus 0.41 times the short one, against radius x 100.
+TEST_CASE("A defence radius uses the diagonal metric with the boundary inside", "[ai]") {
+    const data::AiDefencePosition position{.x = 10, .y = 10, .radius = 10};
+    CHECK(ai::isWithinDefenceRadius(position, {20, 10}));       // 1000
+    CHECK_FALSE(ai::isWithinDefenceRadius(position, {21, 10})); // 1100
+    CHECK(ai::isWithinDefenceRadius(position, {17, 3}));        // 700 + 287
+    CHECK_FALSE(ai::isWithinDefenceRadius(position, {18, 2}));  // 800 + 328, though Chebyshev 8
+}
+
 TEST_CASE("The classic AI cycle runs every 27 ticks, staggered by hand", "[ai]") {
     CHECK(ai::isClassicCycleTick(0, 0));
     CHECK(ai::isClassicCycleTick(27, 0));
