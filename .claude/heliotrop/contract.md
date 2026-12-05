@@ -59,9 +59,16 @@ A slice kind goes back to opus when it starts producing more bugs.
   `isBarracks`…) and any copied sequence; by default the slice uses or adds a shared mechanism. Why: each house with its
   own mechanic edited ~8 shared places by hand
   ([code-quality-recon](../../docs/archive/recon/code-quality-recon/)).
-- Returns are short: status, branch and commit, check result, changed paths. Only a departure from the brief, a blocker
-  or an open decision adds an "Attention" part. A mapping slice returns its design findings; the excerpts stay in its
-  file.
+- Returns are at most 6 lines: status, branch and commit, check result, then only departures from the brief, blockers
+  and open decisions. No list of changed files (git shows them) and no restating of the brief. A mapping slice returns
+  its file path, the proposed split (one line per slice) and open decisions; the excerpts and findings stay in its
+  file. Why: in session 155 file lists were 25% of report text and never fed a brief
+  ([session-155-context-cost.md](../../docs/research/agent-workflow/session-155-context-cost.md)).
+- A chain of slices on the same files continues the same agent (SendMessage) while its context is small, instead of a
+  new agent re-reading the mapping. Why: each agent costs the orchestrator ~1.5-2k tokens of harness framing
+  regardless of report length.
+- Worktrees of agents are removed as soon as their branch is merged or abandoned, without asking (owner's decision,
+  session 155).
 - UI research is lossless: per visible widget of the screen it gives type, style (button style, bevel), background
   sprite or panel, font, colour, alignment, margins, anchors, position and size, taken from Remake's code. A UI
   implementation brief pastes or points to that table and the implementer ticks every row against it before `done`.
