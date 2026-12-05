@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "description": "A timed walk mission event (time >= 10, as TPR06's GroupOrderWalk at GameTime 600) names its group by the tile of a member at start. The event fires at slot 15b of tick 10, so the group still stands on its tile through tick 10 and walks from tick 11; it reaches the tile and faces the event's direction (ADR-0031 E4, mission-events.md: a timed walk moves the group from tick N+1). The other group is not ordered.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "army", "type": "militia", "owner": 1, "at": [4, 5], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "idle", "type": "militia", "owner": 1, "at": [4, 9], "count": 1, "columns": 1, "facing": "E" }
+  ],
+  "events": [
+    { "when": { "time": { "op": ">=", "ticks": 10 } }, "do": [ { "walk": { "group": [4, 5], "to": [12, 5], "facing": "S" } } ] }
+  ],
+  "expect": [
+    { "during": [0, 10], "group": "army", "inside": [4, 5, 4, 5] },
+    { "by": 300, "group": "army", "inside": [12, 5, 12, 5], "orderDone": true },
+    { "during": [0, 300], "group": "idle", "inside": [4, 9, 4, 9] }
+  ]
+}

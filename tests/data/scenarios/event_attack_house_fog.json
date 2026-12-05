@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "An attackHouse mission event skips the fog gate (ADR-0031 E4, mission-events.md: TSK02 at 4500). Hand 0's militia starts far from hand 1's store, which hand 0 has never seen, so a player's attack order on it would be refused (fog_attack_needs_known_house). The event at tick 5 names the store by a tile of its footprint and the group by its member's tile: the order is given though the store is still unseen, and the group sets off toward the store.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [30, 8] } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [4, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "events": [
+    { "when": { "time": { "op": ">=", "ticks": 5 } }, "do": [ { "attackHouse": { "group": [4, 5], "house": [30, 8] } } ] }
+  ],
+  "expect": [
+    { "during": [0, 10], "tile": [30, 8], "seenHouse": false },
+    { "during": [0, 5], "group": "scout", "inside": [4, 5, 4, 5] },
+    { "at": 10, "group": "scout", "orderDone": false },
+    { "by": 800, "group": "scout", "distance": { "house": "store", "max100": 300 } }
+  ]
+}

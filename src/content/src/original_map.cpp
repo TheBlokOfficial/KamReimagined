@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -101,7 +103,10 @@ namespace kr::content {
             if (!events.ok()) {
                 return events.error;
             }
-            map.events = toSimEvents(*events.events);
+            if (std::string error = checkEventGroups(*events.events, map.groups); !error.empty()) {
+                return file.string() + ": " + error;
+            }
+            map.events = *events.events;
             return {};
         }
 
@@ -322,7 +327,52 @@ namespace kr::content {
         return result;
     }
 
-    std::vector<sim::MissionEvent> toSimEvents(const data::MissionEvents& file) {
+    namespace {
+
+        // The index of the first group with a member on `tile`, as KaM Remake's States.GroupAt.
+        std::optional<std::size_t> groupAt(std::span<const MissionGroup> groups, data::EventTile tile) {
+            const sim::TilePos at{tile.x, tile.y};
+            for (std::size_t i = 0; i < groups.size(); ++i) {
+                if (std::ranges::any_of(groups[i].members,
+                                        [&](const auto& member) { return member.tile == at; })) {
+                    return i;
+                }
+            }
+            return std::nullopt;
+        }
+
+        // The group tile of a group action, none for an action without a group.
+        std::optional<data::EventTile> groupTileOf(const data::EventAction& action) {
+            if (const auto* walk = std::get_if<data::WalkAction>(&action)) {
+                return walk->group;
+            }
+            if (const auto* attack = std::get_if<data::AttackHouseAction>(&action)) {
+                return attack->group;
+            }
+            return std::nullopt;
+        }
+
+    }
+
+    std::string checkEventGroups(const data::MissionEvents& file, std::span<const MissionGroup> groups) {
+        for (const data::MissionEvent& event : file.events) {
+            for (const data::EventAction& action : event.actions) {
+                if (const auto tile = groupTileOf(action); tile && !groupAt(groups, *tile)) {
+                    return "no group has a member on tile [" + std::to_string(tile->x) + ", " +
+                           std::to_string(tile->y) + "]";
+                }
+            }
+        }
+        return {};
+    }
+
+    std::vector<sim::MissionEvent> toSimEvents(const data::MissionEvents& file,
+                                               std::span<const MissionGroup> groups,
+                                               std::span<const sim::EntityId<sim::Group>> groupIds) {
+        const auto idAt = [&](data::EventTile tile) {
+            const std::optional<std::size_t> index = groupAt(groups, tile);
+            return index && *index < groupIds.size() ? groupIds[*index] : sim::EntityId<sim::Group>{};
+        };
         std::vector<sim::MissionEvent> events;
         events.reserve(file.events.size());
         for (const data::MissionEvent& source : file.events) {
@@ -333,8 +383,20 @@ namespace kr::content {
                                   .value = source.when.ticks,
                                   .size = 1});
             for (const data::EventAction& action : source.actions) {
-                const auto& message = std::get<data::MessageAction>(action);
-                event.actions.push_back(sim::MessageAction{.hand = message.hand, .text = message.text});
+                if (const auto* message = std::get_if<data::MessageAction>(&action)) {
+                    event.actions.push_back(sim::MessageAction{.hand = message->hand, .text = message->text});
+                } else if (const auto* walk = std::get_if<data::WalkAction>(&action)) {
+                    sim::OrderGroupWalk order{idAt(walk->group), {walk->to.x, walk->to.y}, std::nullopt};
+                    if (walk->facing) {
+                        // UnitDirection and Direction list N..NW in the same order.
+                        order.direction = static_cast<sim::Direction>(*walk->facing);
+                    }
+                    event.actions.push_back(sim::GroupWalkAction{order});
+                } else {
+                    const auto& attack = std::get<data::AttackHouseAction>(action);
+                    event.actions.push_back(
+                        sim::GroupAttackHouseAction{idAt(attack.group), {attack.house.x, attack.house.y}});
+                }
             }
             events.push_back(std::move(event));
         }

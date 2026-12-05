@@ -135,7 +135,7 @@ TEST_CASE("a campaign mission's events file reaches its world and fires in tick 
     auto loaded = kr::content::loadMapFile(tsk04Path(), data->import.transitions, &rules, note);
     fs::remove_all(eventsDir);
     REQUIRE(loaded.ok());
-    REQUIRE(loaded.map->events.size() == 1);
+    REQUIRE(loaded.map->events.events.size() == 1);
     kr::sim::World world = kr::content::buildWorld(*loaded.map, data->sim, kSeed);
     for (int tick = 0; tick < 9; ++tick) {
         world.tick();
@@ -145,4 +145,29 @@ TEST_CASE("a campaign mission's events file reaches its world and fires in tick 
     REQUIRE(world.messageLog(0).size() == 1);
     CHECK(world.messageLog(0).front().tick == 10);
     CHECK(world.messageLog(0).front().text == 0);
+}
+
+// ADR-0031 E4: an events file is made from the same mission, so a group tile no group stands on is a load
+// error, not a walk that silently does nothing (mission-events.md "References").
+TEST_CASE("an events file naming a group tile without a group fails the load", "[content][match]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path eventsDir = fs::temp_directory_path() / "kr_events_e4_test";
+    fs::create_directories(eventsDir / "The Shattered Kingdom");
+    kr::data::MissionEvents file;
+    file.events.push_back({.when = {.op = kr::data::TimeOp::AtLeast, .ticks = 10},
+                           .actions = {kr::data::WalkAction{.group = {0, 0}, .to = {1, 1}, .facing = {}}}});
+    {
+        std::ofstream out(eventsDir / "The Shattered Kingdom" / "TSK04.events.json");
+        out << kr::data::writeMissionEvents(file);
+    }
+    kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
+    rules.eventsDir = eventsDir;
+    std::string note;
+    const auto loaded = kr::content::loadMapFile(tsk04Path(), data->import.transitions, &rules, note);
+    fs::remove_all(eventsDir);
+    CHECK_FALSE(loaded.ok());
+    CHECK(loaded.error.find("no group has a member on tile [0, 0]") != std::string::npos);
 }
