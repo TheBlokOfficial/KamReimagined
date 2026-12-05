@@ -1,5 +1,6 @@
 #include "scenario_parse_internal.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace kr::content::scenario_parse {
@@ -87,7 +88,7 @@ namespace kr::content::scenario_parse {
     bool Parser::readPlayer(const JsonValue& value, const std::string& path) {
         ScenarioPlayer player;
         if (!isObject(value, path) || !unsupported(value, path, {"controller"}) ||
-            !keys(value, path, {"hand", "allyOf", "houseLock", "unlockRule", "goals"}) ||
+            !keys(value, path, {"hand", "allyOf", "houseLock", "unlockRule", "goals", "ai"}) ||
             !integerMember(value, "hand", path, player.hand)) {
             return false;
         }
@@ -111,11 +112,88 @@ namespace kr::content::scenario_parse {
             }
         }
         if (!readHouseLocks(value, path, player) || !readUnlockRules(value, path, player) ||
-            !readGoals(value, path, player)) {
+            !readGoals(value, path, player) || !readAi(value, path, player)) {
             return false;
         }
         m_file.players.push_back(std::move(player));
         return true;
+    }
+
+    // "ai": {"startPosition": [x, y], "character": {"troups": {"<group>": {"groupSize", "unitsPerRow"}}},
+    // "defence": [{"at", "facing", "group", "radius", "line"}]}: the hand's SET_AI_* settings (ADR-0030).
+    // The rest of SET_AI_CHARACTER comes with the barracks (S4).
+    bool Parser::readAi(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
+        static constexpr std::array<std::string_view, 4> kGroupNames{"melee", "antiHorse", "ranged",
+                                                                     "mounted"};
+        static constexpr std::array<std::string_view, 2> kLineNames{"front", "back"};
+        const JsonValue ai = value.find("ai");
+        if (!ai.valid()) {
+            return true;
+        }
+        const std::string where = memberPath(path, "ai");
+        data::AiSetup& setup = player.ai.emplace();
+        if (!isObject(ai, where) || !keys(ai, where, {"startPosition", "character", "defence"})) {
+            return false;
+        }
+        if (const JsonValue start = ai.find("startPosition"); start.valid()) {
+            ScenarioPoint at;
+            if (!point(start, memberPath(where, "startPosition"), at)) {
+                return false;
+            }
+            setup.startX = at.x;
+            setup.startY = at.y;
+        }
+        if (const JsonValue character = ai.find("character"); character.valid()) {
+            const std::string characterPath = memberPath(where, "character");
+            JsonValue troups;
+            if (!isObject(character, characterPath) || !keys(character, characterPath, {"troups"}) ||
+                !required(character, "troups", characterPath, troups) ||
+                !isObject(troups, memberPath(characterPath, "troups"))) {
+                return false;
+            }
+            for (const JsonMember& member : troups.members()) {
+                const std::string troupPath = memberPath(memberPath(characterPath, "troups"), member.key);
+                const auto found = std::ranges::find(kGroupNames, member.key);
+                if (found == kGroupNames.end()) {
+                    return fail(member.value, troupPath, "unknown group type");
+                }
+                data::AiTroopParams& troop =
+                    setup.troops[static_cast<std::size_t>(found - kGroupNames.begin())];
+                if (!isObject(member.value, troupPath) ||
+                    !keys(member.value, troupPath, {"groupSize", "unitsPerRow"}) ||
+                    !integerMember(member.value, "groupSize", troupPath, troop.groupSize, std::uint16_t{1}) ||
+                    !integerMember(member.value, "unitsPerRow", troupPath, troop.unitsPerRow,
+                                   std::uint16_t{1}, std::uint16_t{255})) {
+                    return false;
+                }
+            }
+        }
+        return each(ai, "defence", [&](const JsonValue& item, const std::string& itemName) {
+            const std::string itemPath = memberPath(where, itemName);
+            data::AiDefencePosition position;
+            ScenarioPoint at;
+            JsonValue member;
+            data::UnitGroupType group{};
+            std::optional<std::size_t> line;
+            if (!isObject(item, itemPath) ||
+                !keys(item, itemPath, {"at", "facing", "group", "radius", "line"}) ||
+                !required(item, "at", itemPath, member) || !point(member, memberPath(itemPath, "at"), at) ||
+                !required(item, "facing", itemPath, member) ||
+                !readName(member, memberPath(itemPath, "facing"), kFacingNames, position.direction,
+                          m_error) ||
+                !required(item, "group", itemPath, member) ||
+                !readName(member, memberPath(itemPath, "group"), kGroupNames, group, m_error) ||
+                !integerMember(item, "radius", itemPath, position.radius) ||
+                !optionalName(item, "line", itemPath, kLineNames, line)) {
+                return false;
+            }
+            position.x = at.x;
+            position.y = at.y;
+            position.groupType = group;
+            position.backLine = line.value_or(0) == 1;
+            setup.defence.push_back(position);
+            return true;
+        });
     }
 
     // "goals": [{"kind": "victory" | "survive", "condition": n, "target": hand}]; the condition number is

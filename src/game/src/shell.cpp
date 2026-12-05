@@ -681,13 +681,20 @@ namespace kr::game {
                                                 notes)
                      : setup->localHand;
         data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(setup->look);
+        content::MissionAiSetups aiSetups = scenario ? scenario->aiSetups : setup->aiSetups;
+        // As for a mission (match_assembly.cpp): the local hand is human even when the scenario makes it AI.
+        if (scenario && localHand < content::kMaxPlayers && aiSetups[localHand]) {
+            notes.push_back("warning: hand " + std::to_string(localHand) +
+                            " is a computer player in the scenario; a human plays it instead");
+            aiSetups[localHand].reset();
+            world.setHandController(localHand, sim::HandController::Human);
+        }
         for (const std::string& note : notes) {
             std::fprintf(stderr, "%s\n", note.c_str());
         }
-        // A scenario has no AI hands until S1b brings `players[].ai`.
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
-                   setup ? content::makeControllers(setup->aiSetups) : std::vector<ai::Assignment>{});
+                   content::makeControllers(aiSetups));
         m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
             m_match->setRestart(std::move(*restart));

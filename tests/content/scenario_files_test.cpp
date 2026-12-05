@@ -1,6 +1,7 @@
 #include "scenario_checks.hpp"
 #include "scenario_support.hpp"
 
+#include <kr/ai/classic_controller.hpp>
 #include <kr/ai/controller.hpp>
 #include <kr/content/controller_set.hpp>
 #include <kr/content/scenario_expect.hpp>
@@ -32,6 +33,7 @@ namespace {
     using kr::content::CommandSource;
     using kr::content::ControllerSet;
     using kr::content::controllerSource;
+    using kr::content::makeControllers;
     using kr::content::restoreControllers;
     using kr::content::saveControllers;
     using kr::content::SavedController;
@@ -75,11 +77,15 @@ namespace {
         }
     }
 
-    // The controllers of a loaded save. Scenario files declare no AI yet (ADR-0030 S1a), so the parts, and
-    // the set, are empty and the run keeps no controller source.
+    // The computer hands of a freshly loaded scenario (`players[].ai`).
+    ControllerSet freshControllers(const Scenario& scenario) {
+        return std::make_shared<std::vector<kr::ai::Assignment>>(makeControllers(scenario.aiSetups));
+    }
+
+    // The controllers of a loaded save, rebuilt from their saved parts as the game does.
     ControllerSet restoredControllers(const std::vector<SavedController>& parts) {
         return std::make_shared<std::vector<kr::ai::Assignment>>(
-            restoreControllers(parts, kr::ai::ControllerFactory{}));
+            restoreControllers(parts, kr::ai::makeController));
     }
 
     struct HashSeries {
@@ -115,7 +121,7 @@ namespace {
         std::vector<std::byte> saved;
         std::vector<SavedController> savedControllers;
         std::uint64_t hashAtSave = 0;
-        const ControllerSet controllers = std::make_shared<std::vector<kr::ai::Assignment>>();
+        const ControllerSet controllers = freshControllers(scenario);
         const std::vector<std::byte> startSnapshot = saveToMemory(scenario.world); // before the first tick
         std::vector<CommandLogEntry> log;
         runRecorded(
@@ -206,7 +212,7 @@ namespace {
         if (!scenario.orders.empty() && scenario.orders.front().tick < end) {
             const std::uint32_t queueTick = scenario.orders.front().tick;
             Scenario queued = loadScenarioFile(path);
-            const ControllerSet queuedControllers = std::make_shared<std::vector<kr::ai::Assignment>>();
+            const ControllerSet queuedControllers = freshControllers(queued);
             ScenarioRun run(queued, controllerSource(queuedControllers));
             run.start();
             run.advance(queueTick);
