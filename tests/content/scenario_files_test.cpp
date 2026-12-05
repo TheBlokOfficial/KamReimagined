@@ -79,13 +79,14 @@ namespace {
 
     // The computer hands of a freshly loaded scenario (`players[].ai`).
     ControllerSet freshControllers(const Scenario& scenario) {
-        return std::make_shared<std::vector<kr::ai::Assignment>>(makeControllers(scenario.aiSetups));
+        return std::make_shared<std::vector<kr::ai::Assignment>>(
+            makeControllers(scenario.aiSetups, scenarioData()->sim.aiTactics));
     }
 
     // The controllers of a loaded save, rebuilt from their saved parts as the game does.
     ControllerSet restoredControllers(const std::vector<SavedController>& parts) {
         return std::make_shared<std::vector<kr::ai::Assignment>>(
-            restoreControllers(parts, kr::ai::makeController));
+            restoreControllers(parts, kr::ai::classicControllerFactory(scenarioData()->sim.aiTactics)));
     }
 
     struct HashSeries {

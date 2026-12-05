@@ -694,7 +694,7 @@ namespace kr::game {
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
-                   content::makeControllers(aiSetups));
+                   content::makeControllers(aiSetups, m_assets.sim.aiTactics));
         m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
             m_match->setRestart(std::move(*restart));
@@ -768,10 +768,11 @@ namespace kr::game {
         }
         // A new match brings its mission's controllers, a loaded one makes its saved ones again; a loaded
         // match must not rerun the start pass.
-        session.setControllers(restored
-                                   ? content::restoreControllers(restored->controllers, ai::makeController)
-                                   : std::move(controllers),
-                               !restored);
+        session.setControllers(
+            restored ? content::restoreControllers(restored->controllers,
+                                                   ai::classicControllerFactory(m_assets.sim.aiTactics))
+                     : std::move(controllers),
+            !restored);
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName

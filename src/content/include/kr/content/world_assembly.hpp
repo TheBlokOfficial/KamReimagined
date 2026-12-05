@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/original_map.hpp>
+#include <kr/data/ai_tactics.hpp>
 #include <kr/data/build_menu.hpp>
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/goal_sets.hpp>
@@ -56,6 +57,7 @@ namespace kr::content {
         sim::TreeRules treeRules;                     // map_objects.json
         data::FieldStages fieldStages;                // map_objects.json
         data::GoalSets goalSets;                      // goal_sets.json: mission goal conditions 3, 4, 6, 7, 8
+        data::AiTactics aiTactics; // ai/tactics.json: for the AI controllers, not the world
     };
 
     struct SimDataResult {

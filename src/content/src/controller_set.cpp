@@ -25,12 +25,14 @@ namespace kr::content {
         };
     }
 
-    std::vector<ai::Assignment> makeControllers(const MissionAiSetups& setups) {
+    std::vector<ai::Assignment> makeControllers(const MissionAiSetups& setups,
+                                                const data::AiTactics& tactics) {
         std::vector<ai::Assignment> controllers;
         for (std::size_t hand = 0; hand < setups.size(); ++hand) {
             if (setups[hand]) {
-                controllers.push_back({.hand = static_cast<std::uint8_t>(hand),
-                                       .controller = std::make_unique<ai::ClassicController>(*setups[hand])});
+                controllers.push_back(
+                    {.hand = static_cast<std::uint8_t>(hand),
+                     .controller = std::make_unique<ai::ClassicController>(*setups[hand], tactics)});
             }
         }
         return controllers;

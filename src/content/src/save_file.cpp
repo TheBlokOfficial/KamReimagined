@@ -44,7 +44,8 @@ namespace kr::content {
                     dataDir / "objects" / "map_objects.json",
                     dataDir / "missions" / "goal_sets.json",
                     dataDir / "sound" / "house_work.json",
-                    dataDir / "sound" / "worker_steps.json"};
+                    dataDir / "sound" / "worker_steps.json",
+                    dataDir / "ai" / "tactics.json"};
         }
 
         std::span<const std::byte> asBytes(std::string_view text) {

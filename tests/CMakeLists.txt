@@ -47,6 +47,7 @@ kr_add_tests(data
         data/house_body_mask_kam_remake_test.cpp
         data/house_view_rows_kam_remake_test.cpp
         data/ai_setup_test.cpp
+        data/ai_tactics_test.cpp
         data/unit_dat_test.cpp
         data/units_kam_remake_test.cpp
         data/unit_types_test.cpp
@@ -84,7 +85,8 @@ target_compile_definitions(kr_data_tests PRIVATE
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
     KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares"
     KR_SOUND_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/sound"
-    KR_MISSIONS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/missions")
+    KR_MISSIONS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/missions"
+    KR_AI_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/ai")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
 

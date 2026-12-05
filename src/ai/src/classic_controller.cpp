@@ -57,8 +57,8 @@ namespace kr::ai {
 
     }
 
-    ClassicController::ClassicController(data::AiSetup setup)
-        : m_setup(std::move(setup)), m_positionGroups(m_setup.defence.size()) {
+    ClassicController::ClassicController(data::AiSetup setup, data::AiTactics tactics)
+        : m_setup(std::move(setup)), m_tactics(tactics), m_positionGroups(m_setup.defence.size()) {
     }
 
     void ClassicController::update(const sim::PlayerView& view, CommandSink& sink) {
@@ -311,7 +311,8 @@ namespace kr::ai {
     }
 
     std::unique_ptr<Controller> makeController(std::uint32_t kind, std::uint32_t setupVersion,
-                                               std::span<const std::byte> setup) {
+                                               std::span<const std::byte> setup,
+                                               const data::AiTactics& tactics) {
         if (kind != kClassicControllerKind) {
             return nullptr;
         }
@@ -319,7 +320,13 @@ namespace kr::ai {
         if (!aiSetup) {
             return nullptr;
         }
-        return std::make_unique<ClassicController>(std::move(*aiSetup));
+        return std::make_unique<ClassicController>(std::move(*aiSetup), tactics);
+    }
+
+    ControllerFactory classicControllerFactory(data::AiTactics tactics) {
+        return [tactics](std::uint32_t kind, std::uint32_t setupVersion, std::span<const std::byte> setup) {
+            return makeController(kind, setupVersion, setup, tactics);
+        };
     }
 
 }

@@ -1,20 +1,21 @@
 # S2c handover: far-fight release, T2 leash, reservation
 
-Branch `feat/ai-s2c` from `main` at `758ca35`. **No code changed yet**; the first implementer spent its budget
-mapping the plumbing. Below are the design it settled on and every call site, so the next slice can edit straight
-away. Spec rows: `s2-map.md` section 1 rows "Release of far fights", "T2", section 3 bullets.
+Branch `feat/ai-s2c` from `main` at `758ca35`. **S2c-1 (data and plumbing) is done**, see "Done in S2c-1"; the
+State, Logic and Tests sections below are S2c-2. Spec rows: `s2-map.md` section 1 rows "Release of far fights", "T2",
+section 3 bullets.
 
 ## Design (decided)
 
-**Leash value.** `assets_src/ai/tactics.json` = `{"comment": "...", "leashRadius": 8}`. `leashRadius` is tiles
-*beyond* the position's own radius (s2-map open decision 1: "position radius + 8"): a responding group is leashed when
-`diagLength100(leader, positionTile) > (position.radius + leashRadius) * 100`, or its target's tile is outside that
-zone, or the target is not among the known enemies. State this choice in the return.
+**Leash value.** `assets_src/ai/tactics.json` = `{"comment": "...", "leashBeyondRadius": 8}`. `leashBeyondRadius` is
+tiles *beyond* each defence position's own radius, not a distance from the defence point (s2-map open decision 1:
+"position radius + 8"): a responding group is leashed when
+`diagLength100(leader, positionTile) > (position.radius + leashBeyondRadius) * 100`, or its target's tile is outside
+that zone, or the target is not among the known enemies.
 
 **Data.** New `src/data/include/kr/data/ai_tactics.hpp` + `src/data/src/ai_tactics.cpp` (add to
 `src/data/CMakeLists.txt`), modelled on `minimap_settings.hpp` / `market_ratios.cpp`: `struct AiTactics {
-std::uint8_t leashRadius = 0; }`, `AiTacticsResult`, `parseAiTactics(json)` using `json_fields` (`expectObject`,
-`checkKeys({"comment","leashRadius"})`, `readIntegerMember`), `readAiTactics(path)`. Loaded in
+std::uint8_t leashBeyondRadius = 0; }`, `AiTacticsResult`, `parseAiTactics(json)` using `json_fields` (`expectObject`,
+`checkKeys({"comment","leashBeyondRadius"})`, `readIntegerMember`), `readAiTactics(path)`. Loaded in
 `content::loadSimData` (`src/content/src/world_assembly.cpp`, next to market_ratios ~`:264`) into a new
 `SimData::aiTactics` field (`world_assembly.hpp:41-59`, comment: AI-only, not for the world). Add
 `dataDir / "ai" / "tactics.json"` to `rulesFiles` in `src/content/src/save_file.cpp:29-47` (AI behaviour is replayed,
@@ -61,3 +62,23 @@ other, which `restoreController` already handles by dropping the controller), si
   `ai_leash_returns_to_same_position.json` (holder lured past radius + 8 by a retreating attacker, later `inside` its
   own position box) and `ai_responding_position_stays_reserved.json` (second idle same-type group never `inside`
   the responding position's box `during` the chase).
+
+## Done in S2c-1
+
+Everything under "Leash value", "Data" and "Passing it" above, as written there: `ai_tactics.hpp/.cpp`,
+`SimData::aiTactics` loaded in `loadSimData`, `ai/tactics.json` in `rulesFiles` (the rules fingerprint changes, so
+saves made before it are refused) and in the app copy list, `ClassicController(setup, tactics)` with a `tactics()`
+accessor, `makeController(kind, setupVersion, setup, tactics)`, `ai::classicControllerFactory(tactics)`,
+`content::makeControllers(setups, tactics)`, and every call site listed. `tests/data/ai_tactics_test.cpp` covers the
+shipped file and refusals; `classic_controller_test.cpp` checks the factory carries the tactics. The controller only
+stores `m_tactics`; nothing reads it yet.
+
+## Still for S2c-2
+
+- "State": `m_responding`, `kStateVersion` 3 and its restore checks in `src/ai/src/classic_controller.cpp`
+  (`kStateVersion` at `:16`).
+- "Logic": `update` (`:64`), `respondToAttacks` returning whether there were attacks plus its `ordered` list,
+  `leashResponders` using `m_tactics.leashBeyondRadius`, and the `fillDefencePositions` changes (release of far
+  fights, skipping responding positions in the holder loop, re-sort and idle fill).
+- The tests under "Tests still to write" (state bytes round trip and version-2 refusal; the two scenarios, whose ticks
+  must be measured).

@@ -2,6 +2,7 @@
 
 #include <kr/ai/controller.hpp>
 #include <kr/data/ai_setup.hpp>
+#include <kr/data/ai_tactics.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 
@@ -28,10 +29,11 @@ namespace kr::ai {
     }
 
     // The campaign computer player of one hand (ADR-0030), made from the hand's mission AiSetup. The cycle
-    // phase comes from the view's tick count, so a loaded match resumes in phase without saving it.
+    // phase comes from the view's tick count, so a loaded match resumes in phase without saving it. The
+    // tactics are rules data, not saved with the controller: the save's rules fingerprint covers them.
     class ClassicController final : public Controller {
     public:
-        explicit ClassicController(data::AiSetup setup);
+        ClassicController(data::AiSetup setup, data::AiTactics tactics);
 
         void update(const sim::PlayerView& view, CommandSink& sink) override;
 
@@ -43,6 +45,7 @@ namespace kr::ai {
         [[nodiscard]] bool restoreState(std::uint32_t version, std::span<const std::byte> bytes) override;
 
         [[nodiscard]] const data::AiSetup& setup() const noexcept { return m_setup; }
+        [[nodiscard]] const data::AiTactics& tactics() const noexcept { return m_tactics; }
         // The group holding each defence position, by setup().defence index; empty for a free one.
         [[nodiscard]] const std::vector<sim::EntityId<sim::Group>>& positionGroups() const noexcept {
             return m_positionGroups;
@@ -60,11 +63,17 @@ namespace kr::ai {
         void respondToAttacks(const sim::PlayerView& view, CommandSink& sink);
 
         data::AiSetup m_setup;
+        data::AiTactics m_tactics;
         std::vector<sim::EntityId<sim::Group>> m_positionGroups;
     };
 
-    // Makes a ClassicController from its saved setup; null for another kind or an unreadable setup.
+    // Makes a ClassicController from its saved setup and the loaded rules' tactics; null for another kind or
+    // an unreadable setup.
     [[nodiscard]] std::unique_ptr<Controller> makeController(std::uint32_t kind, std::uint32_t setupVersion,
-                                                             std::span<const std::byte> setup);
+                                                             std::span<const std::byte> setup,
+                                                             const data::AiTactics& tactics);
+
+    // makeController bound to `tactics`, for restoreController.
+    [[nodiscard]] ControllerFactory classicControllerFactory(data::AiTactics tactics);
 
 }

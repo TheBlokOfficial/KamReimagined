@@ -1,0 +1,4 @@
+{
+  "comment": "Classic AI tactics shared by every computer hand (ADR-0030). leashBeyondRadius: tiles beyond a defence position's own radius a group answering an attack may chase before it walks back to its position.",
+  "leashBeyondRadius": 8
+}

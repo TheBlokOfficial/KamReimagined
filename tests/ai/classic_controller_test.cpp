@@ -17,19 +17,23 @@ TEST_CASE("The AI factory makes a ClassicController again from its saved setup",
                              .groupType = data::UnitGroupType::AntiHorse,
                              .radius = 1,
                              .backLine = true});
-    const ai::ClassicController original(setup);
+    const data::AiTactics tactics{.leashBeyondRadius = 8};
+    const ai::ClassicController original(setup, tactics);
     const std::vector<std::byte> setupBytes = original.saveSetup();
     const std::vector<std::byte> stateBytes = original.saveState();
 
     const std::unique_ptr<ai::Controller> restored =
-        ai::restoreController(ai::makeController, original.kind(), original.setupVersion(), setupBytes,
-                              original.kind(), original.stateVersion(), stateBytes);
+        ai::restoreController(ai::classicControllerFactory(tactics), original.kind(), original.setupVersion(),
+                              setupBytes, original.kind(), original.stateVersion(), stateBytes);
     REQUIRE(restored);
     CHECK(restored->kind() == ai::kClassicControllerKind);
     CHECK(static_cast<const ai::ClassicController&>(*restored).setup() == setup);
+    CHECK(static_cast<const ai::ClassicController&>(*restored).tactics() == tactics);
 
-    CHECK_FALSE(ai::makeController(ai::kClassicControllerKind + 1, original.setupVersion(), setupBytes));
-    CHECK_FALSE(ai::makeController(ai::kClassicControllerKind, original.setupVersion() + 1, setupBytes));
+    CHECK_FALSE(
+        ai::makeController(ai::kClassicControllerKind + 1, original.setupVersion(), setupBytes, tactics));
+    CHECK_FALSE(
+        ai::makeController(ai::kClassicControllerKind, original.setupVersion() + 1, setupBytes, tactics));
 }
 
 // ADR-0030 "Distances": long axis plus 0.41 times the short one, against radius x 100.

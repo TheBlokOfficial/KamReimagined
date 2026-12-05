@@ -149,7 +149,7 @@ TEST_CASE("a campaign mission's AI hands walk idle groups to their defence posit
         INFO(assembled.error);
         REQUIRE(assembled.ok());
         controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
-            kr::content::makeControllers(assembled.setup->aiSetups));
+            kr::content::makeControllers(assembled.setup->aiSetups, data->sim.aiTactics));
         REQUIRE_FALSE(controllers->empty());
         kr::sim::World world = std::move(assembled.setup->world);
         const kr::content::CommandSource source = kr::content::controllerSource(controllers);
@@ -172,9 +172,10 @@ TEST_CASE("a campaign mission's AI hands walk idle groups to their defence posit
     for (const kr::ai::Assignment& assignment : *controllers) {
         const auto& controller = static_cast<const kr::ai::ClassicController&>(*assignment.controller);
         held = held || std::ranges::any_of(controller.positionGroups(), [](auto id) { return !id.empty(); });
-        const auto restored = kr::ai::restoreController(
-            kr::ai::makeController, controller.kind(), controller.setupVersion(), controller.saveSetup(),
-            controller.kind(), controller.stateVersion(), controller.saveState());
+        const auto restored =
+            kr::ai::restoreController(kr::ai::classicControllerFactory(data->sim.aiTactics),
+                                      controller.kind(), controller.setupVersion(), controller.saveSetup(),
+                                      controller.kind(), controller.stateVersion(), controller.saveState());
         REQUIRE(restored);
         CHECK(static_cast<const kr::ai::ClassicController&>(*restored).positionGroups() ==
               controller.positionGroups());
