@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -47,6 +48,11 @@ namespace kr::game {
         // has the whole window. The panel is `scale` percent wide on screen; the world stays unscaled.
         MapRect makeMapRect(platform::FramebufferSize framebuffer, bool hasUi, int scale) {
             return hasUi ? mapRect(framebuffer, kPanelWidth * scale / 100) : mapRect(framebuffer);
+        }
+
+        // The local hand's script messages; none for a hand outside the world's players.
+        std::span<const sim::MessageLogEntry> localMessages(const sim::World& world, std::uint8_t hand) {
+            return hand < sim::kMaxPlayers ? world.messageLog(hand) : std::span<const sim::MessageLogEntry>{};
         }
 
         std::string baseTitle(const std::string& scenarioDescription) {
@@ -89,6 +95,9 @@ namespace kr::game {
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_session.setLocalHand(inputOptions.localHand);
+        // A loaded match shows the messages it already had, without the horn. Deleted ones come back until
+        // the save keeps them (ADR-0031 E3b).
+        m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(), {});
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
         }
@@ -136,6 +145,47 @@ namespace kr::game {
         }
     }
 
+    // Remake's message clicks: a left click opens a closed message and closes the open one, a right click
+    // deletes without a sound, the close image closes and Delete closes (with its sound) then deletes.
+    void MatchScreen::applyMessageActions() {
+        if (m_ui == nullptr) {
+            return;
+        }
+        const auto play = [this](bool open) {
+            if (m_sound != nullptr) {
+                m_sound->playMessageWindow(open);
+            }
+        };
+        for (const MessageAction& action : m_ui->panel().takeMessageActions()) {
+            switch (action.kind) {
+            case MessageAction::Kind::Open:
+                if (m_messages.shown() == action.slot) {
+                    m_messages.close();
+                    play(false);
+                } else {
+                    m_messages.open(action.slot);
+                    play(true);
+                }
+                break;
+            case MessageAction::Kind::Remove:
+                m_messages.remove(action.slot);
+                break;
+            case MessageAction::Kind::Close:
+                if (m_messages.isOpen()) {
+                    m_messages.close();
+                    play(false);
+                }
+                break;
+            case MessageAction::Kind::Delete:
+                if (const std::optional<std::size_t> open = m_messages.shown()) {
+                    play(false);
+                    m_messages.remove(*open);
+                }
+                break;
+            }
+        }
+    }
+
     // First: the layout and the input state below are those after the events of this frame.
     void MatchScreen::phaseWindow() {
         m_window.pollEvents();
@@ -159,15 +209,24 @@ namespace kr::game {
         const platform::Input& input = *frame.input;
         // A text field with focus takes the keys: the hotkeys below and in GameInput see none, Esc excepted.
         const bool typing = m_ui != nullptr && m_ui->panel().textFocus();
-        if (typing) {
+        // Esc closes an open message before anything else (Remake), so nothing below sees this frame's keys.
+        const bool messageEsc =
+            m_ui != nullptr && m_messages.isOpen() && input.wasPressed(platform::Key::Escape);
+        if (typing && !messageEsc) {
             m_ui->panel().updateText(input);
         }
-        const platform::Input keyless = typing ? input.withoutKeys() : platform::Input{};
-        const platform::Input& hotkeys = typing ? keyless : input;
+        const bool keysTaken = typing || messageEsc;
+        const platform::Input keyless = keysTaken ? input.withoutKeys() : platform::Input{};
+        const platform::Input& hotkeys = keysTaken ? keyless : input;
         // Esc closes the join mode and the build tab first (GameInput), then the menu page's Back; with
         // nothing to close it does nothing (ingame-menu.md Keys). Without UI there is no menu page and it
         // closes the game.
-        if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
+        if (messageEsc) {
+            m_messages.close();
+            if (m_sound != nullptr) {
+                m_sound->playMessageWindow(false);
+            }
+        } else if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
             if (m_ui != nullptr) {
                 m_ui->panel().backMenuPage();
             } else {
@@ -188,6 +247,14 @@ namespace kr::game {
             m_ui->panel().setGoalRows(
                 describeGoals(m_session.world(), m_input.localHand(), m_ui->panel().texts()),
                 describeGoalsBanner(m_session.world(), m_input.localHand(), m_ui->panel().texts()));
+            std::string messageText;
+            if (const std::optional<std::size_t> open = m_messages.shown()) {
+                const std::span<const sim::MessageLogEntry> log =
+                    localMessages(m_session.world(), m_input.localHand());
+                messageText = m_missionTexts.text(log[m_messages.items()[*open]].text);
+            }
+            m_ui->panel().showMessages(m_messages.items().size(), m_messages.shown(), messageText,
+                                       size.height);
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
             // After showPause: the popup takes the modal from the pause overlay.
             std::optional<bool> won;
@@ -217,6 +284,7 @@ namespace kr::game {
         m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
                        m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
                        frame.screen, !blocksInput());
+        applyMessageActions();
         if (m_ui != nullptr && m_saveAs) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && m_saveAs(*name, m_session, m_input.camera())) {
@@ -362,6 +430,12 @@ namespace kr::game {
     void MatchScreen::phaseEvents() {
         m_input.onEvents(m_session.world(), m_session.frameEvents());
         const std::vector<sim::Command> issued = m_session.takeIssued();
+        // New script messages get an icon and the horn; a Lost hand still gets them (ADR-0031 E2).
+        const std::size_t delivered =
+            m_messages.sync(localMessages(m_session.world(), m_input.localHand()).size());
+        if (delivered > 0 && m_sound != nullptr) {
+            m_sound->playMessageNotice(4.0F);
+        }
         if (m_sound != nullptr) { // a paused frame holds no events
             m_sound->onOrders(issued, m_session.world());
             m_sound->onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_session.world(),

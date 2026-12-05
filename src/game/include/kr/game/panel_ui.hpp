@@ -244,6 +244,35 @@ namespace kr::game {
     inline constexpr std::int32_t kGoalIndent = 8;
     inline constexpr std::int32_t kGoalProgressWidth = 48;
 
+    // The mission message stack and window (e3-map.md Part 1, Remake's KM_InterfaceGamePlay): 30 x 48 icons
+    // stacked up from the window's bottom right of the panel, at most kMessageIcons drawn; the window is a
+    // 600 x 190 panel at the bottom holding the scroll (GUI 409, drawn at its own size), the wrapped text,
+    // Delete and the close image (GUI 52).
+    inline constexpr std::int32_t kMessageIcons = 33;
+    inline constexpr std::int32_t kMessageIconSprite = 491; // a script text message
+    inline constexpr std::int32_t kMessageIconWidth = 30;
+    inline constexpr std::int32_t kMessageIconHeight = 48;
+    inline constexpr std::int32_t kMessageWindowWidth = 600;
+    inline constexpr std::int32_t kMessageWindowHeight = 190;
+    inline constexpr std::int32_t kMessageScrollSprite = 409;
+    inline constexpr std::int32_t kMessageScrollHeight = 500;
+    inline constexpr ui::Box kMessageTextBox{47, 58, 432, 112};
+    inline constexpr ui::Box kMessageDeleteBox{490, 74, 100, 24}; // Go to is never shown, so Delete moves up
+    inline constexpr ui::Box kMessageCloseBox{524, 24, 32, 32};
+    inline constexpr std::int32_t kMessageCloseSprite = 52;
+    inline constexpr std::uint32_t kMessageDeleteText = 168;
+    inline constexpr std::uint32_t kMessageDeleteHintText = 169;
+    inline constexpr std::uint32_t kMessageCloseHintText = 173;
+    inline constexpr float kMessageOpenLift = 0.4F; // the open message's icon, Remake's Highlight
+
+    // A click on the message stack or window, in the order they happened. `slot` is the icon's (0 the
+    // bottom one); Close and Delete act on the open message.
+    struct MessageAction {
+        enum class Kind : std::uint8_t { Open, Remove, Close, Delete };
+        Kind kind = Kind::Open;
+        std::size_t slot = 0;
+    };
+
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load, Save };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
@@ -334,6 +363,16 @@ namespace kr::game {
         // The rows the goals page shows (describeGoals) and the title (the decided banner, else "Goals");
         // called every frame, assigns only what changed.
         void setGoalRows(const std::vector<GoalRow>& rows, const std::string& banner);
+
+        // The message stack: `count` icons (at most kMessageIcons drawn), the window open on slot `open` with
+        // `text`, in a window `height` logical pixels tall; called every frame, before update().
+        void showMessages(std::size_t count, std::optional<std::size_t> open, const std::string& text,
+                          std::int32_t height);
+
+        // The message clicks since the last call, once, in order.
+        [[nodiscard]] std::vector<MessageAction> takeMessageActions() {
+            return std::exchange(m_messageActions, {});
+        }
 
         // Closes an open menu page whole; false when none was open.
         bool closeMenuPage();
@@ -482,6 +521,13 @@ namespace kr::game {
         std::string m_lastSaveName;
         std::int64_t m_tickCount = 0;
         bool m_buildShown = false;
+        // Made before the pause overlay and the popups, so those draw over them.
+        std::array<ui::ControlId, kMessageIcons> m_messageIcons{};
+        ui::ControlId m_messageRoot = ui::kNoControl;
+        ui::ControlId m_messageText = ui::kNoControl;
+        ui::ControlId m_messageDelete = ui::kNoControl;
+        ui::ControlId m_messageClose = ui::kNoControl;
+        std::vector<MessageAction> m_messageActions;
         ui::PauseOverlay m_pause;
         ui::ControlId m_holdRoot = ui::kNoControl; // the last controls made, so they draw over the rest
         ui::ControlId m_holdTitle = ui::kNoControl;

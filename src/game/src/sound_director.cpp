@@ -358,7 +358,9 @@ namespace kr::game {
         m_audio.playSound(*m_effects[kMessageNotice], gain);
     }
 
-    void SoundDirector::playMessageWindow(bool open) { playUi(open ? kMessageOpen : kMessageClose, 1.0F); }
+    void SoundDirector::playMessageWindow(bool open) {
+        playUi(open ? kMessageOpen : kMessageClose, 1.0F);
+    }
 
     void SoundDirector::playUi(std::size_t ordinal, float gain) {
         if (ordinal < m_effects.size() && m_effects[ordinal]) {

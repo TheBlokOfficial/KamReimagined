@@ -118,6 +118,28 @@ namespace kr::game {
         m_quitYes = addButton(m_quitRoot, kQuitYesY, kMenuQuitText, true);
         m_quitBack = addButton(m_quitRoot, kQuitBackY, kMenuGoBackText, true);
         applyChrome();
+        // The message stack and window, placed by showMessages. Default anchors (left, top) draw the scroll
+        // at its own size from the panel's corner; the icons sit on their cell's bottom.
+        for (ui::ControlId& icon : m_messageIcons) {
+            icon = m_tree.addImage({}, m_tree.gui(kMessageIconSprite));
+            ui::Control& control = m_tree.control(icon);
+            control.interactive = true;
+            control.anchors = {true, false, false, true};
+            control.visible = false;
+        }
+        m_messageRoot = m_tree.addPanel({});
+        m_tree.control(m_messageRoot).visible = false;
+        m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
+                        m_messageRoot);
+        m_messageText = m_tree.addLabel(kMessageTextBox, {}, ui::FontId::Antiqua, m_messageRoot);
+        m_tree.control(m_messageText).wrap = true;
+        m_messageDelete =
+            m_tree.addGameButton(kMessageDeleteBox, m_texts.text(kMessageDeleteText), m_messageRoot);
+        m_tree.control(m_messageDelete).font = ui::FontId::Antiqua;
+        m_tree.control(m_messageDelete).hint = m_texts.text(kMessageDeleteHintText);
+        m_messageClose = m_tree.addImage(kMessageCloseBox, m_tree.gui(kMessageCloseSprite), m_messageRoot);
+        m_tree.control(m_messageClose).interactive = true;
+        m_tree.control(m_messageClose).hint = m_texts.text(kMessageCloseHintText);
         m_pause =
             ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
         m_holdRoot = m_tree.addPanel({});
@@ -316,6 +338,24 @@ namespace kr::game {
             }
         }
         m_tree.setModal(m_resultsRoot);
+    }
+
+    void PanelUi::showMessages(std::size_t count, std::optional<std::size_t> open, const std::string& text,
+                               std::int32_t height) {
+        for (std::size_t i = 0; i < m_messageIcons.size(); ++i) {
+            ui::Control& icon = m_tree.control(m_messageIcons[i]);
+            const auto cell = static_cast<std::int32_t>(i);
+            icon.box = {kPanelWidth, height - kMessageIconHeight - kMessageIconHeight * cell,
+                        kMessageIconWidth, kMessageIconHeight};
+            icon.visible = i < count;
+            icon.lightness = open == i ? kMessageOpenLift : 0.0F;
+        }
+        ui::Control& root = m_tree.control(m_messageRoot);
+        root.box = {kPanelWidth, height - kMessageWindowHeight, kMessageWindowWidth, kMessageWindowHeight};
+        root.visible = open.has_value();
+        if (ui::Control& label = m_tree.control(m_messageText); label.text != text) {
+            label.text = text;
+        }
     }
 
     void PanelUi::showHold(std::optional<bool> won, std::int32_t width, std::int32_t height) {
@@ -652,7 +692,12 @@ namespace kr::game {
         // Remake resets the hint on every mouse move during the direction choice, so the bar stays empty.
         m_tree.setHintsEnabled(armyKeys);
         const ui::UiUpdate update = m_tree.update(input);
-        if (update.clickSound != ui::ClickSound::None) {
+        // The message window's Delete makes no button sound (Remake's MakesSound False): it plays Close.
+        const bool onlyDelete =
+            !update.clicks.empty() && std::ranges::all_of(update.clicks, [this](const ui::UiClick& c) {
+                return c.control == m_messageDelete;
+            });
+        if (update.clickSound != ui::ClickSound::None && !onlyDelete) {
             m_clickSound = update.clickSound;
         }
         if (m_menuPage == MenuPage::Load) {
@@ -673,6 +718,17 @@ namespace kr::game {
         result.captured =
             update.captured ||
             (input.pointerInside() && input.pointer().x < static_cast<float>(kPanelWidth * m_scale / 100));
+        // The scroll is not hit-testable, but the open window keeps the pointer from the world under it.
+        if (m_tree.control(m_messageRoot).visible && input.pointerInside()) {
+            const ui::Box box = m_tree.absoluteBox(m_messageRoot);
+            const auto factor = static_cast<float>(m_scale) / 100.0F;
+            const platform::PointerPosition pointer = input.pointer();
+            result.captured =
+                result.captured || (pointer.x >= static_cast<float>(box.x) * factor &&
+                                    pointer.x < static_cast<float>(box.x + box.width) * factor &&
+                                    pointer.y >= static_cast<float>(box.y) * factor &&
+                                    pointer.y < static_cast<float>(box.y + box.height) * factor);
+        }
         {
             const auto factor = static_cast<float>(m_scale) / 100.0F;
             const platform::PointerPosition pointer = input.pointer();
@@ -702,6 +758,16 @@ namespace kr::game {
             }
         }
         for (const ui::UiClick& click : update.clicks) {
+            const bool left = click.button == platform::MouseButton::Left;
+            if (const auto icon = std::ranges::find(m_messageIcons, click.control);
+                icon != m_messageIcons.end()) {
+                m_messageActions.push_back({left ? MessageAction::Kind::Open : MessageAction::Kind::Remove,
+                                            static_cast<std::size_t>(icon - m_messageIcons.begin())});
+            } else if (left && click.control == m_messageClose) {
+                m_messageActions.push_back({MessageAction::Kind::Close});
+            } else if (left && click.control == m_messageDelete) {
+                m_messageActions.push_back({MessageAction::Kind::Delete});
+            }
             const auto clicked = std::ranges::find(m_tabs, click.control);
             if (clicked != m_tabs.end()) {
                 // One rule for the four tabs: a tab opens its page; the pressed one closes it, except a menu

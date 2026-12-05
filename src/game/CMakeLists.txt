@@ -22,6 +22,7 @@ kr_add_module(game
         src/group_panel.cpp
         src/hand_name.cpp
         src/match_screen.cpp
+        src/message_stack.cpp
         src/minimap.cpp
         src/house_panel.cpp
         src/panel_layout.cpp
