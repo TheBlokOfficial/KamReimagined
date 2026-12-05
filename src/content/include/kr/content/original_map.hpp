@@ -179,14 +179,24 @@ namespace kr::content {
         // A fighting mission (the request's flag or SET_TACTIC, set by assembleMatch): the charts sample
         // every 30 ticks instead of 150 (ADR-0025 G6).
         bool fightMode = false;
-        // The mission's events file (loadMapFile) or a scenario's, in file order (ADR-0031).
-        std::vector<sim::MissionEvent> events = {};
+        // The mission's events file (loadMapFile) or a scenario's, in file order (ADR-0031); buildWorld turns
+        // its group tiles into the ids populateWorld gives.
+        data::MissionEvents events = {};
         // The mission's computer players (ADR-0030): buildWorld makes their hands HandController::Ai.
         MissionAiSetups aiSetups = {};
     };
 
-    // The rules of a parsed events file as World takes them: a `time` condition becomes one Time node.
-    [[nodiscard]] std::vector<sim::MissionEvent> toSimEvents(const data::MissionEvents& file);
+    // Empty when every group tile of `file`'s actions is a member tile of one of `groups`, else the reason.
+    // A tile that names no group is a load error, as the events were made from the same mission.
+    [[nodiscard]] std::string checkEventGroups(const data::MissionEvents& file,
+                                               std::span<const MissionGroup> groups);
+
+    // The rules of a parsed events file as World takes them: a `time` condition becomes one Time node, and an
+    // action's group tile becomes the id of the first of `groups` with a member on it (`groupIds`, one per
+    // entry of `groups`, as PopulatedIds::groups); an empty id where there is none, which World skips.
+    [[nodiscard]] std::vector<sim::MissionEvent>
+    toSimEvents(const data::MissionEvents& file, std::span<const MissionGroup> groups,
+                std::span<const sim::EntityId<sim::Group>> groupIds);
 
     // What a mission script laid on the map, for diagnostics.
     struct MissionTerrainStats {

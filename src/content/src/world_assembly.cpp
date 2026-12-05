@@ -473,12 +473,15 @@ namespace kr::content {
                 world.setHandController(static_cast<std::uint8_t>(hand), sim::HandController::Ai);
             }
         }
-        const PopulateFailures failures = populateWorld(world, map, ids);
+        PopulatedIds local;
+        PopulatedIds& placed = ids != nullptr ? *ids : local;
+        const PopulateFailures failures = populateWorld(world, map, &placed);
         // After populating: which hands the mission gave anything decides which goals count.
         std::vector<MissionGoal> goals = map.goals;
         addDefaultGoals(world, map.defaultGoals, goals);
         setMissionGoals(world, goals, data.goalSets);
-        if (!world.setMissionEvents(map.events)) {
+        // The events' groups are taken once, at start (ADR-0031): by the ids just placed.
+        if (!world.setMissionEvents(toSimEvents(map.events, map.groups, placed.groups))) {
             std::fprintf(stderr, "warning: the mission's events are invalid, dropped\n");
         }
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);

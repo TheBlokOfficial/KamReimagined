@@ -388,7 +388,12 @@ namespace kr::content {
             return result;
         }
 
-        imported.map->events = toSimEvents({.events = file.events});
+        imported.map->events = {.events = file.events};
+        if (const std::string error = checkEventGroups(imported.map->events, imported.map->groups);
+            !error.empty()) {
+            result.error = fail(source, "events", error).text;
+            return result;
+        }
         imported.map->defaultGoals = file.defaultGoals;
         imported.map->fightMode = file.defaultGoals == DefaultGoals::Fight;
         if (file.exploredAll) {
