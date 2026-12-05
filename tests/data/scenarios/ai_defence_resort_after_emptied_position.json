@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "description": "A position whose group is gone takes the holder of the next later position of its type on the next cycle, which then walks there on the cycle after (ADR-0030 S1b-3a).",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    {
+      "hand": 1,
+      "ai": {
+        "defence": [
+          { "at": [16, 4], "facing": "E", "group": "melee", "radius": 1 },
+          { "at": [16, 12], "facing": "E", "group": "melee", "radius": 1 }
+        ]
+      }
+    }
+  ],
+  "groups": [
+    { "id": "upper", "type": "sword_fighter", "owner": 1, "at": [6, 4], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "lower", "type": "sword_fighter", "owner": 1, "at": [6, 12], "count": 3, "columns": 3, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 150, "group": "upper", "link": { "target": "lower" } }
+  ],
+  "expect": [
+    { "at": 145, "group": "upper", "alive": 3, "onSlots": true, "inside": [13, 1, 19, 7] },
+    { "at": 145, "group": "lower", "alive": 3, "onSlots": true, "inside": [13, 9, 19, 15] },
+    { "at": 160, "group": "lower", "alive": 6 },
+    { "at": 900, "group": "lower", "alive": 6, "orderDone": true, "inside": [13, 1, 19, 7] }
+  ]
+}

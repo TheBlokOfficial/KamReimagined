@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "An idle AI group takes the position with the smaller 100*max+41*min distance: (12,2) at 1000 over the earlier-listed (10,10) at 1128, which a Chebyshev metric would prefer; pinned by the walk along row 2 before the next cycle (tick 53) re-sorts the lone holder into the earlier-listed position (ADR-0030 S1b-3a).",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    {
+      "hand": 1,
+      "ai": {
+        "defence": [
+          { "at": [10, 10], "facing": "E", "group": "melee", "radius": 1 },
+          { "at": [12, 2], "facing": "E", "group": "melee", "radius": 1 }
+        ]
+      }
+    }
+  ],
+  "groups": [
+    { "id": "guard", "type": "sword_fighter", "owner": 1, "at": [2, 2], "count": 1, "columns": 1, "facing": "E" }
+  ],
+  "expect": [
+    { "at": 52, "group": "guard", "alive": 1, "inside": [3, 0, 12, 3] }
+  ]
+}

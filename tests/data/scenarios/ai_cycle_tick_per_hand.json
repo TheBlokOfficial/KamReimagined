@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "Each AI hand runs its pass on its own cycle tick, (tick + hand) % 27 == 0: hand 2 at tick 25, hand 1 at tick 26, and no group is ordered one tick before (ADR-0030 S1b-3a).",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    { "hand": 1, "ai": { "defence": [ { "at": [16, 4], "facing": "E", "group": "melee", "radius": 1 } ] } },
+    { "hand": 2, "ai": { "defence": [ { "at": [16, 12], "facing": "E", "group": "melee", "radius": 1 } ] } }
+  ],
+  "groups": [
+    { "id": "one", "type": "sword_fighter", "owner": 1, "at": [5, 4], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "two", "type": "sword_fighter", "owner": 2, "at": [5, 12], "count": 3, "columns": 3, "facing": "E" }
+  ],
+  "expect": [
+    { "at": 24, "group": "two", "orderDone": true },
+    { "at": 25, "group": "two", "orderDone": true },
+    { "at": 26, "group": "two", "orderDone": false },
+    { "at": 26, "group": "one", "orderDone": true },
+    { "at": 27, "group": "one", "orderDone": false }
+  ]
+}
