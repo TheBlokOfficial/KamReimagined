@@ -12,8 +12,9 @@ namespace kr::ai {
 
     namespace {
 
-        // Version 2: the group holding each defence position (S1a-3); version 1 had no state.
-        constexpr std::uint32_t kStateVersion = 2;
+        // Version 3: each position's holder and whether it responds (S2c); version 2 had no responding
+        // flags, version 1 no state.
+        constexpr std::uint32_t kStateVersion = 3;
         constexpr std::size_t kIdBytes = 8;
 
         // What the fill pass reads of an own group, taken once per cycle.
@@ -22,7 +23,12 @@ namespace kr::ai {
             std::uint32_t members = 0;
             std::uint8_t unitsPerRow = 1;
             bool idle = false;
+            bool attacking = false;
         };
+
+        bool isAttackOrder(sim::GroupOrder order) {
+            return order == sim::GroupOrder::AttackUnit || order == sim::GroupOrder::AttackHouse;
+        }
 
         OwnGroup* findGroup(std::vector<OwnGroup>& groups, sim::EntityId<sim::Group> id) {
             const auto found = std::ranges::find(groups, id, &OwnGroup::id);
@@ -57,19 +63,25 @@ namespace kr::ai {
 
     }
 
-    ClassicController::ClassicController(data::AiSetup setup)
-        : m_setup(std::move(setup)), m_positionGroups(m_setup.defence.size()) {
+    ClassicController::ClassicController(data::AiSetup setup, data::AiTactics tactics)
+        : m_setup(std::move(setup)), m_tactics(tactics), m_positionGroups(m_setup.defence.size()),
+          m_responding(m_setup.defence.size(), false) {
     }
 
     void ClassicController::update(const sim::PlayerView& view, CommandSink& sink) {
-        respondToAttacks(view, sink);
-        if (!isClassicCycleTick(view.tickCount(), sink.hand())) {
-            return;
+        std::vector<sim::EntityId<sim::Group>> ordered;
+        const bool responded = respondToAttacks(view, sink, ordered);
+        const bool cycle = isClassicCycleTick(view.tickCount(), sink.hand());
+        if (responded || cycle) {
+            leashResponders(view, sink, ordered);
         }
-        fillDefencePositions(view, sink);
+        if (cycle) {
+            fillDefencePositions(view, sink);
+        }
     }
 
-    void ClassicController::respondToAttacks(const sim::PlayerView& view, CommandSink& sink) {
+    bool ClassicController::respondToAttacks(const sim::PlayerView& view, CommandSink& sink,
+                                             std::vector<sim::EntityId<sim::Group>>& ordered) {
         std::vector<sim::UnitAttacked> attacks;
         view.forEachAttackOnOwn([&](const sim::UnitAttacked& attack) {
             // A fog-hidden attacker cannot be ordered on.
@@ -84,7 +96,7 @@ namespace kr::ai {
             attacks.push_back(attack);
         });
         if (attacks.empty()) {
-            return;
+            return false;
         }
 
         std::vector<std::pair<sim::EntityId<sim::Unit>, sim::EntityId<sim::Group>>> ownGroupOf;
@@ -106,10 +118,12 @@ namespace kr::ai {
             groups.push_back({.id = id, .group = &group});
         });
 
-        std::vector<sim::EntityId<sim::Group>> ordered;
         const auto order = [&](sim::EntityId<sim::Group> id, const sim::Group& group,
                                sim::EntityId<sim::Unit> attacker) {
             ordered.push_back(id);
+            if (const auto held = std::ranges::find(m_positionGroups, id); held != m_positionGroups.end()) {
+                m_responding[static_cast<std::size_t>(held - m_positionGroups.begin())] = true;
+            }
             if (group.order == sim::GroupOrder::AttackUnit && group.targetUnit == attacker) {
                 return;
             }
@@ -164,6 +178,57 @@ namespace kr::ai {
                 }
             }
         }
+        return true;
+    }
+
+    void ClassicController::leashResponders(const sim::PlayerView& view, CommandSink& sink,
+                                            const std::vector<sim::EntityId<sim::Group>>& ordered) {
+        if (std::ranges::find(m_responding, true) == m_responding.end()) {
+            return;
+        }
+        std::vector<std::pair<sim::EntityId<sim::Unit>, sim::TilePos>> enemyTiles;
+        view.forEachKnownEnemyUnit([&](sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
+            enemyTiles.emplace_back(id, unit.tile);
+        });
+        std::vector<std::pair<sim::EntityId<sim::Group>, const sim::Group*>> groups;
+        view.forEachOwnGroup(
+            [&](sim::EntityId<sim::Group> id, const sim::Group& group) { groups.emplace_back(id, &group); });
+
+        for (std::size_t index = 0; index < m_positionGroups.size(); ++index) {
+            const sim::EntityId<sim::Group> id = m_positionGroups[index];
+            if (!m_responding[index] || std::ranges::find(ordered, id) != ordered.end()) {
+                continue;
+            }
+            const auto found = std::ranges::find(
+                groups, id, &std::pair<sim::EntityId<sim::Group>, const sim::Group*>::first);
+            const std::optional<sim::TilePos> leader = view.leaderTile(id);
+            if (found == groups.end() || !leader) {
+                continue; // the fill pass frees the position of a dead holder
+            }
+            const sim::Group& group = *found->second;
+            const data::AiDefencePosition& position = m_setup.defence[index];
+            const sim::TilePos tile = positionTile(position);
+            const std::int32_t zone =
+                (std::int32_t{position.radius} + std::int32_t{m_tactics.leashBeyondRadius}) * 100;
+            const bool attacking = isAttackOrder(group.order) || view.groupInFight(id);
+            bool targetInside = true;
+            if (group.order == sim::GroupOrder::AttackUnit) {
+                const auto enemy = std::ranges::find(
+                    enemyTiles, group.targetUnit, &std::pair<sim::EntityId<sim::Unit>, sim::TilePos>::first);
+                targetInside = enemy != enemyTiles.end() && sim::diagLength100(enemy->second, tile) <= zone;
+            }
+            if (attacking && targetInside && sim::diagLength100(*leader, tile) <= zone) {
+                continue;
+            }
+            if (!attacking && isWithinDefenceRadius(position, *leader)) {
+                m_responding[index] = false;
+            }
+            // Resent every pass until accepted: the AI gate refuses a melee group in a fight.
+            const bool walkingBack = group.order == sim::GroupOrder::WalkTo && group.orderTile == tile;
+            if (!walkingBack && *leader != tile && view.canGroupWalkTo(id, tile)) {
+                walkToPosition(sink, id, position);
+            }
+        }
     }
 
     void ClassicController::fillDefencePositions(const sim::PlayerView& view, CommandSink& sink) {
@@ -172,7 +237,8 @@ namespace kr::ai {
             groups.push_back({.id = id,
                               .members = static_cast<std::uint32_t>(group.members.size()),
                               .unitsPerRow = group.unitsPerRow,
-                              .idle = group.order == sim::GroupOrder::None});
+                              .idle = group.order == sim::GroupOrder::None,
+                              .attacking = isAttackOrder(group.order)});
         });
         const std::size_t count = m_setup.defence.size();
 
@@ -183,10 +249,22 @@ namespace kr::ai {
             const OwnGroup* group = holder.empty() ? nullptr : findGroup(groups, holder);
             if (group == nullptr) {
                 holder = {};
+                m_responding[index] = false;
                 continue;
+            }
+            if (m_responding[index]) {
+                continue; // the leash owns its walk
             }
             const data::AiDefencePosition& position = m_setup.defence[index];
             const sim::TilePos tile = positionTile(position);
+            // Release of far fights: a holder fighting on its own, or sent after a target beyond the radius,
+            // no longer holds the position.
+            const std::optional<sim::TilePos> leader = view.leaderTile(holder);
+            if (view.groupInFight(holder) ||
+                (group->attacking && leader && !isWithinDefenceRadius(position, *leader))) {
+                holder = {};
+                continue;
+            }
             if (group->idle && view.leaderTile(holder) != tile && view.canGroupWalkTo(holder, tile)) {
                 walkToPosition(sink, holder, position);
             }
@@ -200,7 +278,8 @@ namespace kr::ai {
                 continue;
             }
             for (std::size_t later = index + 1; later < count; ++later) {
-                if (m_setup.defence[later].groupType == m_setup.defence[index].groupType) {
+                if (m_setup.defence[later].groupType == m_setup.defence[index].groupType &&
+                    !m_responding[later]) {
                     m_positionGroups[index] = std::exchange(m_positionGroups[later], {});
                     break;
                 }
@@ -228,7 +307,8 @@ namespace kr::ai {
                 const data::AiDefencePosition& position = m_setup.defence[index];
                 // KaM Remake CanAccept: a held position takes only a 1-man group, and only below its size.
                 const bool accepts =
-                    m_positionGroups[index].empty() || (group.members == 1 && men[index] < troops.groupSize);
+                    !m_responding[index] && (m_positionGroups[index].empty() ||
+                                             (group.members == 1 && men[index] < troops.groupSize));
                 if (!accepts || position.groupType != *type) {
                     continue;
                 }
@@ -284,6 +364,9 @@ namespace kr::ai {
             writer.writeU32(group.slot);
             writer.writeU32(group.generation);
         }
+        for (const bool responding : m_responding) {
+            writer.writeU8(responding ? 1 : 0);
+        }
         return writer.takeBuffer();
     }
 
@@ -293,7 +376,7 @@ namespace kr::ai {
         }
         core::BinaryReader reader(bytes);
         const std::uint32_t count = reader.readU32();
-        if (!reader.ok() || count != m_setup.defence.size() || reader.remaining() != count * kIdBytes) {
+        if (!reader.ok() || count != m_setup.defence.size() || reader.remaining() != count * (kIdBytes + 1)) {
             return false;
         }
         std::vector<sim::EntityId<sim::Group>> groups(count);
@@ -306,12 +389,23 @@ namespace kr::ai {
                 return false;
             }
         }
+        std::vector<bool> responding(count, false);
+        for (std::size_t index = 0; index < count; ++index) {
+            const std::uint8_t flag = reader.readU8();
+            // Only a held position can respond.
+            if (flag > 1 || (flag == 1 && groups[index].empty())) {
+                return false;
+            }
+            responding[index] = flag == 1;
+        }
         m_positionGroups = std::move(groups);
+        m_responding = std::move(responding);
         return true;
     }
 
     std::unique_ptr<Controller> makeController(std::uint32_t kind, std::uint32_t setupVersion,
-                                               std::span<const std::byte> setup) {
+                                               std::span<const std::byte> setup,
+                                               const data::AiTactics& tactics) {
         if (kind != kClassicControllerKind) {
             return nullptr;
         }
@@ -319,7 +413,13 @@ namespace kr::ai {
         if (!aiSetup) {
             return nullptr;
         }
-        return std::make_unique<ClassicController>(std::move(*aiSetup));
+        return std::make_unique<ClassicController>(std::move(*aiSetup), tactics);
+    }
+
+    ControllerFactory classicControllerFactory(data::AiTactics tactics) {
+        return [tactics](std::uint32_t kind, std::uint32_t setupVersion, std::span<const std::byte> setup) {
+            return makeController(kind, setupVersion, setup, tactics);
+        };
     }
 
 }

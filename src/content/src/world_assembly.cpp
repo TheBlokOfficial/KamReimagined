@@ -384,6 +384,13 @@ namespace kr::content {
         }
         data.goalSets = std::move(goalSets.table);
 
+        const auto tactics = data::readAiTactics(dataDir / "ai" / "tactics.json");
+        if (!tactics.ok()) {
+            out.error = tactics.error.toString();
+            return out;
+        }
+        data.aiTactics = tactics.tactics;
+
         out.data = std::move(data);
         return out;
     }
