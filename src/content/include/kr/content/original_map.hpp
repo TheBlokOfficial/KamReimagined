@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/ai_setup.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/deposit_table.hpp>
 #include <kr/data/house_types.hpp>
@@ -34,6 +35,9 @@ namespace kr::content {
 
     // KaM Remake MAX_HANDS: player numbers a mission may use (SET_CURR_PLAYER 0..26).
     inline constexpr std::size_t kMaxPlayers = sim::kMaxPlayers;
+
+    // Per hand, the classic AI settings of a SET_AI_PLAYER hand (readAiSetups); empty for any other hand.
+    using MissionAiSetups = std::array<std::optional<data::AiSetup>, kMaxPlayers>;
 
     // A finished house a mission placed, for sim::World::insertBuiltHouse (ADR-0007 point 3).
     struct MissionHouse {
@@ -177,6 +181,8 @@ namespace kr::content {
         bool fightMode = false;
         // The mission's events file (loadMapFile) or a scenario's, in file order (ADR-0031).
         std::vector<sim::MissionEvent> events = {};
+        // The mission's computer players (ADR-0030): buildWorld makes their hands HandController::Ai.
+        MissionAiSetups aiSetups = {};
     };
 
     // The rules of a parsed events file as World takes them: a `time` condition becomes one Time node.

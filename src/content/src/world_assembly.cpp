@@ -466,6 +466,13 @@ namespace kr::content {
     sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids,
                           sim::FogMode fog) {
         sim::World world = makeWorld(std::move(map.terrain), data, matchSeed);
+        // ADR-0030: a SET_AI_PLAYER hand is Ai, so its group orders carry OrderSource::Ai; the rest stay
+        // Human.
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (map.aiSetups[hand]) {
+                world.setHandController(static_cast<std::uint8_t>(hand), sim::HandController::Ai);
+            }
+        }
         const PopulateFailures failures = populateWorld(world, map, ids);
         // After populating: which hands the mission gave anything decides which goals count.
         std::vector<MissionGoal> goals = map.goals;

@@ -1,0 +1,105 @@
+#include <kr/content/mission_ai.hpp>
+#include <kr/sim/direction.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+namespace kr::content {
+
+    namespace {
+
+        [[nodiscard]] std::optional<std::uint16_t> toU16(std::optional<std::int32_t> value) {
+            if (!value || *value < 0 || *value > std::numeric_limits<std::uint16_t>::max()) {
+                return std::nullopt;
+            }
+            return static_cast<std::uint16_t>(*value);
+        }
+
+        [[nodiscard]] bool isGroupType(std::optional<std::int32_t> value) {
+            return value && *value >= 0 && static_cast<std::size_t>(*value) < data::kUnitGroupTypeCount;
+        }
+
+    }
+
+    MissionAiSetups readAiSetups(std::span<const data::MissionCommand> commands,
+                                 const sim::Terrain& terrain) {
+        // Settings land on every hand; only the SET_AI_PLAYER ones are kept at the end.
+        std::array<data::AiSetup, kMaxPlayers> setups{};
+        std::array<bool, kMaxPlayers> isAi{};
+        std::optional<std::size_t> current; // SET_CURR_PLAYER; commands before it have no hand
+
+        const auto inRange = [](std::optional<std::int32_t> hand) {
+            return hand && *hand >= 0 && static_cast<std::size_t>(*hand) < kMaxPlayers;
+        };
+        const auto onMap = [&terrain](std::optional<std::int32_t> x, std::optional<std::int32_t> y) {
+            return x && y && terrain.containsVertex(*x, *y);
+        };
+
+        for (const data::MissionCommand& command : commands) {
+            const std::string_view name = command.name;
+            if (name == "SET_CURR_PLAYER") {
+                // Out of range keeps the previous hand, as in the terrain import.
+                if (inRange(command.param(0))) {
+                    current = static_cast<std::size_t>(*command.param(0));
+                }
+                continue;
+            }
+            if (name == "SET_AI_PLAYER") {
+                // Remake: a parameter outside the hands means the current hand.
+                if (inRange(command.param(0))) {
+                    isAi[static_cast<std::size_t>(*command.param(0))] = true;
+                } else if (current) {
+                    isAi[*current] = true;
+                }
+                continue;
+            }
+            if (!current) {
+                continue;
+            }
+            data::AiSetup& setup = setups[*current];
+            if (name == "SET_AI_START_POSITION") {
+                if (onMap(command.param(0), command.param(1))) {
+                    setup.startX = static_cast<std::uint16_t>(*command.param(0));
+                    setup.startY = static_cast<std::uint16_t>(*command.param(1));
+                }
+            } else if (name == "SET_AI_CHARACTER" && command.text == "TROUP_PARAM") {
+                const auto size = toU16(command.param(2));
+                const auto perRow = toU16(command.param(3));
+                if (isGroupType(command.param(1)) && size && perRow) {
+                    setup.troops[static_cast<std::size_t>(*command.param(1))] = {.groupSize = *size,
+                                                                                 .unitsPerRow = *perRow};
+                }
+            } else if (name == "SET_AI_DEFENSE") {
+                // x y dir group radius type. The direction is the script's 0..7 (N clockwise to NW), the
+                // same numbering SET_GROUP casts to sim::Direction.
+                const auto direction = command.param(2);
+                const auto radius = toU16(command.param(4).value_or(0));
+                const std::int32_t line = command.param(5).value_or(0);
+                if (onMap(command.param(0), command.param(1)) && direction && *direction >= 0 &&
+                    *direction < sim::kDirectionCount && isGroupType(command.param(3)) && radius &&
+                    (line == 0 || line == 1)) {
+                    setup.defence.push_back({.x = static_cast<std::uint16_t>(*command.param(0)),
+                                             .y = static_cast<std::uint16_t>(*command.param(1)),
+                                             .direction = static_cast<std::uint8_t>(*direction),
+                                             .groupType = static_cast<data::UnitGroupType>(*command.param(3)),
+                                             .radius = *radius,
+                                             .backLine = line == 1});
+                }
+            }
+        }
+
+        MissionAiSetups result{};
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (isAi[hand]) {
+                result[hand] = std::move(setups[hand]);
+            }
+        }
+        return result;
+    }
+
+}

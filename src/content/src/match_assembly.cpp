@@ -97,6 +97,12 @@ namespace kr::content {
                 map->defaultGoals = map->fightMode ? DefaultGoals::Fight : DefaultGoals::Build;
             }
         }
+        // Only the local hand is human (ADR-0030 S1a): asked for by --hand, it plays even a computer hand.
+        if (request.hand && *request.hand < kMaxPlayers && map->aiSetups[*request.hand]) {
+            notes.push_back("warning: --hand " + std::to_string(*request.hand) +
+                            " is a computer player in the mission; a human plays it instead");
+            map->aiSetups[*request.hand].reset();
+        }
         sim::World world = buildWorld(*map, sim, request.seed, nullptr,
                                       request.dynamicFog ? sim::FogMode::Dynamic : sim::FogMode::Classic);
         const std::uint8_t localHand = chooseLocalHand(world, request.hand, notes);
@@ -110,6 +116,7 @@ namespace kr::content {
                                     .mapName = request.mapPath.stem().string(),
                                     .mapPath = request.mapPath.string(),
                                     .mode = map->fightMode ? MissionMode::Fight : MissionMode::Build,
+                                    .aiSetups = std::move(map->aiSetups),
                                     .notes = std::move(notes)},
                 .error = {}};
     }
