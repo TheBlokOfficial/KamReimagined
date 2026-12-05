@@ -111,6 +111,96 @@ namespace kr::asset_import {
             return parts;
         }
 
+        // `states.statarmycount(P)=0` (compacted, lower case): P, else nullopt.
+        std::optional<std::uint8_t> parseArmyTerm(std::string_view term) {
+            constexpr std::string_view kHead = "states.statarmycount(";
+            constexpr std::string_view kTail = ")=0";
+            if (!term.starts_with(kHead) || !term.ends_with(kTail)) {
+                return std::nullopt;
+            }
+            const auto hand =
+                parseNumber(term.substr(kHead.size(), term.size() - kHead.size() - kTail.size()));
+            return hand && *hand <= 15 ? std::optional(static_cast<std::uint8_t>(*hand)) : std::nullopt;
+        }
+
+        // `if((term)and(term))then` (compacted, lower case): the hands of the terms, else empty.
+        std::vector<std::uint8_t> parseArmyCondition(std::string_view line) {
+            constexpr std::string_view kHead = "if((";
+            constexpr std::string_view kTail = "))then";
+            if (!line.starts_with(kHead) || !line.ends_with(kTail)) {
+                return {};
+            }
+            line.remove_prefix(kHead.size());
+            line.remove_suffix(kTail.size());
+            std::vector<std::uint8_t> hands;
+            for (std::size_t at = 0; at <= line.size();) {
+                const std::size_t end = std::min(line.find(")and(", at), line.size());
+                const auto hand = parseArmyTerm(line.substr(at, end - at));
+                if (!hand) {
+                    return {};
+                }
+                hands.push_back(*hand);
+                at = end + 5;
+            }
+            return hands;
+        }
+
+        // P10, TSK01's `OnUnitAfterDied`: a once-only message when every listed hand has no warriors,
+        //   begin / ifnotbFLAGthen / if((States.StatArmyCount(P)=0)and(...))then / begin /
+        //   Actions.ShowMsg(H,'<$K>'); / FLAG:=true; / end; / end;
+        // Adds the event; false with the bad line and the reason for any other body. Evaluated every tick
+        // here, not after a death (ADR-0031).
+        bool importArmiesDead(const CampaignScript& script, const ScriptProcedure& procedure,
+                              data::MissionEvents& events, std::size_t& badLine, std::string& reason) {
+            const std::size_t first = procedure.first + 1;
+            const auto line = [&](std::size_t k) {
+                return k < procedure.last ? lower(script.lines[k]) : std::string();
+            };
+            const auto frame = [&](std::size_t k, std::string_view expected) {
+                if (line(k) == expected) {
+                    return true;
+                }
+                badLine = std::min(k, procedure.last);
+                reason = "OnUnitAfterDied is not the armies-dead message (expected `" +
+                         std::string(expected) + "`):";
+                return false;
+            };
+            const std::string guard = line(first + 1);
+            const std::string flag = guard.size() > 9 && guard.starts_with("ifnot") && guard.ends_with("then")
+                                         ? guard.substr(5, guard.size() - 9)
+                                         : std::string();
+            const auto hands = parseArmyCondition(line(first + 2));
+            const auto message = parseMessage(line(first + 4));
+            if (!frame(first, "begin") || flag.empty() || hands.empty() || !frame(first + 3, "begin") ||
+                !message || !frame(first + 5, flag + ":=true;") || !frame(first + 6, "end;") ||
+                procedure.last != first + 7) {
+                if (badLine == 0) {
+                    badLine = flag.empty()    ? first + 1
+                              : hands.empty() ? first + 2
+                              : !message      ? first + 4
+                                              : first + 7;
+                    reason = "OnUnitAfterDied is not the armies-dead message:";
+                }
+                return false;
+            }
+            data::MissionEvent event;
+            data::EventCondition all;
+            all.kind = data::EventConditionKind::All;
+            all.size = static_cast<std::uint16_t>(1 + hands.size());
+            event.when.push_back(std::move(all));
+            for (const std::uint8_t hand : hands) {
+                data::EventCondition count;
+                count.kind = data::EventConditionKind::Count;
+                count.op = data::EventOp::Equal;
+                count.hand = hand;
+                count.units = {"any_warrior"};
+                event.when.push_back(std::move(count));
+            }
+            event.actions.emplace_back(*message);
+            events.events.push_back(std::move(event));
+            return true;
+        }
+
         using GroupTiles = std::map<std::string, data::EventTile>;
 
         // A group expression: `States.GroupAt(X,Y)` or a variable (`aArmyFirst[1]`) the script assigned from
@@ -182,6 +272,13 @@ namespace kr::asset_import {
             return {std::nullopt, script.error};
         }
         data::MissionEvents events;
+        if (const ScriptProcedure* died = script.procedure("onunitafterdied"); died != nullptr) {
+            std::size_t badLine = 0;
+            std::string reason;
+            if (!importArmiesDead(script, *died, events, badLine, reason)) {
+                return fail(badLine, reason);
+            }
+        }
         const ScriptProcedure* tick = script.procedure("ontick");
         if (tick == nullptr) {
             return {std::move(events), {}};
@@ -222,7 +319,7 @@ namespace kr::asset_import {
                 ++last;
             }
             data::MissionEvent event;
-            event.when = {data::TimeOp::AtLeast, *time};
+            event.when = data::makeTimeCondition(data::EventOp::AtLeast, *time);
             for (std::size_t k = first; k < last && k < tick->last; ++k) {
                 const std::string text = lower(script.lines[k]);
                 if (text.starts_with("actions.grouporder")) {

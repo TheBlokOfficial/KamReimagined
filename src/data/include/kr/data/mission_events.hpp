@@ -15,7 +15,7 @@ namespace kr::data {
 
     // The per-mission events file the asset import generates from a campaign mission's script (ADR-0031,
     // docs/design/mission-events.md "File and import"): one-shot rules "when the condition holds, do the
-    // actions". Version 1 holds the `time` condition and the `message` action; later slices add conditions,
+    // actions". Version 1 holds the conditions of EventCondition and the actions below; later slices add
     // actions and top-level keys. Layout, one object per file:
     //   {"version": 1, "events": [{"when": {"time": {"op": ">=", "ticks": N}},
     //                              "do": [{"message": {"hand": H, "text": K}}]}]}
@@ -27,14 +27,45 @@ namespace kr::data {
     inline constexpr std::size_t kMaxMissionEvents = 255;
     inline constexpr std::size_t kMaxEventActions = 16;
 
-    enum class TimeOp : std::uint8_t { Equal, AtLeast, AtMost };
+    // Node limit of one `when`, as sim::kMaxGoalNodes.
+    inline constexpr std::size_t kMaxEventConditionNodes = 255;
 
-    struct TimeCondition {
-        TimeOp op = TimeOp::AtLeast;
-        std::uint32_t ticks = 0;
+    enum class EventOp : std::uint8_t { Equal, AtLeast, AtMost };
 
-        friend bool operator==(const TimeCondition&, const TimeCondition&) = default;
+    // The kinds list as sim::ConditionKind, in the same order.
+    enum class EventConditionKind : std::uint8_t { Count, Outcome, Time, All, Any };
+
+    // One node of a `when` tree stored flat in pre-order, as sim::ConditionNode: `size` is the node count of
+    // its subtree, itself included (1 for a leaf). Which fields a kind uses:
+    //   Time:    op, value = ticks
+    //   Count:   hand, houses (house keys), units (unit keys), op, value = n; at least one key
+    //   Outcome: hand, won
+    //   All/Any: the children follow
+    // The JSON:  {"time": {"op", "ticks"}}, {"count": {"hand", "houses": [keys], "units": [keys], "op",
+    // "n"}},
+    // {"outcome": {"hand", "is": "won"|"lost"}}, {"all": [..]}, {"any": [..]}. Unit keys are goal_sets.json's
+    // "any_warrior" and "any_serf"; content resolves the keys.
+    struct EventCondition {
+        EventConditionKind kind = EventConditionKind::Time;
+        EventOp op = EventOp::AtLeast;
+        std::uint8_t hand = 0;
+        bool won = false;
+        std::uint32_t value = 0;
+        std::vector<std::string> houses;
+        std::vector<std::string> units;
+        std::uint16_t size = 1;
+
+        friend bool operator==(const EventCondition&, const EventCondition&) = default;
     };
+
+    // A `when` of one Time node.
+    [[nodiscard]] inline std::vector<EventCondition> makeTimeCondition(EventOp op, std::uint32_t ticks) {
+        EventCondition node;
+        node.kind = EventConditionKind::Time;
+        node.op = op;
+        node.value = ticks;
+        return {std::move(node)};
+    }
 
     struct MessageAction {
         std::uint8_t hand = 0;
@@ -71,7 +102,7 @@ namespace kr::data {
     using EventAction = std::variant<MessageAction, WalkAction, AttackHouseAction>;
 
     struct MissionEvent {
-        TimeCondition when;
+        std::vector<EventCondition> when; // pre-order tree, never empty
         std::vector<EventAction> actions; // in script order, at least one
 
         friend bool operator==(const MissionEvent&, const MissionEvent&) = default;

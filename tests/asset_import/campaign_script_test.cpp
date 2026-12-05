@@ -40,7 +40,7 @@ TEST_CASE("a timed message becomes one event", "[asset_import][events]") {
     INFO(result.error);
     REQUIRE(result.ok());
     REQUIRE(result.events->events.size() == 1);
-    CHECK(result.events->events[0].when.ticks == 10);
+    CHECK(result.events->events[0].when[0].value == 10);
 }
 
 TEST_CASE("the 34 campaign scripts read and TSK04 has its one message", "[asset_import][events]") {
@@ -67,7 +67,7 @@ TEST_CASE("the 34 campaign scripts read and TSK04 has its one message", "[asset_
         const data::MissionEvents events = read("The Shattered Kingdom", name);
         if (name == "TSK04") {
             REQUIRE(events.events.size() == 1);
-            CHECK(events.events[0].when.ticks == 10);
+            CHECK(events.events[0].when[0].value == 10);
             REQUIRE(events.events[0].actions.size() == 1);
             CHECK(std::get<data::MessageAction>(events.events[0].actions[0]) == data::MessageAction{0, 0});
         }
@@ -121,7 +121,7 @@ TEST_CASE("TSK02's attack on the storehouse is imported and its file reads back"
     REQUIRE(result.ok());
     REQUIRE(result.events->events.size() == 2);
     const data::MissionEvent& attack = result.events->events[1];
-    CHECK(attack.when.ticks == 4500);
+    CHECK(attack.when[0].value == 4500);
     REQUIRE(attack.actions.size() == 2);
     CHECK(std::get<data::AttackHouseAction>(attack.actions[0]) ==
           data::AttackHouseAction{{40, 38}, {31, 85}});
@@ -129,6 +129,77 @@ TEST_CASE("TSK02's attack on the storehouse is imported and its file reads back"
           data::AttackHouseAction{{52, 37}, {31, 85}});
     const data::MissionEventsResult back = data::parseMissionEvents(data::writeMissionEvents(*result.events));
     INFO(back.error);
+    REQUIRE(back.ok());
+    CHECK(*back.events == *result.events);
+}
+namespace {
+    const char* const kArmiesDeadScript =
+        "var bMessageShowed: Boolean;\n"
+        "procedure OnUnitAfterDied(aUnitType, aOwner, aX, aY: Integer);\n"
+        "begin\n"
+        "\tif not bMessageShowed then\n"
+        "\t\tif ((States.StatArmyCount(3) = 0) and (States.StatArmyCount(4) = 0)) then\n"
+        "\t\tbegin\n"
+        "\t\t\tActions.ShowMsg(0, '<$0>');\n"
+        "\t\t\tbMessageShowed := true;\n"
+        "\t\tend;\n"
+        "end;\n";
+
+    asset_import::EventImportResult importScript(std::string text) {
+        return asset_import::importMissionEvents(asset_import::readCampaignScript(text));
+    }
+}
+
+TEST_CASE("the armies-dead message of TSK01 imports as all(count 3 == 0, count 4 == 0)",
+          "[asset_import][events]") {
+    const asset_import::EventImportResult result = importScript(kArmiesDeadScript);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.events->events.size() == 1);
+    const data::MissionEvent& event = result.events->events[0];
+    REQUIRE(event.when.size() == 3);
+    CHECK(event.when[0].kind == data::EventConditionKind::All);
+    CHECK(event.when[0].size == 3);
+    for (std::size_t i = 1; i <= 2; ++i) {
+        CHECK(event.when[i].kind == data::EventConditionKind::Count);
+        CHECK(event.when[i].hand == i + 2);
+        CHECK(event.when[i].op == data::EventOp::Equal);
+        CHECK(event.when[i].value == 0);
+        CHECK(event.when[i].units == std::vector<std::string>{"any_warrior"});
+    }
+    REQUIRE(event.actions.size() == 1);
+    CHECK(std::get<data::MessageAction>(event.actions[0]) == data::MessageAction{0, 0});
+}
+
+TEST_CASE("an armies-dead message off the known shape is refused with its line", "[asset_import][events]") {
+    auto refusedWith = [](const std::string& from, const std::string& to) {
+        std::string text = kArmiesDeadScript;
+        text.replace(text.find(from), from.size(), to);
+        const asset_import::EventImportResult result = importScript(text);
+        return !result.ok() && result.error.starts_with("script line ");
+    };
+    CHECK(refusedWith(") and (", ") or ("));
+    CHECK(refusedWith("StatArmyCount(4) = 0", "StatArmyCount(4) > 0"));
+    CHECK(refusedWith("bMessageShowed := true;", "bOther := true;"));
+    CHECK(refusedWith("\t\tend;\nend;", "\t\t\tActions.ShowMsg(1, '<$1>');\n\t\tend;\nend;"));
+}
+
+TEST_CASE("TSK01's armies-dead message is imported from the real script", "[asset_import][events]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    std::ifstream file(std::filesystem::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK01" /
+                           "TSK01.script",
+                       std::ios::binary);
+    REQUIRE(file);
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const asset_import::EventImportResult result = importScript(text);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.events->events.size() == 1);
+    CHECK(*result.events == *importScript(kArmiesDeadScript).events);
+    const data::MissionEventsResult back = data::parseMissionEvents(data::writeMissionEvents(*result.events));
     REQUIRE(back.ok());
     CHECK(*back.events == *result.events);
 }

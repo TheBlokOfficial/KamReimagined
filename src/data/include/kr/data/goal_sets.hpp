@@ -47,6 +47,12 @@ namespace kr::data {
         return condition == 3 || condition == 4 || condition == 6 || condition == 7 || condition == 8;
     }
 
+    // Appends the unit type ids a `units` entry stands for ("any_warrior": every warrior type, "any_serf":
+    // the serf type); false, nothing added, for another name or a table without the serf. Also the unit keys
+    // of the mission events' count condition.
+    [[nodiscard]] bool expandUnitEntry(std::string_view name, const UnitTypeTable& units,
+                                       std::vector<std::uint8_t>& out);
+
     // Strict: an unknown key, a repeated or unsupported condition, an unknown house key or "any" name, a
     // house listed twice or an empty set is an error.
     [[nodiscard]] GoalSetsResult parseGoalSets(std::string_view text, const HouseTypeTable& houses,

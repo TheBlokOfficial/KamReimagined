@@ -3,6 +3,7 @@
 
 #include <kr/content/mission_ai.hpp>
 #include <kr/content/original_map.hpp>
+#include <kr/data/goal_sets.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain_kind.hpp>
@@ -103,6 +104,14 @@ namespace kr::content {
             const data::MissionEventsResult events = data::readMissionEvents(file);
             if (!events.ok()) {
                 return events.error;
+            }
+            // Without unit definitions there is nothing to resolve the unit keys against.
+            if (std::string error =
+                    rules.units == nullptr
+                        ? std::string()
+                        : checkEventConditions(*events.events, rules.houses, rules.units->types);
+                !error.empty()) {
+                return file.string() + ": " + error;
             }
             if (std::string error = checkEventGroups(*events.events, map.groups); !error.empty()) {
                 return file.string() + ": " + error;
@@ -368,9 +377,70 @@ namespace kr::content {
         return {};
     }
 
+    namespace {
+
+        // The nodes of one `when` as sim takes them, appended to `out`; the reason when a key does not
+        // resolve to a type below sim::kMaxGoalTypes.
+        std::string convertCondition(const std::vector<data::EventCondition>& source,
+                                     const data::HouseTypeTable& houses, const data::UnitTypeTable& units,
+                                     std::vector<sim::ConditionNode>& out) {
+            const auto addBit = [](std::uint64_t& mask, std::size_t type) {
+                if (type >= sim::kMaxGoalTypes) {
+                    return false;
+                }
+                mask |= std::uint64_t{1} << type;
+                return true;
+            };
+            for (const data::EventCondition& node : source) {
+                // EventOp and CompareOp, EventConditionKind and ConditionKind list the same names in the same
+                // order.
+                sim::ConditionNode result{.kind = static_cast<sim::ConditionKind>(node.kind),
+                                          .op = static_cast<sim::CompareOp>(node.op),
+                                          .hand = node.hand,
+                                          .outcome =
+                                              node.won ? sim::HandOutcome::Won : sim::HandOutcome::Lost,
+                                          .value = node.value,
+                                          .size = node.size};
+                for (const std::string& key : node.houses) {
+                    const auto found = std::ranges::find(houses.types, key, &data::HouseTypeDefinition::key);
+                    if (found == houses.types.end() || !addBit(result.houses, found->id)) {
+                        return "unknown house type '" + key + "' in a condition";
+                    }
+                }
+                for (const std::string& key : node.units) {
+                    std::vector<std::uint8_t> ids;
+                    if (!data::expandUnitEntry(key, units, ids)) {
+                        return "unknown unit entry '" + key + "' in a condition";
+                    }
+                    for (const std::uint8_t id : ids) {
+                        if (!addBit(result.units, id)) {
+                            return "unit type of '" + key + "' is past the condition masks";
+                        }
+                    }
+                }
+                out.push_back(result);
+            }
+            return {};
+        }
+
+    }
+
+    std::string checkEventConditions(const data::MissionEvents& file, const data::HouseTypeTable& houses,
+                                     const data::UnitTypeTable& units) {
+        std::vector<sim::ConditionNode> scratch;
+        for (const data::MissionEvent& event : file.events) {
+            if (std::string error = convertCondition(event.when, houses, units, scratch); !error.empty()) {
+                return error;
+            }
+        }
+        return {};
+    }
+
     std::vector<sim::MissionEvent> toSimEvents(const data::MissionEvents& file,
                                                std::span<const MissionGroup> groups,
-                                               std::span<const sim::EntityId<sim::Group>> groupIds) {
+                                               std::span<const sim::EntityId<sim::Group>> groupIds,
+                                               const data::HouseTypeTable& houses,
+                                               const data::UnitTypeTable& units) {
         const auto idAt = [&](data::EventTile tile) {
             const std::optional<std::size_t> index = groupAt(groups, tile);
             return index && *index < groupIds.size() ? groupIds[*index] : sim::EntityId<sim::Group>{};
@@ -379,11 +449,9 @@ namespace kr::content {
         events.reserve(file.events.size());
         for (const data::MissionEvent& source : file.events) {
             sim::MissionEvent event;
-            // TimeOp and CompareOp list Equal, AtLeast, AtMost in the same order.
-            event.when.push_back({.kind = sim::ConditionKind::Time,
-                                  .op = static_cast<sim::CompareOp>(source.when.op),
-                                  .value = source.when.ticks,
-                                  .size = 1});
+            // A key that does not resolve was refused at load (checkEventConditions); the event then fails
+            // World's validation and is dropped with the rest.
+            convertCondition(source.when, houses, units, event.when);
             for (const data::EventAction& action : source.actions) {
                 if (const auto* message = std::get_if<data::MessageAction>(&action)) {
                     event.actions.push_back(sim::MessageAction{.hand = message->hand, .text = message->text});

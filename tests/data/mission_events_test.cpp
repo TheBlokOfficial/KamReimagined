@@ -9,11 +9,12 @@ using namespace kr;
 
 TEST_CASE("an events file round trips through the writer and the reader", "[data][events]") {
     data::MissionEvents events;
+    events.events.push_back({data::makeTimeCondition(data::EventOp::AtLeast, 100),
+                             {data::MessageAction{0, 1}, data::MessageAction{3, 12}}});
     events.events.push_back(
-        {{data::TimeOp::AtLeast, 100}, {data::MessageAction{0, 1}, data::MessageAction{3, 12}}});
-    events.events.push_back({{data::TimeOp::Equal, 0}, {data::MessageAction{15, 65535}}});
+        {data::makeTimeCondition(data::EventOp::Equal, 0), {data::MessageAction{15, 65535}}});
     events.events.push_back(
-        {{data::TimeOp::Equal, 600},
+        {data::makeTimeCondition(data::EventOp::Equal, 600),
          {data::WalkAction{{57, 88}, {58, 89}, data::UnitDirection::W},
           data::WalkAction{{0, 65535}, {1, 2}, std::nullopt}, data::AttackHouseAction{{40, 38}, {31, 85}}}});
 
@@ -47,4 +48,52 @@ TEST_CASE("an events file the reader does not know is refused", "[data][events]"
     CHECK(refused(walk, R"("S")", R"("down")"));
     CHECK(refused(walk, R"("facing")", R"("house")"));
     CHECK(refused(walk, R"({"walk")", R"({"message":{"hand":0,"text":0},"walk")"));
+}
+
+TEST_CASE("a condition tree round trips and a malformed one is refused", "[data][events]") {
+    const std::string tree =
+        R"({"version":1,"events":[{"when":{"all":[)"
+        R"({"count":{"hand":3,"houses":["store"],"units":["any_warrior"],"op":">=","n":2}},)"
+        R"({"any":[{"count":{"hand":4,"units":["any_serf"],"op":"==","n":0}},)"
+        R"({"outcome":{"hand":1,"is":"lost"}}]}]},)"
+        R"("do":[{"message":{"hand":0,"text":0}}]}]})";
+    const data::MissionEventsResult read = data::parseMissionEvents(tree);
+    INFO(read.error);
+    REQUIRE(read.ok());
+    const std::vector<data::EventCondition>& when = read.events->events[0].when;
+    REQUIRE(when.size() == 5);
+    CHECK(when[0].kind == data::EventConditionKind::All);
+    CHECK(when[0].size == 5);
+    CHECK(when[2].kind == data::EventConditionKind::Any);
+    CHECK(when[2].size == 3);
+    CHECK(when[4].kind == data::EventConditionKind::Outcome);
+    CHECK_FALSE(when[4].won);
+    const data::MissionEventsResult back = data::parseMissionEvents(data::writeMissionEvents(*read.events));
+    REQUIRE(back.ok());
+    CHECK(*back.events == *read.events);
+
+    auto refused = [&](const std::string& from, const std::string& to) {
+        std::string text = tree;
+        text.replace(text.find(from), from.size(), to);
+        return !data::parseMissionEvents(text).ok();
+    };
+    CHECK(refused(R"({"any":[{"count":{"hand":4,"units":["any_serf"],"op":"==","n":0}},)"
+                  R"({"outcome":{"hand":1,"is":"lost"}}]})",
+                  R"({"any":[]})"));
+    CHECK(refused(R"({"all":[)", R"({"all":[],"any":[],"x":[)"));
+    CHECK(refused(R"("is":"lost")", R"("is":"drawn")"));
+    CHECK(refused(R"("hand":1,"is")", R"("hand":16,"is")"));
+    CHECK(refused(R"(">=")", R"("~")"));
+    CHECK(refused(R"("houses":["store"],"units":["any_warrior"],)", ""));
+    CHECK(
+        refused(R"("outcome":{"hand":1,"is":"lost"})",
+                R"("outcome":{"hand":1,"is":"lost"},"count":{"hand":1,"houses":["store"],"op":"==","n":0})"));
+
+    std::string deep = R"({"time":{"op":">=","ticks":1}})";
+    for (int i = 0; i < 256; ++i) {
+        deep = R"({"all":[)" + deep + "]}";
+    }
+    CHECK_FALSE(data::parseMissionEvents(R"({"version":1,"events":[{"when":)" + deep +
+                                         R"(,"do":[{"message":{"hand":0,"text":0}}]}]})")
+                    .ok());
 }

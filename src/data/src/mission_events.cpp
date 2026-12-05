@@ -17,18 +17,142 @@ namespace kr::data {
         namespace jf = json_fields;
 
         constexpr std::array<std::string_view, 3> kOpNames{"==", ">=", "<="};
+        // Indexed by `won`.
+        constexpr std::array<std::string_view, 2> kOutcomeNames{"lost", "won"};
+        // The member names of EventConditionKind, in its order.
+        constexpr std::array<std::string_view, 5> kConditionNames{"count", "outcome", "time", "all", "any"};
 
-        bool readCondition(const JsonValue& value, TimeCondition& when, JsonError& error) {
-            if (!jf::expectObject(value, "'when'", error) || !jf::checkKeys(value, {"time"}, error)) {
+        bool readHand(const JsonValue& body, std::uint8_t& hand, JsonError& error) {
+            return jf::readIntegerMember(body, "hand", hand, error, std::uint8_t{0}, std::uint8_t{15});
+        }
+
+        bool readLeaf(const JsonValue& body, EventCondition& node, JsonError& error) {
+            using Kind = EventConditionKind;
+            const std::string what =
+                "'" + std::string(kConditionNames[static_cast<std::size_t>(node.kind)]) + "'";
+            if (!jf::expectObject(body, what, error)) {
                 return false;
             }
-            JsonValue time;
-            if (!jf::requireMember(value, "time", time, error) || !jf::expectObject(time, "'time'", error) ||
-                !jf::checkKeys(time, {"op", "ticks"}, error)) {
+            switch (node.kind) {
+            case Kind::Time:
+                return jf::checkKeys(body, {"op", "ticks"}, error) &&
+                       jf::readNameMember(body, "op", kOpNames, node.op, error) &&
+                       jf::readIntegerMember(body, "ticks", node.value, error);
+            case Kind::Outcome:
+                return jf::checkKeys(body, {"hand", "is"}, error) && readHand(body, node.hand, error) &&
+                       jf::readNameMember(body, "is", kOutcomeNames, node.won, error);
+            default:
+                break;
+            }
+            if (!jf::checkKeys(body, {"hand", "houses", "units", "op", "n"}, error) ||
+                !readHand(body, node.hand, error) || !jf::readKeyList(body, "houses", node.houses, error) ||
+                !jf::readKeyList(body, "units", node.units, error) ||
+                !jf::readNameMember(body, "op", kOpNames, node.op, error) ||
+                !jf::readIntegerMember(body, "n", node.value, error)) {
                 return false;
             }
-            return jf::readNameMember(time, "op", kOpNames, when.op, error) &&
-                   jf::readIntegerMember(time, "ticks", when.ticks, error);
+            if (node.houses.empty() && node.units.empty()) {
+                error = body.error("'count' names no house and no unit");
+                return false;
+            }
+            return true;
+        }
+
+        // One node and its subtree appended to `nodes` in pre-order. The node cap also bounds the recursion.
+        bool readNode(const JsonValue& value, std::vector<EventCondition>& nodes, JsonError& error) {
+            if (!jf::expectObject(value, "a condition", error) ||
+                !jf::checkKeys(value, {"time", "count", "outcome", "all", "any"}, error)) {
+                return false;
+            }
+            if (value.size() != 1) {
+                error = value.error(
+                    "a condition must hold exactly one of 'time', 'count', 'outcome', 'all', 'any'");
+                return false;
+            }
+            if (nodes.size() >= kMaxEventConditionNodes) {
+                error = value.error("a 'when' holds more than " + std::to_string(kMaxEventConditionNodes) +
+                                    " conditions");
+                return false;
+            }
+            const std::size_t index = nodes.size();
+            nodes.emplace_back();
+            for (std::size_t kind = 0; kind < kConditionNames.size(); ++kind) {
+                const JsonValue body = value.find(kConditionNames[kind]);
+                if (!body.valid()) {
+                    continue;
+                }
+                nodes[index].kind = static_cast<EventConditionKind>(kind);
+                if (nodes[index].kind != EventConditionKind::All &&
+                    nodes[index].kind != EventConditionKind::Any) {
+                    return readLeaf(body, nodes[index], error);
+                }
+                std::vector<JsonValue> children;
+                if (!jf::readArray(body, jf::inQuotes(kConditionNames[kind]), children, error)) {
+                    return false;
+                }
+                if (children.empty()) {
+                    error = body.error(jf::inQuotes(kConditionNames[kind]) + " must not be empty");
+                    return false;
+                }
+                for (const JsonValue& child : children) {
+                    if (!readNode(child, nodes, error)) {
+                        return false;
+                    }
+                }
+                nodes[index].size = static_cast<std::uint16_t>(nodes.size() - index);
+            }
+            return true;
+        }
+
+        void writeKeys(JsonWriter& writer, std::string_view member, const std::vector<std::string>& keys) {
+            if (keys.empty()) {
+                return;
+            }
+            writer.beginArray(member);
+            for (const std::string& key : keys) {
+                writer.addString({}, key);
+            }
+            writer.endArray();
+        }
+
+        // The node at `index` and its subtree as one object under `key` (none inside an array).
+        void writeNode(JsonWriter& writer, const std::vector<EventCondition>& nodes, std::size_t& index,
+                       std::string_view key = {}) {
+            using Kind = EventConditionKind;
+            const EventCondition& node = nodes[index++];
+            writer.beginObject(key);
+            switch (node.kind) {
+            case Kind::Time:
+                writer.beginObject("time");
+                writer.addString("op", kOpNames[static_cast<std::size_t>(node.op)]);
+                writer.addInt("ticks", node.value);
+                break;
+            case Kind::Outcome:
+                writer.beginObject("outcome");
+                writer.addInt("hand", node.hand);
+                writer.addString("is", kOutcomeNames[node.won ? 1 : 0]);
+                break;
+            case Kind::Count:
+                writer.beginObject("count");
+                writer.addInt("hand", node.hand);
+                writeKeys(writer, "houses", node.houses);
+                writeKeys(writer, "units", node.units);
+                writer.addString("op", kOpNames[static_cast<std::size_t>(node.op)]);
+                writer.addInt("n", node.value);
+                break;
+            default: {
+                writer.beginArray(kConditionNames[static_cast<std::size_t>(node.kind)]);
+                const std::size_t end = index - 1 + node.size;
+                while (index < end) {
+                    writeNode(writer, nodes, index);
+                }
+                writer.endArray();
+                writer.endObject();
+                return;
+            }
+            }
+            writer.endObject();
+            writer.endObject();
         }
 
         // As the scenario orders' facing names.
@@ -124,7 +248,7 @@ namespace kr::data {
             JsonValue actions;
             std::vector<JsonValue> items;
             if (!jf::expectObject(value, "an event", error) || !jf::checkKeys(value, {"when", "do"}, error) ||
-                !jf::requireMember(value, "when", when, error) || !readCondition(when, event.when, error) ||
+                !jf::requireMember(value, "when", when, error) || !readNode(when, event.when, error) ||
                 !jf::requireMember(value, "do", actions, error) ||
                 !jf::readArray(actions, "'do'", items, error)) {
                 return false;
@@ -211,12 +335,8 @@ namespace kr::data {
         writer.beginArray("events");
         for (const MissionEvent& event : events.events) {
             writer.beginObject();
-            writer.beginObject("when");
-            writer.beginObject("time");
-            writer.addString("op", kOpNames[static_cast<std::size_t>(event.when.op)]);
-            writer.addInt("ticks", event.when.ticks);
-            writer.endObject();
-            writer.endObject();
+            std::size_t next = 0;
+            writeNode(writer, event.when, next, "when");
             writer.beginArray("do");
             for (const EventAction& action : event.actions) {
                 writer.beginObject();
