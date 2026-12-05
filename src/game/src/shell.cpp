@@ -2,6 +2,7 @@
 
 #include "content_scenario_driver.hpp"
 
+#include <kr/ai/classic_controller.hpp>
 #include <kr/content/controller_set.hpp>
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
@@ -683,8 +684,10 @@ namespace kr::game {
         for (const std::string& note : notes) {
             std::fprintf(stderr, "%s\n", note.c_str());
         }
+        // A scenario has no AI hands until S1b brings `players[].ai`.
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
-                   scenario ? scenario->description : std::string{}, std::nullopt, missionPath);
+                   scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
+                   setup ? content::makeControllers(setup->aiSetups) : std::vector<ai::Assignment>{});
         m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
             m_match->setRestart(std::move(*restart));
@@ -732,7 +735,7 @@ namespace kr::game {
                            const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                            std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                            const std::string& description, std::optional<RestoredStart> restored,
-                           const std::string& missionPath) {
+                           const std::string& missionPath, std::vector<ai::Assignment> controllers) {
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
@@ -756,12 +759,12 @@ namespace kr::game {
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};
         }
-        // A new match has no AI hand yet (ADR-0030 S1a assigns them), and no controller kind exists to make
-        // a saved one again, so the empty factory drops them; a loaded match must not rerun the start pass.
-        session.setControllers(
-            restored ? content::restoreControllers(restored->controllers, ai::ControllerFactory{})
-                     : std::vector<ai::Assignment>{},
-            !restored);
+        // A new match brings its mission's controllers, a loaded one makes its saved ones again; a loaded
+        // match must not rerun the start pass.
+        session.setControllers(restored
+                                   ? content::restoreControllers(restored->controllers, ai::makeController)
+                                   : std::move(controllers),
+                               !restored);
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName

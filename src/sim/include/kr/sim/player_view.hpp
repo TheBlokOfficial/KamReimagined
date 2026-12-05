@@ -1,10 +1,12 @@
 #pragma once
 
+#include <kr/data/unit_types.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace kr::sim {
 
@@ -48,7 +50,17 @@ namespace kr::sim {
         void forEachKnownEnemyUnit(const Visitor<Unit>& visit) const;
         void forEachKnownEnemyHouse(const Visitor<House>& visit) const;
 
+        // Of a living own group, none for any other id: its warriors' group type (units.json `groupType`
+        // of the flag bearer) and the flag bearer's tile.
+        [[nodiscard]] std::optional<data::UnitGroupType> groupType(EntityId<Group> id) const noexcept;
+        [[nodiscard]] std::optional<TilePos> leaderTile(EntityId<Group> id) const noexcept;
+        // World::canGroupWalkTo for a living own group; false for any other id.
+        [[nodiscard]] bool canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept;
+
     private:
+        // The living own group's flag bearer, null for any other id.
+        [[nodiscard]] const Unit* ownLeader(EntityId<Group> id) const noexcept;
+
         const World* m_world;
         std::uint8_t m_hand;
     };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 namespace kr::sim {
@@ -45,6 +46,15 @@ namespace kr::sim {
         const std::int32_t dx = a.x - b.x;
         const std::int32_t dy = a.y - b.y;
         return a != b && dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1;
+    }
+
+    // GetLengthDiag(a, b) x 100, exact in integers: the tile distance of routes and of the AI's choices
+    // (max + 0.41 min of the axis distances). Here, beside TilePos, so `ai` reaches it without the
+    // pathfinder.
+    [[nodiscard]] constexpr std::int32_t diagLength100(TilePos a, TilePos b) noexcept {
+        const std::int32_t dx = a.x > b.x ? a.x - b.x : b.x - a.x;
+        const std::int32_t dy = a.y > b.y ? a.y - b.y : b.y - a.y;
+        return 100 * std::max(dx, dy) + 41 * std::min(dx, dy);
     }
 
 }

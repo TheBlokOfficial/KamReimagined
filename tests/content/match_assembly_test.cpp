@@ -1,7 +1,10 @@
 // assembleMatch: the one way the command line, the menu and the tests turn a request into a match.
 #include "scenario_support.hpp"
 
+#include <kr/ai/classic_controller.hpp>
+#include <kr/content/controller_set.hpp>
 #include <kr/content/match_assembly.hpp>
+#include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,6 +13,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <vector>
 
 namespace {
 
@@ -125,6 +130,59 @@ TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[c
     CHECK(std::ranges::any_of(chosen.setup->notes, [](const std::string& note) {
         return note.find("--hand 2") != std::string::npos;
     }));
+}
+
+// ADR-0030 S1a-3, TSK19: the computer hands' first cycles send idle groups to their defence positions as
+// Ai walk orders; the position map survives a state round trip, and the same seed gives the same world.
+TEST_CASE("a campaign mission's AI hands walk idle groups to their defence positions",
+          "[content][match][ai]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    MatchRequest request;
+    request.mapPath = fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "Campaigns" / "The Shattered Kingdom" /
+                      "TSK19" / "TSK19.map";
+    request.seed = kSeed;
+    const auto run = [&](kr::content::ControllerSet& controllers) {
+        auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
+        INFO(assembled.error);
+        REQUIRE(assembled.ok());
+        controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
+            kr::content::makeControllers(assembled.setup->aiSetups));
+        REQUIRE_FALSE(controllers->empty());
+        kr::sim::World world = std::move(assembled.setup->world);
+        const kr::content::CommandSource source = kr::content::controllerSource(controllers);
+        for (int tick = 0; tick < 2 * 27; ++tick) {
+            source(world);
+            world.tick();
+        }
+        return world;
+    };
+    kr::content::ControllerSet controllers;
+    const kr::sim::World world = run(controllers);
+
+    int aiWalks = 0;
+    world.groups().forEachAlive([&](kr::sim::EntityId<kr::sim::Group>, const kr::sim::Group& group) {
+        aiWalks += group.orderKind == kr::sim::GroupOrderKind::Ai ? 1 : 0;
+    });
+    CHECK(aiWalks > 0);
+
+    bool held = false;
+    for (const kr::ai::Assignment& assignment : *controllers) {
+        const auto& controller = static_cast<const kr::ai::ClassicController&>(*assignment.controller);
+        held = held || std::ranges::any_of(controller.positionGroups(), [](auto id) { return !id.empty(); });
+        const auto restored = kr::ai::restoreController(
+            kr::ai::makeController, controller.kind(), controller.setupVersion(), controller.saveSetup(),
+            controller.kind(), controller.stateVersion(), controller.saveState());
+        REQUIRE(restored);
+        CHECK(static_cast<const kr::ai::ClassicController&>(*restored).positionGroups() ==
+              controller.positionGroups());
+    }
+    CHECK(held);
+
+    kr::content::ControllerSet again;
+    CHECK(stateHash(run(again)) == stateHash(world));
 }
 
 TEST_CASE("a map path that cannot be read is an error naming it", "[content][match]") {

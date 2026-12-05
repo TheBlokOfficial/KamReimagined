@@ -2,8 +2,10 @@
 
 #include <kr/ai/controller.hpp>
 #include <kr/data/ai_setup.hpp>
+#include <kr/sim/entity_id.hpp>
 
 #include <cstdint>
+#include <vector>
 
 namespace kr::ai {
 
@@ -33,9 +35,18 @@ namespace kr::ai {
         [[nodiscard]] bool restoreState(std::uint32_t version, std::span<const std::byte> bytes) override;
 
         [[nodiscard]] const data::AiSetup& setup() const noexcept { return m_setup; }
+        // The group holding each defence position, by setup().defence index; empty for a free one.
+        [[nodiscard]] const std::vector<sim::EntityId<sim::Group>>& positionGroups() const noexcept {
+            return m_positionGroups;
+        }
 
     private:
+        // ADR-0030 S1a: frees the positions of dead groups, then sends every idle group without one to the
+        // closest free position of its type it can walk to (ties by list order). S1b brings the fill rule.
+        void fillDefencePositions(const sim::PlayerView& view, CommandSink& sink);
+
         data::AiSetup m_setup;
+        std::vector<sim::EntityId<sim::Group>> m_positionGroups;
     };
 
     // Makes a ClassicController from its saved setup; null for another kind or an unreadable setup.
