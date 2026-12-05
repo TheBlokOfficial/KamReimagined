@@ -1,4 +1,5 @@
 #include <kr/ai/classic_controller.hpp>
+#include <kr/core/binary_stream.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -34,6 +35,37 @@ TEST_CASE("The AI factory makes a ClassicController again from its saved setup",
         ai::makeController(ai::kClassicControllerKind + 1, original.setupVersion(), setupBytes, tactics));
     CHECK_FALSE(
         ai::makeController(ai::kClassicControllerKind, original.setupVersion() + 1, setupBytes, tactics));
+}
+
+// ADR-0030 S2c: the reservation of a responding position survives a save; an older state is refused.
+TEST_CASE("The classic controller state keeps each position's holder and responding flag", "[ai][save]") {
+    data::AiSetup setup;
+    setup.defence.push_back({.x = 5, .y = 9, .groupType = data::UnitGroupType::Melee, .radius = 3});
+    setup.defence.push_back({.x = 8, .y = 9, .groupType = data::UnitGroupType::Melee, .radius = 3});
+    const auto stateBytes = [](std::uint8_t firstFlag, std::uint8_t secondFlag) {
+        core::BinaryWriter writer;
+        writer.writeU32(2);
+        writer.writeU32(3); // the first position held by group slot 3, generation 1
+        writer.writeU32(1);
+        writer.writeU32(0); // the second one empty
+        writer.writeU32(0);
+        writer.writeU8(firstFlag);
+        writer.writeU8(secondFlag);
+        return writer.takeBuffer();
+    };
+    const std::vector<std::byte> responding = stateBytes(1, 0);
+
+    ai::ClassicController controller(setup, data::AiTactics{.leashBeyondRadius = 8});
+    CHECK(controller.stateVersion() == 3);
+    REQUIRE(controller.restoreState(3, responding));
+    CHECK(controller.positionGroups()[0] == sim::EntityId<sim::Group>{.slot = 3, .generation = 1});
+    CHECK(controller.saveState() == responding);
+
+    ai::ClassicController fresh(setup, data::AiTactics{.leashBeyondRadius = 8});
+    CHECK_FALSE(fresh.restoreState(2, responding));
+    CHECK_FALSE(fresh.restoreState(3, stateBytes(2, 0))); // not a flag
+    CHECK_FALSE(fresh.restoreState(3, stateBytes(1, 1))); // an empty position responding
+    CHECK(fresh.positionGroups()[0].empty());
 }
 
 // ADR-0030 "Distances": long axis plus 0.41 times the short one, against radius x 100.
