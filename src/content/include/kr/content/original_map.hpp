@@ -191,12 +191,20 @@ namespace kr::content {
     [[nodiscard]] std::string checkEventGroups(const data::MissionEvents& file,
                                                std::span<const MissionGroup> groups);
 
-    // The rules of a parsed events file as World takes them: a `time` condition becomes one Time node, and an
-    // action's group tile becomes the id of the first of `groups` with a member on it (`groupIds`, one per
-    // entry of `groups`, as PopulatedIds::groups); an empty id where there is none, which World skips.
+    // Empty when every house key and unit key of the conditions resolves (house keys of `houses`, unit keys
+    // "any_warrior" and "any_serf" through `units`), else the reason. An unresolved key is a load error.
+    [[nodiscard]] std::string checkEventConditions(const data::MissionEvents& file,
+                                                   const data::HouseTypeTable& houses,
+                                                   const data::UnitTypeTable& units);
+
+    // The rules of a parsed events file as World takes them: the `when` tree node for node with its keys as
+    // type masks, and an action's group tile becomes the id of the first of `groups` with a member on it
+    // (`groupIds`, one per entry of `groups`, as PopulatedIds::groups); an empty id where there is none,
+    // which World skips.
     [[nodiscard]] std::vector<sim::MissionEvent>
     toSimEvents(const data::MissionEvents& file, std::span<const MissionGroup> groups,
-                std::span<const sim::EntityId<sim::Group>> groupIds);
+                std::span<const sim::EntityId<sim::Group>> groupIds, const data::HouseTypeTable& houses,
+                const data::UnitTypeTable& units);
 
     // What a mission script laid on the map, for diagnostics.
     struct MissionTerrainStats {

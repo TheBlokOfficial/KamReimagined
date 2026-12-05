@@ -47,22 +47,9 @@ namespace kr::data {
                 return false;
             }
             for (std::size_t i = 0; i < names.size(); ++i) {
-                if (names[i] == "any_warrior") {
-                    for (const UnitTypeDefinition& type : units.types) {
-                        if (type.kind == UnitKind::Warrior) {
-                            set.unitTypes.push_back(type.id);
-                        }
-                    }
-                } else if (names[i] == "any_serf") {
-                    const auto serf = units.idOfKey("serf");
-                    if (!serf) {
-                        error = elements[i].error("units.json has no 'serf' type");
-                        return false;
-                    }
-                    set.unitTypes.push_back(static_cast<std::uint8_t>(*serf));
-                } else {
+                if (!expandUnitEntry(names[i], units, set.unitTypes)) {
                     error = elements[i].error("unknown unit entry '" + names[i] +
-                                              "', expected \"any_warrior\" or \"any_serf\"");
+                                              "', expected \"any_warrior\" or \"any_serf\" (a type of units.json)");
                     return false;
                 }
             }
@@ -136,6 +123,25 @@ namespace kr::data {
             return result;
         }
 
+    }
+
+    bool expandUnitEntry(std::string_view name, const UnitTypeTable& units, std::vector<std::uint8_t>& out) {
+        if (name == "any_warrior") {
+            for (const UnitTypeDefinition& type : units.types) {
+                if (type.kind == UnitKind::Warrior) {
+                    out.push_back(type.id);
+                }
+            }
+            return true;
+        }
+        if (name == "any_serf") {
+            const auto serf = units.idOfKey("serf");
+            if (serf) {
+                out.push_back(static_cast<std::uint8_t>(*serf));
+            }
+            return serf.has_value();
+        }
+        return false;
     }
 
     const GoalSet* GoalSets::find(std::uint8_t condition) const noexcept {

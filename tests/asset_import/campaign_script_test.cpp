@@ -40,7 +40,7 @@ TEST_CASE("a timed message becomes one event", "[asset_import][events]") {
     INFO(result.error);
     REQUIRE(result.ok());
     REQUIRE(result.events->events.size() == 1);
-    CHECK(result.events->events[0].when.ticks == 10);
+    CHECK(result.events->events[0].when[0].value == 10);
 }
 
 TEST_CASE("the 34 campaign scripts read and TSK04 has its one message", "[asset_import][events]") {
@@ -67,7 +67,7 @@ TEST_CASE("the 34 campaign scripts read and TSK04 has its one message", "[asset_
         const data::MissionEvents events = read("The Shattered Kingdom", name);
         if (name == "TSK04") {
             REQUIRE(events.events.size() == 1);
-            CHECK(events.events[0].when.ticks == 10);
+            CHECK(events.events[0].when[0].value == 10);
             REQUIRE(events.events[0].actions.size() == 1);
             CHECK(std::get<data::MessageAction>(events.events[0].actions[0]) == data::MessageAction{0, 0});
         }
@@ -121,7 +121,7 @@ TEST_CASE("TSK02's attack on the storehouse is imported and its file reads back"
     REQUIRE(result.ok());
     REQUIRE(result.events->events.size() == 2);
     const data::MissionEvent& attack = result.events->events[1];
-    CHECK(attack.when.ticks == 4500);
+    CHECK(attack.when[0].value == 4500);
     REQUIRE(attack.actions.size() == 2);
     CHECK(std::get<data::AttackHouseAction>(attack.actions[0]) ==
           data::AttackHouseAction{{40, 38}, {31, 85}});
