@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "The attacking expectation (ADR-0030 S2b-1): it pins the target of a group's attack order, not a fight. Three swordsmen of hand 0 are ordered at tick 0 onto hand 1's axe group, three more onto hand 1's lone serf; both march over open grass, so both orders still run at tick 10 and name their targets: the group by its id (any member) and the serf by its own. Hand 1's axe group got no order and attacks nothing yet.",
+  "seed": 1,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "west", "type": "sword_fighter", "owner": 0, "at": [3, 4], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "south", "type": "sword_fighter", "owner": 0, "at": [3, 11], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "east", "type": "axe_fighter", "owner": 1, "at": [20, 4], "count": 3, "columns": 3, "facing": "W" }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 1, "at": [20, 12] }
+  ],
+  "orders": [
+    { "tick": 0, "group": "west", "attackUnit": "east" },
+    { "tick": 0, "group": "south", "attackUnit": "serf" }
+  ],
+  "expect": [
+    { "during": [1, 10], "group": "west", "attacking": "east", "orderDone": false },
+    { "during": [1, 10], "group": "south", "attacking": "serf" },
+    { "at": 10, "group": "east", "orderDone": true }
+  ]
+}

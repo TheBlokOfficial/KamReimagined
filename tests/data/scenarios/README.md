@@ -281,6 +281,7 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
 | `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
 | `unitsPerRow` | liczba 1–255 | szerokość szyku oddziału (liczba członków w rzędzie) równa się tej wartości |
+| `attacking` | id jednostki lub oddziału | oddział ma rozkaz ataku na jednostkę (`GroupOrder::AttackUnit`), którego celem jest ta jednostka (`targetUnit`) albo członek tego oddziału (`targetGroup`); sprawdza cel rozkazu, nie walkę, w którą członek wszedł sam |
 | `foodRequested` | `true` / `false` | flaga `foodRequested` każdego żywego członka (rozkaz `feed` poprosił o jedzenie, jeszcze nic nie oddano) ma tę wartość |
 
 `distance`: dokładnie jeden cel, `"house": "<id>"` albo `"tile": [x, y]`, oraz `min100`, `max100` albo oba.
