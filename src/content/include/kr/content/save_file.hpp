@@ -21,7 +21,7 @@
 namespace kr::content {
 
     inline constexpr std::uint32_t kSaveContainerVersion =
-        3; // 2: AI controller parts (ADR-0030), 3: map path in the header
+        4; // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -51,6 +51,7 @@ namespace kr::content {
         MissionMode mode = MissionMode::Build;
         std::string lastSaveName;
         SaveCamera camera;
+        std::vector<std::uint32_t> deletedMessages; // ids of the mission messages the player deleted
     };
 
     // The commands queued before the tick `tick`, in insertion order, as sim::encodeCommands() bytes. Only

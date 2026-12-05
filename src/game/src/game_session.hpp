@@ -144,6 +144,13 @@ namespace kr::game {
             return m_commandLog;
         }
 
+        // The ids of the mission messages the player deleted, which a save keeps so a load does not show
+        // them again; presentation state outside the world and its hash.
+        void setDeletedMessages(std::vector<std::uint32_t> ids) { m_deletedMessages = std::move(ids); }
+        [[nodiscard]] const std::vector<std::uint32_t>& deletedMessages() const noexcept {
+            return m_deletedMessages;
+        }
+
         // A frame that runs no tick (the match is paused): drops the events of the last advance() so the
         // frame's readers do not see them again. The loop's accumulator and the drawing alpha stay, so
         // resuming picks up where it stopped.
@@ -200,6 +207,7 @@ namespace kr::game {
         // autosave and saves (m13-map D5).
         std::vector<std::byte> m_startSnapshot;
         std::vector<content::CommandLogEntry> m_commandLog;
+        std::vector<std::uint32_t> m_deletedMessages;
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
         // The controllers the shared loop runs after every tick, not world state; empty for none yet.

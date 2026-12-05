@@ -71,6 +71,7 @@ namespace kr::game {
             std::vector<content::CommandLogEntry> log;
             content::SaveCamera camera;
             std::vector<content::SavedController> controllers;
+            std::vector<std::uint32_t> deletedMessages;
         };
         // The part of starting a match both a new and a loaded one share: colours, session, input, screen.
         void enterMatch(sim::World world, data::SavedTerrainLook look,
