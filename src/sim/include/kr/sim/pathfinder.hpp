@@ -36,13 +36,6 @@ namespace kr::sim {
         return goal.house.count != 0 && 10000 * nearestCellDistance2(tile, goal.house) <= distance * distance;
     }
 
-    // GetLengthDiag(a, b) x 100, exact in integers.
-    [[nodiscard]] constexpr std::int32_t diagLength100(TilePos a, TilePos b) noexcept {
-        const std::int32_t dx = a.x > b.x ? a.x - b.x : b.x - a.x;
-        const std::int32_t dy = a.y > b.y ? a.y - b.y : b.y - a.y;
-        return 100 * std::max(dx, dy) + 41 * std::min(dx, dy);
-    }
-
     // The A* goal test (KaM Remake DestinationReached): no rounding, so at distance 1 a route ends on a
     // straight neighbour of the target.
     [[nodiscard]] constexpr bool routeGoalReached(TilePos tile, const RouteGoal& goal) noexcept {

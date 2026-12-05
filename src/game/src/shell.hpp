@@ -5,6 +5,7 @@
 #include "startup_assets.hpp"
 #include "transition.hpp"
 
+#include <kr/ai/controller.hpp>
 #include <kr/audio/audio.hpp>
 #include <kr/content/match_request.hpp>
 #include <kr/content/save_file.hpp>
@@ -78,7 +79,7 @@ namespace kr::game {
                         const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                         std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                         const std::string& description, std::optional<RestoredStart> restored,
-                        const std::string& missionPath);
+                        const std::string& missionPath, std::vector<ai::Assignment> controllers = {});
         // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         void closeMatch();

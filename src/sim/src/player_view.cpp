@@ -69,6 +69,35 @@ namespace kr::sim {
         });
     }
 
+    const Unit* PlayerView::ownLeader(EntityId<Group> id) const noexcept {
+        const Group* group = m_world->groups().get(id);
+        if (group == nullptr || !m_world->groups().isAlive(id) || group->owner != m_hand ||
+            group->members.empty()) {
+            return nullptr;
+        }
+        return m_world->units().get(group->members.front());
+    }
+
+    std::optional<data::UnitGroupType> PlayerView::groupType(EntityId<Group> id) const noexcept {
+        const Unit* leader = ownLeader(id);
+        if (leader == nullptr) {
+            return std::nullopt;
+        }
+        return m_world->unitDefinitions().types.types[static_cast<std::size_t>(leader->type)].groupType;
+    }
+
+    std::optional<TilePos> PlayerView::leaderTile(EntityId<Group> id) const noexcept {
+        const Unit* leader = ownLeader(id);
+        if (leader == nullptr) {
+            return std::nullopt;
+        }
+        return leader->tile;
+    }
+
+    bool PlayerView::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
+        return ownLeader(id) != nullptr && m_world->canGroupWalkTo(id, tile);
+    }
+
     void PlayerView::forEachKnownEnemyHouse(const Visitor<House>& visit) const {
         const FogState& fog = m_world->fog();
         m_world->houses().forEachAlive([&](EntityId<House> id, const House& house) {

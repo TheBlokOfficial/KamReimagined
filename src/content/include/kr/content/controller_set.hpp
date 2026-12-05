@@ -2,6 +2,7 @@
 
 #include <kr/ai/controller.hpp>
 #include <kr/content/command_loop.hpp>
+#include <kr/content/original_map.hpp>
 #include <kr/content/save_file.hpp>
 
 #include <memory>
@@ -18,6 +19,9 @@ namespace kr::content {
     // enqueues as that hand (ADR-0030): the adapter between this module's loop, which hands out the World,
     // and `ai`, which must not see it. Empty for none. Shared by the game and the scenario tests.
     [[nodiscard]] CommandSource controllerSource(ControllerSet controllers);
+
+    // A new match's controllers: a ClassicController for each hand with an AI setup, by hand order.
+    [[nodiscard]] std::vector<ai::Assignment> makeControllers(const MissionAiSetups& setups);
 
     // The save container's parts of `controllers` as they are now (ADR-0030 "State").
     [[nodiscard]] std::vector<SavedController>
