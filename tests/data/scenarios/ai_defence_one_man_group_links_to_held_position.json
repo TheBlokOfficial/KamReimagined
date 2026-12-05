@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "description": "A held AI position below its TROUP_PARAM size takes a 1-man idle group of its type by whole-group link and refuses a 2-man group (ADR-0030 S1b-3a, Remake CanAccept).",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    {
+      "hand": 1,
+      "ai": {
+        "character": { "troups": { "melee": { "groupSize": 3, "unitsPerRow": 3 } } },
+        "defence": [ { "at": [16, 8], "facing": "E", "group": "melee", "radius": 1 } ]
+      }
+    }
+  ],
+  "groups": [
+    { "id": "holder", "type": "sword_fighter", "owner": 1, "at": [14, 8], "count": 2, "columns": 2, "facing": "E" },
+    { "id": "single", "type": "sword_fighter", "owner": 1, "at": [5, 4], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "pair", "type": "sword_fighter", "owner": 1, "at": [5, 12], "count": 2, "columns": 2, "facing": "E" }
+  ],
+  "expect": [
+    { "at": 26, "group": "holder", "alive": 2 },
+    { "at": 26, "groups": "sword_fighter", "owner": 1, "min": 3, "max": 3 },
+    { "at": 27, "group": "holder", "alive": 3 },
+    { "at": 27, "groups": "sword_fighter", "owner": 1, "min": 2, "max": 2 },
+    { "at": 400, "group": "holder", "alive": 3, "unitsPerRow": 3, "orderDone": true, "onSlots": true, "inside": [13, 5, 19, 11] },
+    { "at": 400, "group": "pair", "alive": 2, "unitsPerRow": 2, "orderDone": true, "inside": [3, 10, 8, 14] }
+  ]
+}
