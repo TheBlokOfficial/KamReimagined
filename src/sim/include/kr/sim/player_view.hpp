@@ -14,6 +14,7 @@ namespace kr::sim {
     struct Group;
     struct House;
     struct Unit;
+    struct UnitAttacked;
 
     // What one hand may read of the world (ADR-0030 "Same interface as a human"): its own units, groups and
     // houses, and everything else only through the fog queries the order rules use. A controller gets this
@@ -56,6 +57,15 @@ namespace kr::sim {
         [[nodiscard]] std::optional<TilePos> leaderTile(EntityId<Group> id) const noexcept;
         // World::canGroupWalkTo for a living own group; false for any other id.
         [[nodiscard]] bool canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept;
+        // groupInFight (group_combat.hpp), the input of the order gate, for a living own group; false for any
+        // other id.
+        [[nodiscard]] bool groupInFight(EntityId<Group> id) const noexcept;
+
+        // The last tick's UnitAttacked events whose victim is this hand's unit, reciprocal ones included, in
+        // the order the tick raised them (ADR-0030 "the hand's events of the last tick, filtered"). The
+        // attacker's id is empty unless this hand knows it (knowsUnit), as an attack order needs it; its
+        // hand and kind stay, as Remake's notification gives them.
+        void forEachAttackOnOwn(const std::function<void(const UnitAttacked&)>& visit) const;
 
     private:
         // The living own group's flag bearer, null for any other id.

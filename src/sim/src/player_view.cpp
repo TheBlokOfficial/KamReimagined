@@ -1,6 +1,10 @@
 #include <kr/sim/combat_policy.hpp>
+#include <kr/sim/group_combat.hpp>
 #include <kr/sim/player_view.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/sim/world_event.hpp>
+
+#include <variant>
 
 namespace kr::sim {
 
@@ -96,6 +100,24 @@ namespace kr::sim {
 
     bool PlayerView::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
         return ownLeader(id) != nullptr && m_world->canGroupWalkTo(id, tile);
+    }
+
+    bool PlayerView::groupInFight(EntityId<Group> id) const noexcept {
+        return ownLeader(id) != nullptr && sim::groupInFight(*m_world, *m_world->groups().get(id));
+    }
+
+    void PlayerView::forEachAttackOnOwn(const std::function<void(const UnitAttacked&)>& visit) const {
+        for (const WorldEvent& event : m_world->lastEvents()) {
+            const auto* attacked = std::get_if<UnitAttacked>(&event);
+            if (attacked == nullptr || attacked->victimHand != m_hand) {
+                continue;
+            }
+            UnitAttacked seen = *attacked;
+            if (!knowsUnit(seen.attacker)) {
+                seen.attacker = {};
+            }
+            visit(seen);
+        }
     }
 
     void PlayerView::forEachKnownEnemyHouse(const Visitor<House>& visit) const {

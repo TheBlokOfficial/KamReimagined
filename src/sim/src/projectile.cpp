@@ -242,10 +242,16 @@ namespace kr::sim {
                         .arc = arc};
         startFlight(shot, shooter->direction, m_terrain, rules);
         m_events.emplace_back(firedEvent(shot));
-        m_events.emplace_back(
-            HandAttacked{.owner = target->owner,
-                         .kind = isWarrior(*this, *target) ? AlertKind::Troops : AlertKind::Citizens,
-                         .tile = target->logicalTile()});
+        const bool targetWarrior = isWarrior(*this, *target);
+        m_events.emplace_back(HandAttacked{.owner = target->owner,
+                                           .kind = targetWarrior ? AlertKind::Troops : AlertKind::Citizens,
+                                           .tile = target->logicalTile()});
+        m_events.emplace_back(UnitAttacked{.victim = targetId,
+                                           .attacker = shooterId,
+                                           .victimHand = target->owner,
+                                           .attackerHand = shooter->owner,
+                                           .victimWarrior = targetWarrior,
+                                           .attackerWarrior = isWarrior(*this, *shooter)});
         return m_projectiles.create(shot);
     }
 
