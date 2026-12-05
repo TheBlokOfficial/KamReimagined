@@ -27,7 +27,8 @@ Remake addition and are dead as shipped in r16397: [campaign-scripts-difficulty.
 - defence positions: list order is fill priority; an idle group takes the closest free position of its group type, a
   newly equipped warrior the first free one by list order; each cycle an empty position takes the group of a lower
   position of the same type (re-sort); a position is restocked up to its `TROUP_PARAM` size, and a position below that
-  size accepts only 1-man groups, a larger group splitting and linking; `TROUP_PARAM` also sets the units per row,
+  size accepts only 1-man groups, which link into the holder whole (a larger idle group is never split:
+  `KM_AIDefensePos.pas:177-189`, and the idle-link branch is off, `AI_LINK_IDLE = False`); `TROUP_PARAM` also sets the units per row,
   sent as `OrderGroupFormation`; a position whose group fights farther away than its radius is released (T2 replaces
   this for `Responding` groups only);
 - distances: radius, closest-position and closest-target tests use Remake's diagonal metric (long axis plus 0.41 times
