@@ -34,7 +34,7 @@ session. Both run only in the risk audit.
 |---|---|---|
 | `researcher` | Remake research, mapping slices, technology comparisons (`docs/research/tech-stack/`, then an ADR) | sonnet |
 | `reviewer` | design review; risk audit, one per risk | default |
-| `implementer` | code, critical tests, build, one quick-suite run; fixes only tests its own change broke | opus for `sim`, else sonnet |
+| `implementer` | code, critical tests, build, one quick-suite run; fixes only tests its own change broke | opus for `sim`, save and UI slices, else sonnet |
 | `test-writer` | missing critical tests found by the risk audit | sonnet |
 | `verifier` | CMake, preset and FetchContent changes (clean configure, build, ctest); a merge conflict the orchestrator resolved | default |
 | `doc-writer` | documents after an API or decision change | haiku |
@@ -47,7 +47,7 @@ A slice kind goes back to opus when it starts producing more bugs.
 |---|---|
 | Research | one question area: ~300–500 lines of Remake source or one data file, ≤ 3 questions, report ≤ 10 KB |
 | Mapping | verbatim excerpts with path and line range (≤ ~300 lines) plus the spec rows, written to a file; runs after the previous slice merged; parallel slices of one session share one |
-| Implementation | one change, ≤ ~300 new production lines in ~3–4 files of one subsystem |
+| Implementation | one change, ≤ ~300 new production lines in ~3–4 files of one subsystem; ≤ ~150 when it touches save, UI or the scenario harness (session 154: four such slices returned partial and their continuations re-read the code) |
 | Tests | ≤ ~0.5 test lines per production line; scenarios whose ticks must be measured are a slice of their own |
 
 **Briefs and returns.**
