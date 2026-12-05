@@ -256,6 +256,13 @@ namespace kr::content {
                              {IdKind::House});
         }
 
+        bool parseAttacking(Parser& p, const JsonValue& object, const ExpectCondition& row,
+                            const std::string& path, E& entry) {
+            return parseString<&E::group, &ScenarioGroupExpect::attacking>(p, object, row, path, entry) &&
+                   p.checkId(object.find(row.key), memberPath(path, row.key), *entry.group.attacking,
+                             {IdKind::Unit, IdKind::Group});
+        }
+
         bool parseDeposit(Parser& p, const JsonValue& object, const ExpectCondition&, const std::string& path,
                           E& entry) {
             return p.optionalDeposit(object, path, entry.tile.deposit);
@@ -584,6 +591,34 @@ namespace kr::content {
             flag(c, "canOrderWalk " + tileText(tile), want->allowed, c.world.canOrderWalk(c.groupId, tile));
         }
 
+        // The order's target, not a fight a member happens to be in: that tells a group sent against an
+        // attacker from one only defending itself on the way home.
+        void groupAttacking(C& c) {
+            const auto& want = c.entry.group.attacking;
+            if (!want) {
+                return;
+            }
+            const bool isAttack = c.group != nullptr && c.group->order == sim::GroupOrder::AttackUnit;
+            // An attack on a named unit or on a member of a named group.
+            const auto targets = [&](const ScenarioEntity& entity) {
+                const auto* unit = std::get_if<sim::EntityId<sim::Unit>>(&entity);
+                const auto* group = std::get_if<sim::EntityId<sim::Group>>(&entity);
+                return isAttack && ((unit != nullptr && !unit->empty() && *unit == c.group->targetUnit) ||
+                                    (group != nullptr && !group->empty() && *group == c.group->targetGroup));
+            };
+            const auto found = c.ids.find(*want);
+            if (found != c.ids.end() && targets(found->second)) {
+                return;
+            }
+            std::string held = isAttack ? "an unnamed unit" : "no unit attack";
+            const auto named =
+                std::ranges::find_if(c.ids, [&](const auto& pair) { return targets(pair.second); });
+            if (named != c.ids.end()) {
+                held = named->first;
+            }
+            c.add(c.subject + "attacking " + held + ", expected " + *want);
+        }
+
         void houseRallyPoint(C& c) {
             const auto& want = c.entry.house.rallyPoint;
             if (!known(c, want.has_value(), "rallyPoint")) {
@@ -878,6 +913,7 @@ namespace kr::content {
                      number(c, "unitsPerRow", c.group->unitsPerRow, c.entry.group.unitsPerRow);
                  }
              }},
+            {"attacking", kGroup, parseAttacking, groupAttacking},
 
             // Unit.
             {"alive", kUnit, parseBool<u, &UE::alive>,

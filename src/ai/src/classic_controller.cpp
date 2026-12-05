@@ -1,6 +1,8 @@
 #include <kr/ai/classic_controller.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/sim/group.hpp>
+#include <kr/sim/unit.hpp>
+#include <kr/sim/world_event.hpp>
 
 #include <algorithm>
 #include <optional>
@@ -60,10 +62,108 @@ namespace kr::ai {
     }
 
     void ClassicController::update(const sim::PlayerView& view, CommandSink& sink) {
+        respondToAttacks(view, sink);
         if (!isClassicCycleTick(view.tickCount(), sink.hand())) {
             return;
         }
         fillDefencePositions(view, sink);
+    }
+
+    void ClassicController::respondToAttacks(const sim::PlayerView& view, CommandSink& sink) {
+        std::vector<sim::UnitAttacked> attacks;
+        view.forEachAttackOnOwn([&](const sim::UnitAttacked& attack) {
+            // A fog-hidden attacker cannot be ordered on.
+            if (attack.attacker.empty()) {
+                return;
+            }
+            // KaM Remake ignores only tower recruits; no non-warrior attacks in the sim, so this is
+            // untestable until towers exist.
+            if (!attack.attackerWarrior) {
+                return;
+            }
+            attacks.push_back(attack);
+        });
+        if (attacks.empty()) {
+            return;
+        }
+
+        std::vector<std::pair<sim::EntityId<sim::Unit>, sim::EntityId<sim::Group>>> ownGroupOf;
+        view.forEachOwnUnit([&](sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
+            if (!unit.group.empty()) {
+                ownGroupOf.emplace_back(id, unit.group);
+            }
+        });
+        std::vector<std::pair<sim::EntityId<sim::Unit>, sim::TilePos>> enemyTiles;
+        view.forEachKnownEnemyUnit([&](sim::EntityId<sim::Unit> id, const sim::Unit& unit) {
+            enemyTiles.emplace_back(id, unit.tile);
+        });
+        struct GroupState {
+            sim::EntityId<sim::Group> id;
+            const sim::Group* group = nullptr;
+        };
+        std::vector<GroupState> groups;
+        view.forEachOwnGroup([&](sim::EntityId<sim::Group> id, const sim::Group& group) {
+            groups.push_back({.id = id, .group = &group});
+        });
+
+        std::vector<sim::EntityId<sim::Group>> ordered;
+        const auto order = [&](sim::EntityId<sim::Group> id, const sim::Group& group,
+                               sim::EntityId<sim::Unit> attacker) {
+            ordered.push_back(id);
+            if (group.order == sim::GroupOrder::AttackUnit && group.targetUnit == attacker) {
+                return;
+            }
+            static_cast<void>(sink.issue(sim::OrderGroupAttackUnit{.group = id, .target = attacker}));
+        };
+        const auto findOwnGroup = [&](sim::EntityId<sim::Group> id) -> const sim::Group* {
+            if (std::ranges::find(ordered, id) != ordered.end()) {
+                return nullptr;
+            }
+            const auto found = std::ranges::find(groups, id, &GroupState::id);
+            return found == groups.end() ? nullptr : found->group;
+        };
+
+        for (const sim::UnitAttacked& attack : attacks) {
+            const auto enemy = std::ranges::find(enemyTiles, attack.attacker,
+                                                 &std::pair<sim::EntityId<sim::Unit>, sim::TilePos>::first);
+            if (enemy == enemyTiles.end()) {
+                continue;
+            }
+            const sim::TilePos attackerTile = enemy->second;
+
+            if (attack.victimWarrior) {
+                const auto victim =
+                    std::ranges::find(ownGroupOf, attack.victim,
+                                      &std::pair<sim::EntityId<sim::Unit>, sim::EntityId<sim::Group>>::first);
+                if (victim != ownGroupOf.end()) {
+                    const sim::EntityId<sim::Group> id = victim->second;
+                    const sim::Group* group = findOwnGroup(id);
+                    if (group != nullptr && !view.groupInFight(id) && view.canGroupWalkTo(id, attackerTile)) {
+                        order(id, *group, attack.attacker);
+                    }
+                }
+            }
+
+            // KaM Remake measures the attacker from where the holder stands, not from its position, so a
+            // holder still walking to its position answers there.
+            for (std::size_t index = 0; index < m_positionGroups.size(); ++index) {
+                const sim::EntityId<sim::Group> id = m_positionGroups[index];
+                const sim::Group* group = id.empty() ? nullptr : findOwnGroup(id);
+                const std::optional<sim::TilePos> leader = view.leaderTile(id);
+                if (group == nullptr || !leader || view.groupInFight(id) || !group->offenders.empty()) {
+                    continue;
+                }
+                const bool idle = group->order == sim::GroupOrder::None ||
+                                  (group->order == sim::GroupOrder::WalkTo &&
+                                   (group->orderKind == sim::GroupOrderKind::Ai ||
+                                    group->orderKind == sim::GroupOrderKind::Halt ||
+                                    sim::diagLength100(*leader, group->orderTile) < 200));
+                if (idle && sim::diagLength100(*leader, attackerTile) <=
+                                std::int32_t{m_setup.defence[index].radius} * 100) {
+                    order(id, *group, attack.attacker);
+                }
+            }
+        }
     }
 
     void ClassicController::fillDefencePositions(const sim::PlayerView& view, CommandSink& sink) {

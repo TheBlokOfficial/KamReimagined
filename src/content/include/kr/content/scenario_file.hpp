@@ -309,6 +309,8 @@ namespace kr::content {
         std::optional<bool> foodRequested;
         std::optional<ScenarioWalkCheck> canOrderWalk;
         std::optional<std::uint8_t> unitsPerRow; // the group's formation width
+        // Id of a unit or a group: the group's order is an attack on that unit, or on a member of that group.
+        std::optional<std::string> attacking;
     };
 
     // A barracks' rally point: `set` false means none is set.

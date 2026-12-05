@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A position holder within its radius of the attacker answers an attack on another group (ADR-0030 S2b). Hand 1's swordsmen hold the melee position at (26, 3), radius 13; hand 0's bowman, ordered at tick 30, walks east and shoots hand 1's pikemen from (16, 10), at diagonal length 12.87 from the holder. On the tick after the first shot (measured: 165) the AI orders both the pikemen and the holder to attack the bowman.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1, "ai": { "defence": [ { "at": [26, 3], "facing": "W", "group": "melee", "radius": 13 } ] } } ],
+  "groups": [
+    { "id": "archer", "type": "bowman", "owner": 0, "at": [4, 10], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "holder", "type": "sword_fighter", "owner": 1, "at": [26, 3], "count": 3, "columns": 3, "facing": "W" },
+    { "id": "victim", "type": "pikeman", "owner": 1, "at": [26, 10], "count": 3, "columns": 3, "facing": "W" }
+  ],
+  "orders": [ { "tick": 30, "group": "archer", "attackUnit": "victim" } ],
+  "expect": [
+    { "at": 164, "group": "holder", "orderDone": true },
+    { "during": [165, 175], "group": "holder", "attacking": "archer" },
+    { "at": 165, "group": "victim", "attacking": "archer" }
+  ]
+}

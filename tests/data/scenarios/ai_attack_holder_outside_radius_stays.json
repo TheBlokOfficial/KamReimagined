@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "A position holder with the attacker outside its radius does not answer (ADR-0030 S2b). As ai_attack_holder_within_radius_answers.json, but the melee position at (26, 3) has radius 12: the bowman shooting hand 1's pikemen from (16, 10) stands at diagonal length 12.87 from the holder, so only the pikemen attack it (measured: tick 165) and the holder keeps no order.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1, "ai": { "defence": [ { "at": [26, 3], "facing": "W", "group": "melee", "radius": 12 } ] } } ],
+  "groups": [
+    { "id": "archer", "type": "bowman", "owner": 0, "at": [4, 10], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "holder", "type": "sword_fighter", "owner": 1, "at": [26, 3], "count": 3, "columns": 3, "facing": "W" },
+    { "id": "victim", "type": "pikeman", "owner": 1, "at": [26, 10], "count": 3, "columns": 3, "facing": "W" }
+  ],
+  "orders": [ { "tick": 30, "group": "archer", "attackUnit": "victim" } ],
+  "expect": [
+    { "during": [40, 300], "group": "holder", "orderDone": true },
+    { "at": 165, "group": "victim", "attacking": "archer" }
+  ]
+}
