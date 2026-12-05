@@ -241,12 +241,26 @@ namespace kr::sim {
         if (step == 1) {
             // Remake tells the attacker's hand too when it fights a warrior (KM_UnitActionFight.pas:284).
             const bool warrior = isWarrior(*this, *opponent);
+            const bool attackerWarrior = isWarrior(*this, unit);
             m_events.emplace_back(HandAttacked{.owner = opponent->owner,
                                                .kind = warrior ? AlertKind::Troops : AlertKind::Citizens,
                                                .tile = opponent->logicalTile()});
+            m_events.emplace_back(UnitAttacked{.victim = fight.opponent,
+                                               .attacker = id,
+                                               .victimHand = opponent->owner,
+                                               .attackerHand = unit.owner,
+                                               .victimWarrior = warrior,
+                                               .attackerWarrior = attackerWarrior});
             if (warrior) {
                 m_events.emplace_back(
                     HandAttacked{.owner = unit.owner, .kind = AlertKind::Troops, .tile = unit.next});
+                m_events.emplace_back(UnitAttacked{.victim = id,
+                                                   .attacker = fight.opponent,
+                                                   .victimHand = unit.owner,
+                                                   .attackerHand = opponent->owner,
+                                                   .victimWarrior = attackerWarrior,
+                                                   .attackerWarrior = true,
+                                                   .reciprocal = true});
             }
         }
         ++unit.animStep;

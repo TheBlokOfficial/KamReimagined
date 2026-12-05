@@ -260,11 +260,28 @@ namespace kr::sim {
 
         friend bool operator==(const MissionMessage&, const MissionMessage&) = default;
     };
+    // A unit was attacked, at the instants of HandAttacked (Remake's UnitAttackNotification, ADR-0030 S2):
+    // a melee fight's step 1 and a shot at a unit at launch. When a melee victim is a warrior, a second one
+    // with `reciprocal` set tells the attacker's hand about its own unit, roles swapped: `victim` is the
+    // striking unit and `attacker` its opponent (Remake does not notify the script for it, ADR-0031 E5b).
+    // The warrior flags carry what the AI's answer tests: a recruit shooting from a tower is no warrior.
+    // `victimHand` may be kNatureOwner (a shot animal).
+    struct UnitAttacked {
+        EntityId<Unit> victim;
+        EntityId<Unit> attacker;
+        std::uint8_t victimHand = 0;
+        std::uint8_t attackerHand = 0;
+        bool victimWarrior = false;
+        bool attackerWarrior = false;
+        bool reciprocal = false;
+
+        friend bool operator==(const UnitAttacked&, const UnitAttacked&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
                      PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
                      HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked,
-                     BeastNoise, MissionMessage>;
+                     BeastNoise, MissionMessage, UnitAttacked>;
 
 }

@@ -9,10 +9,13 @@
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/combat_fight.hpp>
+#include <kr/sim/player_view.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/sim/world_event.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -78,8 +81,9 @@ namespace {
 
     // Count(Work) 12 in every direction, as for every melee type in unit.dat (session 2026-10-24). The
     // champion, a melee type that hits every strike and is hardly ever hit, outlives two militia. With
-    // `groupRules`, movement.json as shipped: groups check for a fight and members walk.
-    World makeWorld(bool groupRules = false) {
+    // `groupRules`, movement.json as shipped: groups check for a fight and members walk. The fog is
+    // unstarted.
+    World makeBareWorld(bool groupRules = false) {
         kr::sim::UnitDefinitions definitions;
         kr::data::UnitTypeDefinition type;
         type.id = 0;
@@ -132,8 +136,11 @@ namespace {
             definitions.outOfTheWay = movement.rules.outOfTheWay;
             definitions.jam = movement.rules.jam;
         }
-        return withMapExplored(
-            World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules()));
+        return World(kr::sim::Terrain(16, 16), kSeed, {}, std::move(definitions), passabilityRules());
+    }
+
+    World makeWorld(bool groupRules = false) {
+        return withMapExplored(makeBareWorld(groupRules));
     }
 
     void placeMember(World& world, std::uint8_t owner, TilePos tile, UnitType type = kMilitia) {
@@ -444,5 +451,104 @@ TEST_CASE("meleeDamage multiplies a strike from behind by five", "[sim][combat]"
             CHECK(kr::sim::meleeDamage(militiaStats(), militiaStats(static_cast<std::int16_t>(defence)),
                                        false, c.attacker, c.target, melee) == c.damage[defence - 1]);
         }
+    }
+}
+
+namespace {
+
+    std::vector<kr::sim::UnitAttacked> attacksOf(const World& world) {
+        std::vector<kr::sim::UnitAttacked> attacks;
+        for (const auto& event : world.lastEvents()) {
+            if (const auto* attacked = std::get_if<kr::sim::UnitAttacked>(&event)) {
+                attacks.push_back(*attacked);
+            }
+        }
+        return attacks;
+    }
+
+    std::vector<kr::sim::UnitAttacked> attacksSeenBy(const World& world, std::uint8_t hand) {
+        std::vector<kr::sim::UnitAttacked> attacks;
+        kr::sim::PlayerView(world, hand).forEachAttackOnOwn([&](const kr::sim::UnitAttacked& attacked) {
+            attacks.push_back(attacked);
+        });
+        return attacks;
+    }
+
+}
+
+// ADR-0030 S2 (s2-map.md section 2): UnitAttacked comes at HandAttacked's instants, once per melee step 1
+// with its reciprocal for a warrior victim (KM_UnitActionFight.pas:281-285) and once per shot at launch
+// (KM_Projectiles.pas:188); the hand's view drops the id of an attacker it does not see.
+TEST_CASE("World raises one UnitAttacked per melee step 1 and per shot", "[sim][combat][ai]") {
+    SECTION("melee: the primary and its reciprocal, the attacker seen") {
+        World world = makeWorld();
+        placeMember(world, 0, {5, 5});
+        placeMember(world, 1, {6, 5});
+        const EntityId<Unit> left = world.unitAt({5, 5});
+        const EntityId<Unit> right = world.unitAt({6, 5});
+        std::vector<kr::sim::UnitAttacked> attacks;
+        for (int i = 0; i < 100 && attacks.empty(); ++i) {
+            world.tick();
+            attacks = attacksOf(world);
+        }
+        REQUIRE_FALSE(attacks.empty());
+        std::size_t primaries = 0;
+        for (const kr::sim::UnitAttacked& attack : attacks) {
+            if (attack.reciprocal) {
+                continue;
+            }
+            ++primaries;
+            const bool leftStrikes = attack.attacker == left;
+            CHECK(attack == kr::sim::UnitAttacked{.victim = leftStrikes ? right : left,
+                                                  .attacker = leftStrikes ? left : right,
+                                                  .victimHand = std::uint8_t(leftStrikes ? 1 : 0),
+                                                  .attackerHand = std::uint8_t(leftStrikes ? 0 : 1),
+                                                  .victimWarrior = true,
+                                                  .attackerWarrior = true});
+            kr::sim::UnitAttacked reciprocal = attack;
+            std::swap(reciprocal.victim, reciprocal.attacker);
+            std::swap(reciprocal.victimHand, reciprocal.attackerHand);
+            reciprocal.reciprocal = true;
+            CHECK(std::ranges::count(attacks, reciprocal) == 1);
+            CHECK(std::ranges::count(attacks, attack) == 1);
+        }
+        CHECK(attacks.size() == 2 * primaries);
+        std::vector<kr::sim::UnitAttacked> own;
+        for (const kr::sim::UnitAttacked& attack : attacks) {
+            if (attack.victimHand == 1) {
+                own.push_back(attack);
+            }
+        }
+        CHECK(attacksSeenBy(world, 1) == own);
+    }
+
+    SECTION("arrow: one event at launch, an attacker in the fog hidden from the victim's hand") {
+        World world = makeBareWorld();
+        world.startFog(kr::sim::FogMode::Classic);
+        world.exploreFogAll(0); // the shooter's hand sees the target, the target's hand sees nothing
+        placeMember(world, 0, {7, 3}, kBowman);
+        placeMember(world, 1, {7, 10}, kChampion);
+        const EntityId<Unit> bowman = world.unitAt({7, 3});
+        const EntityId<Unit> champion = world.unitAt({7, 10});
+        bool fired = false;
+        for (int i = 0; i < 120 && !fired; ++i) {
+            world.tick();
+            for (const auto& event : world.lastEvents()) {
+                fired = fired || std::holds_alternative<kr::sim::ProjectileFired>(event);
+            }
+        }
+        REQUIRE(fired);
+        const kr::sim::UnitAttacked shot{.victim = champion,
+                                         .attacker = bowman,
+                                         .victimHand = 1,
+                                         .attackerHand = 0,
+                                         .victimWarrior = true,
+                                         .attackerWarrior = true};
+        CHECK(attacksOf(world) == std::vector{shot});
+        REQUIRE_FALSE(kr::sim::PlayerView(world, 1).knowsUnit(bowman));
+        kr::sim::UnitAttacked hidden = shot;
+        hidden.attacker = {};
+        CHECK(attacksSeenBy(world, 1) == std::vector{hidden});
+        CHECK(attacksSeenBy(world, 0).empty());
     }
 }
