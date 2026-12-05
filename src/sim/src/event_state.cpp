@@ -1,3 +1,4 @@
+#include "command_visit.hpp"
 #include "condition_visit.hpp"
 
 #include <kr/core/archive.hpp>
@@ -9,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -22,9 +24,19 @@ namespace kr::sim {
             return ((index == Index ? (action.template emplace<Index>(), true) : false) || ...);
         }
 
-        template <class Ar, class Action> void visitActionFields(Ar& ar, Action& message) {
-            ar.value(message.hand);
-            ar.value(message.text);
+        template <class Ar, class Action> void visitActionFields(Ar& ar, Action& action) {
+            using T = std::remove_const_t<Action>;
+            if constexpr (std::is_same_v<T, MessageAction>) {
+                ar.value(action.hand);
+                ar.value(action.text);
+            } else if constexpr (std::is_same_v<T, GroupWalkAction>) {
+                visitCommand(ar, action.order);
+            } else {
+                static_assert(std::is_same_v<T, GroupAttackHouseAction>);
+                EntityId<Group>::visit(ar, action.group);
+                ar.value(action.house.x);
+                ar.value(action.house.y);
+            }
         }
 
         // u8 alternative index, then the alternative's fields; a load with an unknown index fails.
@@ -75,8 +87,9 @@ namespace kr::sim {
                event.actions.size() <= kMaxEventActions &&
                isValidCondition(event.when, houseTypeCount, unitTypeCount) &&
                std::ranges::all_of(event.actions, [](const EventAction& action) {
-                   return std::visit([](const MessageAction& message) { return message.hand < kMaxPlayers; },
-                                     action);
+                   // Group and house references go stale in play and are skipped when the event fires.
+                   const auto* message = std::get_if<MessageAction>(&action);
+                   return message == nullptr || message->hand < kMaxPlayers;
                });
     }
 
@@ -154,10 +167,28 @@ namespace kr::sim {
             }
             event.fired = true;
             for (const EventAction& action : event.actions) {
+                // Group orders bypass apply(hand, ...), which takes the source from the hand's controller:
+                // Mission skips the fog gates, and the order takes effect in the next tick's group phase.
+                // orderGroup* changes nothing for a dead group or a target it rejects, which skips the
+                // action.
                 std::visit(
-                    [this](const MessageAction& message) {
-                        m_missionEvents.logs[message.hand].push_back({m_tick, message.text});
-                        m_events.emplace_back(MissionMessage{message.hand, message.text});
+                    [this]<class Action>(const Action& alternative) {
+                        if constexpr (std::is_same_v<Action, MessageAction>) {
+                            m_missionEvents.logs[alternative.hand].push_back({m_tick, alternative.text});
+                            m_events.emplace_back(MissionMessage{alternative.hand, alternative.text});
+                        } else if constexpr (std::is_same_v<Action, GroupWalkAction>) {
+                            // As KaM Remake's GroupOrderWalk: a tile the group cannot reach is no order, not
+                            // a walk to the nearest reachable tile.
+                            const OrderGroupWalk& order = alternative.order;
+                            if (canGroupWalkTo(order.group, order.tile)) {
+                                static_cast<void>(orderGroupWalk(order.group, order.tile, order.direction,
+                                                                 OrderSource::Mission));
+                            }
+                        } else {
+                            static_assert(std::is_same_v<Action, GroupAttackHouseAction>);
+                            static_cast<void>(orderGroupAttackHouse(
+                                alternative.group, houseAt(alternative.house), OrderSource::Mission));
+                        }
                     },
                     action);
             }

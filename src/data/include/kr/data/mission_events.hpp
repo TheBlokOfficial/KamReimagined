@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/json.hpp>
+#include <kr/data/unit_dat.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -18,7 +19,9 @@ namespace kr::data {
     // actions and top-level keys. Layout, one object per file:
     //   {"version": 1, "events": [{"when": {"time": {"op": ">=", "ticks": N}},
     //                              "do": [{"message": {"hand": H, "text": K}}]}]}
-    // `text` is the index of `<$K>` in the mission's .libx, resolved at display time.
+    // `text` is the index of `<$K>` in the mission's .libx, resolved at display time. Group actions:
+    //   {"walk": {"group": [X, Y], "to": [X, Y], "facing": "S"}} (facing optional)
+    //   {"attackHouse": {"group": [X, Y], "house": [X, Y]}}
 
     inline constexpr int kMissionEventsVersion = 1;
     inline constexpr std::size_t kMaxMissionEvents = 255;
@@ -40,7 +43,32 @@ namespace kr::data {
         friend bool operator==(const MessageAction&, const MessageAction&) = default;
     };
 
-    using EventAction = std::variant<MessageAction>;
+    // A map tile, 0-based as sim::TilePos (the importer converts the script's 1-based coordinates).
+    struct EventTile {
+        std::uint16_t x = 0;
+        std::uint16_t y = 0;
+
+        friend bool operator==(const EventTile&, const EventTile&) = default;
+    };
+
+    // `group` is the tile of a member of the group at mission start; content resolves it once.
+    struct WalkAction {
+        EventTile group;
+        EventTile to;
+        std::optional<UnitDirection> facing; // none: the group keeps its direction
+
+        friend bool operator==(const WalkAction&, const WalkAction&) = default;
+    };
+
+    // `house` is resolved when the event fires, to the house whose footprint covers it.
+    struct AttackHouseAction {
+        EventTile group;
+        EventTile house;
+
+        friend bool operator==(const AttackHouseAction&, const AttackHouseAction&) = default;
+    };
+
+    using EventAction = std::variant<MessageAction, WalkAction, AttackHouseAction>;
 
     struct MissionEvent {
         TimeCondition when;

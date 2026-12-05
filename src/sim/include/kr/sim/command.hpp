@@ -47,6 +47,8 @@ namespace kr::sim {
         EntityId<Group> group;
         TilePos tile;                       // a vertex of the map
         std::optional<Direction> direction; // none: keep the group's direction
+
+        friend bool operator==(const OrderGroupWalk&, const OrderGroupWalk&) = default;
     };
 
     struct OrderGroupHalt {

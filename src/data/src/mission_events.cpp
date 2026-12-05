@@ -3,8 +3,12 @@
 #include <kr/data/mission_events.hpp>
 
 #include <array>
+#include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace kr::data {
 
@@ -27,9 +31,79 @@ namespace kr::data {
                    jf::readIntegerMember(time, "ticks", when.ticks, error);
         }
 
-        bool readAction(const JsonValue& value, EventAction& action, JsonError& error) {
-            if (!jf::expectObject(value, "an action", error) || !jf::checkKeys(value, {"message"}, error)) {
+        // As the scenario orders' facing names.
+        constexpr std::array<std::string_view, 8> kFacingNames{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+
+        // `[x, y]`.
+        bool readTileMember(const JsonValue& object, std::string_view key, EventTile& tile,
+                            JsonError& error) {
+            JsonValue member;
+            std::vector<JsonValue> items;
+            const std::string what = jf::inQuotes(key);
+            if (!jf::requireMember(object, key, member, error) ||
+                !jf::readArray(member, what, items, error)) {
                 return false;
+            }
+            if (items.size() != 2) {
+                error = member.error(what + " must be [x, y]");
+                return false;
+            }
+            return jf::readInteger(items[0], what, tile.x, error) &&
+                   jf::readInteger(items[1], what, tile.y, error);
+        }
+
+        void writeTile(JsonWriter& writer, std::string_view key, EventTile tile) {
+            writer.beginArray(key);
+            writer.addInt({}, tile.x);
+            writer.addInt({}, tile.y);
+            writer.endArray();
+        }
+
+        bool readWalk(const JsonValue& body, EventAction& action, JsonError& error) {
+            WalkAction walk;
+            if (!jf::expectObject(body, "'walk'", error) ||
+                !jf::checkKeys(body, {"group", "to", "facing"}, error) ||
+                !readTileMember(body, "group", walk.group, error) ||
+                !readTileMember(body, "to", walk.to, error)) {
+                return false;
+            }
+            if (body.find("facing").valid()) {
+                UnitDirection facing = UnitDirection::N;
+                if (!jf::readNameMember(body, "facing", kFacingNames, facing, error)) {
+                    return false;
+                }
+                walk.facing = facing;
+            }
+            action = walk;
+            return true;
+        }
+
+        bool readAttackHouse(const JsonValue& body, EventAction& action, JsonError& error) {
+            AttackHouseAction attack;
+            if (!jf::expectObject(body, "'attackHouse'", error) ||
+                !jf::checkKeys(body, {"group", "house"}, error) ||
+                !readTileMember(body, "group", attack.group, error) ||
+                !readTileMember(body, "house", attack.house, error)) {
+                return false;
+            }
+            action = attack;
+            return true;
+        }
+
+        bool readAction(const JsonValue& value, EventAction& action, JsonError& error) {
+            if (!jf::expectObject(value, "an action", error) ||
+                !jf::checkKeys(value, {"message", "walk", "attackHouse"}, error)) {
+                return false;
+            }
+            if (value.size() != 1) {
+                error = value.error("an action must hold exactly one of 'message', 'walk', 'attackHouse'");
+                return false;
+            }
+            if (const JsonValue walk = value.find("walk"); walk.valid()) {
+                return readWalk(walk, action, error);
+            }
+            if (const JsonValue attack = value.find("attackHouse"); attack.valid()) {
+                return readAttackHouse(attack, action, error);
             }
             JsonValue body;
             MessageAction message;
@@ -145,11 +219,24 @@ namespace kr::data {
             writer.endObject();
             writer.beginArray("do");
             for (const EventAction& action : event.actions) {
-                const MessageAction& message = std::get<MessageAction>(action);
                 writer.beginObject();
-                writer.beginObject("message");
-                writer.addInt("hand", message.hand);
-                writer.addInt("text", message.text);
+                if (const auto* walk = std::get_if<WalkAction>(&action)) {
+                    writer.beginObject("walk");
+                    writeTile(writer, "group", walk->group);
+                    writeTile(writer, "to", walk->to);
+                    if (walk->facing) {
+                        writer.addString("facing", kFacingNames[static_cast<std::size_t>(*walk->facing)]);
+                    }
+                } else if (const auto* attack = std::get_if<AttackHouseAction>(&action)) {
+                    writer.beginObject("attackHouse");
+                    writeTile(writer, "group", attack->group);
+                    writeTile(writer, "house", attack->house);
+                } else {
+                    const MessageAction& message = std::get<MessageAction>(action);
+                    writer.beginObject("message");
+                    writer.addInt("hand", message.hand);
+                    writer.addInt("text", message.text);
+                }
                 writer.endObject();
                 writer.endObject();
             }

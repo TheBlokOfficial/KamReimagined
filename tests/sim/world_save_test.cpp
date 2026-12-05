@@ -376,6 +376,7 @@ namespace {
         SaveVersion{84, 0x7D5A'7B7C'59BE'E8F5ULL}, // FogState seenTiles memory (ADR-0029 S9a)
         SaveVersion{85, 0xE2D9'9D3B'BAC1'F770ULL}, // FogState seenVertices memory (ADR-0029 S9b)
         SaveVersion{86, 0x86EE'F861'E96B'C445ULL}, // mission events and message logs (ADR-0031 E2)
+        SaveVersion{87, 0xEA4B'DB46'EA38'582FULL}, // event actions walk and attackHouse (ADR-0031 E4a)
     };
 }
 
@@ -733,6 +734,38 @@ TEST_CASE(
     const std::uint64_t before = stateHash(target);
     CHECK(kr::sim::loadWorld(broken, target) == ReadError::InvalidValue);
     CHECK(stateHash(target) == before);
+}
+
+TEST_CASE("Group actions of mission events are saved, loaded and hashed; an absent group skips them",
+          "[sim][save]") {
+    using kr::sim::MissionEvent;
+    const auto groupEvent = [](std::uint32_t tick, std::optional<kr::sim::Direction> facing) {
+        MissionEvent event;
+        event.when.push_back(
+            {.kind = kr::sim::ConditionKind::Time, .op = kr::sim::CompareOp::AtLeast, .value = tick});
+        const EntityId<kr::sim::Group> group{.slot = 3, .generation = 2};
+        event.actions.emplace_back(
+            kr::sim::GroupWalkAction{{.group = group, .tile = {5, 6}, .direction = facing}});
+        event.actions.emplace_back(kr::sim::GroupAttackHouseAction{.group = group, .house = {7, 8}});
+        return event;
+    };
+    World world = makeWorld();
+    REQUIRE(world.setMissionEvents({groupEvent(2, kr::sim::Direction::S), groupEvent(20, std::nullopt)}));
+    World turned = makeWorld();
+    REQUIRE(turned.setMissionEvents({groupEvent(2, kr::sim::Direction::N), groupEvent(20, std::nullopt)}));
+    CHECK(stateHash(world) != stateHash(turned));
+
+    while (world.tickCount() < 5) {
+        world.tick(); // the first event fires with no such group: skipped, nothing else changes
+    }
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(world));
+    while (world.tickCount() < 25) {
+        world.tick();
+        loaded.tick();
+    }
+    CHECK(stateHash(loaded) == stateHash(world));
 }
 
 TEST_CASE("A house's damage is saved, loaded and hashed", "[sim][save]") {

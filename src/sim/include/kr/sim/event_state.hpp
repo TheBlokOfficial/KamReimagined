@@ -1,5 +1,8 @@
 #pragma once
 
+#include <kr/sim/command.hpp>
+#include <kr/sim/direction.hpp>
+#include <kr/sim/entity_id.hpp>
 #include <kr/sim/goal.hpp>
 #include <kr/sim/house.hpp>
 
@@ -41,8 +44,27 @@ namespace kr::sim {
         friend bool operator==(const MessageAction&, const MessageAction&) = default;
     };
 
+    // Orders the group to walk as a scenario order would, from Mission (no fog gate); its owner issues it.
+    // A dead group or a tile the group cannot walk to (World::canGroupWalkTo) skips the action.
+    struct GroupWalkAction {
+        static constexpr std::string_view kSchemaName = "walk";
+        OrderGroupWalk order;
+
+        friend bool operator==(const GroupWalkAction&, const GroupWalkAction&) = default;
+    };
+
+    // Orders the group to attack the house whose footprint covers `house` when the event fires, from
+    // Mission; no such house, a dead group or a house that is no enemy of the group's owner skips it.
+    struct GroupAttackHouseAction {
+        static constexpr std::string_view kSchemaName = "attackHouse";
+        EntityId<Group> group;
+        TilePos house;
+
+        friend bool operator==(const GroupAttackHouseAction&, const GroupAttackHouseAction&) = default;
+    };
+
     // Alternatives are only ever appended: the save stores the index.
-    using EventAction = std::variant<MessageAction>;
+    using EventAction = std::variant<MessageAction, GroupWalkAction, GroupAttackHouseAction>;
 
     struct MissionEvent {
         std::vector<ConditionNode> when; // a condition tree as a goal's, pre-order
