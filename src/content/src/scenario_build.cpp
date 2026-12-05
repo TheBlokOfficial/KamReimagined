@@ -351,6 +351,35 @@ namespace kr::content {
             return std::nullopt;
         }
 
+        // The computer hands go straight into the map, as readAiSetups would from SET_AI_* lines, so
+        // buildWorld makes them HandController::Ai.
+        std::optional<Failure> applyAiSetups(const ScenarioFile& file, const std::string& source,
+                                             content::OriginalMap& map) {
+            const auto inside = [&](std::uint16_t x, std::uint16_t y) {
+                return x < file.terrain.width() && y < file.terrain.height();
+            };
+            for (std::size_t i = 0; i < file.players.size(); ++i) {
+                const ScenarioPlayer& player = file.players[i];
+                if (!player.ai) {
+                    continue;
+                }
+                if (!inside(player.ai->startX, player.ai->startY)) {
+                    return fail(source, indexed("players", i, "ai") + ".startPosition",
+                                "the place is outside the map");
+                }
+                for (std::size_t j = 0; j < player.ai->defence.size(); ++j) {
+                    const data::AiDefencePosition& position = player.ai->defence[j];
+                    if (!inside(position.x, position.y)) {
+                        return fail(source,
+                                    indexed("players", i, "ai") + ".defence[" + std::to_string(j) + "].at",
+                                    "the place is outside the map");
+                    }
+                }
+                map.aiSetups[player.hand] = *player.ai;
+            }
+            return std::nullopt;
+        }
+
     }
 
     ScenarioLoadResult buildScenario(const ScenarioFile& file, const std::string& source,
@@ -383,7 +412,8 @@ namespace kr::content {
         }
 
         if ((failure = applyConditions(file, source, sim, *imported.map)) ||
-            (failure = applyUnlockRules(file, source, sim, *imported.map))) {
+            (failure = applyUnlockRules(file, source, sim, *imported.map)) ||
+            (failure = applyAiSetups(file, source, *imported.map))) {
             result.error = std::move(failure->text);
             return result;
         }
@@ -430,7 +460,8 @@ namespace kr::content {
                           std::move(expect),
                           file.checks,
                           file.slow,
-                          file.knownBug};
+                          file.knownBug,
+                          imported.map->aiSetups};
         const auto name = [&](const std::string& id, ScenarioEntity entity) {
             if (!id.empty()) {
                 scenario.ids.emplace(id, entity);

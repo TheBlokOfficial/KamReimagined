@@ -92,6 +92,10 @@ przekład.
 | `players[].houseLock` | obiekt typ domu → `"blocked"` albo `"granted"`; klucz `"all"` tylko z `"granted"` | opcjonalne | blokady startowe ręki | `BLOCK_HOUSE`, `RELEASE_HOUSE`, `RELEASE_ALL_HOUSES` |
 | `players[].unlockRule` | tablica `{ "when", "type", "mode" }`: typy domów, `mode` to `"granted"` albo `"default"` | opcjonalne, pusta | ukończenie `when` daje `type` w trybie `mode` ([ADR-0026](../../../docs/decisions/0026-house-unlock.md)) | — |
 | `players[].goals` | tablica `{ "kind": "victory" \| "survive", "condition", "target" }`; `condition` to numer warunku Remake'a ze zbioru w `goal_sets.json` (3, 4, 6, 7, 8; inny jest błędem przekładu), `target` to ręka (0–255) | opcjonalne, pusta | cel misji ręki ([ADR-0025](../../../docs/decisions/0025-mission-goals.md)): ręka bez domu, placu i jednostki na starcie nie liczy się, a cel jej lub o niej jest odrzucany | `ADD_GOAL` (`victory`), `ADD_LOST_GOAL` (`survive`), status i komunikat 0 |
+| `players[].ai` | obiekt `{ "startPosition", "character", "defence" }` | opcjonalne, brak | ręka gra jako AI kampanii ([ADR-0030](../../../docs/decisions/0030-enemy-ai.md)): świat dostaje jej ustawienia, a przebiegi scenariusza jej kontroler | `SET_AI_PLAYER` |
+| `players[].ai.startPosition` | `[x, y]` na mapie | opcjonalne, brak | punkt startowy AI | `SET_AI_START_POSITION` |
+| `players[].ai.character` | obiekt z jedynym kluczem `troups`: typ oddziału (`melee`, `antiHorse`, `ranged`, `mounted`) → `{ "groupSize", "unitsPerRow" }`, oba wymagane, liczby ≥ 1 (`unitsPerRow` ≤ 255) | opcjonalne, wartości domyślne `AiSetup` | liczebność i szerokość szyku oddziałów AI tego typu | `SET_AI_CHARACTER TROUP_PARAM` |
+| `players[].ai.defence` | tablica `{ "at": [x, y], "facing", "group", "radius", "line" }`; `group` jak w `troups`, `line` to `"front"` albo `"back"`; wszystko poza `line` wymagane | opcjonalne, pusta | pozycje obrony; bezczynny oddział AI idzie na pozycję swojego typu w ticku cyklu ręki | `SET_AI_DEFENSE` |
 | `houses[].id` | tekst | opcjonalne | nazwa w `ids`; wspólna przestrzeń z `units` i `groups` | — |
 | `houses[].type` | klucz z `assets_src/houses/houses.json` (np. `sawmill`, `woodcutter`) | wymagane | typ domu | `SET_HOUSE` (`scriptId`) |
 | `houses[].owner` | liczba, musi być `hand` gracza | wymagane | właściciel | `SET_CURR_PLAYER` |
@@ -276,6 +280,7 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `canOrderWalk` | `{ "tile": [x, y], "allowed": true/false }` | `World::canOrderWalk(oddział, kafel)` równa się `allowed`: test marszu w UI według tego, co wie właściciel (ADR-0029; kafel nieodkryty lub zapamiętany jako przejezdny jest dozwolony, zapamiętany jako zablokowany nie) |
 | `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
 | `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
+| `unitsPerRow` | liczba 1–255 | szerokość szyku oddziału (liczba członków w rzędzie) równa się tej wartości |
 | `foodRequested` | `true` / `false` | flaga `foodRequested` każdego żywego członka (rozkaz `feed` poprosił o jedzenie, jeszcze nic nie oddano) ma tę wartość |
 
 `distance`: dokładnie jeden cel, `"house": "<id>"` albo `"tile": [x, y]`, oraz `min100`, `max100` albo oba.
@@ -416,6 +421,10 @@ Ogólny test robi je dla każdego pliku, także bez `expect` (`docs/design/scena
 | zapis i wczytanie | świat zapisany w połowie biegu i wczytany do świeżo wczytanego scenariusza kończy bieg hashem biegu ciągłego |
 | teren | żadna żywa jednostka nie stoi na kaflu nieprzechodnim dla swojej klasy przechodniości (sprawdzane w każdym ticku) |
 | postój | jednostka z akcją marszu nie stoi bez zmiany kafla, kafla docelowego kroku i postępu kroku dłużej niż próg |
+
+**Kontrolery AI.** Ręka z `players[].ai` ma w biegach swój kontroler: bieg ze świeżo wczytanego pliku tworzy go od
+nowa, wczytanie zapisu odtwarza go ze stanem z zapisu. Powtórka odtwarza dziennik rozkazów bez
+kontrolerów, bo rozkazy AI są już w dzienniku.
 
 **Zapis w połowie biegu.** Punkt zapisu to połowa ticku ostatniego rozkazu, a więc przed nim: po wczytaniu został do
 wydania co najmniej jeden rozkaz i sprawdza się mapa `id`. Gdy wszystkie rozkazy są w ticku 0 albo ich nie ma: połowa

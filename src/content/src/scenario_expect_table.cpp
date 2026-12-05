@@ -872,6 +872,12 @@ namespace kr::content {
              }},
             {"projectilesMin", kGroup, parseInt<g, &GE::projectilesMin, 1>, groupProjectiles},
             {"canOrderWalk", kGroup, parseCanOrderWalk, groupCanOrderWalk},
+            {"unitsPerRow", kGroup, parseInt<g, &GE::unitsPerRow, 1>,
+             [](C& c) {
+                 if (c.group != nullptr) {
+                     number(c, "unitsPerRow", c.group->unitsPerRow, c.entry.group.unitsPerRow);
+                 }
+             }},
 
             // Unit.
             {"alive", kUnit, parseBool<u, &UE::alive>,

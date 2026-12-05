@@ -44,6 +44,9 @@ namespace kr::content {
         ScenarioChecks checks;
         bool slow = false;
         std::string knownBug;
+        // The computer hands (`players[].ai`), each HandController::Ai in `world`; makeControllers() runs
+        // them. Scenario data, not world state: a load keeps the file's.
+        MissionAiSetups aiSetups{};
     };
 
     struct ScenarioLoadResult {

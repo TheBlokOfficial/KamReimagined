@@ -91,6 +91,7 @@ namespace kr::content {
         std::vector<ScenarioHouseLock> houseLock;   // in file order; a later one wins
         std::vector<ScenarioUnlockRule> unlockRule; // in file order
         std::vector<ScenarioGoal> goals;            // in file order
+        std::optional<data::AiSetup> ai;            // a computer hand (ADR-0030), like SET_AI_PLAYER
     };
 
     // A house or a unit: `type` is the `key` of houses.json or units.json.
@@ -307,6 +308,7 @@ namespace kr::content {
         // yet).
         std::optional<bool> foodRequested;
         std::optional<ScenarioWalkCheck> canOrderWalk;
+        std::optional<std::uint8_t> unitsPerRow; // the group's formation width
     };
 
     // A barracks' rally point: `set` false means none is set.

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "An idle AI melee group walks to the hand's melee defence position on the hand's AI cycle tick (ADR-0030 S1a).",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    {
+      "hand": 1,
+      "ai": {
+        "defence": [ { "at": [16, 8], "facing": "E", "group": "melee", "radius": 1 } ]
+      }
+    }
+  ],
+  "groups": [ { "id": "guard", "type": "sword_fighter", "owner": 1, "at": [5, 8], "count": 9, "columns": 3, "facing": "S" } ],
+  "expect": [
+    { "at": 26, "group": "guard", "orderDone": true },
+    { "at": 27, "group": "guard", "orderDone": false },
+    { "at": 400, "group": "guard", "alive": 9, "orderDone": true, "onSlots": true, "inside": [13, 5, 19, 11] }
+  ]
+}
