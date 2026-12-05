@@ -27,6 +27,8 @@ namespace kr::content {
         std::string
             mapPath; // the map file as requested (the mission's texts sit beside it); empty when generated
         MissionMode mode = MissionMode::Build;
+        // The computer hands of the match, each HandController::Ai in `world`; the local hand never has one.
+        MissionAiSetups aiSetups{};
         std::vector<std::string> notes; // what the caller prints to stderr, one line each
     };
 
@@ -41,9 +43,8 @@ namespace kr::content {
     [[nodiscard]] std::array<data::Rgb8, kMaxPlayers> defaultPlayerColors(const ImportData& importData);
 
     // The hand the player commands (ADR-0010 point 5): `requested` when a human controls it, else the first
-    // hand a human controls, else 0. Until the mission import gives hands a controller every hand is Human,
-    // so the gate accepts any in-range request and only becomes effective once mission hands get AI
-    // controllers. A refused request adds a line to `notes`.
+    // hand a human controls, else 0. A mission's SET_AI_PLAYER hands are Ai; assembleMatch makes a requested
+    // one Human first, so only other callers see a refusal. A refused request adds a line to `notes`.
     [[nodiscard]] std::uint8_t chooseLocalHand(const sim::World& world, std::optional<std::uint8_t> requested,
                                                std::vector<std::string>& notes);
 

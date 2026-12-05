@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -76,6 +77,54 @@ TEST_CASE("a mission request builds the world the mission loader builds", "[cont
     CHECK(assembled.setup->localHand == 0);
     CHECK(assembled.setup->mapName == "TSK04");
     CHECK(assembled.setup->playerColors == loaded.map->playerColors);
+}
+
+// ADR-0030 S1a, TSK01's script: hands 1-4 are SET_AI_PLAYER; hand 2 lists ten SET_AI_DEFENSE lines, the
+// first `55 24 3 1 5 0`, and TROUP_PARAM 1 12 4.
+TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[content][match][ai]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    MatchRequest request;
+    request.mapPath = fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "Campaigns" / "The Shattered Kingdom" /
+                      "TSK01" / "TSK01.map";
+    request.seed = kSeed;
+    const auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
+    INFO(assembled.error);
+    REQUIRE(assembled.ok());
+    const kr::content::MatchSetup& setup = *assembled.setup;
+    CHECK(setup.localHand == 0);
+    for (std::uint8_t hand = 0; hand < 6; ++hand) {
+        const bool ai = hand >= 1 && hand <= 4;
+        CHECK(setup.aiSetups[hand].has_value() == ai);
+        CHECK((setup.world.handController(hand) == kr::sim::HandController::Ai) == ai);
+    }
+    REQUIRE(setup.aiSetups[2].has_value());
+    const kr::data::AiSetup& hand2 = *setup.aiSetups[2];
+    CHECK(hand2.startX == 82);
+    CHECK(hand2.startY == 21);
+    CHECK(hand2.troops[1] == kr::data::AiTroopParams{.groupSize = 12, .unitsPerRow = 4});
+    REQUIRE(hand2.defence.size() == 10);
+    CHECK(hand2.defence.front() ==
+          kr::data::AiDefencePosition{.x = 55,
+                                      .y = 24,
+                                      .direction = 3,
+                                      .groupType = kr::data::UnitGroupType::AntiHorse,
+                                      .radius = 5,
+                                      .backLine = false});
+    CHECK(hand2.defence.back().backLine);
+
+    // The local choice wins: --hand on a computer hand makes it human, with a warning.
+    request.hand = 2;
+    const auto chosen = kr::content::assembleMatch(request, data->sim, data->import);
+    REQUIRE(chosen.ok());
+    CHECK(chosen.setup->localHand == 2);
+    CHECK_FALSE(chosen.setup->aiSetups[2].has_value());
+    CHECK(chosen.setup->world.handController(2) == kr::sim::HandController::Human);
+    CHECK(std::ranges::any_of(chosen.setup->notes, [](const std::string& note) {
+        return note.find("--hand 2") != std::string::npos;
+    }));
 }
 
 TEST_CASE("a map path that cannot be read is an error naming it", "[content][match]") {

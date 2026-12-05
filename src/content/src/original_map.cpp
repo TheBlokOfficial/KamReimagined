@@ -1,6 +1,7 @@
 #include "mission_terrain.hpp"
 #include "mission_units.hpp"
 
+#include <kr/content/mission_ai.hpp>
 #include <kr/content/original_map.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/sim/passability.hpp>
@@ -266,6 +267,7 @@ namespace kr::content {
         result.map->goals = std::move(applied.goals);
         result.map->clearUps = std::move(applied.clearUps);
         result.map->fields = std::move(applied.fields);
+        result.map->aiSetups = readAiSetups(mission.commands, terrain);
         // After the mission: its fields replace base tiles.
         setTileBases(terrain, result.map->look.looks, rules.tiles);
         if (rules.deposits != nullptr) {
