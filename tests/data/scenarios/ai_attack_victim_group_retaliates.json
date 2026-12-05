@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "description": "The victim's group answers an attack (ADR-0030 S2b). Hand 1 is an AI without defence positions. Hand 0's lone bowman is ordered at tick 30 onto hand 1's swordsmen, 22 tiles off; it walks into range and its first shot raises UnitAttacked, so on the next tick the AI orders the swordsmen, who are not in a melee fight and can walk to the bowman, to attack it (measured: tick 165).",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1, "ai": {} } ],
+  "groups": [
+    { "id": "archer", "type": "bowman", "owner": 0, "at": [4, 8], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "victim", "type": "sword_fighter", "owner": 1, "at": [26, 8], "count": 3, "columns": 3, "facing": "W" }
+  ],
+  "orders": [ { "tick": 30, "group": "archer", "attackUnit": "victim" } ],
+  "expect": [
+    { "at": 164, "group": "victim", "orderDone": true },
+    { "during": [165, 175], "group": "victim", "attacking": "archer" }
+  ]
+}

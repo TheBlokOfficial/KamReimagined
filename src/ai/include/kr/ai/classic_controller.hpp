@@ -54,6 +54,10 @@ namespace kr::ai {
         // (re-sort); then every idle group without a position takes the closest one of its type it can walk
         // to (ties by list order) that is empty, or, for a 1-man group, held below its TROUP_PARAM size.
         void fillDefencePositions(const sim::PlayerView& view, CommandSink& sink);
+        // ADR-0030 S2b, every tick on the last tick's attacks on the hand's units: the victim's group turns
+        // on a warrior attacker it can reach, and every position holder idle to AI with the attacker within
+        // its position's radius of where the holder stands attacks it too. One order per group per pass.
+        void respondToAttacks(const sim::PlayerView& view, CommandSink& sink);
 
         data::AiSetup m_setup;
         std::vector<sim::EntityId<sim::Group>> m_positionGroups;
