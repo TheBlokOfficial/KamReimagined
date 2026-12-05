@@ -80,6 +80,10 @@ nobody. Here the attack does not fire until a target is known, so a once-attack 
 
 ## Where the AI runs
 
+**Superseded.** [ADR-0030](../decisions/0030-enemy-ai.md) replaced the in-tick design below: the AI is the `ai`
+module's controller of a hand, run after `tick()`, reading `PlayerView` and issuing commands through `CommandSink`.
+The rest of this section is kept as the record of the rejected option.
+
 **Inside the tick, as a sim system (Internal).** A new slot 15c *AI* after triggers runs on the settled state of tick
 T in three steps:
 
