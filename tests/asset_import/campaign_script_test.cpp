@@ -76,3 +76,59 @@ TEST_CASE("the 34 campaign scripts read and TSK04 has its one message", "[asset_
         read("The Peasants Rebellion", std::string("TPR") + (n < 10 ? "0" : "") + std::to_string(n));
     }
 }
+
+TEST_CASE("group walks and house attacks name groups by tile or through an array variable",
+          "[asset_import][events]") {
+    const asset_import::EventImportResult result =
+        asset_import::importMissionEvents(asset_import::readCampaignScript(
+            "procedure OnMissionStart();\nbegin\n  iGroup[1] := States.GroupAt(34, 95);\nend;\n"
+            "procedure OnTick();\nbegin\n  if States.GameTime = 5 then\n  begin\n"
+            "    Actions.GroupOrderWalk(iGroup[1], 58, 89, 2);\n"
+            "    Actions.GroupOrderAttackHouse(States.GroupAt(41, 39), States.HouseAt(32, 86));\n  "
+            "end;\nend;"));
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.events->events.size() == 1);
+    const auto& actions = result.events->events[0].actions;
+    REQUIRE(actions.size() == 2);
+    CHECK(std::get<data::WalkAction>(actions[0]) ==
+          data::WalkAction{{33, 94}, {57, 88}, data::UnitDirection::E});
+    CHECK(std::get<data::AttackHouseAction>(actions[1]) == data::AttackHouseAction{{40, 38}, {31, 85}});
+}
+
+TEST_CASE("a group order of an unknown group is refused with its line", "[asset_import][events]") {
+    const asset_import::EventImportResult result = asset_import::importMissionEvents(
+        asset_import::readCampaignScript("procedure OnTick();\nbegin\n  if States.GameTime = 5 then\n    "
+                                         "Actions.GroupOrderWalk(iGroup[1], 58, 89, "
+                                         "2);\nend;"));
+    CHECK_FALSE(result.ok());
+    CHECK(result.error.starts_with("script line 4:"));
+}
+
+TEST_CASE("TSK02's attack on the storehouse is imported and its file reads back", "[asset_import][events]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    std::ifstream file(std::filesystem::path(kamDir) / "Campaigns" / "The Shattered Kingdom" / "TSK02" /
+                           "TSK02.script",
+                       std::ios::binary);
+    REQUIRE(file);
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const asset_import::EventImportResult result =
+        asset_import::importMissionEvents(asset_import::readCampaignScript(text));
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.events->events.size() == 2);
+    const data::MissionEvent& attack = result.events->events[1];
+    CHECK(attack.when.ticks == 4500);
+    REQUIRE(attack.actions.size() == 2);
+    CHECK(std::get<data::AttackHouseAction>(attack.actions[0]) ==
+          data::AttackHouseAction{{40, 38}, {31, 85}});
+    CHECK(std::get<data::AttackHouseAction>(attack.actions[1]) ==
+          data::AttackHouseAction{{52, 37}, {31, 85}});
+    const data::MissionEventsResult back = data::parseMissionEvents(data::writeMissionEvents(*result.events));
+    INFO(back.error);
+    REQUIRE(back.ok());
+    CHECK(*back.events == *result.events);
+}
