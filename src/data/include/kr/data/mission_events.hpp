@@ -41,7 +41,8 @@ namespace kr::data {
     //   Count:   hand, houses (house keys), units (unit keys), op, value = n; at least one key
     //   Outcome: hand, won
     //   All/Any: the children follow
-    // The JSON:  {"time": {"op", "ticks"}}, {"count": {"hand", "houses": [keys], "units": [keys], "op", "n"}},
+    // The JSON:  {"time": {"op", "ticks"}}, {"count": {"hand", "houses": [keys], "units": [keys], "op",
+    // "n"}},
     // {"outcome": {"hand", "is": "won"|"lost"}}, {"all": [..]}, {"any": [..]}. Unit keys are goal_sets.json's
     // "any_warrior" and "any_serf"; content resolves the keys.
     struct EventCondition {
@@ -59,7 +60,11 @@ namespace kr::data {
 
     // A `when` of one Time node.
     [[nodiscard]] inline std::vector<EventCondition> makeTimeCondition(EventOp op, std::uint32_t ticks) {
-        return {{.kind = EventConditionKind::Time, .op = op, .value = ticks}};
+        EventCondition node;
+        node.kind = EventConditionKind::Time;
+        node.op = op;
+        node.value = ticks;
+        return {std::move(node)};
     }
 
     struct MessageAction {

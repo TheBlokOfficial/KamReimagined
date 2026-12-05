@@ -419,8 +419,8 @@ namespace kr::content {
         }
 
         imported.map->events = {.events = file.events};
-        if (const std::string error =
-                content::checkEventConditions(imported.map->events, sim.houseTypes, sim.unitDefinitions.types);
+        if (const std::string error = content::checkEventConditions(imported.map->events, sim.houseTypes,
+                                                                    sim.unitDefinitions.types);
             !error.empty()) {
             result.error = fail(source, "events", error).text;
             return result;

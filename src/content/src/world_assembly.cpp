@@ -482,7 +482,7 @@ namespace kr::content {
         setMissionGoals(world, goals, data.goalSets);
         // The events' groups are taken once, at start (ADR-0031): by the ids just placed.
         if (!world.setMissionEvents(toSimEvents(map.events, map.groups, placed.groups, data.houseTypes,
-                                                  data.unitDefinitions.types))) {
+                                                data.unitDefinitions.types))) {
             std::fprintf(stderr, "warning: the mission's events are invalid, dropped\n");
         }
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);

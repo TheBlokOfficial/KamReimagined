@@ -48,8 +48,9 @@ namespace kr::data {
             }
             for (std::size_t i = 0; i < names.size(); ++i) {
                 if (!expandUnitEntry(names[i], units, set.unitTypes)) {
-                    error = elements[i].error("unknown unit entry '" + names[i] +
-                                              "', expected \"any_warrior\" or \"any_serf\" (a type of units.json)");
+                    error = elements[i].error(
+                        "unknown unit entry '" + names[i] +
+                        "', expected \"any_warrior\" or \"any_serf\" (a type of units.json)");
                     return false;
                 }
             }

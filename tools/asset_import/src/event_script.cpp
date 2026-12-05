@@ -118,7 +118,8 @@ namespace kr::asset_import {
             if (!term.starts_with(kHead) || !term.ends_with(kTail)) {
                 return std::nullopt;
             }
-            const auto hand = parseNumber(term.substr(kHead.size(), term.size() - kHead.size() - kTail.size()));
+            const auto hand =
+                parseNumber(term.substr(kHead.size(), term.size() - kHead.size() - kTail.size()));
             return hand && *hand <= 15 ? std::optional(static_cast<std::uint8_t>(*hand)) : std::nullopt;
         }
 
@@ -152,13 +153,16 @@ namespace kr::asset_import {
         bool importArmiesDead(const CampaignScript& script, const ScriptProcedure& procedure,
                               data::MissionEvents& events, std::size_t& badLine, std::string& reason) {
             const std::size_t first = procedure.first + 1;
-            const auto line = [&](std::size_t k) { return k < procedure.last ? lower(script.lines[k]) : std::string(); };
+            const auto line = [&](std::size_t k) {
+                return k < procedure.last ? lower(script.lines[k]) : std::string();
+            };
             const auto frame = [&](std::size_t k, std::string_view expected) {
                 if (line(k) == expected) {
                     return true;
                 }
                 badLine = std::min(k, procedure.last);
-                reason = "OnUnitAfterDied is not the armies-dead message (expected `" + std::string(expected) + "`):";
+                reason = "OnUnitAfterDied is not the armies-dead message (expected `" +
+                         std::string(expected) + "`):";
                 return false;
             };
             const std::string guard = line(first + 1);
@@ -171,19 +175,26 @@ namespace kr::asset_import {
                 !message || !frame(first + 5, flag + ":=true;") || !frame(first + 6, "end;") ||
                 procedure.last != first + 7) {
                 if (badLine == 0) {
-                    badLine = flag.empty() ? first + 1 : hands.empty() ? first + 2 : !message ? first + 4 : first + 7;
+                    badLine = flag.empty()    ? first + 1
+                              : hands.empty() ? first + 2
+                              : !message      ? first + 4
+                                              : first + 7;
                     reason = "OnUnitAfterDied is not the armies-dead message:";
                 }
                 return false;
             }
             data::MissionEvent event;
-            event.when.push_back({.kind = data::EventConditionKind::All,
-                                  .size = static_cast<std::uint16_t>(1 + hands.size())});
+            data::EventCondition all;
+            all.kind = data::EventConditionKind::All;
+            all.size = static_cast<std::uint16_t>(1 + hands.size());
+            event.when.push_back(std::move(all));
             for (const std::uint8_t hand : hands) {
-                event.when.push_back({.kind = data::EventConditionKind::Count,
-                                      .op = data::EventOp::Equal,
-                                      .hand = hand,
-                                      .units = {"any_warrior"}});
+                data::EventCondition count;
+                count.kind = data::EventConditionKind::Count;
+                count.op = data::EventOp::Equal;
+                count.hand = hand;
+                count.units = {"any_warrior"};
+                event.when.push_back(std::move(count));
             }
             event.actions.emplace_back(*message);
             events.events.push_back(std::move(event));

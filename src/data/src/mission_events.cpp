@@ -28,7 +28,8 @@ namespace kr::data {
 
         bool readLeaf(const JsonValue& body, EventCondition& node, JsonError& error) {
             using Kind = EventConditionKind;
-            const std::string what = "'" + std::string(kConditionNames[static_cast<std::size_t>(node.kind)]) + "'";
+            const std::string what =
+                "'" + std::string(kConditionNames[static_cast<std::size_t>(node.kind)]) + "'";
             if (!jf::expectObject(body, what, error)) {
                 return false;
             }
@@ -64,7 +65,8 @@ namespace kr::data {
                 return false;
             }
             if (value.size() != 1) {
-                error = value.error("a condition must hold exactly one of 'time', 'count', 'outcome', 'all', 'any'");
+                error = value.error(
+                    "a condition must hold exactly one of 'time', 'count', 'outcome', 'all', 'any'");
                 return false;
             }
             if (nodes.size() >= kMaxEventConditionNodes) {
@@ -80,7 +82,8 @@ namespace kr::data {
                     continue;
                 }
                 nodes[index].kind = static_cast<EventConditionKind>(kind);
-                if (nodes[index].kind != EventConditionKind::All && nodes[index].kind != EventConditionKind::Any) {
+                if (nodes[index].kind != EventConditionKind::All &&
+                    nodes[index].kind != EventConditionKind::Any) {
                     return readLeaf(body, nodes[index], error);
                 }
                 std::vector<JsonValue> children;

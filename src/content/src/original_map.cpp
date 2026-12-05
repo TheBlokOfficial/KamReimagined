@@ -106,9 +106,10 @@ namespace kr::content {
                 return events.error;
             }
             // Without unit definitions there is nothing to resolve the unit keys against.
-            if (std::string error = rules.units == nullptr ? std::string()
-                                                           : checkEventConditions(*events.events, rules.houses,
-                                                                                  rules.units->types);
+            if (std::string error =
+                    rules.units == nullptr
+                        ? std::string()
+                        : checkEventConditions(*events.events, rules.houses, rules.units->types);
                 !error.empty()) {
                 return file.string() + ": " + error;
             }
@@ -396,7 +397,8 @@ namespace kr::content {
                 sim::ConditionNode result{.kind = static_cast<sim::ConditionKind>(node.kind),
                                           .op = static_cast<sim::CompareOp>(node.op),
                                           .hand = node.hand,
-                                          .outcome = node.won ? sim::HandOutcome::Won : sim::HandOutcome::Lost,
+                                          .outcome =
+                                              node.won ? sim::HandOutcome::Won : sim::HandOutcome::Lost,
                                           .value = node.value,
                                           .size = node.size};
                 for (const std::string& key : node.houses) {
