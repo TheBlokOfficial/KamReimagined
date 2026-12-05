@@ -95,9 +95,10 @@ namespace kr::game {
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_session.setLocalHand(inputOptions.localHand);
-        // A loaded match shows the messages it already had, without the horn. Deleted ones come back until
-        // the save keeps them (ADR-0031 E3b).
-        m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(), {});
+        // A loaded match shows the messages it already had, without the horn, except those deleted before
+        // the save (ADR-0031 E3b).
+        m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(),
+                           m_session.deletedMessages());
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
         }
@@ -169,6 +170,7 @@ namespace kr::game {
                 break;
             case MessageAction::Kind::Remove:
                 m_messages.remove(action.slot);
+                m_session.setDeletedMessages(m_messages.deleted());
                 break;
             case MessageAction::Kind::Close:
                 if (m_messages.isOpen()) {
@@ -180,6 +182,7 @@ namespace kr::game {
                 if (const std::optional<std::size_t> open = m_messages.shown()) {
                     play(false);
                     m_messages.remove(*open);
+                    m_session.setDeletedMessages(m_messages.deleted());
                 }
                 break;
             }

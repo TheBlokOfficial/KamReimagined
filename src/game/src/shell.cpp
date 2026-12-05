@@ -31,6 +31,8 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -39,6 +41,45 @@ namespace kr::game {
     namespace {
 
         constexpr std::size_t kClickOrdinal = 9; // sfxClick in sounds.dat
+
+        constexpr std::string_view kMapsPrefix = "maps:";
+        constexpr std::string_view kCampaignsPrefix = "campaigns:";
+
+        // The map file as a save stores it: under the maps or campaigns folder as `maps:<rel>` or
+        // `campaigns:<rel>`, so a save survives the game folder moving; elsewhere as given.
+        std::string relativeToRoots(const std::string& mapPath, const ApplicationOptions& options) {
+            if (mapPath.empty()) {
+                return mapPath;
+            }
+            std::error_code error;
+            const std::filesystem::path file = std::filesystem::absolute(mapPath, error).lexically_normal();
+            if (error) {
+                return mapPath;
+            }
+            for (const auto& [prefix, root] : {std::pair{kMapsPrefix, options.mapsDir},
+                                               std::pair{kCampaignsPrefix, options.campaignsDir}}) {
+                const std::filesystem::path base = std::filesystem::absolute(root, error).lexically_normal();
+                if (error) {
+                    continue;
+                }
+                const std::filesystem::path relative = file.lexically_relative(base);
+                if (!relative.empty() && *relative.begin() != ".." && *relative.begin() != ".") {
+                    return std::string(prefix) + relative.generic_string();
+                }
+            }
+            return mapPath;
+        }
+
+        // The map file of a save's mapPath, the inverse of relativeToRoots.
+        std::string resolveRoots(const std::string& stored, const ApplicationOptions& options) {
+            for (const auto& [prefix, root] : {std::pair{kMapsPrefix, options.mapsDir},
+                                               std::pair{kCampaignsPrefix, options.campaignsDir}}) {
+                if (stored.starts_with(prefix)) {
+                    return (root / std::filesystem::path(stored.substr(prefix.size()))).string();
+                }
+            }
+            return stored;
+        }
 
         // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
         // load already checked that one of them exists).
@@ -533,6 +574,7 @@ namespace kr::game {
         save.commandLog = session.commandLog();
         save.world = sim::saveWorld(session.world());
         save.controllers = session.savedControllers();
+        save.session.deletedMessages = session.deletedMessages();
         return save;
     }
 
@@ -612,7 +654,7 @@ namespace kr::game {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = setup->mapName;
-            save.header.mapPath = setup->mapPath;
+            save.header.mapPath = relativeToRoots(setup->mapPath, m_options);
             save.header.mode = setup->mode;
             save.header.localHand = setup->localHand;
             save.session.playerColors = setup->playerColors;
@@ -663,12 +705,13 @@ namespace kr::game {
         RestoredStart restored{.snapshot = std::move(save.startSnapshot),
                                .log = std::move(save.commandLog),
                                .camera = save.session.camera,
-                               .controllers = std::move(save.controllers)};
+                               .controllers = std::move(save.controllers),
+                               .deletedMessages = save.session.deletedMessages};
         save.world.clear();
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
         const std::uint8_t localHand = save.session.localHand;
         data::SavedTerrainLook look = save.session.look;
-        const std::string missionPath = save.header.mapPath;
+        const std::string missionPath = resolveRoots(save.header.mapPath, m_options);
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
                    std::move(restored), missionPath);
@@ -708,6 +751,7 @@ namespace kr::game {
                                         .startCamera = std::nullopt};
         if (restored) {
             session.restoreHistory(std::move(restored->snapshot), std::move(restored->log));
+            session.setDeletedMessages(std::move(restored->deletedMessages));
             inputOptions.startCamera = Camera{.centreX = restored->camera.centreX,
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};

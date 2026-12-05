@@ -140,6 +140,10 @@ namespace kr::content {
             writeFloat(writer, session.camera.centreX);
             writeFloat(writer, session.camera.centreY);
             writeFloat(writer, session.camera.zoom);
+            writer.writeU32(static_cast<std::uint32_t>(session.deletedMessages.size()));
+            for (const std::uint32_t id : session.deletedMessages) {
+                writer.writeU32(id);
+            }
             return writer.takeBuffer();
         }
 
@@ -176,6 +180,14 @@ namespace kr::content {
             session.camera.centreX = readFloat(reader);
             session.camera.centreY = readFloat(reader);
             session.camera.zoom = readFloat(reader);
+            const std::uint32_t deletedCount = reader.readU32();
+            if (deletedCount > reader.remaining() / 4) {
+                return false;
+            }
+            session.deletedMessages.resize(deletedCount);
+            for (std::uint32_t& id : session.deletedMessages) {
+                id = reader.readU32();
+            }
             return reader.ok() && reader.remaining() == 0;
         }
 

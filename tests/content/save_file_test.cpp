@@ -93,6 +93,7 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
     save.session.localHand = 2;
     save.session.lastSaveName = "autosave01";
     save.session.camera = {.centreX = 12.5F, .centreY = 7.25F, .zoom = 1.5F};
+    save.session.deletedMessages = {1, 4};
     save.commandLog = sampleLog();
 
     const fs::path path = tempSave("round_trip");
@@ -121,6 +122,7 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
     CHECK(session.lastSaveName == "autosave01");
     CHECK(session.camera.centreX == 12.5F);
     CHECK(session.camera.zoom == 1.5F);
+    CHECK(session.deletedMessages == std::vector<std::uint32_t>{1, 4});
     CHECK(loaded.save->commandLog == save.commandLog);
     CHECK(loaded.save->startSnapshot == save.startSnapshot);
     fs::remove(path);

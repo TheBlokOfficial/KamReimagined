@@ -46,6 +46,7 @@ kr_add_tests(data
         data/houses_kam_remake_test.cpp
         data/house_body_mask_kam_remake_test.cpp
         data/house_view_rows_kam_remake_test.cpp
+        data/ai_setup_test.cpp
         data/unit_dat_test.cpp
         data/units_kam_remake_test.cpp
         data/unit_types_test.cpp
@@ -211,6 +212,7 @@ add_test(NAME menu.boundary.no_sim_include
 
 kr_add_tests(ai
     SOURCES
+        ai/classic_controller_test.cpp
         ai/command_sink_test.cpp)
 
 add_test(NAME ai.boundary.no_world_include
