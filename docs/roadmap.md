@@ -7,15 +7,14 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
 
 ## Najbliższe sesje
 
-1. **Faza 5: implementacja** ([notatka sesji 154](sessions/2026-12-05-ai-s0-events-e1-e3.md)). Mgła, minimapa i
+1. **Faza 5: implementacja** ([notatka sesji 155](sessions/2026-12-05-ai-s1a-s1b-events-e4.md)). Mgła, minimapa i
    kampania gotowe. Fokus to docelowe AI potyczek budowane od zera; kampanie są poligonem
-   ([#10](design/deviations.md#d10)). Fundament AI (S0a, S0b) i zdarzenia E1–E3 zrobione w sesji 154; z E3 zostaje
-   zapis skasowanych komunikatów i względna ścieżka mapy w zapisie
-   ([handover](design/mission-events-recon/e3b-handover.md)). Plan:
-   1. Dokończenie E3 (kroki 4–6 z handoveru).
-   2. S1a, S1b (oddziały AI idą na pozycje obronne), S2 (odpowiedź na atak, zdarzenie `UnitAttacked`), S3f i S3
-      (wiedza AI o mapie, fale ataków: 6 misji grywalnych), S4 (koszary i import zapasów: 19 misji); równolegle E4
-      (rozkazy ze skryptu: 26 misji).
+   ([#10](design/deviations.md#d10)). Zrobione: fundament AI (S0a, S0b), S1a (oddziały AI idą na pozycje obronne),
+   S1b-1 i S1b-2 (AI w scenariuszach, reguła obsadzania pozycji), zdarzenia E1–E4 (komunikaty, rozkazy oddziałów ze
+   skryptu). Plan:
+   1. S1b-3 (dzielenie i łączenie oddziałów 1-osobowych, timing jak w Remake) i scenariusze reguły obsadzania.
+   2. S2 (odpowiedź na atak, zdarzenie `UnitAttacked`), S3f i S3 (wiedza AI o mapie, fale ataków: 6 misji
+      grywalnych), S4 (koszary i import zapasów: 19 misji); równolegle E5a.
    3. Potem projekt docelowego AI: taktyka, burmistrz i budowa miasta jako wspólne klocki (S5–S12 z ADR-0030 tylko
       jako wzorzec zachowania); skrypty kampanii E5–E8 tylko tam, gdzie misja bez nich się psuje.
 
@@ -24,9 +23,9 @@ tylko właściciel. Rzeczy zauważone, ale niezaplanowane, są w [backlogu](back
    zdarzenia misji, wszystkie Accepted. Kolejność, listy plasterków w ADR-ach:
    - (a) [mgła S1–S11](decisions/0029-fog-of-war.md): zrobiona;
    - (a2) [minimapa](decisions/0032-minimap.md): zrobiona (sesje 150–151);
-   - (b) [zdarzenia misji](decisions/0031-mission-events.md): E1–E3 zrobione (bez zapisu skasowanych komunikatów),
-     dalej E4–E5b, E6 po mgle S1/S3/S4, E7, E8 po plasterkach AI;
-   - (c) [AI](decisions/0030-enemy-ai.md): S0a i S0b zrobione, teraz S1a–S4; S5–S12 później jako klocki
+   - (b) [zdarzenia misji](decisions/0031-mission-events.md): E1–E4 zrobione (spawn oddziału w TSK03 odłożony),
+     dalej E5a–E5b, E6 po mgle S1/S3/S4, E7, E8 po plasterkach AI;
+   - (c) [AI](decisions/0030-enemy-ai.md): S0a–S1b-2 zrobione, teraz S1b-3–S4; S5–S12 później jako klocki
      docelowego AI.
 
    Wczesne plasterki mgły oraz zdarzeń i AI dotykają różnych plików, więc mogą iść równolegle w osobnych
@@ -51,5 +50,6 @@ formatu. Innych kampanii Remake'a ani map fanów nie obsługujemy.
 
 ## Audyt ryzyk
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S11, mgła per ręka, reguły wierzchołka dla domów i obiektów (sesje 142–148), AI S0a–S0b i zdarzenia E1–E3 (sesja 154: pętla komend,
-zapis kontrolerów, `EventState` w zapisie świata v86, kontener zapisu v3). Kolejny audyt na koniec fazy 5.
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, [raporty](design/reviews/)). Nieaudytowane: mgła S1–S11, mgła per ręka, reguły wierzchołka dla domów i obiektów (sesje 142–148), AI S0a–S1b-2 i zdarzenia E1–E4 (sesje 154–155: pętla komend,
+zapis kontrolerów i stanu `ClassicController` v2, `EventState` z akcjami oddziałów w zapisie świata v87, kontener
+zapisu v4). Kolejny audyt na koniec fazy 5.
