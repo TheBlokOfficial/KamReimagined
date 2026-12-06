@@ -7,6 +7,7 @@ kr_add_module(menu
         src/ingame_load.cpp
         src/ingame_save.cpp
         src/load_page.cpp
+        src/loading_screen.cpp
         src/main_page.cpp
         src/menu.cpp
         src/options_page.cpp

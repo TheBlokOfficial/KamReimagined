@@ -29,20 +29,6 @@ namespace kr::game {
             assets.trees = std::move(trees.file.sprites);
         }
 
-        // Houses_a.rxx is Houses.rxx with soft shadows, like the trees. Optional too: without the sprites
-        // the houses stay in the world but are not drawn. houses.dat is required by the simulation data.
-        void loadHouseAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path spritesPath = kamDir / "data" / "Sprites" / "Houses_a.rxx";
-            auto houses = data::readRxx(spritesPath, data::RxxLayout::Standard);
-            if (!houses.ok()) {
-                std::fprintf(stderr, "warning: cannot load '%s': %s; houses are not drawn\n",
-                             spritesPath.string().c_str(), std::string(data::toString(houses.error)).c_str());
-                return;
-            }
-            assets.houseDat = assets.sim.houseDat;
-            assets.houses = std::move(houses.file.sprites);
-        }
-
         // Units_a.rxx is Units.rxx with soft shadows, like the trees and houses; its sprites carry the body
         // bounds. Optional: without it the units stay in the world but are not drawn.
         void loadUnitSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
@@ -124,10 +110,40 @@ namespace kr::game {
         return fromEnvironment != nullptr ? std::filesystem::path(fromEnvironment) : std::filesystem::path();
     }
 
-    std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options, std::string& error) {
+    std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& kamDir) {
+        const std::filesystem::path spritesPath = kamDir / "data" / "Sprites" / "Houses_a.rxx";
+        auto houses = data::readRxx(spritesPath, data::RxxLayout::Standard);
+        if (!houses.ok()) {
+            std::fprintf(stderr, "warning: cannot load '%s': %s; houses are not drawn\n",
+                         spritesPath.string().c_str(), std::string(data::toString(houses.error)).c_str());
+            return {};
+        }
+        return std::move(houses.file.sprites);
+    }
+
+    void attachHouseSprites(StartupAssets& assets, std::vector<data::RxxSprite> houses) {
+        if (houses.empty()) {
+            return;
+        }
+        assets.houseDat = assets.sim.houseDat;
+        assets.houses = std::move(houses);
+    }
+
+    std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options, std::string& error,
+                                                   const LoadStepCallback& onStep) {
+        const auto step = [&onStep, &error](std::string_view caption) {
+            if (onStep && !onStep(caption)) {
+                error = "loading stopped";
+                return false;
+            }
+            return true;
+        };
         const std::filesystem::path kamDir = resolveKamDir(options);
         if (kamDir.empty()) {
             error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
+            return std::nullopt;
+        }
+        if (!step("Reading game data ...")) {
             return std::nullopt;
         }
         auto simData = content::loadSimData(options.dataDir, kamDir);
@@ -154,6 +170,9 @@ namespace kr::game {
         }
         // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
         // exists.
+        if (!step("Reading Tileset.rxx ...")) {
+            return std::nullopt;
+        }
         const std::filesystem::path tilesetPath = kamDir / "data" / "Sprites" / "Tileset.rxx";
         auto tileset = data::readRxx(tilesetPath, data::RxxLayout::Standard);
         if (!tileset.ok()) {
@@ -186,9 +205,17 @@ namespace kr::game {
                              .units = {},
                              .gui = {},
                              .minimapSettings = {}};
+        if (!step("Reading Trees_a.rxx ...")) {
+            return std::nullopt;
+        }
         loadMapObjectAssets(kamDir, assets);
-        loadHouseAssets(kamDir, assets);
+        if (!step("Reading Units_a.rxx ...")) {
+            return std::nullopt;
+        }
         loadUnitSprites(kamDir, assets);
+        if (!step("Reading GUI_a.rxx ...")) {
+            return std::nullopt;
+        }
         loadGuiSprites(kamDir, assets);
         if (!loadOptionalGameData(options, assets, error)) {
             return std::nullopt;
