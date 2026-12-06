@@ -43,14 +43,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S1b | AI | Reguła obsadzania pozycji, formacja, scenariusze `players[].ai.defence` | ~250 | ✓ | 156 | · |
 | S2 | AI | Odpowiedź na atak: `UnitAttacked`, zagrożenia, smycz i rezerwacja pozycji | ~300 | ✓ | 156 | · |
 | E5a | Zdarzenia | JSON `count`/`all`/`any`/`outcome`, importer P10 | ~150 | ✓ | 156 | · |
-| BR | Backlog | Przegląd backlogu (58 pozycji, limit ~40): każda pozycja zaplanuj, zostaw albo usuń; decyzje właściciela | — | ✓ | 159 | |
 | S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | 250/45 | ✓ | 159 | · |
-| B-022a | Kampania | Id kampanii i misji w zapisie (kontener v5): wczytana misja po zwycięstwie odblokowuje następną | 120/45 | ✓ | 160 | · |
-| B-022d | Kampania | Briefing na własnym strumieniu: muzyka wycisza się 2 s, briefing startuje w połowie, potem muzyka wraca na tym samym utworze | 373/100 | ✓ | 160 | · |
-| B-022c | Kampania | Szare zaznaczenie listy bez fokusu, nagłówek wyników `RESULTS_X_PADDING` 62→50 | 60/20 | ✓ | 160 | · |
-| B-022b | Kampania | Widżet memo w `ui` dla opisu kampanii (samo przewijanie, bez zaznaczania tekstu: wpis w deviations.md) | 400/140 | ✓ | 160 | · |
-| B-026 | Zapis | Zapis w tym samym ticku co `destroyHouse` (przed sprzątaniem) nie wczytuje się; znalezione przy teście 14a | 0/20 | ✓ | 160 | · |
-| DC | Organizacja | Porządki w dokumentach sterujących projektu i silnika ([decyzje](sessions/2026-12-06-docs-cleanup.md)) | — | ✓ | 161 | |
 | T1 | Narzędzia | Odejście od CLion: wygodne, szybkie komendy w terminalu do budowania, uruchamiania i testów; README opisuje nowy sposób | ? | | | |
 | B-039 | Ekonomia | Komunikat o głodnym oddziale (tekst 180) w oknie komunikatów z E3: co 10 ticków na grupę, potem co 2400, gdy członek < 360 bez zamówienia jedzenia ([badanie](research/kam-remake/economy-g4-warrior-food.md)) | ? | | | |
 | B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
@@ -76,6 +69,6 @@ Po S4 AI idzie w stronę docelowego AI ([#10](design/deviations.md#d10)): S8t, S
 
 ## Audyt
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, raporty w historii gita). Nieaudytowane: wiersze z `·` oraz
-mgła, minimapa i reguły wierzchołka z sesji 142–151; od markera ~14 tys. dodanych linii w `src` i `tests`. Kolejny
+Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, raporty w historii gita). Nieaudytowane: wiersze z `·`, mgła,
+minimapa i reguły wierzchołka z sesji 142–151 oraz B-022a–d (kampania) i B-026 (zapis) z sesji 160; od markera ~14 tys. dodanych linii w `src` i `tests`. Kolejny
 audyt na koniec fazy 5.
