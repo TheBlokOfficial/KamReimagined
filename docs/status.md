@@ -50,7 +50,6 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | B-039c | Ekonomia | Dziennik komunikatów w zapisie (kontener v6), jak w Remake ([mapa](recon/b039-hungry-recon/B-039cd-mapping.md)) | 350/120 | ✓ | 162 | · |
 | B-039d | Ekonomia | Spacja centruje na ostatnim alarmie, potem na najnowszym nieprzeczytanym wpisie dziennika, jak w Remake | 150/60 | ✓ | 162 | · |
 | B-057a | UI | Ekran ładowania (zaakceptowany w sesji 138): wpis #70 w deviations.md, okno przed parsowaniem, parsowanie w wątku, strona ładowania ze statusem, pompowanie zdarzeń, czasy faz na stderr ([mapa](recon/b057-loading-recon/mapping.md)) | ~55k/25k | ✓ | 162 | · |
-| B-057b | UI | Upload na GPU porcjami: `create` renderera rozbite na pakowanie i wgrywanie krokami | ~60k/30k | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | — | ✓ | 162 | |
 | D2 | Dokumentacja | Zapis: jak działa teraz, jedna wersja (`sim.md` i ADR-0024: 76, ADR-0029: 83, kod: 87 w `world_save.hpp:20`); przed S3f, który ją podbija | — | ✓ | 162 | |
 | S3f | AI | Flaga wiedzy w `FogState` dla AI na TSK i TPR | ~50 | | | |
