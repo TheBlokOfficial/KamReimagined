@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "An AI hand knows every house without seeing it (ADR-0030 \"Fog\", S3f). Hand 1 is an AI; hand 2, which hand 1 sees as Ally, is not. Both have a militia in the far east, 30 tiles from hand 0's store, which neither has ever seen. At tick 5 both are ordered to attack it: hand 1's order is accepted and its group sets off, hand 2's is refused (the flag is not shared with receivers). Hand 1 still does not see the store's tile: its units gain no sight.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1, "allyOf": [2], "ai": {} }, { "hand": 2 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [5, 8] } ],
+  "groups": [
+    { "id": "raider", "type": "militia", "owner": 1, "at": [35, 5], "count": 1, "columns": 1, "facing": "W" },
+    { "id": "scout", "type": "militia", "owner": 2, "at": [35, 9], "count": 1, "columns": 1, "facing": "W" }
+  ],
+  "orders": [
+    { "tick": 5, "group": "raider", "attackHouse": "store" },
+    { "tick": 5, "group": "scout", "attackHouse": "store" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [5, 8], "forHand": 1, "explored": false, "visible": false },
+    { "at": 150, "group": "scout", "inside": [35, 9, 35, 9], "orderDone": true },
+    { "at": 150, "group": "raider", "inside": [0, 0, 32, 11] },
+    { "at": 1500, "group": "raider", "distance": { "house": "store", "max100": 300 } }
+  ]
+}

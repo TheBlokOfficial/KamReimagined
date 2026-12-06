@@ -117,7 +117,7 @@ namespace kr::sim {
         FogState() = default;
         FogState(std::int32_t width, std::int32_t height);
 
-        // Clears the planes and the source table.
+        // Clears the planes, the source table and the knowsAll flags.
         void start(FogMode mode);
         // Step 10a: diffs the units and houses, in slot order, against the source table. `receivers` comes
         // from the world's alliances (saved and hashed there) and applies to the reveals of this call and
@@ -133,6 +133,18 @@ namespace kr::sim {
         // has none.
         void explore(std::uint8_t hand, TilePos vertex, std::int32_t radius);
         void exploreAll(std::uint8_t hand);
+        // ADR-0030 "Fog": the knowledge flag of an imported AI hand (Remake's AI never consults fog). It
+        // makes knowsHouse and knowsUnit true for `hand` alone, never for its receivers, and leaves the
+        // planes and isVisible alone, so the hand's units gain no sight. Ignored for a hand >= kMaxPlayers;
+        // start clears it.
+        void setKnowsAll(std::uint8_t hand, bool knowsAll) noexcept {
+            if (hand < kMaxPlayers) {
+                m_knowsAll = knowsAll ? m_knowsAll | (1U << hand) : m_knowsAll & ~(1U << hand);
+            }
+        }
+        [[nodiscard]] bool knowsAll(std::uint8_t hand) const noexcept {
+            return hand < kMaxPlayers && ((m_knowsAll >> hand) & 1U) != 0;
+        }
         // A future mid-match alliance X -> Y would OR X's explored plane into Y's here once, as still
         // sources never re-stamp (Remake's SyncFogOfWar); alliances do not change mid-match yet.
 
@@ -164,14 +176,14 @@ namespace kr::sim {
         }
         // ADR-0029 S7, the one knowledge gate of orders: `hand` knows the living `house` when it receives its
         // owner's reveals, has a lit vertex of its view extent (data::forEachViewVertex), or remembers it as
-        // last seen. True for a hand >=
-        // kMaxPlayers.
+        // last seen. True for a hand >= kMaxPlayers and for a hand with knowsAll.
         [[nodiscard]] bool knowsHouse(std::uint8_t hand, EntityId<House> id, const House& house,
                                       const data::HouseTypeTable& houseTypes) const noexcept;
         // The unit counterpart, the visibility test of the attack-unit order (ADR-0030 "Fog"): `hand` knows
-        // `unit` when it is not dead or dying and `hand` sees the tile it is stepping onto (Unit::next).
+        // `unit` when it is not dead or dying and `hand` has knowsAll or sees the tile it is stepping onto
+        // (Unit::next).
         [[nodiscard]] bool knowsUnit(std::uint8_t hand, const Unit& unit) const noexcept {
-            return !isDeadOrDying(unit) && isVisible(hand, unit.next);
+            return !isDeadOrDying(unit) && (knowsAll(hand) || isVisible(hand, unit.next));
         }
         // `hand`'s record of a house whose footprint covers `tile`, the first by (slot, generation); null
         // when none (always in classic).
@@ -259,6 +271,7 @@ namespace kr::sim {
         std::int32_t m_width = 0;
         std::int32_t m_height = 0;
         FogMode m_mode = FogMode::Classic;
+        std::uint32_t m_knowsAll = 0; // bit H: hand H has knowsAll
         std::array<std::vector<std::uint8_t>, kMaxPlayers>
             m_explored;                        // per hand, a bit per tile; empty = none
         std::vector<FogSource> m_unitSources;  // by ascending slot
