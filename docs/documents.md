@@ -5,6 +5,18 @@ document that fits no type here is not written until this map gets the type. Git
 document is deleted, not archived. Language follows CLAUDE.md: everything is English except `status.md` and
 `design/deviations.md`, which are Polish because the owner reads and decides them.
 
+**Style.** Documents are concise prose with bold run-in titles, like this one. Tables only for data that really is
+tabular, bullets only for real lists.
+
+**Session start.** Read `status.md`, take the first queue item, read its sources and the newest handover note, the
+newest `sessions/YYYY-MM-DD-<topic>.md` by the date in its name (names do not contain "handover").
+
+**Session end.** Update `status.md` (done rows, queue, audit marker); write a handover note only when something is in
+flight, a trap or an open decision; delete all but the newest five notes and every document whose removal rule is met,
+repointing live links in the same commit. Committed straight to `main`.
+
+**Kept current on change.** The root `README.md`, `tools/README.md` and `architecture/`.
+
 ## Map
 
 | Type | Place | Purpose | Add | Remove | Limit |
