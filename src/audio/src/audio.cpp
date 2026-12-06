@@ -42,6 +42,23 @@ namespace kr::audio {
             return initDecoder(file, config, decoder);
         }
 
+        // The decoder is the data source, so the file is streamed, not loaded whole. The sound is not
+        // started.
+        std::string openStream(ma_engine& engine, const std::filesystem::path& file, ma_sound_group& group,
+                               ma_decoder& decoder, ma_sound& sound) {
+            if (!openDecoder(file, decoder)) {
+                return "cannot decode file " + file.string();
+            }
+            const ma_result result = ma_sound_init_from_data_source(
+                &engine, &decoder, MA_SOUND_FLAG_NO_SPATIALIZATION, &group, &sound);
+            if (result != MA_SUCCESS) {
+                ma_decoder_uninit(&decoder);
+                return std::string("cannot play file ") + file.string() + ": " +
+                       ma_result_description(result);
+            }
+            return {};
+        }
+
     }
 
     namespace {
@@ -99,6 +116,12 @@ namespace kr::audio {
         Fade fade = Fade::None;
         float fadeSeconds = 0.0F;
         float fadeLength = 0.0F;
+        // The other file (a briefing) on the effects bus, so it plays at the effects volume as in Remake.
+        ma_decoder otherDecoder{};
+        ma_sound other{};
+        bool otherLoaded = false;
+        bool otherWaiting = false;  // loaded, starts half way through the music's fade out
+        bool fadedForOther = false; // the music faded for the other file and comes back once it ends
 
         void unloadMusic() {
             if (musicLoaded) {
@@ -106,6 +129,15 @@ namespace kr::audio {
                 ma_decoder_uninit(&decoder);
                 musicLoaded = false;
             }
+        }
+
+        void unloadOther() {
+            if (otherLoaded) {
+                ma_sound_uninit(&other);
+                ma_decoder_uninit(&otherDecoder);
+                otherLoaded = false;
+            }
+            otherWaiting = false;
         }
     };
 
@@ -116,6 +148,7 @@ namespace kr::audio {
         if (m_impl) {
             m_impl->voices.clear(); // before the groups and the engine they play on
             m_impl->unloadMusic();
+            m_impl->unloadOther();
             if (m_impl->groupsReady) {
                 ma_sound_group_uninit(&m_impl->musicGroup);
                 ma_sound_group_uninit(&m_impl->sfxGroup);
@@ -158,17 +191,10 @@ namespace kr::audio {
 
     std::string Audio::playMusic(const std::filesystem::path& file) {
         m_impl->unloadMusic();
-        if (!openDecoder(file, m_impl->decoder)) {
-            return "cannot decode music file " + file.string();
-        }
-        // The decoder is the data source, so the file is streamed, not loaded whole.
-        const ma_result result =
-            ma_sound_init_from_data_source(&m_impl->engine, &m_impl->decoder, MA_SOUND_FLAG_NO_SPATIALIZATION,
-                                           &m_impl->musicGroup, &m_impl->music);
-        if (result != MA_SUCCESS) {
-            ma_decoder_uninit(&m_impl->decoder);
-            return std::string("cannot play music file ") + file.string() + ": " +
-                   ma_result_description(result);
+        if (std::string error =
+                openStream(m_impl->engine, file, m_impl->musicGroup, m_impl->decoder, m_impl->music);
+            !error.empty()) {
+            return error;
         }
         m_impl->musicLoaded = true;
         // Disabled music stays loaded and silent, so enabling it later starts it from the beginning.
@@ -268,9 +294,26 @@ namespace kr::audio {
         Impl& impl = *m_impl;
         if (impl.fade == Impl::Fade::Out || impl.fade == Impl::Fade::In) {
             impl.fadeSeconds += seconds;
+            if (impl.fade == Impl::Fade::Out && impl.otherWaiting &&
+                impl.fadeSeconds > impl.fadeLength / 2.0F) {
+                startOtherFile(); // half way through the fade, as in Remake
+            }
             if (impl.fadeSeconds >= impl.fadeLength) {
                 impl.fade = impl.fade == Impl::Fade::Out ? Impl::Fade::Faded : Impl::Fade::None;
+                // Remake pauses the faded music for the other file and resumes it at the same place.
+                if (impl.fade == Impl::Fade::Faded && impl.fadedForOther && impl.musicLoaded) {
+                    ma_sound_stop(&impl.music);
+                }
             }
+        }
+        if (impl.fadedForOther && impl.fade == Impl::Fade::Faded &&
+            (!impl.otherLoaded || ma_sound_at_end(&impl.other) != MA_FALSE)) {
+            impl.fadedForOther = false;
+            impl.unloadOther();
+            if (impl.musicLoaded && impl.musicEnabled) {
+                ma_sound_start(&impl.music);
+            }
+            unfadeMusic(kOtherFileFadeSeconds);
         }
         // The next track is polled once a second, so it follows the end after up to a second of silence.
         impl.pollSeconds += seconds;
@@ -306,6 +349,47 @@ namespace kr::audio {
         impl.fadeLength = seconds;
         ma_sound_group_set_fade_in_milliseconds(&impl.musicGroup, -1.0F, 1.0F,
                                                 static_cast<ma_uint64>(seconds * 1000.0F));
+    }
+
+    std::string Audio::pauseMusicToPlayFile(const std::filesystem::path& file) {
+        Impl& impl = *m_impl;
+        impl.unloadOther();
+        // Opened before any fade, so a file that cannot play leaves the music alone, as Remake's check that
+        // the file exists does.
+        if (std::string error = openStream(impl.engine, file, impl.sfxGroup, impl.otherDecoder, impl.other);
+            !error.empty()) {
+            return error;
+        }
+        impl.otherLoaded = true;
+        if (impl.fade == Impl::Fade::None || impl.fade == Impl::Fade::In) {
+            fadeMusic(kOtherFileFadeSeconds);
+            impl.otherWaiting = true;
+        } else if (impl.fade == Impl::Fade::Faded || impl.fadedForOther) {
+            startOtherFile(); // the music is already silent or going for another file: switch at once
+        } else {
+            impl.otherWaiting = true; // a fade out for something else is under way; start half way through it
+        }
+        return {};
+    }
+
+    void Audio::startOtherFile() {
+        Impl& impl = *m_impl;
+        impl.otherWaiting = false;
+        impl.fadedForOther = true;
+        if (impl.fade == Impl::Fade::Faded && impl.musicLoaded) {
+            ma_sound_stop(&impl.music); // faded for something else: paused now, as the fade end would
+        }
+        if (ma_sound_start(&impl.other) != MA_SUCCESS) {
+            impl.unloadOther(); // counts as ended, so the music comes back
+        }
+    }
+
+    void Audio::stopOtherFile() {
+        Impl& impl = *m_impl;
+        if (impl.otherWaiting) {
+            impl.fadedForOther = true; // the music fading for a file that never started comes back too
+        }
+        impl.unloadOther();
     }
 
     SoundId Audio::addSound(std::span<const std::int16_t> mono, int sampleRate) {

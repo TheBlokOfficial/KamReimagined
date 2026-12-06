@@ -133,8 +133,6 @@ namespace kr::game {
         // none for any other match. A loaded save restores the one its session carries.
         std::optional<menu::CampaignRef> m_menuCampaign;
         std::optional<menu::CampaignRef> m_matchCampaign;
-        bool m_briefingPlaying =
-            false; // the briefing clip took the music channel; the playlist resumes after
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.

@@ -272,20 +272,17 @@ namespace kr::game {
         }
     }
 
-    // The briefing is a music file and the audio module has only the music channel, so it replaces the
-    // playlist's track; once it is stopped the playlist goes on with its next track.
+    // The briefing plays on its own stream while the music fades out and pauses; the same track comes back
+    // once the briefing ends or is stopped (Remake's PauseMusicToPlayFile).
     void Shell::playBriefing() {
         const std::optional<std::filesystem::path> clip = m_menu->takeBriefingAudio();
         if (!clip || m_audio == nullptr) {
             return;
         }
-        if (!clip->empty()) {
-            if (const std::string error = m_audio->playMusic(*clip); !error.empty()) {
-                std::fprintf(stderr, "warning: %s\n", error.c_str());
-            }
-            m_briefingPlaying = true;
-        } else if (std::exchange(m_briefingPlaying, false)) {
-            m_audio->nextTrack();
+        if (clip->empty()) {
+            m_audio->stopOtherFile();
+        } else if (const std::string error = m_audio->pauseMusicToPlayFile(*clip); !error.empty()) {
+            std::fprintf(stderr, "warning: %s\n", error.c_str());
         }
     }
 
