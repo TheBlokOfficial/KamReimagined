@@ -727,8 +727,8 @@ namespace kr::game {
         m_menuCampaign.reset();
         m_matchCampaign.reset();
         if (!save.session.campaignId.empty()) {
-            m_matchCampaign = menu::CampaignRef{.id = save.session.campaignId,
-                                                .mission = save.session.campaignMission};
+            m_matchCampaign =
+                menu::CampaignRef{.id = save.session.campaignId, .mission = save.session.campaignMission};
         }
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
