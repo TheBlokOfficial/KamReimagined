@@ -221,6 +221,27 @@ TEST_CASE("A save round-trips its AI controller parts", "[content][save]") {
     fs::remove(path);
 }
 
+// A campaign mission saved mid-game and loaded later must still unlock the next mission when won.
+TEST_CASE("A save round-trips its campaign and mission", "[content][save]") {
+    const fs::path path = tempSave("campaign");
+    SaveFile save = headlessSave();
+    save.session.campaignId = "TSK";
+    save.session.campaignMission = 13;
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto read = kr::content::readSave(path, kFingerprint);
+    REQUIRE(read.status == SaveStatus::Ok);
+    CHECK(read.save->session.campaignId == "TSK");
+    CHECK(read.save->session.campaignMission == 13);
+
+    save.session.campaignId.clear();
+    save.session.campaignMission = 0;
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto plain = kr::content::readSave(path, kFingerprint);
+    REQUIRE(plain.status == SaveStatus::Ok);
+    CHECK(plain.save->session.campaignId.empty());
+    fs::remove(path);
+}
+
 // The local hand indexes per-hand state on the first frame, so a hand past the last player is a damaged save.
 TEST_CASE("A save with a local hand past the last player is corrupt", "[content][save]") {
     const fs::path path = tempSave("local_hand");

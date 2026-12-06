@@ -663,6 +663,10 @@ namespace kr::game {
             save.session.seed = matchSeed;
             save.session.localHand = setup->localHand;
             save.session.mode = setup->mode;
+            if (m_matchCampaign) {
+                save.session.campaignId = m_matchCampaign->id;
+                save.session.campaignMission = static_cast<std::uint8_t>(m_matchCampaign->mission);
+            }
         }
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
@@ -722,10 +726,17 @@ namespace kr::game {
         const std::uint8_t localHand = save.session.localHand;
         data::SavedTerrainLook look = save.session.look;
         const std::string missionPath = resolveRoots(save.header.mapPath, m_options);
+        // The save carries its own campaign; a Restart of a loaded campaign match left its copy here.
+        m_menuCampaign.reset();
+        m_matchCampaign.reset();
+        if (!save.session.campaignId.empty()) {
+            m_matchCampaign = menu::CampaignRef{.id = save.session.campaignId,
+                                                .mission = save.session.campaignMission};
+        }
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
                    std::move(restored), missionPath);
-        m_matchCampaign.reset();
+        m_match->setCampaign(m_matchCampaign.has_value());
         m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
         return true;
     }

@@ -130,7 +130,7 @@ namespace kr::game {
         bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
         std::optional<std::filesystem::path> m_pendingLoad; // likewise for the save to continue
         // The campaign mission of the pending start (from the menu or a Restart) and of the running match;
-        // none for any other match, and a loaded save has no campaign (the save header does not carry it).
+        // none for any other match. A loaded save restores the one its session carries.
         std::optional<menu::CampaignRef> m_menuCampaign;
         std::optional<menu::CampaignRef> m_matchCampaign;
         bool m_briefingPlaying =

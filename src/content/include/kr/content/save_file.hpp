@@ -20,8 +20,8 @@
 // part is a length-prefixed block, so the Load list reads the header alone.
 namespace kr::content {
 
-    inline constexpr std::uint32_t kSaveContainerVersion =
-        4; // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages
+    // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission
+    inline constexpr std::uint32_t kSaveContainerVersion = 5;
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -52,6 +52,10 @@ namespace kr::content {
         std::string lastSaveName;
         SaveCamera camera;
         std::vector<std::uint32_t> deletedMessages; // ids of the mission messages the player deleted
+        // The campaign mission the match plays, so a win after a load still unlocks the next one. Empty id:
+        // not a campaign match.
+        std::string campaignId;
+        std::uint8_t campaignMission = 0; // 0-based
     };
 
     // The commands queued before the tick `tick`, in insertion order, as sim::encodeCommands() bytes. Only
