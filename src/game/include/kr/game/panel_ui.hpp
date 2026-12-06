@@ -125,7 +125,7 @@ namespace kr::game {
     inline constexpr std::int32_t kResultsWallSprite = 17; // the main menu's stone wall
     inline constexpr std::int32_t kResultsWidth = 1024;
     inline constexpr std::int32_t kResultsHeight = 768;
-    inline constexpr std::int32_t kResultsHeaderX = 62;
+    inline constexpr std::int32_t kResultsHeaderX = 50; // Remake's RESULTS_X_PADDING
     inline constexpr std::int32_t kResultsHeaderY = 70;
     inline constexpr std::int32_t kResultsHeaderWidth = 900;
     inline constexpr std::int32_t kResultsHeaderHeight = 20;
