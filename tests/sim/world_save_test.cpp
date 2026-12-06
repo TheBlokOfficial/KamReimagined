@@ -479,6 +479,22 @@ TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]"
     CHECK(loaded.alliance(0, 1) == kr::sim::Alliance::Enemy);
 }
 
+TEST_CASE("A world saved between destroyHouse and the sweep loads and ticks the same (B-026)",
+          "[sim][save]") {
+    World original = makeWorld();
+    const EntityId<kr::sim::House> house = original.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    original.tick();
+    original.destroyHouse(house, 0); // outside tick(): the house stays Dying until the next sweep
+
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    loaded.tick();
+    original.tick();
+    CHECK(stateHash(loaded) == stateHash(original));
+}
+
 TEST_CASE("Queued commands are saved, hashed and applied in their order after a load (ADR-0024)",
           "[sim][save]") {
     World world = makeWorld();
