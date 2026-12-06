@@ -9,7 +9,7 @@ The reference for game behaviour and asset formats is [KaM Remake](https://githu
 is not carried over.
 
 ## Requirements
-- Windows 10/11, a C++20 toolchain with MinGW-w64 (GCC), CMake 3.28 or newer and Ninja (JetBrains CLion bundles all three)
+- Windows 10/11, a C++20 toolchain with MinGW-w64 (GCC), CMake 3.28 or newer and Ninja. JetBrains CLion only has to be installed, not opened: `tools/env.ps1` takes its bundled tools (and `clang-format`) from the newest install under `D:\Programy\JetBrains`
 - Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
 Libraries (zlib, yyjson, GLFW, miniaudio, and Catch2 and stb_image for tests) are downloaded and built on the first
@@ -17,17 +17,25 @@ configuration. The finished game is an exe with its data, with no separate insta
 the `Music` folder of the KaM Remake directory (`--kam-dir`); without it, or without a sound device, the game runs silent.
 
 ## Building
-With the CMake, Ninja and MinGW tools in `PATH` (or in CLion with the `debug` preset):
+`tools/kr.ps1` wraps the everyday commands in PowerShell; run it from any directory:
 ```
-cmake --preset debug
-cmake --build --preset debug
-ctest --preset debug
+tools/kr.ps1 configure        # first use, or after CMake changes (cmake --preset debug)
+tools/kr.ps1 build            # build everything; `build <target>` builds one target
+tools/kr.ps1 run              # build the game and start it; options follow, e.g. run --scenario x.json --seed 5
+tools/kr.ps1 test             # quick suite (skips the `slow` and `gpu` cases); `test <name regex>`, `test -Full`
+tools/kr.ps1 check            # build and quick suite in one step
+tools/kr.ps1 format           # clang-format on changed files; `-All` for every file
 ```
-Only the game, without the tests: `cmake --build --preset debug --target kam_reimagined`. The quick test suite, which
-skips the `slow` cases and the `gpu` ones (they open a window), is `ctest --preset debug -LE "slow|gpu"`.
-`tools/check.ps1` builds and runs the quick suite in one step, queued machine-wide so parallel checkouts do not compete
-for the processor; see [tools/README.md](tools/README.md) for its options.
+`-Release` switches to `build/release` (RelWithDebInfo), for example `tools/kr.ps1 run -Release`. `build`, `run` and
+`test` wait in a machine-wide queue (`tools/check.ps1`) so parallel checkouts do not compete for the processor; the game
+itself starts at normal priority. For a short `kr`, add `Set-Alias kr D:\Projekty\KamReimagined\tools\kr.ps1` to your
+PowerShell `$PROFILE` (nothing edits it for you).
 
+The tools come from `KR_TOOLCHAIN` (a folder with `mingw64\bin`, `cmake\bin`, `ninja`; or `$KrToolchain = "<folder>"` in
+the git-ignored `tools/toolchain.local.ps1`), then `PATH`, then CLion. `KR_KAM_REMAKE_DIR` defaults to
+`D:\Gry\KaM Remake Beta r16397`. The raw equivalents, with the tools on `PATH`: `cmake --preset debug`,
+`cmake --build --preset debug` (`--preset game-debug` for the game only), `ctest --preset debug-quick` (quick suite) or
+`ctest --preset debug` (all). See [tools/README.md](tools/README.md).
 ## Controls
 The interface is driven with the mouse as in the original: the left button selects and presses, the right button
 orders. Keyboard and camera:
