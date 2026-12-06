@@ -53,6 +53,19 @@ namespace kr::game {
         m_tick = std::max(m_tick, tick);
     }
 
+    std::optional<sim::TilePos> AlertTracker::latestTile() const noexcept {
+        const Alert* latest = nullptr;
+        for (const Alert& alert : m_alerts) {
+            if (latest == nullptr || alert.expiry >= latest->expiry) {
+                latest = &alert;
+            }
+        }
+        if (latest == nullptr) {
+            return std::nullopt;
+        }
+        return latest->tile;
+    }
+
     std::vector<sim::AlertKind> AlertTracker::onFrame(std::span<const sim::WorldEvent> events,
                                                       std::span<const std::uint32_t> ticks,
                                                       std::uint8_t localHand, std::uint32_t tick,

@@ -5,6 +5,7 @@
 #include <kr/sim/group.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace kr::game {
@@ -33,6 +34,9 @@ namespace kr::game {
 
         // Marks `row` read; out of range does nothing.
         void markRead(std::size_t row) noexcept;
+
+        // The newest unread entry, which Space shows (Remake's kfCenterAlert); none when all are read.
+        [[nodiscard]] std::optional<std::size_t> newestUnread() const noexcept;
 
         // Entries arrived since the panel was last opened: what makes the log icon flash.
         [[nodiscard]] bool hasUnseen() const noexcept { return m_unseen; }

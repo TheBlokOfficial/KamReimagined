@@ -205,6 +205,24 @@ namespace kr::game {
         }
     }
 
+    // Remake's MessageLog_ShowMessage: marks `row` read and, while its group lives, selects it and centres
+    // the camera on it; a dead group's entry centres on the tile it was posted at when `centreOnDead`.
+    void MatchScreen::showNotice(std::size_t row, bool centreOnDead) {
+        if (row >= m_notices.entries().size()) {
+            return;
+        }
+        m_notices.markRead(row);
+        const NoticeLog::Entry& entry = m_notices.entries()[row];
+        sim::TilePos tile = entry.tile;
+        if (const auto leader = groupLeader(m_session.world(), entry.group)) {
+            m_input.select(GroupSelection{entry.group, leader->first});
+            tile = leader->second;
+        } else if (!centreOnDead) {
+            return;
+        }
+        m_input.centreCamera(static_cast<float>(tile.x) + 0.5F, static_cast<float>(tile.y) + 0.5F, m_map);
+    }
+
     // Remake's message log clicks: the icon opens and closes the panel (and closes a script message), a left
     // click on a row marks it read and, while its group lives, selects it and centres the camera on it, a
     // right click only marks it read.
@@ -233,25 +251,10 @@ namespace kr::game {
                     play(false);
                 }
                 break;
-            case NoticeAction::Kind::Select: {
-                if (action.row >= m_notices.entries().size()) {
-                    break;
-                }
-                m_notices.markRead(action.row);
-                // A dead group only reads; Remake would centre on the tile it had (not kept here).
-                const sim::World& world = m_session.world();
-                const sim::EntityId<sim::Group> id = m_notices.entries()[action.row].group;
-                const sim::Group* group = world.groups().get(id);
-                if (group != nullptr && world.groups().isAlive(id) && !group->members.empty()) {
-                    const sim::Unit* leader = world.units().get(group->members.front());
-                    if (leader != nullptr) {
-                        m_input.select(GroupSelection{id, group->members.front()});
-                        m_input.centreCamera(static_cast<float>(leader->tile.x) + 0.5F,
-                                             static_cast<float>(leader->tile.y) + 0.5F, m_map);
-                    }
-                }
+            case NoticeAction::Kind::Select:
+                // A dead group's row only reads (owner decision, B-039b); Remake centres on its tile.
+                showNotice(action.row, false);
                 break;
-            }
             case NoticeAction::Kind::Read:
                 m_notices.markRead(action.row);
                 break;
@@ -316,6 +319,18 @@ namespace kr::game {
         if (hotkeys.wasPressed(platform::Key::P) && !paused(PauseSource::Hold) &&
             !paused(PauseSource::Results)) {
             m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
+        }
+        // Space (Remake's kfCenterAlert), also while paused: the latest attack alert first, untouched; else
+        // the newest unread notice, read and shown, which also stops the log icon flashing.
+        if (m_ui != nullptr && !blocksInput() && hotkeys.wasPressed(platform::Key::Space)) {
+            if (const std::optional<sim::TilePos> alert = m_alerts.latestTile()) {
+                m_input.centreCamera(static_cast<float>(alert->x) + 0.5F, static_cast<float>(alert->y) + 0.5F,
+                                     m_map);
+            } else if (const std::optional<std::size_t> row = m_notices.newestUnread()) {
+                showNotice(*row, true);
+                m_notices.markSeen();
+                m_session.setNotices(m_notices);
+            }
         }
         if (m_ui != nullptr) {
             // The popups centre in the logical window (the UI's pixels).

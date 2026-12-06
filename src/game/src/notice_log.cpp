@@ -27,4 +27,13 @@ namespace kr::game {
         }
     }
 
+    std::optional<std::size_t> NoticeLog::newestUnread() const noexcept {
+        for (std::size_t row = m_entries.size(); row > 0; --row) {
+            if (!m_entries[row - 1].read) {
+                return row - 1;
+            }
+        }
+        return std::nullopt;
+    }
+
 }
