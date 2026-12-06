@@ -47,8 +47,8 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | T1 | Narzędzia | Odejście od CLion: wygodne, szybkie komendy w terminalu do budowania, uruchamiania i testów; README opisuje nowy sposób ([mapa](recon/t1-terminal-recon/mapping.md)) | 60/170 | ✓ | 162 | |
 | B-039a | Ekonomia | Głodny oddział w `sim`: licznik grupy (co 10 ticków, potem co 2400, gdy członek < 360 bez zamówienia jedzenia), zdarzenie, zapis v88, scenariusze ([badanie](research/kam-remake/economy-g4-warrior-food.md), [mapa](recon/b039-hungry-recon/mapping.md)) | 340/300 | ✓ | 162 | · |
 | B-039b | Ekonomia | Panel dziennika jak w Remake z komunikatem o głodnym oddziale (tekst 180, ikona, róg, klik zaznacza oddział i centruje kamerę), tylko lokalny gracz, ostatnie 8 wpisów; po B-039a ([mapa](recon/b039-hungry-recon/B-039b-mapping.md)) | 450/270 | ✓ | 162 | · |
-| B-039c | Ekonomia | Dziennik komunikatów w zapisie, jak w Remake | ? | | | |
-| B-039d | Ekonomia | Spacja centruje na najnowszym nieprzeczytanym wpisie dziennika, jak w Remake | ? | | | |
+| B-039c | Ekonomia | Dziennik komunikatów w zapisie (kontener v6), jak w Remake ([mapa](recon/b039-hungry-recon/B-039cd-mapping.md)) | 350/120 | | | |
+| B-039d | Ekonomia | Spacja centruje na ostatnim alarmie, potem na najnowszym nieprzeczytanym wpisie dziennika, jak w Remake | 150/60 | | | |
 | B-057a | UI | Ekran ładowania (zaakceptowany w sesji 138): wpis #70 w deviations.md, okno przed parsowaniem, parsowanie w wątku, strona ładowania ze statusem, pompowanie zdarzeń, czasy faz na stderr ([mapa](recon/b057-loading-recon/mapping.md)) | ~55k/25k | | | |
 | B-057b | UI | Upload na GPU porcjami: `create` renderera rozbite na pakowanie i wgrywanie krokami | ~60k/30k | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | — | ✓ | 162 | |
