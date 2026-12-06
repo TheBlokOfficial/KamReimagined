@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "A responding position holder keeps its position reserved and walks back to it (ADR-0030 S2c, T2 leash). Hand 1's swordsmen hold the melee position at (8, 8), radius 3; a second idle swordsman group waits at (3, 14) and cannot join a held position. Hand 0's bowman starts out of range and is ordered at tick 40, after hand 1's first cycle (tick 26), to attack the holder; it shoots first at tick 177 and the holder answers at 178 (measured). The holder chases it out of the radius and kills it (measured: 279), stands idle outside the radius until the next cycle, is ordered back at 296 and arrives at 406. The reservation keeps the second group in place the whole time; without it the far-fight release would free the position and that group would walk there.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1, "ai": { "defence": [ { "at": [8, 8], "facing": "E", "group": "melee", "radius": 3 } ] } } ],
+  "groups": [
+    { "id": "holder", "type": "sword_fighter", "owner": 1, "at": [8, 8], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "spare", "type": "sword_fighter", "owner": 1, "at": [3, 14], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "archer", "type": "bowman", "owner": 0, "at": [30, 8], "count": 1, "columns": 1, "facing": "W" }
+  ],
+  "orders": [ { "tick": 40, "group": "archer", "attackUnit": "holder" } ],
+  "expect": [
+    { "at": 177, "group": "archer", "projectilesMin": 1 },
+    { "at": 177, "group": "holder", "orderDone": true },
+    { "at": 178, "group": "holder", "attacking": "archer" },
+    { "at": 279, "group": "archer", "alive": 0 },
+    { "at": 280, "group": "holder", "inside": [12, 0, 47, 15] },
+    { "at": 296, "group": "holder", "orderDone": true, "inside": [12, 0, 47, 15] },
+    { "during": [297, 405], "group": "holder", "orderDone": false },
+    { "at": 406, "group": "holder", "orderDone": true, "inside": [5, 5, 11, 11] },
+    { "during": [0, 600], "group": "spare", "inside": [3, 13, 3, 15] }
+  ]
+}
