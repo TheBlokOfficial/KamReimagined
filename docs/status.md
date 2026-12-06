@@ -44,7 +44,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S2 | AI | Odpowiedź na atak: `UnitAttacked`, zagrożenia, smycz i rezerwacja pozycji | ~300 | ✓ | 156 | · |
 | E5a | Zdarzenia | JSON `count`/`all`/`any`/`outcome`, importer P10 | ~150 | ✓ | 156 | · |
 | BR | Backlog | Przegląd backlogu (58 pozycji, limit ~40): każda pozycja zaplanuj, zostaw albo usuń; decyzje właściciela | — | ✓ | 159 | |
-| S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | ? | | | |
+| S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | 250/45 | ✓ | 159 | · |
 | B-022 | Kampania | Id kampanii w nagłówku zapisu (wczytana misja po zwycięstwie odblokowuje następną); opis kampanii jako przewijane memo, styl nieaktywnego zaznaczenia listy, `RESULTS_X_PADDING`, mp3 briefingu na kanale muzyki | ? | | | |
 | B-026 | Zapis | Zapis w tym samym ticku co `destroyHouse` (przed sprzątaniem) nie wczytuje się; znalezione przy teście 14a | ? | | | |
 | B-039 | Ekonomia | Komunikat o głodnym oddziale (tekst 180) w oknie komunikatów z E3: co 10 ticków na grupę, potem co 2400, gdy członek < 360 bez zamówienia jedzenia ([badanie](research/kam-remake/economy-g4-warrior-food.md)) | ? | | | |
