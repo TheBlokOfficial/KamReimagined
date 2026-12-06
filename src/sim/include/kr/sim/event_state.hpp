@@ -23,9 +23,10 @@ namespace kr::sim {
     inline constexpr std::uint32_t kMaxMissionEvents = 255;
     inline constexpr std::uint32_t kMaxEventActions = 16;
 
-    // Which of the tick's world events an event waits for besides `when`; None waits for none. The fields
-    // are saved from the start so the filter kinds of later slices (attacked{hand, by}) keep the layout.
-    enum class EventFilterKind : std::uint8_t { None };
+    // Which of the tick's world events an event waits for besides `when`; None waits for none (hand and by
+    // stay 0). Attacked waits for a non-reciprocal UnitAttacked of this tick with victimHand == hand and
+    // attackerHand == by, and binds the attacker of the first such event in event-list order.
+    enum class EventFilterKind : std::uint8_t { None, Attacked };
     struct EventFilter {
         EventFilterKind kind = EventFilterKind::None;
         std::uint8_t hand = 0;
@@ -63,8 +64,26 @@ namespace kr::sim {
         friend bool operator==(const GroupAttackHouseAction&, const GroupAttackHouseAction&) = default;
     };
 
+    // Halts the group as a scenario order would; a dead group skips it.
+    struct GroupHaltAction {
+        static constexpr std::string_view kSchemaName = "halt";
+        EntityId<Group> group;
+
+        friend bool operator==(const GroupHaltAction&, const GroupHaltAction&) = default;
+    };
+
+    // Orders the group to attack the attacker bound by the event's Attacked filter, from Mission; a dead
+    // group, an attacker dead or gone by then, or one that is no enemy of the group's owner skips it.
+    struct GroupAttackUnitAction {
+        static constexpr std::string_view kSchemaName = "attackUnit";
+        EntityId<Group> group;
+
+        friend bool operator==(const GroupAttackUnitAction&, const GroupAttackUnitAction&) = default;
+    };
+
     // Alternatives are only ever appended: the save stores the index.
-    using EventAction = std::variant<MessageAction, GroupWalkAction, GroupAttackHouseAction>;
+    using EventAction = std::variant<MessageAction, GroupWalkAction, GroupAttackHouseAction, GroupHaltAction,
+                                     GroupAttackUnitAction>;
 
     struct MissionEvent {
         std::vector<ConditionNode> when; // a condition tree as a goal's, pre-order
@@ -96,8 +115,9 @@ namespace kr::sim {
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
     };
 
-    // A `when` isValidCondition takes, no filter yet, one to kMaxEventActions actions and every message to a
-    // hand below kMaxPlayers.
+    // A `when` isValidCondition takes, a filter that is None with hand = by = 0 or Attacked with two
+    // different hands below kMaxPlayers, one to kMaxEventActions actions, every message to a hand below
+    // kMaxPlayers and attackUnit only under an Attacked filter.
     [[nodiscard]] bool isValidEvent(const MissionEvent& event, std::size_t houseTypeCount,
                                     std::size_t unitTypeCount) noexcept;
 

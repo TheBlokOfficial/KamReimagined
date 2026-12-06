@@ -18,10 +18,40 @@ TEST_CASE("an events file round trips through the writer and the reader", "[data
          {data::WalkAction{{57, 88}, {58, 89}, data::UnitDirection::W},
           data::WalkAction{{0, 65535}, {1, 2}, std::nullopt}, data::AttackHouseAction{{40, 38}, {31, 85}}}});
 
+    events.events.push_back({{},
+                             {data::HaltAction{{54, 70}}, data::AttackUnitAction{{54, 70}}},
+                             data::EventAttacked{.hand = 4, .by = 0}});
+
     const data::MissionEventsResult read = data::parseMissionEvents(data::writeMissionEvents(events));
     INFO(read.error);
     REQUIRE(read.ok());
     CHECK(*read.events == events);
+}
+
+TEST_CASE("an attacked event without a when reads, and a malformed one is refused", "[data][events]") {
+    const std::string good =
+        R"({"version":1,"events":[{"on":{"attacked":{"hand":4,"by":0}},)"
+        R"("do":[{"halt":{"group":[1,2]}},{"attackUnit":{"group":[1,2],"target":"attacker"}}]}]})";
+    const data::MissionEventsResult read = data::parseMissionEvents(good);
+    INFO(read.error);
+    REQUIRE(read.ok());
+    const data::MissionEvent& event = read.events->events[0];
+    CHECK(event.when.empty());
+    CHECK(event.on == data::EventAttacked{.hand = 4, .by = 0});
+
+    auto refused = [&](const std::string& from, const std::string& to) {
+        std::string text = good;
+        text.replace(text.find(from), from.size(), to);
+        return !data::parseMissionEvents(text).ok();
+    };
+    CHECK(refused(R"("on":{"attacked":{"hand":4,"by":0}},)", ""));                    // attackUnit without on
+    CHECK(refused(R"("attacker")", R"("victim")"));                                   // unknown target
+    CHECK(refused(R"(,"target":"attacker")", ""));                                    // target missing
+    CHECK(refused(R"({"attacked")", R"({"damaged")"));                                // unknown kind
+    CHECK(refused(R"("by":0)", R"("by":16)"));                                        // hand above 15
+    CHECK(refused(R"("by":0)", R"("by":4)"));                                         // same hand
+    CHECK(refused(R"({"attacked")", R"({"attacked":{"hand":1,"by":0},"attacked2")")); // two keys
+    CHECK(refused(R"({"halt":{"group":[1,2]}})", R"({"halt":{"group":[1,2],"to":[3,4]}})"));
 }
 
 TEST_CASE("an events file the reader does not know is refused", "[data][events]") {

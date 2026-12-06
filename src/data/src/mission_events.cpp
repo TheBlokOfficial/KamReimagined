@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -214,13 +216,40 @@ namespace kr::data {
             return true;
         }
 
+        // The only "target" an attackUnit takes.
+        constexpr std::array<std::string_view, 1> kTargetNames{"attacker"};
+
+        bool readHalt(const JsonValue& body, EventAction& action, JsonError& error) {
+            HaltAction halt;
+            if (!jf::expectObject(body, "'halt'", error) || !jf::checkKeys(body, {"group"}, error) ||
+                !readTileMember(body, "group", halt.group, error)) {
+                return false;
+            }
+            action = halt;
+            return true;
+        }
+
+        bool readAttackUnit(const JsonValue& body, EventAction& action, JsonError& error) {
+            AttackUnitAction attack;
+            std::uint8_t target = 0;
+            if (!jf::expectObject(body, "'attackUnit'", error) ||
+                !jf::checkKeys(body, {"group", "target"}, error) ||
+                !readTileMember(body, "group", attack.group, error) ||
+                !jf::readNameMember(body, "target", kTargetNames, target, error)) {
+                return false;
+            }
+            action = attack;
+            return true;
+        }
+
         bool readAction(const JsonValue& value, EventAction& action, JsonError& error) {
             if (!jf::expectObject(value, "an action", error) ||
-                !jf::checkKeys(value, {"message", "walk", "attackHouse"}, error)) {
+                !jf::checkKeys(value, {"message", "walk", "attackHouse", "halt", "attackUnit"}, error)) {
                 return false;
             }
             if (value.size() != 1) {
-                error = value.error("an action must hold exactly one of 'message', 'walk', 'attackHouse'");
+                error = value.error("an action must hold exactly one of 'message', 'walk', 'attackHouse', "
+                                    "'halt', 'attackUnit'");
                 return false;
             }
             if (const JsonValue walk = value.find("walk"); walk.valid()) {
@@ -228,6 +257,12 @@ namespace kr::data {
             }
             if (const JsonValue attack = value.find("attackHouse"); attack.valid()) {
                 return readAttackHouse(attack, action, error);
+            }
+            if (const JsonValue halt = value.find("halt"); halt.valid()) {
+                return readHalt(halt, action, error);
+            }
+            if (const JsonValue attack = value.find("attackUnit"); attack.valid()) {
+                return readAttackUnit(attack, action, error);
             }
             JsonValue body;
             MessageAction message;
@@ -243,13 +278,39 @@ namespace kr::data {
             return true;
         }
 
+        bool readOn(const JsonValue& on, std::optional<EventAttacked>& out, JsonError& error) {
+            JsonValue body;
+            EventAttacked attacked;
+            if (!jf::expectObject(on, "'on'", error) || !jf::checkKeys(on, {"attacked"}, error) ||
+                !jf::requireMember(on, "attacked", body, error) ||
+                !jf::expectObject(body, "'attacked'", error) || !jf::checkKeys(body, {"hand", "by"}, error) ||
+                !readHand(body, attacked.hand, error) ||
+                !jf::readIntegerMember(body, "by", attacked.by, error, std::uint8_t{0}, std::uint8_t{15})) {
+                return false;
+            }
+            if (attacked.hand == attacked.by) {
+                error = body.error("'attacked' needs two different hands");
+                return false;
+            }
+            out = attacked;
+            return true;
+        }
+
         bool readEvent(const JsonValue& value, MissionEvent& event, JsonError& error) {
-            JsonValue when;
             JsonValue actions;
             std::vector<JsonValue> items;
-            if (!jf::expectObject(value, "an event", error) || !jf::checkKeys(value, {"when", "do"}, error) ||
-                !jf::requireMember(value, "when", when, error) || !readNode(when, event.when, error) ||
-                !jf::requireMember(value, "do", actions, error) ||
+            if (!jf::expectObject(value, "an event", error) ||
+                !jf::checkKeys(value, {"when", "on", "do"}, error)) {
+                return false;
+            }
+            if (const JsonValue when = value.find("when");
+                when.valid() && !readNode(when, event.when, error)) {
+                return false;
+            }
+            if (const JsonValue on = value.find("on"); on.valid() && !readOn(on, event.on, error)) {
+                return false;
+            }
+            if (!jf::requireMember(value, "do", actions, error) ||
                 !jf::readArray(actions, "'do'", items, error)) {
                 return false;
             }
@@ -260,6 +321,10 @@ namespace kr::data {
             for (const JsonValue& item : items) {
                 EventAction action;
                 if (!readAction(item, action, error)) {
+                    return false;
+                }
+                if (std::holds_alternative<AttackUnitAction>(action) && !event.on) {
+                    error = item.error("'attackUnit' needs an 'on' that binds the attacker");
                     return false;
                 }
                 event.actions.push_back(action);
@@ -335,8 +400,18 @@ namespace kr::data {
         writer.beginArray("events");
         for (const MissionEvent& event : events.events) {
             writer.beginObject();
-            std::size_t next = 0;
-            writeNode(writer, event.when, next, "when");
+            if (!event.when.empty()) {
+                std::size_t next = 0;
+                writeNode(writer, event.when, next, "when");
+            }
+            if (event.on) {
+                writer.beginObject("on");
+                writer.beginObject("attacked");
+                writer.addInt("hand", event.on->hand);
+                writer.addInt("by", event.on->by);
+                writer.endObject();
+                writer.endObject();
+            }
             writer.beginArray("do");
             for (const EventAction& action : event.actions) {
                 writer.beginObject();
@@ -351,6 +426,13 @@ namespace kr::data {
                     writer.beginObject("attackHouse");
                     writeTile(writer, "group", attack->group);
                     writeTile(writer, "house", attack->house);
+                } else if (const auto* halt = std::get_if<HaltAction>(&action)) {
+                    writer.beginObject("halt");
+                    writeTile(writer, "group", halt->group);
+                } else if (const auto* attackUnit = std::get_if<AttackUnitAction>(&action)) {
+                    writer.beginObject("attackUnit");
+                    writeTile(writer, "group", attackUnit->group);
+                    writer.addString("target", kTargetNames[0]);
                 } else {
                     const MessageAction& message = std::get<MessageAction>(action);
                     writer.beginObject("message");
