@@ -36,7 +36,9 @@ than in the main context, which is re-sent every turn. It edits only `status.md`
 
 **Never idle on a question.** A turn never ends with only a question to the owner: before ending it, dispatch every
 item the answer does not block (the next queue item, a mapping), so the turn ends waiting on agents, not on the
-owner. An answer still missing when that work returns means the recommendation is taken.
+owner. When that work returns and the answer is still missing, a low-risk question (easy to undo, internal, small
+scope) takes the recommendation; a risky one (player-visible deviation, direction or scope, deleting data or history,
+anything hard to undo) waits for the owner while other work goes on.
 
 **Messages.** During work, messages are short chat lines: what changed, what is next, a question. Tables, lists of
 decisions and checks go only in the end report.
