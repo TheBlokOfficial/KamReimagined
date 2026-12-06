@@ -8,7 +8,7 @@
 Mapy kampanii mają gotowe domy (`SET_HOUSE`, `SET_STOCK`). Pierwszy krok to dom gotowy, bez robotnika, budowy, towarów
 i uszkodzeń. Zachowanie i liczby: [house-placement.md](../research/kam-remake/house-placement.md),
 [house-render.md](../research/kam-remake/house-render.md), [sprites-houses.md](../research/kam-remake/sprites-houses.md).
-Encje: [ADR-0002](0002-simulation-core.md) pkt 6 i 9. Przegląd: [reviews/houses.md](../archive/reviews/houses.md).
+Encje: [ADR-0002](0002-simulation-core.md) pkt 6 i 9. Przegląd: reviews/houses.md.
 
 ## Decyzja
 
@@ -73,7 +73,7 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 6 i 9. Przegląd: [reviews/houses
 
 ## Konsekwencje
 - Mapy kampanii pokazują domy w kolorach graczy, z drogą pod wejściem i spłaszczonym terenem.
-- Luki widoczne dla gracza, do roadmapy: śnieg na domach (dom ze skryptu na śniegu jest od razu ośnieżony), robotnik
+- Luki widoczne dla gracza, do planu (`docs/status.md`): śnieg na domach (dom ze skryptu na śniegu jest od razu ośnieżony), robotnik
   i stany Idle/Work (licznik animacji domu z opóźnieniem 1 ticku, dym), towary, budowa (maska postępu), uszkodzenia
   (`SET_HOUSE_DAMAGE`) i ogień, rynek, `EnsureWalkable` (po pomiarze), właściciel kafli, dom jako źródło widzenia.
 - „Ostatni dom” skryptu (`fLastHouse`, cel `SET_HOUSE_DAMAGE` itp.) wejdzie z tymi komendami.

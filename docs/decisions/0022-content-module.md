@@ -6,7 +6,7 @@
 
 ## Context
 Mission import, the scenario runner and the scenario vocabulary live in `game`. The recon in
-[scenarios-and-missions.md](../archive/recon/code-quality-recon/scenarios-and-missions.md) found four problems:
+scenarios-and-missions.md found four problems:
 
 - `scenario_file.cpp` (in `data`) has two 500-line functions that repeat the order and condition keys in parallel
   arrays. A new keyword touches 6 to 7 places in 3 files.

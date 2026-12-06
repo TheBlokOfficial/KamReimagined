@@ -2,7 +2,7 @@
 
 Status: input to ADR-0018; review applied.
 
-Stage G2 of phase 3 ([roadmap](../roadmap.md)): the player-facing side of construction. This note specifies the Build
+Stage G2 of phase 3 ([status](../status.md)): the player-facing side of construction. This note specifies the Build
 tab, cursor modes and input, plan and site markers, construction rendering and the house panel pages. The simulation
 side (plans, sites, builders, supply, repair) is in [economy-g2-construction.md](economy-g2-construction.md); this note
 uses its commands `PlaceHousePlan`, `RemoveHousePlan`, `AddFieldPlan`, `RemoveFieldPlan`, `DemolishHouse`, `SetRepair`
@@ -10,10 +10,10 @@ and the read queries of its query element P13 (house markers, field-plan validit
 only what these queries return and holds no placement rule of its own.
 
 Sources: [gui-build-menu.md](../research/kam-remake/gui-build-menu.md) (menu report, §1-§4),
-[construction-render.md](../research/kam-remake/construction-render.md) (render report, §1-§4),
+[economy-construction-render.md](../research/kam-remake/economy-construction-render.md) (render report, §1-§4),
 [sprites-houses.md](../research/kam-remake/sprites-houses.md) (icon table, lines 75-115),
-[g2-code-map.md](../archive/recon/economy-recon/g2-code-map.md) ("UI, render, game", "Data and mission"),
-[session notes](../archive/sessions/2026-11/2026-11-05-economy-g2-research.md) (owner decision 4). Behaviour reference is Remake
+g2-code-map.md ("UI, render, game", "Data and mission"),
+session notes (owner decision 4). Behaviour reference is Remake
 r16397; its internals are not adopted. Type: Observable = visible to the player, Internal = our choice.
 
 ## 1. Build tab
@@ -116,7 +116,7 @@ Owner checks in game:
 - Shadows of a site during construction (C3), unresearched.
 
 Open for the fog of war (no fog pass exists yet): W3 and W5 say plans draw over fog, but the original's code order
-draws fences and plans before the fog pass, so fog darkens them ([plan-markup-geometry.md](../research/kam-remake/plan-markup-geometry.md)).
+draws fences and plans before the fog pass, so fog darkens them ([economy-plan-markup-geometry.md](../research/kam-remake/economy-plan-markup-geometry.md)).
 Settle it when fog rendering lands. C8 has nothing to match yet: no house selection outline exists in the renderer.
 - Builder dig and hammer look (C11).
 

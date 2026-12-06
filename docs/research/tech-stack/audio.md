@@ -4,7 +4,7 @@
 
 ## Needs
 
-Fit for a sprite 2D RTS: dozens of short WAV PCM effects with volume and pan by camera distance, streamed OGG music, separate sound and music volumes, Windows first (WASAPI), later other platforms; audio never feeds back into the deterministic sim. Build: C++20, CMake >= 3.28, MinGW GCC, warnings are errors, library built via FetchContent and shipped, nothing installed by the player ([CLAUDE.md](../../../CLAUDE.md)). Future voice chat ([roadmap.md](../../roadmap.md), "Dzwiek"): microphone capture in the same backend as playback, a mixer of PCM streams, an audio thread outside the sim, later Opus and echo/noise reduction, voice on a separate unreliable channel.
+Fit for a sprite 2D RTS: dozens of short WAV PCM effects with volume and pan by camera distance, streamed OGG music, separate sound and music volumes, Windows first (WASAPI), later other platforms; audio never feeds back into the deterministic sim. Build: C++20, CMake >= 3.28, MinGW GCC, warnings are errors, library built via FetchContent and shipped, nothing installed by the player ([CLAUDE.md](../../../CLAUDE.md)). Future voice chat ([status.md](../../status.md), "Dzwiek"): microphone capture in the same backend as playback, a mixer of PCM streams, an audio thread outside the sim, later Opus and echo/noise reduction, voice on a separate unreliable channel.
 
 ## Versions and maintenance (checked 2026-11-29)
 

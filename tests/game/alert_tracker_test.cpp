@@ -1,4 +1,4 @@
-// The attack alerts' timing (docs/design/sound-recon/a10-map.md section 2, Remake KM_Alerts.pas): merge
+// The attack alerts' timing (sound recon a10-map.md section 2, in git history, Remake KM_Alerts.pas): merge
 // within 12 tiles per kind, life 50 ticks after the last attack, polls on tick multiples of 10, a sound on
 // the first poll out of view and every 20 polls after, a poll in view restarting the 20-poll wait.
 

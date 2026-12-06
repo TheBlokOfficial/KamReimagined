@@ -1,8 +1,8 @@
 # Design note: economy G4, people
 
-Status: input to the G4 ADR; reviewed ([review](../archive/reviews/economy-g4-people.md), approve with fixes), fixes applied.
+Status: input to the G4 ADR; reviewed (review, approve with fixes), fixes applied.
 
-Stage G4 of phase 3 ([roadmap](../roadmap.md)): the economy makes and keeps its people. This note is the behaviour spec
+Stage G4 of phase 3 ([status](../status.md)): the economy makes and keeps its people. This note is the behaviour spec
 of the school, the barracks and recruits, condition and starvation, the inn, thoughts and their bubbles, and warrior
 feeding, plus the UI and render pieces they need. It extends the G1 to G3 models
 ([ADR-0015](../decisions/0015-economy-g1.md), [ADR-0018](../decisions/0018-economy-g2.md),
@@ -13,7 +13,7 @@ feeding, plus the UI and render pieces they need. It extends the G1 to G3 models
 (CD), [inn](../research/kam-remake/economy-g4-inn.md) (IN), [warrior food](../research/kam-remake/economy-g4-warrior-food.md)
 (WF), [people UI](../research/kam-remake/economy-g4-people-ui.md) (UI), [citizen home](../research/kam-remake/economy-citizen-home.md)
 (CH), [unit panel](../research/kam-remake/gui-unit-panel.md), [house panel layout](../research/kam-remake/economy-house-panel-layout.md),
-[delivery task](../research/kam-remake/economy-delivery-task.md); our code: [code-map.md](../archive/recon/economy-g4-recon/code-map.md)
+[delivery task](../research/kam-remake/economy-delivery-task.md); our code: code-map.md
 (CM, pinned to `313b57b`). Tick = 100 ms. Type: Observable or Internal. Remake numbers are the spec even where a Remake
 comment doubts them (school 164 ticks; the barracks comment "3/4" is stale, the value is 0.6).
 

@@ -1,8 +1,8 @@
 # House roles as a shared mechanism (code-quality step 6)
 
-Decided in [ADR-0023](../decisions/0023-house-roles.md) after the [review](../archive/reviews/house-roles-review.md); where this note and the ADR differ, the ADR wins. Internal change only: no player-visible difference. Sources:
-[house-roles-sim.md](../archive/recon/code-quality-recon/house-roles-sim.md) and [house-roles-ui.md](../archive/recon/code-quality-recon/house-roles-ui.md)
-(both pinned e6ca736), [houses-special-cases.md](../archive/recon/code-quality-recon/houses-special-cases.md) §4,
+Decided in [ADR-0023](../decisions/0023-house-roles.md) after the review; where this note and the ADR differ, the ADR wins. Internal change only: no player-visible difference. Sources:
+house-roles-sim.md and house-roles-ui.md
+(both pinned e6ca736), houses-special-cases.md §4,
 [sim.md](../architecture/sim.md).
 
 ## Problem

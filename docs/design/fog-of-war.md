@@ -3,8 +3,8 @@
 Design note for phase 5, from [deviations #12](deviations.md#d12) (accepted) and the research
 [fog-of-war-model.md](../research/kam-remake/fog-of-war-model.md),
 [fog-of-war-player.md](../research/kam-remake/fog-of-war-player.md) and the code map
-[fog-recon/code-map.md](fog-recon/code-map.md) (pinned to `cdca7e0`). Revised after the
-[design review](reviews/fog-of-war-review.md) and its re-review (session 141).
+the fog recon code-map.md (in git history, pinned to `cdca7e0`). Revised after the
+design review and its re-review (session 141).
 
 ## What the player sees
 

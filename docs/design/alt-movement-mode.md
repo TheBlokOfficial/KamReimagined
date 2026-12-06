@@ -5,8 +5,8 @@ Historyczne: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita.
 Wiążąca wersja po design review: [ADR-0012](../decisions/0012-alternative-movement-mode.md).
 
 Notatka projektowa pod odstępstwo #25 ([deviations.md](deviations.md)). Źródła: zwiad sesji 30
-([movement-recon/README.md](../archive/recon/movement-recon/README.md), raporty `exp-*.md`), mapa kodu
-[movement-recon/code-map.md](../archive/recon/movement-recon/code-map.md), [ADR-0009](../decisions/0009-movement.md).
+(movement-recon/README.md, raporty `exp-*.md`), mapa kodu
+movement-recon/code-map.md, [ADR-0009](../decisions/0009-movement.md).
 
 ## Cel
 

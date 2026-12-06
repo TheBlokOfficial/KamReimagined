@@ -4,7 +4,7 @@ Design note for phase 4: the main menu, the single map list, loading a save, opt
 later also carries the pause menu and the end-of-mission screen. Behaviour comes from the Remake research
 ([menu-shell.md](../research/kam-remake/menu-shell.md), [menu-single-map.md](../research/kam-remake/menu-single-map.md),
 [menu-load-save.md](../research/kam-remake/menu-load-save.md), [menu-options.md](../research/kam-remake/menu-options.md));
-the current code is mapped in [code-map.md](main-menu-recon/code-map.md) (pinned to `df387d9`). Mission goals, the
+the current code is mapped in code-map.md (pinned to `df387d9`). Mission goals, the
 building unlock tree, the pause menu and sound get their own research and notes; this note leaves room for them.
 
 ## What the player sees
@@ -137,7 +137,7 @@ A load needs no original map file and no map size in the header: the shell build
 `makeRulesWorld` from the kept definitions, and `loadWorld` reads the terrain from the save. The world save also stores
 the pending command queue (`m_pending`) in insertion order and the state hash covers it, world save version 76. A save
 is then valid at any frame, a command issued just before it is never lost, and the debug-only precondition goes away.
-This closes the roadmap item on saving from the UI. Autosave follows Remake: on by default, every 600 ticks and at
+This closes the plan item on saving from the UI. Autosave follows Remake: on by default, every 600 ticks and at
 tick 0, five kept, `autosave01` the newest, rotated by the shell after the write; "autosave at game end" is a setting,
 off by default. It gives the Load page saves before the pause menu exists. Delete moves the file to the recycle bin
 through a `platform` function, as Remake does. Under `--frames` and `--scenario` nothing is autosaved and no settings

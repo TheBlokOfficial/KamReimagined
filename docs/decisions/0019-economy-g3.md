@@ -9,7 +9,7 @@ Stage G3 of phase 3 makes every remaining production house work: the indoor cycl
 orders for the weapon and armor houses, the quarry, mines, fisher, farm and vineyard, depleting stone, ore and fish,
 crop growth, exhaustion, and the swine farm and stables beasts. Behaviour the player sees (numbers, timings, order of
 events) is specified by the note [economy-g3-production.md](../design/economy-g3-production.md), as corrected by the
-review [reviews/economy-g3-production.md](../archive/reviews/economy-g3-production.md) (fixes applied). Remake-only
+review reviews/economy-g3-production.md (fixes applied). Remake-only
 features left out are listed in [deviations.md #45](../design/deviations.md#d45). The note is the behaviour
 spec; this ADR binds the internal choices that span modules and the save format and extends the G1 and G2 models
 ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018-economy-g2.md)). References such as `C5` or `D1` point to note
@@ -115,7 +115,7 @@ elements.
   path for all houses; resources live in one byte per tile with no tile id in sim; the field double source ends.
 - **Losses:** old saves stop loading (version bump). Ties by pool slot and the candidate order differ from Remake
   internally, with the same distribution. The exhaustion ring may look different from Remake until checked.
-- **Next:** the roadmap carries the slice list (goal, files, line estimate); implementation follows in the next
+- **Next:** status.md carries the slice list (goal, files, line estimate); implementation follows in the next
   session, each `sim` slice preceded by a mapping slice. Tests: the critical ones of note §11 are part of the
   definition of done; the scenario pins of §11 go to the review session, after the scenario vocabulary is added.
 - **Open (TODO):**

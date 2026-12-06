@@ -2,7 +2,7 @@
 
 Status: **odłożone** do budowy pól przez robotnika (ustalone w sesji 17, uzupełnione w sesji 20). Brak widoczny dla
 gracza: pola i winnice z misji nie mają płotu, bo nie ma go ani w `sim`, ani w renderze, a `GUI.rxx` nie jest
-importowany. Wznowienie: [raport sesji 26](../archive/sessions/2026-10/2026-10-23-ui-u6b.md), „Następne sesje” pkt 3.
+importowany. Wznowienie: raport sesji 26, „Następne sesje” pkt 3.
 
 ## Zachowanie Remake'a
 

@@ -68,7 +68,7 @@ Scope: how Remake shows script messages and house/troop notices to the player. S
 
 **Our project today (verified by grep, no UI for messages):**
 - Phase 4 has spoken attack alerts only: `src/game/include/kr/game/alert_tracker.hpp:19-45` (`AlertTracker`, `HandAttacked` events, merge 12 tiles, life 50 ticks, poll 10, repeat 20), per [ADR-0028](../../decisions/0028-sound.md); no visual alert marker or minimap beacon.
-- The notice horn exists: `src/game/src/sound_director.cpp:19,348-356,505-510` plays ordinal 33 on `HouseUnstaffed`, `HouseExhausted`, `WareOrderCompleted`, gain **2**, 100 ms limiter (`src/audio/include/kr/audio/spatial.hpp:51`). Script-message gain 4 needs a gain overload ([session 137](../../sessions/2026-12-01-phase4-alerts-goals-side-panel.md) Open).
+- The notice horn exists: `src/game/src/sound_director.cpp:19,348-356,505-510` plays ordinal 33 on `HouseUnstaffed`, `HouseExhausted`, `WareOrderCompleted`, gain **2**, 100 ms limiter (`src/audio/include/kr/audio/spatial.hpp:51`). Script-message gain 4 needs a gain overload (session 137 Open).
 - The sim already emits `HouseUnstaffed` (2400-tick repeat, `src/sim/include/kr/sim/world_event.hpp:99-106`). Hungry troops: backlog, [economy-g4-people.md](../../design/economy-g4-people.md) F8 (every 10 ticks check, first at once, then every 2400).
 - **No message list, stack or log exists**; `backlog.md:144-155`, ADR-0021, `economy-g5-market-panel.md` D11/P9 all wait for it. The mission-events `MissionMessage{hand,text}` event (E2/E3, [mission-events.md](../../design/mission-events.md) lines 76,235-236) can feed the same list the house and troop events will later use.
 

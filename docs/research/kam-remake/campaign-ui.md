@@ -1,6 +1,6 @@
 # Campaign UI in Remake (r16397)
 
-Research slice B of the campaign system. Behaviour reference: Remake r16397 (`D:\Projekty\kam_remake_ref`, read only). Remake's menus are laid out on a 1024×768 design grid. Positions below are design pixels before anchoring. Already covered and not repeated: [menu-single-map.md](menu-single-map.md), [gui-texts.md](gui-texts.md), [gui-widgets.md](gui-widgets.md), [gui-fonts.md](gui-fonts.md), [campaign-house-locks.md](campaign-house-locks.md), [mission-end.md](mission-end.md), and [main-menu-recon](../../design/main-menu-recon/).
+Research slice B of the campaign system. Behaviour reference: Remake r16397 (`D:\Projekty\kam_remake_ref`, read only). Remake's menus are laid out on a 1024×768 design grid. Positions below are design pixels before anchoring. Already covered and not repeated: [menu-single-map.md](menu-single-map.md), [gui-texts.md](gui-texts.md), [gui-widgets.md](gui-widgets.md), [gui-fonts.md](gui-fonts.md), [campaign-house-locks.md](campaign-house-locks.md), [mission-end.md](mission-end.md), and the main-menu recon (in git history).
 
 ## 1. Campaigns list screen (`gpCampSelect`)
 

@@ -1,4 +1,4 @@
-// The group page against the specification (ADR-0010 point 8, docs/archive/reviews/ui.md "Co przypiac
+// The group page against the specification (ADR-0010 point 8, the ui review (in git history) "Co przypiac
 // testami": "Nazwa oddzialu", "Pasek kondycji", "Stos szyku"), beyond army_panel_test.cpp: what the page
 // shows for a model.
 

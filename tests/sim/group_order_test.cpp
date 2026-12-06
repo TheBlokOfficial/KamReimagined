@@ -57,7 +57,7 @@ namespace {
     constexpr UnitType kStill{1};      // cannot walk: never reaches its slot
     constexpr std::uint64_t kSeed = 1; // a fixed match seed
 
-    // movement.json's group section (group-orders.md Q2: CheckOrderDone every 7, Stay(50), Round(n^1.07
+    // movement.json's group section (unit-group-orders.md Q2: CheckOrderDone every 7, Stay(50), Round(n^1.07
     // * 2.5)).
     constexpr kr::data::GroupRules kShippedGroup{.orderDoneEvery = 7,
                                                  .fightCheckEvery = 5,
@@ -159,7 +159,7 @@ namespace {
 
 }
 
-// T11 (movement review §12): group-orders.md Q2 step 4, 1 -> 2 (Delphi's half-to-even Round), 10 -> 29,
+// T11 (movement review §12): unit-group-orders.md Q2 step 4, 1 -> 2 (Delphi's half-to-even Round), 10 -> 29,
 // 20 -> 62, 100 -> 345.
 TEST_CASE("pushbackLimit is KaM Remake's Round(n^1.07 * 2.5) in fixed point", "[sim][group]") {
     CHECK(kr::sim::pushbackLimit(1, kShippedGroup) == 2);
@@ -178,7 +178,7 @@ TEST_CASE("pushbackLimit is KaM Remake's Round(n^1.07 * 2.5) in fixed point", "[
 }
 
 // T11: CheckOrderDone runs when (tick - bornTick) % 7 == 0, so a member turns to the order direction at
-// most 7 ticks after it arrives, then stands for Stay(50) (group-orders.md Q2 steps 2 and 5).
+// most 7 ticks after it arrives, then stands for Stay(50) (unit-group-orders.md Q2 steps 2 and 5).
 TEST_CASE("A group checks its order every 7 ticks from bornTick and turns members on arrival",
           "[sim][group]") {
     const std::uint32_t born = GENERATE(0U, 3U);
@@ -218,7 +218,7 @@ TEST_CASE("A group checks its order every 7 ticks from bornTick and turns member
 }
 
 // T11: an idle member off its slot is sent back once per check until the count exceeds pushbackLimit, then
-// the order ends anyway and the member turns with the rest (group-orders.md Q2 steps 3 to 5).
+// the order ends anyway and the member turns with the rest (unit-group-orders.md Q2 steps 3 to 5).
 TEST_CASE("A group gives up on a member after pushbackLimit corrections", "[sim][group]") {
     World world = makeWorld();
     const std::array<World::MemberPlacement, 2> members{
@@ -328,8 +328,8 @@ TEST_CASE("A leader ordered behind its block walks through members with orders s
     }
 }
 
-// group-orders.md Q1: a slot off the map is not exact, so its member walks to the closest free tile and the
-// order counts as done once it stops.
+// unit-group-orders.md Q1: a slot off the map is not exact, so its member walks to the closest free tile and
+// the order counts as done once it stops.
 TEST_CASE("A formation turned off the map sends members to the closest free tile", "[sim][group]") {
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::N, 1, {{8, 0}, {8, 1}});
@@ -357,7 +357,7 @@ TEST_CASE("A formation turned off the map sends members to the closest free tile
     CHECK(moved.direction == Direction::S);
 }
 
-// group-orders.md Q1, Q3: KaM Remake's map runs 1..MapX, so an order to the vertex column past the last
+// unit-group-orders.md Q1, Q3: KaM Remake's map runs 1..MapX, so an order to the vertex column past the last
 // tile is given. No slot there is a tile: each member walks to the first free tile of the spiral around its
 // slot, (15, 9) around (16, 8) and (15, 10) around (17, 8), and the order ends once they stop.
 TEST_CASE("An order to the last vertex column sends members to the closest free tiles", "[sim][group]") {
@@ -386,7 +386,7 @@ TEST_CASE("An order to the last vertex column sends members to the closest free 
     }
 }
 
-// T11: Halt is a walk to the leader's next tile in the current direction (group-orders.md Q2).
+// T11: Halt is a walk to the leader's next tile in the current direction (unit-group-orders.md Q2).
 TEST_CASE("Halt forms the group around the leader's next tile", "[sim][group]") {
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::S, 3, {{2, 8}, {1, 8}, {3, 8}});
@@ -412,8 +412,8 @@ TEST_CASE("Halt forms the group around the leader's next tile", "[sim][group]") 
     CHECK_FALSE(world.orderGroupHalt(EntityId<Group>{}));
 }
 
-// group-orders.md Q2 (TakeNextOrder, W:901-911): a new order only redirects a member's walk, so the step in
-// progress runs on and the member never stands between the two orders.
+// unit-group-orders.md Q2 (TakeNextOrder, W:901-911): a new order only redirects a member's walk, so the step
+// in progress runs on and the member never stands between the two orders.
 TEST_CASE("A new order redirects a walking member without stopping it", "[sim][group]") {
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::E, 1, {{3, 8}});
@@ -600,8 +600,8 @@ TEST_CASE("A mid-walk redirect replays to the same state hash", "[sim][group]") 
     CHECK(play() == play());
 }
 
-// group-orders.md Q1: a slot off the map is not exact, so a walking member heads for the closest free tile;
-// with a one-tile search there is none, so its target is the tile it steps onto and it stops there.
+// unit-group-orders.md Q1: a slot off the map is not exact, so a walking member heads for the closest free
+// tile; with a one-tile search there is none, so its target is the tile it steps onto and it stops there.
 TEST_CASE("A walking member with nowhere to go stops on its next node", "[sim][group]") {
     World world = makeWorld(1);
     const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{5, 8}, {5, 7}});
@@ -626,9 +626,9 @@ TEST_CASE("A walking member with nowhere to go stops on its next node", "[sim][g
     CHECK(unitOf(world, member).direction == Direction::W);
 }
 
-// group-orders.md Q1 (HungarianReorderMembers, U:2091-2106): slots go by each member's Position, the tile it
-// counts as standing on, not the tile its step leads to. A is in the first half of a step (5, 5) -> (6, 5)
-// and B stands on (6, 6); the slots are (4, 4) and (6, 4). From (5, 5) the costs are 199 + 400 = 599
+// unit-group-orders.md Q1 (HungarianReorderMembers, U:2091-2106): slots go by each member's Position, the
+// tile it counts as standing on, not the tile its step leads to. A is in the first half of a step (5, 5) ->
+// (6, 5) and B stands on (6, 6); the slots are (4, 4) and (6, 4). From (5, 5) the costs are 199 + 400 = 599
 // against 199 + 795 = 994, so A takes (4, 4); from (6, 5) they would be 981 against 895, the other way.
 TEST_CASE("A reorder assigns a stepping member from the tile it counts as standing on", "[sim][group]") {
     World world = makeWorld();
@@ -765,7 +765,7 @@ namespace {
 
 }
 
-// ADR-0010 pkt 10, group-orders.md Q3 (CanWalkTo(target, 0)): the target is a tile of the map.
+// ADR-0010 pkt 10, unit-group-orders.md Q3 (CanWalkTo(target, 0)): the target is a tile of the map.
 TEST_CASE("canGroupWalkTo is false for a target off the map", "[sim][group]") {
     World world = makeWorld();
     const EntityId<Group> id = placeGroup(world, Direction::S, 1, {{3, 3}});

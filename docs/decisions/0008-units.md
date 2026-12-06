@@ -9,7 +9,7 @@ Mapy kampanii mają gotowe jednostki, grupy wojska i zwierzęta (`SET_UNIT`, `SE
 misji stoją tam, gdzie w KaM Remake, z tym samym kierunkiem, klatką, flagą grupy, kolorem i kolejnością rysowania.
 Bez ruchu, zadań, głodu i walki, ale model przyjmuje je bez przebudowy. Zachowanie i liczby:
 [unit-placement.md](../research/kam-remake/unit-placement.md), [unit-render.md](../research/kam-remake/unit-render.md),
-[sprites-units.md](../research/kam-remake/sprites-units.md). Przegląd: [reviews/units.md](../archive/reviews/units.md).
+[sprites-units.md](../research/kam-remake/sprites-units.md). Przegląd: reviews/units.md.
 Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-houses.md).
 
 ## Decyzja
@@ -82,7 +82,7 @@ Encje: [ADR-0002](0002-simulation-core.md) pkt 4–9. Wzorzec: [ADR-0007](0007-h
 
 ## Konsekwencje
 - Mapy kampanii pokazują jednostki, oddziały z flagami i zwierzęta na pozycjach z Remake'a.
-- Luki pierwszego kroku, do roadmapy: `SEND_GROUP` i rozkazy, ruch zwierząt, głód, przypisanie obywateli do domów,
+- Luki pierwszego kroku, do planu (`docs/status.md`): `SEND_GROUP` i rozkazy, ruch zwierząt, głód, przypisanie obywateli do domów,
   myśli, zaznaczenie, pasek HP.
 - Pomiar na 148 misjach kampanii: 94074 jednostki (w tym 11671 zwierząt), 6392 oddziały; 25 jednostek bez miejsca,
   9 stoi na kaflach zablokowanych potem przez drogi misji (jak w Remake'u).

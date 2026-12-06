@@ -1,5 +1,5 @@
 // Modal popup: it blocks the controls outside it and takes Enter and Esc
-// (docs/design/main-menu-recon/m14-map.md 2).
+// (main-menu recon m14-map.md 2, in git history).
 
 #include <kr/platform/input.hpp>
 #include <kr/ui/popup.hpp>

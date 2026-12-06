@@ -31,7 +31,7 @@ namespace kr::game {
         render::TileRect unitClip{0, 0, std::numeric_limits<std::int32_t>::max(),
                                   std::numeric_limits<std::int32_t>::max()};
         // Per tile (TerrainView::tileIndex), non-zero where the viewing player sees it; empty: everything is
-        // visible. The fog of war plugs in here (roadmap, "Kierunki produktu"), so entities carry no
+        // visible. The fog of war plugs in here (ADR-0029), so entities carry no
         // visibility flags. Applies to units, flags and houses alike.
         std::span<const std::uint8_t> visibleTiles;
         // The viewing player, whose own houses are always drawn live, also on grey ground (fog-of-war.md,

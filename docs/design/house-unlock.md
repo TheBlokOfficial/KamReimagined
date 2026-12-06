@@ -6,7 +6,7 @@ that opens up, and how a map or mission changes it. Behaviour comes from
 [campaign-house-locks.md](../research/kam-remake/campaign-house-locks.md) (C, the 13 lock sets of the TSK and TPR
 campaigns, the `.dat` locks and the `OnHouseBuilt` tick). The first build of the tree is already in `main` from G2
 ([economy-g2-construction.md](economy-g2-construction.md) K1-K5, [economy-g2-build-ui.md](economy-g2-build-ui.md) B7).
-The review [house-unlock-review.md](reviews/house-unlock-review.md) is answered in this version, the second review
+The review house-unlock-review.md is answered in this version, the second review
 included. The decision is [ADR-0026](../decisions/0026-house-unlock.md).
 
 ## What the player sees
@@ -98,7 +98,7 @@ mode per type, plus `rules: [{when: house type completed, type, mode: Granted|De
 ([ADR-0003](../decisions/0003-asset-pipeline.md)) produces it from the mission `.dat` and `.script` of the TSK and TPR
 campaigns. The script-frame reader (`LockBuildings`, the `TraditionalUnlock` edges, TSK08's start grants) lives in the
 import tool and never in the runtime game; a script that leaves the frame fails the import, so no lock is lost silently.
-Only TSK and TPR are in scope, because the roadmap supports no other Remake campaign (`roadmap.md:75-77`). Runtime
+Only TSK and TPR are in scope, because the plan supports no other Remake campaign (`docs/status.md`). Runtime
 `content` reads the generated file into `OriginalMap` and nothing else. The key is the mission's path in the installation
 (campaign folder and mission name), the way `original_map.cpp:210-221` already finds the `.dat` next to the `.map`; there
 is no campaign key. A mission without a generated file uses its `.dat` locks only. Phase 5 extends the same format with

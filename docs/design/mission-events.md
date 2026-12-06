@@ -1,9 +1,9 @@
 # Mission events
 
-Design note for phase 5, from the roadmap direction "Skrypty" ([roadmap.md](../roadmap.md)), the Remake research
+Design note for phase 5, from the direction "Skrypty" ([status.md](../status.md)), the Remake research
 [campaign-scripts-difficulty.md](../research/kam-remake/campaign-scripts-difficulty.md) (patterns P1-P14, cited as
 P*n*), the message research [mission-messages.md](../research/kam-remake/mission-messages.md) (R0) and the code map
-[mission-events-recon/code-map.md](mission-events-recon/code-map.md) (pinned to `24fb8e5`), with the fixes F1-F12 of
+[mission-events-recon/code-map.md](../recon/mission-events-recon/code-map.md) (pinned to `24fb8e5`), with the fixes F1-F12 of
 the review [reviews/mission-events-review.md](reviews/mission-events-review.md) applied. It reuses the condition language of [ADR-0025](../decisions/0025-mission-goals.md), the per-mission import path of
 [ADR-0026](../decisions/0026-house-unlock.md), the tick slot 15b reserved in [sim.md](../architecture/sim.md) and the
 fog API of [fog-of-war.md](fog-of-war.md). Tags: **Observable** (the player sees it, pinned by a test or an in-game
@@ -312,4 +312,4 @@ with whichever of E4 and S7 merges later.
 3. **Fog sharing off between allies (P4, 11 missions).** Allied AI sight is not shared with the player there.
    Recommendation: import it as shipped.
 4. **Hand-written event files.** The format could also serve user maps. Recommendation: no, only generated files and
-   test scenarios, per the roadmap; revisit with the map editor.
+   test scenarios, per the plan; revisit with the map editor.

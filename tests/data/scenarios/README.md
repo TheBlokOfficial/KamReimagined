@@ -407,7 +407,7 @@ Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w 
 **`slow: true`** wskazuje scenariusz dłuższy niż ok. 1 s. Każdy taki plik jest osobnym przypadkiem testowym (`slow scenario <nazwa pliku>`) z tagiem
 `[slow]`, który szybki zestaw (`ctest -LE "slow|gpu"`) pomija.
 
-**`knownBug: "<opis>"`** oznacza scenariusz, który odtwarza otwarty błąd (wpis w roadmapie). Dopóki scenariusz nie
+**`knownBug: "<opis>"`** oznacza scenariusz, który odtwarza otwarty błąd (wpis w backlogu (`docs/backlog.md`)). Dopóki scenariusz nie
 przechodzi, test tylko ostrzega: wynik z listą niezaliczonych kontroli trafia do wyjścia, a `ctest` zostaje zielony.
 Gdy scenariusz zacznie przechodzić, test zgłasza błąd („passes now: remove knownBug”). `knownBug` dotyczy wyniku
 całego pliku: `expect` razem ze wspólnymi kontrolami.
@@ -504,7 +504,7 @@ Nowy scenariusz to nowy plik JSON, bez kodu i bez zmian w `tests/CMakeLists.txt`
 1. Zapisz scenariusz w `tests/data/scenarios/<nazwa>.json` (kopia przykładu powyżej) z sekcją `expect`.
 2. Uruchom `ctest --preset debug -L scenario` (etykieta z tagu `[scenario]`). Szybki zestaw `-LE "slow|gpu"` obejmuje
    scenariusze bez `slow`.
-3. Scenariusz, który ujawnia błąd, dostaje `knownBug` i wpis w roadmapie.
+3. Scenariusz, który ujawnia błąd, dostaje `knownBug` i wpis w backlogu (`docs/backlog.md`).
 
 Test wymaga `KR_KAM_REMAKE_DIR` (dane gry); bez niego przypadki ogólnego testu są pomijane (`SKIP`), nie
 nieudane.

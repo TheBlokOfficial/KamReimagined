@@ -9,8 +9,8 @@ Jednostki chodzą i przyjmują rozkazy marszu ([ADR-0009](0009-movement.md)), al
 `inFight` jest zawsze fałszem. Ten ADR ustala walkę wręcz i dystansową, pociski, HP, śmierć, walkę oddziału, rozkazy
 ataku jednostki i domu, szturm oraz zniszczenie domu w zakresie potrzebnym walce. Projekt z tabelami pól, przepływem
 i testami C1–C78: [notatka combat.md](../design/combat.md) (dalej „notatka”, elementy E1–E16). Werdykty przeglądu:
-[model stanu](../archive/reviews/combat-state.md) (**RS**), [wojownik](../archive/reviews/combat-fighter.md) (**RF**),
-[oddział](../archive/reviews/combat-group.md) (**RG**). Zachowanie r16397: [starcie](../research/kam-remake/combat-fight.md)
+model stanu (**RS**), wojownik (**RF**),
+oddział (**RG**). Zachowanie r16397: [starcie](../research/kam-remake/combat-fight.md)
 (**F**), [wojownik](../research/kam-remake/combat-warrior.md) (**W**), [oddział](../research/kam-remake/combat-group.md)
 (**G**), [pociski](../research/kam-remake/combat-projectiles.md) (**P**), [atak domu](../research/kam-remake/combat-house-attack.md)
 (**H**). Poza zakresem (wieże, AI, skrypty, mgła, jednostki w domach, ogień, ruina, naprawa, audio): notatka §1.
@@ -267,4 +267,4 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
 
 - Wykonanie rozkazu wydanego w trakcie szturmu po biegu (Q10) przypina C72 tymczasowo, do sprawdzenia w r16397.
 - Kolejka zdarzeń w zapisie dla konsumentów w `sim`: ADR AI lub skryptów.
-- Wycinki implementacji: [roadmapa](../roadmap.md), sekcja „Następna sesja”.
+- Wycinki implementacji: zrealizowane, faza zamknięta ([status](../status.md)).

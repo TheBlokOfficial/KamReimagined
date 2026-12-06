@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Animals: the aimless Steer, the stuck test and the silent death (ADR-0009 pkt 9, animal-movement.md).
+// Animals: the aimless Steer, the stuck test and the silent death (ADR-0009 pkt 9, unit-animal-movement.md).
 
 namespace kr::sim {
 
@@ -35,7 +35,7 @@ namespace kr::sim {
                rules.sideWeight + rules.otherWeight > 0;
     }
 
-    // KaM Remake runs the stuck test only here, never while the animal moves (animal-movement.md §Q1).
+    // KaM Remake runs the stuck test only here, never while the animal moves (unit-animal-movement.md §Q1).
     void World::onAnimalActionDone(Unit& unit) const {
         if (isStuck(unit)) {
             unit.action = StayAction{.ticksLeft = 0, .locked = true};

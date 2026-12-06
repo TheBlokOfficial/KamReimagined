@@ -1,0 +1,55 @@
+# Documents
+
+Every document type in `docs/` has a place, a purpose, a template and rules for when it is added and removed. A
+document that fits no type here is not written until this map gets the type. Git keeps history, so a superseded
+document is deleted, not archived. Language follows CLAUDE.md: everything is English except `status.md` and
+`design/deviations.md`, which are Polish because the owner reads and decides them.
+
+## Map
+
+| Type | Place | Purpose | Add | Remove | Limit |
+|---|---|---|---|---|---|
+| Status | `status.md` | The only place for phase, stage and slice status, the work queue and the audit marker | exists once | never | tables only, ~150 lines |
+| Backlog | `backlog.md` | Noticed but unscheduled items | when something is noticed and not planned | an item moves to `status.md` when planned, or is deleted when obsolete | one table row per item |
+| Deviations | `design/deviations.md` | Player-visible deviations from Remake and product directions, proposed and decided | before any player-visible change | never; a rejected entry stays marked | one entry per deviation |
+| Game | `design/game.md` | The prototype gameplay loop | exists once | never | |
+| Architecture | `architecture/` | How the code is built now: modules (`overview.md`), sim, game map | with a new module or subsystem | when the code it describes is gone | kept current on change |
+| ADR | `decisions/NNNN-<topic>.md` | One decision and its reasons, from [0000-template.md](decisions/0000-template.md); index in [decisions/README.md](decisions/README.md) | when a design is reviewed and decided | never; superseded ADRs stay with their status | no slice tables or progress (they go to `status.md`) |
+| Design note | `design/<topic>.md` | The design of a mechanic, derived from research, input to the review and ADR | before the review of a mechanic | when the ADR supersedes it and nothing links to it for detail | |
+| Design review | `design/reviews/<topic>-review.md` | The review of a design note | with the design review | when its topic closes | |
+| Recon | `recon/<topic>-recon/` | Code maps (mapping slices) and diagnoses of an active topic, pinned to a commit and never updated | per mapping slice or diagnosis | the whole directory when its topic closes; a slice handover file after its merge | mapping file ≤ ~300 lines of excerpts |
+| Remake research | `research/kam-remake/<topic>.md` | What Remake does, with `path:line` citations; index in [research/kam-remake/README.md](research/kam-remake/README.md) | per research slice | when wrong; never for age | ≤ 10 KB per note |
+| Technology research | `research/tech-stack/<topic>.md` | Comparison of libraries or techniques before an ADR | before a technology ADR | never | |
+| Workflow research | `research/agent-workflow/` | Measurements of agent work behind the workflow rules | when a workflow rule is measured | when the rule it backs is gone | |
+| Handover note | `sessions/YYYY-MM-DD-<topic>.md` | What the next session needs that `status.md` does not hold | at the end of a session whose work continues | at session end, all but the newest five | ~30 lines |
+
+## Templates
+
+**Status.** `## Fazy` table (Faza, Zakres, Status). `## Faza N: etapy` table for the current phase (Etap, ADR,
+Plasterki done/total, Status). One `## <etap>: plasterki` table per active stage (#, Cel, Rozmiar, Status, Sesja,
+Audyt). `## Kolejka`: the ordered slice IDs; a session takes the first one and removes it when done. `## Audyt`: one
+line with the last review marker; the unaudited scope is the rows marked `·` in the Audyt column. Status marks are
+☐ not started, ◐ in progress, ☑ done. No prose. When a stage closes it collapses to its one row in the stages table and
+its slice table is removed; when a phase closes, its stages table goes too.
+
+**Slice row.** Rozmiar is filled by the mapping slice: lines to read beyond the pasted excerpts and lines to write
+(`read/write`, e.g. `400/250`), or `?` before mapping. Only a mapped slice may stand at the head of the queue.
+
+**Backlog row.** `| ID | Area | Added | Item | Link |`, with ID `B-NNN` (never reused), date `YYYY-MM-DD`, the item in
+one line and a link to the report or test that shows it. The table is reviewed at every phase close.
+
+**Handover note.** Four sections, each omitted when empty:
+
+```markdown
+# Session NNN handover: <topic>
+
+**In flight.** Unmerged branches, partial slices and the paths of their handover files.
+
+**Traps.** Findings that would cost the next session time: a wrong lead, a flaky test, a tool that misbehaves.
+
+**Open decisions.** Questions for the owner, each with the recommendation.
+
+**Start with.** The queue ID, or the action to take first.
+```
+
+It is not a session summary: work done is in `status.md` and `git log`.

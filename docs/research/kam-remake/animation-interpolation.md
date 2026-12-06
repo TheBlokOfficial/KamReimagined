@@ -136,7 +136,7 @@ jeśli opcja wyłączona  LUB id <= 0  LUB id > RXData.Count  LUB Size[id].X == 
 - Drzewa, domy, zwierzęta domowe: bez opóźnienia, `animStep` z licznika globalnego i bieżący `alpha`; domy z regułą `aAnimStep = prev + 1`.
 - Ruch pocisków i myśli analogicznie (flight percent -> klatka + ułamek).
 
-**Propozycja wdrożenia** (status: propozycja w backlogu roadmapy, bez decyzji):
+**Propozycja wdrożenia** (status: propozycja w backlogu (`docs/backlog.md`), bez decyzji):
 - Wymaga zmiany [ADR-0003](../../decisions/0003-asset-pipeline.md) pkt 6, który dziś pomija `.rxa` (otwarte pytanie 6).
 - Render: klatka poprzedniego ticku i podklatka `floor(8·alpha)`, fallback na klatkę oryginału.
 - Kolejność: wycinek po W6 (ruch); najpierw zamknąć otwarte pytania 1 i 2 (granice id, układ `interp.dat`).

@@ -317,11 +317,11 @@ namespace kr::sim {
         // barracks and a walkable tile on the map that the door, or the tile beside it, reaches; a tile the
         // owner has not explored skips the route check (ADR-0029 S7). The input asks it too.
         [[nodiscard]] bool canSetRallyPoint(EntityId<House> house, TilePos tile) const noexcept;
-        // The house-panel commands as a rule on a House value (command-feedback-recon CF2), so a caller
-        // folding pendingCommands() into a copy holds no rules of its own: World::apply runs these through
-        // the same call and adds only the world's side (logistics, statistics). `house` is the state of
-        // living house `id`, the house itself or a copy; true and changed as World::apply changes it when
-        // `hand` issues `command`, false and no change when the sim would drop it, for another house, or
+        // The house-panel commands as a rule on a House value (command-feedback recon CF2, in git history),
+        // so a caller folding pendingCommands() into a copy holds no rules of its own: World::apply runs
+        // these through the same call and adds only the world's side (logistics, statistics). `house` is the
+        // state of living house `id`, the house itself or a copy; true and changed as World::apply changes it
+        // when `hand` issues `command`, false and no change when the sim would drop it, for another house, or
         // for a command outside SetRepair, SetWareOrder, SetRallyPoint, SetMarketWares, SetDeliveryMode,
         // SetHouseAccept, SetHouseTakeOut, SetBarracksRecruitAccept, SetClosedForWorker, SetWoodcutterMode.
         // SetMarketAmount is not one: it trades at once, which needs the world.

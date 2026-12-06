@@ -10,11 +10,11 @@
 Tryb `standard` (wierny Remake'owi) i `alternative` (v1, [ADR-0012](0012-alternative-movement-mode.md)) składają ruch
 oddziału z reguł lokalnych: każdy członek ma własną trasę A* do stałego slotu, a konflikty rozstrzyga przepychanie.
 Na poligonie z oddziałem 10×10 daje to miotanie się jednostek i czasy rozkazów zmieniające się kilkukrotnie przy
-drobnych zmianach reguł ([raport sesji 33](../archive/sessions/2026-10/2026-10-24-std-movement-fidelity.md)). Kierunek, wymagania
+drobnych zmianach reguł (raport sesji 33). Kierunek, wymagania
 1–5 i szkic są w raporcie sesji 33 (Decyzje użytkownika), a wymagania 6–9 (zamiany kafli, sloty dowolne poza
-dowódcą, przelanie przy 180°, marsz swobodny) w [raporcie sesji 34](../archive/sessions/2026-10/2026-10-24-alt-movement-v2-design.md).
+dowódcą, przelanie przy 180°, marsz swobodny) w raporcie sesji 34.
 
-Projekt jest w [notatce](../design/alt-movement-v2.md) (V1–V12). [Design review](../archive/reviews/alt-movement-v2.md)
+Projekt jest w [notatce](../design/alt-movement-v2.md) (V1–V12). Design review
 poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, gdzie różni się od notatki. Techniki:
 [group-movement-algorithms.md](../research/tech-stack/group-movement-algorithms.md).
 
@@ -138,7 +138,7 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
       - blok 10×10 obracany o 90° i 180°.
     - Ocena końcowa: gra obok Remake'a r16397.
 15. **Tryb `flow2`.** Wariant do porównania z `flow` w grze; obcy, ominięcia i zakończenie bez zmian. Między członkami
-    tej samej grupy krok idzie według TSWAP ([propozycja](../archive/recon/movement-recon/group-movement-proposal.md) §3.2),
+    tej samej grupy krok idzie według TSWAP (propozycja §3.2),
     bez pchnięć PIBT:
     - wolny lepszy kafel → krok; kafel, który swój opuszcza w tej fazie, jest zajęty do następnego ticku, więc rząd
       nie przesuwa się naraz;
@@ -170,5 +170,5 @@ poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, 
   i nie zależy od dystansu.
 - Kod: nowa ścieżka w `group_order` i nowy moduł pola w `sim`. `unit_walk` i `unit_interaction` dostają tylko gałęzie
   `kFlow`.
-- Wycinki implementacji: [roadmapa](../roadmap.md). Gdy `Flow` się sprawdzi, osobna decyzja usunie `Standard`
+- Wycinki implementacji: [status](../status.md). Gdy `Flow` się sprawdzi, osobna decyzja usunie `Standard`
   i `Alternative`.

@@ -1,7 +1,7 @@
 # Game map: where the missing parts go
 
 Proposal for the owner, not binding. [overview.md](overview.md) stays the authority on modules and allowed edges; every
-new module or edge below is a suggestion and needs an ADR. Sources: overview.md, roadmap.md, code-quality-recon
+new module or edge below is a suggestion and needs an ADR. Sources: overview.md, status.md, code-quality recon (in git history)
 (`modules-and-layout.md`, `game-shell.md`), Remake's folder layout (`src/ai`, `src/minimap`, `src/game/KM_FogOfWar.pas`,
 `src/scripting`, `src/mission`, `src/maped`, `src/net`, `src/media`, `src/gui/pages_menu`) and the research
 `architecture.md`; Remake's placement is not verified in depth.
@@ -56,7 +56,7 @@ HUD. Commands: none from the player (maybe `Surrender`). Sim must not know the v
 missing; screens consume the event.
 
 **Mission events and scripts.** Triggers such as time, unit killed, house built, reveal area, message, spawn group,
-change goal. The roadmap decides: no PascalScript, a small declarative format imported from TSK and TPR. Owner: `sim`
+change goal. The status plan decides: no PascalScript, a small declarative format imported from TSK and TPR. Owner: `sim`
 runs a `Trigger` system over a data-driven table (condition kinds and action kinds enumerated, loaded from the mission,
 part of the save); `data` parses the format; `content` converts the original campaign data. Actions go through the same
 internals as commands (`spawn`, `reveal`, `set goal`), and "show message" becomes an event `MissionMessage{id}` that
@@ -83,7 +83,7 @@ screen: protocol in `net`, screen in `game`/`ui`. From `sim`: `Command` as a byt
 command delay: `game` queues commands for tick `T + delay`; `net` hands them over. Needs: a net library (new
 dependency, consent in a brief), settings, save and load for rejoin, and the AI emitting commands identically on every
 peer (AI runs on all peers or is a pure function of synchronised state). Fog is only a view rule in MP unless it
-is in `sim` as above. Voice chat (roadmap) is a separate lossy channel, not lockstep.
+is in `sim` as above. Voice chat (status.md) is a separate lossy channel, not lockstep.
 
 **Sound and music.** Owner: `audio` (deps core, platform, data, sim read-only). Plays sound effects from events
 (`HouseDestroyed`, `MeleeStrike`, `UnitTrained`, ...) at a position relative to the camera, and music from a playlist
@@ -102,7 +102,7 @@ Depends on menus, goals, save files.
 `game`; that would add a second large shell next to the match. Suggestion: its own module `editor`
 (deps core, platform, data, sim read, render, ui, content), entered as a `game` state. It edits an editable map model
 (`data` format, later the own map format) and previews through `sim::World` built by `content`; it does not run edits
-through `sim::Command` because they are not game rules. `game/terrain_editor` is the seed. Needs: own map format (roadmap
+through `sim::Command` because they are not game rules. `game/terrain_editor` is the seed. Needs: own map format (status.md
 "Dalej"), goals and trigger formats stable, procedural generator (`sim/terrain_generator` exists; could move to `content`).
 
 ## Order
@@ -121,7 +121,7 @@ through `sim::Command` because they are not game rules. `game/terrain_editor` is
 **`World` public surface (highest).** Everything above reads `World` through one 1366-line header with 52 includers
 (modules-and-layout.md section 2). Minimap, audio, AI and fog each want a different slice; without a narrow `WorldView`
 each would add more accessors to the same class and the same file. Do the read facade and system split first
-(roadmap step 5), then each new part adds a system with its own state, hashed and saved, not new `World` members.
+(code-order step 5 of the former roadmap, in git history), then each new part adds a system with its own state, hashed and saved, not new `World` members.
 
 **Hash and save layout.** Fog, objectives, triggers and AI state each add saved and hashed state; the schema
 fingerprint (version 72) will change. Each should come as a self-contained serialised block, so adding one does not

@@ -2,7 +2,7 @@
 
 Status: historyczne — research do trybu ruchu usuniętego w sesji 52 (ADR-0013).
 
-Cel: jedna logika dla marszu, obrotu i przegrupowania; bez przepychania wewnątrz grupy; liczby całkowite (lockstep); 8 kierunków; n do ~100+; mapy do 1024×1024. Reguły: wymagania 1–5 ([sesja 33](../../archive/sessions/2026-10/2026-10-24-std-movement-fidelity.md), Decyzje użytkownika) i 6–9 ([sesja 34](../../archive/sessions/2026-10/2026-10-24-alt-movement-v2-design.md)): **(6)** członkowie mogą zamieniać się kaflami, **(7)** sloty dowolne, żołnierze wymienni, tylko dowódca ma stały slot, **(8)** obrót 180° „przelaniem" pożądany, **(9)** marsz swobodny i elastyczny, szyk tylko u celu (kotwica na trasie dowódcy nie jest wymogiem).
+Cel: jedna logika dla marszu, obrotu i przegrupowania; bez przepychania wewnątrz grupy; liczby całkowite (lockstep); 8 kierunków; n do ~100+; mapy do 1024×1024. Reguły: wymagania 1–5 (sesja 33, Decyzje użytkownika) i 6–9 (sesja 34): **(6)** członkowie mogą zamieniać się kaflami, **(7)** sloty dowolne, żołnierze wymienni, tylko dowódca ma stały slot, **(8)** obrót 180° „przelaniem" pożądany, **(9)** marsz swobodny i elastyczny, szyk tylko u celu (kotwica na trasie dowódcy nie jest wymogiem).
 
 **Rzetelność.** Pełnych tekstów nie otwarto (WebFetch: błąd DNS); fakty ze streszczeń wyszukiwarki. **[F]** = fakt ze źródła, **[W]** = wniosek własny (do zmierzenia w poligonie). n = liczba jednostek, W = okno w tickach, D = dystans trasy.
 

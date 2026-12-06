@@ -1,8 +1,8 @@
 # Design note: economy G3, production chains
 
-Status: input to the G3 ADR; reviewed in [reviews/economy-g3-production.md](../archive/reviews/economy-g3-production.md), fixes applied.
+Status: input to the G3 ADR; reviewed in reviews/economy-g3-production.md, fixes applied.
 
-Stage G3 of phase 3 ([roadmap](../roadmap.md)): every remaining production house works. This note is the behaviour spec
+Stage G3 of phase 3 ([status](../status.md)): every remaining production house works. This note is the behaviour spec
 of the simulation and of the few UI and render pieces the stage needs: the indoor work cycle and its timing, recipes and
 output limits, ware orders, the terrain-target workers (quarry, fisher, farm, vineyard) and the mines, depleting stone
 and ore, fish, crop growth, exhaustion, the swine farm and stables beasts, commands and save. It extends the G1 model
@@ -15,7 +15,7 @@ wheel) and the G2 model ([ADR-0018](../decisions/0018-economy-g2.md): field regi
 (FL), [gaps](../research/kam-remake/economy-g3-gaps.md) (GP), [terrain-resources.md](../research/kam-remake/terrain-resources.md)
 Q1 and Q2 (TR), [economy-work-task.md](../research/kam-remake/economy-work-task.md) (WT),
 [economy-house-data.md](../research/kam-remake/economy-house-data.md) §2 (HD); current code:
-[code-map.md](../archive/recon/economy-g3-recon/code-map.md) (CM, pinned to `a8a5254`). Tick = 100 ms. Pointers like "WH §2" mean
+code-map.md (CM, pinned to `a8a5254`). Tick = 100 ms. Pointers like "WH §2" mean
 report WH, section 2. Type: Observable (the player can see it) or Internal (free to implement differently). Remake is
 the behaviour reference throughout.
 
@@ -103,7 +103,7 @@ the facing direction, at least 1):
 | Kind | Out walk | Work | Back walk (with ware) | Cycles | In-house steps | Source |
 |---|---|---|---|---|---|---|
 | Stone | Walk | Work | WalkTool | 8 | w1, w2 ×9, w5 | DP §2 |
-| Fish | Walk | Work1 throw 13 ticks, Work2 loop 10·n ticks (n the Work2 frame count in the facing direction), Work pull 15 ticks | WalkTool | 10 (Work2) | none; after-work delay 0; rest 50 ticks after the trip | DP §2; [fisher trip](../research/kam-remake/fisher-trip.md) |
+| Fish | Walk | Work1 throw 13 ticks, Work2 loop 10·n ticks (n the Work2 frame count in the facing direction), Work pull 15 ticks | WalkTool | 10 (Work2) | none; after-work delay 0; rest 50 ticks after the trip | DP §2; [fisher trip](../research/kam-remake/economy-fisher-trip.md) |
 | Corn cut | WalkTool | Work | WalkBooty | 6 | none | FL §2-3 |
 | Corn sow | Walk | Work1 | Walk | 10 | none (no product) | FL §2-3 |
 | Wine | WalkTool2 | Work2 | WalkBooty2 | 5 | w1, w2 ×11, w5 | FL §2-3 |

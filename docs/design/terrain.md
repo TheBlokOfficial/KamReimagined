@@ -1,6 +1,6 @@
 # Teren, siatka świata i skala mapy
 
-> **Status: zastąpiony przez [ADR-0004](../decisions/0004-terrain.md) (Accepted, 2026-10-18).** Obowiązują ADR-0004 i [przegląd](../archive/reviews/terrain.md). Ten dokument zostaje jako zapis obserwacji i historii szkicu. Fragmenty sprzeczne z ADR-0004 są poniżej poprawione lub oznaczone.
+> **Status: zastąpiony przez [ADR-0004](../decisions/0004-terrain.md) (Accepted, 2026-10-18).** Obowiązują ADR-0004 i przegląd. Ten dokument zostaje jako zapis obserwacji i historii szkicu. Fragmenty sprzeczne z ADR-0004 są poniżej poprawione lub oznaczone.
 
 ## Obserwacje z oryginału (screeny edytora i debugu KaM Remake r16397)
 - **Etykieta na środku kafla:** `ID-rotacja-[C]-8`, np. `37-0-C-8`.

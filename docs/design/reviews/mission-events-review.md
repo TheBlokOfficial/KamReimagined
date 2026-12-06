@@ -2,7 +2,7 @@
 
 Review of [mission-events.md](../mission-events.md) against the contract's design-review rules, the research
 [campaign-scripts-difficulty.md](../../research/kam-remake/campaign-scripts-difficulty.md), the code map
-[mission-events-recon/code-map.md](../mission-events-recon/code-map.md), [sim.md](../../architecture/sim.md),
+[mission-events-recon/code-map.md](../../recon/mission-events-recon/code-map.md), [sim.md](../../architecture/sim.md),
 [fog-of-war.md](../fog-of-war.md), ADR-0025 and ADR-0026. Remake's code was not read.
 
 **Verdict: approve with fixes.** The model (one-shot `{when, on, do}`, the ADR-0025 tree, slot 15b, definitions saved

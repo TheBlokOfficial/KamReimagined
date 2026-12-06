@@ -10,10 +10,10 @@
 Phase 5 needs the in-game minimap. Remake draws the whole map, one pixel per tile, in a 176×176 panel refreshed every
 10 ticks ([research](../research/kam-remake/minimap.md)). The owner chose a frame cropped to the explored area with
 smooth per-tile detail (#66). Our UI had no dynamic image path and no per-tile terrain colour
-([code map](../design/minimap-recon/code-map.md)).
+(code map).
 
 ## Decision
-As in [the design note](../design/minimap.md), which holds the details and the slice list M1-M7:
+As in [the design note](../design/minimap.md), which holds the details. Slices and their status: [status.md](../status.md).
 - the minimap is presentation only (`game` builds, `ui` places, `render` draws); nothing enters `sim`, saves or hashes;
 - `game` rasterises an RGBA image at the panel's physical size on the CPU every 10 ticks and on frame, hand, mode or
   scale changes, each tile a flat square in the mean colour of its seen tile sprite (session 150 replaced the bilinear

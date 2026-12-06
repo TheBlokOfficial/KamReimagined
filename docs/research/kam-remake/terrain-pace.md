@@ -1,6 +1,6 @@
 # Faza skanu terenu (`TERRAIN_PACE`) i `JamMeter`
 
-Odpowiedź na Q-T5 (W8b, lazy zanik `JamMeter`, [movement.md](../../archive/reviews/movement.md) I7). Wzorzec: r16397;
+Odpowiedź na Q-T5 (W8b, lazy zanik `JamMeter`, movement.md I7). Wzorzec: r16397;
 sekcja `KaM Remake Beta r_____` w `Changelog.txt:17-22` nie dotyka terenu dynamicznego ani `JamMeter` (trzy wpisy:
 łączność po pędzlach ze skryptu, replay bez AI, zwierzęta na przekątnych), więc wszystko poniżej dotyczy też r16397.
 

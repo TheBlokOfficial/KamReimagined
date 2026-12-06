@@ -14,8 +14,8 @@ Phase 5 adds the computer player for the TSK and TPR campaigns. Remake's behavio
 [ai-army-behaviour.md](../research/kam-remake/ai-army-behaviour.md),
 [ai-town-building.md](../research/kam-remake/ai-town-building.md) and
 [ai-no-build.md](../research/kam-remake/ai-no-build.md); our code map in
-[ai-recon/code-map.md](../design/ai-recon/code-map.md), the command map in
-[ai-recon/commands-map.md](../design/ai-recon/commands-map.md), the per-mission needs in the
+[enemy-ai-recon/code-map.md](../recon/enemy-ai-recon/code-map.md), the command map in
+[enemy-ai-recon/commands-map.md](../recon/enemy-ai-recon/commands-map.md), the per-mission needs in the
 [mission matrix](../research/kam-remake/mission-matrix/README.md). The design note [enemy-ai.md](../design/enemy-ai.md)
 holds the behaviour detail; its sections "Where the AI runs", "State, save and hash" and "Fog" are superseded by this
 ADR. Campaign AI mostly holds positions, attacks, trains and equips: nearly every campaign AI hand has
@@ -134,25 +134,7 @@ controller on top of it. The rules of S5 to S12 below remain the behaviour refer
 [mission matrix](../research/kam-remake/mission-matrix/README.md): S3 makes 6 of 34 missions playable, S4 19, and
 with mission events E1 to E4 ([ADR-0031](0031-mission-events.md)), which run in parallel worktrees, 26 after S4 and E4.
 
-| # | Goal | Files (area) | Lines |
-|---|---|---|---|
-| S0a | Single command loop shared by `GameSession` and `ScenarioRun`, controllers after `tick()` and once before the first; harness: the first run records the command log, the replay check replays start snapshot plus log with no controllers; headless | `content` loop, `game` session, `tests/content/scenario_files_test.cpp` and testing helpers | ~250 |
-| S0b | `ai` module skeleton (controller interface, hand-bound command sink); `PlayerView` with `knowsUnit`, known-enemy enumeration and alliance queries; assignment record and state parts in the save container, container version bump; save and load checks restore the controller parts; `tools/` include check | `src/ai`, `sim` `PlayerView`, `content` save container, harness, `tools/` | ~300 |
-| S1a | Import and first visible slice: human-hand set in match setup, controllers from `SET_AI_PLAYER`; `AiSetup` from `SET_AI_DEFENSE`, `TROUP_PARAM`, start position; 27-tick cycle; campaign AI groups walk to their positions | `data` `AiSetup`, `content` import, `ai`, `game` shell | ~300 |
-| S1b | Fill rule with re-sort, 1-man link (no split of larger groups) and formation; distance function; scenario `players[].ai.defence` and group expectations | `ai`, `content` scenario | ~250 |
-| S2 | Response: `UnitAttacked` world event and its `PlayerView` filter, threats, response pass on new-threat calls, victim's group and radius retaliation, warrior-only attackers, T2 leash and reservation, release of far fights | `sim` events, `ai` | ~300 |
-| S3f | Fog knowledge flag in `FogState` (saved, hashed, not shared), honoured by `knowsHouse`, `knowsUnit` and the attack-unit gate; set by the import on TSK and TPR AI hands; world save version bump | `sim` fog and group orders, `content` import | ~50 |
-| S3 | Attacks: parse `SET_AI_ATTACK`/`COPY`/`CLEAR`, pool, firing, group selection, targets 0 to 3 through `PlayerView`; scenario `attacks`, the `commands` expectation paired with group expectations | `content`, `ai`, scenario | ~300 |
-| S4 | Barracks equipping: barracks-stock import (`ADD_WEAPON` and non-store `ADD_WARE_TO_LAST` fill the hand's first barracks, skipped today at `mission_terrain.cpp:321-323`), rest of `SET_AI_CHARACTER`, demand, 10-draw type pick on the controller RNG, equip timers, `ARMY_TYPE`, `MAX_SOLDIER`, peacetime gate, feeding (whole group with `NO_BUILD`); seen in a mission whose AI barracks hold weapons | `content` mission terrain and AI parse, `ai` | ~300 |
-| S8t | Mayor training and repair (run with `NO_BUILD`): 108-tick cycle, school training of citizens, serfs, builders and recruits, gold gate, auto repair | `ai` | ~250 |
-| S9 | Army demand and weapon orders to smithies and workshops | `ai` | ~150 |
-| S5 | T1, T4, T5: strength formula, proportional response, neighbour support, `tactics.json` | `ai`, `data`, `assets_src/ai` | ~200 |
-| S6 | T3: tower and ranged danger, ranged-only answer to a lone archer | `ai` | ~200 |
-| S7 | Fog: attack waits for a known target, attack events through fog, the attacker in `UnitAttacked` only when known | `ai`, `sim` `PlayerView` | ~150 |
-| S8b | Rest of the mayor: the `NO_BUILD` gate over house, ware-flow and road planning, builder-death road re-plan | `ai` | ~100 |
-| S10 | Town core (only without `NO_BUILD`): build loop, plan cap, Core and Materials advice, School gate, bounded placement by seed houses, road to the nearest house, `PlayerView` placement query; seen with a scenario run through `--scenario` | `ai`, `sim` `PlayerView` | ~300 |
-| S11 | Gold, Food and Weaponry advice with unlock prerequisites, farm and vineyard fields, Store ware flow | `ai` | ~300 |
-| S12 | Watch towers and road shortcuts | `ai` | ~200 |
+Slices and their status: [status.md](../status.md).
 
 ## Alternatives considered
 - **AI inside the tick as a `sim` system** (this ADR's first version) → every peer must run the same AI on the same
@@ -180,5 +162,5 @@ over the network like a human's, and replays and saves survive AI changes. Campa
 apart from the tactics of #10. We accept a one-tick command delay on every AI order, controller parts in the save
 outside the world, a read boundary checked by a script rather than by CMake, and a host checkpoint to build with
 multiplayer; town building placement is simpler until Remake's planner scoring is researched. Open owner questions are
-in the note; the recommendations are taken until answered. Next: S0a, then the slices above; `overview.md`, `sim.md`,
-`game-map.md` and `fog-of-war.md` are edited when the code lands.
+in the note; the recommendations are taken until answered. `overview.md`, `sim.md`, `game-map.md` and
+`fog-of-war.md` are edited when the code lands.

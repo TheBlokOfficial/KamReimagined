@@ -2,7 +2,7 @@
 
 Design note, session 149, reviewed the same session and adopted as [ADR-0032](../decisions/0032-minimap.md).
 Behaviour reference: [minimap research](../research/kam-remake/minimap.md). Our variant:
-[deviations.md #66](deviations.md#d66). Code map: [minimap-recon/code-map.md](minimap-recon/code-map.md) (commit
+[deviations.md #66](deviations.md#d66). Code map: the minimap recon code-map.md (in git history, commit
 `0ca8462`).
 
 **Place.** A 176×176 control at (10,10) of the left panel, over the panel background, as in Remake. The mouse wheel

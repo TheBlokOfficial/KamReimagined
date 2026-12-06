@@ -9,8 +9,8 @@
 ## Context
 Phase 5 adds fog of war. Remake's behaviour is in [fog-of-war-model.md](../research/kam-remake/fog-of-war-model.md) and
 [fog-of-war-player.md](../research/kam-remake/fog-of-war-player.md), our code map in
-[fog-recon/code-map.md](../design/fog-recon/code-map.md). The design note [fog-of-war.md](../design/fog-of-war.md) holds
-the detail; its reviews are in [reviews/fog-of-war-review.md](../design/reviews/fog-of-war-review.md). This ADR fixes
+the fog recon code-map.md (in git history). The design note [fog-of-war.md](../design/fog-of-war.md) holds
+the detail; its reviews are in reviews/fog-of-war-review.md. This ADR fixes
 the technical decisions and the slices. It does not repeat the note.
 
 ## Decision
@@ -78,23 +78,7 @@ lit" rule (`FogState::isVertexLit`) decides a house's view extent and a map obje
 ([fog-of-war.md](../design/fog-of-war.md), Render).
 Animation is per vertex in the view, never in `sim`; the owner picks among the variants with a temporary debug panel.
 
-**Slices.** Each at most about 300 production lines; S1 and S2 merge back to back so fog is visible from the start.
-
-| # | Goal | Files (area) | Lines |
-|---|---|---|---|
-| S1 | Core: `FogState` per hand, stamps from imported data, slot 10a, queries, save, hash, rebuild | `sim` world, fog | ~250 |
-| S2 | Render: fog texture, shading, black/grey, enemy units hidden outside visible (first visible slice) | `render`, `game` session | ~250 |
-| S3 | Data and scenario vocabulary: house sight import, `market.json`, `fog` header, `expect explored/visible`, `houses.dat` dump, mission alliance test | `content`, `data`, tests | ~200 |
-| S4 | Gates: `fullyRevealed` replaced, enemy search, ranged check, `!CLEAR_UP`, initial revealers, mode in setup and save | `sim`, `content`, `game` | ~200 |
-| S5 | Mode selector in the match setup menu | `menu` | ~80 |
-| S6 | `seenHouses`, enemy houses drawn as last seen | `sim` fog, `game` draw | ~250 |
-| S7 | Orders without probing, unreachable-target search, plans refused on never-explored tiles, first-storehouse exception dropped (no mission needs it) | `sim` queries, `game` input | ~200 |
-| S8 | Animation variants and the temporary debug panel | `render`, `game` | ~200 |
-| S9 | `seenTiles` and its setter hook, drawn from the memory | `sim` fog, `game` draw | ~250 |
-| S10 | Player view of terrain, placement queries and marks read it | `sim` build queries, `game` input | ~250 |
-| S11 | Plan recheck at 10a, worker walk check through the view, grey arrow and rally | `sim` plan and group order, `game` input | ~200 |
-
-S1-S11 are done (session 148).
+Slices and their status: [status.md](../status.md).
 
 ## Alternatives considered
 - **Per-hand state with a read-time union of allies** → needs a rule for which ally's memory wins and a union on every
@@ -112,5 +96,4 @@ S1-S11 are done (session 148).
 ## Consequences
 We gain fog with deterministic state, exact saves and replays, and orders that give no feedback about unseen ground,
 at the cost of a view function that every plan query reads and a hook in the terrain setters. We accept the small leak
-of live heights and that a modified lockstep client can read through fog. Next: S1 and S2, then the slices above; the
-architecture files `sim.md` and `game-map.md` are edited when the code lands.
+of live heights and that a modified lockstep client can read through fog. The architecture files `sim.md` and `game-map.md` are edited when the code lands.

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A fisherman whose output already holds 5 fish (full) does not go fishing (economy-g3-production.md W8: a fresh search waits while the output is full; docs/research/kam-remake/fisher-trip.md): the shoal keeps its 2 fish and the output stays 5 over 1200 ticks, more than two catch cycles of fisher_catch.json.",
+  "description": "A fisherman whose output already holds 5 fish (full) does not go fishing (economy-g3-production.md W8: a fresh search waits while the output is full; docs/research/kam-remake/economy-fisher-trip.md): the shoal keeps its 2 fish and the output stays 5 over 1200 ticks, more than two catch cycles of fisher_catch.json.",
   "seed": 1,
   "localHand": 0,
   "terrain": {

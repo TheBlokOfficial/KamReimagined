@@ -9,7 +9,7 @@ Stage G4 of phase 3 makes the economy produce and keep its people: the school tr
 recruits and warfare wares into warriors, condition decays and starves units, the inn feeds citizens, serfs and
 builders, warriors are fed by serfs on the player's order, and thoughts show as bubbles over units. Behaviour the
 player sees (numbers, timings, order of events) is specified by the note [economy-g4-people.md](../design/economy-g4-people.md),
-as corrected by the review [reviews/economy-g4-people.md](../archive/reviews/economy-g4-people.md) (fixes applied). The
+as corrected by the review reviews/economy-g4-people.md (fixes applied). The
 note is the behaviour spec and holds the Remake numbers; this ADR binds the internal choices that span modules and the
 save format, and extends the G1 to G3 models ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018-economy-g2.md),
 [ADR-0019](0019-economy-g3.md)). References such as `S4` or `X2` point to note elements.
@@ -104,7 +104,7 @@ save format, and extends the G1 to G3 models ([ADR-0015](0015-economy-g1.md), [A
   Remake by design. Until the troop hunger message exists, the Eat bubble is the only signal for hungry troops.
 - **Next:** 30 slices, ordered so the owner can check each in game early; slice 4 (school page) is the first point
   where workers can be trained and G3's houses checked. The queue (goal, module, line estimate, status) is in the
-  [roadmap](../roadmap.md); the files and predecessors of each are in note §10. Each `sim` slice is preceded by a
+  [status](../status.md); the files and predecessors of each are in note §10. Each `sim` slice is preceded by a
   mapping slice. Implementation follows in the next session.
 - **Open (TODO):** the lookups of note §12 are returned by the mapping slices: hidden gold in Remake's school demand
   (slice 3), progress bar in the first 10 ticks and in phase 5 (slice 7), the displaced trainee (slice 5), where

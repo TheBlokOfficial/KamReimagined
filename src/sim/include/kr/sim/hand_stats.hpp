@@ -30,12 +30,12 @@ namespace kr::sim {
 
     // One hand's statistics (ST1), kept by World at the events they follow rather than by scanning.
     //
-    // The result-row counters (ADR-0025 G5, mission-goals-recon/g5-map.md "Counting rules") only grow, so
-    // unlike houses and units they cannot be recounted from the entities. A hand unit's death adds to its
-    // owner's lost and, when a hand killed it, to that hand's unitsKilled (no ally filter, animals never).
-    // Only finished houses count as lost: the owner's demolition is self-demolished instead, and another
-    // hand's destruction is also that hand's housesDestroyed. housesBuilt counts completed sites, not
-    // placed houses; citizensTrained the school's graduates; warriorsEquipped the barracks' warriors; and
+    // The result-row counters (ADR-0025 G5, mission-goals recon g5-map.md, in git history, "Counting rules")
+    // only grow, so unlike houses and units they cannot be recounted from the entities. A hand unit's death
+    // adds to its owner's lost and, when a hand killed it, to that hand's unitsKilled (no ally filter,
+    // animals never). Only finished houses count as lost: the owner's demolition is self-demolished instead,
+    // and another hand's destruction is also that hand's housesDestroyed. housesBuilt counts completed sites,
+    // not placed houses; citizensTrained the school's graduates; warriorsEquipped the barracks' warriors; and
     // warfareProduced every `arms` ware (wares.json) a house makes. Nothing dismisses citizens yet.
     // waresProduced counts every ware a house makes, by ware id, for the Resources chart (ADR-0025 G6);
     // market trades are not production.

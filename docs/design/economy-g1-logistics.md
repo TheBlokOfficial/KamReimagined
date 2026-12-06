@@ -2,7 +2,7 @@
 
 Status: wejście do ADR-0015 (przyjęty 2026-10-30); decyzje są w ADR-ze.
 
-Sektor G1 fazy 3 ([roadmapa](../roadmap.md), „Bieżący etap”). Ta notatka: towary, oferty i popyt, koszt pary,
+Sektor G1 fazy 3 ([status](../status.md), „Bieżący etap”). Ta notatka: towary, oferty i popyt, koszt pary,
 przydział tragarzy, zadanie dostawy, magazyn, trasy cywilów po drogach. Dom z wejściami i wyjściami, pracownik i cykl
 pracy: [economy-g1-production.md](economy-g1-production.md) (odsyłacze `H1`, `C1` itd. dotyczą tamtej notatki).
 
@@ -11,7 +11,7 @@ pracy: [economy-g1-production.md](economy-g1-production.md) (odsyłacze `H1`, `C
 [E9](../research/kam-remake/economy-logistics-cost.md), [E10](../research/kam-remake/economy-logistics-assign.md),
 [E11](../research/kam-remake/economy-delivery-task.md), [E18](../research/kam-remake/economy-store.md),
 [pathfinding.md](../research/kam-remake/pathfinding.md) Q3; [odstępstwo #31](deviations.md); stan kodu:
-[code-inventory.md](../archive/recon/economy-recon/code-inventory.md). Tick = 100 ms.
+code-inventory.md. Tick = 100 ms.
 
 ## 1. Zakres
 

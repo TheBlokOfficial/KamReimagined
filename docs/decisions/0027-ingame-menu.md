@@ -7,7 +7,7 @@
 ## Context
 The Menu tab of the match sidebar (save, load, settings, quit) and the pause are the last screens of phase 4 that still
 lack a design. The observable behaviour is pinned in the design note [ingame-menu.md](../design/ingame-menu.md), its
-review is [reviews/ingame-menu-review.md](../design/reviews/ingame-menu-review.md). The screens, `Transition`, the
+review is reviews/ingame-menu-review.md. The screens, `Transition`, the
 `menu` module and the save container come from [ADR-0024](0024-main-menu.md); the results screen and the hold popup that
 share the pause gate come from [ADR-0025](0025-mission-goals.md). This ADR fixes the technical design.
 

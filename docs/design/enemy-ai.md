@@ -4,7 +4,7 @@ Design note for phase 5, from [deviation #10](deviations.md#d10) (accepted) and 
 [ai-mission-settings.md](../research/kam-remake/ai-mission-settings.md) and
 [ai-army-behaviour.md](../research/kam-remake/ai-army-behaviour.md) and
 [ai-town-building.md](../research/kam-remake/ai-town-building.md), the code map
-[ai-recon/code-map.md](ai-recon/code-map.md) (pinned to `24fb8e5`) and [fog-of-war.md](fog-of-war.md). Tags:
+[enemy-ai-recon/code-map.md](../recon/enemy-ai-recon/code-map.md) (pinned to `24fb8e5`) and [fog-of-war.md](fog-of-war.md). Tags:
 **Observable** (the player sees it) and **Internal** (how we build it). Remake numbers are r16397 behaviour. Reviewed
 in [reviews/enemy-ai-review.md](reviews/enemy-ai-review.md); decided in [ADR-0030](../decisions/0030-enemy-ai.md).
 

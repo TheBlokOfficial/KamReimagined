@@ -1,7 +1,7 @@
 # Review: ADR-0030 rewritten for AI as a player
 
 Target: `docs/decisions/0030-enemy-ai.md` (uncommitted rewrite on `main` at 975770d), against deviation #10, the
-command map [ai-recon/commands-map.md](../ai-recon/commands-map.md), [ai-no-build.md](../../research/kam-remake/ai-no-build.md),
+command map [enemy-ai-recon/commands-map.md](../../recon/enemy-ai-recon/commands-map.md), [ai-no-build.md](../../research/kam-remake/ai-no-build.md),
 the [mission matrix](../../research/kam-remake/mission-matrix/README.md) and the code. The owner's model (#10) is not
 reopened; this review checks how the ADR realises it.
 

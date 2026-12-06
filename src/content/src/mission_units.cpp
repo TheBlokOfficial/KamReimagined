@@ -379,7 +379,7 @@ namespace kr::content::detail {
         }
     }
 
-    // SEND_GROUP x y dir: a march order of the last group (group-orders.md Q3, movement review §6.3).
+    // SEND_GROUP x y dir: a march order of the last group (unit-group-orders.md Q3, movement review §6.3).
     void MissionUnits::sendGroup(const data::MissionCommand& command, std::int32_t hand) {
         if (m_rules.units == nullptr) {
             return;

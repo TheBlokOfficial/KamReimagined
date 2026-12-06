@@ -158,7 +158,7 @@ namespace {
 
 }
 
-// Stay 10 locked, then Steer from animStep 0 (animal-movement.md §Q1, unit-walk-animation.md Q2); a
+// Stay 10 locked, then Steer from animStep 0 (unit-animal-movement.md §Q1, unit-walk-animation.md Q2); a
 // diagonal entry costs no tick, as in r16397 (deviations.md #14).
 TEST_CASE("T13: a mission animal stands locked for 10 ticks and first moves in tick 11", "[sim][animal]") {
     World world = makeWorld();

@@ -9,7 +9,7 @@ Menu (widoczne, bez działania), panele domu i cywila, menu główne, dźwięk, 
 Research: [czcionki](../research/kam-remake/gui-fonts.md), [widgety i kursory](../research/kam-remake/gui-widgets.md),
 [układ panelu](../research/kam-remake/gui-gameplay-layout.md), [panel oddziału](../research/kam-remake/gui-unit-panel.md),
 [zaznaczanie i rozkazy](../research/kam-remake/gui-selection-orders.md), [teksty](../research/kam-remake/gui-texts.md),
-[rozkazy grupy](../research/kam-remake/group-orders.md). Stan przed ADR-0010: moduł `ui` nie istniał; brak ekranowego
+[rozkazy grupy](../research/kam-remake/unit-group-orders.md). Stan przed ADR-0010: moduł `ui` nie istniał; brak ekranowego
 przebiegu renderu, czytnika czcionek i tekstów, stanu zaznaczenia, lokalnej ręki i bramki przechwytywania myszy.
 
 Oznaczenia: **O** = obserwowalne (specyfikacja z researchu), **I** = wybór wewnętrzny (do oceny w design review).

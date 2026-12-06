@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "One pond (one Fish water body) holds two shoals of 2 and 3 fish; the first catch takes from the fullest (economy-g3-production.md S2; docs/research/kam-remake/fisher-trip.md Q3: CatchFish takes the group with the highest count in the body). Ticks are ours (ADR-0017), measured and pinned exactly: the fisher stands at A = 100 and catches at E = 429 (n = 30 facing NW), the 3 drops to 2 and the 2 stays.",
+  "description": "One pond (one Fish water body) holds two shoals of 2 and 3 fish; the first catch takes from the fullest (economy-g3-production.md S2; docs/research/kam-remake/economy-fisher-trip.md Q3: CatchFish takes the group with the highest count in the body). Ticks are ours (ADR-0017), measured and pinned exactly: the fisher stands at A = 100 and catches at E = 429 (n = 30 facing NW), the 3 drops to 2 and the 2 stays.",
   "seed": 1,
   "localHand": 0,
   "terrain": {

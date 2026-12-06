@@ -1010,7 +1010,7 @@ namespace kr::sim {
             // Q1).
             unit.action = StayAction{.ticksLeft = 0, .locked = true};
             unit.animStep = 0;
-            // fisher-trip.md Q3: the fisherman throws in the tick after the check, with no pause.
+            // economy-fisher-trip.md Q3: the fisherman throws in the tick after the check, with no pause.
             task.step = static_cast<std::uint8_t>(task.field == FieldAction::Fish ? FieldStep::Pause
                                                                                   : FieldStep::Check);
             task.ticksLeft = 1;
@@ -1030,8 +1030,8 @@ namespace kr::sim {
         }
         case FieldStep::Work:
             if (task.field == FieldAction::Fish) {
-                // fisher-trip.md Q3, W6: the catch in the tick the pull ends, the fish in hand in the walk's
-                // still frame, or without one Work2's, for afterWorkDelay ticks (at least 1).
+                // economy-fisher-trip.md Q3, W6: the catch in the tick the pull ends, the fish in hand in the
+                // walk's still frame, or without one Work2's, for afterWorkDelay ticks (at least 1).
                 fieldEffect(task, area);
                 unit.action =
                     StayAction{.ticksLeft = 0,

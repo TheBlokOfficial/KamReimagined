@@ -1,7 +1,7 @@
-// houses.json "viewRowsAbove" (fog view extent of a house, ADR-0029 S11b, docs/design/fog-recon/
-// house-tree-vertex-visibility-map.md) recomputed from the Houses.rxx sprites: the sprite is drawn from
-// y * 40 + pivotY, so it reaches floor(pivotY / 40) rows from the anchor row, and the rows above the
-// footprint are the footprint's top row minus that, taken for the higher of the finished and the wooden
+// houses.json "viewRowsAbove" (fog view extent of a house, ADR-0029 S11b, fog recon
+// house-tree-vertex-visibility-map.md, in git history) recomputed from the Houses.rxx sprites: the sprite is
+// drawn from y * 40 + pivotY, so it reaches floor(pivotY / 40) rows from the anchor row, and the rows above
+// the footprint are the footprint's top row minus that, taken for the higher of the finished and the wooden
 // picture. Opt-in: runs only when KR_KAM_REMAKE_DIR points at a KaM Remake installation.
 
 #include <kr/data/house_dat.hpp>

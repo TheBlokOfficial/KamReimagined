@@ -9,7 +9,7 @@ Stage G5 of phase 3 gives the economy its trade and its tuning: the market excha
 are shared between houses, an in-game page counts houses and units, and the house panel gets the delivery mode, closed
 for worker, worker states and the woodcutter mode. Behaviour the player sees (numbers, timings, order of events) is
 specified by the note [economy-g5-market-panel.md](../design/economy-g5-market-panel.md), as corrected by the review
-[reviews/economy-g5-market-panel.md](../archive/reviews/economy-g5-market-panel.md) (fixes applied). The note is the
+reviews/economy-g5-market-panel.md (fixes applied). The note is the
 behaviour spec and holds the Remake numbers; this ADR binds the internal choices that span modules and the save format,
 and extends the G1 to G4 models ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018-economy-g2.md),
 [ADR-0019](0019-economy-g3.md), [ADR-0020](0020-economy-g4.md)). References such as `M2` or `D6` point to note elements.
@@ -108,7 +108,7 @@ and extends the G1 to G4 models ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018
 - **Losses:** old saves stop loading (version bump). Until the message list exists, the hungry-worker and missing-worker
   messages are absent. Until slices 23 to 25 land the accept flags read as clear.
 - **Next:** slices 1 to 25 (34 rows with the a, b splits); slice 3 (market page) is the first point where the market can be checked in game. The queue
-  (goal, module, line estimate, status) is in the [roadmap](../roadmap.md); files and predecessors of each are in note
+  (goal, module, line estimate, status) is in the [status](../status.md); files and predecessors of each are in note
   §8. Each `sim` slice is preceded by a mapping slice. Implementation follows in the next sessions.
 - **Open (TODO):** TakeOut and the woodcutter modes, pending the owner (note §9, question 9); the market output
   pick-up on the delivery tick (question 4); whether a cut work step loses consumed inputs (question 5). Lookups of note §10: Remake's exact phase for case A

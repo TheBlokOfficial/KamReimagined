@@ -1,4 +1,4 @@
-// Column list (main-menu slice M6a, docs/design/main-menu-recon/m6-map.md 2): selection by the row under
+// Column list (main-menu slice M6a, main-menu recon m6-map.md 2, in git history): selection by the row under
 // the pointer on the press, and a selection that is a stable key, not a position.
 
 #include <kr/platform/input.hpp>

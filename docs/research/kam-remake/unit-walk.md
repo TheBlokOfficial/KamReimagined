@@ -252,7 +252,7 @@ Dodatkowo: zwierzęta aktualizują się po wszystkich rękach (`simulation.md`, 
 
 ### L5 Steer: długość kroku i koszt wejścia na przekątną
 
-(Zwierzęta chodzą `Steer`, patrz też [animal-movement.md](animal-movement.md).)
+(Zwierzęta chodzą `Steer`, patrz też [unit-animal-movement.md](unit-animal-movement.md).)
 
 | Fakt | Tag | Źródło |
 |---|---|---|

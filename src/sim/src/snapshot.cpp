@@ -55,7 +55,7 @@ namespace kr::sim {
         if (step >= FieldStep::Return) {
             return work->carryingProduct() ? fieldWork->walkBack : fieldWork->walkBackEmpty;
         }
-        // Only a fisherman with its catch stands in the walk after the effect (fisher-trip.md Q3).
+        // Only a fisherman with its catch stands in the walk after the effect (economy-fisher-trip.md Q3).
         if (step == FieldStep::AfterEffect && !work->lostCycle) {
             return fieldWork->walkBack;
         }

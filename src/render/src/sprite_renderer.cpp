@@ -142,9 +142,9 @@ void main() {
 }
 )glsl";
 
-        // Ground decals: the geometry of plan-markup-geometry.md in tileset texels (32 per tile), projected
-        // like the terrain (a vertex of height H sits H * kTexelsPerHeight higher). Twelve vertices per
-        // decal, two quads; the edge shapes use the first and collapse the second.
+        // Ground decals: the geometry of economy-plan-markup-geometry.md in tileset texels (32 per tile),
+        // projected like the terrain (a vertex of height H sits H * kTexelsPerHeight higher). Twelve vertices
+        // per decal, two quads; the edge shapes use the first and collapse the second.
         constexpr const char* kDecalVertex = R"glsl(
 layout(binding = 1) uniform usampler2D uHeights;
 layout(std430, binding = 0) readonly buffer Decals { ivec4 uDecals[]; }; // GroundDecal

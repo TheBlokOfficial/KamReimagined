@@ -9,7 +9,8 @@
 namespace kr::game {
 
     namespace {
-        // GUI.rxx numbers (1-based): markups (plan-markup-geometry.md section 1) and the rope's edges.
+        // GUI.rxx numbers (1-based): markups (economy-plan-markup-geometry.md section 1) and the rope's
+        // edges.
         constexpr std::uint32_t kRoadMarkup = 105;
         constexpr std::uint32_t kCornMarkup = 107;
         constexpr std::uint32_t kWineMarkup = 108;
@@ -30,7 +31,8 @@ namespace kr::game {
             return 0;
         }
 
-        // Fence kinds (plan-markup-geometry.md W7-W9); a tile off the map is kOffMap, which differs from all.
+        // Fence kinds (economy-plan-markup-geometry.md W7-W9); a tile off the map is kOffMap, which differs
+        // from all.
         enum Fence : std::uint8_t { kNone, kWood, kCorn, kWine, kOffMap };
         // GUI.rxx numbers of the north/south edge; the west/east edge is the next one.
         constexpr std::array<std::uint32_t, 4> kFenceHorizontal = {0, 463, 461, 462};

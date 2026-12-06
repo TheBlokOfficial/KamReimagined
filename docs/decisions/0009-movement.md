@@ -8,10 +8,10 @@
 Jednostki z misji stoją ([ADR-0008](0008-units.md)). Następny widoczny krok to ruch: zwierzęta wędrują, oddziały
 z `SEND_GROUP` maszerują na start misji, jednostki mijają się i omijają przeszkody, a później gracz wydaje rozkazy.
 Zachowanie i liczby: [unit-walk.md](../research/kam-remake/unit-walk.md),
-[pathfinding.md](../research/kam-remake/pathfinding.md), [group-orders.md](../research/kam-remake/group-orders.md),
-[animal-movement.md](../research/kam-remake/animal-movement.md). Przegląd z werdyktami per element, tabelami pól
-i testami T1–T16: [reviews/movement.md](../archive/reviews/movement.md) (dalej „przegląd”). Model encji:
-[ADR-0002](0002-simulation-core.md). Miękkie reguły rozgrywki są wymienne ([roadmapa](../roadmap.md), kierunki produktu).
+[pathfinding.md](../research/kam-remake/pathfinding.md), [unit-group-orders.md](../research/kam-remake/unit-group-orders.md),
+[unit-animal-movement.md](../research/kam-remake/unit-animal-movement.md). Przegląd z werdyktami per element, tabelami pól
+i testami T1–T16: reviews/movement.md (dalej „przegląd”). Model encji:
+[ADR-0002](0002-simulation-core.md). Miękkie reguły rozgrywki są wymienne ([status](../status.md), kierunki produktu).
 
 ## Decyzja
 
@@ -50,7 +50,7 @@ i testami T1–T16: [reviews/movement.md](../archive/reviews/movement.md) (dalej
    zanikiem (wartość + epoka per kafel) zamiast skanu terenu. `fDoesWalking` Remake'a to predykat `tile == next`.
 4. **Kolejność aktualizacji:** sekwencyjnie z natychmiastową rezerwacją: grupy, potem jednostki po slotach rosnąco,
    potem zwierzęta (fazy 4–5 ADR-0002). Remis o wolny kafel wygrywa niższy slot, niezależny od ręki, więc reguła K1
-   z [przeglądu rdzenia](../archive/reviews/simulation-core.md) jest dla ruchu spełniona. Dwufazowe rozwiązywanie
+   z przeglądu rdzenia jest dla ruchu spełniona. Dwufazowe rozwiązywanie
    konfliktów odrzucone (przegląd §5.3).
 5. **RNG:** domeny `Animal` (Steer) i `Unit` (wybór kafla przy pchnięciu i kroku w bok) z listy ADR-0002 pkt 5,
    dopisane do `RngDomain` jako `Animal = 2` i `UnitMove = 3`; `subject` = slot, jeden `RandomStream` na aktualizację encji.
@@ -118,4 +118,4 @@ i testami T1–T16: [reviews/movement.md](../archive/reviews/movement.md) (dalej
 - Poza tym ADR-em: drogi cywilów i `ReturnToWalkable` (ADR zadań), szturm i atak (ADR walki), zaznaczanie i UI
   rozkazów, kolejka żądań tras i wariant hierarchiczny (wydajność map > 256).
 - Śledzenie celu-jednostki i `AbandonWalk` nie mają dziś wywołującego; wejdą z ADR-em walki.
-- Wycinki implementacji: [roadmapa](../roadmap.md), sekcja „Następna sesja”.
+- Wycinki implementacji: zrealizowane, faza zamknięta ([status](../status.md)).

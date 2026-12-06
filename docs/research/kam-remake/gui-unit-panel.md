@@ -109,16 +109,16 @@ Kody klawiszy: `KM_ResKeys.pas:74-75` (kody VK; komentarz: `H/S/L/F/X`, `=/-/./,
 | Join | tryb łączenia | = LPM | = LPM | = LPM |
 | Stop, Szturm, Feed | bez wariantów | | | |
 
-- Obrót (G:454-474): `Shift` sprawdzany **przed** PPM (`ssShift` → 4; `IsRMBInShiftState` → 2; inaczej 1); znak: CW +, CCW −. `IsRMBInShiftState = ssRight lub (Alt+Left)` (UE:61-64, `RMB_ALTERNATIVE_SHIFT_STATE = [ssAlt, ssLeft]` UE:39). Krok = 45° (8 kierunków, `KMAddDirection`; group-orders.md Q2 „Obrót bez ruchu”), więc 1/2/4 kroki = 45/90/180°. **Observable**.
+- Obrót (G:454-474): `Shift` sprawdzany **przed** PPM (`ssShift` → 4; `IsRMBInShiftState` → 2; inaczej 1); znak: CW +, CCW −. `IsRMBInShiftState = ssRight lub (Alt+Left)` (UE:61-64, `RMB_ALTERNATIVE_SHIFT_STATE = [ssAlt, ssLeft]` UE:39). Krok = 45° (8 kierunków, `KMAddDirection`; unit-group-orders.md Q2 „Obrót bez ruchu”), więc 1/2/4 kroki = 45/90/180°. **Observable**.
 - Liczba w rzędzie (G:482-492; UE:73-84): `GetMultiplicator(Shift, 5)` zeruje Ctrl, zamienia Alt+LPM na PPM, potem: LPM=1, PPM=5, Shift+LPM=5·5=**25**, Shift+PPM=5·5·5=**125**; każda inna kombinacja = 0 (brak zmiany). `RMB_ADD_ROWS_CNT = 5` (`KM_InterfaceTypes.pas:49`). Efekt: `UnitsPerRow` ± n, przycięte do `1..Count` (UG:661-667, `Max(...,0)` UG:1485). **Rozbieżność w r16397**: hint mówi „press Shift to add 5 lines”, kod daje 25 dla Shift+LPM i 5 dla PPM. Do decyzji, którą wersję odtwarzamy (kod = zachowanie obserwowalne; hint = tekst z LIB).
 - Hotkey = klik LPM: `KeyDown` dodaje `ssLeft` do stanu klawiszy (G:557-558), więc `Shift+klawisz` działa jak Shift+LPM, `Alt+klawisz` jak PPM, `Ctrl+S` jak Ctrl+LPM (split pojedynczy). Dopasowanie dotyczy samego kodu klawisza, bez wymagania modyfikatora (G:561-623).
 
-### Co robi komenda po stronie symulacji (informacyjnie; pełne wyniki: group-orders.md)
+### Co robi komenda po stronie symulacji (informacyjnie; pełne wyniki: unit-group-orders.md)
 
 | Komenda | Zachowanie | Znacznik |
 |---|---|---|
-| `OrderHalt` | nie jest prawdziwym rozkazem: `OrderWalk` na kafel `PositionNext` chorążego (lub stary punkt rozkazu dla `goNone`), kierunek bez zmian; group-orders.md:76 | **Observable** |
-| `OrderFormation(obrót, Δkolumny)` | `fOrderLoc.Dir += obrót`; `UnitsPerRow += Δ` (1..Count); `ManualFormation = True`; `OrderRepeat` (przeliczenie miejsc wokół tego samego punktu); group-orders.md:78-81; UG:1472-1490 | **Observable** |
+| `OrderHalt` | nie jest prawdziwym rozkazem: `OrderWalk` na kafel `PositionNext` chorążego (lub stary punkt rozkazu dla `goNone`), kierunek bez zmian; unit-group-orders.md:76 | **Observable** |
+| `OrderFormation(obrót, Δkolumny)` | `fOrderLoc.Dir += obrót`; `UnitsPerRow += Δ` (1..Count); `ManualFormation = True`; `OrderRepeat` (przeliczenie miejsc wokół tego samego punktu); unit-group-orders.md:78-81; UG:1472-1490 | **Observable** |
 | `OrderStorm` | ignorowany, jeśli `!CanTakePlayerOrders`; `goStorm`; członek z rzędu `I div UnitsPerRow` startuje z opóźnieniem rzędu (UG:1880-1896) | **Observable** |
 | `OrderSplit` | przerwany przy `Count < 2` lub gdy chorąży wykonuje szturm (UG:1735-1737). Przy jednym typie jednostek nowy oddział = `floor(Count/2)` członków, nowy dowódca = `fMembers[Count div 2 + min(UnitsPerRow, Count div 2) div 2]`; przy mieszanych typach: nowy dowódca = pierwszy inny typ, a nowy oddział = wszyscy tego typu (UG:1745-1778). | **Observable** (wyliczone z kodu, nie przetestowane) |
 | `OrderSplit(True)` (split single) | nowy oddział 1-osobowy z ostatniego członka (`fMembers[Count−1]`); zaznaczenie przechodzi na nowy oddział, jeśli gracz nadal ma zaznaczony stary (UG:1746-1792) | **Observable** |
@@ -209,7 +209,7 @@ Dźwięk zaznaczenia: przy kliknięciu zaznaczającym, tylko SP/MP i tylko gdy z
 
 ## Mapowanie na istniejące rozkazy grupowe naszego silnika
 
-Zgodnie z briefem: bez powtarzania group-orders.md. Zarys: Stop → `OrderHalt`; Obrót/rząd → `OrderFormation` (jeden rozkaz z parametrami `obrót ∈ ±{1,2,4}`, `Δkolumny ∈ ±{1,5,25,125}`); Split/SplitSingle/Link/Feed/Storm → odpowiednie `Order*`. Do sprawdzenia w naszym kodzie: czy komendy `Split/Link/Feed/Storm` już istnieją (tu nie badano, brief tego nie wymagał).
+Zgodnie z briefem: bez powtarzania unit-group-orders.md. Zarys: Stop → `OrderHalt`; Obrót/rząd → `OrderFormation` (jeden rozkaz z parametrami `obrót ∈ ±{1,2,4}`, `Δkolumny ∈ ±{1,5,25,125}`); Split/SplitSingle/Link/Feed/Storm → odpowiednie `Order*`. Do sprawdzenia w naszym kodzie: czy komendy `Split/Link/Feed/Storm` już istnieją (tu nie badano, brief tego nie wymagał).
 
 ## Otwarte pytania
 

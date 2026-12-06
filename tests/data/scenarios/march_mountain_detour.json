@@ -36,5 +36,5 @@
     { "during": [11, 600], "group": "west", "inside": [0, 6, 29, 15] },
     { "by": 600, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [20, 0, 29, 15] }
   ],
-  "knownBug": "the rows of the block set off one after another: the first row has not left its tile at tick 21, the last row is still inside the 3-tile start block at tick 41 (expect[0]), about 45-60 ticks after the order instead of ~20 (roadmap: Odłożone, Wojsko, standing before setting off round a mountain)"
+  "knownBug": "the rows of the block set off one after another: the first row has not left its tile at tick 21, the last row is still inside the 3-tile start block at tick 41 (expect[0]), about 45-60 ticks after the order instead of ~20 (backlog B-002, standing before setting off round a mountain)"
 }

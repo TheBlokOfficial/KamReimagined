@@ -1,4 +1,4 @@
-// Widget tree against the specification (ADR-0010 points 5-6, docs/archive/reviews/ui.md "Co przypiac
+// Widget tree against the specification (ADR-0010 points 5-6, the ui review (in git history) "Co przypiac
 // testami", docs/research/kam-remake/gui-widgets.md 1.5 and 1.7, gui-unit-panel.md "Panel_Army"): the
 // numbers and the capture and click rules, beyond widgets_test.cpp.
 

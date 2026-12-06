@@ -10,7 +10,7 @@ repeating and almost every attack repeats; the importer does not read AI barrack
 **ADR-0030 rewritten and accepted.** AI as a player: a new `ai` module outside the sim, reading through a const
 `PlayerView`, acting only through player commands; controllers run right after `tick()` in a single command loop
 shared with scenario runs; controller state in its own save block, not hashed; host checkpoint designed for
-multiplayer. The code facts are in [commands-map.md](../design/ai-recon/commands-map.md) (no missing command); the
+multiplayer. The code facts are in [commands-map.md](../recon/enemy-ai-recon/commands-map.md) (no missing command); the
 design review with F1-F12, all applied, in [the review](../design/reviews/0030-ai-as-player-review.md).
 
 **Scope (owner).** The focus is the target skirmish AI built from scratch; the campaigns are a test ground. Only S0a-S4

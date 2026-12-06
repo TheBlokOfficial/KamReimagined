@@ -3,7 +3,7 @@
 Design note for phase 4: sound effects, unit voices and music. Behaviour comes from the Remake research
 ([sound.md](../research/kam-remake/sound.md), Observable rows are the spec); the library is chosen in
 [audio.md](../research/tech-stack/audio.md) (miniaudio 0.11.26, owner's choice, session 130). Review:
-[reviews/sound-review.md](reviews/sound-review.md). Technical decision: [ADR-0028](../decisions/0028-sound.md).
+reviews/sound-review.md. Technical decision: [ADR-0028](../decisions/0028-sound.md).
 Section numbers below refer to the research note. Option layout and defaults are in
 [menu-options.md](../research/kam-remake/menu-options.md).
 

@@ -691,8 +691,8 @@ TEST_CASE("Campaign animals wander for 400 ticks, keep the occupancy and replay 
          " alive after 400 ticks, " + std::to_string(moved) + " away from their start tile");
 }
 
-// group-orders.md Q3: SEND_GROUP x y dir orders the last SET_GROUP's group to tile (x, y); dir -1 keeps the
-// facing.
+// unit-group-orders.md Q3: SEND_GROUP x y dir orders the last SET_GROUP's group to tile (x, y); dir -1 keeps
+// the facing.
 TEST_CASE("SEND_GROUP orders the last group to its tile", "[game][mission][units][group]") {
     const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 3 3 !SEND_GROUP 7 7 4"
                                         " !SET_GROUP 14 2 6 0 1 1 !SEND_GROUP 8 3 -1 !SEND_GROUP 9 9 7");
@@ -733,8 +733,8 @@ TEST_CASE("Broken SEND_GROUP commands warn and are skipped", "[game][mission][un
     }
 }
 
-// group-orders.md Q3: KaM Remake's map runs 1..MapX, so the vertex column and row past our last tile are on
-// it; the order is given and the members off the tiles go to the closest free ones (Q1).
+// unit-group-orders.md Q3: KaM Remake's map runs 1..MapX, so the vertex column and row past our last tile are
+// on it; the order is given and the members off the tiles go to the closest free ones (Q1).
 TEST_CASE("SEND_GROUP to the vertex row past the last tile is given", "[game][mission][units][group]") {
     for (const TilePos target : {TilePos{10, 5}, TilePos{5, 10}, TilePos{10, 10}}) {
         const std::string text = "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 1 1 !SEND_GROUP " +
@@ -752,7 +752,7 @@ TEST_CASE("SEND_GROUP to the vertex row past the last tile is given", "[game][mi
 }
 
 // T13 (movement review §12): a SEND_GROUP member takes its order in tick 1, before its action, and moves in
-// the same update (unit-walk.md L4 (b), group-orders.md Q3); then the group forms up facing `dir`.
+// the same update (unit-walk.md L4 (b), unit-group-orders.md Q3); then the group forms up facing `dir`.
 TEST_CASE("T13: SEND_GROUP members first move in tick 1 and form up at the target",
           "[game][mission][units][group]") {
     // A row facing north turns into a row facing south: each member walks straight south to the slot

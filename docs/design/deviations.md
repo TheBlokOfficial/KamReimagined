@@ -27,6 +27,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [65](#d65) | Cykl dnia i nocy | Rozgrywka | | Proponowane |
 | [66](#d66) | Minimapa przycięta do odkrytego obszaru | Rozgrywka | | Przyjęte |
 | [67](#d67) | Serwer multiplayer: lokalny i dedykowany | Rozgrywka | | Przyjęte |
+| [68](#d68) | Dźwięk: czat głosowy | Rozgrywka | | Kierunek |
 | [1](#d1) | Kafle przejść i maski | Techniczne | Teren i kamera | Przyjęte |
 | [4](#d4) | Model siatki | Techniczne | Teren i kamera | Przyjęte |
 | [5](#d5) | Przekątne układy rogów | Techniczne | Teren i kamera | Przyjęte |
@@ -159,7 +160,7 @@ dostanie je skonfigurowane z ustawień misji. Skrypty kampanii tylko tam, gdzie 
 **Remake:** kopanie kamienia spłaszcza teren przy każdym kopnięciu.
 **U nas:** nowe mapy (własny format, edytor, generator) pamiętają wysokość i rodzaj terenu pod złożem kamienia; góra kamienia nadpisuje wysokości tego gruntu, więc wykopanie jej odsłania zaprojektowaną równinę. Tylko kamień (węgiel zanika bez zmiany przechodniości, złoto i żelazo leżą w górach o stałej wysokości); stare mapy zostają przy mechanice Remake'a.
 **Dlaczego:** unikamy nienaturalnej, często niezabudowywalnej dziury po kamieniu.
-**Status:** Kierunek (sesja 84); odstępstwo do wpisania razem z formatem mapy, wpływ na G3 w [notatce sesji 84](../archive/sessions/2026-11/2026-11-11-economy-g3-impl-2.md).
+**Status:** Kierunek (sesja 84); odstępstwo do wpisania razem z formatem mapy, wpływ na G3 w notatce sesji 84.
 
 <a id="d45"></a>
 ### #45 Funkcje tylko z Remake'a z G1 i G3
@@ -205,9 +206,9 @@ dostanie je skonfigurowane z ustawień misji. Skrypty kampanii tylko tam, gdzie 
 ### #50 Wojsko 1:1 z Remake'iem na razie
 
 **Remake:** r16397: ruch i walka wojska według jego kodu.
-**U nas:** ruch i walka wojska wracają do zachowania Remake'a r16397. Cofane: [#17](#d17), [#18](#d18), [#19](#d19), [#21](#d21), [#22](#d22), [#23](#d23), [#24](#d24), [#28](#d28) oraz nieudokumentowana różnica B15 (popchnięty żołnierz nie dostaje ponownie rozkazu); po cofnięciu ich wpisy przechodzą do „Wycofane”. Zostają [#13](#d13) (tylko multiplayer), [#14](#d14) (zwierzęta), [#20](#d20) (przyjęte, ale niezaimplementowane, więc działa jak w Remake'u) i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów). Lista: [sim-differences.md](../archive/recon/army-fidelity-recon/sim-differences.md).
+**U nas:** ruch i walka wojska wracają do zachowania Remake'a r16397. Cofane: [#17](#d17), [#18](#d18), [#19](#d19), [#21](#d21), [#22](#d22), [#23](#d23), [#24](#d24), [#28](#d28) oraz nieudokumentowana różnica B15 (popchnięty żołnierz nie dostaje ponownie rozkazu); po cofnięciu ich wpisy przechodzą do „Wycofane”. Zostają [#13](#d13) (tylko multiplayer), [#14](#d14) (zwierzęta), [#20](#d20) (przyjęte, ale niezaimplementowane, więc działa jak w Remake'u) i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów). Lista: sim-differences.md.
 **Dlaczego:** spójna baza przed dalszymi zmianami; zob. [#44](#d44).
-**Status:** Przyjęte (decyzja właściciela, sesja 112); cofnięcia w sesji wojska (roadmapa).
+**Status:** Przyjęte (decyzja właściciela, sesja 112); cofnięcia w sesji wojska (`docs/status.md`).
 
 <a id="d57"></a>
 ### #57 Cele misji widoczne w grze
@@ -266,6 +267,14 @@ sama konsola, stawiany obok gry; pierwszy gracz, który na niego wejdzie, zostaj
 ma uprawnienia do zmiany mapy, ustawień i podobnych rzeczy.
 **Dlaczego:** zgodne z Remake'iem; zapisane jako kierunek produktu przed projektem multiplayera.
 **Status:** Przyjęte (kierunek właściciela, sesja 147). Realizacja razem z multiplayerem.
+
+<a id="d68"></a>
+### #68 Dźwięk: czat głosowy
+
+**Remake:** brak czatu głosowego.
+**U nas:** dźwięk przygotowany pod przyszły czat głosowy: mikrofon w tym samym backendzie co odtwarzanie (miniaudio), mikser strumieni PCM, wątek audio poza symulacją, później Opus oraz redukcja echa i szumu (nowe zależności, każda za zgodą w zleceniu). Głos idzie osobnym, zawodnym kanałem, nie przez komendy lockstepu.
+**Dlaczego:** czat głosowy w multiplayerze bez wpływu na determinizm symulacji.
+**Status:** Kierunek (przeniesiony z dawnej roadmapy, sesja 157). Realizacja razem z multiplayerem.
 
 # Część 2: Zmiany techniczne i drobne
 
@@ -552,10 +561,10 @@ ma uprawnienia do zmiany mapy, ustawień i podobnych rzeczy.
 **#24 Przeładowanie procarza przy domu.** Proponowane: `Cycle` ograniczony od dołu do 0 (`rangedHouseCycle()`, [ADR-0011](../decisions/0011-combat.md) pkt 16); warunkowe. Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, `Cycle` w `Byte` może się przekręcić; kod w historii gita.
 
 <a id="d25"></a>
-**#25 Ruch wojska: tryb alternatywny.** Proponowane: ustawienie meczu `standard` / `alternatywny` z kandydatami z [movement-recon](../archive/recon/movement-recon/README.md) (oddział nie rozłamuje się przy przeszkodach, szybciej formuje szyk). Wycofane (tryb usunięty w sesji 52, 2026-10-29); kod w historii gita.
+**#25 Ruch wojska: tryb alternatywny.** Proponowane: ustawienie meczu `standard` / `alternatywny` z kandydatami z movement-recon (oddział nie rozłamuje się przy przeszkodach, szybciej formuje szyk). Wycofane (tryb usunięty w sesji 52, 2026-10-29); kod w historii gita.
 
 <a id="d26"></a>
-**#26 Ruch wojska: tryb `Flow` (v2).** Proponowane: trzecia wartość ustawienia meczu, oddział jako jeden organizm (sloty przydzielane raz na rozkaz, zamiany celów, wspólne pole marszu; [ADR-0013](../decisions/0013-flow-movement-mode.md), [raport sesji 33](../archive/sessions/2026-10/2026-10-24-std-movement-fidelity.md)). Wycofane (tryb usunięty w sesji 52, 2026-10-29); kod w historii gita.
+**#26 Ruch wojska: tryb `Flow` (v2).** Proponowane: trzecia wartość ustawienia meczu, oddział jako jeden organizm (sloty przydzielane raz na rozkaz, zamiany celów, wspólne pole marszu; [ADR-0013](../decisions/0013-flow-movement-mode.md), raport sesji 33). Wycofane (tryb usunięty w sesji 52, 2026-10-29); kod w historii gita.
 
 <a id="d28"></a>
 **#28 Zamiana slotów w oddziale.** Proponowane: członek dochodzący do zajętego slotu zamienia się z kolegą celami, zamiast go pchać. Wycofane (sesja 123, 2026-11-22): wrócono do Remake r16397, członek pcha stojącego kolegę; kod w historii gita.

@@ -31,5 +31,5 @@
   "expect": [
     { "by": 260, "group": "column", "alive": 12, "orderDone": true, "onSlots": true, "inside": [26, 0, 45, 12] }
   ],
-  "knownBug": "units of a two-wide column stand 50+ ticks at the mouth of a one-wide pass (unit #6 at (13,4), stall at tick 122) and the group is on slots only after tick 300 (roadmap: Odłożone, Wojsko, waiting behind comrades)"
+  "knownBug": "units of a two-wide column stand 50+ ticks at the mouth of a one-wide pass (unit #6 at (13,4), stall at tick 122) and the group is on slots only after tick 300 (backlog B-002, waiting behind comrades)"
 }

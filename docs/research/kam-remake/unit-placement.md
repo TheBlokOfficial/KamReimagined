@@ -203,7 +203,7 @@ Cel: jednostki z misji stoją tam, gdzie w Remake, z tym samym kierunkiem; bez A
 
 ## Uzupełnienia (O1–O6)
 
-Skróty ścieżek: `T` = `Ref\terrain\KM_Terrain.pas`, `WC` = `Ref\terrain\KM_TerrainWalkConnect.pas`, `UG` = `Ref\units\KM_UnitGroup.pas`, `MS` = `Ref\mission\KM_MissionScript_Standard.pas`, `H` = `Ref\hands\KM_Hand.pas`, `TS` = `Ref\res\KM_ResTileset.pas`. Uzupełnia pytania O1, O2, O5, O6 z `docs/archive/reviews/units.md` §12. O3 jest w `unit-render.md` (Uzupełnienia).
+Skróty ścieżek: `T` = `Ref\terrain\KM_Terrain.pas`, `WC` = `Ref\terrain\KM_TerrainWalkConnect.pas`, `UG` = `Ref\units\KM_UnitGroup.pas`, `MS` = `Ref\mission\KM_MissionScript_Standard.pas`, `H` = `Ref\hands\KM_Hand.pas`, `TS` = `Ref\res\KM_ResTileset.pas`. Uzupełnia pytania O1, O2, O5, O6 z `units.md` (przegląd, w historii git) §12. O3 jest w `unit-render.md` (Uzupełnienia).
 
 ### O1. Warunki flag przechodniości `tpWalk/tpWolf/tpFish/tpCrab` (`T:3752-3863`)
 

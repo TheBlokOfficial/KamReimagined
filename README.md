@@ -7,7 +7,7 @@ to the player is recorded in the [deviations register](docs/design/deviations.md
 The reference for game behaviour and asset formats is [KaM Remake](https://github.com/reyandme/kam_remake). Its code
 is not carried over.
 
-**Status and plan:** [docs/roadmap.md](docs/roadmap.md).
+**Status and plan:** [docs/status.md](docs/status.md); document map in [docs/README.md](docs/README.md).
 
 ## Requirements
 - Windows 10/11 and JetBrains CLion (includes MinGW-w64, CMake and Ninja)
@@ -89,7 +89,7 @@ that match.
 | `CLAUDE.md`, `.claude/heliotrop/contract.md` | Project rules; the agents' working process: flow, checks, documents, decisions |
 
 ## Documentation
-- [Roadmap](docs/roadmap.md)
+- [Status](docs/status.md)
 - [Architecture](docs/architecture/overview.md)
 - [Project rules](CLAUDE.md) and [agents' working contract](.claude/heliotrop/contract.md)
 - [Decisions](docs/decisions/)

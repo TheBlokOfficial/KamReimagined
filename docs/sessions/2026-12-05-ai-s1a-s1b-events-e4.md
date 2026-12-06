@@ -2,20 +2,20 @@
 
 **Mission events.** E3 steps 4-6 merged: deleted message ids are saved (save container v4, older saves are rejected
 as Incompatible) and the save header's `mapPath` is `maps:`/`campaigns:`-relative. E4 merged in three parts
-([e4-map.md](../design/mission-events-recon/e4-map.md)): `walk` and `attackHouse` event actions call `orderGroup*`
+([e4-map.md](../recon/mission-events-recon/e4-map.md)): `walk` and `attackHouse` event actions call `orderGroup*`
 directly with `OrderSource::Mission` (world save v87; a dead group, an empty house or an unreachable target skips the
 action), groups are referenced by a member tile resolved after `populateWorld` (an unresolved tile is a load error),
 and the importer reads `GroupOrderWalk`/`GroupOrderAttackHouse` including array-named groups. TPR06/07/08/10, TSK02,
 TSK08 and TSK19 now carry group actions. TSK03's spawn-then-walk is Deferred.
 
-**AI.** S1a merged ([s1a-map.md](../design/enemy-ai-recon/s1a-map.md)): `data::AiSetup` from `SET_AI_PLAYER`,
+**AI.** S1a merged ([s1a-map.md](../recon/enemy-ai-recon/s1a-map.md)): `data::AiSetup` from `SET_AI_PLAYER`,
 `SET_AI_START_POSITION`, `TROUP_PARAM` and `SET_AI_DEFENSE`; only the local hand is human, `SET_AI_PLAYER` hands get
 `ai::ClassicController`, others none; the controller runs every 27 ticks (`(tick + hand) % 27`) and walks idle groups
 to defence positions with their facing; `PlayerView` gained `groupType`, `leaderTile`, `canGroupWalkTo`;
 `diagLength100` moved to `sim/direction.hpp`. S1b-1 (scenario `players[].ai`, controllers in the harness, the
 `unitsPerRow` expectation, `ai_defence_walks_to_position.json`) and S1b-2 (radius, re-sort, size-aware positions with
 the CanAccept/restock link of a 1-man group, formation with the walk, walk repeat for idle holders) are merged
-([s1b-map.md](../design/enemy-ai-recon/s1b-map.md)).
+([s1b-map.md](../recon/enemy-ai-recon/s1b-map.md)).
 
 **Open for S1b-3.** The 1-man split-link: split and link apply a tick after the command and the command returns no
 group id, so a naive split-link takes two cycles (54 ticks) where Remake takes one. Recommendation: keep Remake's

@@ -9,7 +9,7 @@ Phase 4 turns the start of the game into a menu: main page, single map list, loa
 `Application` starts one mission from the command line, frees the game data after the first world and has no screens, no
 saves from the UI and no settings file. The observable layout and rules come from the Remake research and are pinned in
 the design note [main-menu.md](../design/main-menu.md); its review is
-[reviews/main-menu.md](../design/reviews/main-menu.md). This ADR fixes the technical design. Later phase 4 items (pause
+reviews/main-menu.md. This ADR fixes the technical design. Later phase 4 items (pause
 menu, end screen, mission goals, sound) add to it without redesign.
 
 ## Decision
@@ -92,7 +92,7 @@ page). The edit box and character callback come with the pause menu. Slice-level
 **Command line.** `--map` and `--scenario` still start a match directly and return to the menu when it ends. With no
 arguments the game opens the menu; the generated test world needs `--map-size` or `--map-seed`.
 
-**Slices.** M1 to M15 in the note's Slices section, which the roadmap repeats.
+**Slices.** M1 to M15 in the note's Slices section, which status.md repeats.
 
 **Owner decisions** (in the note): no Remake files at run time and a portable installation, the label under the logo
 ([#51](../design/deviations.md#d51)), modern display settings ([#52](../design/deviations.md#d52)), and tutorials
@@ -113,4 +113,4 @@ shown disabled until our own mission event format.
 We gain a menu that reaches every phase 4 item, saves valid at any frame, a replay-ready container, and match assembly
 shared by the menu, the command line and tests. We lose compatibility of old saves with every rules change (a new
 fingerprint) and take one `sim` format bump (version 76), which needs its own mapping and implementation slice. Next:
-the slices in the roadmap, with the error page early; research of the brightness formula and the mission goals.
+the slices in status.md, with the error page early; research of the brightness formula and the mission goals.

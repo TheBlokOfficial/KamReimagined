@@ -11,7 +11,7 @@ Phase 5 brings the scripted behaviour of the TSK and TPR missions: timed message
 attack response and unit block, start-time fog cover, reveal and sharing, AI hunger and economy settings. Remake's
 behaviour is in [campaign-scripts-difficulty.md](../research/kam-remake/campaign-scripts-difficulty.md) (patterns
 P1-P14) and [mission-messages.md](../research/kam-remake/mission-messages.md), our code map in
-[mission-events-recon/code-map.md](../design/mission-events-recon/code-map.md). The design note
+[mission-events-recon/code-map.md](../recon/mission-events-recon/code-map.md). The design note
 [mission-events.md](../design/mission-events.md) holds the detail; its review is
 [reviews/mission-events-review.md](../design/reviews/mission-events-review.md). This ADR fixes the technical decisions
 and the slices. It does not repeat the note.
@@ -56,20 +56,7 @@ supersedes [ADR-0026](0026-house-unlock.md)'s sentence that the unlock format is
 validates counts, trees, hands, kinds, indices and log lengths. `randomCondition` draws from the `MissionStart` domain
 with separate salts for units and groups.
 
-**Slices.** Each at most about 300 production lines. R0b (script runtime timing) and the mapping slice run before E2;
-E1-E3 merge back to back so the first message is visible with the first merge.
-
-| # | Goal | Files (area) | Lines |
-|---|---|---|---|
-| E1 | Shared script reader (unlock importer moved onto it), events file v1 with `time` and `message`, importer P6 and the difficulty frame for all 34 missions, CMake stamp | `tools/asset_import`, `data`, `src/app/CMakeLists.txt` | ~280 |
-| E2 | `EventState` full layout, slot 15b, `message`, `MissionMessage`, log, save and bump, `content` load, scenario `events` and expect `message` | `sim`, `content` | ~270 |
-| E3 | Message stack and window, LIBX text, open, close, delete, horn at gain 4 via an audio gain overload; first visible slice: TSK04 tick 10 | `game`, `ui`, `audio` | ~250 |
-| E4 | Group actions with `OrderSource::Mission`, group and house references, importer P7, P8; visible: TPR06 waves, TSK02 attack | `sim`, `content`, `tools/asset_import` | ~260 |
-| E5a | JSON `count`/`all`/`any`/`outcome`, importer P10; visible: TSK01 armies-dead message | `data`, `content`, `tools/asset_import` | ~150 |
-| E5b | `on attacked` with attacker binding on the `UnitAttacked` event added by [ADR-0030](0030-enemy-ai.md) S2 (reused, not added again), importer P9; visible: TSK01 attack response | `sim`, `content`, `tools/asset_import` | ~150 |
-| E6 | `fogShare` as fog-group input, `coverFog`, `reveal`, `revealAroundOwn`, start order; importer P4, P5; visible: TPR01 start view | `content`, `sim` fog, `tools/asset_import` | ~250 |
-| E7 | Start `randomCondition` (P3); visible as AI troops getting hungry | `content`, `sim`, `tools/asset_import` | ~120 |
-| E8 | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2) | `sim`, `content`, `tools/asset_import` | ~200 |
+Slices and their status: [status.md](../status.md).
 
 **Dependencies on ADR-0029.** E6 needs S1 (fog groups), S3 (alliance test, `fog` header) and S4 (`!CLEAR_UP`). E4's
 fog exemption is enforced where S7 adds the gates; the TSK02 dynamic-fog scenario lands with whichever of E4 and S7
@@ -90,5 +77,4 @@ merges later. E1-E3, E5a, E5b and E7 do not depend on fog. E8 waits for the AI s
 ## Consequences
 We gain the TSK and TPR scripted behaviour as deterministic, saved and hashed data with no script engine, and the
 message stack that house and troop notices will reuse. We accept that Remake's exact random hunger values are not
-reproduced, only their range, and that any script off the recognised frame fails the build import. Next: R0b and the
-mapping slice, then E1-E3 in one session.
+reproduced, only their range, and that any script off the recognised frame fails the build import.

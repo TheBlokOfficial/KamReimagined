@@ -1,6 +1,6 @@
 # Walka na poziomie oddziału (KaM Remake)
 
-Źródło: `D:\Projekty\kam_remake_ref\src` (checkout `c24539f`, tylko do odczytu). Wzorzec: wydanie **r16397**. Znaczniki: **Observable** = widoczne dla gracza, **Internal** = implementacja Remake'a (kontekst dla design review, nie specyfikacja). Rozkazy ruchu, `OrderWalk`, Hungarian, `CheckOrderDone` dla `goWalkTo`, bramka `CanTakePlayerOrders`, miejsca podmiany reguły „wymuszonej walki”: [group-orders.md](group-orders.md) (nie powtarzam). Kursory, klik PPM i dźwięk `spAttack`: [gui-selection-orders.md](gui-selection-orders.md) §Atak. Pojedynczy wojownik (wybór celu `UnitsHitTestWithinRad`, akcja `Fight`, obrażenia) i szybkość chodu: poza zakresem (`unit-walk.md`).
+Źródło: `D:\Projekty\kam_remake_ref\src` (checkout `c24539f`, tylko do odczytu). Wzorzec: wydanie **r16397**. Znaczniki: **Observable** = widoczne dla gracza, **Internal** = implementacja Remake'a (kontekst dla design review, nie specyfikacja). Rozkazy ruchu, `OrderWalk`, Hungarian, `CheckOrderDone` dla `goWalkTo`, bramka `CanTakePlayerOrders`, miejsca podmiany reguły „wymuszonej walki”: [unit-group-orders.md](unit-group-orders.md) (nie powtarzam). Kursory, klik PPM i dźwięk `spAttack`: [gui-selection-orders.md](gui-selection-orders.md) §Atak. Pojedynczy wojownik (wybór celu `UnitsHitTestWithinRad`, akcja `Fight`, obrażenia) i szybkość chodu: poza zakresem (`unit-walk.md`).
 
 Ścieżki skrócone: `U` = `units\KM_UnitGroup.pas`, `W` = `units\KM_UnitWarrior.pas`, `S` = `units\actions\KM_UnitActionStormAttack.pas`, `T` = `units\tasks\KM_UnitTaskAttackHouse.pas`, `AF` = `units\actions\KM_UnitActionFight.pas`, `AW` = `units\actions\KM_UnitActionWalkTo.pas`, `UN` = `units\KM_Units.pas`, `GU` = `gui\pages_game\KM_GUIGameUnit.pas`, `GIP` = `game\gip\KM_GameInputProcess.pas`, `RU` = `res\KM_ResUnits.pas`, `H` = `hands\KM_Hand.pas`, `D` = `common\KM_Defaults.pas`.
 
@@ -22,7 +22,7 @@ Wpisy samego r16397 (`Changelog.txt:24-47`) związane z tematem są **już w r16
 
 | Krok | Zachowanie | Źródło |
 |---|---|---|
-| Wywołanie gracza | Klik PPM na wroga → komenda `gicArmyAttackUnit` → `srcGroup.OrderAttackUnit(cel, True)`; egzekutor **nie** sprawdza `CanTakePlayerOrders` (tylko UI) - **Internal** | GIP:1008; group-orders.md Q4 |
+| Wywołanie gracza | Klik PPM na wroga → komenda `gicArmyAttackUnit` → `srcGroup.OrderAttackUnit(cel, True)`; egzekutor **nie** sprawdza `CanTakePlayerOrders` (tylko UI) - **Internal** | GIP:1008; unit-group-orders.md Q4 |
 | Cel już umiera | `IsDeadOrDying` → rozkaz ignorowany bez śladu | U:1353 |
 | Tylko wróg | `Alliances[owner celu] <> atEnemy` → ignorowany (też sojusznik, neutralny) | U:1356 |
 | Napastnicy | `aClearOffenders and CanTakePlayerOrders` → `ClearOffenders` (lista napastników pusta) | U:1358-1359 |
@@ -32,7 +32,7 @@ Wpisy samego r16397 (`Changelog.txt:24-47`) związane z tematem są **już w r16
 
 | Aspekt | Zachowanie | Źródło |
 |---|---|---|
-| Podejście | Rozkaz = marsz w szyku na **kafel, na którym cel stoi w momencie wydania** (`aUnit.PositionNext`): wywołanie `OrderWalk(.., wtokNone, dirNA)` - te same reguły co marsz: Hungarian, dowódca na punkcie celu (kafel wroga, `Exact` o ile przechodni), reszta na miejscach szyku wokół niego, każdy członek idzie własną trasą | U:1441; group-orders.md Q1 |
+| Podejście | Rozkaz = marsz w szyku na **kafel, na którym cel stoi w momencie wydania** (`aUnit.PositionNext`): wywołanie `OrderWalk(.., wtokNone, dirNA)` - te same reguły co marsz: Hungarian, dowódca na punkcie celu (kafel wroga, `Exact` o ile przechodni), reszta na miejscach szyku wokół niego, każdy członek idzie własną trasą | U:1441; unit-group-orders.md Q1 |
 | Kierunek szyku | Kierunek **poprzedni** `fOrderLoc.Dir` (a gdy `dirNA` - kierunek dowódcy), **nie** w stronę wroga | U:1913-1919 |
 | Rozdział celów | **Brak przydziału „członek → wróg”.** Każdy członek dostaje tylko `SetAttackingUnit(cel)` (znacznik „idę do tego wroga”), a walczy z tym, kogo sam znajdzie (`CheckForEnemy`: co 6 ticków, przy każdym kroku marszu): pierwszy wróg w zasięgu 1 kafla, niekoniecznie klikniętego. Znacznik wpływa tylko na to, którego napastnika wybiera dołączający pomocnik (§4.5) | U:1444-1446; W:490-494, 1110; AW:1213-1218 |
 | Skrypt | Rozkaz woła `OrderWalk`, więc wyzwala też zdarzenie skryptu `ProcGroupOrderMove`, potem `ProcGroupOrderAttackUnit` - **Internal**, widoczne tylko dla skryptów | U:1938, 1454 |
@@ -57,7 +57,7 @@ Wykonywane co 7 ticków i **tylko gdy żaden członek nie jest w walce** z wojow
 | Cel osiągnięty, walka trwa | Przy `InFight` kontrola jest pomijana; rozkaz trwa do końca walki. Po walce bezczynni członkowie wracają na miejsca szyku wokół ostatniej pozycji celu (U:1095-1100) | U:2281 |
 
 - **Observable**: oddział nie „namierza” konkretnego żołnierza; idzie na punkt, gdzie stał wróg, i podąża za nim z opóźnieniem (do 7-28+ ticków), po jego zniknięciu atakuje najbliższego z jego oddziału. Gdy do wroga nie ma trasy, decyduje akcja chodu członka (poza zakresem, `unit-walk.md`); rozkaz grupy trwa, aż cel zginie/zniknie lub gracz wyda nowy.
-- `Halt` w trakcie ataku: `OrderWalk` na następny kafel dowódcy (U:1508), opis w group-orders.md Q2.
+- `Halt` w trakcie ataku: `OrderWalk` na następny kafel dowódcy (U:1508), opis w unit-group-orders.md Q2.
 
 ### 1.3 Grupa ranged (**Observable**, U:1361-1436)
 
@@ -165,7 +165,7 @@ Wykonywane co 7 ticków i **tylko gdy żaden członek nie jest w walce** z wojow
 | `CanTakePlayerOrders` | `(IsRanged or not InFight) and not fBlockPlayerOrders` | U:715-718 |
 | `IsIdleToAI` | m.in. `not InFight(True)` (liczy też bitwy z cywilami) i `fOffenders.Count = 0` | U:1218-1230 |
 
-### 4.2 Wejście w walkę (**Observable**; szczegóły wyzwalaczy w group-orders.md Q4)
+### 4.2 Wejście w walkę (**Observable**; szczegóły wyzwalaczy w unit-group-orders.md Q4)
 
 | Skąd | Zachowanie | Źródło |
 |---|---|---|
@@ -182,7 +182,7 @@ Wykonywane co 7 ticków i **tylko gdy żaden członek nie jest w walce** z wojow
 | Członek | Walka kończy się, gdy nie ma przeciwnika w zasięgu (`ExecuteValidateOpponent` → `arActDone`) | AF:224-228 |
 | Grupa: czyszczenie napastników | `OffendersPrune` (co 5 ticków, §4.4) usuwa z listy martwych, sojuszników i (melee) tych, z którymi nikt nie walczy | U:852-921 |
 | Grupa: powrót do rozkazu | Gdy usunięto ostatniego napastnika → `OrderRepeat` (domyślnie `aForced = True`; wyjątek: po śmierci członka i po `OrderLinkTo` wołane z `False`) - ponawia **bieżący rozkaz grupy** (`goWalkTo` → ponowny marsz na `fOrderLoc` z Hungarian; `goAttackUnit/House` → ponowny atak, jeśli cel żyje; `goNone` → `OrderHalt` na `fOrderLoc`; `goStorm` nic) | U:913-915, 1606-1617 |
-| Rozkaz `fOrder` | Nigdy nie zmieniany przez samo wejście w walkę | group-orders.md Q4 |
+| Rozkaz `fOrder` | Nigdy nie zmieniany przez samo wejście w walkę | unit-group-orders.md Q4 |
 | Wznowienie kontroli | `CheckOrderDone` wraca, gdy melee: brak członka `InFight`; ranged: nie wszyscy w walce | U:2276-2285 |
 | Wypadnięcie z listy łuczników | Brak walczących i napastnicy poza zasięgiem → `ClearOffenders` + `OrderRepeat` (łucznicy zapominają o tych, do których nie dojdą) | U:954-958 |
 
@@ -227,7 +227,7 @@ Zachowanie, gdy grupę zaatakowano w czasie bezczynności lub marszu (bez rozkaz
 | 3. Pomoc grupy | W ciągu ≤ 5 ticków kolejny `CheckForFight`: wszyscy pozostali melee (nie-walczący) idą na kafel napastnika i walczą (§4.5) | U:925-985 |
 | 4. Rozkaz grupy | `fOrder` bez zmian (np. `goWalkTo` → marsz **wstrzymany**: `CheckOrderDone` pomijane, ale członkowie nie wiodący walki dalej idą na swoje miejsca, dopóki `CheckForFight` ich nie przekieruje) | U:2281 |
 | 5. Koniec | §4.3: po usunięciu ostatniego napastnika `OrderRepeat` → marsz wznowiony na `fOrderLoc` (Hungarian od bieżących pozycji) | U:913-915 |
-| Gracz w trakcie | Melee w walce nie przyjmuje rozkazów gracza i skryptu (UI szare przyciski; PPM po puszczeniu cicho nic); łucznicy przyjmują i mogą się wycofać | group-orders.md Q4 |
+| Gracz w trakcie | Melee w walce nie przyjmuje rozkazów gracza i skryptu (UI szare przyciski; PPM po puszczeniu cicho nic); łucznicy przyjmują i mogą się wycofać | unit-group-orders.md Q4 |
 | Łucznicy | Reagują `OrderFight` na napastników w zasięgu; reszta stoi; po walce `OrderRepeat` | U:937-958 |
 | Brak komunikatu | Kod grupy i członka nie wyświetla żadnego komunikatu „jednostki atakowane” ani nie gra dźwięku alarmu (Grep po `src\units`: jedyny `ShowMessage` w `KM_UnitGroup.pas`, `KM_UnitWarrior.pas` i `KM_UnitActionFight.pas` to głód grupy, §7) | U:2000 |
 

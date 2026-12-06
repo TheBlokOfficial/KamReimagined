@@ -1,7 +1,7 @@
 # Wojownik w walce: wykrywanie, cel, śledzenie, wyjście (KaM Remake)
 
 Repo referencyjne: `D:\Projekty\kam_remake_ref\src` (checkout `c24539f`, tylko do odczytu). Status: kompletne (luki w "Otwarte pytania"). Znaczniki: **Observable** = widoczne dla gracza, **Internal** = jak robi to Remake.
-Zakres: poziom pojedynczego wojownika i jego styk z grupą. Fazy ciosu i obrażenia (`KM_UnitActionFight.pas`), rozkazy ruchu grupy (`group-orders.md`) i fizyka chodu (`unit-walk.md`) to osobne raporty; tu tylko odsyłacze.
+Zakres: poziom pojedynczego wojownika i jego styk z grupą. Fazy ciosu i obrażenia (`KM_UnitActionFight.pas`), rozkazy ruchu grupy (`unit-group-orders.md`) i fizyka chodu (`unit-walk.md`) to osobne raporty; tu tylko odsyłacze.
 
 Skróty ścieżek: `W` = `units/KM_UnitWarrior.pas`, `G` = `units/KM_UnitGroup.pas`, `U` = `units/KM_Units.pas`, `WT` = `units/actions/KM_UnitActionWalkTo.pas`, `AF` = `units/actions/KM_UnitActionFight.pas`, `AW` = `units/actions/KM_UnitActionAbandonWalk.pas`, `T` = `terrain/KM_Terrain.pas`, `H` = `hands/KM_HandsCollection.pas`, `AI` = `ai/KM_AISetup.pas`, `TA` = `units/tasks/KM_UnitTaskAttackHouse.pas`.
 
@@ -112,7 +112,7 @@ Bramki `FindEnemy` (`W:682-718`): `CanInterruptAction` musi być prawdą, inacze
 | Rozkaz ataku wygasły | `fNextOrder = woAttackUnit` z martwym celem jest zerowany w `TakeNextOrder` | `W:893-895` | Internal |
 
 - **Observable**: "pomoc towarzyszom" jest losowa w obrębie grupy (po jednym losowaniu na bezczynnego członka co 5 ticków, o ile nie ma jeszcze przypisanego napastnika); nie ma preferencji najbliższego.
-- Lista napastników: dopisywanie (`Member_PickedFight`) tylko wojowników i bez duplikatów (`G:840-849`); czyszczenie (`OffendersPrune`) - `group-orders.md` Q4, plus szczegóły `G:874-889` (martwy / sojusznik zawsze; łucznicy, gdy grupa walczy wręcz z melee i nikt z grupy nie walczy z tym łucznikiem; melee-grupy, z którymi nikt nie walczy).
+- Lista napastników: dopisywanie (`Member_PickedFight`) tylko wojowników i bez duplikatów (`G:840-849`); czyszczenie (`OffendersPrune`) - `unit-group-orders.md` Q4, plus szczegóły `G:874-889` (martwy / sojusznik zawsze; łucznicy, gdy grupa walczy wręcz z melee i nikt z grupy nie walczy z tym łucznikiem; melee-grupy, z którymi nikt nie walczy).
 
 ## Q3 Śledzenie poruszającego się celu
 
@@ -143,7 +143,7 @@ Ticker zwiększa się tylko w sprawdzeniach, w których cel jest poza `fOrderLoc
 |---|---|---|---|
 | Członek melee z `CheckForFight` | co 5 ticków powtarza `OrderWalk(offender.PositionNext, False)`: **cel marszu odświeżany co 5 ticków**, bo napastnik się porusza | `G:963-985` | Observable |
 | Przejęcie rozkazu marszu w trakcie chodu | bez nowej akcji: `GetClosestTile(cel, Position, passability, exact=False, True)` + `ChangeWalkTo(loc, 0)`; trasa przeliczana po dojściu do bieżącego węzła (`unit-walk.md` Q1 "Nowy rozkaz w trakcie kroku") | `W:899-911` | Observable |
-| `Exact = False` | cel zajęty przez wroga → najbliższy wolny kafel w spirali (256 indeksów, `group-orders.md` Q1): melee staje obok wroga, nie na nim | `W:906`, `T:4171-4208` | Observable |
+| `Exact = False` | cel zajęty przez wroga → najbliższy wolny kafel w spirali (256 indeksów, `unit-group-orders.md` Q1): melee staje obok wroga, nie na nim | `W:906`, `T:4171-4208` | Observable |
 | Przeliczanie trasy w `WalkTo` do `fTargetUnit` | ten mechanizm istnieje (`WT:1196-1207`, okres `Round(odl) div 8`), ale walka go **nie używa**: wojownik nie wywołuje `SetActionWalkToUnit` (kod pościgu `ChaseTargetUnit` jest zakomentowany `W:992-1029`) | `unit-walk.md` Q2 | Internal |
 | Łucznik, `goAttackUnit` | co 7 ticków: dowódca dalej niż `RangeMax` od celu → `OrderAttackUnit(cel, False)` (nowa trasa do kafla w zasięgu 10.99 od `cel.PositionNext`, kierunek w stronę celu); inaczej każdy bezczynny członek: na slocie lub w zasięgu → obrót w stronę celu + `CheckForEnemy`, w przeciwnym razie `OrderWalk(slot)`. Brak trasy → rozkaz porzucony (`goNone`) | `G:1041-1074, 1361-1396` | Observable |
 | Łucznik w sekwencji | bez ticker follow; sprawdzenie zasięgu co 7 ticków (pomijane, gdy **wszyscy** łucznicy walczą) | `G:2276-2279` | Observable |
@@ -183,7 +183,7 @@ Wtedy akcja się **odblokowuje** i woła `FindEnemy` (te same reguły Q1, bez br
 | Pytanie | Odpowiedź | Źródło | Tag |
 |---|---|---|---|
 | Czy melee może wyjść z walki wbrew woli (rozkaz, wycofanie)? | **nie**: akcja `Locked`, `CanBeInterrupted = not Locked`; rozkaz wisi w `fNextOrder` i jest przejęty dopiero po końcu walki (`TakeNextOrder` ponawiane co tick) | `AF:66, 388-391`; `W:914, 1107-1108` | Observable (miękka reguła) |
-| Łucznik? | tak, gdy rozkaz jest wymuszony (`fNextOrderForced`; `OrderWalk` domyślnie `aForced = True`); rozkaz niewymuszony (`OrderRepeat(False)`) nie przerywa | `AF:390`; `W:587`; `group-orders.md` Q4 | Observable |
+| Łucznik? | tak, gdy rozkaz jest wymuszony (`fNextOrderForced`; `OrderWalk` domyślnie `aForced = True`); rozkaz niewymuszony (`OrderRepeat(False)`) nie przerywa | `AF:390`; `W:587`; `unit-group-orders.md` Q4 | Observable |
 | Melee walczące z **cywilem** | dla grupy jest "nie w walce" (`InFight` bez cywili), więc `CheckForFight` wysyła je na napastnika, ale akcja jest `Locked` → rozkaz czeka do końca walki z cywilem. `FindEnemy` w trakcie takiej walki zwraca `nil` (bramka `CanInterruptAction`), więc wojownik, który nadejdzie, nie zmienia przeciwnika | `G:963-985`; `W:472-477, 688` | Observable (miękka reguła) |
 | Przejście do następnego wroga bez pauzy | tak, tą samą akcją, o ile `FindEnemy` coś znajdzie | `AF:205-223` | Observable |
 | Zmiana przeciwnika w trakcie walki, gdy cel nadal ważny | **nie** | `AF:190-229` | Observable |
@@ -193,7 +193,7 @@ Wtedy akcja się **odblokowuje** i woła `FindEnemy` (te same reguły Q1, bez br
 | Etap | Zachowanie | Źródło | Tag |
 |---|---|---|---|
 | Poziom wojownika | brak automatycznego powrotu: `fOrder`/`fOrderLoc` zostają, ale `UpdateState` nie wznawia marszu; jednostka stoi w `Stay(50)` | `W:1086-1127` | Internal |
-| Grupa wraca do rozkazu | `CheckOrderDone` co 7 ticków (znów aktywne, gdy żaden członek melee nie walczy) odsyła bezczynnych na sloty (`goWalkTo`); `OffendersPrune` co 5 ticków; ostatni napastnik usunięty → `OrderRepeat` | `G:2273-2285`, `G:905-916`; `group-orders.md` Q2, Q4 | Observable |
+| Grupa wraca do rozkazu | `CheckOrderDone` co 7 ticków (znów aktywne, gdy żaden członek melee nie walczy) odsyła bezczynnych na sloty (`goWalkTo`); `OffendersPrune` co 5 ticków; ostatni napastnik usunięty → `OrderRepeat` | `G:2273-2285`, `G:905-916`; `unit-group-orders.md` Q2, Q4 | Observable |
 | Rozkaz ataku jednostki | melee kontynuuje pościg według Q3 (rozkaz grupy się nie zmienia) | `G:1076-1114` | Observable |
 | Łucznik | bez napastników w zasięgu → `ClearOffenders` + `OrderRepeat` | `G:952-958` | Observable |
 
@@ -201,11 +201,11 @@ Wtedy akcja się **odblokowuje** i woła `FindEnemy` (te same reguły Q1, bez br
 
 | Sytuacja | Wynik dla wojownika w walce melee | Wynik dla łucznika w walce | Źródło | Tag |
 |---|---|---|---|---|
-| Rozkaz marszu (gracz, skrypt) | ignorowany do końca walki (wisi w `fNextOrder`); UI i skrypt go nie wydają dla grupy w walce | przerywa walkę (wymuszony) | `AF:388-391`; `group-orders.md` Q4 | Observable |
+| Rozkaz marszu (gracz, skrypt) | ignorowany do końca walki (wisi w `fNextOrder`); UI i skrypt go nie wydają dla grupy w walce | przerywa walkę (wymuszony) | `AF:388-391`; `unit-group-orders.md` Q4 | Observable |
 | `CheckForFight`: marsz do napastnika (melee) | j.w. dla walczących; niewalczący idą | n/d (łucznicy dostają `OrderFight`) | `G:963-985` | Observable |
 | Rozkaz ataku jednostki / `OrderFight` | melee: wisi do końca walki; łucznik: `FightEnemy(cel)` przerywa bieżącą walkę | tak | `W:930-938`; `AF:390` | Observable |
 | Rozkaz ataku domu / szturm | wisi do końca walki (`CanInterruptAction` fałszywe); przy akcji `WalkTo` najpierw `AbandonWalk` | wymuszony przerywa | `W:940-978` | Observable |
-| Śmierć członka w walce | `OrderRepeat(False)` tylko gdy `CanTakePlayerOrders and not InFight` | j.w. | `G:803-833`; `group-orders.md` Q3-Q4 | Observable |
+| Śmierć członka w walce | `OrderRepeat(False)` tylko gdy `CanTakePlayerOrders and not InFight` | j.w. | `G:803-833`; `unit-group-orders.md` Q3-Q4 | Observable |
 | Wróg wchodzi w zasięg, gdy wojownik idzie | melee: walka na najbliższym kafelku przybycia (Q1); łucznik: nie reaguje w marszu | j.w. | `WT:1213-1218`; `W:667` | Observable |
 | Nowy rozkaz grupy bez walki | `ChangeWalkTo` bez zatrzymania, jeśli już idzie; inaczej `CanInterruptAction` | j.w. | `W:899-927` | Observable |
 
@@ -219,7 +219,7 @@ Wtedy akcja się **odblokowuje** i woła `FindEnemy` (te same reguły Q1, bez br
 | M4 | Wyjście melee | tylko gdy `ExecuteValidateOpponent` unieważni przeciwnika i `FindEnemy` zwróci nil; w międzyczasie `Locked` | `AF:190-229, 388-391` |
 | M5 | Wyjście łucznika | rozkaz wymuszony albo jak M4 | `AF:390` |
 | M6 | Cywil nie jest "w walce" | `InFight(False)` wymaga przeciwnika `TKMUnitWarrior` | `W:472-477` |
-| M7 | Grupa melee "w walce" | dowolny członek `InFight` → brak `CheckOrderDone` i brak rozkazów gracza; łucznicy: wszyscy `InFight` | `G:2273-2285`; `group-orders.md` Q4 |
+| M7 | Grupa melee "w walce" | dowolny członek `InFight` → brak `CheckOrderDone` i brak rozkazów gracza; łucznicy: wszyscy `InFight` | `G:2273-2285`; `unit-group-orders.md` Q4 |
 | M8 | Przeciwnik wybrany losowo (a nie najbliższy) | `FEAT_ARCHER_RANDOM_TARGETS = True` | `Defaults.pas:88` |
 | M9 | Łucznik nie szuka w marszu ani odwrócony | `IsRanged ∧ (¬IsIdle ∨ (FaceDir ≠ Direction ∧ FaceDir ≠ dirNA))` | `W:667` |
 | M10 | `CheckForEnemy` zwraca prawdę mimo braku walki | wróg znaleziony, ale `WithinFightRange` fałszywe (rzadko, np. zaokrąglenie); w `WalkTo` przerywa przebieg ticka | `W:670-677`; `WT:1215-1218` |
@@ -252,7 +252,7 @@ Wtedy akcja się **odblokowuje** i woła `FindEnemy` (te same reguły Q1, bez br
 
 - Dokładne `WalkTo.CheckForNewDestination` i `CheckWalkComplete` przy pościgu za celem - zakres `unit-walk.md` / `pathfinding.md`.
 - Kolejność aktualizacji grupy względem jednostek w ticku (wpływa na to, czy rozkaz grupy z `CheckForFight` jest przejęty w tym samym ticku) - nie ustalono (`UnitsCollection.UpdateState` idzie od końca listy, `KM_UnitsCollection.pas:360`; kolejność grup i rąk nie czytana).
-- Początkowa wartość `fTicker` grupy (faza `mod 5` / `mod 7`) - nie sprawdzano; `group-orders.md` Q5 podaje tylko okresy.
+- Początkowa wartość `fTicker` grupy (faza `mod 5` / `mod 7`) - nie sprawdzano; `unit-group-orders.md` Q5 podaje tylko okresy.
 - Powiązanie wpisów 41 i 45 z konkretnym fragmentem kodu - niepewne (oznaczone "unverified" w tabeli).
 - `TaskAttackHouse` (fazy, zasięg domu, `GetDistance`) - poza tym raportem (`TA:81-190` tylko poglądowo).
 - Wartości `GetEffectiveWalkSpeed` (prędkość) - poza zakresem.

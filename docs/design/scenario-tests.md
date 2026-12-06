@@ -1,8 +1,8 @@
 # Testy scenariuszowe i prędkość gry
 
-Notatka projektowa przed ADR-em, po [design review](../archive/reviews/scenario-tests.md). Wejście:
+Notatka projektowa przed ADR-em, po design review. Wejście:
 [game-speed.md](../research/kam-remake/game-speed.md) (research Remake'a), mapy kodu `docs/code-maps/game-loop-speed.md`
-i `docs/code-maps/scenario-setup.md` (tymczasowe), [notatka sesji 2026-10-31](../archive/sessions/2026-10/2026-10-31-scenario-tests.md).
+i `docs/code-maps/scenario-setup.md` (tymczasowe), notatka sesji 2026-10-31.
 
 ## Cel
 
@@ -206,8 +206,8 @@ zostanie naprawiony. Oczekiwania liczbowe z odsyłaczem do researchu.
 | # | Scenariusz | Oczekiwanie | Źródło |
 |---|---|---|---|
 | 1 | `march_obstacle` | szyk za przejściem (jest; po E7 oczekiwania w JSON) | — |
-| 2 | marsz kolumną przez przejście | nikt nie stoi za kolegami ponad próg postoju | błąd, roadmapa Odłożone → Wojsko |
-| 3 | obejście góry | każdy żołnierz rusza w ciągu progu od rozkazu; oddział nie dzieli się na dwie strony | błąd, [raport 54](../archive/sessions/2026-10/2026-10-30-astar-shape-ranged-facing.md) |
+| 2 | marsz kolumną przez przejście | nikt nie stoi za kolegami ponad próg postoju | błąd, backlog (Wojsko) |
+| 3 | obejście góry | każdy żołnierz rusza w ciągu progu od rozkazu; oddział nie dzieli się na dwie strony | błąd, raport 54 |
 | 4 | łucznicy na stojący cel; cel ginie z pociskami w locie | strzały, koniec rozkazu (`followTarget`) | błąd (niesprawdzone), raport 54 |
 | 5 | łucznicy przy odwrocie | strzelanie w czasie wycofania według researchu | błąd, raport sesji 53 |
 | 6 | strzelcy tuż przy wrogim domu, rozkaz ataku na dom | odchodzą na najbliższy kafel w odległości 4–10,99 i strzelają | [#19](deviations.md), [combat-archer-house-route.md](../research/kam-remake/combat-archer-house-route.md) §3 |
@@ -215,17 +215,17 @@ zostanie naprawiony. Oczekiwania liczbowe z odsyłaczem do researchu.
 | 8 | wróg bliżej niż 4 kafle od łucznika | łucznik do niego nie strzela | [combat-fight.md](../research/kam-remake/combat-fight.md) |
 | 9 | cel na granicy zasięgu (10,99 i tuż poza) | strzela / podchodzi | combat-archer-house-route.md |
 | 10 | wręcz 9 na 9, różne typy | walka się kończy, zwycięzca, czas z researchu | combat-fight.md |
-| 11 | atak na oddział: cel odchodzi; rozkaz w trakcie walki | luki C20, C21 | [raport 45](../archive/sessions/2026-10/2026-10-27-combat-review.md) |
+| 11 | atak na oddział: cel odchodzi; rozkaz w trakcie walki | luki C20, C21 | raport 45 |
 | 12 | wojownik walczący z cywilem, nadchodzi wrogi wojownik | przełącza się na wojownika | [#20](deviations.md) |
 | 13 | dom niszczony w trakcie ataku | rozkaz się kończy, oddział stoi | combat-house-attack.md |
 | 14 | zapis w trakcie walki, z pociskami w locie | hash po wczytaniu jak bieg ciągły (E8 w scenariuszu walki) | determinizm |
 | 15 | zmiana szyku (obrót, rzędy), zatrzymanie w marszu, oddział jednoosobowy | sloty i kierunek | ADR-0009 |
 | 16 | sojusz `allyOf`: sojusznik nie jest atakowany; rozkaz ataku na własny dom odrzucony | brak walki | ADR-0011 |
-| 17 | marsz na kafel nieprzechodni | zachowanie według researchu ruchu | [group-orders.md](../research/kam-remake/group-orders.md) |
+| 17 | marsz na kafel nieprzechodni | zachowanie według researchu ruchu | [unit-group-orders.md](../research/kam-remake/unit-group-orders.md) |
 | 18 | dwa oddziały mijają się w przejściu | obaj dochodzą, nikt nie utyka | — |
 | 19 | atak na dom wręcz | dom zniszczony, czas | combat-house-attack.md |
 | 20 | duża bitwa 4×20 na 4×20 (`slow`) | koniec walki, E8 | — |
-| — | szturm | czeka na decyzję o odstępstwach szturmu | [storm-collision](../archive/recon/combat-recon/storm-collision.md) |
+| — | szturm | czeka na decyzję o odstępstwach szturmu | storm-collision |
 
 Gospodarka: scenariusze z G1 (drwal → tartak → magazyn z tragarzami), potem G2 (budowa, drogi); format dostaje
 `stock` i `construction` razem z `sim`.
@@ -245,4 +245,4 @@ Gospodarka: scenariusze z G1 (drwal → tartak → magazyn z tragarzami), potem 
 | 7a | E7 w parserze: `expect`, `checks`, `slow`, `knownBug`; testy parsera | `src/data/…/scenario_file.*`, `tests/data/scenario_file_test.cpp` | ~150 | ADR-0017 |
 | 7b | E7 i E8: ocena oczekiwań, ogólny test po wszystkich plikach, wspólne kontrole, oczekiwania `march_obstacle` w JSON (bez dublowania w C++), README formatu | `src/game/…/scenario.*` (lub nowy `scenario_expect.*`), `tests/game/scenario_*`, `tests/data/scenarios/README.md` | ~250 | 7a |
 | 7c | wynik oczekiwań w grze `--scenario` (log, tytuł okna) | `game_session.*` / `application.*` | ~60 | 7b |
-| 8+ | scenariusze z listy, po kilka na wycinek, w kolejności listy; scenariusz, który ujawni błąd, dostaje `knownBug` i wpis w roadmapie | `tests/data/scenarios/*.json` | — | 7b |
+| 8+ | scenariusze z listy, po kilka na wycinek, w kolejności listy; scenariusz, który ujawni błąd, dostaje `knownBug` i wpis w backlogu | `tests/data/scenarios/*.json` | — | 7b |

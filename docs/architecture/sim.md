@@ -3,7 +3,7 @@
 **Status.** The target design of the simulation, binding for every refactor slice and every new `sim` feature. Where
 today's code differs, the text says so and the last section lists the gaps. Module rules are in
 [overview.md](overview.md), the general simulation rules in [CLAUDE.md](../../CLAUDE.md) "Simulation". The current
-tick, systems and state clusters are mapped in [sim-tick-map.md](../archive/recon/code-quality-recon/sim-tick-map.md)
+tick, systems and state clusters are mapped in sim-tick-map.md
 (commit `b90cfcc`); this document builds on that map and does not repeat it.
 
 ## Tick order
@@ -77,7 +77,7 @@ names are the target, members are today's.
 | `LogisticsState` | Logistics | `m_deliveries`, `m_foodDemands`, `m_logisticsDirty` (set only through `markLogisticsDirty()`); `m_logisticsEveryTick` is a run option, not saved, carried over a load |
 | `HandSettings` | Hand settings | `m_handControllers`, `m_enemies`, `m_houseUnlocked`, `m_houseLocks`, `m_unitChoices`, `m_distribution` |
 | `HandStats` | Hand statistics | `m_handStats`, changed only through record functions called where the counted thing happens |
-| per-role house state | market, school, barracks, inn, farm, delivery policy | role fields of `House` (roadmap step 6) |
+| per-role house state | market, school, barracks, inn, farm, delivery policy | role fields of `House` (step 6 of the former roadmap, in git history) |
 | `TickState` | tick driver | `m_tick`, `m_seed`, `m_pending`, `m_events`, `m_tickDirty`, `m_lastTerrainDirty`, `m_updating` |
 | `Snapshots` | Snapshots | `m_previousSnapshot`, `m_currentSnapshot`, `m_projectileSnapshot` |
 
@@ -169,7 +169,7 @@ no sim decision depends on whether anyone listened. Trigger messages and sound c
 
 ## Where the code is today
 
-Roadmap steps refer to [roadmap.md](../roadmap.md) "Porządek w kodzie".
+Steps named "roadmap step" refer to the code-order list of the former roadmap, in git history.
 
 - `World` is one class with a flat member list and about 334 member functions over 32 files, so every system sees
   and writes everything: step 5 (state structs, `WorldBuilder`, `WorldView`).
@@ -180,7 +180,7 @@ Roadmap steps refer to [roadmap.md](../roadmap.md) "Porządek w kodzie".
 - The enter-house sequence is copied in six task files, `isIdle` five times, the door formula about 22 times: step 4.
 - Role fields sit in `House`, cross-system flags on `Unit` (`foodRequested`, `deliveryHold`, `joinsGroupOnExit`,
   `equippedIn`), and delivery targets are `isMarket`/`isBarracks` ladders: step 6 (ADR, format change).
-- The task updater list in `updateUnit` is written twice by hand: no roadmap step yet.
+- The task updater list in `updateUnit` is written twice by hand: no step in status.md yet.
 - Commands apply in canonical order: `tick()` stable-sorts the queue by hand before phase 11.
 - A debug assert at the end of `tick()` checks that the tick dirty rect is empty (the step 13 rule).
 - `saveWorld` saves the pending queue in insertion order and the hash covers it (ADR-0024, world save version 76), so

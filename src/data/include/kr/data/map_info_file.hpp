@@ -8,7 +8,7 @@
 namespace kr::data {
 
     // The <name>.txt of a map folder: a keyword line, then for most keywords one value line, blank lines
-    // between (docs/design/main-menu-recon/m7-map.md). Keywords are case-insensitive, unknown ones are
+    // between (main-menu recon m7-map.md, in git history). Keywords are case-insensitive, unknown ones are
     // skipped. A description is either a literal or a LIBX id; setting one drops the other, as in Remake.
     struct MapInfoFile {
         std::string smallDesc;

@@ -2,7 +2,7 @@
 
 Status: input to ADR-0018; review applied.
 
-Stage G2 of phase 3 ([roadmap](../roadmap.md)): the player plans houses, roads, corn and wine fields, builders dig and
+Stage G2 of phase 3 ([status](../status.md)): the player plans houses, roads, corn and wine fields, builders dig and
 build them, houses unlock along the original tree. This note is the behaviour spec of the simulation: plans and
 placement, builder assignment, the dig, build and repair tasks, site state, delivery of build wares, locks, commands and
 save. The Build tab, cursors, markers, plan ropes and construction render are in the sibling note
@@ -15,8 +15,8 @@ logistics) is [ADR-0015](../decisions/0015-economy-g1.md) and [economy-g1-logist
 [placement](../research/kam-remake/economy-construction-placement.md) (PL, §4 objects),
 [terrain-resources.md](../research/kam-remake/terrain-resources.md) Q7 (flatten),
 [economy-house-data.md](../research/kam-remake/economy-house-data.md) §3 (unlock tree); current code:
-[g2-code-map.md](../archive/recon/economy-recon/g2-code-map.md); owner decisions: deviations
-[#34 and #35](deviations.md), session note `docs/archive/sessions/2026-11/2026-11-05-economy-g2-research.md`. Tick = 100 ms. Pointers
+g2-code-map.md; owner decisions: deviations
+[#34 and #35](deviations.md), session note 2026-11-05 economy-g2-research, in git history. Tick = 100 ms. Pointers
 like "H 1.8" mean report H, finding 1.8. Type: Observable (the player can see it) or Internal (free to implement
 differently).
 

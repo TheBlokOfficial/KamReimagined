@@ -2,17 +2,17 @@
 
 Status: wejście do ADR-0011 (przyjęty 2026-10-24); wycinki C0a–C12b zrealizowane (sesje 29–50); decyzje są w ADR-ze.
 
-Decyzje: [ADR-0011](../decisions/0011-combat.md); werdykty przeglądu: [reviews/combat-state.md](../archive/reviews/combat-state.md),
-[reviews/combat-fighter.md](../archive/reviews/combat-fighter.md), [reviews/combat-group.md](../archive/reviews/combat-group.md).
+Decyzje: [ADR-0011](../decisions/0011-combat.md); werdykty przeglądu: reviews/combat-state.md,
+reviews/combat-fighter.md, reviews/combat-group.md.
 
 Wejście do design review i ADR-0011. Zakres: starcie wręcz i dystansowe, pociski, HP, śmierć, walka oddziału, rozkazy
 ataku jednostki i domu, szturm, zniszczenie domu w zakresie potrzebnym walce. Wzorzec zachowania: r16397 według
 raportów: [starcie](../research/kam-remake/combat-fight.md) (dalej **F**), [wojownik](../research/kam-remake/combat-warrior.md)
 (**W**), [oddział](../research/kam-remake/combat-group.md) (**G**), [pociski](../research/kam-remake/combat-projectiles.md)
-(**P**), [atak domu](../research/kam-remake/combat-house-attack.md) (**H**). Tło: [rozkazy grupy](../research/kam-remake/group-orders.md),
+(**P**), [atak domu](../research/kam-remake/combat-house-attack.md) (**H**). Tło: [rozkazy grupy](../research/kam-remake/unit-group-orders.md),
 [chód](../research/kam-remake/unit-walk.md), [ADR-0002](../decisions/0002-simulation-core.md),
 [ADR-0008](../decisions/0008-units.md), [ADR-0009](../decisions/0009-movement.md), [ADR-0010](../decisions/0010-in-game-ui.md),
-[przegląd ruchu](../archive/reviews/movement.md) §8.
+przegląd ruchu §8.
 
 Stan kodu `sim`: `Unit` ma `hitPoints`, akcje `Stay`/`Walk`/`Steer`, zadania `NoTask`/`VanishTask`/`MemberOrderTask`;
 `Group` ma tylko `GroupOrder::{None, WalkTo}`; puste haki walki (`checkForFight`, `checkForEnemy`,
@@ -349,7 +349,7 @@ wymianie: `isDeadOrDying` prawda w T, animacja po końcu wymiany.
 ### E12. Oddział w walce (O)
 
 Zachowanie: G §4 (predykaty, wejście, wyjście, `OffendersPrune`, pomoc, częstotliwości), §5 (reakcja), §6; W Q2 (wybór
-przez grupę), Q4 (powrót do formacji); [rozkazy grupy](../research/kam-remake/group-orders.md) Q4.
+przez grupę), Q4 (powrót do formacji); [rozkazy grupy](../research/kam-remake/unit-group-orders.md) Q4.
 
 | Część | Projekt |
 |---|---|

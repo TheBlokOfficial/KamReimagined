@@ -21,7 +21,7 @@ using kr::sim::TilePos;
 namespace {
 
     // The original's exact-solver limit and swap passes (HUNGARIAN_MAX, SWAP_COUNT_DEFAULT,
-    // group-orders.md Q1); the game reads both from movement.json.
+    // unit-group-orders.md Q1); the game reads both from movement.json.
     constexpr std::int32_t kExactLimit = 25;
     constexpr std::int32_t kSwapPasses = 4;
 

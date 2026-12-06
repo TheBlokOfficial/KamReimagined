@@ -1,120 +1,124 @@
-# Rozpoznanie KaM Remake
+# KaM Remake research
 
-Wiedza o referencyjnym [KaM Remake](https://github.com/reyandme/kam_remake) (Delphi/Free Pascal, ~190k LOC w `src/`
-bez bibliotek zewnętrznych). Pierwsza analiza objęła commit `c24539f` (2026-10-17).
+Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme/kam_remake), cited as `path:line` in the reference copy `D:\Projekty\kam_remake_ref` (checkout `c24539f`, read-only, never built or modified), with findings tagged Observable (visible to the player) or Internal (how Remake does it). The behaviour reference is release r16397 ([ADR-0003](../../decisions/0003-asset-pipeline.md)); changes after it are in the top of the reference `Changelog.txt` and count only once adopted. Some older notes are in Polish. Slice codes (E, G, Q, R, S, C) refer to the roadmap slices the note was written for.
 
-**Lokalna kopia referencyjna:** `D:\Projekty\kam_remake_ref` (checkout `c24539f`, poza repo, tylko do odczytu).
-Agentom podajemy tę ścieżkę w briefie. Nie budujemy jej, nie uruchamiamy i nie modyfikujemy.
-
-**Wersja wzorcowa to wydanie r16397** (instalacja gry, [ADR-0003](../../decisions/0003-asset-pipeline.md) pkt 3), nie
-checkout `c24539f`, który jest nowszy. Zmiany po r16397 wymienia sekcja `KaM Remake Beta r_____` na początku
-`Changelog.txt` w kopii referencyjnej; zachowanie z tych wpisów nie jest wzorcem, dopóki architekt go nie przyjmie.
-
-Raporty pisze agent `researcher` (lub agenci badawczy). Odwołania `path:line` dotyczą repo KaM Remake.
-
-| Raport | Temat |
-|---|---|
-| [architecture.md](architecture.md) | Struktura kodu, moduły, globalny stan, sprzężenia, czego unikać i co warto zachować |
-| [data-formats.md](data-formats.md) | Formaty zasobów: sprite'y, palety, teren, mapy, misje, definicje, dźwięki, zapisy |
-| [asset-inventory.md](asset-inventory.md) | Inwentarz zasobów: co jest na dysku i skąd czytać (dla ADR-0003) |
-| [original-assets.md](original-assets.md) | Zasoby z samej oryginalnej instalacji KaM: co da się odtworzyć, a czego nie |
-| [simulation.md](simulation.md) | Tick, determinizm, multiplayer, encje, ekonomia, pathfinding, walka, render, skrypty |
-| [terrain-pace.md](terrain-pace.md) | Faza skanu terenu (`TERRAIN_PACE=200`, `f(idx) = idx mod 200`), zanik, wzrost i odczyty `JamMeter`, co jeszcze robi skan |
-| [terrain.md](terrain.md) | Teren (odpowiedzi do ADR-0004): komórka logiczna (kafel, nie wierzchołek), wysokości rogów, przechodniość |
-| [terrain-addn-conversion.md](terrain-addn-conversion.md) | Konwersja kafli na rodzaje wierzchołków: `GenerateAddnData` i chunk `ADDN/TILE` |
-| [terrain-mask-selection.md](terrain-mask-selection.md) | Wybór wyglądu kafla z czterech rodzajów rogów: Combo kontra warstwy masek |
-| [terrain-mask-sprites.md](terrain-mask-sprites.md) | Sprite'y przejść terenu: kafel bazowy AND maska, mapowanie `genInfo` |
-| [terrain-render-layers.md](terrain-render-layers.md) | Rysowanie kafla terenu: warstwy, blending, animacje, światło wody |
-| [terrain-resources.md](terrain-resources.md) | Złoża, pola i spłaszczanie terenu pod domem (Q1, Q2, Q7) |
-| [tile-overlays.md](tile-overlays.md) | Nakładki kafli (overlay): drogi, etapy kopania, pola |
-| [map-file.md](map-file.md) | Plik `.map`: odczyt bajt po bajcie (nagłówek, kafle, stopka, wymiary) |
-| [sprites-mapelem.md](sprites-mapelem.md) | Sprite'y obiektów mapy (`Trees.rxx`) i `mapelem.dat`: nazwy semantyczne |
-| [map-objects-render.md](map-objects-render.md) | Rysowanie obiektów mapy: drzewa, kamienie, krzewy, zboże, winorośl |
-| [camera.md](camera.md) | Kamera: zoom, granice, klawisze, przewijanie |
-| [sprites-houses.md](sprites-houses.md) | Sprite'y domów (`Houses.rxx`): nazwy semantyczne dla importera |
-| [house-placement.md](house-placement.md) | Gotowy dom z misji (`SET_HOUSE`): parametry, obrys, efekty na terenie |
-| [house-render.md](house-render.md) | Rysowanie gotowego domu na mapie (bez UI, budowy, śniegu, ognia) |
-| [gui-fonts.md](gui-fonts.md) | Czcionki: formaty `.fnt`/`.fntx`, metryki, reguły rysowania tekstu (wyrównanie, `\|`, tagi koloru, zawijanie) |
-| [gui-widgets.md](gui-widgets.md) | Rysowanie przycisków, bevelu, obrazów, paska procentowego i podpowiedzi; kursory (sprite'y `GUI.rxx`, hotspoty, selektor kierunku) |
-| [gui-gameplay-layout.md](gui-gameplay-layout.md) | Panel boczny w grze (sprite'y, pozycje, zakładki, strony), rozdzielczość bez skali UI, znaczniki zaznaczenia w świecie |
-| [gui-unit-panel.md](gui-unit-panel.md) | Panel jednostki i oddziału: układ, przyciski armii z modyfikatorami i klawiszami, aktywność przycisków, odświeżanie, łączenie |
-| [gui-selection-orders.md](gui-selection-orders.md) | Zaznaczanie klikiem, hit-test, rozkaz marszu z wyborem kierunku PPM, atak, kursory w świecie, informacja zwrotna |
-| [combat-fight.md](combat-fight.md) | Pojedyncze starcie: automat akcji walki (wręcz i strzał z miejsca), czasy faz w tickach, obrót, warunki przerwania, trafienie i obrażenia (formuła, RNG, obrona, premia przeciw konnym, atak od tyłu ×5), HP i regeneracja, śmierć, liczby do testów |
-| [combat-warrior.md](combat-warrior.md) | Wojownik w walce: wykrywanie wrogów (zasięgi, okresy, kolejność skanu), losowy wybór celu, śledzenie celu, wyjście z walki i powrót do formacji, miękkie reguły M1–M11, liczby do testów |
-| [combat-group.md](combat-group.md) | Walka oddziału: atak na jednostkę (melee: podejście, śledzenie, łańcuch celu; strzelcy: stanowisko), atak na dom, szturm, stan „w walce” (okresy 5/6/7 ticków, napastnicy), reakcja na atak, śmierć członka i zmiana dowódcy, liczby do testów |
-| [combat-projectiles.md](combat-projectiles.md) | Pociski strzelców i wieży: prędkość, czas lotu, celowanie i rozrzut, trafienie, obrażenia, pocisk chybiony, zasięg, kolejność RNG, użycia float |
-| [combat-house-attack.md](combat-house-attack.md) | Atak domu: automat `TaskAttackHouse` (wręcz i strzelcy), obrażenia i zdrowie domu, `Demolish`, mieszkańcy i atakujący, przerwanie, liczby do testów |
-| [combat-alliances.md](combat-alliances.md) | Sojusze rąk: komenda misji `!SET_ALLIANCE` (składnia, wiersz bieżącej ręki), domyślna relacja (różne ręce wrogami, ręka sojusznikiem sama dla siebie), asymetria macierzy, zwierzęta zawsze sojusznikiem, dane z map kampanii r16397 |
-| [combat-tiebreaks.md](combat-tiebreaks.md) | Remisy walki: następca chorążego i `GetNearestMember` (ścisłe `<`, kwadrat odległości kafli, najniższy indeks), hit-test lądowania pocisku (okno 4×4, umierający jest kandydatem), środek i bramki szukania wroga przez łucznika |
-| [combat-archer-house-route.md](combat-archer-house-route.md) | Cel marszu strzelca atakującego dom: parametry `Route_Make` (d = 10,99, najbliższa komórka jako estymata), warunek końca A* (Euklides po komórkach domu, `<=`, pierwszy węzeł w zasięgu), strzelec za blisko (`Stay(20)`) |
-| [combat-ui-hp-owner.md](combat-ui-hp-owner.md) | UI walki: brak paska HP jednostki (pasek w panelu to Condition, HP ma tylko dom), podpowiedź flagi „Owner: %s” (tekst 1113) w panelu, kolejność wyboru nazwy ręki |
-| [sprites-units.md](sprites-units.md) | Sprite'y jednostek (`Units.rxx`): nazwy semantyczne z `unit.dat` |
-| [unit-placement.md](unit-placement.md) | Jednostki i grupy z komend misji (`SET_UNIT`, `SET_GROUP`): rozstawienie, stan początkowy |
-| [unit-render.md](unit-render.md) | Rysowanie jednostek stojących i idących (flaga grupy, zwierzęta) |
-| [group-orders.md](group-orders.md) | Rozkazy ruchu oddziału: rozkaz ruchu grupy (Q1) |
-| [unit-walk.md](unit-walk.md) | Chód jednostki (WalkTo): krok między kaflami i prędkość |
-| [unit-walk-animation.md](unit-walk-animation.md) | Animacja chodu: pozycja tick po ticku, Remake kontra nasz kod |
-| [animation-interpolation.md](animation-interpolation.md) | Wygładzanie animacji (interpolated animations): opcja „HD animations”, odczyt |
-| [animal-movement.md](animal-movement.md) | Ruch zwierząt: błądzenie kafel po kaflu, bez celu i postoju |
-| [pathfinding.md](pathfinding.md) | Pathfinding jednostek: algorytm i przełącznik (A*, JPS, droga) |
-| [group-walk-start.md](group-walk-start.md) | Start marszu grupy: cel i trasa każdego członka (własne A\* do własnego miejsca, Hungarian), brak opóźnień i losowości w rozkazie, kształt pierwszych kroków A\*, kolizje na kaflach (zwolnienie kafla przy starcie kroku), brak szyku względem dowódcy w marszu, co zapobiega kolumnie |
-| [gui-texts.md](gui-texts.md) | Teksty `.libx` (format, języki, język zastępczy), id nazw jednostek i zwojów, id tekstów panelu oddziału |
-| [economy-house-data.md](economy-house-data.md) | Dane domów (E1): wejścia i wyjścia po slotach, pracownik, koszty, parametry pracy, drzewo odblokowań |
-| [economy-wares.md](economy-wares.md) | Towary (E2): 28 towarów, grupy i aliasy, ceny rynkowe, koszty uzbrojenia, ikony i teksty |
-| [economy-work-plan.md](economy-work-plan.md) | Plan pracy (E3): cykl drwala i tartaku w tickach, brak pracy, wybór drzewa; skrót pozostałych domów |
-| [economy-work-task.md](economy-work-task.md) | Zadanie pracy (E4): automat faz z czasami, odłożenie wyniku i odpoczynek, przerwania |
-| [economy-woodcutter-render.md](economy-woodcutter-render.md) | Drwal przy drzewie (G1-10b, EN): klatki zamachu i sadzenia, padające drzewo (mapelem, długość, pniak, dźwięk), warstwa ręki per faza |
-| [economy-house-go-in-out.md](economy-house-go-in-out.md) | Wejście i wyjście z domu (GoInOut): kafle, czas, widoczność, wyjście boczne; luka względem naszego kodu; animacje drwala (EN) |
-| [economy-citizen-home.md](economy-citizen-home.md) | Obywatel i dom (E5): `FindHome`, komunikat „nieobsadzony”, dom zamknięty dla pracownika, zniszczenie domu |
-| [economy-house-wares.md](economy-house-wares.md) | Towary w domu (E6): sloty wejścia i wyjścia, oferta, `WareOrder`, tryby dostawy |
-| [economy-house-demand.md](economy-house-demand.md) | Popyt domu (E7): zapas docelowy z proporcji, zużycie wejść, `UpdateState`, kolejność zdarzeń tartaku |
-| [economy-logistics-offers.md](economy-logistics-offers.md) | Logistyka (E8): cykl życia oferty i popytu, warunki `ValidDelivery`, rodzaje i ważność popytu |
-| [economy-logistics-cost.md](economy-logistics-cost.md) | Logistyka (E9): wzór kosztu pary, kary i preferencje, szum, zamiana na lepszy popyt |
-| [economy-logistics-assign.md](economy-logistics-assign.md) | Logistyka (E10): przydział tragarzy, takt logistyki ręki, porzucanie dostaw, kolejność zdarzeń |
-| [economy-delivery-task.md](economy-delivery-task.md) | Dostawa (E11): fazy zadania tragarza, dostawa do jednostki i budowy, porzucenie w każdej fazie |
-| [economy-trees.md](economy-trees.md) | Drzewa i ryby (E17): wybór drzewa i miejsca sadzenia, wycinka i pień, łowiska |
-| [game-speed.md](game-speed.md) | Prędkość gry (F5-F8 = x1/x3/x6/x10): konfiguracja, interwał tiku 100 ms, nadrabianie opóźnienia (do 101 tików na wywołanie), wskaźnik w UI, pauza, MP/powtórka, zapis, tryby "jak najszybciej" |
-| [fisher-trip.md](fisher-trip.md) | Rybak (G3 #11, EN): ticki udanego połowu, kroki w domu (brak, odpoczynek 50 ticków), nieudany połów (powrót `Walk`, bez towaru) i zmiana celu |
-| [economy-g4-school.md](economy-g4-school.md) | Szkoła (E19, EN): kolejka 6 miejsc, 14 jednostek, 164 ticki szkolenia, złoto przy ukończeniu, wyjście absolwenta, anulowanie |
-| [economy-g4-barracks.md](economy-g4-barracks.md) | Koszary (G4, EN): towary wojenne, rekruci, wyposażenie i koszty, nowy oddział i punkt zbiórki, panel koszar |
-| [economy-g4-rally-flag.md](economy-g4-rally-flag.md) | Punkt zbiórki koszar (G4, EN): sprite 249 rxGui, kropkowana linia, tylko przy zaznaczeniu, PPM i dźwięk błędu, kasowanie przez kafel pod wejściem |
-| [economy-g4-condition.md](economy-g4-condition.md) | Kondycja (E21, EN): spadek 1 na 10 ticków, kondycja startowa, progi głodu, śmierć z głodu, lista myśli |
-| [economy-g4-inn.md](economy-g4-inn.md) | Karczma (E20, EN): kiedy jednostka idzie jeść, wybór karczmy, 6 miejsc, kolejność i wartość jedzenia, 116 ticków posiłku, pętla głodnego wyjścia |
-| [economy-g4-warrior-food.md](economy-g4-warrior-food.md) | Karmienie wojska (G4, EN): rozkaz „Feed”, popyt na wojownika, dostawa tragarza, napełnienie do 2700, komunikat głodu |
-| [economy-g4-people-ui.md](economy-g4-people-ui.md) | UI G4 (EN): panel szkoły, karczma bez własnego panelu i jedzący w świecie, dymki myśli (sprite'y, animacja, położenie) |
-| [economy-house-panel-layout.md](economy-house-panel-layout.md) | Panel domu (G1-10a): nagłówek, wiersze wejść i wyjść towarów (pozycje, ikony, liczba jako ikony), panel magazynu (siatka 5 x 6, "-" i "10k"), stany i odświeżanie co 100 ms |
-| [economy-g5-market.md](economy-g5-market.md) | Targ (G5, EN): kurs wymiany (cena docelowa x 2,2, `Round`, pień->ruda złota 3), zużycie i produkcja, limit 10 w drodze, anulowanie i zmiana, komendy (kwota 0-999, mnożniki), panel (siatka 28, sloty, etykiety, teksty 364-367, 603, 604, 615) |
-| [economy-store.md](economy-store.md) | Magazyn (E18): liczniki bez limitu, flagi „nie przyjmuj/nie wydawaj”, zniszczenie, wiele magazynów |
-| [economy-construction-assign.md](economy-construction-assign.md) | Budowa (E12, EN): listy zadań budowy i ich cykl życia, przydział robotników (koszt, limity, kolejność), takt przydziału |
-| [economy-construction-road-field.md](economy-construction-road-field.md) | Budowa (E13, EN): droga, pole i winnica — fazy, ticki, animacje, zużycie towaru, przerwania |
-| [economy-construction-house.md](economy-construction-house.md) | Budowa (E14, EN): przygotowanie placu, postęp drewno→kamień, robotnicy na budowie, ukończenie, naprawa |
-| [economy-construction-hit-ticks.md](economy-construction-hit-ticks.md) | Dokładny cykl uderzenia robotnika (EN): 11 ticków na uderzenie, zmiana miejsca L+1, kolejność akcji i zadań w ticku |
-| [economy-construction-placement.md](economy-construction-placement.md) | Budowa (E15, EN): warunki planu domu, drogi i pola, znaczniki, usuwanie planów, blokady domów |
-| [gui-build-menu.md](gui-build-menu.md) | Menu budowy (EN): układ zakładki, tryby kursora (droga, pole, winnica, dom, usuwanie), przeciąganie, dźwięki, komendy |
-| [construction-render.md](construction-render.md) | Rysowanie budowy (EN): podgląd pod kursorem, plany i płotki, dom w budowie (maski drewna i kamienia), animacje robotnika |
-| [sprite-soft-shadows.md](sprite-soft-shadows.md) | Miękkie cienie sprite'ów (EN): szachownica `$FF000000` w `.rxx`, konwerter `KM_SoftShadows` (blur 2,0, alfa 150), wypalone offline w `_a.rxx`/`.rxa`, ustawienie `AlphaShadows`, które ID GUI, stan u nas |
-| [economy-g5-distribution.md](economy-g5-distribution.md) | Proporcje dystrybucji towarów (G5, EN): 16 pól i domyślne wartości, zakres 0..5, skrypt i zapis, limit popytu i zdejmowanie popytu, szum `Rnd(16-3*distr)` w ofertach (także place budowy warsztatów), strona proporcji w UI |
-| [economy-g5-stats.md](economy-g5-stats.md) | Strona statystyk w grze (G5, EN): 13 wierszy domów i jednostek, znaczenie liczb (ukończone, w budowie, w szkoleniu), podświetlenie braku pracowników, klik centruje na domu, liczniki ręki i kiedy rosną, inni odbiorcy liczników |
-| [economy-g5-house-panel.md](economy-g5-house-panel.md) | Pełny panel domu (G5, EN): tryb dostawy (ikony 37/38/664, cykl LPM/PPM, 10 ticków zwłoki, TakeOut), zamknięcie dla pracownika (trójkąt 49), naprawa (39/40), wyburzenie z potwierdzeniem, stany panelu (budowa, głodny, brak pracownika, uszkodzony), strona drwala |
-| [economy-g5-townhall-gold.md](economy-g5-townhall-gold.md) | Złoto ratusza (G5, EN): limit startowy max(5, najwyższy koszt) = 8, popyt (w drodze liczy się do limitu, do 30 niezaspokojonych), odmowa przy `zapas + w drodze > limit`, zmiana limitu w panelu i skryptem |
-| [plan-markup-geometry.md](plan-markup-geometry.md) | Geometria znaczników planów i płotków (EN): dwa pasy na kafel (droga 105, zboże 107, winorośl 108), lina domu 105/117, płotki 461-467, wierzchołki, wysokości, UV, reguła krawędzi, kolejność względem mgły |
-| [menu-shell.md](menu-shell.md) | Powłoka menu (EN): strony i nawigacja z Esc, panel 1024×768 na kafelkowym tle GUIMain #17, strona główna i Jeden gracz (przyciski, TX), ekran ładowania i błędu, start misji i powrót na stronę Jeden gracz |
-| [menu-single-map.md](menu-single-map.md) | Lista map jednego gracza (EN): kolumny, filtr typu mapy, opis, minimapa, lokacja i kolor, cele, sojusze, sortowanie, pamięć wyboru, skąd pola (`.dat`, `.map`, `.txt`, `.libx`) |
-| [menu-load-save.md](menu-load-save.md) | Ekran wczytania i zapis (EN): kolumny listy, usuwanie z potwierdzeniem, metadane i ważność zapisów, nazwy zapisów w grze, nadpisywanie, autozapis co 600 ticków, 5 w rotacji |
-| [mission-goals.md](mission-goals.md) | Cele misji (EN): `!ADD_GOAL`/`!ADD_LOST_GOAL` (parametry, 5 obsługiwanych warunków, ignorowane status i komunikat), cele domyślne, kontrola co 27 ticków na rękę, porażka ma pierwszeństwo, brak opóźnienia ekranu końca, pokonana ręka zostaje na mapie |
-| [house-unlock.md](house-unlock.md) | Drzewo odblokowań domów (EN): tabela rodzic -> dzieci (tylko Magazyn na starcie, bez ponownej blokady po zburzeniu), komendy misji BLOCK_HOUSE / RELEASE_HOUSE / RELEASE_ALL_HOUSES / BLOCK_UNIT i pierwszeństwo, Karczma, zablokowany dom w menu (sprite 41, tekst 156, bez komunikatu) |
-| [gui-ingame-menu.md](gui-ingame-menu.md) | Menu w grze i pauza (EN): zakładka Menu (Zapis, Wczytaj, Ustawienia, Wyjdź z misji, bez Restartu), strona wyjścia z pytaniem, menu nie pauzuje, pauza klawiszem P (nakładka, TX 181 i 338, blokada wejścia), zapis i wczytanie w trakcie gry vs ekran wczytania w menu |
-| [mission-end.md](mission-end.md) | Koniec misji jednego gracza (EN): okno zwycięstwa i porażki (pauza, "Continue playing"), ekran wyników w grze (10 liczb, 4 wykresy, przyciski wg wyniku, TX), ścieżka powrotu do menu, co jest zapamiętane |
-| [sound.md](sound.md) | Dźwięk i muzyka (EN): `sounds.dat` bajt po bajcie, głosy i alerty jako pliki WAV, 24 utwory, kiedy gra który dźwięk, zasięg 32 kafli, 32 sloty i limity, głosy rozkazów, kolejność i wyciszanie muzyki, głośność i wyciszenie |
-| [fog-of-war-model.md](fog-of-war-model.md) | Mgła wojny, model symulacji (EN): tablica na hand po wierzchołkach 0..255, tryb statyczny (domyślny: odkryte raz na zawsze, próg 80) i dynamiczny (opcja serwera), koło `dx²+dy² <= R²`, zasięgi widzenia jednostek (4/9/zwiadowca 13) i domów (targ 10), kiedy odkrywa (zmiana kafla, ukończenie domu), komenda `!CLEAR_UP`, sojusznicy (`ShareFOW`), cheat, zapis, zapytania symulacji (wróg widziany tylko z odkrytego kafla, strzelec porzuca cel w mgle, plany budowy) |
-| [fog-of-war-player.md](fog-of-war-player.md) | Mgła wojny oczami gracza (EN): rysowanie (mnożenie rampą 256x1 po spritach, czerń, gradient na kaflu, pierścień +5 kafli), minimapa, brak animacji odkrycia w trybie statycznym, wejście i rozkazy w mgle, przecieki sondujące (PPM na ukryty dom, strzałka kierunku, przechodniość nieodkrytych kafli, punkt zbiórki), dźwięki wyciszane tylko przy 255, komunikaty i alerty |
-| [menu-options.md](menu-options.md) | Opcje i plik ustawień (EN): kontrolki menu i gry, bez OK/Anuluj, kiedy działają, plik XML, domyślne wartości, podział na ekran, wejście, dźwięk i rozgrywkę |
-| [campaign-scripts-difficulty.md](campaign-scripts-difficulty.md) | Skrypty kampanii TSK i TPR oraz trudność (EN): 14 wzorców zdarzeń (wiadomości w tickach, fale i ataki, mgła, odblokowania domów, AI), 7 poziomów trudności w `difficulty.script` i `.txt` (w r16397 tylko mdNormal, więc gałęzie Easy/Hard martwe), co musi przeżyć jako dane misji |
-| [ai-army-behaviour.md](ai-army-behaviour.md) | Armia komputera (EN): obrona (reakcja na atak, promień, pościg bez smyczy, powrót, uzupełnianie, szkolenie), składanie i wykonanie ataku (cele, takt 27 ticków), słabości (wabienie jednym łucznikiem), brak mgły w AI |
-| [ai-town-building.md](ai-town-building.md) | Klasyczne AI, budowa miasta i zaopatrzenie armii (EN): takt Mayor 108 ticków, kolejka porad Balance (rdzeń, materiały, złoto, jedzenie, broń), miejsca budowy, drogi i skróty, przepływ towarów, zamówienia broni, wyposażanie koszar, rekruci, ile rąk kampanii TSK/TPR faktycznie buduje (10 + 7) |
-| [mission-messages.md](mission-messages.md) | Wiadomości w grze (EN): stos ikon skryptu (sprite'y 491-495, 33 ikony, kolejność od dołu, róg gain 4, otwarcie/zamknięcie/usunięcie PPM) kontra log domów i oddziałów (ostatnie 8, odczytane/nieodczytane, gain 2), okno 600x190 (układ, Go to, teksty 168-173), tekst `<$k>`/`<%k>` i `Format`, cele nie dają wiadomości, co już mamy (AlertTracker, róg), reguła Lost tylko dla logu |
-| [minimap.md](minimap.md) | Minimapa (EN): piksel na pole, panel 176×176 z zachowaniem proporcji, co 10 ticków; kolory właściciela dróg i domów, pól nie rysuje; własność dróg i pól bez skutków w rozgrywce |
-| [mission-script-timing.md](mission-script-timing.md) | Czas skryptów misji (EN): `GameTime` w pierwszym `OnTick` = 1 (tick N = nasz `tickCount()` N), `OnMissionStart` w ticku 0, OnTick przed jednostkami; `OnUnitAttacked` przy wystrzale / zamachu wręcz (przed obrażeniami), nie na domach; `HouseAt` w TSK02/TSK08 = startowy Magazyn gracza 0 |
-| [ai-mission-settings.md](ai-mission-settings.md) | Ustawienia AI z misji (EN): komendy `SET_AI_*` (składnia, domyślne, zakresy), użycie w kampaniach TSK/TPR (liczby), jak sterują atakami, pozycjami obrony, szkoleniem i NO_BUILD; co importer już czyta |
-| [ai-no-build.md](ai-no-build.md) | Klasyczne AI z `SET_AI_NO_BUILD` (EN): co flaga wyłącza (tylko planowanie domów, przepływu towarów i dróg), co dalej działa (szkoła, naprawy, zamówienia broni, koszary, karmienie) |
-| [mission-matrix/](mission-matrix/README.md) | Macierz misji TSK i TPR (EN): ręce AI, pozycje obronne, ataki, miasta AI, zdarzenia skryptów i plasterki AI/zdarzeń, po których każda misja jest grywalna |
+| Note | Area | Covers |
+|---|---|---|
+| [architecture.md](architecture.md) | General | Code structure audit: modules, global state, coupling, what to avoid and keep |
+| [data-formats.md](data-formats.md) | General | Asset formats for loaders: sprites, palettes, terrain, maps, missions, definitions, sounds, saves |
+| [asset-inventory.md](asset-inventory.md) | General | What assets exist on disk and where to read them from (for ADR-0003) |
+| [original-assets.md](original-assets.md) | General | What the original KaM installation alone provides and what it lacks |
+| [simulation.md](simulation.md) | General | Tick, determinism, multiplayer, entities, economy, pathfinding, combat, rendering, scripts overview |
+| [game-speed.md](game-speed.md) | General | Game speed control (F5-F8) |
+| [camera.md](camera.md) | General | Camera: zoom, bounds, keys, scrolling |
+| [sound.md](sound.md) | General | Sound and music |
+| [minimap.md](minimap.md) | General | Minimap and tile ownership |
+| [pathfinding.md](pathfinding.md) | General | Unit pathfinding |
+| [ai-army-behaviour.md](ai-army-behaviour.md) | AI | Computer player army behaviour at runtime |
+| [ai-mission-settings.md](ai-mission-settings.md) | AI | `SET_AI_*` mission settings across the 34 campaign missions |
+| [ai-no-build.md](ai-no-build.md) | AI | Classic AI with `SET_AI_NO_BUILD` and which AI slices the campaigns need |
+| [ai-town-building.md](ai-town-building.md) | AI | Classic AI town building and army supply |
+| [campaign-data.md](campaign-data.md) | Campaign | TSK and TPR campaign data, progress and mission start |
+| [campaign-house-locks.md](campaign-house-locks.md) | Campaign | House locks set by TSK and TPR scripts |
+| [campaign-scripts-difficulty.md](campaign-scripts-difficulty.md) | Campaign | TSK and TPR scripts and difficulty handling |
+| [campaign-ui.md](campaign-ui.md) | Campaign | Campaign screens in Remake r16397 |
+| [campaign-ui-widgets.md](campaign-ui-widgets.md) | Campaign | Every widget on the campaign screens |
+| [mission-end.md](mission-end.md) | Mission | Single-player mission end |
+| [mission-goals.md](mission-goals.md) | Mission | `ADD_GOAL`, `ADD_LOST_GOAL`, victory and defeat |
+| [mission-messages.md](mission-messages.md) | Mission | Mission messages and in-game alerts |
+| [mission-script-timing.md](mission-script-timing.md) | Mission | Timing of mission script commands |
+| [mission-matrix/README.md](mission-matrix/README.md) | Mission | Index and method of the per-mission command matrix |
+| [mission-matrix/tsk-01-10.md](mission-matrix/tsk-01-10.md) | Mission | Mission matrix: The Shattered Kingdom 01-10 |
+| [mission-matrix/tsk-11-20.md](mission-matrix/tsk-11-20.md) | Mission | Mission matrix: The Shattered Kingdom 11-20 |
+| [mission-matrix/tpr-01-07.md](mission-matrix/tpr-01-07.md) | Mission | Mission matrix: The Peasants Rebellion 01-07 (partial) |
+| [mission-matrix/tpr-08-14.md](mission-matrix/tpr-08-14.md) | Mission | Mission matrix: The Peasants Rebellion 08-14 |
+| [combat-alliances.md](combat-alliances.md) | Combat | Hand alliances: mission command, default relations, symmetry |
+| [combat-archer-house-route.md](combat-archer-house-route.md) | Combat | Target of an archer's march when attacking a house (`Route_Make`) |
+| [combat-fight.md](combat-fight.md) | Combat | Single fight: action, damage, HP, death |
+| [combat-group.md](combat-group.md) | Combat | Group-level combat |
+| [combat-house-attack.md](combat-house-attack.md) | Combat | A unit attacking a house |
+| [combat-projectiles.md](combat-projectiles.md) | Combat | Projectiles: flight, accuracy, hit |
+| [combat-tiebreaks.md](combat-tiebreaks.md) | Combat | Ties and details: standard bearer, nearest member, projectile hit test, archer enemy search |
+| [combat-ui-hp-owner.md](combat-ui-hp-owner.md) | Combat | Unit HP bar and the "Owner" tooltip (C11b) |
+| [combat-warrior.md](combat-warrior.md) | Combat | Warrior in combat: detection, target, chase, disengage |
+| [fog-of-war-model.md](fog-of-war-model.md) | Fog of war | Simulation model of fog of war |
+| [fog-of-war-player.md](fog-of-war-player.md) | Fog of war | Fog of war as the player sees it |
+| [unit-animal-movement.md](unit-animal-movement.md) | Unit | Movement of animals (wolf, fish, water creatures, duck) |
+| [unit-group-orders.md](unit-group-orders.md) | Unit | Group movement orders |
+| [unit-group-walk-start.md](unit-group-walk-start.md) | Unit | Group march start and shape of member routes |
+| [unit-placement.md](unit-placement.md) | Unit | Units and groups from mission commands (`SET_UNIT`, `SET_GROUP`): parameters, layout, initial state |
+| [unit-render.md](unit-render.md) | Unit | Drawing standing and walking units (group flag, animals) |
+| [unit-walk.md](unit-walk.md) | Unit | Unit walking (`WalkTo`) |
+| [unit-walk-animation.md](unit-walk-animation.md) | Unit | Tick-by-tick walk animation positioning, Remake vs ours |
+| [animation-interpolation.md](animation-interpolation.md) | Unit | Interpolated (smoothed) animations |
+| [economy-house-data.md](economy-house-data.md) | Economy | House data used by the economy (E1) |
+| [economy-wares.md](economy-wares.md) | Economy | Wares: list, market prices, armament costs, icons |
+| [economy-work-plan.md](economy-work-plan.md) | Economy | Citizen work plan in a production house (E3) |
+| [economy-work-task.md](economy-work-task.md) | Economy | Citizen work task cycle: leave, work, return, store, rest |
+| [economy-house-wares.md](economy-house-wares.md) | Economy | A house accepting and releasing wares (E6) |
+| [economy-house-demand.md](economy-house-demand.md) | Economy | House demand and house state update (E7) |
+| [economy-logistics-offers.md](economy-logistics-offers.md) | Economy | Serf logistics: offers and demands (E8) |
+| [economy-logistics-assign.md](economy-logistics-assign.md) | Economy | Assigning deliveries to serfs and abandoning them (E10) |
+| [economy-logistics-cost.md](economy-logistics-cost.md) | Economy | Cost of an offer-demand pair in serf logistics |
+| [economy-delivery-task.md](economy-delivery-task.md) | Economy | Serf delivery task (E11) |
+| [economy-citizen-home.md](economy-citizen-home.md) | Economy | A citizen taking a workplace house (E5) |
+| [economy-house-go-in-out.md](economy-house-go-in-out.md) | Economy | Entering and leaving a house (`GoInOut`) and woodcutter animations |
+| [economy-house-panel-layout.md](economy-house-panel-layout.md) | Economy | House panel (G1-10a): ware rows and storehouse panel |
+| [economy-store.md](economy-store.md) | Economy | Storehouse: capacity, flags, destruction (E18) |
+| [economy-trees.md](economy-trees.md) | Economy | Trees in the economy (felling, planting) and fish |
+| [economy-woodcutter-render.md](economy-woodcutter-render.md) | Economy | Woodcutter rendering: chop and plant frames, falling tree, hand layer |
+| [economy-fisher-trip.md](economy-fisher-trip.md) | Economy | Fisherman trip: in-house steps, failed catch, catch tick sequence (G3 #11) |
+| [economy-construction-assign.md](economy-construction-assign.md) | Economy | Construction jobs and builder assignment |
+| [economy-construction-hit-ticks.md](economy-construction-hit-ticks.md) | Economy | Builder hit ticks (S13, G2-14c) |
+| [economy-construction-house.md](economy-construction-house.md) | Economy | House construction and repair (E14) |
+| [economy-construction-placement.md](economy-construction-placement.md) | Economy | Plan placement and house locks (E15) |
+| [economy-construction-road-field.md](economy-construction-road-field.md) | Economy | Road, corn field and wine field worker tasks |
+| [economy-construction-render.md](economy-construction-render.md) | Economy | Construction rendering |
+| [economy-plan-markup-geometry.md](economy-plan-markup-geometry.md) | Economy | Plan markup and fence geometry (G2-17) |
+| [economy-g3-deposits.md](economy-g3-deposits.md) | Economy | Workers on depleting terrain resources (E16a) |
+| [economy-g3-fields.md](economy-g3-fields.md) | Economy | Farmer and winemaker fields (E16b) |
+| [economy-g3-food-houses.md](economy-g3-food-houses.md) | Economy | Food and animal houses: mill, bakery, swine, stables, butchers, tannery |
+| [economy-g3-war-houses.md](economy-g3-war-houses.md) | Economy | War-industry houses and ware orders (E23) |
+| [economy-g3-gaps.md](economy-g3-gaps.md) | Economy | Remaining G3 gaps |
+| [economy-g4-barracks.md](economy-g4-barracks.md) | Economy | Barracks and recruits |
+| [economy-g4-condition.md](economy-g4-condition.md) | Economy | Unit condition, starvation, thoughts |
+| [economy-g4-inn.md](economy-g4-inn.md) | Economy | Inn and going to eat |
+| [economy-g4-people-ui.md](economy-g4-people-ui.md) | Economy | People UI: school panel, inn panel, thought bubbles |
+| [economy-g4-rally-flag.md](economy-g4-rally-flag.md) | Economy | Barracks rally point flag |
+| [economy-g4-school.md](economy-g4-school.md) | Economy | School |
+| [economy-g4-warrior-food.md](economy-g4-warrior-food.md) | Economy | Warrior hunger and feeding by serfs |
+| [economy-g5-barracks-armor-panel.md](economy-g5-barracks-armor-panel.md) | Economy | G5 leftovers: barracks TakeOut rules, armor workshop toggle, panel states |
+| [economy-g5-distribution.md](economy-g5-distribution.md) | Economy | Ware distribution ratios |
+| [economy-g5-house-panel.md](economy-g5-house-panel.md) | Economy | Full house panel |
+| [economy-g5-market.md](economy-g5-market.md) | Economy | Market |
+| [economy-g5-stats.md](economy-g5-stats.md) | Economy | In-game statistics page |
+| [economy-g5-townhall-gold.md](economy-g5-townhall-gold.md) | Economy | Town hall gold limit and acceptance |
+| [house-placement.md](house-placement.md) | House | Mission-placed house (`SET_HOUSE`): parameters, footprint, terrain effects |
+| [house-render.md](house-render.md) | House | Drawing a finished house on the map |
+| [house-unlock.md](house-unlock.md) | House | House unlock tree |
+| [gui-build-menu.md](gui-build-menu.md) | GUI | Build menu and build cursor modes |
+| [gui-fonts.md](gui-fonts.md) | GUI | Font loading and text drawing |
+| [gui-gameplay-layout.md](gui-gameplay-layout.md) | GUI | In-game side panel layout and UI scaling to resolution |
+| [gui-ingame-menu.md](gui-ingame-menu.md) | GUI | In-game menu, pause, in-match save and load |
+| [gui-selection-orders.md](gui-selection-orders.md) | GUI | Selection and mouse orders in game |
+| [gui-texts.md](gui-texts.md) | GUI | UI texts and unit names |
+| [gui-unit-panel.md](gui-unit-panel.md) | GUI | Unit and group panel |
+| [gui-widgets.md](gui-widgets.md) | GUI | Drawing UI widgets and cursors |
+| [menu-load-save.md](menu-load-save.md) | Menu | Load game screen, save metadata, in-game save naming |
+| [menu-options.md](menu-options.md) | Menu | Options screen and settings storage |
+| [menu-shell.md](menu-shell.md) | Menu | Menu shell |
+| [menu-single-map.md](menu-single-map.md) | Menu | Single-player map list screen |
+| [map-file.md](map-file.md) | Map | `.map` file read byte by byte |
+| [map-objects-render.md](map-objects-render.md) | Map | Drawing map objects: trees, stones, bushes, corn, vines |
+| [tile-overlays.md](tile-overlays.md) | Map | Tile overlays: roads, digging stages, fields |
+| [terrain.md](terrain.md) | Terrain | Terrain (answers for ADR-0004): logical cell, corner heights, passability |
+| [terrain-pace.md](terrain-pace.md) | Terrain | Terrain scan phase (`TERRAIN_PACE`) and `JamMeter` |
+| [terrain-addn-conversion.md](terrain-addn-conversion.md) | Terrain | Tile to vertex-kind conversion: `GenerateAddnData`, `ADDN/TILE` chunk |
+| [terrain-mask-selection.md](terrain-mask-selection.md) | Terrain | Choosing tile look from four corner kinds: Combo vs mask layers |
+| [terrain-mask-sprites.md](terrain-mask-sprites.md) | Terrain | Transition sprites: base tile AND mask, `genInfo` mapping |
+| [terrain-render-layers.md](terrain-render-layers.md) | Terrain | Drawing a terrain tile: layers, blending, animations, water light |
+| [terrain-resources.md](terrain-resources.md) | Terrain | Deposits, fields and terrain flattening under a house (Q1, Q2, Q7) |
+| [sprites-houses.md](sprites-houses.md) | Sprites | House sprites (`Houses.rxx`): semantic names for the importer |
+| [sprites-mapelem.md](sprites-mapelem.md) | Sprites | Map object sprites (`Trees.rxx`) and `mapelem.dat`: semantic names |
+| [sprites-units.md](sprites-units.md) | Sprites | Unit sprites (`Units.rxx`): semantic names from `unit.dat` |
+| [sprite-soft-shadows.md](sprite-soft-shadows.md) | Sprites | Sprite soft shadows, Remake vs ours |

@@ -9,8 +9,8 @@ Sektor G1 fazy 3 to pierwsza pętla gospodarki: drwal → tartak → magazyn z t
 Zachowanie widoczne dla gracza (liczby, czasy, kolejność zdarzeń) opisują notatki projektowe
 [economy-g1-production.md](../design/economy-g1-production.md) i
 [economy-g1-logistics.md](../design/economy-g1-logistics.md), po poprawkach z przeglądów
-[reviews/economy-g1-production.md](../archive/reviews/economy-g1-production.md) i
-[reviews/economy-g1-logistics.md](../archive/reviews/economy-g1-logistics.md). Notatki są specyfikacją zachowania; ten
+reviews/economy-g1-production.md i
+reviews/economy-g1-logistics.md. Notatki są specyfikacją zachowania; ten
 ADR wiąże wybory wewnętrzne, które rozchodzą się po modułach i zapisie. Odsyłacze `D1`, `L5` itd. wskazują elementy
 notatek.
 
@@ -74,7 +74,7 @@ notatek.
   koszt wzrostu i łączności proporcjonalny do aktywnych obiektów.
 - **Tracimy:** stare zapisy przestają się wczytywać (bump wersji). Remisy rozstrzygane slotem puli mogą się różnić od
   Remake'a po zniszczeniu i ponownym użyciu slotu (W2, L25); do rozstrzygnięcia w G2.
-- **Dalej:** mapa kodu G1 i lista wycinków implementacji w roadmapie. Testy z §10 notatki produkcji i §11 notatki
+- **Dalej:** mapa kodu G1 i lista wycinków implementacji w `docs/status.md`. Testy z §10 notatki produkcji i §11 notatki
   logistyki są częścią definicji ukończenia wycinków.
 - **Otwarte (TODO):**
   - funkcje Remake'a spoza oryginału KaM (dom zamknięty dla pracownika, punkt ścinki i tryby drwala, tryb „zabierz”,

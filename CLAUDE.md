@@ -25,7 +25,7 @@ installation). Later changes are listed at the top of `Changelog.txt` in the ref
 
 ## Language and documents
 
-Documents, code, comments, identifiers and commits are in English, except [docs/roadmap.md](docs/roadmap.md) and
+Documents, code, comments, identifiers and commits are in English, except [docs/status.md](docs/status.md) and
 [docs/design/deviations.md](docs/design/deviations.md), which are in Polish because the user reads and decides them. Older Polish documents stay Polish until rewritten, and a small edit keeps a
 document's language. Identifiers, paths and commands stay in the original.
 

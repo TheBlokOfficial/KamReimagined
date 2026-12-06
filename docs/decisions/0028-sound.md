@@ -8,7 +8,7 @@
 ## Context
 Phase 4 adds sound effects, unit voices and music. The game has no audio today. Observable behaviour comes from the Remake
 research ([sound.md](../research/kam-remake/sound.md)) and is pinned in the design note
-[sound.md](../design/sound.md); its review is [reviews/sound-review.md](../design/reviews/sound-review.md). The library
+[sound.md](../design/sound.md); its review is reviews/sound-review.md. The library
 survey is [audio.md](../research/tech-stack/audio.md). This ADR fixes the technical design. The in-game menu
 ([ADR-0027](0027-ingame-menu.md)) and mission end ([ADR-0025](0025-mission-goals.md)) supply the pause gate, the next
 track button and the outcome events for the fades.

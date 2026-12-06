@@ -2,7 +2,7 @@
 
 Status: wejście do ADR-0015 (przyjęty 2026-10-30); decyzje są w ADR-ze.
 
-Sektor G1 fazy 3 ([roadmapa](../roadmap.md), „Bieżący etap”): pierwsza pętla drwal → tartak → magazyn, domy gotowe
+Sektor G1 fazy 3 ([status](../status.md), „Bieżący etap”): pierwsza pętla drwal → tartak → magazyn, domy gotowe
 z misji. Ta notatka: dane domów, stan domu z towarami, pracownik zajmuje dom, cykl pracy drwala i tartaku, wycinka
 i sadzenie drzew, minimalny panel domu. Towary, oferty, popyt w logistyce, tragarz, magazyn i trasy cywilów:
 [economy-g1-logistics.md](economy-g1-logistics.md).
@@ -11,7 +11,7 @@ i sadzenie drzew, minimalny panel domu. Towary, oferty, popyt w logistyce, traga
 [E4](../research/kam-remake/economy-work-task.md), [E5](../research/kam-remake/economy-citizen-home.md),
 [E6](../research/kam-remake/economy-house-wares.md), [E7](../research/kam-remake/economy-house-demand.md),
 [E17](../research/kam-remake/economy-trees.md), [terrain-pace.md](../research/kam-remake/terrain-pace.md) §1, §5;
-stan kodu: [code-inventory.md](../archive/recon/economy-recon/code-inventory.md). Tick = 100 ms. Liczby i kolejność zdarzeń są w
+stan kodu: code-inventory.md. Tick = 100 ms. Liczby i kolejność zdarzeń są w
 raportach; notatka podaje regułę i odsyłacz.
 
 ## 1. Zakres

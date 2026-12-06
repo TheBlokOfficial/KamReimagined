@@ -4,10 +4,10 @@ Historyczne: tryb usunięty w sesji 52 (2026-10-29), kod w historii gita.
 
 Nowy model ruchu oddziału, trzeci tryb obok `standard` i `alternative` (v1, [ADR-0012](../decisions/0012-alternative-movement-mode.md)).
 Gdy v2 się sprawdzi na poligonie i w grze, zastąpi oba tryby. Do tego czasu `standard` i v1 są zamrożone jako punkty
-odniesienia. Wejścia: wymagania w [raporcie sesji 33](../archive/sessions/2026-10/2026-10-24-std-movement-fidelity.md) (Decyzje
-użytkownika, 1–5) i [raporcie sesji 34](../archive/sessions/2026-10/2026-10-24-alt-movement-v2-design.md) (6–9), research
+odniesienia. Wejścia: wymagania w raporcie sesji 33 (Decyzje
+użytkownika, 1–5) i raporcie sesji 34 (6–9), research
 [group-movement-algorithms.md](../research/tech-stack/group-movement-algorithms.md), model ruchu dziś
-[logic.md](../archive/recon/movement-recon/reports/logic.md) §1–2.
+logic.md §1–2.
 
 ## Wymagania (skrót)
 
@@ -32,7 +32,7 @@ Znacznik: **Obs** = widoczne dla gracza, **Int** = wnętrze.
 - Walk, Halt, Formation (obrót, zmiana liczby w rzędzie), rozkazy misji (`GroupMarch`, `populateWorld`) wchodzą w jedną
   procedurę: szyk docelowy (punkt = `orderTile`, kierunek, `unitsPerRow`) → przydział (V3) → pole marszu (V4) → ruch
   (V5–V7) → zakończenie (V8). Brak gałęzi „obrót w miejscu” i „marsz”: obrót to szyk docelowy w tym samym punkcie.
-- Geometria slotów bez zmian: `groupOffset`, rotacje i przekątne jak dziś ([logic.md](../archive/recon/movement-recon/reports/logic.md)
+- Geometria slotów bez zmian: `groupOffset`, rotacje i przekątne jak dziś (logic.md
   §2.2). Kształt szyku na miejscu jest wierny oryginałowi.
 - Nieosiągalny slot dostaje kafel zastępczy jak w ADR-0012 pkt 6 (ta sama reguła, wspólny kod).
 
@@ -130,7 +130,7 @@ Znacznik: **Obs** = widoczne dla gracza, **Int** = wnętrze.
 ### V12. Weryfikacja na poligonie (pomiar)
 
 - Harness: `--movement-mode flow`, cała macierz z n = 100 i miary `reversals`, `backSteps`, `idleTicks`
-  ([proving-ground.md](../archive/recon/movement-recon/reports/proving-ground.md)).
+  (proving-ground.md).
 - Cel względem v1 na rodzinach B i C z n = 100: suma `orderDoneTick` nie większa, `reversals` i `backSteps` co najmniej
   o połowę mniejsze, zero timeoutów. Do tego scenariusze ryzyk z researchu: korytarz 1 kafla czołem w czoło, gęsty blok
   10×10 obracany o 90° i 180°, zwężenie na trasie.

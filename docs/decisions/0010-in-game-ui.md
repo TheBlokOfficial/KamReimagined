@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Data:** 2026-10-22
-- **Decyduje:** orkiestrator (architektura, po [design review](../archive/reviews/ui.md)); użytkownik (UI 1:1, skala
+- **Decyduje:** orkiestrator (architektura, po design review); użytkownik (UI 1:1, skala
   [deviations.md](../design/deviations.md) #15 wycofana w sesji 24; zakres, język, wierne zaznaczanie)
 
 ## Kontekst
@@ -147,7 +147,7 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
 
 ## Konsekwencje
 
-- Testy z liczbami z researchu: tabela w [przeglądzie](../archive/reviews/ui.md) §2 („Co przypiąć testami”) z celem
+- Testy z liczbami z researchu: tabela w przeglądzie §2 („Co przypiąć testami”) z celem
   rozkazu według pkt 10 (kafel, cztery ćwiartki, brzeg mapy).
 - `Application` w `game` dostaje warstwę wejścia i sesję gry (U0) przed resztą zmian.
 - Komentarz `rxx_file.hpp:14-15` („gra nie czyta `.rxx` w runtime”) jest nieaktualny; poprawka w U2.
@@ -155,4 +155,4 @@ szturm, podział, łączenie, karmienie, dźwięk, mgła, menu główne.
   `Attack`, panel cywila i domu, dźwięki (`spSelect`, `sfxCantPlace`), autorepeat skrótów (niezweryfikowany
   w Remake'u), wybór pokazywanego członka inną drogą niż klik. Podział i tryb łączenia z kursorami `JoinYes/No`
   dodały sesje 123–124 (przyciski „Podziel” i „Połącz” w panelu wojska).
-- Wycinki implementacji: [roadmapa](../roadmap.md), sekcja „Następna sesja”.
+- Wycinki implementacji: zrealizowane, faza zamknięta ([status](../status.md)).

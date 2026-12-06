@@ -426,8 +426,8 @@ TEST_CASE("Bakery flag pixels under the team mask are the KaM grey or white", "[
     CHECK(other == 0);
 }
 
-// T14 of docs/archive/reviews/units.md: unit masks have no id limit (only KaM Remake's houses have one), so
-// animal sprites carry team mask pixels too (palette 24..30 in the original) and the caller draws animals
+// T14 of the units review (in git history): unit masks have no id limit (only KaM Remake's houses have one),
+// so animal sprites carry team mask pixels too (palette 24..30 in the original) and the caller draws animals
 // with team 0. Checked in both archives, Units_a.rxx being the one the world draws.
 TEST_CASE("animal sprites of the real units archives have team mask pixels", "[render][kam]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");

@@ -1,6 +1,6 @@
 # Zaznaczanie i rozkazy myszą w grze (KaM Remake)
 
-Źródło: `D:\Projekty\kam_remake_ref\src` (tylko do odczytu, r16397 jako wzorzec). Status: kompletne (luki w „Otwarte pytania”). **Observable** = widoczne dla gracza, **Internal** = implementacja Remake'a. Rozkazy grupy (semantyka, szyk, walka): `group-orders.md`.
+Źródło: `D:\Projekty\kam_remake_ref\src` (tylko do odczytu, r16397 jako wzorzec). Status: kompletne (luki w „Otwarte pytania”). **Observable** = widoczne dla gracza, **Internal** = implementacja Remake'a. Rozkazy grupy (semantyka, szyk, walka): `unit-group-orders.md`.
 
 Ścieżki: `IGP` = `gui\KM_InterfaceGamePlay.pas`, `IG` = `gui\KM_InterfaceGame.pas`, `SP` = `hands\KM_HandSpectator.pas`, `RP` = `render\KM_RenderPool.pas`, `SND` = `media\KM_Sound.pas`, `VP` = `gui\KM_Viewport.pas`, `PT` = `common\KM_Points.pas`, `DEF` = `common\KM_Defaults.pas`, `GIP` = `game\gip\KM_GameInputProcess*.pas`.
 
@@ -91,7 +91,7 @@ Szczegół alianta: dla wojownika `AllowAllyToSelect` jest sprawdzane na **grupi
 | Warunek podstawowy rozkazu grupy | zaznaczona jest **grupa** (`Selected is TKMUnitGroup`), tryb SP/MP, `not HasLostMPGame`, nie trwa łączenie grup, nie trwa stawianie sygnału (beacon) **Observable** | `IGP:4090-4094` (bramka PPM), `3659-3665` (start wyboru kierunku, dodatkowo `IsSelectedMyObj`) |
 | `ArmyCanTakeOrder` | `fUIMode in [umSP, umMP] and not HasLostMPGame`; **nie sprawdza obiektu** (parametr ignorowany); używana przez kontrolki panelu grupy (przyciski), nie przez logikę kliku w świat **Internal** | `IGP:1583-1586` |
 | Własność | `group.Owner = HandID` | `IGP:4099` |
-| Stan grupy | `group.CanTakePlayerOrders` = `(IsRanged or not InFight) and not fBlockPlayerOrders`; melee z walczącym członkiem **nie przyjmuje** rozkazów (cicho: brak rozkazu, brak dźwięku, brak komunikatu) **Observable** | `IGP:4099`; `group-orders.md` Q4 |
+| Stan grupy | `group.CanTakePlayerOrders` = `(IsRanged or not InFight) and not fBlockPlayerOrders`; melee z walczącym członkiem **nie przyjmuje** rozkazów (cicho: brak rozkazu, brak dźwięku, brak komunikatu) **Observable** | `IGP:4099`; `unit-group-orders.md` Q4 |
 | Pauza | `MouseUp` zwraca przed rozkazem | `IGP:3904` |
 | Zbędny PPM | PPM podczas łączenia grup anuluje tryb łączenia i **nie** wydaje rozkazu; PPM gdy stawiany beacon → `Beacon_Cancel` (rozkazu nie ma, o ile kursor nie był nad kontrolką) | `IGP:4056-4061`, `3888-3892` |
 | PPM przy aktywnym oknie budowy | wraca do menu głównego (`SwitchPage(Button_Back)`) **i** dalej wykonuje rozkaz (jeśli grupa zaznaczona) | `IGP:4053-4054` |
@@ -101,14 +101,14 @@ Szczegół alianta: dla wojownika `AllowAllyToSelect` jest sprawdzane na **grupi
 Sekwencja **Observable**:
 
 1. **PPM wciśnięty** (`MouseDown`): jeśli grupa (własna) zaznaczona i spełnione bramki z góry, sprawdzany jest obiekt pod kursorem (`HitTestCursor`): jednostka → ruch dozwolony tylko gdy właściciel jednostki jest `atAlly` względem gracza (wróg → nie zaczyna wyboru kierunku, bo zadziała atak; czy własna ręka liczy się jako `atAlly` - nie sprawdzono, Otwarte pytania 9); **dom → ruch niedozwolony** (nigdy nie zaczyna wyboru kierunku). Pusty kafel: dozwolone. | `IGP:3670-3678`
-2. Jeśli dozwolone: test `group.CanWalkTo(Cell, 0)` (dowódca musi mieć trasę, `group-orders.md` Q3). Przechodzi → **start wyboru kierunku**; nie przechodzi → dźwięk `sfxCantPlace` (głośność parametr 4, lokalizowany na kaflu), bez wyboru kierunku, więc i bez rozkazu przy puszczeniu. | `IGP:3680-3699`
+2. Jeśli dozwolone: test `group.CanWalkTo(Cell, 0)` (dowódca musi mieć trasę, `unit-group-orders.md` Q3). Przechodzi → **start wyboru kierunku**; nie przechodzi → dźwięk `sfxCantPlace` (głośność parametr 4, lokalizowany na kaflu), bez wyboru kierunku, więc i bez rozkazu przy puszczeniu. | `IGP:3680-3699`
 3. Start wyboru kierunku: zapisuje pozycję kliknięcia (`fSelectingDirPosition`), `fSelectedDirection := dirNA`, zamyka kursor w oknie gry (`ClipCursor` do prostokąta klienta, tylko Windows), pokazuje **obrazek kursora kierunkowego** (kontrolka `Image_DirectionCursor`) w punkcie kliknięcia, a prawdziwy kursor systemowy robi **niewidocznym** (`kmcInvisible`). | `IGP:3684-3696`, `2822-2828`
 4. **Ruch myszą z wciśniętym PPM** (`MouseMove`): `delta = pozycja − punkt kliknięcia` (piksele ekranu). Jeśli `|delta|² > (32+2)²` (`DIR_CURSOR_CIRCLE_RAD = 32`, `+2` na zaokrąglenia) → kursor systemowy jest **wymuszony z powrotem na okrąg o promieniu 32 px** (`SetCursorPos`; delta przeskalowana do 32 px). Kierunek `= KMGetDirection(deltaX, deltaY, 20)`: gdy `|delta| ≤ 20 px` (`DIR_CURSOR_NA_RAD`, ścisłe `>` dla zmiany) → `dirNA` (strefa martwa, kierunek niewskazany); inaczej **jeden z 8 sektorów po 45°** wyśrodkowanych na kierunkach kompasu, **N = w górę ekranu, zgodnie z ruchem wskazówek zegara** (wzór: kąt + 22,5°, `div 45`; E = w prawo, S = w dół, W = w lewo itd.). Obrazek kursora jest odświeżany do sprite'a danego kierunku (`kmcDir0..7`, `kmcDirNA` dla strefy martwej), z przesunięciem pivotu sprite'a. **Podczas wyboru kierunku `UpdateGameCursor` nie jest wołane** → kafel docelowy i trafiony obiekt zostają z chwili wciśnięcia PPM. | `IGP:3764-3786`; `DEF:509-510`; `PT:826-849`; `ResCursors.pas:26-48`
 5. **PPM puszczony** (`MouseUp`, sekcja „Process warrior commands”, kolejność prób): (a) wróg pod kursorem → atak jednostki; (b) inaczej wrogi dom → atak domu; (c) inaczej, jeśli `fSelectingTroopDirection` i `group.CanWalkTo(P, 0)` → **ruch** `CmdArmy(gicArmyWalk, group, P, fSelectedDirection)`. `P` = kafel z chwili wciśnięcia. Na końcu zawsze `ReleaseDirectionSelector`. | `IGP:4098-4125`
 6. `ReleaseDirectionSelector`: ustawia kursor systemowy z powrotem na punkt wciśnięcia (`SetCursorPos`), zwalnia `ClipCursor`, `Cursor := kmcDefault`, ukrywa obrazek kierunkowy. | `IGP:2837-2848`
 
-- **Observable**: krótki PPM bez ruchu → `dirNA`: grupa zachowuje swój dotychczasowy kierunek (`OrderWalk`: `aDir = dirNA` → poprzedni `fOrderLoc.Dir` albo kierunek dowódcy, `group-orders.md` Q1 krok 4).
-- **Observable**: ruch grupy = jeden kafel docelowy dla chorążego + kierunek; miejsca pozostałych członków wylicza `OrderWalk` (`group-orders.md`, `unit-placement.md`).
+- **Observable**: krótki PPM bez ruchu → `dirNA`: grupa zachowuje swój dotychczasowy kierunek (`OrderWalk`: `aDir = dirNA` → poprzedni `fOrderLoc.Dir` albo kierunek dowódcy, `unit-group-orders.md` Q1 krok 4).
+- **Observable**: ruch grupy = jeden kafel docelowy dla chorążego + kierunek; miejsca pozostałych członków wylicza `OrderWalk` (`unit-group-orders.md`, `unit-placement.md`).
 - **Observable**: rozkaz ruchu jest wydawany **przy puszczeniu PPM**, nie przy wciśnięciu; rozkaz ataku także przy puszczeniu, bez wyboru kierunku.
 - **Observable**: ruch na kafel zajęty przez **sojuszniczą** jednostkę jest dozwolony (komentarz: „Group can walk to allies units place”); kafel zajęty przez swój dom/obcy dom – nie.
 - **Internal**: przy `MouseDown` na wrogu wyboru kierunku nie ma, więc `fSelectingTroopDirection = False` i zadziała tylko atak z kroku (a)/(b) - przy braku trafienia przy puszczeniu rozkaz nie zostanie wydany (bez dźwięku).
@@ -121,7 +121,7 @@ Sekwencja **Observable**:
 | Atak jednostki | PPM puszczony; `HitTestCursor` = jednostka (nie zwierzę, nie martwa) i `Alliances[owner] = atEnemy` | `CmdArmy(gicArmyAttackUnit, grupa, jednostka)` + głos `spAttack` wojownika (`group.UnitType`) | `IGP:4101-4107` |
 | Atak domu | brak jednostki-wroga pod kursorem; `HitTestCursor` = dom wroga | `CmdArmy(gicArmyAttackHouse, grupa, dom)` + `spAttack` | `IGP:4109-4114` |
 
-- **Observable**: **jednostka wroga ma pierwszeństwo przed domem** (jednostka stojąca przed domem → atak jednostki). Bez wyboru kierunku, bez pętli „czy dosięgnie”: kliknięcie dowolnego wroga w polu widzenia wydaje rozkaz (semantyka dalej: `group-orders.md`).
+- **Observable**: **jednostka wroga ma pierwszeństwo przed domem** (jednostka stojąca przed domem → atak jednostki). Bez wyboru kierunku, bez pętli „czy dosięgnie”: kliknięcie dowolnego wroga w polu widzenia wydaje rozkaz (semantyka dalej: `unit-group-orders.md`).
 - **Internal**: sprawdzenie mgły w ścieżce rozkazu nie jest wykonywane przy `MouseUp` (tylko test trafienia: jednostka we mgle nie ma `ObjectUID`; dom ma test po kaflu - nie ustalono, czy mgła blokuje; patrz Otwarte pytania).
 - **Observable**: jednostki neutralne nie istnieją - `Alliances` to `atEnemy`/`atAlly`; zwierzęta nie są celem (`HitTestCursor` je pomija).
 
@@ -196,7 +196,7 @@ Wybór w `MouseMove` (`IGP:3708-3869`), kolejność reguł (pierwsza pasująca w
 | Wybór kierunku | czysto UI (stan `fSelectingTroopDirection`, `fSelectedDirection`); komenda dopiero po puszczeniu PPM; brak progu czasowego | `IGP:3684-3695`, `4117-4120` |
 | Dwuklik klawisza grupy | okno 700 ms | `IGP:2894` |
 
-- **Uwaga do `group-orders.md` Q3** (tabela „Różnica wobec rozkazu gracza”, wiersz „Droga”): tam „kolejka komend → wykonanie w ticku komendy” jest prawdziwe dla MP i replaya; **w SP komenda wykonuje się natychmiast przy kliku** (`GIP_Single.pas:33`), a członkowie przejmują rozkaz we własnym `UpdateState` (`group-orders.md` Q1). Różnica obserwowalna dla gracza: zaniedbywalna w SP; w MP opóźnienie do 3,2 s.
+- **Uwaga do `unit-group-orders.md` Q3** (tabela „Różnica wobec rozkazu gracza”, wiersz „Droga”): tam „kolejka komend → wykonanie w ticku komendy” jest prawdziwe dla MP i replaya; **w SP komenda wykonuje się natychmiast przy kliku** (`GIP_Single.pas:33`), a członkowie przejmują rozkaz we własnym `UpdateState` (`unit-group-orders.md` Q1). Różnica obserwowalna dla gracza: zaniedbywalna w SP; w MP opóźnienie do 3,2 s.
 - **Internal**: pozycja docelowa to kafel z `gCursor.Cell`, aktualizowany z `MouseMove`, nie z pozycji w chwili puszczenia; w czasie wyboru kierunku kafel jest „zamrożony” (bez `UpdateGameCursor`).
 
 ## Otwarte pytania
@@ -210,11 +210,11 @@ Wybór w `MouseMove` (`IGP:3708-3869`), kolejność reguł (pierwsza pasująca w
 7. Znacznik zaznaczenia domu w świecie - nie przeszukano `Paint` domów (grupa: kolor flagi, Q4).
 8. Wartość `DBG_ALLOW_SELECT_ALL` i `DBG_LIVE_GAME_ON_PAUSE` w wydaniu r16397 - ustalono tylko użycie, nie wartość domyślną (zakładam `False`: flagi debugowe).
 9. Zachowanie w grze (nie kod): czy wciśnięcie PPM na własnej jednostce (ally-as-own) z zaznaczoną grupą rzeczywiście zaczyna wybór kierunku - z kodu tak (`IGP:3673-3674`: `Alliances[Owner] = atAlly`; dla własnej ręki `Alliances[sam]` - nie sprawdzono, czy zwraca `atAlly`).
-10. ~~Który kafel/wierzchołek mapy wskazuje punkt ekranu przy rozkazie PPM (P3 z `docs/archive/reviews/ui.md`)~~ **Odpowiedziano** w sekcji „Uzupełnienie: komórka kursora i prostokąt trafienia” (A).
+10. ~~Który kafel/wierzchołek mapy wskazuje punkt ekranu przy rozkazie PPM (P3 z przeglądu ui (w historii gita))~~ **Odpowiedziano** w sekcji „Uzupełnienie: komórka kursora i prostokąt trafienia” (A).
 
 ## Uzupełnienie: komórka kursora i prostokąt trafienia
 
-Odpowiada na P3 i P6 z `docs/archive/reviews/ui.md`. Skróty ścieżek Remake'a (`src\`): `IG` = `gui\KM_InterfaceGame.pas`, `TR` = `terrain\KM_Terrain.pas`, `RP` = `render\KM_RenderPool.pas`, `RT` = `render\KM_RenderTerrain.pas`, `UN` = `units\KM_Units.pas`, `DF` = `common\KM_Defaults.pas`. Stałe: `CELL_SIZE_PX = 40` (`DF:13`), `CELL_HEIGHT_DIV = 33.333` (`DF:14`), `FOG_OF_WAR_MIN = 80` (`DF:531`), `UNIT_OFF_X/Y = -0.5 / -0.4` (`res\KM_ResUnits.pas:188-189`).
+Odpowiada na P3 i P6 z przeglądu ui (w historii gita). Skróty ścieżek Remake'a (`src\`): `IG` = `gui\KM_InterfaceGame.pas`, `TR` = `terrain\KM_Terrain.pas`, `RP` = `render\KM_RenderPool.pas`, `RT` = `render\KM_RenderTerrain.pas`, `UN` = `units\KM_Units.pas`, `DF` = `common\KM_Defaults.pas`. Stałe: `CELL_SIZE_PX = 40` (`DF:13`), `CELL_HEIGHT_DIV = 33.333` (`DF:14`), `FOG_OF_WAR_MIN = 80` (`DF:531`), `UNIT_OFF_X/Y = -0.5 / -0.4` (`res\KM_ResUnits.pas:188-189`).
 
 ### A. Komórka kursora (`gCursor.Cell`)
 
