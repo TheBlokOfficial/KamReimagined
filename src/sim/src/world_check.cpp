@@ -34,8 +34,8 @@ namespace kr::sim {
     }
 
     // The invariants insertBuiltHouse and the build steps keep, for a loaded world: known types, owners
-    // below kMaxPlayers, and Fenced, Digged and House locks on exactly the plan tiles of the houses, each
-    // a lock its build state allows (where plans overlap, one both allow). Wares and demand only in the
+    // below kMaxPlayers, and Fenced, Digged and House locks on exactly the plan tiles of the living houses,
+    // each a lock its build state allows (where plans overlap, one both allow). Wares and demand only in the
     // slots the type has, stock only in a house that accepts wares without a recipe or a market, market
     // state only in a market, no more reserved
     // than stored (L21), a worker only in a type with one (the worker itself is checked once the units
@@ -44,7 +44,7 @@ namespace kr::sim {
                             const data::HouseTypeTable& types, std::span<const data::HouseEconomy> economy) {
         bool valid = true;
         std::vector<std::uint8_t> planned(terrain.locks().size(), 0);
-        houses.forEach([&](EntityId<House>, const House& house) {
+        houses.forEach([&](EntityId<House> id, const House& house) {
             // A house may stand partly off the map (a mission's SET_STOCK at an edge), so only the anchor
             // is bounded, by a plan's size; that also keeps the plan tile arithmetic from overflowing.
             constexpr auto margin = static_cast<std::int32_t>(data::kHousePlanSize);
@@ -108,6 +108,10 @@ namespace kr::sim {
             }
             valid = valid && ((row != nullptr && row->beasts) ||
                               std::ranges::all_of(house.beastAge, [](std::uint8_t age) { return age == 0; }));
+            // A Dying house (destroyed, not yet swept) has already freed its footprint locks.
+            if (!houses.isAlive(id)) {
+                return;
+            }
             const std::uint8_t allowed = footprintLocks(house.buildState);
             bool onMap = false;
             forEachPlanTile(terrain, types.types[house.type].plan, house.x, house.y,
