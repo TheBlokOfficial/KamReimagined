@@ -141,6 +141,9 @@ namespace kr::game {
         void applyMessageActions();
         // Applies the clicks on the message log: open and close, mark read, select and centre a group.
         void applyNoticeActions();
+        // Marks a log entry read and shows its group: selected and centred while alive, else its posted tile
+        // when `centreOnDead`.
+        void showNotice(std::size_t row, bool centreOnDead);
         void updateLayout();
         void render();
         // How the match ends once the local hand's outcome is decided.

@@ -242,6 +242,39 @@ TEST_CASE("A save round-trips its campaign and mission", "[content][save]") {
     fs::remove(path);
 }
 
+// The message log survives a load (Remake saves it per hand): ids, tiles, read flags and the icon flash.
+TEST_CASE("A save round-trips its message log", "[content][save]") {
+    const fs::path path = tempSave("notices");
+    SaveFile save = headlessSave();
+    save.session.notices = {{.group = {.slot = 3, .generation = 7}, .tile = {12, 40}, .read = true},
+                            {.group = {.slot = 0, .generation = 0}, .tile = {0, 0}, .read = false},
+                            {.group = {.slot = 9, .generation = 1}, .tile = {255, 1}, .read = false}};
+    save.session.noticesUnseen = true;
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto read = kr::content::readSave(path, kFingerprint);
+    REQUIRE(read.status == SaveStatus::Ok);
+    CHECK(read.save->session.notices == save.session.notices);
+    CHECK(read.save->session.noticesUnseen);
+    CHECK(read.save->session.campaignMission == save.session.campaignMission);
+
+    save.session.notices.clear();
+    save.session.noticesUnseen = false;
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto empty = kr::content::readSave(path, kFingerprint);
+    REQUIRE(empty.status == SaveStatus::Ok);
+    CHECK(empty.save->session.notices.empty());
+    CHECK_FALSE(empty.save->session.noticesUnseen);
+
+    // A save from before the message log is not read at all.
+    std::string bytes = fileBytes(path);
+    REQUIRE(bytes[4] == static_cast<char>(6));
+    bytes[4] = static_cast<char>(5);
+    writeBytes(path, bytes);
+    CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Incompatible);
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Incompatible);
+    fs::remove(path);
+}
+
 // The local hand indexes per-hand state on the first frame, so a hand past the last player is a damaged save.
 TEST_CASE("A save with a local hand past the last player is corrupt", "[content][save]") {
     const fs::path path = tempSave("local_hand");

@@ -3,6 +3,7 @@
 #include <kr/sim/world_event.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -44,6 +45,10 @@ namespace kr::game {
                                                           const AlertView& view);
 
         [[nodiscard]] std::size_t size() const noexcept { return m_alerts.size(); }
+
+        // The tile of the alert that lives longest, ties to the newer (Remake's GetLatestAlert), which Space
+        // centres on; none without a live alert.
+        [[nodiscard]] std::optional<sim::TilePos> latestTile() const noexcept;
 
     private:
         struct Alert {

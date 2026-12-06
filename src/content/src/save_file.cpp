@@ -21,6 +21,7 @@ namespace kr::content {
         constexpr std::size_t kPreambleBytes = 12;        // magic, container version, header block length
         constexpr std::size_t kMaxHeaderBytes = 64U * 1024U;
         constexpr std::size_t kTileLookBytes = 4 + 4 * data::kTileLookMaxLayers;
+        constexpr std::size_t kSavedNoticeBytes = 4 + 4 + 4 + 4 + 1;
         constexpr std::size_t kMinLogEntryBytes = 12;   // u64 tick and the u32 length of the commands
         constexpr std::size_t kMinControllerBytes = 25; // u8 hand, four u32 fields and two u32 lengths
 
@@ -147,6 +148,15 @@ namespace kr::content {
             }
             writer.writeString(session.campaignId);
             writer.writeU8(session.campaignMission);
+            writer.writeU32(static_cast<std::uint32_t>(session.notices.size()));
+            for (const SavedNotice& notice : session.notices) {
+                writer.writeU32(notice.group.slot);
+                writer.writeU32(notice.group.generation);
+                writer.writeI32(notice.tile.x);
+                writer.writeI32(notice.tile.y);
+                writer.writeBool(notice.read);
+            }
+            writer.writeBool(session.noticesUnseen);
             return writer.takeBuffer();
         }
 
@@ -193,6 +203,19 @@ namespace kr::content {
             }
             session.campaignId = reader.readString();
             session.campaignMission = reader.readU8();
+            const std::uint32_t noticeCount = reader.readU32();
+            if (noticeCount > reader.remaining() / kSavedNoticeBytes) {
+                return false;
+            }
+            session.notices.resize(noticeCount);
+            for (SavedNotice& notice : session.notices) {
+                notice.group.slot = reader.readU32();
+                notice.group.generation = reader.readU32();
+                notice.tile.x = reader.readI32();
+                notice.tile.y = reader.readI32();
+                notice.read = reader.readBool();
+            }
+            session.noticesUnseen = reader.readBool();
             return reader.ok() && reader.remaining() == 0;
         }
 

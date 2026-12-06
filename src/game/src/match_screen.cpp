@@ -62,6 +62,20 @@ namespace kr::game {
             return scenarioDescription.empty() ? title : title + " | " + scenarioDescription;
         }
 
+        // A living group's leader and the tile it stands on; nullopt for a dead or empty group.
+        std::optional<std::pair<sim::EntityId<sim::Unit>, sim::TilePos>>
+        groupLeader(const sim::World& world, sim::EntityId<sim::Group> id) {
+            const sim::Group* group = world.groups().get(id);
+            if (group == nullptr || !world.groups().isAlive(id) || group->members.empty()) {
+                return std::nullopt;
+            }
+            const sim::Unit* leader = world.units().get(group->members.front());
+            if (leader == nullptr) {
+                return std::nullopt;
+            }
+            return std::pair{group->members.front(), leader->tile};
+        }
+
     }
 
     void TitleStats::onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
@@ -99,6 +113,7 @@ namespace kr::game {
         // the save (ADR-0031 E3b).
         m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(),
                            m_session.deletedMessages());
+        m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
         }
@@ -190,6 +205,24 @@ namespace kr::game {
         }
     }
 
+    // Remake's MessageLog_ShowMessage: marks `row` read and, while its group lives, selects it and centres
+    // the camera on it; a dead group's entry centres on the tile it was posted at when `centreOnDead`.
+    void MatchScreen::showNotice(std::size_t row, bool centreOnDead) {
+        if (row >= m_notices.entries().size()) {
+            return;
+        }
+        m_notices.markRead(row);
+        const NoticeLog::Entry& entry = m_notices.entries()[row];
+        sim::TilePos tile = entry.tile;
+        if (const auto leader = groupLeader(m_session.world(), entry.group)) {
+            m_input.select(GroupSelection{entry.group, leader->first});
+            tile = leader->second;
+        } else if (!centreOnDead) {
+            return;
+        }
+        m_input.centreCamera(static_cast<float>(tile.x) + 0.5F, static_cast<float>(tile.y) + 0.5F, m_map);
+    }
+
     // Remake's message log clicks: the icon opens and closes the panel (and closes a script message), a left
     // click on a row marks it read and, while its group lives, selects it and centres the camera on it, a
     // right click only marks it read.
@@ -218,30 +251,16 @@ namespace kr::game {
                     play(false);
                 }
                 break;
-            case NoticeAction::Kind::Select: {
-                if (action.row >= m_notices.entries().size()) {
-                    break;
-                }
-                m_notices.markRead(action.row);
-                // A dead group only reads; Remake would centre on the tile it had (not kept here).
-                const sim::World& world = m_session.world();
-                const sim::EntityId<sim::Group> id = m_notices.entries()[action.row].group;
-                const sim::Group* group = world.groups().get(id);
-                if (group != nullptr && world.groups().isAlive(id) && !group->members.empty()) {
-                    const sim::Unit* leader = world.units().get(group->members.front());
-                    if (leader != nullptr) {
-                        m_input.select(GroupSelection{id, group->members.front()});
-                        m_input.centreCamera(static_cast<float>(leader->tile.x) + 0.5F,
-                                             static_cast<float>(leader->tile.y) + 0.5F, m_map);
-                    }
-                }
+            case NoticeAction::Kind::Select:
+                // A dead group's row only reads (owner decision, B-039b); Remake centres on its tile.
+                showNotice(action.row, false);
                 break;
-            }
             case NoticeAction::Kind::Read:
                 m_notices.markRead(action.row);
                 break;
             }
         }
+        m_session.setNotices(m_notices);
     }
 
     // First: the layout and the input state below are those after the events of this frame.
@@ -300,6 +319,18 @@ namespace kr::game {
         if (hotkeys.wasPressed(platform::Key::P) && !paused(PauseSource::Hold) &&
             !paused(PauseSource::Results)) {
             m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
+        }
+        // Space (Remake's kfCenterAlert), also while paused: the latest attack alert first, untouched; else
+        // the newest unread notice, read and shown, which also stops the log icon flashing.
+        if (m_ui != nullptr && !blocksInput() && hotkeys.wasPressed(platform::Key::Space)) {
+            if (const std::optional<sim::TilePos> alert = m_alerts.latestTile()) {
+                m_input.centreCamera(static_cast<float>(alert->x) + 0.5F, static_cast<float>(alert->y) + 0.5F,
+                                     m_map);
+            } else if (const std::optional<std::size_t> row = m_notices.newestUnread()) {
+                showNotice(*row, true);
+                m_notices.markSeen();
+                m_session.setNotices(m_notices);
+            }
         }
         if (m_ui != nullptr) {
             // The popups centre in the logical window (the UI's pixels).
@@ -516,13 +547,15 @@ namespace kr::game {
             for (const sim::WorldEvent& event : m_session.frameEvents()) {
                 const auto* hungry = std::get_if<sim::TroopHungry>(&event);
                 if (hungry != nullptr && hungry->hand == m_input.localHand()) {
-                    m_notices.add(hungry->group);
+                    const auto leader = groupLeader(m_session.world(), hungry->group);
+                    m_notices.add(hungry->group, leader ? leader->second : sim::TilePos{});
                 }
             }
         }
         if (m_noticesOpen) {
             m_notices.markSeen(); // Remake refreshes the open panel, which counts as seen
         }
+        m_session.setNotices(m_notices);
         if (m_sound != nullptr) { // a paused frame holds no events
             m_sound->onOrders(issued, m_session.world());
             m_sound->onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_session.world(),
