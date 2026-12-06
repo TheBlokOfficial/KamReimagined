@@ -44,7 +44,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S2 | AI | Odpowiedź na atak: `UnitAttacked`, zagrożenia, smycz i rezerwacja pozycji | ~300 | ✓ | 156 | · |
 | E5a | Zdarzenia | JSON `count`/`all`/`any`/`outcome`, importer P10 | ~150 | ✓ | 156 | · |
 | S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | 250/45 | ✓ | 159 | · |
-| T1 | Narzędzia | Odejście od CLion: wygodne, szybkie komendy w terminalu do budowania, uruchamiania i testów; README opisuje nowy sposób | ? | | | |
+| T1 | Narzędzia | Odejście od CLion: wygodne, szybkie komendy w terminalu do budowania, uruchamiania i testów; README opisuje nowy sposób ([mapa](recon/t1-terminal-recon/mapping.md)) | 60/170 | | | |
 | B-039 | Ekonomia | Komunikat o głodnym oddziale (tekst 180) w oknie komunikatów z E3: co 10 ticków na grupę, potem co 2400, gdy członek < 360 bez zamówienia jedzenia ([badanie](research/kam-remake/economy-g4-warrior-food.md)) | ? | | | |
 | B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | ? | | | |
