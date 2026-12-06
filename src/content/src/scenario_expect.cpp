@@ -53,6 +53,18 @@ namespace kr::content {
             }
         }
 
+        // Counts the hand's TroopHungry events of the last tick; called at every observation, which comes
+        // after every World::tick().
+        void trackHand(const sim::World& world, const ScenarioExpect& entry, ScenarioTrack& track) {
+            if (entry.subject != ScenarioSubjectKind::Hand || !entry.hand.troopHungryCount) {
+                return;
+            }
+            for (const sim::WorldEvent& event : world.lastEvents()) {
+                const auto* hungry = std::get_if<sim::TroopHungry>(&event);
+                track.troopHungry += hungry != nullptr && hungry->hand == entry.hand.hand ? 1 : 0;
+            }
+        }
+
         // Units or groups of one type (see ScenarioCountExpect for what a group's type and place are).
         void countUnits(ExpectContext& c) {
             const ScenarioCountExpect& want = c.entry.count;
@@ -223,6 +235,7 @@ namespace kr::content {
                 --m_undecided;
             };
             trackGroup(world, m_ids, entry, m_track[i]);
+            trackHand(world, entry, m_track[i]);
             // A deadline is watched from the start; the other kinds wait for their first tick.
             if (now < entry.tick && entry.time != ScenarioTimeKind::By) {
                 continue;

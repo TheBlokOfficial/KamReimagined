@@ -705,10 +705,33 @@ namespace kr::sim {
         walk->newDistance100 = 0;
     }
 
+    void World::checkHunger(EntityId<Group> id, Group& group) {
+        const std::int32_t hungryBelow = m_unitDefinitions.types.rules.hungryBelow;
+        const bool hungry = std::ranges::any_of(group.members, [&](EntityId<Unit> member) {
+            const Unit* unit = m_units.get(member);
+            return unit != nullptr && m_units.isAlive(member) && !isDeadOrDying(*unit) &&
+                   unit->condition < hungryBelow && !unit->foodRequested;
+        });
+        if (!hungry) {
+            group.hungerTimer = 0;
+            return;
+        }
+        // Remake's timer is signed and goes below zero; saturating at 0 fires at the same checks.
+        const std::uint16_t every = m_unitDefinitions.group.hungerCheckEvery;
+        group.hungerTimer = group.hungerTimer > every ? static_cast<std::uint16_t>(group.hungerTimer - every) : 0;
+        if (group.hungerTimer == 0) {
+            if (handOutcome(group.owner) != HandOutcome::Lost) {
+                m_events.emplace_back(TroopHungry{.hand = group.owner, .group = id});
+            }
+            group.hungerTimer = m_unitDefinitions.group.hungerRepeat;
+        }
+    }
+
     // Before the units (ADR-0009 pkt 4), so a member takes an order and walks in the same tick.
     void World::updateGroups() {
         const std::uint32_t every = m_unitDefinitions.group.orderDoneEvery;
         const std::uint32_t fightEvery = m_unitDefinitions.group.fightCheckEvery;
+        const std::uint32_t hungerEvery = m_unitDefinitions.group.hungerCheckEvery;
         m_groups.forEachAlive([&](EntityId<Group> id, Group& group) {
             // ADR-0011 pkt 2, phase 4a (KaM Remake UpdateOrderTargets): a dead or dying target is forgotten
             // every tick; the order check turns to its group or ends the order.
@@ -721,6 +744,10 @@ namespace kr::sim {
                 group.targetGroup = {};
             }
             const std::uint32_t age = m_tick - group.bornTick;
+            // After the targets and before the fight check, as in Remake's UpdateState.
+            if (hungerEvery != 0 && age % hungerEvery == 0) {
+                checkHunger(id, group);
+            }
             core::RandomStream combat(
                 core::RngKey{.seed = m_seed,
                              .domain = static_cast<std::uint16_t>(RngDomain::GroupCombat),

@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A hungry warrior (condition 300) tells his hand at the first hunger check, tick 10; the feed order of tick 15 asks for food, a serf brings bread and the hand-over refills him, so the notice due 2400 ticks after the first never comes (Remake r16397 KM_UnitGroup UpdateHungerMessage: the timer resets to 0 at a check that finds nobody hungry without food ordered).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 3 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [12, 10], "count": 1, "columns": 1, "facing": "E", "condition": 300 } ],
+  "orders": [
+    { "tick": 15, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "during": [0, 9], "hand": 0, "troopHungryCount": 0 },
+    { "at": 10, "hand": 0, "troopHungryCount": 1 },
+    { "by": 400, "group": "army", "foodRequested": false, "conditionMin": 2700 },
+    { "during": [10, 2500], "hand": 0, "troopHungryCount": 1 }
+  ]
+}

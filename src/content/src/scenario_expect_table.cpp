@@ -1218,6 +1218,8 @@ namespace kr::content {
                            std::to_string(log.size()));
                  }
              }},
+            {"troopHungryCount", kHand, parseInt<hd, &HandE::troopHungryCount>,
+             [](C& c) { number(c, "troopHungryCount", c.track.troopHungry, c.entry.hand.troopHungryCount); }},
             {"chartSamples", kHand, parseInt<hd, &HandE::chartSamples>,
              [](C& c) {
                  number(c, "chartSamples", c.world.handChart(c.entry.hand.hand).size(), c.entry.hand.chartSamples);

@@ -518,6 +518,8 @@ namespace kr::content {
         // or before the check tick (the log keeps every delivery, so "by" holds for any later check too).
         std::optional<std::uint32_t> messageCount;
         std::optional<std::uint16_t> message;
+        // sim::TroopHungry events told to the hand from tick 0 to the check tick, an exact number.
+        std::optional<std::uint32_t> troopHungryCount;
         std::vector<ScenarioStatCount> houses;
         std::vector<ScenarioStatCount> units;
         std::vector<ScenarioUnlockedExpect> unlocked;

@@ -82,6 +82,10 @@ namespace kr::data {
         std::uint16_t turnStay = 0;             // 1..10000 ticks of Stay after the turn at the target
         std::uint8_t exactAssignmentMax = 0;    // 0..64 members solved exactly; above, greedily
         std::uint8_t greedySwapPasses = 0;      // 0..255
+        std::uint8_t hungerCheckEvery = 0;      // 1..255 ticks between hungry-troop checks
+        // 1..10000 ticks a hungry group waits before the next notice, counted down only at the checks
+        // while a member is hungry and has no food ordered.
+        std::uint16_t hungerRepeat = 0;
     };
 
     struct AnimalRules {

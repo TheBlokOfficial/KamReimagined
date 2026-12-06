@@ -275,7 +275,8 @@ namespace kr::sim {
                                                          .followTicker = 0,
                                                          .orderFacing = true,
                                                          .orderTileSet = true,
-                                                         .targetHouse = {}});
+                                                         .targetHouse = {},
+                                                         .hungerTimer = 0});
         std::vector<EntityId<Unit>> created;
         created.reserve(members.size());
         for (const MemberPlacement& member : members) {

@@ -20,7 +20,9 @@
     "pushbackExponent100": 107,
     "turnStay": 50,
     "exactAssignmentMax": 25,
-    "greedySwapPasses": 4
+    "greedySwapPasses": 4,
+    "hungerCheckEvery": 10,
+    "hungerRepeat": 2400
   },
   "animal": {"initialStay": 10, "turnRange": 10, "sideWeight": 6, "otherWeight": 1, "stuckTicks": 200}
 }

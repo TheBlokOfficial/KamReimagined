@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A hungry group (condition 300, below hungryBelow 360) with no food ordered tells its hand at the first hunger check, tick 10, then again 2400 ticks later (Remake r16397 KM_UnitGroup UpdateHungerMessage: a check every 10 ticks, TIME_BETWEEN_MESSAGES 2400). Hand 1's fed group (condition 2700, allied so nobody fights) never tells.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0, "allyOf": [1] }, { "hand": 1, "allyOf": [0] } ],
+  "groups": [
+    { "id": "hungry", "type": "sword_fighter", "owner": 0, "at": [6, 6], "count": 2, "columns": 2, "facing": "E", "condition": 300 },
+    { "id": "fed", "type": "sword_fighter", "owner": 1, "at": [14, 14], "count": 2, "columns": 2, "facing": "E", "condition": 2700 }
+  ],
+  "expect": [
+    { "during": [0, 9], "hand": 0, "troopHungryCount": 0 },
+    { "during": [10, 2409], "hand": 0, "troopHungryCount": 1 },
+    { "at": 2410, "hand": 0, "troopHungryCount": 2 },
+    { "at": 2410, "group": "hungry", "foodRequested": false, "conditionMax": 359 },
+    { "during": [0, 2410], "hand": 1, "troopHungryCount": 0 }
+  ]
+}
