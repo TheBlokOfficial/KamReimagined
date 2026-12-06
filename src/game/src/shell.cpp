@@ -573,6 +573,10 @@ namespace kr::game {
         save.world = sim::saveWorld(session.world());
         save.controllers = session.savedControllers();
         save.session.deletedMessages = session.deletedMessages();
+        for (const NoticeLog::Entry& entry : session.notices().entries()) {
+            save.session.notices.push_back({.group = entry.group, .tile = entry.tile, .read = entry.read});
+        }
+        save.session.noticesUnseen = session.notices().hasUnseen();
         return save;
     }
 
@@ -713,11 +717,18 @@ namespace kr::game {
             return false;
         }
         content::SaveFile& save = *loaded.save;
+        std::vector<NoticeLog::Entry> noticeEntries;
+        for (const content::SavedNotice& notice : save.session.notices) {
+            noticeEntries.push_back({.group = notice.group, .tile = notice.tile, .read = notice.read});
+        }
+        NoticeLog notices;
+        notices.restore(std::move(noticeEntries), save.session.noticesUnseen);
         RestoredStart restored{.snapshot = std::move(save.startSnapshot),
                                .log = std::move(save.commandLog),
                                .camera = save.session.camera,
                                .controllers = std::move(save.controllers),
-                               .deletedMessages = save.session.deletedMessages};
+                               .deletedMessages = save.session.deletedMessages,
+                               .notices = std::move(notices)};
         save.world.clear();
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
         const std::uint8_t localHand = save.session.localHand;
@@ -770,6 +781,7 @@ namespace kr::game {
         if (restored) {
             session.restoreHistory(std::move(restored->snapshot), std::move(restored->log));
             session.setDeletedMessages(std::move(restored->deletedMessages));
+            session.setNotices(std::move(restored->notices));
             inputOptions.startCamera = Camera{.centreX = restored->camera.centreX,
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};

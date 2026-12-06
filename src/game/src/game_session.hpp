@@ -4,6 +4,7 @@
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
 #include "map_view.hpp"
+#include "notice_log.hpp"
 #include "seen_view.hpp"
 
 #include <kr/content/command_loop.hpp>
@@ -151,6 +152,11 @@ namespace kr::game {
             return m_deletedMessages;
         }
 
+        // The local hand's message log as of the last change, which a save keeps (B-039c); presentation
+        // state outside the world and its hash, like the deleted messages.
+        void setNotices(NoticeLog notices) { m_notices = std::move(notices); }
+        [[nodiscard]] const NoticeLog& notices() const noexcept { return m_notices; }
+
         // A frame that runs no tick (the match is paused): drops the events of the last advance() so the
         // frame's readers do not see them again. The loop's accumulator and the drawing alpha stay, so
         // resuming picks up where it stopped.
@@ -208,6 +214,7 @@ namespace kr::game {
         std::vector<std::byte> m_startSnapshot;
         std::vector<content::CommandLogEntry> m_commandLog;
         std::vector<std::uint32_t> m_deletedMessages;
+        NoticeLog m_notices;
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
         // The controllers the shared loop runs after every tick, not world state; empty for none yet.

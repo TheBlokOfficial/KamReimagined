@@ -20,8 +20,9 @@
 // part is a length-prefixed block, so the Load list reads the header alone.
 namespace kr::content {
 
-    // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission
-    inline constexpr std::uint32_t kSaveContainerVersion = 5;
+    // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission,
+    // 6: message log
+    inline constexpr std::uint32_t kSaveContainerVersion = 6;
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -43,6 +44,16 @@ namespace kr::content {
         std::uint8_t localHand = 0;
     };
 
+    // One message log entry (Remake's TKMLogMessage): the group, the tile it stood on when the notice was
+    // posted, so a dead group's entry still has a place to show, and whether the player read it.
+    struct SavedNotice {
+        sim::EntityId<sim::Group> group;
+        sim::TilePos tile;
+        bool read = false;
+
+        friend bool operator==(const SavedNotice&, const SavedNotice&) = default;
+    };
+
     struct SaveSession {
         std::array<data::Rgb8, kMaxPlayers> playerColors{};
         data::SavedTerrainLook look;
@@ -56,6 +67,8 @@ namespace kr::content {
         // not a campaign match.
         std::string campaignId;
         std::uint8_t campaignMission = 0; // 0-based
+        std::vector<SavedNotice> notices; // the local hand's message log, oldest first
+        bool noticesUnseen = false;       // entries posted since the log was last seen: the icon flashes
     };
 
     // The commands queued before the tick `tick`, in insertion order, as sim::encodeCommands() bytes. Only

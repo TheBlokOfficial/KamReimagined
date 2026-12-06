@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/group.hpp>
 
@@ -9,11 +10,12 @@
 namespace kr::game {
 
     // The local hand's hungry-group notices behind the message log panel (B-039b, Remake's KM_MessageLog).
-    // View state only, like MessageStack: not saved, so a loaded match starts with an empty log.
+    // View state outside the world and its hash; the save keeps it in the session block (B-039c).
     class NoticeLog {
     public:
         struct Entry {
             sim::EntityId<sim::Group> group;
+            sim::TilePos tile; // where the group stood when the notice was posted
             bool read = false;
         };
 
@@ -21,7 +23,10 @@ namespace kr::game {
         static constexpr std::size_t kCapacity = 8;
 
         // Appends an unread entry, dropping the oldest beyond kCapacity.
-        void add(sim::EntityId<sim::Group> group);
+        void add(sim::EntityId<sim::Group> group, sim::TilePos tile);
+
+        // Replaces the log with a loaded one, keeping its newest kCapacity entries.
+        void restore(std::vector<Entry> entries, bool unseen);
 
         // The listed entries, oldest first.
         [[nodiscard]] const std::vector<Entry>& entries() const noexcept { return m_entries; }

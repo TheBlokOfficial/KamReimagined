@@ -62,6 +62,20 @@ namespace kr::game {
             return scenarioDescription.empty() ? title : title + " | " + scenarioDescription;
         }
 
+        // A living group's leader and the tile it stands on; nullopt for a dead or empty group.
+        std::optional<std::pair<sim::EntityId<sim::Unit>, sim::TilePos>>
+        groupLeader(const sim::World& world, sim::EntityId<sim::Group> id) {
+            const sim::Group* group = world.groups().get(id);
+            if (group == nullptr || !world.groups().isAlive(id) || group->members.empty()) {
+                return std::nullopt;
+            }
+            const sim::Unit* leader = world.units().get(group->members.front());
+            if (leader == nullptr) {
+                return std::nullopt;
+            }
+            return std::pair{group->members.front(), leader->tile};
+        }
+
     }
 
     void TitleStats::onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
@@ -99,6 +113,7 @@ namespace kr::game {
         // the save (ADR-0031 E3b).
         m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(),
                            m_session.deletedMessages());
+        m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
         }
@@ -242,6 +257,7 @@ namespace kr::game {
                 break;
             }
         }
+        m_session.setNotices(m_notices);
     }
 
     // First: the layout and the input state below are those after the events of this frame.
@@ -516,13 +532,15 @@ namespace kr::game {
             for (const sim::WorldEvent& event : m_session.frameEvents()) {
                 const auto* hungry = std::get_if<sim::TroopHungry>(&event);
                 if (hungry != nullptr && hungry->hand == m_input.localHand()) {
-                    m_notices.add(hungry->group);
+                    const auto leader = groupLeader(m_session.world(), hungry->group);
+                    m_notices.add(hungry->group, leader ? leader->second : sim::TilePos{});
                 }
             }
         }
         if (m_noticesOpen) {
             m_notices.markSeen(); // Remake refreshes the open panel, which counts as seen
         }
+        m_session.setNotices(m_notices);
         if (m_sound != nullptr) { // a paused frame holds no events
             m_sound->onOrders(issued, m_session.world());
             m_sound->onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_session.world(),
