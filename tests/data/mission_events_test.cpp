@@ -10,13 +10,15 @@ using namespace kr;
 TEST_CASE("an events file round trips through the writer and the reader", "[data][events]") {
     data::MissionEvents events;
     events.events.push_back({data::makeTimeCondition(data::EventOp::AtLeast, 100),
-                             {data::MessageAction{0, 1}, data::MessageAction{3, 12}}});
+                             {data::MessageAction{0, 1}, data::MessageAction{3, 12}},
+                             std::nullopt});
     events.events.push_back(
-        {data::makeTimeCondition(data::EventOp::Equal, 0), {data::MessageAction{15, 65535}}});
+        {data::makeTimeCondition(data::EventOp::Equal, 0), {data::MessageAction{15, 65535}}, std::nullopt});
     events.events.push_back(
         {data::makeTimeCondition(data::EventOp::Equal, 600),
          {data::WalkAction{{57, 88}, {58, 89}, data::UnitDirection::W},
-          data::WalkAction{{0, 65535}, {1, 2}, std::nullopt}, data::AttackHouseAction{{40, 38}, {31, 85}}}});
+          data::WalkAction{{0, 65535}, {1, 2}, std::nullopt}, data::AttackHouseAction{{40, 38}, {31, 85}}},
+         std::nullopt});
 
     events.events.push_back({{},
                              {data::HaltAction{{54, 70}}, data::AttackUnitAction{{54, 70}}},

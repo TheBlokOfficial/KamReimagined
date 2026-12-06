@@ -379,7 +379,7 @@ namespace {
         SaveVersion{87, 0xEA4B'DB46'EA38'582FULL}, // event actions walk and attackHouse (ADR-0031 E4a)
         SaveVersion{88, 0x8226'7357'BEFF'B0EFULL}, // Group hungerTimer (B-039a)
         SaveVersion{89, 0x9ABC'3B23'7B69'E3D1ULL}, // FogState knowsAll (ADR-0030 S3f)
-        SaveVersion{90, 0x0000'0000'0000'0000ULL}, // event filter attacked, actions halt and attackUnit (E5b)
+        SaveVersion{90, 0x7EAE'8099'EB18'B8D2ULL}, // event filter attacked, actions halt and attackUnit (E5b)
     };
 }
 
