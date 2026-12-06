@@ -49,7 +49,8 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | B-039b | Ekonomia | Panel dziennika jak w Remake z komunikatem o głodnym oddziale (tekst 180, ikona, róg, klik zaznacza oddział i centruje kamerę), tylko lokalny gracz, ostatnie 8 wpisów; po B-039a ([mapa](recon/b039-hungry-recon/B-039b-mapping.md)) | 450/270 | | | |
 | B-039c | Ekonomia | Dziennik komunikatów w zapisie, jak w Remake | ? | | | |
 | B-039d | Ekonomia | Spacja centruje na najnowszym nieprzeczytanym wpisie dziennika, jak w Remake | ? | | | |
-| B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
+| B-057a | UI | Ekran ładowania (zaakceptowany w sesji 138): wpis #70 w deviations.md, okno przed parsowaniem, parsowanie w wątku, strona ładowania ze statusem, pompowanie zdarzeń, czasy faz na stderr ([mapa](recon/b057-loading-recon/mapping.md)) | ~55k/25k | | | |
+| B-057b | UI | Upload na GPU porcjami: `create` renderera rozbite na pakowanie i wgrywanie krokami | ~60k/30k | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | — | ✓ | 162 | |
 | D2 | Dokumentacja | Zapis: jak działa teraz, jedna wersja (`sim.md` i ADR-0024: 76, ADR-0029: 83, kod: 87 w `world_save.hpp:20`); przed S3f, który ją podbija | ? | | | |
 | S3f | AI | Flaga wiedzy w `FogState` dla AI na TSK i TPR | ~50 | | | |
