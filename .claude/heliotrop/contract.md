@@ -28,6 +28,12 @@ returning partial before writing anything.
 No code review or `test-writer` per slice: the owner checks the game, and bugs go to a fix session. Both run only in
 the risk audit.
 
+**Orchestrator reading.** The orchestrator itself reads only the general documents it uses all session (this
+contract, CLAUDE.md, `status.md`, `backlog.md`, the newest handover note) and agent returns. Any specific file (code,
+an ADR, a design or research note) and any search, including a check whether a backlog item is still current, goes to
+`researcher`, or to an `implementer` mapping when it asks where a change goes; a narrow question is still cheaper there
+than in the main context, which is re-sent every turn. It edits only `status.md` and `backlog.md` itself.
+
 **Agents.**
 
 | Agent | Used for | Model |
