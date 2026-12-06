@@ -1,7 +1,8 @@
 # Document cleanup (session 2026-12-06)
 
 The owner reviewed the steering documents of this project and of the Heliotrop engine section by section. This note
-holds every decision; the edits follow it. Resume phrase: "continue the docs cleanup".
+holds every decision. Done and committed (KaM `95a8dfa`, Heliotrop 4.3.0 `1867209`); nothing to resume, the next
+session starts from the `status.md` queue (T1).
 
 ## Guiding principles
 
