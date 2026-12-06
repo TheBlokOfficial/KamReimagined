@@ -1,6 +1,6 @@
 # Architektura: przegląd
 
-> Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-10-30. Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
+> Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-12-06 (zgodny z `kr_add_module` w `src/*/CMakeLists.txt`). Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
 > Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md). Miejsce brakujących części gry (propozycja): [game-map.md](game-map.md).
 
 ## Cele architektoniczne
@@ -37,7 +37,7 @@
           └──────────────────────────────────────────────────┘
 ```
 
-Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`.
+Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` jest tylko planowany; w `src/` nie ma go ani `tools/*`.
 
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
@@ -52,7 +52,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md); adapter kontrolerów `ai` do pętli komend i ich zapis (`controller_set`) | core, data, sim, ai |
 | `ai` | Gracze komputerowi: kontrolery czytające tylko `sim::PlayerView` swojej ręki i wydające zwykłe komendy gracza przez przypięty do ręki sink; nie włącza `kr/sim/world.hpp` (test `ai.boundary.no_world_include`), [ADR-0030](../decisions/0030-enemy-ai.md) | core, data, sim |
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
-| `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy, edytor map | wszystkie powyżej |
+| `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy, edytor map | core, platform, data, sim, content, render, ui, menu, audio, ai (bez `net`, którego jeszcze nie ma) |
 | `app` | `main()`, konfiguracja (ścieżki z `platform::installDir`), złożenie zależności | game, platform |
 | `tools/*` | Inspektor zasobów, konwertery, headless runner | core, data, sim (wg potrzeb) |
 

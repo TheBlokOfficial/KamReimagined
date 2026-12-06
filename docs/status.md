@@ -50,7 +50,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | B-039c | Ekonomia | Dziennik komunikatów w zapisie, jak w Remake | ? | | | |
 | B-039d | Ekonomia | Spacja centruje na najnowszym nieprzeczytanym wpisie dziennika, jak w Remake | ? | | | |
 | B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
-| D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | ? | | | |
+| D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | — | ✓ | 162 | |
 | D2 | Dokumentacja | Zapis: jak działa teraz, jedna wersja (`sim.md` i ADR-0024: 76, ADR-0029: 83, kod: 87 w `world_save.hpp:20`); przed S3f, który ją podbija | ? | | | |
 | S3f | AI | Flaga wiedzy w `FogState` dla AI na TSK i TPR | ~50 | | | |
 | S3 | AI | Ataki: `SET_AI_ATTACK`, pula, odpalanie, wybór grup i celów | ~300 | | | |
