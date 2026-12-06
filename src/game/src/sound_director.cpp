@@ -515,6 +515,10 @@ namespace kr::game {
                         if (e.owner == localHand && world.handOutcome(localHand) != sim::HandOutcome::Lost) {
                             playMessageNotice();
                         }
+                    } else if constexpr (std::is_same_v<Event, sim::TroopHungry>) {
+                        if (e.hand == localHand && world.handOutcome(localHand) != sim::HandOutcome::Lost) {
+                            playMessageNotice();
+                        }
                     } else if constexpr (std::is_same_v<Event, sim::HandWon> ||
                                          std::is_same_v<Event, sim::HandLost>) {
                         if (e.hand == localHand) {

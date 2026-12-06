@@ -140,6 +140,36 @@ namespace kr::game {
         m_messageClose = m_tree.addImage(kMessageCloseBox, m_tree.gui(kMessageCloseSprite), m_messageRoot);
         m_tree.control(m_messageClose).interactive = true;
         m_tree.control(m_messageClose).hint = m_texts.text(kMessageCloseHintText);
+        // The message log: its icon and panel, placed by showNoticeLog. The rows are an icon image that takes
+        // the clicks (drawn at its own size from its corner, the box spanning the row) under a text label.
+        m_noticeIcon = m_tree.addImage({}, m_tree.gui(kNoticeIconSprite));
+        {
+            ui::Control& icon = m_tree.control(m_noticeIcon);
+            icon.interactive = true;
+            icon.anchors = {true, false, false, true};
+            icon.visible = false;
+            icon.hint = m_texts.text(kNoticeIconHintText);
+        }
+        m_noticeRoot = m_tree.addPanel({});
+        m_tree.control(m_noticeRoot).visible = false;
+        m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
+                        m_noticeRoot);
+        m_noticeClose = m_tree.addImage(kMessageCloseBox, m_tree.gui(kMessageCloseSprite), m_noticeRoot);
+        m_tree.control(m_noticeClose).interactive = true;
+        m_tree.control(m_noticeClose).hint = m_texts.text(kMessageCloseHintText);
+        for (std::int32_t row = 0; row < kNoticeRows; ++row) {
+            const auto slot = static_cast<std::size_t>(row);
+            const std::int32_t y = kNoticeListBox.y + kNoticeRowHeight * row;
+            m_noticeRowIcons[slot] = m_tree.addImage({kNoticeListBox.x + kNoticeIconX, y + 1,
+                                                      kNoticeListBox.width - kNoticeIconX, kNoticeRowHeight},
+                                                     m_tree.gui(kNoticeRowSprite), m_noticeRoot);
+            m_tree.control(m_noticeRowIcons[slot]).interactive = true;
+            m_noticeRowTexts[slot] =
+                m_tree.addLabel({kNoticeListBox.x + kNoticeTextX, y + 2,
+                                 kNoticeListBox.width - kNoticeTextX - 4, kNoticeRowHeight},
+                                {}, ui::FontId::Grey, m_noticeRoot);
+            m_tree.control(m_noticeRowTexts[slot]).middle = true;
+        }
         m_pause =
             ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
         m_holdRoot = m_tree.addPanel({});
@@ -341,10 +371,10 @@ namespace kr::game {
     }
 
     void PanelUi::showMessages(std::size_t count, std::optional<std::size_t> open, const std::string& text,
-                               std::int32_t height) {
+                               std::int32_t height, std::int32_t lowestCell) {
         for (std::size_t i = 0; i < m_messageIcons.size(); ++i) {
             ui::Control& icon = m_tree.control(m_messageIcons[i]);
-            const auto cell = static_cast<std::int32_t>(i);
+            const auto cell = static_cast<std::int32_t>(i) + lowestCell;
             icon.box = {kPanelWidth, height - kMessageIconHeight - kMessageIconHeight * cell,
                         kMessageIconWidth, kMessageIconHeight};
             icon.visible = i < count;
@@ -355,6 +385,35 @@ namespace kr::game {
         root.visible = open.has_value();
         if (ui::Control& label = m_tree.control(m_messageText); label.text != text) {
             label.text = text;
+        }
+    }
+
+    void PanelUi::showNoticeLog(std::span<const bool> read, bool open, bool flash, std::int32_t height) {
+        ui::Control& icon = m_tree.control(m_noticeIcon);
+        icon.box = {kPanelWidth, height - kMessageIconHeight, kMessageIconWidth, kMessageIconHeight};
+        icon.visible = !read.empty(); // hidden until the first entry
+        icon.lightness = flash ? kMessageOpenLift : 0.0F;
+        ui::Control& root = m_tree.control(m_noticeRoot);
+        root.box = {kPanelWidth, height - kNoticeWindowHeight, kMessageWindowWidth, kNoticeWindowHeight};
+        root.visible = open;
+        const std::string& text = m_texts.text(kNoticeHungryText);
+        for (std::size_t i = 0; i < m_noticeRowIcons.size(); ++i) {
+            const bool used = i < read.size();
+            m_tree.control(m_noticeRowIcons[i]).visible = used;
+            ui::Control& label = m_tree.control(m_noticeRowTexts[i]);
+            label.visible = used;
+            if (!used) {
+                continue;
+            }
+            const bool hover = m_tree.hovered() == m_noticeRowIcons[i];
+            if (read[i]) {
+                label.textColor = hover ? kNoticeReadHoverColor : kNoticeReadColor;
+            } else {
+                label.textColor = hover ? kNoticeUnreadHoverColor : kNoticeUnreadColor;
+            }
+            if (label.text != text) {
+                label.text = text;
+            }
         }
     }
 
@@ -719,15 +778,17 @@ namespace kr::game {
             update.captured ||
             (input.pointerInside() && input.pointer().x < static_cast<float>(kPanelWidth * m_scale / 100));
         // The scroll is not hit-testable, but the open window keeps the pointer from the world under it.
-        if (m_tree.control(m_messageRoot).visible && input.pointerInside()) {
-            const ui::Box box = m_tree.absoluteBox(m_messageRoot);
-            const auto factor = static_cast<float>(m_scale) / 100.0F;
-            const platform::PointerPosition pointer = input.pointer();
-            result.captured =
-                result.captured || (pointer.x >= static_cast<float>(box.x) * factor &&
-                                    pointer.x < static_cast<float>(box.x + box.width) * factor &&
-                                    pointer.y >= static_cast<float>(box.y) * factor &&
-                                    pointer.y < static_cast<float>(box.y + box.height) * factor);
+        for (const ui::ControlId window : {m_messageRoot, m_noticeRoot}) {
+            if (m_tree.control(window).visible && input.pointerInside()) {
+                const ui::Box box = m_tree.absoluteBox(window);
+                const auto factor = static_cast<float>(m_scale) / 100.0F;
+                const platform::PointerPosition pointer = input.pointer();
+                result.captured =
+                    result.captured || (pointer.x >= static_cast<float>(box.x) * factor &&
+                                        pointer.x < static_cast<float>(box.x + box.width) * factor &&
+                                        pointer.y >= static_cast<float>(box.y) * factor &&
+                                        pointer.y < static_cast<float>(box.y + box.height) * factor);
+            }
         }
         {
             const auto factor = static_cast<float>(m_scale) / 100.0F;
@@ -767,6 +828,14 @@ namespace kr::game {
                 m_messageActions.push_back({MessageAction::Kind::Close});
             } else if (left && click.control == m_messageDelete) {
                 m_messageActions.push_back({MessageAction::Kind::Delete});
+            } else if (left && click.control == m_noticeIcon) {
+                m_noticeActions.push_back({NoticeAction::Kind::Toggle});
+            } else if (left && click.control == m_noticeClose) {
+                m_noticeActions.push_back({NoticeAction::Kind::Close});
+            } else if (const auto row = std::ranges::find(m_noticeRowIcons, click.control);
+                       row != m_noticeRowIcons.end()) {
+                m_noticeActions.push_back({left ? NoticeAction::Kind::Select : NoticeAction::Kind::Read,
+                                           static_cast<std::size_t>(row - m_noticeRowIcons.begin())});
             }
             const auto clicked = std::ranges::find(m_tabs, click.control);
             if (clicked != m_tabs.end()) {

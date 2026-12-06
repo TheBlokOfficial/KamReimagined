@@ -165,6 +165,7 @@ namespace kr::game {
                     play(false);
                 } else {
                     m_messages.open(action.slot);
+                    m_noticesOpen = false; // Remake: opening a script message closes the log
                     play(true);
                 }
                 break;
@@ -184,6 +185,60 @@ namespace kr::game {
                     m_messages.remove(*open);
                     m_session.setDeletedMessages(m_messages.deleted());
                 }
+                break;
+            }
+        }
+    }
+
+    // Remake's message log clicks: the icon opens and closes the panel (and closes a script message), a left
+    // click on a row marks it read and, while its group lives, selects it and centres the camera on it, a
+    // right click only marks it read.
+    void MatchScreen::applyNoticeActions() {
+        if (m_ui == nullptr) {
+            return;
+        }
+        const auto play = [this](bool open) {
+            if (m_sound != nullptr) {
+                m_sound->playMessageWindow(open);
+            }
+        };
+        for (const NoticeAction& action : m_ui->panel().takeNoticeActions()) {
+            switch (action.kind) {
+            case NoticeAction::Kind::Toggle:
+                m_noticesOpen = !m_noticesOpen;
+                if (m_noticesOpen) {
+                    m_messages.close();
+                    m_notices.markSeen();
+                }
+                play(m_noticesOpen);
+                break;
+            case NoticeAction::Kind::Close:
+                if (m_noticesOpen) {
+                    m_noticesOpen = false;
+                    play(false);
+                }
+                break;
+            case NoticeAction::Kind::Select: {
+                if (action.row >= m_notices.entries().size()) {
+                    break;
+                }
+                m_notices.markRead(action.row);
+                // A dead group only reads; Remake would centre on the tile it had (not kept here).
+                const sim::World& world = m_session.world();
+                const sim::EntityId<sim::Group> id = m_notices.entries()[action.row].group;
+                const sim::Group* group = world.groups().get(id);
+                if (group != nullptr && world.groups().isAlive(id) && !group->members.empty()) {
+                    const sim::Unit* leader = world.units().get(group->members.front());
+                    if (leader != nullptr) {
+                        m_input.select(GroupSelection{id, group->members.front()});
+                        m_input.centreCamera(static_cast<float>(leader->tile.x) + 0.5F,
+                                             static_cast<float>(leader->tile.y) + 0.5F, m_map);
+                    }
+                }
+                break;
+            }
+            case NoticeAction::Kind::Read:
+                m_notices.markRead(action.row);
                 break;
             }
         }
@@ -215,10 +270,13 @@ namespace kr::game {
         // Esc closes an open message before anything else (Remake), so nothing below sees this frame's keys.
         const bool messageEsc =
             m_ui != nullptr && m_messages.isOpen() && input.wasPressed(platform::Key::Escape);
-        if (typing && !messageEsc) {
+        // Then the message log, silently (Remake's Esc chain).
+        const bool noticeEsc =
+            m_ui != nullptr && !messageEsc && m_noticesOpen && input.wasPressed(platform::Key::Escape);
+        if (typing && !messageEsc && !noticeEsc) {
             m_ui->panel().updateText(input);
         }
-        const bool keysTaken = typing || messageEsc;
+        const bool keysTaken = typing || messageEsc || noticeEsc;
         const platform::Input keyless = keysTaken ? input.withoutKeys() : platform::Input{};
         const platform::Input& hotkeys = keysTaken ? keyless : input;
         // Esc closes the join mode and the build tab first (GameInput), then the menu page's Back; with
@@ -229,6 +287,8 @@ namespace kr::game {
             if (m_sound != nullptr) {
                 m_sound->playMessageWindow(false);
             }
+        } else if (noticeEsc) {
+            m_noticesOpen = false;
         } else if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
             if (m_ui != nullptr) {
                 m_ui->panel().backMenuPage();
@@ -256,8 +316,18 @@ namespace kr::game {
                     localMessages(m_session.world(), m_input.localHand());
                 messageText = m_missionTexts.text(log[m_messages.items()[*open]].text);
             }
+            // The log icon sits lowest and pushes the script icons up by one cell.
             m_ui->panel().showMessages(m_messages.items().size(), m_messages.shown(), messageText,
-                                       size.height);
+                                       size.height, m_notices.entries().empty() ? 0 : 1);
+            std::array<bool, NoticeLog::kCapacity> read{};
+            for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
+                read[i] = m_notices.entries()[i].read;
+            }
+            // Remake's flash: lit for 5 of every 10 ticks while unseen entries wait and the panel is closed.
+            const bool flash =
+                m_notices.hasUnseen() && !m_noticesOpen && m_session.world().tickCount() % 10 >= 5;
+            m_ui->panel().showNoticeLog(std::span<const bool>(read.data(), m_notices.entries().size()),
+                                        m_noticesOpen, flash, size.height);
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
             // After showPause: the popup takes the modal from the pause overlay.
             std::optional<bool> won;
@@ -288,6 +358,7 @@ namespace kr::game {
                        m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
                        frame.screen, !blocksInput());
         applyMessageActions();
+        applyNoticeActions();
         if (m_ui != nullptr && m_saveAs) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && m_saveAs(*name, m_session, m_input.camera())) {
@@ -438,6 +509,19 @@ namespace kr::game {
             m_messages.sync(localMessages(m_session.world(), m_input.localHand()).size());
         if (delivered > 0 && m_sound != nullptr) {
             m_sound->playMessageNotice(4.0F);
+        }
+        // Hungry-group notices of the local hand, unless it has Lost (Remake's ShowMessage). The horn is the
+        // sound director's.
+        if (m_ui != nullptr && m_session.world().handOutcome(m_input.localHand()) != sim::HandOutcome::Lost) {
+            for (const sim::WorldEvent& event : m_session.frameEvents()) {
+                const auto* hungry = std::get_if<sim::TroopHungry>(&event);
+                if (hungry != nullptr && hungry->hand == m_input.localHand()) {
+                    m_notices.add(hungry->group);
+                }
+            }
+        }
+        if (m_noticesOpen) {
+            m_notices.markSeen(); // Remake refreshes the open panel, which counts as seen
         }
         if (m_sound != nullptr) { // a paused frame holds no events
             m_sound->onOrders(issued, m_session.world());

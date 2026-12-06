@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -273,6 +274,33 @@ namespace kr::game {
         std::size_t slot = 0;
     };
 
+    // The message log (Remake's Panel_MessageLog, B-039b): its icon (GUI 495) sits lowest in the message
+    // column, the panel is a 600 x 247 window holding the scroll, the close image and up to kNoticeRows
+    // rows of an icon (GUI 588) and a game text, 20 px apart. Colours are ABGR: gold unread, dark gold read,
+    // each with a lighter hover.
+    inline constexpr std::int32_t kNoticeRows = 8;
+    inline constexpr std::int32_t kNoticeIconSprite = 495;
+    inline constexpr std::int32_t kNoticeRowSprite = 588;
+    inline constexpr std::int32_t kNoticeWindowHeight = 247;
+    inline constexpr std::int32_t kNoticeRowHeight = 20;
+    inline constexpr ui::Box kNoticeListBox{45, 60, 510, 162};
+    inline constexpr std::int32_t kNoticeIconX = 4;  // the row icon's inset in the list
+    inline constexpr std::int32_t kNoticeTextX = 29; // the text's inset: the icon column's 25 plus the inset
+    inline constexpr std::uint32_t kNoticeHungryText = 180;
+    inline constexpr std::uint32_t kNoticeIconHintText = 354;
+    inline constexpr std::uint32_t kNoticeUnreadColor = 0xFF00B0FFU;
+    inline constexpr std::uint32_t kNoticeUnreadHoverColor = 0xFF4AC7FFU;
+    inline constexpr std::uint32_t kNoticeReadColor = 0xFF0080B0U;
+    inline constexpr std::uint32_t kNoticeReadHoverColor = 0xFF006797U;
+
+    // A click on the message log, in the order they happened. `row` is the list position (0 the oldest
+    // shown) for Select and Read.
+    struct NoticeAction {
+        enum class Kind : std::uint8_t { Toggle, Close, Select, Read };
+        Kind kind = Kind::Toggle;
+        std::size_t row = 0;
+    };
+
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load, Save };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
@@ -366,12 +394,22 @@ namespace kr::game {
 
         // The message stack: `count` icons (at most kMessageIcons drawn), the window open on slot `open` with
         // `text`, in a window `height` logical pixels tall; called every frame, before update().
+        // `lowestCell` is the cell the first icon takes: 1 while the log icon sits below the stack.
         void showMessages(std::size_t count, std::optional<std::size_t> open, const std::string& text,
-                          std::int32_t height);
+                          std::int32_t height, std::int32_t lowestCell = 0);
 
         // The message clicks since the last call, once, in order.
         [[nodiscard]] std::vector<MessageAction> takeMessageActions() {
             return std::exchange(m_messageActions, {});
+        }
+
+        // The message log: its icon shows once `read` (one flag per row, oldest first, at most kNoticeRows)
+        // is not empty, lit while `flash`; the panel shows while `open`. Called every frame, before update().
+        void showNoticeLog(std::span<const bool> read, bool open, bool flash, std::int32_t height);
+
+        // The message log clicks since the last call, once, in order.
+        [[nodiscard]] std::vector<NoticeAction> takeNoticeActions() {
+            return std::exchange(m_noticeActions, {});
         }
 
         // Closes an open menu page whole; false when none was open.
@@ -528,6 +566,12 @@ namespace kr::game {
         ui::ControlId m_messageDelete = ui::kNoControl;
         ui::ControlId m_messageClose = ui::kNoControl;
         std::vector<MessageAction> m_messageActions;
+        ui::ControlId m_noticeIcon = ui::kNoControl;
+        ui::ControlId m_noticeRoot = ui::kNoControl;
+        ui::ControlId m_noticeClose = ui::kNoControl;
+        std::array<ui::ControlId, kNoticeRows> m_noticeRowIcons{};
+        std::array<ui::ControlId, kNoticeRows> m_noticeRowTexts{};
+        std::vector<NoticeAction> m_noticeActions;
         ui::PauseOverlay m_pause;
         ui::ControlId m_holdRoot = ui::kNoControl; // the last controls made, so they draw over the rest
         ui::ControlId m_holdTitle = ui::kNoControl;
