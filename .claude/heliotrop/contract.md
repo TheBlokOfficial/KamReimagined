@@ -107,7 +107,8 @@ Done means a formatted, warning-free build, a green quick suite, and the CLAUDE.
 Every document type, with its place, template and add, remove and size rules, is in
 [docs/documents.md](../../docs/documents.md). The state of work is [docs/status.md](../../docs/status.md).
 
-- **Session start.** Read `status.md`, take the first queue item, read its sources and the newest handover note.
+- **Session start.** Read `status.md`, take the first queue item, read its sources and the newest handover note:
+  the newest `docs/sessions/YYYY-MM-DD-<topic>.md` by the date in its name (the names do not contain "handover").
 - **Session end.** Update `status.md` (done rows, queue, audit marker); write a handover note only when something is
   in flight, a trap or an open decision; delete all but the newest five notes and every document whose removal rule
   is met, repointing live links in the same commit. Committed straight to `main`.
