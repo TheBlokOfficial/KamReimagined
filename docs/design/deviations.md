@@ -58,6 +58,7 @@ Część 1 zawiera odstępstwa w rozgrywce i kierunki produktu, czyli to, co gra
 | [59](#d59) | Aktywna pauza | Techniczne | Menu i ekrany | Przyjęte |
 | [60](#d60) | Wolni tragarze i budowniczowie na stronie statystyk | Techniczne | Menu i ekrany | Przyjęte |
 | [61](#d61) | Wciśnięte zakładki zamiast strzałki powrotu | Techniczne | Menu i ekrany | Przyjęte |
+| [69](#d69) | Opis kampanii przewijany bez zaznaczania | Techniczne | Menu i ekrany | Przyjęte |
 | [9](#d9) | Woda i ściśnięte zbocza przy zoomie 1 | Wycofane | | Wycofane |
 | [15](#d15) | Skala UI | Wycofane | | Wycofane |
 | [17](#d17) | Łucznicy bez trasy do celu | Wycofane | | Wycofane |
@@ -530,6 +531,14 @@ ma uprawnienia do zmiany mapy, ustawień i podobnych rzeczy.
 **U nas:** przy pauzie z klawisza P symulacja stoi, ale kamera, panele i rozkazy działają; rozkazy czekają w kolejce i wykonują się w pierwszym ticku po wznowieniu. Oczekujące rozkazy są widoczne jako „duchy” tymi samymi sprite'ami (plan drogi, pola, budynku, cel marszu), a nowy rozkaz sprawdzany jest także względem kolejki. Podczas pauzy przyciemniony jest tylko widok gry, lżej niż w Remake'u, a lewe menu nie. Popup końca misji i ekran wyników nadal blokują wejście.
 **Dlaczego:** pauza do planowania; komendy i tak idą przez kolejkę z tickiem wykonania, więc determinizm i powtórki się nie zmieniają.
 **Status:** Przyjęte (decyzja właściciela, sesja 132).
+
+<a id="d69"></a>
+### #69 Opis kampanii przewijany bez zaznaczania
+
+**Remake:** opis kampanii to memo (`TKMMemo`): przewija się kółkiem i paskiem, a kliknięcie stawia kursor, pozwala zaznaczyć tekst i skopiować go Ctrl+C.
+**U nas:** opis zawija się i przewija tak samo (kółko i pasek), ale nie ma kursora, zaznaczania ani kopiowania.
+**Dlaczego:** opis służy do czytania; zaznaczanie i schowek to osobna mechanika bez wpływu na grę.
+**Status:** Przyjęte (decyzja właściciela, 2026-12-06).
 
 # Wycofane
 

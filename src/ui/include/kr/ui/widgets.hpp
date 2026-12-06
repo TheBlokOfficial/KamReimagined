@@ -90,7 +90,8 @@ namespace kr::ui {
         Radio,      // its state is in UiTree::radioItems; the caption font is Control::font
         Dropdown,   // its state is in UiTree::m_drops; the caption font is Control::font
         Checkbox,   // checked = Control::value 1; the caption is Control::text in Control::font
-        Chart       // its state is in UiTree::chart
+        Chart,      // its state is in UiTree::chart
+        Memo        // its text is Control::text in Control::font, its scrolling in UiTree::columnList
     };
 
     struct Anchors {
@@ -369,6 +370,15 @@ namespace kr::ui {
         ControlId addChart(Box box, ControlId parent = kNoControl);
         [[nodiscard]] ChartState& chart(ControlId id) { return m_charts.at(id); }
 
+        // A memo (TKMMemo without its selection and caret, deviation #69): the text wrapped at
+        // the box width less the scroll bar and 8 px, one line per row of the list state's rowHeight
+        // (kMemoRowHeight unless the owner changes it) over a bevel (edge 1, back 0.5). With more lines than
+        // fit, a scroll bar on the right and the wheel scroll it as a column list's; a press selects nothing.
+        static constexpr int kMemoRowHeight = 16;
+        ControlId addMemo(Box box, FontId font, ControlId parent = kNoControl);
+        // Sets the text and scrolls to its top; the lines are counted here, so set the text only through it.
+        void setMemoText(ControlId id, std::string text);
+
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
 
@@ -438,6 +448,8 @@ namespace kr::ui {
         void drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const;
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
         void drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const;
+        void drawMemo(render::UiDrawList& list, ControlId id, Box abs) const;
+        [[nodiscard]] std::optional<TextLayout> memoLayout(const Control& c, Box abs) const;
         void drawDropList(render::UiDrawList& list) const;
         [[nodiscard]] Box dropListBox(ControlId id) const;
         void closeStaleDropdown();

@@ -6,6 +6,7 @@ kr_add_module(ui
         src/column_list.cpp
         src/edit_box.cpp
         src/house_panel.cpp
+        src/memo.cpp
         src/pause_overlay.cpp
         src/popup.cpp
         src/ratios_panel.cpp

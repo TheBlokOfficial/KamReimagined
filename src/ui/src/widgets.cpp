@@ -475,7 +475,7 @@ namespace kr::ui {
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
                               c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
-                              c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Memo || c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -565,23 +565,25 @@ namespace kr::ui {
         }
 
         // Column lists: the press selects (or reports a header click), a held button drags the selection.
+        // Memos share their scrolling.
         for (auto& [id, state] : m_lists) {
             state.scrollTo(state.topRow, absoluteBox(id).height); // the rows may have been refilled
         }
+        const auto scrolls = [this](ControlId id) {
+            return id != kNoControl && (m_controls[id].kind == ControlKind::ColumnList ||
+                                        m_controls[id].kind == ControlKind::Memo);
+        };
         if (!input.focusLost()) {
-            if (m_pressed == kNoControl && m_hovered != kNoControl &&
-                m_controls[m_hovered].kind == ControlKind::ColumnList) {
+            if (m_pressed == kNoControl && scrolls(m_hovered)) {
                 m_lists.at(m_hovered).scrollWheel(input.scroll().y, absoluteBox(m_hovered).height);
             }
-            const bool listPress = m_pressed == kNoControl && input.wasPressed(MouseButton::Left) &&
-                                   m_hovered != kNoControl &&
-                                   m_controls[m_hovered].kind == ControlKind::ColumnList;
+            const bool listPress =
+                m_pressed == kNoControl && input.wasPressed(MouseButton::Left) && scrolls(m_hovered);
             if (listPress) {
                 m_pressed = m_hovered;
                 m_pressedButton = MouseButton::Left;
             }
-            if (m_pressed != kNoControl && m_controls[m_pressed].kind == ControlKind::ColumnList &&
-                (listPress || input.isDown(MouseButton::Left))) {
+            if (scrolls(m_pressed) && (listPress || input.isDown(MouseButton::Left))) {
                 pointColumnList(m_pressed, pointerX, pointerY, listPress, result);
             }
         }
@@ -1139,6 +1141,35 @@ namespace kr::ui {
                    false, dragging && state.thumbGrab >= 0);
     }
 
+    // TKMMemo: the bevel leaves the bar its strip; line i of the view sits at (4, 3 + i * row height) in the
+    // box, and only the rows that fit whole are drawn.
+    void UiTree::drawMemo(render::UiDrawList& list, ControlId id, Box abs) const {
+        const ColumnListState& state = m_lists.at(id);
+        const bool bar = state.hasScrollBar(abs.height);
+        drawBevel(list, {abs.x, abs.y, abs.width - (bar ? kScrollBarWidth : 0), abs.height}, 1.0F, 0.5F);
+        const Control& c = m_controls[id];
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        // Colour 0 draws nothing, as in drawText.
+        if (const std::optional<TextLayout> layout = memoLayout(c, abs); layout && c.textColor != 0) {
+            const int last = std::min(static_cast<int>(layout->lines.size()),
+                                      state.topRow + state.visibleRows(abs.height));
+            for (int row = state.topRow; row < last; ++row) {
+                const TextLine& line = layout->lines[static_cast<std::size_t>(row)];
+                const int top = abs.y + 3 + (row - state.topRow) * state.rowHeight - line.y;
+                for (std::size_t i = line.firstGlyph; i < line.firstGlyph + line.glyphCount; ++i) {
+                    const PlacedGlyph& placed = layout->glyphs[i];
+                    const data::FntxGlyph& g = *placed.glyph;
+                    list.glyph({source.firstPage + g.atlasIndex, g.atlasX, g.atlasY, g.atlasWidth,
+                                g.atlasHeight, abs.x + 4 + placed.x, top + placed.y, colorOf(placed.color),
+                                source.mode});
+                }
+            }
+        }
+        if (bar) {
+            drawListScrollBar(list, state, abs, m_pressed == id && state.onScrollBar);
+        }
+    }
+
     // TKMChart: the plot has dashed grid lines (kGridSteps each way), the quantity labels on the left, the
     // time strings below and a legend in the last kChartLegendWidth pixels.
     void UiTree::drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const {
@@ -1293,6 +1324,9 @@ namespace kr::ui {
             break;
         case ControlKind::Chart:
             drawChart(list, m_charts.at(id), abs);
+            break;
+        case ControlKind::Memo:
+            drawMemo(list, id, abs);
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);

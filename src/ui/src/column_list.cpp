@@ -99,7 +99,8 @@ namespace kr::ui {
     }
 
     // Remake's UpdateItemIndex: the selection follows the pointer on the press and while the button is held;
-    // a point past the last row keeps it. A header press reports a sort request instead.
+    // a point past the last row keeps it. A header press reports a sort request instead. A memo has only the
+    // scroll bar part.
     void UiTree::pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result) {
         ColumnListState& list = m_lists.at(id);
         const Box abs = absoluteBox(id);
@@ -127,6 +128,9 @@ namespace kr::ui {
                 list.scrollTo(list.rowAtThumbTop(y - trackY - list.thumbGrab, height), height);
             }
             return;
+        }
+        if (m_controls[id].kind == ControlKind::Memo) {
+            return; // only scrolls
         }
         if (!abs.contains(x, y)) {
             return; // a drag that left the list, and rows past the bottom are clipped
