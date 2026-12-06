@@ -34,6 +34,13 @@ an ADR, a design or research note) and any search, including a check whether a b
 `researcher`, or to an `implementer` mapping when it asks where a change goes; a narrow question is still cheaper there
 than in the main context, which is re-sent every turn. It edits only `status.md` and `backlog.md` itself.
 
+**Never idle on a question.** A turn never ends with only a question to the owner: before ending it, dispatch every
+item the answer does not block (the next queue item, a mapping), so the turn ends waiting on agents, not on the
+owner. An answer still missing when that work returns means the recommendation is taken.
+
+**Messages.** During work, messages are short chat lines: what changed, what is next, a question. Tables, lists of
+decisions and checks go only in the end report.
+
 **Agents.**
 
 | Agent | Used for | Model |
