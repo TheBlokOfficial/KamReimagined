@@ -1067,13 +1067,16 @@ namespace kr::ui {
             const int row = state.topRow + i;
             const int rowY = bodyTop + i * state.rowHeight;
             if (row == selected) {
-                const UiColor white = colorOf(kWhite);
-                list.fillRect({abs.x, rowY, listW, state.rowHeight, colorOf(0x88888888U)});
+                // The keyboard target stands for focus; any other list shows Remake's inactive selection.
+                const bool focused = id == m_keyList;
+                const UiColor edge = colorOf(focused ? kWhite : 0xFFA0A0A0U);
+                list.fillRect(
+                    {abs.x, rowY, listW, state.rowHeight, colorOf(focused ? 0x88888888U : 0x66666666U)});
                 const int t = state.showLines ? 2 : 1;
-                list.fillRect({abs.x, rowY, listW, t, white});
-                list.fillRect({abs.x, rowY + state.rowHeight - t, listW, t, white});
-                list.fillRect({abs.x, rowY + t, t, state.rowHeight - 2 * t, white});
-                list.fillRect({abs.x + listW - t, rowY + t, t, state.rowHeight - 2 * t, white});
+                list.fillRect({abs.x, rowY, listW, t, edge});
+                list.fillRect({abs.x, rowY + state.rowHeight - t, listW, t, edge});
+                list.fillRect({abs.x, rowY + t, t, state.rowHeight - 2 * t, edge});
+                list.fillRect({abs.x + listW - t, rowY + t, t, state.rowHeight - 2 * t, edge});
             }
             const ListRow& listRow = state.rows()[static_cast<std::size_t>(row)];
             const std::vector<std::string>& cells = listRow.cells;
