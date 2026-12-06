@@ -3,7 +3,7 @@
 ## Handover
 
 Engine changes decided by the owner in KamReimagined session 157 (2026-12-06), for a session in
-`D:\Projekty\Heliotrop`. The project side was carried out in session 158: document map `docs/README.md`, state
+`D:\Projekty\Heliotrop`. The project side was carried out in session 158: document map `docs/documents.md`, state
 document `docs/status.md`, contract `## Documents`, `## Workflow` (mapping) and `## Overrides` (notice point 160k).
 The session 157 plan is in git (`7e57c2f`, `docs/sessions/2026-12-06-docs-workflow-plan.md`).
 

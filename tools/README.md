@@ -6,6 +6,26 @@ Narzędzia pomocnicze projektu.
 
 `check.ps1`: build i testy jednego katalogu budowania, w kolejce na całą maszynę (mutex) i z obniżonym priorytetem, żeby równoległe worktree nie dzieliły procesora; uruchomienie: `tools/check.ps1` (główny checkout, szybki zestaw), `-BuildDir build/<nazwa>` w worktree, `-Target`, `-NoTests`, `-Full`.
 
+Kroki `check.ps1`, gdyby trzeba je było wykonać ręcznie. Środowisko przed każdą komendą budowania (jeśli CLion
+zmienił katalog po aktualizacji, szukać `CLion*` w `D:\Programy\JetBrains`):
+
+```powershell
+$cl = "D:\Programy\JetBrains\CLion 2026.2.3.1\bin"
+$env:PATH = "$cl\cmake\win\x64\bin;$cl\ninja\win\x64;$cl\mingw\bin;$env:PATH"
+$env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # testy na prawdziwych danych gry
+```
+
+| Krok | Komenda | Czas |
+|---|---|---|
+| Formatowanie zmienionych `.cpp`/`.hpp` (poza `third_party/`) | `& "$cl\..\plugins\clion-radler\DotFiles\windows-x64\clang-format.exe" -i <pliki>` | |
+| Szybki zestaw | `ctest --preset debug -LE "slow\|gpu"` | ~13 s na bezczynnej maszynie |
+| Pełne sprawdzenie | `cmake --preset debug; cmake --build --preset debug; ctest --preset debug` | build, potem ~160 s ctest |
+
+Drugi katalog budowania (worktree): `cmake --preset debug -B build/<nazwa>`, budowanie `cmake --build <katalog>` (bo
+`--preset` odrzuca `-B`), testy `ctest --test-dir <katalog> -j 4`. Źródła zależności bierze z głównego checkoutu, bo
+FetchContent potrafi zawisnąć bez timeoutu: dla każdej z ZLIB, GLFW, STB, YYJSON, MINIAUDIO i CATCH2
+`-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=D:/Projekty/KamReimagined/build/debug/_deps/<nazwa>-src`.
+
 `code_metrics.py` (`tools/agent_usage/`): mierzy modularność kodu i koszt kontekstu pracy w danym miejscu (rozmiary plików i funkcji, domknięcie includów każdego `.cpp`, fan-in/fan-out, dokumentacja interfejsów, historia gita); uruchomienie: `python tools/agent_usage/code_metrics.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
 
 `heat_map.py` (`tools/heat_map/`): mapa cieplna kodu `src/` do ustalania kolejności refaktoryzacji (długość i złożoność cyklomatyczna funkcji oraz duplikaty z `lizard`, macierz dostępu do stanu `World`/`House`/`Unit` per plik `.cpp`, churn, współzmiany i hotspoty z gita); narzędzie deweloperskie, poza budową gry; instalacja `lizard`: `python -m pip install -r tools/heat_map/requirements.txt`; uruchomienie: `python tools/heat_map/heat_map.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
@@ -21,7 +41,3 @@ Narzędzia pomocnicze projektu.
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 `window_spike` (`tools/window_spike/`): tymczasowy spike, samo okno GLFW z hintami gry (bez własnej procedury okna), do porównania animacji maksymalizacji; cel wyłączony domyślnie: `cmake --preset debug -DKR_BUILD_WINDOW_SPIKE=ON`, potem zbudować cel `window_spike`.
-
-## Archiwum
-
-Dawny dziennik optymalizatora starego silnika agentów: w historii gita (`docs/archive/process/`). Nie jest aktualizowany.
