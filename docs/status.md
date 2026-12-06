@@ -54,11 +54,11 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S3f | AI | Flaga wiedzy w `FogState` dla każdej ręki AI (Remake: AI ignoruje mgłę przy wyborze celów, nie w walce), zapis v89 ([mapa](recon/s3f-fog-recon/mapping.md)) | 650/85 | | | |
 | S3 | AI | Ataki: `SET_AI_ATTACK`, pula, odpalanie, wybór grup i celów | ~300 | | | |
 | S4 | AI | Koszary: import zapasów, wyposażanie, popyt, karmienie | ~300 | | | |
-| D3 | Dokumentacja | AI przeciwnika | ? | | | |
 | E5b | Zdarzenia | `on attacked` z wiązaniem napastnika, importer P9 (może iść równolegle z AI) | ~150 | | | |
 | E6 | Zdarzenia | `fogShare`, `coverFog`, `reveal`, `revealAroundOwn`, importer P4, P5 | ~250 | | | |
 | E7 | Zdarzenia | Start `randomCondition` (P3) | ~120 | | | |
 | E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2); po plasterkach AI, które szkolą i budują | ~200 | | | |
+| D3 | Dokumentacja | AI przeciwnika | ? | | | |
 | D4 | Dokumentacja | Mgła i minimapa | ? | | | |
 | D5 | Dokumentacja | Ekonomia | ? | | | |
 | D6 | Dokumentacja | Walka i ruch | ? | | | |
