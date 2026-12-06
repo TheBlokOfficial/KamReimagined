@@ -277,11 +277,21 @@ namespace kr::sim {
 
         friend bool operator==(const UnitAttacked&, const UnitAttacked&) = default;
     };
+    // `hand`'s group has a member hungry without food ordered (Remake's UpdateHungerMessage and its
+    // TX_MSG_TROOP_HUNGRY): at the first hunger check that finds one, then every
+    // GroupRules::hungerRepeat ticks while one stays so. Every hand gets it, a computer's too; none once
+    // `hand` has Lost.
+    struct TroopHungry {
+        std::uint8_t hand = 0;
+        EntityId<Group> group;
+
+        friend bool operator==(const TroopHungry&, const TroopHungry&) = default;
+    };
     using WorldEvent =
         std::variant<UnitDied, UnitRemoved, GroupDied, MeleeStrike, RangedAim, HouseDamaged, HouseDestroyed,
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
                      PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
                      HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked,
-                     BeastNoise, MissionMessage, UnitAttacked>;
+                     BeastNoise, MissionMessage, UnitAttacked, TroopHungry>;
 
 }

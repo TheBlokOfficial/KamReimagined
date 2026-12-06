@@ -173,7 +173,8 @@ namespace kr::sim {
                                            .followTicker = 0,
                                            .orderFacing = true,
                                            .orderTileSet = true,
-                                           .targetHouse = {}});
+                                           .targetHouse = {},
+                                           .hungerTimer = 0});
         // B7: in the tick the group forms, with no stand first; a joiner follows his group instead.
         const House* barracks = m_houses.isAlive(barracksId) ? m_houses.get(barracksId) : nullptr;
         if (barracks != nullptr && isBarracks(*barracks) && barracks->rallyPoint &&

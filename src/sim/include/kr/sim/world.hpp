@@ -1044,6 +1044,10 @@ namespace kr::sim {
 
         // Group phase of tick() and the group orders (group_order.cpp, ADR-0009 pkt 6).
         void updateGroups();
+        // KaM Remake UpdateHungerMessage, every UnitDefinitions::group.hungerCheckEvery ticks: counts
+        // Group::hungerTimer down while a living member is hungry without food ordered and emits TroopHungry
+        // when it runs out (none for a Lost hand, whose timer runs all the same).
+        void checkHunger(EntityId<Group> id, Group& group);
         void checkOrderDone(Group& group);
         // KaM Remake OrderRepeat: the group's current order once more, from where the members stand; a
         // `forced` one also takes ranged members out of a locked fight.

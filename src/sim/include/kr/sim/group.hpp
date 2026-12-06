@@ -71,6 +71,9 @@ namespace kr::sim {
         // ADR-0011 pkt 13 (KaM Remake fOrderTargetHouse): the house an AttackHouse order attacks; it may be
         // destroyed until the next order check.
         EntityId<House> targetHouse;
+        // KaM Remake fTimeSinceHungryReminder: ticks until the next TroopHungry, counted down only at the
+        // hunger checks; 0 while no member is hungry without food ordered, so the next hungry check tells.
+        std::uint16_t hungerTimer = 0;
 
         friend bool operator==(const Group&, const Group&) = default;
 
@@ -122,6 +125,7 @@ namespace kr::sim {
             // World checks the slot; a house set only with an AttackHouse order.
             EntityId<House>::visit(ar, self.targetHouse);
             ar.check(self.order == GroupOrder::AttackHouse || self.targetHouse.empty());
+            ar.value(self.hungerTimer);
         }
     };
 

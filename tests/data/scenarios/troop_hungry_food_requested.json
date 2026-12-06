@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A hungry group (condition 300) ordered to feed on tick 5 has asked for food (tick 6) before its first hunger check on tick 10, so it never tells its hand while the request is pending (Remake r16397 KM_UnitGroup UpdateHungerMessage: a member counts only when not RequestedFood). No store, so the request stays open.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [
+    { "id": "army", "type": "sword_fighter", "owner": 0, "at": [6, 6], "count": 2, "columns": 2, "facing": "E", "condition": 300 }
+  ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "at": 9, "group": "army", "foodRequested": true },
+    { "during": [0, 2410], "hand": 0, "troopHungryCount": 0 }
+  ]
+}

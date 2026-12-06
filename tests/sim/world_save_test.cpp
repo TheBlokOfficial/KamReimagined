@@ -377,6 +377,7 @@ namespace {
         SaveVersion{85, 0xE2D9'9D3B'BAC1'F770ULL}, // FogState seenVertices memory (ADR-0029 S9b)
         SaveVersion{86, 0x86EE'F861'E96B'C445ULL}, // mission events and message logs (ADR-0031 E2)
         SaveVersion{87, 0xEA4B'DB46'EA38'582FULL}, // event actions walk and attackHouse (ADR-0031 E4a)
+        SaveVersion{88, 0x8226'7357'BEFF'B0EFULL}, // Group hungerTimer (B-039a)
     };
 }
 

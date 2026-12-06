@@ -120,7 +120,8 @@ namespace kr::sim {
                                                          .followTicker = 0,
                                                          .orderFacing = true,
                                                          .orderTileSet = true,
-                                                         .targetHouse = {}});
+                                                         .targetHouse = {},
+                                                         .hungerTimer = like.hungerTimer});
         Group& group = *m_groups.get(id);
         group.members.reserve(members.size());
         for (const EntityId<Unit> member : members) {

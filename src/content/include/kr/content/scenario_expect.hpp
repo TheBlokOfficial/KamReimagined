@@ -23,7 +23,8 @@ namespace kr::content {
         std::string message;
     };
 
-    // What the evaluator remembers of one entry's group between ticks (movedSince, projectilesMin).
+    // What the evaluator remembers of one entry between ticks: its group's (movedSince, projectilesMin) and
+    // its hand's (troopHungryCount).
     struct ScenarioTrack {
         struct Mover {
             sim::EntityId<sim::Unit> unit;
@@ -33,6 +34,8 @@ namespace kr::content {
         std::vector<Mover> movers; // living members seen from `movedSince` on
         // Every member ever seen: a dead member leaves the group's list but its shots still count.
         std::vector<sim::EntityId<sim::Unit>> shooters;
+        // The hand's TroopHungry events in World::lastEvents() of every observation so far.
+        std::uint32_t troopHungry = 0;
     };
 
     // Timing: `at` is checked only at its tick; `by` passes at the first tick it holds and fails at its tick
