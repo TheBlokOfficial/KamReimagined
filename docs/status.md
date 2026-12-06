@@ -46,7 +46,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | 250/45 | ✓ | 159 | · |
 | T1 | Narzędzia | Odejście od CLion: wygodne, szybkie komendy w terminalu do budowania, uruchamiania i testów; README opisuje nowy sposób ([mapa](recon/t1-terminal-recon/mapping.md)) | 60/170 | | | |
 | B-039a | Ekonomia | Głodny oddział w `sim`: licznik grupy (co 10 ticków, potem co 2400, gdy członek < 360 bez zamówienia jedzenia), zdarzenie, zapis v88, scenariusze ([badanie](research/kam-remake/economy-g4-warrior-food.md), [mapa](recon/b039-hungry-recon/mapping.md)) | 340/300 | | | |
-| B-039b | Ekonomia | Komunikat o głodnym oddziale (tekst 180, ikona, róg) w UI; forma czeka na decyzję właściciela | 230/100 | | | |
+| B-039b | Ekonomia | Panel dziennika jak w Remake z komunikatem o głodnym oddziale (tekst 180, ikona, róg, klik zaznacza oddział i centruje kamerę), tylko lokalny gracz, ostatnie 8 wpisów; po B-039a ([mapa](recon/b039-hungry-recon/B-039b-mapping.md)) | 450/270 | | | |
 | B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | ? | | | |
 | D2 | Dokumentacja | Zapis: jak działa teraz, jedna wersja (`sim.md` i ADR-0024: 76, ADR-0029: 83, kod: 87 w `world_save.hpp:20`); przed S3f, który ją podbija | ? | | | |
