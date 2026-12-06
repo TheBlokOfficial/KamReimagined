@@ -111,8 +111,6 @@ and, for technology, a `researcher` comparison; such an ADR is `Accepted` at onc
 
 ## Overrides
 
-- Main context: notice point 160k, hard point 200k (the desktop app uses ~90k before the first message).
-
 ## Research and review
 
 Project documents may link to this contract by its path; nothing else outside `.claude/heliotrop/` names the engine.
