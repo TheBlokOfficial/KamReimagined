@@ -135,7 +135,8 @@ hash.
 **The pending command queue is saved and hashed.** A load replaces the whole world, so a command queued before a save
 must come back with it. The queue is saved in insertion order, because the order within a hand is state, and it goes
 through the same visit as the rest of the state, so a save and load that loses a command fails the hash test
-([ADR-0024](../decisions/0024-main-menu.md)). A save is valid at any frame, also while paused.
+([ADR-0024](../decisions/0024-main-menu.md)). A save is valid at any frame, also while paused. The save file, its
+versions and the layout fingerprint test are in [saves.md](saves.md).
 
 ## Determinism
 
@@ -183,7 +184,7 @@ Steps named "roadmap step" refer to the code-order list of the former roadmap, i
 - The task updater list in `updateUnit` is written twice by hand: no step in status.md yet.
 - Commands apply in canonical order: `tick()` stable-sorts the queue by hand before phase 11.
 - A debug assert at the end of `tick()` checks that the tick dirty rect is empty (the step 13 rule).
-- `saveWorld` saves the pending queue in insertion order and the hash covers it (ADR-0024, world save version 76), so
+- `saveWorld` saves the pending queue in insertion order and the hash covers it (ADR-0024), so
   it has no empty-queue precondition.
 
 **To check in the first refactor slice:** whether events emitted by public calls between ticks are dropped at the

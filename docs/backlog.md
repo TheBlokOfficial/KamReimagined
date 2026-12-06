@@ -138,3 +138,4 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Fix: `setKeyList` in `LoadSidebar::open`; check first that arrow keys in the list do not clash with camera scrolling.
   - Same gap on the campaigns page: pressing the B-022b memo should take `m_keyList` off the campaign list, so its selection turns grey as in Remake.
 - **B-060** (2026-12-06) The index table of `deviations.md` lacks entries #62–64.
+- **B-061** (2026-12-06) The save container version has no layout test like the world version's fingerprint test, so a forgotten bump of `kSaveContainerVersion` goes unnoticed. [saves.md](architecture/saves.md)
