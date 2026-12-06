@@ -55,7 +55,8 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S3a | AI | Dane i import `SET_AI_ATTACK`: `AiAttack` w `AiSetup`, parser COPY/CLEAR, zapis setupu v2 (czyta v1), klucz `attacks` w scenariuszu ([mapa](recon/ai-recon/s3-mapping.md)) | 450/230 | w toku | 163 | |
 | S3b | AI | Ataki klasycznego AI: pula grup, odpalanie, wybór celu, stan kontrolera v4, oczekiwanie `attacking` na dom, scenariusze; po S3f ([mapa](recon/ai-recon/s3-mapping.md)) | 650/330 | | | |
 | S4 | AI | Koszary: import zapasów, wyposażanie, popyt, karmienie | ~300 | | | |
-| E5b | Zdarzenia | `on attacked` z wiązaniem napastnika, importer P9 (może iść równolegle z AI) | ~150 | | | |
+| E5b-1 | Zdarzenia | `sim`: filtr `on attacked` z wiązaniem napastnika, akcje `halt`/`attackUnit`; `when` opcjonalne w pliku; scenariusz ([mapa](recon/mission-events-recon/e5b-map.md)) | 330/190 | w toku | 163 | |
+| E5b-2 | Zdarzenia | Importer P9 (TSK01 OnUnitAttacked): reakcja prawej armii wroga w TSK01; po E5b-1 ([mapa](recon/mission-events-recon/e5b-map.md)) | 260/150 | | | |
 | E6 | Zdarzenia | `fogShare`, `coverFog`, `reveal`, `revealAroundOwn`, importer P4, P5 | ~250 | | | |
 | E7 | Zdarzenia | Start `randomCondition` (P3) | ~120 | | | |
 | E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2); po plasterkach AI, które szkolą i budują | ~200 | | | |
