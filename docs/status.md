@@ -23,7 +23,7 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 | Kampania (K1–K4) | | 4/4 | ✓ |
 | AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 5/9 | w toku |
 | Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 5/10 | w toku |
-| Dokumentacja stanu podsystemów | | 0/8 | |
+| Dokumentacja stanu podsystemów | | 2/8 | w toku |
 
 ## Plasterki
 
@@ -44,7 +44,6 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S2 | AI | Odpowiedź na atak: `UnitAttacked`, zagrożenia, smycz i rezerwacja pozycji | ~300 | ✓ | 156 | · |
 | E5a | Zdarzenia | JSON `count`/`all`/`any`/`outcome`, importer P10 | ~150 | ✓ | 156 | · |
 | S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | 250/45 | ✓ | 159 | · |
-| T1 | Narzędzia | Odejście od CLion: wygodne, szybkie komendy w terminalu do budowania, uruchamiania i testów; README opisuje nowy sposób ([mapa](recon/t1-terminal-recon/mapping.md)) | 60/170 | ✓ | 162 | |
 | B-039a | Ekonomia | Głodny oddział w `sim`: licznik grupy (co 10 ticków, potem co 2400, gdy członek < 360 bez zamówienia jedzenia), zdarzenie, zapis v88, scenariusze ([badanie](research/kam-remake/economy-g4-warrior-food.md), [mapa](recon/b039-hungry-recon/mapping.md)) | 340/300 | ✓ | 162 | · |
 | B-039b | Ekonomia | Panel dziennika jak w Remake z komunikatem o głodnym oddziale (tekst 180, ikona, róg, klik zaznacza oddział i centruje kamerę), tylko lokalny gracz, ostatnie 8 wpisów; po B-039a ([mapa](recon/b039-hungry-recon/B-039b-mapping.md)) | 450/270 | ✓ | 162 | · |
 | B-039c | Ekonomia | Dziennik komunikatów w zapisie (kontener v6), jak w Remake ([mapa](recon/b039-hungry-recon/B-039cd-mapping.md)) | 350/120 | ✓ | 162 | · |
