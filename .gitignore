@@ -3,6 +3,7 @@
 /out/
 /install/
 CMakeUserPresets.json
+tools/toolchain.local.ps1
 
 # IDE
 /.vs/

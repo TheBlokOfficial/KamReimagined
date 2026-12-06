@@ -22,14 +22,28 @@
   ],
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
-    { "name": "release", "configurePreset": "release" }
+    { "name": "release", "configurePreset": "release" },
+    { "name": "game-debug", "configurePreset": "debug", "targets": ["kam_reimagined"] },
+    { "name": "game-release", "configurePreset": "release", "targets": ["kam_reimagined"] }
   ],
   "testPresets": [
     {
-      "name": "debug",
-      "configurePreset": "debug",
+      "name": "base",
+      "hidden": true,
       "output": { "outputOnFailure": true },
       "execution": { "jobs": 4 }
+    },
+    { "name": "debug", "inherits": "base", "configurePreset": "debug" },
+    {
+      "name": "debug-quick",
+      "inherits": "debug",
+      "filter": { "exclude": { "label": "slow|gpu" } }
+    },
+    { "name": "release", "inherits": "base", "configurePreset": "release" },
+    {
+      "name": "release-quick",
+      "inherits": "release",
+      "filter": { "exclude": { "label": "slow|gpu" } }
     }
   ]
 }

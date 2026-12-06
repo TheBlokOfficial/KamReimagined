@@ -4,28 +4,24 @@ Narzędzia pomocnicze projektu.
 
 ## Narzędzia
 
-`check.ps1`: build i testy jednego katalogu budowania, w kolejce na całą maszynę (mutex) i z obniżonym priorytetem, żeby równoległe worktree nie dzieliły procesora; uruchomienie: `tools/check.ps1` (główny checkout, szybki zestaw), `-BuildDir build/<nazwa>` w worktree, `-Target`, `-NoTests`, `-Full`.
+`kr.ps1`: polecenia na co dzień z terminala, `tools/kr.ps1 <czasownik>`: `configure`, `build [cel]`, `run [opcje gry]` (buduje grę przez kolejkę i uruchamia ją z normalnym priorytetem), `test [regex nazwy]` (szybki zestaw; `-Full` całość), `check`, `format [-All]` (clang-format na zmienionych plikach). `-Release` używa `build/release` (RelWithDebInfo), `-BuildDir` innego katalogu (worktree). Opis i alias `kr` w `$PROFILE`: root README, sekcja Building.
 
-Kroki `check.ps1`, gdyby trzeba je było wykonać ręcznie. Środowisko przed każdą komendą budowania (jeśli CLion
-zmienił katalog po aktualizacji, szukać `CLion*` w `D:\Programy\JetBrains`):
+`env.ps1`: dołączany (dot-source) przez `kr.ps1` i `check.ps1`; wskazuje narzędzia (cmake, ninja, g++, clang-format) w kolejności: folder z `KR_TOOLCHAIN` albo z `$KrToolchain = "<folder>"` w ignorowanym przez git `tools/toolchain.local.ps1` (układ: `mingw64\bin`, `cmake\bin`, `ninja`), potem `PATH`, potem najnowszy CLion z `D:\Programy\JetBrains` (wystarczy zainstalowany, nie musi być uruchomiony). Brak narzędzia daje czytelny błąd. Ustawia też `KR_KAM_REMAKE_DIR` (domyślnie `D:\Gry\KaM Remake Beta r16397`), jeśli nie jest ustawione.
 
-```powershell
-$cl = "D:\Programy\JetBrains\CLion 2026.2.3.1\bin"
-$env:PATH = "$cl\cmake\win\x64\bin;$cl\ninja\win\x64;$cl\mingw\bin;$env:PATH"
-$env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397"   # testy na prawdziwych danych gry
-```
+`check.ps1`: build i testy jednego katalogu budowania, w kolejce na całą maszynę (mutex) i z obniżonym priorytetem, żeby równoległe worktree nie dzieliły procesora; uruchomienie: `tools/check.ps1` (główny checkout, szybki zestaw), `-BuildDir build/<nazwa>` w worktree, `-Config release`, `-Target`, `-NoTests`, `-Full`, `-Filter <regex>`.
+
+Kroki ręcznie, gdyby trzeba je było wykonać bez skryptów (narzędzia na `PATH`, na przykład po `. tools/env.ps1`):
 
 | Krok | Komenda | Czas |
 |---|---|---|
-| Formatowanie zmienionych `.cpp`/`.hpp` (poza `third_party/`) | `& "$cl\..\plugins\clion-radler\DotFiles\windows-x64\clang-format.exe" -i <pliki>` | |
-| Szybki zestaw | `ctest --preset debug -LE "slow\|gpu"` | ~13 s na bezczynnej maszynie |
+| Formatowanie zmienionych `.cpp`/`.hpp` (poza `third_party/`) | `tools/kr.ps1 format` albo `clang-format -i <pliki>` | |
+| Szybki zestaw | `ctest --preset debug-quick` | ~13 s na bezczynnej maszynie |
 | Pełne sprawdzenie | `cmake --preset debug; cmake --build --preset debug; ctest --preset debug` | build, potem ~160 s ctest |
 
 Drugi katalog budowania (worktree): `cmake --preset debug -B build/<nazwa>`, budowanie `cmake --build <katalog>` (bo
 `--preset` odrzuca `-B`), testy `ctest --test-dir <katalog> -j 4`. Źródła zależności bierze z głównego checkoutu, bo
 FetchContent potrafi zawisnąć bez timeoutu: dla każdej z ZLIB, GLFW, STB, YYJSON, MINIAUDIO i CATCH2
-`-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=D:/Projekty/KamReimagined/build/debug/_deps/<nazwa>-src`.
-
+`-DFETCHCONTENT_SOURCE_DIR_<NAZWA>=D:/Projekty/KamReimagined/build/debug/_deps/<nazwa>-src` (`check.ps1 -BuildDir` robi to sam).
 `code_metrics.py` (`tools/agent_usage/`): mierzy modularność kodu i koszt kontekstu pracy w danym miejscu (rozmiary plików i funkcji, domknięcie includów każdego `.cpp`, fan-in/fan-out, dokumentacja interfejsów, historia gita); uruchomienie: `python tools/agent_usage/code_metrics.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
 
 `heat_map.py` (`tools/heat_map/`): mapa cieplna kodu `src/` do ustalania kolejności refaktoryzacji (długość i złożoność cyklomatyczna funkcji oraz duplikaty z `lizard`, macierz dostępu do stanu `World`/`House`/`Unit` per plik `.cpp`, churn, współzmiany i hotspoty z gita); narzędzie deweloperskie, poza budową gry; instalacja `lizard`: `python -m pip install -r tools/heat_map/requirements.txt`; uruchomienie: `python tools/heat_map/heat_map.py --repo . --out <katalog>`, wynik to CSV-y i `summary.md`.
