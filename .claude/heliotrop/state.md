@@ -49,5 +49,13 @@ Engine changes decided by the owner in KamReimagined session 157 (2026-12-06), f
   notice point of 160k.
 - **H6 Lifecycle rules in `write-doc`:** size limits, deleting finished items, retention by count rather than by
   days.
+- **H7 Skill names do not collide with Claude Code built-ins.** `init` collides with the built-in `/init` (which
+  writes a CLAUDE.md), so typing `/init` never reaches the engine. Rename every colliding skill to a unique name and
+  check the others (`end`, `protocol`, `write-doc`) against the built-in command list.
+- **H8 Upgrade path.** Decide whether this release changes the contract format.
+  - If it does, the session-start hook says so in its notice, as it already does for 3.x, and setup migrates the
+    contract.
+  - If not, existing projects need no setup run.
+  - The release notes say which case applies.
 - **Handover content.** The handover note carries what the next session needs and the state document lacks: work in
   flight, traps, open decisions, first step. It is not a session summary.
