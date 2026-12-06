@@ -25,15 +25,15 @@ document is deleted, not archived. Language follows CLAUDE.md: everything is Eng
 
 ## Templates
 
-**Status.** `## Fazy` table (Faza, Zakres, Status). `## Faza N: etapy` table for the current phase (Etap, ADR,
-Plasterki done/total, Status). One `## <etap>: plasterki` table per active stage (#, Cel, Rozmiar, Status, Sesja,
-Audyt). `## Kolejka`: the ordered slice IDs; a session takes the first one and removes it when done. `## Audyt`: one
-line with the last review marker; the unaudited scope is the rows marked `·` in the Audyt column. Status marks are
-☐ not started, ◐ in progress, ☑ done. No prose. When a stage closes it collapses to its one row in the stages table and
-its slice table is removed; when a phase closes, its stages table goes too.
+**Status.** Three tables and an audit line. `## Fazy` (Faza, Zakres, Status). `## Faza N: etapy` for the current
+phase (Etap, ADR, Plasterki done/total, Status). `## Plasterki`: one table for all stages in progress (#, Etap, Cel,
+Rozmiar, Status, Sesja, Audyt), done rows on top and the rest in queue order, so the first row not done is the next
+work. `## Audyt`: one line with the last review marker; the unaudited scope is the rows marked `·`. Status is empty
+(not started), `w toku` or `✓`, centred (`:---:`). No prose beyond a line or two. When a stage closes, its rows leave
+`## Plasterki` and only its stages row stays; when a phase closes, its stages table goes too.
 
 **Slice row.** Rozmiar is filled by the mapping slice: lines to read beyond the pasted excerpts and lines to write
-(`read/write`, e.g. `400/250`), or `?` before mapping. Only a mapped slice may stand at the head of the queue.
+(`read/write`, e.g. `400/250`), or `?` before mapping. Only a mapped slice may be the first row not done.
 
 **Backlog row.** `| ID | Area | Added | Item | Link |`, with ID `B-NNN` (never reused), date `YYYY-MM-DD`, the item in
 one line and a link to the report or test that shows it. The table is reviewed at every phase close.
