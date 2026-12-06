@@ -8,12 +8,13 @@ document is deleted, not archived. Language follows CLAUDE.md: everything is Eng
 **Style.** Documents are concise prose with bold run-in titles, like this one. Tables only for data that really is
 tabular, bullets only for real lists.
 
-**Session start.** Read `status.md`, take the first queue item, read its sources and the newest handover note, the
-newest `sessions/YYYY-MM-DD-<topic>.md` by the date in its name (names do not contain "handover").
+**Session start.** Read `status.md`, take the first queue item, read its sources and the handover note in `sessions/`
+if there is one. An empty `sessions/` means nothing carries over: start from the queue.
 
-**Session end.** Update `status.md` (done rows, queue, audit marker); write a handover note only when something is in
-flight, a trap or an open decision; delete all but the newest five notes and every document whose removal rule is met,
-repointing live links in the same commit. Committed straight to `main`.
+**Session end.** Update `status.md` (done rows, queue, audit marker); delete the handover note this session started
+from, so a stale note is never read as current; write a new one only when something is in flight, a trap or an open
+decision; delete every document whose removal rule is met, repointing live links in the same commit. Committed
+straight to `main`.
 
 **Kept current on change.** The root `README.md`, `tools/README.md` and `architecture/`.
 
@@ -33,7 +34,7 @@ repointing live links in the same commit. Committed straight to `main`.
 | Remake research | `research/kam-remake/<topic>.md` | What Remake does, with `path:line` citations; index in [research/kam-remake/README.md](research/kam-remake/README.md) | per research slice | when wrong; never for age | ≤ 10 KB per note |
 | Technology research | `research/tech-stack/<topic>.md` | Comparison of libraries or techniques before an ADR | before a technology ADR | never | |
 | Workflow research | `research/agent-workflow/` | Measurements of agent work behind the workflow rules | when a workflow rule is measured | when the rule it backs is gone | |
-| Handover note | `sessions/YYYY-MM-DD-<topic>.md` | What the next session needs that `status.md` does not hold | at the end of a session whose work continues | at session end, all but the newest five | ~30 lines |
+| Handover note | `sessions/YYYY-MM-DD-<topic>.md` | What the next session needs that `status.md` does not hold | at the end of a session that leaves work in flight, a trap or an open decision | by the next session at its end, so `sessions/` holds at most one note | ~30 lines |
 
 ## Templates
 
