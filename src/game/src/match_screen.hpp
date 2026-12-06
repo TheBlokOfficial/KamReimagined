@@ -6,6 +6,7 @@
 #include "map_view.hpp"
 #include "message_stack.hpp"
 #include "minimap.hpp"
+#include "notice_log.hpp"
 #include "sound_director.hpp"
 #include "transition.hpp"
 
@@ -138,6 +139,8 @@ namespace kr::game {
         void openResults(ResultsKind kind);
         // Applies the clicks on the message stack and window, with their sounds.
         void applyMessageActions();
+        // Applies the clicks on the message log: open and close, mark read, select and centre a group.
+        void applyNoticeActions();
         void updateLayout();
         void render();
         // How the match ends once the local hand's outcome is decided.
@@ -153,7 +156,9 @@ namespace kr::game {
         AlertTracker m_alerts; // the local hand's attack alerts, sounded through m_sound
         std::string m_mapName; // the Menu page's "Map:" line
         data::LocalizedTexts m_missionTexts;
-        MessageStack m_messages; // the local hand's script messages (ADR-0031 E3)
+        MessageStack m_messages;    // the local hand's script messages (ADR-0031 E3)
+        NoticeLog m_notices;        // the local hand's hungry-group notices (B-039b)
+        bool m_noticesOpen = false; // the message log panel; never with a script message open
         const ApplicationOptions& m_options;
         GameSession m_session;
         bool m_minimapClassic = false;
