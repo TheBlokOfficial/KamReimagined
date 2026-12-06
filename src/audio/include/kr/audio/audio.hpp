@@ -16,6 +16,7 @@ namespace kr::audio {
 
     using SoundId = std::uint32_t;
     inline constexpr std::size_t kMaxVoices = kSlotCount;
+    inline constexpr float kOtherFileFadeSeconds = 2.0F; // Remake's FADE_TIME around a briefing
 
     struct AudioConfig {
         // No sound device: nothing is played, and the caller pulls the mix with Audio::mixFrames. Used by
@@ -68,6 +69,14 @@ namespace kr::audio {
         void fadeMusic(float seconds);
         void unfadeMusic(float seconds);
 
+        // Streams another file (a campaign briefing) on its own stream at the effects volume, as Remake does:
+        // the music fades out over kOtherFileFadeSeconds, the file starts half way through the fade, the
+        // music pauses once faded and, when the file ends or is stopped, resumes the same track with a fade
+        // in. A file asked for while one plays replaces it. Returns an error text, empty on success; on
+        // failure the music is left alone.
+        [[nodiscard]] std::string pauseMusicToPlayFile(const std::filesystem::path& file);
+        void stopOtherFile();
+
         // Disabled music is silent; enabling it plays the loaded track from its start. A track loaded while
         // disabled stays silent until enabled.
         void setMusicEnabled(bool enabled);
@@ -102,6 +111,7 @@ namespace kr::audio {
     private:
         struct Impl;
         std::string playCurrentTrack();
+        void startOtherFile();
         bool startVoice(SoundId sound, const std::optional<std::pair<float, float>>& at, float gain);
         explicit Audio(std::unique_ptr<Impl> impl);
 
