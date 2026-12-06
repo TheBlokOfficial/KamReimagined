@@ -48,7 +48,7 @@ decisions and checks go only in the end report.
 | Agent | Used for | Model |
 |---|---|---|
 | `researcher` | Remake research, technology comparisons | sonnet |
-| `implementer` | mapping (read-only, it has a shell for git); code, critical tests, build, one quick-suite run | opus for `sim`, save and UI slices, else sonnet |
+| `implementer` | mapping (read-only, it has a shell for git); code, critical tests, build, one quick-suite run | sonnet by default, mappings included; opus only for `sim` and save slices and the heaviest ones (input near the ~50k limit, or a new mechanism or module) |
 | `reviewer` | design review; risk audit, one per risk | default |
 | `test-writer` | missing critical tests found by the risk audit | sonnet |
 | `verifier` | CMake, preset and FetchContent changes; a merge conflict the orchestrator resolved | default |
