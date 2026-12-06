@@ -84,6 +84,7 @@ namespace kr::sim {
 
     void FogState::start(FogMode mode) {
         m_mode = mode;
+        m_knowsAll = 0;
         for (std::vector<std::uint8_t>& plane : m_explored) {
             plane.clear();
         }
@@ -155,7 +156,7 @@ namespace kr::sim {
 
     bool FogState::knowsHouse(std::uint8_t hand, EntityId<House> id, const House& house,
                               const data::HouseTypeTable& houseTypes) const noexcept {
-        if (hand >= kMaxPlayers || receivesFrom(hand, house.owner)) {
+        if (hand >= kMaxPlayers || knowsAll(hand) || receivesFrom(hand, house.owner)) {
             return true;
         }
         if (house.type < houseTypes.types.size()) {
@@ -811,6 +812,8 @@ namespace kr::sim {
         ar.marker("fog");
         ar.value(self.m_mode);
         ar.check(self.m_mode <= FogMode::Dynamic);
+        ar.value(self.m_knowsAll);
+        ar.check((self.m_knowsAll >> kMaxPlayers) == 0);
         if constexpr (Ar::kLoading) {
             for (auto& plane : self.m_viewers) {
                 plane.clear();

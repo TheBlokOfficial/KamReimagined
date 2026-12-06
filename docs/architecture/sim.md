@@ -82,7 +82,8 @@ names are the target, members are today's.
 | `Snapshots` | Snapshots | `m_previousSnapshot`, `m_currentSnapshot`, `m_projectileSnapshot` |
 
 Visibility, objectives and triggers each get their own struct, saved and hashed. Visibility (`FogState`) saves its
-`explored` planes (one per hand), the source table written at slot 10a and the `seenHouses` records refreshed there
+`knowsAll` bitmask (an imported AI hand knows every house and unit, ADR-0030; not shared with receivers and not
+read by `isVisible`), `explored` planes (one per hand), the source table written at slot 10a and the `seenHouses` records refreshed there
 (dynamic mode); the `viewers` counts are rebuilt on load from that saved
 table, not from current positions, and a debug check compares the rebuilt copy with the live one.
 

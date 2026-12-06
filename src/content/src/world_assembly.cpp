@@ -494,6 +494,13 @@ namespace kr::content {
         }
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
         world.startFog(fog);
+        // ADR-0030 "Fog": Remake's AI never consults fog, so an AI hand knows every house and unit; after
+        // startFog, which clears the flag.
+        for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+            if (map.aiSetups[hand]) {
+                world.setFogKnowsAll(static_cast<std::uint8_t>(hand), true);
+            }
+        }
         // ADR-0029 start order: the initial stamps (startFog), `!CLEAR_UP`, then the mission's start actions.
         // The discs are not kept: the first-storehouse rule was dropped in S7, as no mission needs it.
         for (const MissionClearUp& clearUp : map.clearUps) {

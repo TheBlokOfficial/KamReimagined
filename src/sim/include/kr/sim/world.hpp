@@ -150,6 +150,8 @@ namespace kr::sim {
             m_fog.explore(hand, vertex, radius);
         }
         void exploreFogAll(std::uint8_t hand) { m_fog.exploreAll(hand); }
+        // After startFog, before tick 1: an imported AI hand's knowledge flag (FogState::setKnowsAll).
+        void setFogKnowsAll(std::uint8_t hand, bool knowsAll) { m_fog.setKnowsAll(hand, knowsAll); }
         [[nodiscard]] const FogState& fog() const noexcept { return m_fog; }
 
         // Sets `hand`'s lock mode for house type `type` (economy-g2-construction.md K1, K4); every mode

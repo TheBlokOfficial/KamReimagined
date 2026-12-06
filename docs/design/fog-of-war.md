@@ -166,7 +166,9 @@ change existing combat and sound scenarios (archers beyond sight stop shooting):
 finding and never rewritten to pass.
 
 **The computer player.** Fog binds the AI through the same queries (#12); a mission flag lets campaign AI ignore it so
-scripted attacks still find the player. Wired in the AI ADR.
+scripted attacks still find the player. Wired in the AI ADR: the import sets `FogState`'s per-hand `knowsAll` on every
+AI hand, so `knowsHouse` and `knowsUnit` (and the attack orders they gate) are true for it alone, never for its
+receivers; `isVisible`, and with it combat detection, ignores the flag.
 
 **Render.** The game layer builds an RG8 texture of `(W+1)×(H+1)` vertices from the local hand's own state: channel one 0
 unexplored, a middle value grey, 255 visible; channel two the per-vertex animation phase. A vertex texture sampled
