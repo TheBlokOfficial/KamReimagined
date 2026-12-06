@@ -145,6 +145,8 @@ namespace kr::content {
             for (const std::uint32_t id : session.deletedMessages) {
                 writer.writeU32(id);
             }
+            writer.writeString(session.campaignId);
+            writer.writeU8(session.campaignMission);
             return writer.takeBuffer();
         }
 
@@ -189,6 +191,8 @@ namespace kr::content {
             for (std::uint32_t& id : session.deletedMessages) {
                 id = reader.readU32();
             }
+            session.campaignId = reader.readString();
+            session.campaignMission = reader.readU8();
             return reader.ok() && reader.remaining() == 0;
         }
 
