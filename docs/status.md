@@ -43,8 +43,12 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S1b | AI | Reguła obsadzania pozycji, formacja, scenariusze `players[].ai.defence` | ~250 | ✓ | 156 | · |
 | S2 | AI | Odpowiedź na atak: `UnitAttacked`, zagrożenia, smycz i rezerwacja pozycji | ~300 | ✓ | 156 | · |
 | E5a | Zdarzenia | JSON `count`/`all`/`any`/`outcome`, importer P10 | ~150 | ✓ | 156 | · |
-| BR | Backlog | Przegląd backlogu (58 pozycji, limit ~40): każda pozycja zaplanuj, zostaw albo usuń; decyzje właściciela | ? | | | |
+| BR | Backlog | Przegląd backlogu (58 pozycji, limit ~40): każda pozycja zaplanuj, zostaw albo usuń; decyzje właściciela | — | ✓ | 159 | |
 | S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | ? | | | |
+| B-022 | Kampania | Id kampanii w nagłówku zapisu (wczytana misja po zwycięstwie odblokowuje następną); opis kampanii jako przewijane memo, styl nieaktywnego zaznaczenia listy, `RESULTS_X_PADDING`, mp3 briefingu na kanale muzyki | ? | | | |
+| B-026 | Zapis | Zapis w tym samym ticku co `destroyHouse` (przed sprzątaniem) nie wczytuje się; znalezione przy teście 14a | ? | | | |
+| B-039 | Ekonomia | Komunikat o głodnym oddziale (tekst 180) w oknie komunikatów z E3: co 10 ticków na grupę, potem co 2400, gdy członek < 360 bez zamówienia jedzenia ([badanie](research/kam-remake/economy-g4-warrior-food.md)) | ? | | | |
+| B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | ? | | | |
 | D2 | Dokumentacja | Zapis: jak działa teraz, jedna wersja (`sim.md` i ADR-0024: 76, ADR-0029: 83, kod: 87 w `world_save.hpp:20`); przed S3f, który ją podbija | ? | | | |
 | S3f | AI | Flaga wiedzy w `FogState` dla AI na TSK i TPR | ~50 | | | |
