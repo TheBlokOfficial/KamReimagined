@@ -24,11 +24,9 @@ A slice is small and stays in one subsystem.
 
 **Briefs and returns.** A UI brief carries the lossless widget table from research (per visible widget: type, style,
 background sprite or panel, font, colour, alignment, margins, anchors, position, size), and the implementer ticks every
-row before `done`. A return holds only what the orchestrator decides on (status, size and split, questions with a
-recommendation, discrepancies with the spec, file paths, ~10 lines); what other agents need goes into a document whose
-path the orchestrator passes on. A `partial` return first writes what it learned to a file (a researcher into its note, an
-implementer into `docs/recon/<area>-recon/<slice>-handover.md` committed on its branch) and returns its path. Agent
-worktrees are removed once their branch is merged or abandoned.
+row before `done`. A `partial` return's handover file is `docs/recon/<area>-recon/<slice>-handover.md`, committed on
+the implementer's branch (a researcher writes into its note). Agent worktrees are removed once their branch is merged
+or abandoned.
 
 **Slice order.** First a thin end-to-end path visible in game, then slices that each deepen one part.
 
