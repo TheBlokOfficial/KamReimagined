@@ -45,8 +45,11 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | E5a | Zdarzenia | JSON `count`/`all`/`any`/`outcome`, importer P10 | ~150 | ✓ | 156 | · |
 | BR | Backlog | Przegląd backlogu (58 pozycji, limit ~40): każda pozycja zaplanuj, zostaw albo usuń; decyzje właściciela | — | ✓ | 159 | |
 | S2d | AI | Scenariusz rezerwacji pozycji odpowiadającego oddziału (brakuje po S2c) | 250/45 | ✓ | 159 | · |
-| B-022 | Kampania | Id kampanii w nagłówku zapisu (wczytana misja po zwycięstwie odblokowuje następną); opis kampanii jako przewijane memo, styl nieaktywnego zaznaczenia listy, `RESULTS_X_PADDING`, mp3 briefingu na kanale muzyki | ? | | | |
-| B-026 | Zapis | Zapis w tym samym ticku co `destroyHouse` (przed sprzątaniem) nie wczytuje się; znalezione przy teście 14a | ? | | | |
+| B-022a | Kampania | Id kampanii i misji w zapisie (kontener v5): wczytana misja po zwycięstwie odblokowuje następną | 120/45 | ✓ | 160 | · |
+| B-022d | Kampania | Briefing na własnym strumieniu: muzyka wycisza się 2 s, briefing startuje w połowie, potem muzyka wraca na tym samym utworze | 373/100 | ✓ | 160 | · |
+| B-022c | Kampania | Szare zaznaczenie listy bez fokusu, nagłówek wyników `RESULTS_X_PADDING` 62→50 | 60/20 | ✓ | 160 | · |
+| B-022b | Kampania | Widżet memo w `ui` dla opisu kampanii (samo przewijanie, bez zaznaczania tekstu: wpis w deviations.md) | 400/140 | ✓ | 160 | · |
+| B-026 | Zapis | Zapis w tym samym ticku co `destroyHouse` (przed sprzątaniem) nie wczytuje się; znalezione przy teście 14a | 0/20 | ✓ | 160 | · |
 | B-039 | Ekonomia | Komunikat o głodnym oddziale (tekst 180) w oknie komunikatów z E3: co 10 ticków na grupę, potem co 2400, gdy członek < 360 bez zamówienia jedzenia ([badanie](research/kam-remake/economy-g4-warrior-food.md)) | ? | | | |
 | B-057 | UI | Ekran ładowania przy starcie (zaakceptowany w sesji 138): najpierw wpis w deviations.md; okno przed parsowaniem, parsowanie w wątku, upload na GPU porcjami z pompowaniem zdarzeń | ? | | | |
 | D1 | Dokumentacja | Indeks `docs/architecture/README.md`; ADR-y zamrożone (zmiana to nowy ADR albo linia „Changed by ADR-XXXX”), szablon `0000`; `overview.md` aktualny | ? | | | |
