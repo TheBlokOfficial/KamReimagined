@@ -150,3 +150,48 @@ In-game verifiable: a campaign AI army marches on the enemy.
 4. Does the pool exclude a back-line holder whose position is `Responding` (S2c)? Recommend yes (reserved, in a fight).
 5. Peacetime: Remake skips attacks in peacetime (`IsPeaceTime`); sim has no peacetime concept (grep: none), so no gate.
 6. Container version note in ADR-0030 `:75` should read "setup and state versions" (doc-writer).
+
+## Addendum: target metric and no-target case
+
+Closes open questions 1 and 2. Source: Remake r16397 (`D:\Projekty\kam_remake_ref`). `Changelog.txt` lists nothing
+after r16397 (its top entry, `:24`, is r16397); the only related entry, `:1217` (classic AI closest-unit fix), is older.
+
+**Target choice (`OrderAttack`, `KM_AIGeneral.pas:681-717`; one target per group, not per attack)**
+- Reference point (Observable): the ordered group's own `Position` (`:693-694`), i.e. the leader/group position at
+  order time. `attClosestBuildingFromStartPos` uses `fSetup.StartPosition` (`:695`). Not the attack position.
+- Enemies only: `atEnemy` alliance, own hand skipped (`KM_HandsCollection.pas:531,561`). Observable.
+- Houses (`TARGET_HOUSES = HOUSES_VALID`, `:683`; any type; `aOnlyCompleted=False`, `:694`): unfinished
+  (site) houses qualify, destroyed ones do not (`KM_HouseCollection.pas:307-309`). Observable.
+- Houses, metric: two stages (Internal). Per hand, `FindHouse` picks by squared distance from the house `Position`
+  (the entrance tile) to the point (`KM_HouseCollection.pas:314-319`). Across hands, the winners are compared by
+  `GetDistance`: Euclidean distance to the nearest footprint cell (`KM_Houses.pas:1046-1060`; comment
+  `KM_HandsCollection.pas:550` "by house cells, not by entrance"). So the result is the nearest-footprint house only
+  when the per-hand pick agrees; with one enemy hand it is the nearest by entrance tile. Observable effect small.
+- Units: per hand, nearest by squared distance of integer `Position`, skipping dead/dying and not `Visible` (units
+  inside a house/tower are excluded; `KM_UnitsCollection.pas:259-261`; fix `Changelog.txt:1217`). Across hands,
+  compared by squared `PositionF` (`KM_HandsCollection.pas:535`). Any unit type qualifies (citizens, animals are not
+  in hand lists). Observable.
+- Fog of war: no check anywhere in these paths; the AI sees everything. Observable.
+- Ties (Internal): strict `<` everywhere, so the first in list order wins: the lower hand index across hands
+  (`:535`, `:564`), the earlier-created house or unit within a hand (`:262`, `:316`). Metric is Euclidean (square
+  or root, same order), not our diag metric. Observable only through which of two equidistant targets is hit.
+- `attCustomPosition` (`:696-707`): house or unit on that exact tile, non-allied, unit not dying; otherwise the group
+  walks there (`:715-716`). Observable.
+- Fallback (`:711-716`): house wins over unit. No target and not custom: the group is given no order.
+
+**No target (`CheckAttacks`, `KM_AIGeneral.pas:365-477`; `KM_AIAttacks.pas:62-90`)**
+- Answer (Observable): the attack counts as fired. `CanOccur` (`:62-76`) looks only at once/repeating, delay tick,
+  men and group counts; it never looks at targets. When true, `CheckAttacks` calls `OrderAttack` per group (no-op
+  without target), then unconditionally `Attacks.HasOccured(I)` (`KM_AIGeneral.pas:471`, sets the flag,
+  `KM_AIAttacks.pas:89`). A once-attack (`not HasOccured`, `:73`) is used up and never retried; the groups stay idle.
+- A repeating attack stays eligible: it re-fires on every following check while conditions hold, ordering nothing
+  while no target exists. The `until` loop is capped at 11 passes "if there's no target available we could loop
+  forever" (`:475-476`), which confirms the author expected no-target firing. Internal.
+- Peacetime exits first (`:395`), so nothing is consumed then. Observable.
+
+**Match with `enemy-ai.md:289` (wait when no target)**
+- Q1 target metric: design is silent on the reference point; adopt group `Position`, enemy houses incl. unfinished,
+  visible living units, strict-`<` ties by hand then creation order. Our diag metric to the nearest footprint cell
+  differs from Remake's two-stage Euclidean (Internal choice, rarely visible).
+- Q2: does NOT match. Remake fires and consumes a once-attack; the design waits. Deliberate deviation, to be logged
+  in `deviations.md` if kept.

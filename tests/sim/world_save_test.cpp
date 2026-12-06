@@ -378,8 +378,24 @@ namespace {
         SaveVersion{86, 0x86EE'F861'E96B'C445ULL}, // mission events and message logs (ADR-0031 E2)
         SaveVersion{87, 0xEA4B'DB46'EA38'582FULL}, // event actions walk and attackHouse (ADR-0031 E4a)
         SaveVersion{88, 0x8226'7357'BEFF'B0EFULL}, // Group hungerTimer (B-039a)
-        SaveVersion{89, 0x0000'0000'0000'0000ULL}, // event filter attacked, actions halt and attackUnit (E5b)
+        SaveVersion{89, 0x9ABC'3B23'7B69'E3D1ULL}, // FogState knowsAll (ADR-0030 S3f)
+        SaveVersion{90, 0x0000'0000'0000'0000ULL}, // event filter attacked, actions halt and attackUnit (E5b)
     };
+}
+
+TEST_CASE("An AI hand's fog knowledge flag is saved and part of the state hash", "[sim][save][fog]") {
+    World original = fixtureWorld();
+    const std::uint64_t unflagged = stateHash(original);
+    original.setFogKnowsAll(1, true);
+    CHECK(stateHash(original) != unflagged);
+
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(loaded.fog().knowsAll(1));
+    CHECK_FALSE(loaded.fog().knowsAll(0)); // hand 1 sees 0 as Ally, and the flag is not shared
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
 }
 
 TEST_CASE("A felled tree's pending stump and a planted tree survive a round trip (economy-g1-production T6)",

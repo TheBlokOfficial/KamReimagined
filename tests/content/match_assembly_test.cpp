@@ -104,6 +104,7 @@ TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[c
         const bool ai = hand >= 1 && hand <= 4;
         CHECK(setup.aiSetups[hand].has_value() == ai);
         CHECK((setup.world.handController(hand) == kr::sim::HandController::Ai) == ai);
+        CHECK(setup.world.fog().knowsAll(hand) == ai); // ADR-0030 "Fog": the AI never consults fog
     }
     REQUIRE(setup.aiSetups[2].has_value());
     const kr::data::AiSetup& hand2 = *setup.aiSetups[2];
