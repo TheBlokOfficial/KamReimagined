@@ -10,7 +10,7 @@ document is deleted, not archived. Language follows CLAUDE.md: everything is Eng
 | Type | Place | Purpose | Add | Remove | Limit |
 |---|---|---|---|---|---|
 | Status | `status.md` | The only place for phase, stage and slice status, the work queue and the audit marker | exists once | never | tables only, ~150 lines |
-| Backlog | `backlog.md` | Noticed but unscheduled items | when something is noticed and not planned | an item moves to `status.md` when planned, or is deleted when obsolete | one line per item, sub-bullets for detail |
+| Backlog | `backlog.md` | Noticed but unscheduled items | when something is noticed and not planned | see Backlog item below | ~40 items, one line each, sub-bullets for detail |
 | Deviations | `design/deviations.md` | Player-visible deviations from Remake and product directions, proposed and decided | before any player-visible change | never; a rejected entry stays marked | one entry per deviation |
 | Game | `design/game.md` | The prototype gameplay loop | exists once | never | |
 | Architecture | `architecture/` | How the code is built now: modules (`overview.md`), sim, game map | with a new module or subsystem | when the code it describes is gone | kept current on change |
@@ -35,7 +35,7 @@ work. `## Audyt`: one line with the last review marker; the unaudited scope is t
 **Slice row.** Rozmiar is filled by the mapping slice: lines to read beyond the pasted excerpts and lines to write
 (`read/write`, e.g. `400/250`), or `?` before mapping. Only a mapped slice may be the first row not done.
 
-**Backlog item.** Under a `## <Area>` heading, one line `- **B-NNN** (YYYY-MM-DD) <one sentence>. [link]`, with ID never reused and a link to the report or test that shows it; detail the link does not hold goes in indented sub-bullets. Reviewed at every phase close.
+**Backlog item.** Under a `## <Area>` heading, one line `- **B-NNN** (YYYY-MM-DD) <one sentence>. [link]`, with ID never reused and a link to the report or test that shows it; detail the link does not hold goes in indented sub-bullets. An item leaves when it is planned (it moves to `status.md`), when it becomes obsolete, or in the commit that fixes it in passing. At every phase close, and at once when the list passes ~40 items, a review gives each item one verdict: plan, keep or delete; an item kept through two reviews and still unplanned is deleted (git keeps it).
 
 **Handover note.** Four sections, each omitted when empty:
 
