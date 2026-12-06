@@ -87,16 +87,7 @@ namespace kr::menu {
 
     MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer, int scale) {
         m_tree.setPointerScale(scale);
-        // Remake centres one tile on the window's centre and repeats from there (TKMImage tiling), so the
-        // pattern starts at that phase rather than at the corner: begin one tile left/above the first
-        // visible tile start and widen the box to compensate.
-        const ui::SpriteSize tile = m_tree.assets().spriteSize(m_tree.control(m_background).sprite);
-        const int startX =
-            tile.width > 0 ? (framebuffer.width / 2 - tile.width / 2) % tile.width - tile.width : 0;
-        const int startY =
-            tile.height > 0 ? (framebuffer.height / 2 - tile.height / 2) % tile.height - tile.height : 0;
-        m_tree.control(m_background).box = {startX, startY, framebuffer.width - startX,
-                                            framebuffer.height - startY};
+        ui::placeCentredTiling(m_tree, m_background, framebuffer.width, framebuffer.height);
         // Never scaled: the page keeps its size and is centred, clipped to the window's height.
         const int height = std::min(framebuffer.height, kPageHeight);
         for (const ui::ControlId page : m_pages) {

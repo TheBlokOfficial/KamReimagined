@@ -59,6 +59,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#64 Dźwięk handlu na targu:** gra tylko na polach widocznych; odgłosy świń i koni w jednym rytmie (przyjęte przez milczenie, sesja 138).
 <a id="d69"></a>
 - **#69 Opis kampanii:** przewijany, bez kursora, zaznaczania i kopiowania.
+<a id="d70"></a>
+- **#70 Ekran ładowania przy starcie:** w oknie gry (strona ładowania menu: tło, ramka, napis „Wczytywanie”, linia stanu i pasek postępu) zamiast osobnego okna dialogowego Remake'a z ikoną i napisami autorów; okno otwiera się przed wczytaniem plików, które idzie w tle (przyjęte w sesji 138).
 
 ## Gospodarka
 

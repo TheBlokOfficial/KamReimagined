@@ -53,6 +53,16 @@ namespace kr::ui {
         box.y = y;
     }
 
+    // Lays a tiled image over a `width` x `height` area. Remake centres one tile on the area's centre and
+    // repeats from there (TKMImage tiling), so the pattern starts at that phase rather than at the corner:
+    // begin one tile left/above the first visible tile start and widen the box to compensate.
+    inline void placeCentredTiling(UiTree& tree, ControlId image, int width, int height) {
+        const SpriteSize tile = tree.assets().spriteSize(tree.control(image).sprite);
+        const int startX = tile.width > 0 ? (width / 2 - tile.width / 2) % tile.width - tile.width : 0;
+        const int startY = tile.height > 0 ? (height / 2 - tile.height / 2) % tile.height - tile.height : 0;
+        tree.control(image).box = {startX, startY, width - startX, height - startY};
+    }
+
     // Returns shown, so apply() can write `if (!showPage(...)) return;`.
     [[nodiscard]] inline bool showPage(UiTree& tree, ControlId page, bool shown) {
         tree.control(page).visible = shown;

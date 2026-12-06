@@ -9,6 +9,7 @@
 #include <kr/game/group_march.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/menu/loading_screen.hpp>
 #include <kr/menu/menu.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -108,6 +109,8 @@ namespace kr::game {
         // The main menu over the whole framebuffer, with this UI's renderer and fonts; the menu is built from
         // assets() and texts().
         void drawMenu(const menu::Menu& menu, render::Viewport framebuffer);
+        // The start-up loading page over the whole framebuffer, laid out for it first.
+        void drawLoading(menu::LoadingScreen& screen, render::Viewport framebuffer);
         [[nodiscard]] const ui::UiAssets& assets() const noexcept { return m_panel.tree().assets(); }
 
         [[nodiscard]] PanelUi& panel() noexcept { return m_panel; }

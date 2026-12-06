@@ -195,8 +195,7 @@ namespace kr::game {
     }
 
     int Shell::run() {
-        applyDisplay(m_settings.display);
-        m_window.show();
+        applyDisplay(m_settings.display); // runApplication has shown the window already, so no flash
         m_window.setModalFrameHandler([this] { liveFrame(); });
         const int code = runLoop();
         m_window.setModalFrameHandler({}); // the handler points at this shell

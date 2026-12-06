@@ -295,6 +295,13 @@ namespace kr::game {
         m_renderer.draw(m_list, framebuffer, m_scale);
     }
 
+    void GameUi::drawLoading(menu::LoadingScreen& screen, render::Viewport framebuffer) {
+        screen.layout({framebuffer.width * 100 / m_scale, framebuffer.height * 100 / m_scale});
+        m_list.clear();
+        screen.draw(m_list, framebuffer.height * 100 / m_scale);
+        m_renderer.draw(m_list, framebuffer, m_scale);
+    }
+
     void GameUi::buildCursors(platform::Window& window) {
         for (platform::CursorHandle& cursor : m_cursors) {
             window.destroyCursor(cursor);
