@@ -233,7 +233,8 @@ TEST_CASE("a campaign mission's events file reaches its world and fires in tick 
     fs::create_directories(eventsDir / "The Shattered Kingdom");
     kr::data::MissionEvents file;
     file.events.push_back({.when = kr::data::makeTimeCondition(kr::data::EventOp::AtLeast, 10),
-                           .actions = {kr::data::MessageAction{.hand = 0, .text = 0}}});
+                           .actions = {kr::data::MessageAction{.hand = 0, .text = 0}},
+                           .on = std::nullopt});
     {
         std::ofstream out(eventsDir / "The Shattered Kingdom" / "TSK04.events.json");
         out << kr::data::writeMissionEvents(file);
@@ -267,7 +268,8 @@ TEST_CASE("an events file naming a group tile without a group fails the load", "
     fs::create_directories(eventsDir / "The Shattered Kingdom");
     kr::data::MissionEvents file;
     file.events.push_back({.when = kr::data::makeTimeCondition(kr::data::EventOp::AtLeast, 10),
-                           .actions = {kr::data::WalkAction{.group = {0, 0}, .to = {1, 1}, .facing = {}}}});
+                           .actions = {kr::data::WalkAction{.group = {0, 0}, .to = {1, 1}, .facing = {}}},
+                           .on = std::nullopt});
     {
         std::ofstream out(eventsDir / "The Shattered Kingdom" / "TSK04.events.json");
         out << kr::data::writeMissionEvents(file);

@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "description": "A first-attack event (ADR-0031 E5b, TSK01's OnUnitAttacked): on attacked{hand 1, by 0} with no `when` halts a distant hand-1 group and sends it at the hand-0 attacker bound by the event, once hand 0's sword fighters strike hand 1's militia (order at tick 80). The responder stands still until then and reaches the fight later. A second event waits for a hand-2 unit attacked by hand 0, which never happens, so its group is never ordered. Margins, not pins.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 }, { "hand": 2 } ],
+  "groups": [
+    { "id": "victim", "type": "militia", "owner": 1, "at": [24, 8], "count": 1, "columns": 1, "facing": "E", "condition": 1000 },
+    { "id": "foe", "type": "sword_fighter", "owner": 0, "at": [27, 8], "count": 3, "columns": 1, "facing": "W" },
+    { "id": "responder", "type": "sword_fighter", "owner": 1, "at": [4, 26], "count": 1, "columns": 1, "facing": "N" },
+    { "id": "bystander", "type": "militia", "owner": 2, "at": [2, 2], "count": 1, "columns": 1, "facing": "S" }
+  ],
+  "orders": [
+    { "tick": 80, "group": "foe", "attackUnit": "victim" }
+  ],
+  "events": [
+    { "on": { "attacked": { "hand": 1, "by": 0 } },
+      "do": [ { "halt": { "group": [4, 26] } }, { "attackUnit": { "group": [4, 26], "target": "attacker" } } ] },
+    { "on": { "attacked": { "hand": 2, "by": 0 } },
+      "do": [ { "walk": { "group": [2, 2], "to": [6, 2] } } ] }
+  ],
+  "expect": [
+    { "during": [0, 85], "group": "responder", "inside": [4, 26, 4, 26] },
+    { "by": 800, "group": "responder", "inside": [20, 4, 29, 12] },
+    { "during": [0, 800], "group": "bystander", "inside": [2, 2, 2, 2] }
+  ]
+}

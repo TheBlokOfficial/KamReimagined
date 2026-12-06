@@ -22,6 +22,10 @@ namespace kr::data {
     // `text` is the index of `<$K>` in the mission's .libx, resolved at display time. Group actions:
     //   {"walk": {"group": [X, Y], "to": [X, Y], "facing": "S"}} (facing optional)
     //   {"attackHouse": {"group": [X, Y], "house": [X, Y]}}
+    //   {"halt": {"group": [X, Y]}}
+    //   {"attackUnit": {"group": [X, Y], "target": "attacker"}} (only in an event with `on`)
+    // `when` is optional (missing means true); `on` waits for a world event of the tick and binds its unit:
+    //   "on": {"attacked": {"hand": H, "by": B}}: a unit of H attacked by a unit of B, binding the attacker
 
     inline constexpr int kMissionEventsVersion = 1;
     inline constexpr std::size_t kMaxMissionEvents = 255;
@@ -99,11 +103,34 @@ namespace kr::data {
         friend bool operator==(const AttackHouseAction&, const AttackHouseAction&) = default;
     };
 
-    using EventAction = std::variant<MessageAction, WalkAction, AttackHouseAction>;
+    struct HaltAction {
+        EventTile group;
+
+        friend bool operator==(const HaltAction&, const HaltAction&) = default;
+    };
+
+    // Attacks the attacker the event's `on` bound; the JSON's "target" is always "attacker".
+    struct AttackUnitAction {
+        EventTile group;
+
+        friend bool operator==(const AttackUnitAction&, const AttackUnitAction&) = default;
+    };
+
+    using EventAction =
+        std::variant<MessageAction, WalkAction, AttackHouseAction, HaltAction, AttackUnitAction>;
+
+    // `on: {attacked: {hand, by}}`; hand and by differ.
+    struct EventAttacked {
+        std::uint8_t hand = 0;
+        std::uint8_t by = 0;
+
+        friend bool operator==(const EventAttacked&, const EventAttacked&) = default;
+    };
 
     struct MissionEvent {
-        std::vector<EventCondition> when; // pre-order tree, never empty
+        std::vector<EventCondition> when; // pre-order tree; empty when the file has no `when` (true)
         std::vector<EventAction> actions; // in script order, at least one
+        std::optional<EventAttacked> on;  // last, so the {when, actions} initialisers stay valid
 
         friend bool operator==(const MissionEvent&, const MissionEvent&) = default;
     };
@@ -121,8 +148,9 @@ namespace kr::data {
         [[nodiscard]] bool ok() const noexcept { return events.has_value(); }
     };
 
-    // Strict: an unknown key, an unknown condition or action, a hand above 15, a rule with no action and
-    // counts above the limits are errors.
+    // Strict: an unknown key, an unknown condition or action, a hand above 15, a rule with no action, an
+    // `on` whose hand and by are equal, an `attackUnit` in a rule without `on` and counts above the limits
+    // are errors.
     [[nodiscard]] MissionEventsResult parseMissionEvents(std::string_view text);
     [[nodiscard]] MissionEventsResult readMissionEvents(const std::filesystem::path& path);
 

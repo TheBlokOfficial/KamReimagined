@@ -31,12 +31,37 @@ namespace kr::sim {
                 ar.value(action.text);
             } else if constexpr (std::is_same_v<T, GroupWalkAction>) {
                 visitCommand(ar, action.order);
-            } else {
-                static_assert(std::is_same_v<T, GroupAttackHouseAction>);
+            } else if constexpr (std::is_same_v<T, GroupAttackHouseAction>) {
                 EntityId<Group>::visit(ar, action.group);
                 ar.value(action.house.x);
                 ar.value(action.house.y);
+            } else {
+                static_assert(std::is_same_v<T, GroupHaltAction> || std::is_same_v<T, GroupAttackUnitAction>);
+                EntityId<Group>::visit(ar, action.group);
             }
+        }
+
+        [[nodiscard]] bool isValidFilter(const EventFilter& filter) noexcept {
+            switch (filter.kind) {
+            case EventFilterKind::None:
+                return filter == EventFilter{};
+            case EventFilterKind::Attacked:
+                return filter.hand < kMaxPlayers && filter.by < kMaxPlayers && filter.hand != filter.by;
+            }
+            return false;
+        }
+
+        // The first non-reciprocal UnitAttacked among `tickEvents` that `filter` waits for, or null.
+        [[nodiscard]] const UnitAttacked* findAttack(const EventFilter& filter,
+                                                     std::span<const WorldEvent> tickEvents) noexcept {
+            for (const WorldEvent& tickEvent : tickEvents) {
+                const auto* attack = std::get_if<UnitAttacked>(&tickEvent);
+                if (attack != nullptr && !attack->reciprocal && attack->victimHand == filter.hand &&
+                    attack->attackerHand == filter.by) {
+                    return attack;
+                }
+            }
+            return nullptr;
         }
 
         // u8 alternative index, then the alternative's fields; a load with an unknown index fails.
@@ -83,13 +108,16 @@ namespace kr::sim {
 
     bool isValidEvent(const MissionEvent& event, std::size_t houseTypeCount,
                       std::size_t unitTypeCount) noexcept {
-        return event.on == EventFilter{} && !event.actions.empty() &&
+        const bool bindsAttacker = event.on.kind == EventFilterKind::Attacked;
+        return isValidFilter(event.on) && !event.actions.empty() &&
                event.actions.size() <= kMaxEventActions &&
                isValidCondition(event.when, houseTypeCount, unitTypeCount) &&
-               std::ranges::all_of(event.actions, [](const EventAction& action) {
+               std::ranges::all_of(event.actions, [bindsAttacker](const EventAction& action) {
                    // Group and house references go stale in play and are skipped when the event fires.
-                   const auto* message = std::get_if<MessageAction>(&action);
-                   return message == nullptr || message->hand < kMaxPlayers;
+                   if (const auto* message = std::get_if<MessageAction>(&action)) {
+                       return message->hand < kMaxPlayers;
+                   }
+                   return bindsAttacker || !std::holds_alternative<GroupAttackUnitAction>(action);
                });
     }
 
@@ -159,20 +187,30 @@ namespace kr::sim {
     template void EventState::visit<core::SchemaArchive, const EventState>(core::SchemaArchive&,
                                                                            const EventState&);
 
-    // ADR-0031 slot 15b: in file order; `fired` is set before the actions run.
+    // ADR-0031 slot 15b: in file order; `fired` is set before the actions run. Filters see only the world
+    // events the tick produced before 15b, not the MissionMessage events earlier rules emit here.
     void World::updateEvents() {
+        const std::size_t seen = m_events.size();
         for (MissionEvent& event : m_missionEvents.events) {
             if (event.fired || !conditionHolds(event.when, 0)) {
                 continue;
+            }
+            EntityId<Unit> attacker;
+            if (event.on.kind == EventFilterKind::Attacked) {
+                const UnitAttacked* attack = findAttack(event.on, std::span(m_events).first(seen));
+                if (attack == nullptr) {
+                    continue;
+                }
+                attacker = attack->attacker;
             }
             event.fired = true;
             for (const EventAction& action : event.actions) {
                 // Group orders bypass apply(hand, ...), which takes the source from the hand's controller:
                 // Mission skips the fog gates, and the order takes effect in the next tick's group phase.
-                // orderGroup* changes nothing for a dead group or a target it rejects, which skips the
-                // action.
+                // orderGroup* changes nothing for a dead group or a target it rejects (an attacker dead by
+                // now among them), which skips the action.
                 std::visit(
-                    [this]<class Action>(const Action& alternative) {
+                    [this, attacker]<class Action>(const Action& alternative) {
                         if constexpr (std::is_same_v<Action, MessageAction>) {
                             m_missionEvents.logs[alternative.hand].push_back({m_tick, alternative.text});
                             m_events.emplace_back(MissionMessage{alternative.hand, alternative.text});
@@ -184,10 +222,15 @@ namespace kr::sim {
                                 static_cast<void>(orderGroupWalk(order.group, order.tile, order.direction,
                                                                  OrderSource::Mission));
                             }
-                        } else {
-                            static_assert(std::is_same_v<Action, GroupAttackHouseAction>);
+                        } else if constexpr (std::is_same_v<Action, GroupAttackHouseAction>) {
                             static_cast<void>(orderGroupAttackHouse(
                                 alternative.group, houseAt(alternative.house), OrderSource::Mission));
+                        } else if constexpr (std::is_same_v<Action, GroupHaltAction>) {
+                            static_cast<void>(orderGroupHalt(alternative.group));
+                        } else {
+                            static_assert(std::is_same_v<Action, GroupAttackUnitAction>);
+                            static_cast<void>(
+                                orderGroupAttackUnit(alternative.group, attacker, OrderSource::Mission));
                         }
                     },
                     action);

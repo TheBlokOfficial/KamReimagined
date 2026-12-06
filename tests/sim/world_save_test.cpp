@@ -379,6 +379,7 @@ namespace {
         SaveVersion{87, 0xEA4B'DB46'EA38'582FULL}, // event actions walk and attackHouse (ADR-0031 E4a)
         SaveVersion{88, 0x8226'7357'BEFF'B0EFULL}, // Group hungerTimer (B-039a)
         SaveVersion{89, 0x9ABC'3B23'7B69'E3D1ULL}, // FogState knowsAll (ADR-0030 S3f)
+        SaveVersion{90, 0x7EAE'8099'EB18'B8D2ULL}, // event filter attacked, actions halt and attackUnit (E5b)
     };
 }
 
@@ -798,6 +799,45 @@ TEST_CASE("Group actions of mission events are saved, loaded and hashed; an abse
         world.tick();
         loaded.tick();
     }
+    CHECK(stateHash(loaded) == stateHash(world));
+}
+
+TEST_CASE("An attacked filter with halt and attackUnit is saved, loaded and hashed; a malformed one is "
+          "rejected (ADR-0031 E5b)",
+          "[sim][save]") {
+    using kr::sim::EventFilter;
+    using kr::sim::EventFilterKind;
+    using kr::sim::MissionEvent;
+    const auto attackedEvent = [](EventFilter on) {
+        MissionEvent event;
+        event.when.push_back({.kind = kr::sim::ConditionKind::Time, .op = kr::sim::CompareOp::AtLeast});
+        event.on = on;
+        const EntityId<kr::sim::Group> group{.slot = 3, .generation = 2};
+        event.actions.emplace_back(kr::sim::GroupHaltAction{.group = group});
+        event.actions.emplace_back(kr::sim::GroupAttackUnitAction{.group = group});
+        return event;
+    };
+    const EventFilter onFourByZero{.kind = EventFilterKind::Attacked, .hand = 4, .by = 0};
+    World world = makeWorld();
+    REQUIRE(world.setMissionEvents({attackedEvent(onFourByZero)}));
+    World other = makeWorld();
+    REQUIRE(other.setMissionEvents({attackedEvent({.kind = EventFilterKind::Attacked, .hand = 4, .by = 1})}));
+    CHECK(stateHash(world) != stateHash(other));
+
+    CHECK_FALSE(world.setMissionEvents({attackedEvent({})})); // attackUnit binds nothing
+    CHECK_FALSE(
+        world.setMissionEvents({attackedEvent({.kind = EventFilterKind::Attacked, .hand = 4, .by = 4})}));
+    CHECK_FALSE(
+        world.setMissionEvents({attackedEvent({.kind = EventFilterKind::Attacked,
+                                               .hand = static_cast<std::uint8_t>(kr::sim::kMaxPlayers),
+                                               .by = 0})}));
+    CHECK_FALSE(world.setMissionEvents({attackedEvent({.kind = EventFilterKind::None, .hand = 4})}));
+
+    while (world.tickCount() < 5) {
+        world.tick(); // no unit is attacked: the event stays pending
+    }
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(world), loaded) == ReadError::None);
     CHECK(stateHash(loaded) == stateHash(world));
 }
 

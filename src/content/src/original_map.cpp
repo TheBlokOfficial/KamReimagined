@@ -360,6 +360,12 @@ namespace kr::content {
             if (const auto* attack = std::get_if<data::AttackHouseAction>(&action)) {
                 return attack->group;
             }
+            if (const auto* halt = std::get_if<data::HaltAction>(&action)) {
+                return halt->group;
+            }
+            if (const auto* attackUnit = std::get_if<data::AttackUnitAction>(&action)) {
+                return attackUnit->group;
+            }
             return std::nullopt;
         }
 
@@ -452,6 +458,15 @@ namespace kr::content {
             // A key that does not resolve was refused at load (checkEventConditions); the event then fails
             // World's validation and is dropped with the rest.
             convertCondition(source.when, houses, units, event.when);
+            if (event.when.empty()) {
+                // A missing `when` is true; sim takes no empty tree, and time >= 0 always holds.
+                event.when.push_back(
+                    sim::ConditionNode{.kind = sim::ConditionKind::Time, .op = sim::CompareOp::AtLeast});
+            }
+            if (source.on) {
+                event.on = {
+                    .kind = sim::EventFilterKind::Attacked, .hand = source.on->hand, .by = source.on->by};
+            }
             for (const data::EventAction& action : source.actions) {
                 if (const auto* message = std::get_if<data::MessageAction>(&action)) {
                     event.actions.push_back(sim::MessageAction{.hand = message->hand, .text = message->text});
@@ -462,10 +477,14 @@ namespace kr::content {
                         order.direction = static_cast<sim::Direction>(*walk->facing);
                     }
                     event.actions.push_back(sim::GroupWalkAction{order});
-                } else {
-                    const auto& attack = std::get<data::AttackHouseAction>(action);
+                } else if (const auto* attack = std::get_if<data::AttackHouseAction>(&action)) {
                     event.actions.push_back(
-                        sim::GroupAttackHouseAction{idAt(attack.group), {attack.house.x, attack.house.y}});
+                        sim::GroupAttackHouseAction{idAt(attack->group), {attack->house.x, attack->house.y}});
+                } else if (const auto* halt = std::get_if<data::HaltAction>(&action)) {
+                    event.actions.push_back(sim::GroupHaltAction{idAt(halt->group)});
+                } else {
+                    const auto& attackUnit = std::get<data::AttackUnitAction>(action);
+                    event.actions.push_back(sim::GroupAttackUnitAction{idAt(attackUnit.group)});
                 }
             }
             events.push_back(std::move(event));
