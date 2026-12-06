@@ -120,19 +120,24 @@ namespace kr::content::scenario_parse {
     }
 
     // "ai": {"startPosition": [x, y], "character": {"troups": {"<group>": {"groupSize", "unitsPerRow"}}},
-    // "defence": [{"at", "facing", "group", "radius", "line"}]}: the hand's SET_AI_* settings (ADR-0030).
+    // "defence": [{"at", "facing", "group", "radius", "line"}], "attacks": [{"type", "target", "counter",
+    // "total", "troops": {"<group>": n}, "takeAll", "position"}]}: the hand's SET_AI_* settings (ADR-0030).
     // The rest of SET_AI_CHARACTER comes with the barracks (S4).
     bool Parser::readAi(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
         static constexpr std::array<std::string_view, 4> kGroupNames{"melee", "antiHorse", "ranged",
                                                                      "mounted"};
         static constexpr std::array<std::string_view, 2> kLineNames{"front", "back"};
+        static constexpr std::array<std::string_view, data::kAiAttackTypeCount> kAttackTypeNames{"once",
+                                                                                                 "repeat"};
+        static constexpr std::array<std::string_view, data::kAiAttackTargetCount> kAttackTargetNames{
+            "unit", "houseFromGroup", "houseFromStart", "position"};
         const JsonValue ai = value.find("ai");
         if (!ai.valid()) {
             return true;
         }
         const std::string where = memberPath(path, "ai");
         data::AiSetup& setup = player.ai.emplace();
-        if (!isObject(ai, where) || !keys(ai, where, {"startPosition", "character", "defence"})) {
+        if (!isObject(ai, where) || !keys(ai, where, {"startPosition", "character", "defence", "attacks"})) {
             return false;
         }
         if (const JsonValue start = ai.find("startPosition"); start.valid()) {
@@ -168,7 +173,7 @@ namespace kr::content::scenario_parse {
                 }
             }
         }
-        return each(ai, "defence", [&](const JsonValue& item, const std::string& itemName) {
+        const bool defenceRead = each(ai, "defence", [&](const JsonValue& item, const std::string& itemName) {
             const std::string itemPath = memberPath(where, itemName);
             data::AiDefencePosition position;
             ScenarioPoint at;
@@ -194,6 +199,67 @@ namespace kr::content::scenario_parse {
             setup.defence.push_back(position);
             return true;
         });
+        return defenceRead && each(ai, "attacks", [&](const JsonValue& item, const std::string& itemName) {
+                   const std::string itemPath = memberPath(where, itemName);
+                   data::AiAttack attack;
+                   JsonValue member;
+                   std::optional<std::uint32_t> counter;
+                   std::optional<std::uint16_t> total;
+                   std::optional<bool> takeAll;
+                   if (!isObject(item, itemPath) ||
+                       !keys(item, itemPath,
+                             {"type", "counter", "total", "troops", "takeAll", "target", "position"}) ||
+                       !required(item, "type", itemPath, member) ||
+                       !readName(member, memberPath(itemPath, "type"), kAttackTypeNames, attack.type,
+                                 m_error) ||
+                       !required(item, "target", itemPath, member) ||
+                       !readName(member, memberPath(itemPath, "target"), kAttackTargetNames, attack.target,
+                                 m_error) ||
+                       !optionalInteger(item, "counter", itemPath, counter, std::uint32_t{0},
+                                        std::numeric_limits<std::uint32_t>::max()) ||
+                       !optionalInteger(item, "total", itemPath, total, std::uint16_t{0},
+                                        std::numeric_limits<std::uint16_t>::max()) ||
+                       !optionalBool(item, "takeAll", itemPath, takeAll)) {
+                       return false;
+                   }
+                   attack.counter = counter.value_or(0);
+                   attack.total = total.value_or(0);
+                   attack.takeAll = takeAll.value_or(false);
+                   if (const JsonValue troops = item.find("troops"); troops.valid()) {
+                       const std::string troopsPath = memberPath(itemPath, "troops");
+                       if (!isObject(troops, troopsPath)) {
+                           return false;
+                       }
+                       for (const JsonMember& entry : troops.members()) {
+                           const auto found = std::ranges::find(kGroupNames, entry.key);
+                           if (found == kGroupNames.end()) {
+                               return fail(entry.value, memberPath(troopsPath, entry.key),
+                                           "unknown group type");
+                           }
+                           if (!integer(
+                                   entry.value, memberPath(troopsPath, entry.key),
+                                   attack.groupAmounts[static_cast<std::size_t>(found - kGroupNames.begin())],
+                                   std::uint16_t{0}, std::numeric_limits<std::uint16_t>::max())) {
+                               return false;
+                           }
+                       }
+                   }
+                   const JsonValue position = item.find("position");
+                   if (position.valid()) {
+                       ScenarioPoint at;
+                       if (!point(position, memberPath(itemPath, "position"), at)) {
+                           return false;
+                       }
+                       attack.x = at.x;
+                       attack.y = at.y;
+                   }
+                   if ((attack.target == data::AiAttackTarget::Position) != position.valid()) {
+                       return fail(item, itemPath,
+                                   "\"position\" is given exactly when the target is \"position\"");
+                   }
+                   setup.attacks.push_back(attack);
+                   return true;
+               });
     }
 
     // "goals": [{"kind": "victory" | "survive", "condition": n, "target": hand}]; the condition number is

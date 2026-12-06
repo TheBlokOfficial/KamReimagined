@@ -8,13 +8,16 @@
 
 namespace {
 
+    using kr::data::AiAttack;
+    using kr::data::AiAttackTarget;
+    using kr::data::AiAttackType;
     using kr::data::AiDefencePosition;
     using kr::data::AiTroopParams;
     using kr::data::UnitGroupType;
 
-    kr::content::MissionAiSetups read(std::string_view text) {
+    kr::content::MissionAiSetups read(std::string_view text, int mapSize = 32) {
         const auto commands = kr::data::tokenizeMission(text);
-        return kr::content::readAiSetups(commands, kr::sim::Terrain(32, 32));
+        return kr::content::readAiSetups(commands, kr::sim::Terrain(mapSize, mapSize));
     }
 
 }
@@ -50,6 +53,59 @@ TEST_CASE("SET_AI_PLAYER hands get their start position, troop params and defenc
                                                            .groupType = UnitGroupType::Ranged,
                                                            .radius = 10,
                                                            .backLine = true}});
+}
+
+// The lines as TSK02.dat and TSK05.dat write them: every field, TAKEALL without a number, CLEAR after COPY.
+TEST_CASE("SET_AI_ATTACK records are stored by COPY_AI_ATTACK in the campaign's form", "[content][ai]") {
+    const auto setups = read("!SET_CURR_PLAYER 1 !SET_AI_PLAYER "
+                             "!SET_AI_ATTACK TYPE 1 !SET_AI_ATTACK TOTAL_AMOUNT 30 "
+                             "!SET_AI_ATTACK TROUP_AMOUNT 0 2 !SET_AI_ATTACK TROUP_AMOUNT 1 0 "
+                             "!SET_AI_ATTACK TROUP_AMOUNT 2 1 !SET_AI_ATTACK TROUP_AMOUNT 3 0 "
+                             "!SET_AI_ATTACK COUNTER 54000 !SET_AI_ATTACK TARGET 3 "
+                             "!SET_AI_ATTACK POSITION 31 85 !COPY_AI_ATTACK 0 !CLEAR_AI_ATTACK "
+                             "!SET_AI_ATTACK TYPE 0 !SET_AI_ATTACK TOTAL_AMOUNT 1 !SET_AI_ATTACK TAKEALL "
+                             "!SET_AI_ATTACK COUNTER 1200 !SET_AI_ATTACK TARGET 2 !COPY_AI_ATTACK 1 "
+                             "!CLEAR_AI_ATTACK",
+                             128);
+    REQUIRE(setups[1].has_value());
+    CHECK(setups[1]->attacks == std::vector<AiAttack>{{.type = AiAttackType::Once,
+                                                       .counter = 54000,
+                                                       .total = 30,
+                                                       .groupAmounts = {2, 0, 1, 0},
+                                                       .takeAll = false,
+                                                       .target = AiAttackTarget::Position,
+                                                       .x = 31,
+                                                       .y = 85},
+                                                      {.type = AiAttackType::Repeating,
+                                                       .counter = 1200,
+                                                       .total = 1,
+                                                       .groupAmounts = {},
+                                                       .takeAll = true,
+                                                       .target = AiAttackTarget::ClosestHouseFromStart}});
+}
+
+// Remake keeps one pending record for the script: COPY does not reset it, nor does a hand change.
+TEST_CASE("SET_AI_ATTACK fields carry over after COPY_AI_ATTACK until CLEAR_AI_ATTACK", "[content][ai]") {
+    const auto setups =
+        read("!SET_CURR_PLAYER 1 !SET_AI_PLAYER "
+             "!SET_AI_ATTACK TYPE 2 !SET_AI_ATTACK COUNTER 600 !SET_AI_ATTACK TOTAL_AMOUNT 12 "
+             "!SET_AI_ATTACK TROUP_AMOUNT 3 2 !SET_AI_ATTACK TARGET 1 !COPY_AI_ATTACK 0 "
+             "!SET_AI_ATTACK TYPE 1 !SET_AI_ATTACK TYPE 7 " // out of range: kept
+             "!SET_AI_ATTACK TARGET 9 !SET_AI_ATTACK TROUP_AMOUNT 4 5 "
+             "!SET_AI_ATTACK POSITION 40 2 !SET_AI_ATTACK RANGE 8 !COPY_AI_ATTACK 1 "
+             "!SET_CURR_PLAYER 2 !SET_AI_PLAYER !COPY_AI_ATTACK 0 "
+             "!CLEAR_AI_ATTACK !SET_AI_ATTACK COUNTER 5 !COPY_AI_ATTACK 1");
+    const AiAttack first{.type = AiAttackType::Repeating,
+                         .counter = 600,
+                         .total = 12,
+                         .groupAmounts = {0, 0, 0, 2},
+                         .target = AiAttackTarget::ClosestHouseFromGroup};
+    AiAttack second = first;
+    second.type = AiAttackType::Once;
+    REQUIRE(setups[1].has_value());
+    CHECK(setups[1]->attacks == std::vector<AiAttack>{first, second});
+    REQUIRE(setups[2].has_value());
+    CHECK(setups[2]->attacks == std::vector<AiAttack>{second, AiAttack{.counter = 5}});
 }
 
 TEST_CASE("SET_AI_PLAYER with a hand number names that hand", "[content][ai]") {

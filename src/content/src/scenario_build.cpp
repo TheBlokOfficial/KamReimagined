@@ -375,6 +375,15 @@ namespace kr::content {
                                     "the place is outside the map");
                     }
                 }
+                for (std::size_t j = 0; j < player.ai->attacks.size(); ++j) {
+                    const data::AiAttack& attack = player.ai->attacks[j];
+                    if (!inside(attack.x, attack.y)) {
+                        return fail(source,
+                                    indexed("players", i, "ai") + ".attacks[" + std::to_string(j) +
+                                        "].position",
+                                    "the place is outside the map");
+                    }
+                }
                 map.aiSetups[player.hand] = *player.ai;
             }
             return std::nullopt;
