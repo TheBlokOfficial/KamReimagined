@@ -6,7 +6,9 @@ namespace kr::data {
     namespace {
 
         constexpr std::size_t kPositionBytes = 9;
+        constexpr std::size_t kAttackBytes = 21;
         constexpr std::uint8_t kDirectionCount = 8;
+        constexpr std::uint32_t kFirstAttackVersion = 2;
 
     }
 
@@ -27,11 +29,24 @@ namespace kr::data {
             writer.writeU16(position.radius);
             writer.writeBool(position.backLine);
         }
+        writer.writeU32(static_cast<std::uint32_t>(setup.attacks.size()));
+        for (const AiAttack& attack : setup.attacks) {
+            writer.writeU8(static_cast<std::uint8_t>(attack.type));
+            writer.writeU32(attack.counter);
+            writer.writeU16(attack.total);
+            for (const std::uint16_t amount : attack.groupAmounts) {
+                writer.writeU16(amount);
+            }
+            writer.writeBool(attack.takeAll);
+            writer.writeU8(static_cast<std::uint8_t>(attack.target));
+            writer.writeU16(attack.x);
+            writer.writeU16(attack.y);
+        }
         return writer.takeBuffer();
     }
 
     std::optional<AiSetup> loadAiSetup(std::uint32_t version, std::span<const std::byte> bytes) {
-        if (version != kAiSetupVersion) {
+        if (version != kAiSetupVersion && version != 1) {
             return std::nullopt;
         }
         core::BinaryReader reader(bytes);
@@ -57,6 +72,30 @@ namespace kr::data {
             position.backLine = reader.readBool();
             if (position.direction >= kDirectionCount || groupType >= kUnitGroupTypeCount) {
                 return std::nullopt;
+            }
+        }
+        if (version >= kFirstAttackVersion) {
+            const std::uint32_t attackCount = reader.readU32();
+            if (!reader.ok() || attackCount > reader.remaining() / kAttackBytes) {
+                return std::nullopt;
+            }
+            setup.attacks.resize(attackCount);
+            for (AiAttack& attack : setup.attacks) {
+                const std::uint8_t type = reader.readU8();
+                attack.type = static_cast<AiAttackType>(type);
+                attack.counter = reader.readU32();
+                attack.total = reader.readU16();
+                for (std::uint16_t& amount : attack.groupAmounts) {
+                    amount = reader.readU16();
+                }
+                attack.takeAll = reader.readBool();
+                const std::uint8_t target = reader.readU8();
+                attack.target = static_cast<AiAttackTarget>(target);
+                attack.x = reader.readU16();
+                attack.y = reader.readU16();
+                if (type >= kAiAttackTypeCount || target >= kAiAttackTargetCount) {
+                    return std::nullopt;
+                }
             }
         }
         if (!reader.ok() || reader.remaining() != 0) {
