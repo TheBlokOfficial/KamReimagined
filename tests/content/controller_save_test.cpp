@@ -71,16 +71,16 @@ namespace {
         return controllers;
     }
 
-    ControllerSet restoreParts(const std::vector<SavedController>& parts) {
-        const kr::ai::ControllerFactory factory =
-            [](std::uint32_t kind, std::uint32_t,
-               std::span<const std::byte>) -> std::unique_ptr<kr::ai::Controller> {
-            return kind == kKind ? std::make_unique<CountingController>() : nullptr;
-        };
-        auto controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
-            kr::content::restoreControllers(parts, factory));
-        REQUIRE(controllers->size() == parts.size());
-        return controllers;
+    std::unique_ptr<kr::ai::Controller> makeCounting(std::uint32_t kind, std::uint32_t,
+                                                     std::span<const std::byte>) {
+        return kind == kKind ? std::make_unique<CountingController>() : nullptr;
+    }
+
+    ControllerSet restoreParts(const std::vector<SavedController>& parts, const kr::sim::World& world) {
+        auto restored = kr::content::restoreControllers(parts, makeCounting, world);
+        REQUIRE(restored.has_value());
+        REQUIRE(restored->size() == parts.size());
+        return std::make_shared<std::vector<kr::ai::Assignment>>(std::move(*restored));
     }
 
 }
@@ -96,6 +96,7 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     constexpr std::uint32_t kEnd = 100;
 
     kr::content::Scenario whole = loadTestScenario("build_road_work");
+    whole.world.setHandController(0, kr::sim::HandController::Ai); // a restore needs the hand to be the AI's
     std::vector<CommandLogEntry> wholeLog;
     {
         kr::content::ScenarioRun run(whole, kr::content::controllerSource(freshControllers()), &wholeLog);
@@ -104,6 +105,7 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     }
 
     kr::content::Scenario first = loadTestScenario("build_road_work");
+    first.world.setHandController(0, kr::sim::HandController::Ai);
     const ControllerSet firstControllers = freshControllers();
     std::vector<CommandLogEntry> firstLog;
     kr::content::ScenarioRun firstRun(first, kr::content::controllerSource(firstControllers), &firstLog);
@@ -116,7 +118,7 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     loadFromMemory(saved, resumed);
     std::vector<CommandLogEntry> resumedLog;
     {
-        kr::content::ScenarioRun run(resumed, kr::content::controllerSource(restoreParts(parts)),
+        kr::content::ScenarioRun run(resumed, kr::content::controllerSource(restoreParts(parts, resumed.world)),
                                      &resumedLog); // no start(): loaded
         run.advance(kEnd - kSaveTick);
     }
@@ -127,4 +129,33 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     REQUIRE(wholeTail.size() > 3); // the controller really issues after the save
     CHECK(resumedLog == wholeTail);
     CHECK(stateHash(resumed.world) == stateHash(whole.world));
+}
+
+// ADR-0030: a save always restores who plays, so parts that would leave an AI hand idle, run one hand twice
+// or give a human hand to the AI fail the load instead.
+TEST_CASE("Controllers that do not restore who plays fail the restore", "[content][save][ai]") {
+    using namespace kr::content::testing;
+    if (scenarioData() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    kr::content::Scenario scenario = loadTestScenario("build_road_work");
+    scenario.world.setHandController(1, kr::sim::HandController::Ai);
+    scenario.world.setHandController(2, kr::sim::HandController::Ai);
+    const auto part = [](std::uint8_t hand, std::uint32_t kind) {
+        SavedController saved;
+        saved.assignment.hand = hand;
+        saved.assignment.kind = kind;
+        saved.state.kind = kind;
+        return saved;
+    };
+    const auto restore = [&](const std::vector<SavedController>& parts) {
+        return kr::content::restoreControllers(parts, makeCounting, scenario.world);
+    };
+
+    const auto both = restore({part(1, kKind), part(2, kKind)});
+    REQUIRE(both.has_value());
+    CHECK(both->size() == 2);
+    CHECK_FALSE(restore({part(1, kKind), part(2, kKind + 1)}).has_value()); // a kind the factory does not make
+    CHECK_FALSE(restore({part(1, kKind), part(1, kKind)}).has_value());     // one hand twice
+    CHECK_FALSE(restore({part(0, kKind)}).has_value());                     // a human hand
 }

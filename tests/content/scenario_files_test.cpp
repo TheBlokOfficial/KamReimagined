@@ -84,9 +84,11 @@ namespace {
     }
 
     // The controllers of a loaded save, rebuilt from their saved parts as the game does.
-    ControllerSet restoredControllers(const std::vector<SavedController>& parts) {
-        return std::make_shared<std::vector<kr::ai::Assignment>>(
-            restoreControllers(parts, kr::ai::classicControllerFactory(scenarioData()->sim.aiTactics)));
+    ControllerSet restoredControllers(const std::vector<SavedController>& parts, const kr::sim::World& world) {
+        auto restored =
+            restoreControllers(parts, kr::ai::classicControllerFactory(scenarioData()->sim.aiTactics), world);
+        REQUIRE(restored.has_value());
+        return std::make_shared<std::vector<kr::ai::Assignment>>(std::move(*restored));
     }
 
     struct HashSeries {
@@ -200,7 +202,7 @@ namespace {
                 fail("save/load at tick " + std::to_string(saveTick) + ": re-saved bytes differ");
             } else {
                 ScenarioRun run(resumed,
-                                controllerSource(restoredControllers(savedControllers))); // no start()
+                                controllerSource(restoredControllers(savedControllers, resumed.world))); // no start()
                 run.advance(end - saveTick);
                 const std::uint64_t hash = stateHash(resumed.world);
                 if (hash != first.last) {
@@ -232,7 +234,7 @@ namespace {
                 // The loaded queue holds this tick's orders, so the new run starts after the tick applies
                 // them.
                 resumed.world.tick();
-                ScenarioRun rest(resumed, controllerSource(restoredControllers(queuedParts)));
+                ScenarioRun rest(resumed, controllerSource(restoredControllers(queuedParts, resumed.world)));
                 rest.advance(end - queueTick - 1);
                 const std::uint64_t hash = stateHash(resumed.world);
                 if (hash != first.last) {

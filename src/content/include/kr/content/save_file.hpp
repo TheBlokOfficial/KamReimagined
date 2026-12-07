@@ -159,7 +159,8 @@ namespace kr::content {
         std::optional<sim::World> world; // makeRulesWorld(data) filled from save->world, with Ok only
     };
 
-    // readSave(), then sim::loadWorld() into makeRulesWorld(data); a world that does not load is Corrupt.
+    // readSave(), then sim::loadWorld() into makeRulesWorld(data); a world that does not load, or a command log
+    // with an entry at or past the world's tick, is Corrupt.
     [[nodiscard]] LoadSaveResult loadSave(const std::filesystem::path& path, const SimData& data,
                                           std::uint64_t fingerprint);
 

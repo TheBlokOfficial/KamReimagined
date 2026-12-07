@@ -272,9 +272,14 @@ namespace kr::content {
                 return false;
             }
             controllers.resize(count);
+            std::uint32_t seen = 0; // one controller per hand, or the hand would act twice a tick
             for (SavedController& controller : controllers) {
                 controller.assignment.hand =
                     readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));
+                if (((seen >> controller.assignment.hand) & 1U) != 0) {
+                    reader.fail(core::ReadError::InvalidValue);
+                }
+                seen |= 1U << controller.assignment.hand;
                 controller.assignment.kind = reader.readU32();
                 controller.assignment.setupVersion = reader.readU32();
                 const auto setup = reader.readBytes();
@@ -400,7 +405,11 @@ namespace kr::content {
             return {.status = read.status, .save = std::nullopt, .world = std::nullopt};
         }
         sim::World world = makeRulesWorld(data);
-        if (sim::loadWorld(read.save->world, world) != core::ReadError::None) {
+        // A log entry of tick T holds what was queued before tick T ran, so every entry precedes the saved
+        // tick; one that does not belongs to another match's history.
+        const std::vector<CommandLogEntry>& log = read.save->commandLog;
+        if (sim::loadWorld(read.save->world, world) != core::ReadError::None ||
+            (!log.empty() && log.back().tick >= world.tickCount())) {
             return {.status = SaveStatus::Corrupt, .save = std::nullopt, .world = std::nullopt};
         }
         return {.status = SaveStatus::Ok, .save = std::move(read.save), .world = std::move(world)};

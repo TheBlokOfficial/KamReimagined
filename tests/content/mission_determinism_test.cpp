@@ -504,8 +504,10 @@ namespace {
         CHECK(loaded.save->controllers == save.controllers);
         CHECK(loaded.save->commandLog == save.commandLog);
         LongRun run{std::move(*loaded.world)};
-        run.controllers = std::make_shared<std::vector<kr::ai::Assignment>>(kr::content::restoreControllers(
-            loaded.save->controllers, kr::ai::classicControllerFactory(gameData().sim.aiTactics)));
+        auto restored = kr::content::restoreControllers(
+            loaded.save->controllers, kr::ai::classicControllerFactory(gameData().sim.aiTactics), run.world);
+        REQUIRE(restored.has_value());
+        run.controllers = std::make_shared<std::vector<kr::ai::Assignment>>(std::move(*restored));
         run.startSnapshot = std::move(loaded.save->startSnapshot);
         run.log = std::move(loaded.save->commandLog);
         REQUIRE(run.controllers->size() == save.controllers.size());

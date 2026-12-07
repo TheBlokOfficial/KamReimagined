@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace kr::content {
@@ -54,16 +55,25 @@ namespace kr::content {
         return saved;
     }
 
-    std::vector<ai::Assignment> restoreControllers(std::span<const SavedController> saved,
-                                                   const ai::ControllerFactory& factory) {
+    std::optional<std::vector<ai::Assignment>> restoreControllers(std::span<const SavedController> saved,
+                                                                  const ai::ControllerFactory& factory,
+                                                                  const sim::World& world) {
         std::vector<ai::Assignment> controllers;
+        std::uint32_t seen = 0;
         for (const SavedController& part : saved) {
+            const std::uint8_t hand = part.assignment.hand;
+            if (hand >= sim::kMaxPlayers || ((seen >> hand) & 1U) != 0 ||
+                world.handController(hand) != sim::HandController::Ai) {
+                return std::nullopt;
+            }
+            seen |= 1U << hand;
             std::unique_ptr<ai::Controller> controller = ai::restoreController(
                 factory, part.assignment.kind, part.assignment.setupVersion, part.assignment.setup,
                 part.state.kind, part.state.version, part.state.bytes);
-            if (controller) {
-                controllers.push_back({.hand = part.assignment.hand, .controller = std::move(controller)});
+            if (!controller) {
+                return std::nullopt;
             }
+            controllers.push_back({.hand = hand, .controller = std::move(controller)});
         }
         return controllers;
     }

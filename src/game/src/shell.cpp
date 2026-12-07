@@ -710,7 +710,14 @@ namespace kr::game {
         saveSettings();
         content::LoadSaveResult loaded =
             content::loadSave(path, m_assets.sim, m_rulesFingerprint.value_or(0));
-        if (loaded.status != content::SaveStatus::Ok) {
+        // A loaded match must not rerun the controllers' start pass; one that cannot be rebuilt fails the load.
+        std::optional<std::vector<ai::Assignment>> controllers;
+        if (loaded.status == content::SaveStatus::Ok) {
+            controllers =
+                content::restoreControllers(loaded.save->controllers,
+                                            ai::classicControllerFactory(m_assets.sim.aiTactics), *loaded.world);
+        }
+        if (!controllers) {
             pageText = "cannot load " + path.string();
             std::fprintf(stderr, "error: %s\n", pageText.c_str());
             return false;
@@ -725,7 +732,6 @@ namespace kr::game {
         RestoredStart restored{.snapshot = std::move(save.startSnapshot),
                                .log = std::move(save.commandLog),
                                .camera = save.session.camera,
-                               .controllers = std::move(save.controllers),
                                .deletedMessages = save.session.deletedMessages,
                                .notices = std::move(notices)};
         save.world.clear();
@@ -742,7 +748,7 @@ namespace kr::game {
         }
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
-                   std::move(restored), missionPath);
+                   std::move(restored), missionPath, std::move(*controllers));
         m_match->setCampaign(m_matchCampaign.has_value());
         m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
         return true;
@@ -785,13 +791,9 @@ namespace kr::game {
                                               .centreY = restored->camera.centreY,
                                               .zoom = restored->camera.zoom};
         }
-        // A new match brings its mission's controllers, a loaded one makes its saved ones again; a loaded
+        // A new match brings its mission's controllers, a loaded one its saved ones made again; a loaded
         // match must not rerun the start pass.
-        session.setControllers(
-            restored ? content::restoreControllers(restored->controllers,
-                                                   ai::classicControllerFactory(m_assets.sim.aiTactics))
-                     : std::move(controllers),
-            !restored);
+        session.setControllers(std::move(controllers), !restored);
         if (m_ui) {
             m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName
