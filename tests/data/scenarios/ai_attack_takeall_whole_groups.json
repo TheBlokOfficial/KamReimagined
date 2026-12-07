@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A TAKEALL attack sends whole groups, one of each type per round, until the men sent reach the total (ADR-0030 S3b, KaM Remake CheckAttacks). Hand 1 has two 3-man swordsman groups and a 2-man bowman group, the total is 4. Round 0 takes the first swordsmen (3 men), then the bowmen (5 men, over the total), so the attack stops there and the second swordsman group stays idle. The order holds from tick 27, after hand 1's cycle tick 26.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    { "hand": 1, "ai": { "attacks": [ { "type": "once", "target": "houseFromGroup", "total": 4, "takeAll": true } ] } }
+  ],
+  "houses": [ { "id": "target", "type": "woodcutter", "owner": 0, "at": [26, 12] } ],
+  "groups": [
+    { "id": "first", "type": "sword_fighter", "owner": 1, "at": [6, 4], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "second", "type": "sword_fighter", "owner": 1, "at": [6, 10], "count": 3, "columns": 3, "facing": "E" },
+    { "id": "archers", "type": "bowman", "owner": 1, "at": [6, 16], "count": 2, "columns": 2, "facing": "E" }
+  ],
+  "expect": [
+    { "during": [27, 40], "group": "first", "attacking": "target" },
+    { "during": [27, 40], "group": "archers", "attacking": "target" },
+    { "during": [0, 120], "group": "second", "orderDone": true }
+  ]
+}

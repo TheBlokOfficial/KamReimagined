@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "A once-attack that finds no target still counts as fired (ADR-0030 S3b, KaM Remake CheckAttacks marks every launched attack as occurred). Hands 1 and 2 attack the closest enemy unit; hand 0 has only a barracks, whose recruit is inside, and hands 1 and 2 are allies, so on their first cycle ticks (26 and 25) neither finds a target and no group is ordered. Hand 0 equips an axe fighter at tick 30, who walks out of the barracks. Hand 2's repeating attack then finds him and sends its group; hand 1's once-attack is used up and its group stays idle.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    { "hand": 1, "allyOf": [2], "ai": { "attacks": [ { "type": "once", "target": "unit", "total": 1, "troops": { "melee": 1 } } ] } },
+    { "hand": 2, "allyOf": [1], "ai": { "attacks": [ { "type": "repeat", "target": "unit", "total": 1, "troops": { "melee": 1 } } ] } }
+  ],
+  "houses": [
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [16, 10], "recruits": 1,
+      "wares": { "wooden_shield": 1, "leather_armor": 1, "axe": 1 }
+    }
+  ],
+  "groups": [
+    { "id": "once", "type": "sword_fighter", "owner": 1, "at": [4, 3], "count": 1, "columns": 1, "facing": "S" },
+    { "id": "repeat", "type": "sword_fighter", "owner": 2, "at": [28, 3], "count": 1, "columns": 1, "facing": "S" }
+  ],
+  "orders": [
+    { "tick": 30, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "during": [0, 26], "group": "repeat", "orderDone": true },
+    { "by": 200, "group": "repeat", "orderDone": false },
+    { "during": [0, 300], "group": "once", "orderDone": true }
+  ]
+}
