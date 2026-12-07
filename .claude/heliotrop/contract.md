@@ -52,7 +52,10 @@ Review after a few sessions by how many slices still return `partial`; revert if
 Every build and test run goes through `tools/check.ps1`, which queues runs machine-wide so parallel agents do not
 freeze the owner's desktop; waiting in its queue is normal. The script blocks until its run ends: call it in the
 foreground with the longest tool timeout (600000 ms); if the run may take longer, start it in the background and wait
-for the completion notification. Never sleep, poll or tail its log while waiting. Done means a formatted, warning-free build, a green quick
+for the completion notification. Never sleep, poll or tail its log while waiting.
+While working, run only the area's tests (`-Filter`); run the full quick suite once, before `done`. At most two
+building agents run at once, because a queue wait over 5 minutes expires a subagent's prompt cache; size slices as one
+area per agent rather than many small ones. Done means a formatted, warning-free build, a green quick
 suite, and the CLAUDE.md code and test rules met.
 
 ## Documents
