@@ -132,3 +132,11 @@ import ~35, scenario keys ~30, tests ~45.
 | S4a | AI | Import zapasów koszar: `ADD_WEAPON`, `ADD_WARE_TO_LAST` do koszar (broń), test parsera ([mapa](recon/ai-recon/s4-mapping.md)) | 350/150 | | | |
 | S4b | AI | `AiSetup` v3: `ARMY_TYPE`, `EQUIP_RATE*`, `MAX_SOLDIER`, `NO_BUILD`; import i klucze scenariusza | 350/150 | | | |
 | S4c | AI | Wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry, wojownicy w drodze), karmienie, stan v5, scenariusze | 550/260 | | | |
+
+## Addendum: what S4b delivered (for S4c)
+
+`data::AiSetup` (save v3) has `armyType` (`data::AiArmyType`: IronThenLeather, Leather, Iron, IronAndLeather = script
+0..3), `equipRateIron` (u16, default 500), `equipRateLeather` (u16, 1000), `maxSoldiers` (i32, -1 = no cap) and
+`noBuild`. The cap test is `maxSoldiers != -1 && armyCount >= maxSoldiers`, not `> 0`: Remake keeps any int32, and a
+value below -1 caps like 0. Scenario keys: `ai.armyType`, `ai.noBuild`, `ai.character.equipRateIron`,
+`equipRateLeather`, `maxSoldiers` (`tests/data/scenarios/README.md`).
