@@ -27,7 +27,8 @@ A slice is small and stays in one subsystem.
 background sprite or panel, font, colour, alignment, margins, anchors, position, size), and the implementer ticks every
 row before `done`. A `partial` return's handover file is `docs/recon/<area>-recon/<slice>-handover.md`, committed on
 the implementer's branch (a researcher writes into its note). Agent worktrees are removed once their branch is merged
-or abandoned.
+or abandoned. A new agent worktree starts at an old commit, not at `main`'s tip, so every implementer brief says to
+start with `git checkout -b <branch> main`.
 
 **Slice order.** First a thin end-to-end path visible in game, then slices that each deepen one part.
 
