@@ -8,6 +8,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [data-formats.md](data-formats.md) | General | Asset formats for loaders: sprites, palettes, terrain, maps, missions, definitions, sounds, saves |
 | [asset-inventory.md](asset-inventory.md) | General | What assets exist on disk and where to read them from (for ADR-0003) |
 | [original-assets.md](original-assets.md) | General | What the original KaM installation alone provides and what it lacks |
+| [asset-provenance.md](asset-provenance.md) | General | Which r16397 inputs we read are missing from the original install (public-release question); partial |
 | [simulation.md](simulation.md) | General | Tick, determinism, multiplayer, entities, economy, pathfinding, combat, rendering, scripts overview |
 | [game-speed.md](game-speed.md) | General | Game speed control (F5-F8) |
 | [camera.md](camera.md) | General | Camera: zoom, bounds, keys, scrolling |
