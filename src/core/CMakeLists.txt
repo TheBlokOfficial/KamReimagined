@@ -4,3 +4,6 @@ kr_add_module(core
         src/random.cpp
         src/state_hasher.cpp
         src/version.cpp)
+
+# The generated build_info.hpp (cmake/KrBuildInfo.cmake) is private to version.cpp; other modules use version.hpp.
+target_include_directories(kr_core PRIVATE ${CMAKE_BINARY_DIR}/generated/core)

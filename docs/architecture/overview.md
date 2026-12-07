@@ -58,6 +58,8 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 
 Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza tabeli wymaga ADR-a.
 
+**Wersja gry.** Jedno źródło: linia `VERSION` w `project()` w głównym `CMakeLists.txt` (SemVer 0.x; podbijamy tam). `cmake/KrBuildInfo.cmake` generuje z niej i z gita (krótki hash, `-dirty`, `unknown` bez gita) nagłówek w katalogu builda; `kr::core::versionLabel()` (`v0.1.0 (abc1234)`) czytają menu główne i `crash.log`. Hash odświeża się przy configure (zmiana HEAD uruchamia go sama), nie przy każdej edycji. Wersje zapisów to osobna sprawa.
+
 ## Kluczowe zasady przepływu
 - **Komendy w dół:** gracz/AI/sieć/replay → `sim::Command` → kolejka na konkretny tick. Jedyna droga zmiany stanu symulacji.
 - **Stan w górę:** render/audio/ui czytają stan przez interfejsy tylko do odczytu (widoki), a symulacja publikuje
