@@ -36,6 +36,10 @@
 
 namespace kr::game {
 
+    // Won or Lost when `world` has decided `hand`'s mission outcome, empty while the hand plays on.
+    [[nodiscard]] std::optional<sim::HandOutcome> decidedOutcome(const sim::World& world,
+                                                                 std::uint8_t hand) noexcept;
+
     // One running match: the simulated world, its fixed-step tick loop and the renderers that draw it. It
     // knows nothing of the window or of how input arrives; commands come in through advance().
     class GameSession {
@@ -123,10 +127,16 @@ namespace kr::game {
         // Temporary fog animation debug panel (fog_debug_animation.hpp).
         [[nodiscard]] FogAnimation& fogAnimation() noexcept { return m_fogAnimation; }
 
-        // The hand whose mission outcome ends the match; other hands' outcomes do not.
-        void setLocalHand(std::uint8_t hand) noexcept { m_localHand = hand; }
-        // Won or Lost once the local hand's outcome was decided by a tick this session ran (not by a loaded
-        // save's past); it stays so, and the decision is made only once.
+        // The hand whose mission outcome ends the match; other hands' outcomes do not. Takes the outcome the
+        // world already holds for it (a loaded save of a decided match), unheld; a new match has none yet.
+        void setLocalHand(std::uint8_t hand) noexcept {
+            m_localHand = hand;
+            m_outcome = decidedOutcome(m_world, hand);
+        }
+        // Won or Lost once the local hand's outcome was decided, by a tick this session ran or before the
+        // save it was loaded from; it stays so, and the decision is made only once. The world keeps a
+        // decision for good, so a loaded match quits with it like the live match after Continue: a won
+        // campaign mission that was saved and loaded still records its win (owner's decision, 2026-12-07).
         [[nodiscard]] std::optional<sim::HandOutcome> matchOutcome() const noexcept { return m_outcome; }
         // True from the deciding tick until releaseOutcome(): advance() runs no tick meanwhile.
         [[nodiscard]] bool outcomeHeld() const noexcept { return m_outcomeHeld; }
