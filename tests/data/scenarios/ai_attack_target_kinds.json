@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "description": "The four classic AI attack targets, one AI hand each, with no defence, so every group is in the pool (ADR-0030 S3b, KaM Remake OrderAttack). Hand 1 (unit, cycle tick 26): the closest enemy unit from its group at (4, 4), the swordsman at (4, 10), 36 away, not the one at (12, 4), 64 away. Hand 2 (houseFromStart, 25): the house closest to its start position (40, 28), the woodcutter at (40, 24), not the one closest to its group at (24, 3). Hand 3 (position, 24): the barracks whose footprint covers the position (40, 10), a cell other than its entrance. Hand 4 (position, 23): the swordsman standing on the position (44, 28). Hand 5 (position, 22): nothing at (20, 28), so its group walks there. Each order holds from the tick after the hand's cycle tick.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................",
+      "................................................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    { "hand": 1, "ai": { "attacks": [ { "type": "once", "target": "unit", "total": 1, "troops": { "melee": 1 } } ] } },
+    {
+      "hand": 2,
+      "ai": {
+        "startPosition": [40, 28],
+        "attacks": [ { "type": "once", "target": "houseFromStart", "total": 1, "troops": { "melee": 1 } } ]
+      }
+    },
+    { "hand": 3, "ai": { "attacks": [ { "type": "once", "target": "position", "position": [40, 10], "total": 1, "troops": { "melee": 1 } } ] } },
+    { "hand": 4, "ai": { "attacks": [ { "type": "once", "target": "position", "position": [44, 28], "total": 1, "troops": { "melee": 1 } } ] } },
+    { "hand": 5, "ai": { "attacks": [ { "type": "once", "target": "position", "position": [20, 28], "total": 1, "troops": { "melee": 1 } } ] } }
+  ],
+  "houses": [
+    { "id": "group_house", "type": "woodcutter", "owner": 0, "at": [24, 9] },
+    { "id": "start_house", "type": "woodcutter", "owner": 0, "at": [40, 24] },
+    { "id": "position_house", "type": "barracks", "owner": 0, "at": [40, 12] }
+  ],
+  "groups": [
+    { "id": "near_unit", "type": "sword_fighter", "owner": 0, "at": [4, 10], "count": 1, "columns": 1, "facing": "N" },
+    { "id": "far_unit", "type": "sword_fighter", "owner": 0, "at": [12, 4], "count": 1, "columns": 1, "facing": "W" },
+    { "id": "position_unit", "type": "sword_fighter", "owner": 0, "at": [44, 28], "count": 1, "columns": 1, "facing": "W" },
+    { "id": "by_unit", "type": "sword_fighter", "owner": 1, "at": [4, 4], "count": 1, "columns": 1, "facing": "S" },
+    { "id": "by_start", "type": "sword_fighter", "owner": 2, "at": [24, 3], "count": 1, "columns": 1, "facing": "S" },
+    { "id": "on_house", "type": "sword_fighter", "owner": 3, "at": [32, 18], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "on_unit", "type": "sword_fighter", "owner": 4, "at": [36, 28], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "on_tile", "type": "sword_fighter", "owner": 5, "at": [12, 28], "count": 1, "columns": 1, "facing": "E" }
+  ],
+  "expect": [
+    { "during": [27, 32], "group": "by_unit", "attacking": "near_unit" },
+    { "during": [26, 32], "group": "by_start", "attacking": "start_house" },
+    { "during": [25, 32], "group": "on_house", "attacking": "position_house" },
+    { "during": [24, 30], "group": "on_unit", "attacking": "position_unit" },
+    { "at": 22, "group": "on_tile", "orderDone": true },
+    { "during": [23, 30], "group": "on_tile", "orderDone": false },
+    { "by": 200, "group": "on_tile", "orderDone": true, "inside": [20, 28, 20, 28] }
+  ]
+}

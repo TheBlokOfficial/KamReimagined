@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "A classic AI attack fires on the first cycle tick at or after its counter and takes back-line holders, never front-line ones (ADR-0030 S3b, KaM Remake CanOccur and the attack pool). Hand 1's swordsmen take the front position at (8, 8) and the back one at (8, 14) on its first cycle tick, 26. The attack's counter is 80, a cycle tick: on 53 it is not yet due and the back holder stays idle, on 80 it fires and the back holder holds the attack from 81. The front holder is never in the pool and stays at its position.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    {
+      "hand": 1,
+      "ai": {
+        "defence": [
+          { "at": [8, 8], "facing": "E", "group": "melee", "radius": 3, "line": "front" },
+          { "at": [8, 14], "facing": "E", "group": "melee", "radius": 3, "line": "back" }
+        ],
+        "attacks": [ { "type": "once", "target": "houseFromGroup", "counter": 80, "total": 1, "troops": { "melee": 1 } } ]
+      }
+    }
+  ],
+  "houses": [ { "id": "target", "type": "woodcutter", "owner": 0, "at": [26, 12] } ],
+  "groups": [
+    { "id": "front", "type": "sword_fighter", "owner": 1, "at": [8, 8], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "back", "type": "sword_fighter", "owner": 1, "at": [8, 14], "count": 1, "columns": 1, "facing": "E" }
+  ],
+  "expect": [
+    { "during": [50, 80], "group": "back", "orderDone": true },
+    { "during": [81, 100], "group": "back", "attacking": "target" },
+    { "during": [50, 160], "group": "front", "orderDone": true, "inside": [8, 8, 8, 8] }
+  ]
+}
