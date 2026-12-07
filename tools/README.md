@@ -34,6 +34,8 @@ FetchContent potrafi zawisnąć bez timeoutu: dla każdej z ZLIB, GLFW, STB, YYJ
 
 `no_world_include.cmake` (`tools/ai_boundary/`): pilnuje granicy modułu `ai` (ADR-0030), czyli że nic pod `src/ai` nie włącza `kr/sim/world.hpp` i kontrolery czytają świat tylko przez `sim::PlayerView`; uruchamiany przez ctest jako `ai.boundary.no_world_include` w szybkim zestawie, ręcznie: `cmake -DMODULE_DIR=src/ai -P tools/ai_boundary/no_world_include.cmake`.
 
-Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
+Log awarii (`src/platform/src/crash_handler.cpp`): przy awarii gry (naruszenie dostępu, `abort` w tym nieudany `assert`, `std::terminate`) dopisuje się raport do `crash.log` obok `kam_reimagined.exe`: powód, ostatnie wyjście stderr (tekst `Assertion failed: ...`; assert działa tylko w Debug), i stos jako `moduł+RVA` na ramkę (dla ramek z gry dodatkowo `a2l=0xADRES`). Adresy rozwiązuje offline narzędzie z MinGW (ten sam build, który padł): `addr2line -e kam_reimagined.exe -f -C -p -i 0xADRES...` (adresy z `a2l=`; to `0x140000000` + RVA). Ramki wywołujące mają adres cofnięty o 1 bajt, żeby wskazywały wywołanie. Test ręczny, tylko Debug: `kam_reimagined --crash-test=segv|abort|assert|throw`.
+
+Każde nowe narzędzie leży  we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 `window_spike` (`tools/window_spike/`): tymczasowy spike, samo okno GLFW z hintami gry (bez własnej procedury okna), do porównania animacji maksymalizacji; cel wyłączony domyślnie: `cmake --preset debug -DKR_BUILD_WINDOW_SPIKE=ON`, potem zbudować cel `window_spike`.
