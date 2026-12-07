@@ -17,7 +17,8 @@
 **Mapping.** Every implementation slice is mapped before it may head the queue, because unmeasured slices kept
 returning `partial` before writing anything. The mapping writes verbatim excerpts with path and line range plus the
 spec rows to `docs/recon/<area>-recon/`, measures the lines to read beyond them and to write, fills the row's size as
-`read/write`, and splits the slice when it does not fit the agent's budget.
+`read/write`, and splits the slice when it does not fit the agent's budget. The fit counts a fixed ~40k for building,
+testing and fixing on top of the lines (trial, see `## Overrides`).
 
 **Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module).
 A slice is small and stays in one subsystem.
@@ -36,6 +37,11 @@ marker in `## Audyt` of `status.md` to `main`: every `sim` state field saved and
 (hashed-container order, `float`, addresses), data parsers, a long determinism run on a real mission with a mid-game
 save and load, open review fixes. One `reviewer` per risk, `test-writer` for missing critical tests, one `implementer`
 per area for fixes, a full check, then the marker moves. Every end report states the unaudited scope.
+
+## Overrides
+
+**Subagent budget (trial from 2026-12-07).** 150k for `opus` slices, 100k for `sonnet`. Goal: as few `partial`
+returns as possible. Review after a few sessions by how many slices still return `partial`; revert if it does not help.
 
 ## Checks
 
