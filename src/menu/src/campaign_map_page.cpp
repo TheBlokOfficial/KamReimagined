@@ -173,7 +173,14 @@ namespace kr::menu {
 
     bool CampaignMapPage::recordWin(const content::CampaignEntry& campaign, int mission) const {
         const std::filesystem::path path = data::campaignProgressPath(m_savesDir, campaign.id);
-        data::CampaignProgress progress = data::readCampaignProgress(path);
+        std::optional<data::CampaignProgress> loaded = data::loadCampaignProgress(path);
+        if (!loaded) {
+            // A malformed file is kept as .bad instead of being silently overwritten.
+            std::error_code error;
+            std::filesystem::rename(path, std::filesystem::path(path).concat(".bad"), error);
+            loaded = data::CampaignProgress{};
+        }
+        data::CampaignProgress progress = *loaded;
         data::recordMissionWin(progress, mission, static_cast<int>(campaign.missions.size()));
         return data::writeCampaignProgress(path, progress);
     }
