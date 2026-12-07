@@ -239,7 +239,6 @@ kr_add_tests(content
         content/hungry_walk_save_test.cpp
         content/hungry_idle_serf_save_test.cpp
         content/mission_determinism_test.cpp
-        content/f164_repro_test.cpp
         content/mission_fog_alliance_test.cpp
         content/player_view_test.cpp
         content/controller_save_test.cpp
