@@ -21,8 +21,8 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 | Mgła wojny | [0029](decisions/0029-fog-of-war.md) | 11/11 | ✓ |
 | Minimapa | [0032](decisions/0032-minimap.md) | 9/9 | ✓ |
 | Kampania (K1–K4) | | 4/4 | ✓ |
-| AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 11/13 | w toku |
-| Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | w toku |
+| AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 12/14 | wstrzymany |
+| Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | wstrzymany |
 | Dokumentacja stanu podsystemów | | 2/8 | w toku |
 
 ## Plasterki
@@ -59,28 +59,28 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S3c | AI | Brakujące scenariusze ataków (odpalenie na COUNTER, TakeAll, pozostałe rodzaje celu, atak bez celu), wiersze `players[].ai.attacks` w README scenariuszy | 400/250 | ✓ | 164 | · |
 | S4a | AI | Import zapasów koszar: `ADD_WEAPON`, `ADD_WARE_TO_LAST` do koszar (broń), test parsera ([mapa](recon/ai-recon/s4-mapping.md)) | 350/150 | ✓ | 164 | · |
 | S4b | AI | `AiSetup` v3: `ARMY_TYPE`, `EQUIP_RATE*`, `MAX_SOLDIER`, `NO_BUILD`; import i klucze scenariusza | 350/150 | ✓ | 164 | · |
-| F-164 | Symulacja | Crash na Barbarians (zbiegł się w czasie z głodem oddziału, ale UI nie jest przyczyną): `Assertion failed: (m_tick % kOccupancyCheckInterval != 1 \|\| occupancyMatchesUnits()) && "World: occupancy grid diverged from the units"`, `src/sim/src/world.cpp:1043`. Odtworzenie: Barbarians z `--seed 16615264269372111346`, właściciel odtworzył na samym seedzie, mniej więcej w chwili komunikatu o głodzie. Bez żadnych komend gracza (wojownicy nie chodzą do karczmy, jedzenie noszą tragarze tylko na żądanie), więc związek z głodem może być przypadkowy. Przyczyna: wyjście z domu po skosie rozpoczęte poza aktualizacją jednostki zajmowało wierzchołek dwa razy ([diagnoza](recon/f164-occupancy-recon/diagnosis.md)); czas wyjścia bez zmian, scenariusz ścieżki głodu, sprawdzenie zajętości co tick w scenariuszach | — | ✓ | 165 | · |
+| F-164 | Symulacja | Crash na Barbarians (`--seed 16615264269372111346`): siatka zajętości rozjechana z jednostkami. Przyczyna: wyjście z domu po skosie rozpoczęte poza aktualizacją jednostki zajmowało wierzchołek dwa razy ([diagnoza](recon/f164-occupancy-recon/diagnosis.md)); czas wyjścia bez zmian, scenariusz ścieżki głodu, sprawdzenie zajętości co tick w scenariuszach | — | ✓ | 165 | · |
 | F-164b | Platforma | Obsługa awarii: `crash.log` obok gry z powodem, tekstem asercji i stosem (`addr2line`, opis w `tools/README.md`), bez nowej biblioteki ([mapa](recon/f164b-crash-recon/mapping.md)) | 110/190 | ✓ | 165 | · |
+| S4c-1 | AI | Strona `sim` S4c: flaga `hungryOnly` w `OrderGroupFeed` (karmienie AI nie czyści winnych), `RngDomain::Ai` przez `PlayerView` (ADR-0030), odczyty koszar i wojowników w drodze, zapis v91, scenariusze ([handover](recon/ai-recon/S4c-handover.md); mapa S4c w `s4-mapping.md` myli się w trzech punktach) | ? | ✓ | 165 | · |
+| D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem; pierwszy krok pod generator map | — | | | |
 | F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
-| S4c-1 | AI | Strona `sim` S4c: flaga `hungryOnly` w `OrderGroupFeed` (karmienie AI nie czyści winnych), `RngDomain::Ai` przez `PlayerView` (ADR-0030), odczyty koszar i wojowników w drodze, zapis v91, scenariusze ([handover](recon/ai-recon/S4c-handover.md) na gałęzi `feat/ai-s4c-equip-feed`; mapa S4c w `s4-mapping.md` myli się w trzech punktach) | ? | w toku | 165 | |
-| S4c-2 | AI | Kontroler: wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry), wywołania karmienia, stan v5 (tylko dwa zegary), scenariusze; po S4c-1, brief w handoverze | ? | | | |
-| E7a | Zdarzenia | Start `randomCondition` (P3, 24 misje TSK/TPR, [użycie wzorców](recon/mission-events-recon/pattern-usage.md)): dane, klucz `start`, treść, scenariusz ([mapa](recon/mission-events-recon/e7-map.md)) | 480/180 | w toku | 165 | |
-| E7b | Zdarzenia | Importer P3; po E7a | 260/110 | | | |
-| E6a | Zdarzenia | `sim`: `coverFog`, `reveal`, `revealAroundOwn`, maska „nie dziel mgły z” per ręka (P4 łączy sojuszników w 7 z 11 misji, jak w Remake), zapis v91 (v92, jeśli S4c-1 wejdzie pierwszy) ([mapa](recon/mission-events-recon/e6-map.md)) | 370/110 | | | |
-| E6c1 | Zdarzenia | Klucze pliku zdarzeń dla akcji mgły i `fogShare`; po E6a | 445/170 | | | |
-| E6c2 | Zdarzenia | Treść i scenariusze akcji mgły; po E6c1 | 300/230 | | | |
-| E6b | Zdarzenia | Importer P4, P5 (`at` = X−1, Y−1); po E6c1 | 420/230 | | | |
-| E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2); po plasterkach AI, które szkolą i budują | ~200 | | | |
-| D3 | Dokumentacja | AI przeciwnika | ? | | | |
-| D4 | Dokumentacja | Mgła i minimapa | ? | | | |
-| D5 | Dokumentacja | Ekonomia | ? | | | |
-| D6 | Dokumentacja | Walka i ruch | ? | | | |
-| D7 | Dokumentacja | UI, menu, dźwięk | ? | | | |
-| D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem | ? | | | |
-| E4s | Zdarzenia | Spawn oddziału w TSK03 (spawn, potem marsz) | ? | odłożony | | |
+| D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
+| D6 | Dokumentacja | Walka i ruch; przed autonomicznym AI | — | | | |
+| D4 | Dokumentacja | Mgła i minimapa | — | | | |
+| D3 | Dokumentacja | AI przeciwnika: krótko, co z modułu `ai` zostaje dla autonomicznego AI | — | | | |
+| D7 | Dokumentacja | UI, menu, dźwięk | — | | | |
+| S4c-2 | AI | Kontroler: wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry), wywołania karmienia, stan v5 (tylko dwa zegary), scenariusze; brief w handoverze | ~350/260 | wstrzymany | | |
+| E7a | Zdarzenia | Start `randomCondition` (P3, 24 misje TSK/TPR, [użycie wzorców](recon/mission-events-recon/pattern-usage.md)) ([mapa](recon/mission-events-recon/e7-map.md)); WIP na `feat/events-e7a-random-condition`, niezbudowany | 480/180 | wstrzymany | | |
+| E7b | Zdarzenia | Importer P3; po E7a | 260/110 | wstrzymany | | |
+| E6a | Zdarzenia | `sim`: `coverFog`, `reveal`, `revealAroundOwn`, maska „nie dziel mgły z” per ręka (P4: sojusznicy w 7 z 11 misji), zapis v92 ([mapa](recon/mission-events-recon/e6-map.md)) | 370/110 | wstrzymany | | |
+| E6c1 | Zdarzenia | Klucze pliku zdarzeń dla akcji mgły i `fogShare`; po E6a | 445/170 | wstrzymany | | |
+| E6c2 | Zdarzenia | Treść i scenariusze akcji mgły; po E6c1 | 300/230 | wstrzymany | | |
+| E6b | Zdarzenia | Importer P4, P5 (`at` = X−1, Y−1); po E6c1 | 420/230 | wstrzymany | | |
+| E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2) | ~200 | wstrzymany | | |
+| E4s | Zdarzenia | Spawn oddziału w TSK03 (spawn, potem marsz) | ? | wstrzymany | | |
 
-Po S4a–c AI idzie w stronę docelowego AI ([#10](design/deviations.md#d10)): S8t, S9, S5–S7, S8b, S10–S12 z
-[ADR-0030](decisions/0030-enemy-ai.md) to wzorzec zachowania, nie plasterki; wejdą tu po projekcie docelowego AI.
+Sesja 165: właściciel przestawił priorytet na rozgrywkę kompetytywną (multiplayer, generator map, autonomiczne AI);
+misje, kampanie i skrypty zdarzeń wstrzymane. Kształt nowych faz czeka na decyzję ([handoff](handoff.md)).
 
 ## Audyt
 
