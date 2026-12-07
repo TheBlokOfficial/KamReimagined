@@ -260,6 +260,126 @@ namespace kr::asset_import {
             return std::pair{std::string(line.substr(0, at)), *tile};
         }
 
+        // P9, TSK01's `OnUnitAttacked`: the first attack of hand BY on a unit of hand HAND halts and sends
+        // every start group of an array at the attacker,
+        //   [var g: Byte;] begin / ifnotbFLAGthen / if((States.UnitOwner(V)=H)and(States.UnitOwner(A)=B))then
+        //   / begin / forg:=0toLength(ARR)-1do / begin / Actions.GroupOrderHalt(ARR[g]); /
+        //   Actions.GroupOrderAttackUnit(ARR[g],A); / end; / FLAG:=true; / end; / end;
+        // with V and A the procedure's own parameters. The groups are ARR[0..n-1] of `variables`. Adds the
+        // event; false with the bad line and the reason for any other body.
+        bool importFirstAttack(const CampaignScript& script, const ScriptProcedure& procedure,
+                               const GroupTiles& variables, data::MissionEvents& events, std::size_t& badLine,
+                               std::string& reason) {
+            const auto line = [&](std::size_t k) {
+                return k < procedure.last ? lower(script.lines[k]) : std::string();
+            };
+            // The declaration line `var g:Byte;` may sit between the head and `begin`.
+            std::size_t first = procedure.first + 1;
+            while (first < procedure.last && line(first) != "begin" && line(first).starts_with("var")) {
+                ++first;
+            }
+            const auto frame = [&](std::size_t k, std::string_view expected) {
+                if (line(k) == expected) {
+                    return true;
+                }
+                badLine = std::min(k, procedure.last);
+                reason = "OnUnitAttacked is not the first-attack response (expected `" +
+                         std::string(expected) + "`):";
+                return false;
+            };
+            const auto fail = [&](std::size_t k) {
+                badLine = std::min(k, procedure.last);
+                reason = "OnUnitAttacked is not the first-attack response:";
+                return false;
+            };
+            // Parameters: `procedureonunitattacked(a,b:Integer);`.
+            const std::string head = lower(script.lines[procedure.first]);
+            const std::size_t open = head.find('(');
+            const std::size_t colon = head.find(':');
+            if (open == std::string::npos || colon == std::string::npos || colon < open) {
+                return fail(procedure.first);
+            }
+            const std::vector<std::string_view> params =
+                splitArguments(std::string_view(head).substr(open + 1, colon - open - 1));
+            if (params.size() != 2 || params[0].empty() || params[1].empty()) {
+                return fail(procedure.first);
+            }
+            const std::string victim(params[0]);
+            const std::string attacker(params[1]);
+
+            const std::string guard = line(first + 1);
+            const std::string flag = guard.size() > 9 && guard.starts_with("ifnot") && guard.ends_with("then")
+                                         ? guard.substr(5, guard.size() - 9)
+                                         : std::string();
+            if (!frame(first, "begin")) {
+                return false;
+            }
+            if (flag.empty()) {
+                return fail(first + 1);
+            }
+            // `if((states.unitowner(V)=H)and(states.unitowner(A)=B))then`
+            const std::string condition = line(first + 2);
+            const std::string headPart = "if((states.unitowner(" + victim + ")=";
+            const std::string midPart = ")and(states.unitowner(" + attacker + ")=";
+            std::optional<std::uint32_t> hand;
+            std::optional<std::uint32_t> by;
+            if (condition.starts_with(headPart) && condition.ends_with("))then")) {
+                const std::size_t mid = condition.find(midPart);
+                if (mid != std::string::npos && mid >= headPart.size()) {
+                    const std::string_view text = condition;
+                    hand = parseNumber(text.substr(headPart.size(), mid - headPart.size()));
+                    const std::size_t from = mid + midPart.size();
+                    by = from <= condition.size() - 6
+                             ? parseNumber(text.substr(from, condition.size() - 6 - from))
+                             : std::nullopt;
+                }
+            }
+            if (!hand || !by || *hand > 15 || *by > 15) {
+                return fail(first + 2);
+            }
+            // `forg:=0tolength(ARR)-1do`
+            const std::string loop = line(first + 4);
+            const std::size_t assign = loop.find(":=0tolength(");
+            std::string array;
+            std::string index;
+            if (loop.starts_with("for") && loop.ends_with(")-1do") && assign != std::string::npos &&
+                assign >= 3 && assign + 12 <= loop.size() - 5) {
+                index = loop.substr(3, assign - 3);
+                array = loop.substr(assign + 12, loop.size() - 5 - (assign + 12));
+            }
+            if (index.empty() || array.empty()) {
+                return fail(first + 4);
+            }
+            const std::string element = array + "[" + index + "]";
+            if (!frame(first + 3, "begin") || !frame(first + 5, "begin") ||
+                !frame(first + 6, "actions.grouporderhalt(" + element + ");") ||
+                !frame(first + 7, "actions.grouporderattackunit(" + element + "," + attacker + ");") ||
+                !frame(first + 8, "end;") || !frame(first + 9, flag + ":=true;") ||
+                !frame(first + 10, "end;")) {
+                return false;
+            }
+            if (procedure.last != first + 11) {
+                return fail(first + 11);
+            }
+            std::vector<data::EventTile> groups;
+            for (auto found = variables.find(array + "[0]"); found != variables.end();
+                 found = variables.find(array + "[" + std::to_string(groups.size()) + "]")) {
+                groups.push_back(found->second);
+            }
+            const auto named = static_cast<std::size_t>(std::ranges::count_if(
+                variables, [&](const auto& entry) { return entry.first.starts_with(array + "["); }));
+            if (groups.empty() || groups.size() != named) {
+                return fail(first + 4);
+            }
+            data::MissionEvent event;
+            event.on = data::EventAttacked{static_cast<std::uint8_t>(*hand), static_cast<std::uint8_t>(*by)};
+            for (const data::EventTile& group : groups) {
+                event.actions.emplace_back(data::HaltAction{group});
+                event.actions.emplace_back(data::AttackUnitAction{group});
+            }
+            events.events.push_back(std::move(event));
+            return true;
+        }
     }
 
     EventImportResult importMissionEvents(const CampaignScript& script) {
@@ -279,10 +399,6 @@ namespace kr::asset_import {
                 return fail(badLine, reason);
             }
         }
-        const ScriptProcedure* tick = script.procedure("ontick");
-        if (tick == nullptr) {
-            return {std::move(events), {}};
-        }
         // The groups the script names through array elements, taken from its `a[k] := States.GroupAt(x, y)`.
         GroupTiles variables;
         for (std::size_t i = 0; i < script.lines.size(); ++i) {
@@ -295,6 +411,18 @@ namespace kr::asset_import {
                 return fail(i, "group variable is assigned twice:");
             }
         }
+        if (const ScriptProcedure* attacked = script.procedure("onunitattacked"); attacked != nullptr) {
+            std::size_t badLine = 0;
+            std::string reason;
+            if (!importFirstAttack(script, *attacked, variables, events, badLine, reason)) {
+                return fail(badLine, reason);
+            }
+        }
+        const ScriptProcedure* tick = script.procedure("ontick");
+        if (tick == nullptr) {
+            return {std::move(events), {}};
+        }
+
         for (std::size_t i = tick->first + 1; i < tick->last; ++i) {
             if (script.roles[i] != LineRole::Time) {
                 continue;
