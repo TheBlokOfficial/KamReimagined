@@ -4,6 +4,7 @@ kr_add_module(platform
         src/crash_handler.cpp
         src/input.cpp
         src/install_dir.cpp
+        src/log_file.cpp
         src/recycle.cpp
         src/window.cpp)
 

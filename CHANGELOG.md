@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Portable zip package, no console window.
+
 ## [0.1.0] - 2026-12-07
 
 First versioned build, a snapshot of the work so far.

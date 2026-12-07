@@ -37,3 +37,9 @@ if(KR_BUILD_TESTS)
     include(KrTests)
     add_subdirectory(tests)
 endif()
+
+# Portable zip: tools/package.ps1. After every install() rule.
+set(CPACK_PACKAGE_NAME "KamReimagined")
+set(CPACK_GENERATOR ZIP)
+set(CPACK_PACKAGE_FILE_NAME "KamReimagined-${PROJECT_VERSION}-win64")
+include(CPack)

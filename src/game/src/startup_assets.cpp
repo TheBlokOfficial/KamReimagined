@@ -107,7 +107,13 @@ namespace kr::game {
             return options.kamDir;
         }
         const char* fromEnvironment = std::getenv("KR_KAM_REMAKE_DIR");
-        return fromEnvironment != nullptr ? std::filesystem::path(fromEnvironment) : std::filesystem::path();
+        if (fromEnvironment != nullptr) {
+            return std::filesystem::path(fromEnvironment);
+        }
+        // The portable package carries the game files it reads next to data/ (tools/package.ps1).
+        std::error_code ignored;
+        const std::filesystem::path packaged = options.dataDir.parent_path() / "kam";
+        return std::filesystem::is_directory(packaged, ignored) ? packaged : std::filesystem::path();
     }
 
     std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& kamDir) {

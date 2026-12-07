@@ -1,0 +1,55 @@
+# Builds the portable zip package KamReimagined-<version>-win64.zip (ADR-0033), one caller at a time like check.ps1.
+#
+# Configures build/package as Release without tests, builds, and runs cpack; the zip lands in build/package. The
+# package carries the game files it reads from the Remake installation (KR_KAM_REMAKE_DIR, see tools/env.ps1), so
+# that installation must be present.
+#
+# Usage, from the repository or worktree root:
+#   tools/package.ps1
+#   tools/package.ps1 -BuildDir build/<name>
+param(
+    [string]$BuildDir = "build/package",
+    [string]$MainCheckout = "D:/Projekty/KamReimagined"
+)
+
+$ErrorActionPreference = "Stop"
+
+. (Join-Path $PSScriptRoot "env.ps1")
+
+if (-not (Test-Path (Join-Path $env:KR_KAM_REMAKE_DIR "data/Sprites"))) {
+    throw "KR_KAM_REMAKE_DIR is not a KaM Remake installation: $env:KR_KAM_REMAKE_DIR"
+}
+
+$mutex = New-Object System.Threading.Mutex($false, "Global\KamReimaginedChecks")
+Write-Host "package: waiting for the build queue..."
+try { [void]$mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+$priority = (Get-Process -Id $PID).PriorityClass
+try {
+    (Get-Process -Id $PID).PriorityClass = "BelowNormal"
+    Write-Host "package: running in $BuildDir"
+
+    # Dependency sources from the main checkout when it has them (FetchContent can hang without a timeout).
+    $deps = @("ZLIB", "GLFW", "YYJSON", "MINIAUDIO") | ForEach-Object {
+        $source = "$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
+        if (Test-Path $source) { "-DFETCHCONTENT_SOURCE_DIR_$_=$source" }
+    }
+    cmake -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DKR_BUILD_TESTS=OFF @deps | Select-Object -Last 1
+    if ($LASTEXITCODE -ne 0) { throw "configure failed" }
+
+    cmake --build $BuildDir
+    if ($LASTEXITCODE -ne 0) { throw "build failed" }
+
+    # Stale zips would hide a failed run.
+    Get-ChildItem $BuildDir -Filter "KamReimagined-*-win64.zip" | Remove-Item
+    Push-Location $BuildDir
+    try { cpack -G ZIP | Select-Object -Last 3 } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw "cpack failed" }
+
+    $zip = Get-ChildItem $BuildDir -Filter "KamReimagined-*-win64.zip" | Select-Object -First 1
+    if (-not $zip) { throw "cpack produced no zip" }
+    Write-Host "package: $($zip.FullName) ($([math]::Round($zip.Length / 1MB)) MB)"
+} finally {
+    (Get-Process -Id $PID).PriorityClass = $priority
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+}
