@@ -62,13 +62,13 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | F-164 | Symulacja | Crash na Barbarians (`--seed 16615264269372111346`): siatka zajętości rozjechana z jednostkami. Przyczyna: wyjście z domu po skosie rozpoczęte poza aktualizacją jednostki zajmowało wierzchołek dwa razy ([diagnoza](recon/f164-occupancy-recon/diagnosis.md)); czas wyjścia bez zmian, scenariusz ścieżki głodu, sprawdzenie zajętości co tick w scenariuszach | — | ✓ | 165 | · |
 | F-164b | Platforma | Obsługa awarii: `crash.log` obok gry z powodem, tekstem asercji i stosem (`addr2line`, opis w `tools/README.md`), bez nowej biblioteki ([mapa](recon/f164b-crash-recon/mapping.md)) | 110/190 | ✓ | 165 | · |
 | S4c-1 | AI | Strona `sim` S4c: flaga `hungryOnly` w `OrderGroupFeed` (karmienie AI nie czyści winnych), `RngDomain::Ai` przez `PlayerView` (ADR-0030), odczyty koszar i wojowników w drodze, zapis v91, scenariusze ([handover](recon/ai-recon/S4c-handover.md); mapa S4c w `s4-mapping.md` myli się w trzech punktach) | ? | ✓ | 165 | · |
-| D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem; pierwszy krok pod generator map | — | | | |
-| F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
 | D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
 | D6 | Dokumentacja | Walka i ruch; przed autonomicznym AI | — | | | |
+| D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem; pod generator map | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa | — | | | |
 | D3 | Dokumentacja | AI przeciwnika: krótko, co z modułu `ai` zostaje dla autonomicznego AI | — | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk | — | | | |
+| F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
 | S4c-2 | AI | Kontroler: wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry), wywołania karmienia, stan v5 (tylko dwa zegary), scenariusze; brief w handoverze | ~350/260 | wstrzymany | | |
 | E7a | Zdarzenia | Start `randomCondition` (P3, 24 misje TSK/TPR, [użycie wzorców](recon/mission-events-recon/pattern-usage.md)) ([mapa](recon/mission-events-recon/e7-map.md)); WIP na `feat/events-e7a-random-condition`, niezbudowany | 480/180 | wstrzymany | | |
 | E7b | Zdarzenia | Importer P3; po E7a | 260/110 | wstrzymany | | |
