@@ -129,3 +129,39 @@ TEST_CASE("a condition tree round trips and a malformed one is refused", "[data]
                                          R"(,"do":[{"message":{"hand":0,"text":0}}]}]})")
                     .ok());
 }
+
+TEST_CASE("the events file limits are enforced", "[data][events]") {
+    const std::string time = R"({"time":{"op":">=","ticks":1}})";
+    const std::string message = R"({"message":{"hand":0,"text":0}})";
+    const auto repeat = [](const std::string& item, int count) {
+        std::string list;
+        for (int i = 0; i < count; ++i) {
+            list += (i == 0 ? "" : ",") + item;
+        }
+        return list;
+    };
+    const auto events = [&](const std::string& when, const std::string& actions) {
+        return R"({"when":)" + when + R"(,"do":[)" + actions + "]}";
+    };
+    const auto file = [](const std::string& list) { return R"({"version":1,"events":[)" + list + "]}"; };
+
+    const std::string one = events(time, message);
+    CHECK(data::parseMissionEvents(file(repeat(one, 255))).ok());
+    CHECK_FALSE(data::parseMissionEvents(file(repeat(one, 256))).ok());
+
+    CHECK(data::parseMissionEvents(file(events(time, repeat(message, 16)))).ok());
+    CHECK_FALSE(data::parseMissionEvents(file(events(time, repeat(message, 17)))).ok());
+
+    // One `all` node plus 254 leaves is 255 nodes; one more leaf is 256.
+    const auto flat = [&](int leaves) { return R"({"all":[)" + repeat(time, leaves) + "]}"; };
+    CHECK(data::parseMissionEvents(file(events(flat(254), message))).ok());
+    CHECK_FALSE(data::parseMissionEvents(file(events(flat(255), message))).ok());
+
+    const auto walk = [&](const std::string& to) {
+        return file(events(time, R"({"walk":{"group":[1,2],"to":)" + to + "}}"));
+    };
+    CHECK(data::parseMissionEvents(walk("[65535,0]")).ok());
+    CHECK_FALSE(data::parseMissionEvents(walk("[65536,0]")).ok());
+    CHECK_FALSE(data::parseMissionEvents(walk("[0,-1]")).ok());
+    CHECK_FALSE(data::parseMissionEvents(file(events(time, R"({"message":{"hand":16,"text":0}})"))).ok());
+}

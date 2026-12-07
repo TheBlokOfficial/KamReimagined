@@ -282,3 +282,28 @@ TEST_CASE("an events file naming a group tile without a group fails the load", "
     CHECK_FALSE(loaded.ok());
     CHECK(loaded.error.find("no group has a member on tile [0, 0]") != std::string::npos);
 }
+
+// Without unit definitions a misspelt house key in a condition still fails the load, instead of the whole
+// events list being dropped later with a warning.
+TEST_CASE("an events file with an unknown house key fails the load without unit definitions",
+          "[content][match]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path eventsDir = fs::temp_directory_path() / "kr_events_nounits_test";
+    fs::create_directories(eventsDir / "The Shattered Kingdom");
+    {
+        std::ofstream out(eventsDir / "The Shattered Kingdom" / "TSK04.events.json");
+        out << R"({"version":1,"events":[{"when":{"count":{"hand":0,"houses":["no_such_house"],"op":">=","n":1}},)"
+               R"("do":[{"message":{"hand":0,"text":0}}]}]})";
+    }
+    kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
+    rules.eventsDir = eventsDir;
+    rules.units = nullptr;
+    std::string note;
+    const auto loaded = kr::content::loadMapFile(tsk04Path(), data->import.transitions, &rules, note);
+    fs::remove_all(eventsDir);
+    CHECK_FALSE(loaded.ok());
+    CHECK(loaded.error.find("unknown house type 'no_such_house'") != std::string::npos);
+}
