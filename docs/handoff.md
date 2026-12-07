@@ -29,4 +29,10 @@ generator; each pillar starts with research, design note and ADR. Questions with
    Never rule).
 After the answers: rewrite the phases in `status.md`, add the direction to `design/deviations.md`, record it in an ADR.
 
-**Start with.** Ask the four questions above; meanwhile D8 (no decision needed).
+Documentation first (owner, session 165): wrong guesses about mechanics (e.g. "warriors walk to the inn"; serfs carry
+their food) must not reach designs. Proposed, owner liked it: D3–D8 open with the player-visible rules (who, what,
+when, numbers) gathered from `research/` and `recon/`, then the code; order D5, D6, D8, D4, then D3 and D7 briefly;
+rule for briefs and designs: a mechanics claim is checked in the subsystem document, missing facts go to research, and
+new findings are added to that document in the same slice. Put the rule into `documents.md` and the contract.
+
+**Start with.** Ask the four questions above; meanwhile the documentation slices D5, D6, D8 (no decision needed).
