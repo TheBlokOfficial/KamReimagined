@@ -2,6 +2,7 @@
 #include <kr/data/json_fields.hpp>
 #include <kr/data/mission_events.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -349,6 +350,67 @@ namespace kr::data {
             return true;
         }
 
+        bool readRandomCondition(const JsonValue& body, StartAction& action, JsonError& error) {
+            RandomConditionAction random;
+            JsonValue handList;
+            std::vector<JsonValue> items;
+            if (!jf::expectObject(body, "'randomCondition'", error) ||
+                !jf::checkKeys(body, {"hands", "minPercent", "maxPercent"}, error) ||
+                !jf::requireMember(body, "hands", handList, error) ||
+                !jf::readArray(handList, "'hands'", items, error) ||
+                !jf::readIntegerMember(body, "minPercent", random.minPercent, error, std::uint8_t{0},
+                                       std::uint8_t{100}) ||
+                !jf::readIntegerMember(body, "maxPercent", random.maxPercent, error, std::uint8_t{0},
+                                       std::uint8_t{100})) {
+                return false;
+            }
+            if (items.empty()) {
+                error = handList.error("'hands' must not be empty");
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                std::uint8_t hand = 0;
+                if (!jf::readInteger(item, "'hands'", hand, error, std::uint8_t{0}, std::uint8_t{15})) {
+                    return false;
+                }
+                if (std::ranges::find(random.hands, hand) != random.hands.end()) {
+                    error = item.error("'hands' names hand " + std::to_string(hand) + " twice");
+                    return false;
+                }
+                random.hands.push_back(hand);
+            }
+            if (random.minPercent > random.maxPercent) {
+                error = body.error("'minPercent' is above 'maxPercent'");
+                return false;
+            }
+            action = std::move(random);
+            return true;
+        }
+
+        bool readStartAction(const JsonValue& value, StartAction& action, JsonError& error) {
+            JsonValue body;
+            return jf::expectObject(value, "a start action", error) &&
+                   jf::checkKeys(value, {"randomCondition"}, error) &&
+                   jf::requireMember(value, "randomCondition", body, error) &&
+                   readRandomCondition(body, action, error);
+        }
+
+        bool readStartItems(const JsonValue& list, const std::vector<JsonValue>& items,
+                            std::vector<StartAction>& out, JsonError& error) {
+            if (items.size() > kMaxStartActions) {
+                error = list.error("'start' holds more than " + std::to_string(kMaxStartActions) + " actions");
+                return false;
+            }
+            for (const JsonValue& item : items) {
+                StartAction action;
+                if (!readStartAction(item, action, error)) {
+                    return false;
+                }
+                out.push_back(std::move(action));
+            }
+            return true;
+        }
+
         MissionEventsResult build(const JsonParseResult& parsed) {
             if (!parsed.ok()) {
                 return {.events = std::nullopt, .error = parsed.error.toString()};
@@ -360,15 +422,17 @@ namespace kr::data {
             std::vector<JsonValue> items;
             MissionEvents result;
             if (jf::expectObject(root, "the events file", error) &&
-                jf::checkKeys(root, {"version", "events"}, error) &&
+                jf::checkKeys(root, {"version", "start", "events"}, error) &&
                 jf::readIntegerMember(root, "version", version, error) &&
                 jf::requireMember(root, "events", eventList, error) &&
                 jf::readArray(eventList, "'events'", items, error)) {
                 if (version != kMissionEventsVersion) {
                     error = root.find("version").error("unsupported events file version " +
                                                        std::to_string(version));
-                } else {
-                    readEventItems(eventList, items, result.events, error);
+                } else if (readEventItems(eventList, items, result.events, error)) {
+                    if (const JsonValue start = root.find("start"); start.valid()) {
+                        readMissionStartList(start, result.start, error);
+                    }
                 }
             }
             if (!error.empty()) {
@@ -385,6 +449,11 @@ namespace kr::data {
         return jf::readArray(list, "'events'", items, error) && readEventItems(list, items, out, error);
     }
 
+    bool readMissionStartList(const JsonValue& list, std::vector<StartAction>& out, JsonError& error) {
+        std::vector<JsonValue> items;
+        return jf::readArray(list, "'start'", items, error) && readStartItems(list, items, out, error);
+    }
+
     MissionEventsResult parseMissionEvents(std::string_view text) {
         return build(parseJson(text));
     }
@@ -397,6 +466,24 @@ namespace kr::data {
         JsonWriter writer;
         writer.beginObject();
         writer.addInt("version", kMissionEventsVersion);
+        if (!events.start.empty()) {
+            writer.beginArray("start");
+            for (const StartAction& start : events.start) {
+                const RandomConditionAction& random = std::get<RandomConditionAction>(start);
+                writer.beginObject();
+                writer.beginObject("randomCondition");
+                writer.beginArray("hands");
+                for (const std::uint8_t hand : random.hands) {
+                    writer.addInt({}, hand);
+                }
+                writer.endArray();
+                writer.addInt("minPercent", random.minPercent);
+                writer.addInt("maxPercent", random.maxPercent);
+                writer.endObject();
+                writer.endObject();
+            }
+            writer.endArray();
+        }
         writer.beginArray("events");
         for (const MissionEvent& event : events.events) {
             writer.beginObject();

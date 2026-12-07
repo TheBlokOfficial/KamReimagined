@@ -30,6 +30,7 @@ namespace kr::data {
     inline constexpr int kMissionEventsVersion = 1;
     inline constexpr std::size_t kMaxMissionEvents = 255;
     inline constexpr std::size_t kMaxEventActions = 16;
+    inline constexpr std::size_t kMaxStartActions = 16;
 
     // Node limit of one `when`, as sim::kMaxGoalNodes.
     inline constexpr std::size_t kMaxEventConditionNodes = 255;
@@ -135,8 +136,23 @@ namespace kr::data {
         friend bool operator==(const MissionEvent&, const MissionEvent&) = default;
     };
 
+    // Each standalone unit and each group of `hands` starts at a condition drawn uniformly from
+    // [minPercent, maxPercent] of the maximum; a group's draw applies to all its members. Hands are distinct.
+    struct RandomConditionAction {
+        std::vector<std::uint8_t> hands;
+        std::uint8_t minPercent = 0;
+        std::uint8_t maxPercent = 100;
+
+        friend bool operator==(const RandomConditionAction&, const RandomConditionAction&) = default;
+    };
+
+    // What the mission does once at the start, before tick 1, in file order. The JSON:
+    //   "start": [{"randomCondition": {"hands": [H, ..], "minPercent": N, "maxPercent": M}}]
+    using StartAction = std::variant<RandomConditionAction>;
+
     struct MissionEvents {
         std::vector<MissionEvent> events; // in file order, which is also the order they run
+        std::vector<StartAction> start = {};
 
         friend bool operator==(const MissionEvents&, const MissionEvents&) = default;
     };
@@ -156,6 +172,10 @@ namespace kr::data {
 
     // The same rules from an already parsed JSON array (a scenario file's "events"); appends to `out`.
     [[nodiscard]] bool readMissionEventList(const JsonValue& list, std::vector<MissionEvent>& out,
+                                            JsonError& error);
+
+    // The same from an already parsed JSON array (a scenario file's "start"); appends to `out`.
+    [[nodiscard]] bool readMissionStartList(const JsonValue& list, std::vector<StartAction>& out,
                                             JsonError& error);
 
     // The file's text; the inverse of parseMissionEvents.

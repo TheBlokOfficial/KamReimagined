@@ -33,6 +33,9 @@ namespace kr::sim {
         // economy-g4-people.md I8: the extra ticks of the hungry walk-out's last stay; subject = unit slot,
         // salt = 0, nonce = tick.
         HungryWalk = 13,
+        // ADR-0031 randomCondition: a mission unit's or group's start condition; subject = index in the
+        // map's units or groups, salt = 0 for units and 1 for groups, nonce = 0.
+        MissionStart = 14,
     };
 
     // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.

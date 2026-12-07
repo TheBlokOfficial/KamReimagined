@@ -129,3 +129,34 @@ TEST_CASE("a condition tree round trips and a malformed one is refused", "[data]
                                          R"(,"do":[{"message":{"hand":0,"text":0}}]}]})")
                     .ok());
 }
+
+TEST_CASE("a randomCondition start action round trips and a malformed one is refused", "[data][events]") {
+    const std::string good = R"({"version":1,"start":[{"randomCondition":{"hands":[1,2],"minPercent":50,)"
+                             R"("maxPercent":100}}],"events":[]})";
+    const data::MissionEventsResult parsed = data::parseMissionEvents(good);
+    REQUIRE(parsed.ok());
+    REQUIRE(parsed.events->start.size() == 1);
+    const auto& random = std::get<data::RandomConditionAction>(parsed.events->start[0]);
+    CHECK(random.hands == std::vector<std::uint8_t>{1, 2});
+    CHECK(random.minPercent == 50);
+    CHECK(random.maxPercent == 100);
+
+    const data::MissionEventsResult again = data::parseMissionEvents(data::writeMissionEvents(*parsed.events));
+    REQUIRE(again.ok());
+    CHECK(*again.events == *parsed.events);
+
+    auto refused = [&](const std::string& from, const std::string& to) {
+        std::string text = good;
+        text.replace(text.find(from), from.size(), to);
+        return !data::parseMissionEvents(text).ok();
+    };
+    CHECK(refused(R"("minPercent":50)", R"("minPercent":101)"));
+    CHECK(refused(R"("maxPercent":100)", R"("maxPercent":101)"));
+    CHECK(refused(R"("minPercent":50,"maxPercent":100)", R"("minPercent":60,"maxPercent":50)"));
+    CHECK(refused(R"([1,2])", R"([1,16])"));
+    CHECK(refused(R"([1,2])", R"([1,1])"));
+    CHECK(refused(R"([1,2])", R"([])"));
+    CHECK(refused(R"("hands":[1,2],)", ""));
+    CHECK(refused(R"("randomCondition")", R"("freeze")"));
+    CHECK(refused(R"("start":[{)", R"("start":[{"randomCondition":0},{)"));
+}

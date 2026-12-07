@@ -1,4 +1,5 @@
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/random.hpp>
 #include <kr/data/combat_rules.hpp>
 #include <kr/data/goal_sets.hpp>
 #include <kr/data/house_work_sounds.hpp>
@@ -7,6 +8,7 @@
 #include <kr/data/worker_step_sounds.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
+#include <kr/sim/rng_domain.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,6 +18,7 @@
 #include <iterator>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace kr::content {
@@ -467,6 +470,48 @@ namespace kr::content {
                                    &sim.wares};
     }
 
+    namespace {
+
+        // ADR-0031 `randomCondition`: each standalone unit and each group of the action's hands gets a
+        // condition drawn from [min, max] percent of `maxCondition`; a group's draw is for all its members.
+        // Stateless draws keyed on the index in the map, so the result depends on seed and file only.
+        void applyRandomConditions(OriginalMap& map, std::int32_t maxCondition, std::uint64_t matchSeed) {
+            constexpr std::uint16_t kUnitSalt = 0;
+            constexpr std::uint16_t kGroupSalt = 1;
+            for (const data::StartAction& start : map.events.start) {
+                const auto& random = std::get<data::RandomConditionAction>(start);
+                const auto selected = [&random](std::uint8_t owner) {
+                    return std::ranges::find(random.hands, owner) != random.hands.end();
+                };
+                const std::int32_t low = maxCondition * random.minPercent / 100;
+                const std::int32_t high = maxCondition * random.maxPercent / 100;
+                const auto draw = [&](std::uint16_t salt, std::size_t index) {
+                    core::RandomStream stream(core::RngKey{
+                        .seed = matchSeed,
+                        .domain = static_cast<std::uint16_t>(sim::RngDomain::MissionStart),
+                        .salt = salt,
+                        .subject = static_cast<std::uint32_t>(index),
+                        .nonce = 0});
+                    return stream.between(low, high);
+                };
+                for (std::size_t i = 0; i < map.units.size(); ++i) {
+                    if (selected(map.units[i].owner)) {
+                        map.units[i].condition = draw(kUnitSalt, i);
+                    }
+                }
+                for (std::size_t g = 0; g < map.groups.size(); ++g) {
+                    if (selected(map.groups[g].owner)) {
+                        const std::int32_t value = draw(kGroupSalt, g);
+                        for (sim::World::MemberPlacement& member : map.groups[g].members) {
+                            member.condition = value;
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+
     sim::World makeRulesWorld(const SimData& data, std::uint64_t seed) {
         return makeWorld(sim::Terrain(1, 1), data, seed);
     }
@@ -481,6 +526,9 @@ namespace kr::content {
                 world.setHandController(static_cast<std::uint8_t>(hand), sim::HandController::Ai);
             }
         }
+        // Start actions that change the starting troops act on the model, keyed on the file order, as the
+        // entities do not exist yet; they leave no state of their own.
+        applyRandomConditions(map, data.unitDefinitions.types.rules.maxCondition, matchSeed);
         PopulatedIds local;
         PopulatedIds& placed = ids != nullptr ? *ids : local;
         const PopulateFailures failures = populateWorld(world, map, &placed);

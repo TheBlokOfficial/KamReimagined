@@ -574,6 +574,7 @@ namespace kr::content {
         std::vector<ScenarioUnit> units;
         std::vector<ScenarioGroup> groups;
         std::vector<data::MissionEvent> events; // "events": the mission events file's rules (ADR-0031)
+        std::vector<data::StartAction> start;   // "start": the events file's start actions
         std::vector<ScenarioOrder> orders;      // in file order, ticks never decrease
         std::vector<ScenarioExpect> expect;     // in file order
         ScenarioChecks checks;

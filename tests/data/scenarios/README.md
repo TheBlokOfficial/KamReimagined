@@ -134,6 +134,7 @@ przekład.
 | `groups[].facing` | `N NE E SE S SW W NW` | wymagane | kierunek; indeks na liście (N = 0) jest wartością `direction` | `SET_GROUP` …`direction` |
 | `groups[].condition` | jak `units[].condition` | opcjonalne, losowana wartość startowa | kondycja wszystkich członków; nie razem z `conditions` | nadpisuje wynik importera |
 | `groups[].conditions` | tablica liczb jak wyżej, dokładnie `count` | opcjonalne | kondycja każdego członka w kolejności ustawienia (indeks = slot formacji); nie razem z `condition` | nadpisuje wynik importera |
+| `start[]` | tablica akcji startowych jak w pliku zdarzeń (`"start"`), obecnie `{ "randomCondition": { "hands": [ręka, ...], "minPercent": 0–100, "maxPercent": 0–100 } }`; ręce różne, niepuste, 0–15, `minPercent <= maxPercent` | opcjonalne, pusta | przed ticku 1 każda jednostka bez oddziału i każdy oddział tych rąk dostaje kondycję losowaną równomiernie z `[min, max]` % `maxCondition` (oddział: jedna wartość dla wszystkich członków); losowanie z ziarna scenariusza, kluczem jest indeks w pliku; nadpisuje `condition` i `conditions` tych jednostek (ADR-0031 E7a) | `UnitsRandomHungerSet` |
 | `orders[]` | tablica | opcjonalne | patrz „Rozkazy” | `SEND_GROUP` (tylko `walk`, inny czas) |
 | `expect[]` | tablica | opcjonalne | warunki zaliczenia; patrz „Oczekiwania” | — |
 | `checks` | obiekt | opcjonalne | nadpisania wspólnych kontroli; patrz „Wspólne kontrole” | — |

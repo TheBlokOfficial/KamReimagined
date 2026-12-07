@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "description": "randomCondition at mission start (ADR-0031 E7a, Remake UnitsRandomHungerSet): the standalone units and groups of hand 1 start at 50-100 % of the maximum condition 2700 (1350..2700, a tick's decay allowed), the units of hand 0 keep their own condition.",
+  "seed": 7,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "units": [
+    { "id": "free", "type": "serf", "owner": 0, "at": [2, 12], "condition": 1000 },
+    { "id": "u1", "type": "serf", "owner": 1, "at": [2, 2] },
+    { "id": "u2", "type": "serf", "owner": 1, "at": [4, 2] },
+    { "id": "u3", "type": "serf", "owner": 1, "at": [6, 2] },
+    { "id": "u4", "type": "serf", "owner": 1, "at": [8, 2] },
+    { "id": "u5", "type": "serf", "owner": 1, "at": [10, 2] },
+    { "id": "u6", "type": "serf", "owner": 1, "at": [12, 2] }
+  ],
+  "groups": [
+    { "id": "free_group", "type": "sword_fighter", "owner": 0, "at": [12, 12], "count": 4, "columns": 2, "facing": "E", "condition": 1000 },
+    { "id": "g1", "type": "sword_fighter", "owner": 1, "at": [4, 8], "count": 4, "columns": 2, "facing": "E" },
+    { "id": "g2", "type": "sword_fighter", "owner": 1, "at": [8, 8], "count": 4, "columns": 2, "facing": "E" },
+    { "id": "g3", "type": "sword_fighter", "owner": 1, "at": [12, 8], "count": 4, "columns": 2, "facing": "E" }
+  ],
+  "start": [
+    { "randomCondition": { "hands": [1], "minPercent": 50, "maxPercent": 100 } }
+  ],
+  "expect": [
+    { "at": 1, "unit": "u1", "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "unit": "u2", "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "unit": "u3", "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "unit": "u4", "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "unit": "u5", "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "unit": "u6", "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "group": "g1", "aliveMin": 4, "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "group": "g2", "aliveMin": 4, "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "group": "g3", "aliveMin": 4, "conditionMin": 1340, "conditionMax": 2700 },
+    { "at": 1, "unit": "free", "conditionMin": 990, "conditionMax": 1000 },
+    { "at": 1, "group": "free_group", "aliveMin": 4, "conditionMin": 990, "conditionMax": 1000 }
+  ]
+}
