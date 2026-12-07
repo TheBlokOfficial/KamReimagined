@@ -16,6 +16,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Walka C0a–C12b | [0011](0011-combat.md) |
 | UI w grze U0–U7 | [0010](0010-in-game-ui.md) |
 | Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md) |
+| Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 
 ## Pliki ADR
 
@@ -53,3 +54,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0030](0030-enemy-ai.md) | AI przeciwnika: AI jako gracz poza symulacją, moduł `ai`, `PlayerView`, stan kontrolera w zapisie, mgła, taktyka, zaopatrzenie armii, budowa miasta | Accepted (2026-12-04) |
 | [0031](0031-mission-events.md) | Zdarzenia misji: format deklaratywny z importu skryptów TSK/TPR, komunikaty | Accepted (2026-12-02) |
 | [0032](0032-minimap.md) | Minimapa: kadr z odkrytego obszaru, obraz z CPU jako tekstura, prezentacja bez stanu w `sim` | Accepted (2026-12-04) |
+| [0033](0033-releases-and-asset-provenance.md) | Wydania, pochodzenie zasobów i przełącznik dojrzałości (tryb gracza i dewelopera) | Accepted (2026-12-07) |

@@ -62,6 +62,11 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | F-164 | Symulacja | Crash na Barbarians (`--seed 16615264269372111346`): siatka zajętości rozjechana z jednostkami. Przyczyna: wyjście z domu po skosie rozpoczęte poza aktualizacją jednostki zajmowało wierzchołek dwa razy ([diagnoza](recon/f164-occupancy-recon/diagnosis.md)); czas wyjścia bez zmian, scenariusz ścieżki głodu, sprawdzenie zajętości co tick w scenariuszach | — | ✓ | 165 | · |
 | F-164b | Platforma | Obsługa awarii: `crash.log` obok gry z powodem, tekstem asercji i stosem (`addr2line`, opis w `tools/README.md`), bez nowej biblioteki ([mapa](recon/f164b-crash-recon/mapping.md)) | 110/190 | ✓ | 165 | · |
 | S4c-1 | AI | Strona `sim` S4c: flaga `hungryOnly` w `OrderGroupFeed` (karmienie AI nie czyści winnych), `RngDomain::Ai` przez `PlayerView` (ADR-0030), odczyty koszar i wojowników w drodze, zapis v91, scenariusze ([handover](recon/ai-recon/S4c-handover.md); mapa S4c w `s4-mapping.md` myli się w trzech punktach) | ? | ✓ | 165 | · |
+| V0 | Wydania | Wersja `0.1.0` z `project()`, etykieta w menu i w `crash.log`, `CHANGELOG.md`, tag `v0.1.0` ([ADR-0033](decisions/0033-releases-and-asset-provenance.md)) | — | ✓ | 166 | · |
+| P1 | Wydania | Przenośny ZIP: `tools/package.ps1`, install + CPack, Release bez konsoli ([mapa](recon/p1-package-recon/mapping.md)) | ? | w toku | 166 | |
+| P2 | Wydania | Przełącznik gracz/deweloper: `--dev` i opcja, poziom dojrzałości obszarów, wyszarzone kampanie, multiplayer, potyczka | ? | | | |
+| A1 | Zasoby | Pochodzenie każdego wpisu paczek w manifeście (oryginał, Remake, nasze) | ? | | | |
+| D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
 | D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
 | D6 | Dokumentacja | Walka i ruch; przed autonomicznym AI | — | | | |
 | D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem; pod generator map | — | | | |
