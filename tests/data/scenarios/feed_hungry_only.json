@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "The AI's feed while it builds (KaM Remake OrderFood aHungryOnly, KM_AIGeneral CheckArmy): a group of four (conditions 300, 360, 361, 1000) is ordered to feed hungry-only on tick 5: only the two members at or below hungryBelow 360 ask for food, so two of five bread leave the store; 361 and 1000 stay unfed though below feedBelow 1485. feed_whole_group.json is the same world with the plain feed.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 },
+    { "id": "serf2", "type": "serf", "owner": 0, "at": [7, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [12, 10], "count": 4, "columns": 2, "facing": "E", "conditions": [300, 360, 361, 1000] } ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": "hungryOnly" }
+  ],
+  "expect": [
+    { "at": 600, "group": "army", "foodRequested": false, "conditionMin": 290, "conditionMax": 2699 },
+    { "during": [600, 900], "house": "store", "inputMin": { "bread": 3 }, "inputMax": { "bread": 3 } }
+  ]
+}

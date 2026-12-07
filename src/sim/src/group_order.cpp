@@ -518,13 +518,18 @@ namespace kr::sim {
             return;
         }
         Group& group = *m_groups.get(command.group);
-        // ADR-0011 pkt 12: the order clears the offenders as every player order does.
-        group.offenders.clear();
-        group.pushbackCount = 0;
-        const std::int32_t feedBelow = m_unitDefinitions.types.rules.feedBelow;
+        // ADR-0011 pkt 12: the order clears the offenders as every player order does; KaM Remake's AI feeds
+        // without clearing them, since its group may be following an attacker.
+        if (orderSourceOf(m_handControllers[hand]) == OrderSource::Player) {
+            group.offenders.clear();
+            group.pushbackCount = 0;
+        }
+        const data::UnitRules& rules = m_unitDefinitions.types.rules;
         for (const EntityId<Unit> member : group.members) {
             Unit& unit = *m_units.get(member);
-            if (!unit.foodRequested && unit.condition < feedBelow) {
+            // Remake's hungry-only test is inclusive (Condition <= UNIT_MIN_CONDITION).
+            const bool asks = !command.hungryOnly || unit.condition <= rules.hungryBelow;
+            if (!unit.foodRequested && unit.condition < rules.feedBelow && asks) {
                 unit.foodRequested = true;
                 openFoodDemand(member);
             }

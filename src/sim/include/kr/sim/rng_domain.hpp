@@ -33,6 +33,9 @@ namespace kr::sim {
         // economy-g4-people.md I8: the extra ticks of the hungry walk-out's last stay; subject = unit slot,
         // salt = 0, nonce = tick.
         HungryWalk = 13,
+        // enemy-ai.md "Randomness": an AI controller's draws through PlayerView::aiRandom; subject = barracks
+        // house slot (type pick) or the hand (town building), salt = the pick, nonce = tick.
+        Ai = 14,
     };
 
     // RngKey::salt values within RngDomain::Work (economy-g1-production.md C7); append-only like the domains.

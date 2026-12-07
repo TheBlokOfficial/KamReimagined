@@ -218,6 +218,7 @@ namespace kr::content {
         ScenarioFieldKind field = ScenarioFieldKind::Road; // AddFieldPlan
         bool on = false;                                   // Repair
         bool single = false;                               // Split: only the last member leaves
+        bool hungryOnly = false;                           // Feed: only members at or below hungryBelow
         ScenarioPoint walkTo;                              // Walk
         std::optional<data::UnitDirection> facing;         // Walk: none keeps the group's direction
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise

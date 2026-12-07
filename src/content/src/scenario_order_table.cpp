@@ -63,6 +63,19 @@ namespace kr::content {
             return flag || p.fail(body, path, "must be true; leave the order out instead");
         }
 
+        // Feed: `true` as parseFlag, or "hungryOnly" for the feed an AI hand sends while it builds.
+        bool parseFeed(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
+            if (!body.valid() || body.type() != data::JsonType::String) {
+                return parseFlag(p, body, path, order);
+            }
+            std::string_view text;
+            if (!data::json_fields::readString(body, path, text, p.error())) {
+                return false;
+            }
+            order.hungryOnly = text == "hungryOnly";
+            return order.hungryOnly || p.fail(body, path, "must be true or \"hungryOnly\"");
+        }
+
         bool parseFormation(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
             if (!p.isObject(body, path) || !p.keys(body, path, {"turn", "rows"})) {
                 return false;
@@ -338,8 +351,8 @@ namespace kr::content {
             return sim::OrderGroupStorm{group};
         }
 
-        Cmd feedCommand(const sim::World&, const ScenarioOrder&, GroupId group, const ScenarioIds&) {
-            return sim::OrderGroupFeed{group};
+        Cmd feedCommand(const sim::World&, const ScenarioOrder& order, GroupId group, const ScenarioIds&) {
+            return sim::OrderGroupFeed{.group = group, .hungryOnly = order.hungryOnly};
         }
 
         Cmd housePlanCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
@@ -592,7 +605,7 @@ namespace kr::content {
             {"attackUnit", Kind::AttackUnit, false, parseAttackUnit, attackUnitCommand},
             {"attackHouse", Kind::AttackHouse, false, parseAttackHouse, attackHouseCommand},
             {"storm", Kind::Storm, false, parseFlag, stormCommand},
-            {"feed", Kind::Feed, false, parseFlag, feedCommand},
+            {"feed", Kind::Feed, false, parseFeed, feedCommand},
             {"housePlan", Kind::PlaceHousePlan, true, parseHousePlan, housePlanCommand, resolveHousePlan},
             {"fieldPlan", Kind::AddFieldPlan, true, parseFieldPlan, fieldPlanCommand},
             {"removeHousePlan", Kind::RemoveHousePlan, true, parsePlanRemoval, removeHousePlanCommand},
