@@ -50,6 +50,10 @@ namespace kr::sim {
         // knowsHouse), by slot order.
         void forEachKnownEnemyUnit(const Visitor<Unit>& visit) const;
         void forEachKnownEnemyHouse(const Visitor<House>& visit) const;
+        // The squared Euclidean distance from `tile` to the nearest footprint cell of a living house this
+        // hand knows (0 on the footprint), as KaM Remake's GetDistance measures houses; none otherwise.
+        [[nodiscard]] std::optional<std::int64_t> houseCellDistance2(EntityId<House> id,
+                                                                     TilePos tile) const noexcept;
 
         // Of a living own group, none for any other id: its warriors' group type (units.json `groupType`
         // of the flag bearer) and the flag bearer's tile.

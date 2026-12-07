@@ -31,8 +31,10 @@ Remake addition and are dead as shipped in r16397: [campaign-scripts-difficulty.
   `KM_AIDefensePos.pas:177-189`, and the idle-link branch is off, `AI_LINK_IDLE = False`); `TROUP_PARAM` also sets the units per row,
   sent as `OrderGroupFormation`; a position whose group fights farther away than its radius is released (T2 replaces
   this for `Responding` groups only);
-- distances: radius, closest-position and closest-target tests use Remake's diagonal metric (long axis plus 0.41 times
-  the short axis); the distance to a house counts to its nearest cell;
+- distances: radius and closest-position tests use Remake's diagonal metric (long axis plus 0.41 times the short
+  axis); closest targets use Remake's metric and order: squared Euclidean distance, per enemy hand the nearest unit
+  (by tile) or house (by its position tile, sites included), then of those per-hand winners the nearest unit, or the
+  house nearest by its nearest footprint cell; ties keep the earlier-created within a hand and the lower hand across;
 - attacks: firing rule (`tick >= COUNTER`, enough men of the needed types in the pool, enough groups per type), the
   pool (idle groups without position, then back-line groups lowest priority first; front line never attacks), whole
   groups only, `TAKEALL` round-robin, once/repeating, at most one attack per pass and 10 passes per cycle;
@@ -75,8 +77,8 @@ pass `leashRadius` between cycles. So the leash of every `Responding` group is c
 each cycle, and the return order is re-sent until it is accepted. A reserved position is not free for the re-sort
 steal or for idle filling, and training demand counts the reserved group's men as present.
 
-**Attack with no known target (Observable, only when fog binds the AI).** Remake counts the attack as fired and sends
-nobody. Here the attack does not fire until a target is known, so a once-attack is not lost to fog.
+**Attack with no known target (Observable, only when fog binds the AI).** As in Remake, the attack counts as fired and
+sends nobody: a once-attack that finds no target is consumed, a repeating one fires again on later cycles.
 
 ## Where the AI runs
 
@@ -263,7 +265,7 @@ at `COUNTER` and not before, with front line kept; `TAKEALL` overshooting `TOTAL
 3; T1 to T5 cases including the one-archer bait at a radius-1 position (one group answers, the rest hold); a responding
 group returns to its own position after the attacker leaves the zone; melee not chasing into tower range below
 `assaultRatio`; equip gates at 500/1000 ticks and `ARMY_TYPE` 0 resetting both clocks; a hungry idle group gets a feed
-order; a once-attack under fog fires after the target is seen; the Mayor on its 108-tick cycle, the plan cap and
+order; a once-attack with no known target is consumed; the Mayor on its 108-tick cycle, the plan cap and
 nothing past Core before a School.
 
 ## Slices
@@ -286,4 +288,5 @@ then the tactics, fog, the Mayor and, last, town building.
   visibly from Remake's.
 - **Remake-only settings** `AUTO_ATTACK`, `AUTO_DEFEND`, `UNLIMITED_EQUIP`. Recommendation: not now; with the skirmish
   AI on procedural maps.
-- **Attack with no known target.** Wait (here) or count as fired (Remake)? Recommendation: wait.
+- **Attack with no known target.** Settled: counts as fired, as in Remake (a once-attack is consumed). Target metric
+  and order also follow Remake (see the attack rules above).

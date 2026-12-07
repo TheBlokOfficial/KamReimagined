@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "description": "A once-attack fires once, a repeating one again whenever its group is back in the pool (ADR-0030 S3b, KaM Remake CanOccur). Hand 1 (once) fires on its cycle tick 26, hand 2 (repeat) on 25; both swordsmen are halted at tick 30, a halt being idle to the AI. On the next cycle tick hand 2 sends its group again (52, order from 53), while hand 1's stays halted through its cycle ticks 53 and 80.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    { "hand": 1, "ai": { "attacks": [ { "type": "once", "target": "houseFromGroup", "total": 1, "troops": { "melee": 1 } } ] } },
+    { "hand": 2, "ai": { "attacks": [ { "type": "repeat", "target": "houseFromGroup", "total": 1, "troops": { "melee": 1 } } ] } }
+  ],
+  "houses": [ { "id": "target", "type": "woodcutter", "owner": 0, "at": [16, 21] } ],
+  "groups": [
+    { "id": "once", "type": "sword_fighter", "owner": 1, "at": [4, 3], "count": 1, "columns": 1, "facing": "S" },
+    { "id": "repeat", "type": "sword_fighter", "owner": 2, "at": [28, 3], "count": 1, "columns": 1, "facing": "S" }
+  ],
+  "orders": [
+    { "tick": 30, "group": "once", "halt": true },
+    { "tick": 30, "group": "repeat", "halt": true }
+  ],
+  "expect": [
+    { "at": 26, "group": "repeat", "attacking": "target" },
+    { "at": 27, "group": "once", "attacking": "target" },
+    { "at": 52, "group": "repeat", "orderDone": true },
+    { "during": [53, 60], "group": "repeat", "attacking": "target" },
+    { "during": [52, 90], "group": "once", "orderDone": true }
+  ]
+}

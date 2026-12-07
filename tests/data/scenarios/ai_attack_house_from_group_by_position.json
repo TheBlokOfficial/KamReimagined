@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A classic AI attack on the closest house from the group (ADR-0030 S3b, KaM Remake GetClosestHouse). Hand 1's idle swordsman at (10, 8) is the pool; the once-attack is due at tick 0 and fires on hand 1's first cycle tick, 26, so the order holds from tick 27. Within one enemy hand the pick is by squared distance from the house position (plan tile row 3, column 2): the woodcutter at (4, 8) is 36 away, the barracks at (10, 15) 49, though the barracks' footprint reaches (10, 12), 16 away. A nearest-footprint metric would pick the barracks.",
+  "seed": 1,
+  "localHand": 0,
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [
+    { "hand": 0 },
+    { "hand": 1, "ai": { "attacks": [ { "type": "once", "target": "houseFromGroup", "total": 1, "troops": { "melee": 1 } } ] } }
+  ],
+  "houses": [
+    { "id": "near_position", "type": "woodcutter", "owner": 0, "at": [4, 8] },
+    { "id": "near_cells", "type": "barracks", "owner": 0, "at": [10, 15] }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 1, "at": [10, 8], "count": 1, "columns": 1, "facing": "S" } ],
+  "expect": [
+    { "at": 26, "group": "army", "orderDone": true },
+    { "during": [27, 40], "group": "army", "attacking": "near_position" }
+  ]
+}

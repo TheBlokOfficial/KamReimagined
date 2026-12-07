@@ -50,6 +50,8 @@ namespace kr::ai {
         [[nodiscard]] const std::vector<sim::EntityId<sim::Group>>& positionGroups() const noexcept {
             return m_positionGroups;
         }
+        // Whether each attack has fired, by setup().attacks index.
+        [[nodiscard]] const std::vector<bool>& attacksFired() const noexcept { return m_fired; }
 
     private:
         // ADR-0030 S1b, in KaM Remake's order: frees the positions of dead groups and walks an idle holder
@@ -58,7 +60,19 @@ namespace kr::ai {
         // to (ties by list order) that is empty, or, for a 1-man group, held below its TROUP_PARAM size.
         // S2c: a responding position is left to the leash and taken by no other group; a holder fighting
         // on its own, or attacking with its leader outside the radius, is released.
-        void fillDefencePositions(const sim::PlayerView& view, CommandSink& sink);
+        // A 1-man group sent to join a holder is listed in `ordered`.
+        void fillDefencePositions(const sim::PlayerView& view, CommandSink& sink,
+                                  std::vector<sim::EntityId<sim::Group>>& ordered);
+        // ADR-0030 S3b, after the fill pass, in KaM Remake's CheckAttacks order: the pool is the idle groups
+        // without a position, then the idle back-line holders from the last position up; the first attack
+        // whose conditions the pool meets takes its groups and is marked fired, even when a group finds no
+        // target; at most 11 passes, the pool built again each pass without the groups `ordered`.
+        void launchAttacks(const sim::PlayerView& view, CommandSink& sink,
+                           std::vector<sim::EntityId<sim::Group>>& ordered);
+        // KaM Remake OrderAttack: the attack's target for `group` with its leader on `leader`; true when an
+        // order was sent.
+        bool orderAttack(const sim::PlayerView& view, CommandSink& sink, sim::EntityId<sim::Group> group,
+                         sim::TilePos leader, const data::AiAttack& attack) const;
         // ADR-0030 S2b, every tick on the last tick's attacks on the hand's units: the victim's group turns
         // on a warrior attacker it can reach, and every position holder idle to AI with the attacker within
         // its position's radius of where the holder stands attacks it too. One order per group per pass,
@@ -76,6 +90,11 @@ namespace kr::ai {
         std::vector<sim::EntityId<sim::Group>> m_positionGroups;
         // Per defence position: its holder answers an attack, so the position stays reserved for it.
         std::vector<bool> m_responding;
+        // Per setup().attacks entry: it has fired (KaM Remake HasOccured).
+        std::vector<bool> m_fired;
+        // Not saved: false until the first update, so a controller started fresh on a loaded match (state
+        // refused or of version 3) marks the once-attacks already due as fired (ADR-0030 "State").
+        bool m_started = false;
     };
 
     // Makes a ClassicController from its saved setup and the loaded rules' tactics; null for another kind or
