@@ -134,3 +134,42 @@ Not verified (budget): whether each mission-events review F1-F9 is reflected in 
 
 Only risk 4. Not checked: per-field save/hash completeness, hashed-container and float hazards, parsers (other AU
 risks).
+
+## Long-run test result
+
+Branch `test/au-long-run`. New case in `tests/content/mission_determinism_test.cpp`: "a campaign mission with AI,
+events and unlocks runs alike across the game's save and load", tags `[game][determinism][mission][ai][save][kam][slow]`.
+Result: **pass**, no divergence found; 48.2 s in Debug (`tools/check.ps1 -BuildDir build/au -Full -Filter "mission.*runs alike"`,
+existing TSK04 case 7.6 s alongside). Skips without `KR_KAM_REMAKE_DIR`, like the TSK04 case.
+
+What it runs:
+
+- Mission **TSK08**, not TSK19: TSK19 has an events file but no unlock file (not in `KR_UNLOCK_MISSIONS`); TSK08 has
+  both (events: message at tick 10, two groups `attackHouse` at 4290), 3 AI hands with attack lines. Seed `20240229`.
+- Data loaded the way the game loads it, from the game's data dir: new compile definition
+  `KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data"` on `kr_content_tests` and
+  `add_dependencies(kr_content_tests kam_reimagined_data)` (`tests/CMakeLists.txt`), so `loadSimData`/`loadImportData`/
+  `rulesFingerprint` read the copied data plus the generated `events/` and `unlocks/`. No machine path in the test.
+- `assembleMatch` with `dynamicFog = true` (the menu default). Classic is the TSK04 case; running both modes took
+  86.5 s, so only dynamic stayed (both passed when run).
+- Game loop: start snapshot, `startCommandLoop`, then `runCommandTick` with `controllerSource(makeControllers(...))` and
+  the command log, 12000 ticks, hash every 50. Hand 0 script: every hand-0 group attacks the nearest AI group's leader
+  (from tick 500, staggered), plus 3 commands queued at tick 6000 so they are pending in the save.
+- Two saves in run A, both taken between ticks after the controllers ran, built as `Shell::currentSave` builds a
+  `SaveFile` (header, session, start snapshot, command log, world, `saveControllers`), written with `writeSave`, read
+  with `loadSave` (world into `makeRulesWorld`), controllers via `restoreControllers(classicControllerFactory)`, log
+  taken over, no start pass: (1) fixed tick 6000; (2) **combat save at tick 5145**, the first tick from 1000 on whose
+  `lastEvents()` hold a `UnitAttacked` with an AI victim hand (coordinator's addition: controller state and the unsaved
+  event between ticks).
+- Checks: run A twice (A vs B) all 240 hashes and the full command log equal; each resumed run: loaded world re-saves
+  byte-equal, its hash equals A's at the save (queue included), controller parts round-trip, every hash after the save
+  equal, command log from the save tick equal (AI commands explicitly; > 0 AI-hand commands after the save), full log
+  equal, final `saveWorld` bytes and final `saveControllers` equal; replay of A's start snapshot plus log with no
+  controller reaches A's final hash.
+- Liveness (dynamic fog): 1 mission message fired, 698 `UnitAttacked` on AI hands, 92 `UnitDied`, houses 104 -> 103.
+
+First run failed once on a test error (A's hash at 6000 was taken before the save-tick commands were queued); fixed in
+the test by hashing at the save itself. No sim defect found.
+
+Not covered: unlock rules are loaded but nothing asserts a lock acted; no randomCondition events (E7a paused); combat
+save tick is not a multiple of 50, so between 5145 and 5150 only the save-point hash is compared.
