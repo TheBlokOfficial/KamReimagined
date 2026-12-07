@@ -14,7 +14,7 @@ domy, jednostki, oddziały i rozkazy w zadanych tickach. Ten sam plik służy te
 | `src/content/include/kr/content/scenario.hpp`, `src/content/src/scenario.cpp` | przekład na świat i wykonawca rozkazów |
 | `src/content/include/kr/content/scenario_expect.hpp`, `src/content/src/scenario_expect.cpp` | `ScenarioEvaluator`: ocena `expect` |
 | `tests/content/scenario_files_test.cpp` | ogólny test: każdy plik z tego katalogu |
-| `tests/content/scenario_checks.hpp` | wspólne kontrole terenu i postoju, próg postoju |
+| `tests/content/scenario_checks.hpp` | wspólne kontrole terenu, postoju i zajętości, próg postoju |
 | `tests/content/scenario_support.hpp` | pomocnicze funkcje testów scenariuszowych |
 | `docs/design/scenario-tests.md` (E2–E8) | motywacja i decyzje; ten README jest specyfikacją |
 
@@ -436,6 +436,7 @@ Ogólny test robi je dla każdego pliku, także bez `expect` (`docs/design/scena
 | zapis i wczytanie | świat zapisany w połowie biegu i wczytany do świeżo wczytanego scenariusza kończy bieg hashem biegu ciągłego |
 | teren | żadna żywa jednostka nie stoi na kaflu nieprzechodnim dla swojej klasy przechodniości (sprawdzane w każdym ticku) |
 | postój | jednostka z akcją marszu nie stoi bez zmiany kafla, kafla docelowego kroku i postępu kroku dłużej niż próg |
+| zajętość | po każdym ticku siatki kafli i wierzchołków świata (`World::occupancy`, `World::vertexOccupancy`) są równe odbudowanym z jednostek (`rebuild`, porównanie `==`, więc podwójne wejście też jest błędem); zgłaszana raz, od pierwszego ticku różnicy (F-164) |
 
 **Kontrolery AI.** Ręka z `players[].ai` ma w biegach swój kontroler: bieg ze świeżo wczytanego pliku tworzy go od
 nowa, wczytanie zapisu odtwarza go ze stanem z zapisu. Powtórka odtwarza dziennik rozkazów bez
@@ -462,6 +463,7 @@ ostrzeżeniu. Każdy wiersz nazywa kontrolę, tick i jednostkę albo wartość:
 | `expect`, `by` / `during` | `expect[0] at 500 (by 500): unit scout at (12,3), expected inside [20,0,29,15]` |
 | teren | `terrain at tick 87: unit #4 (sword_fighter) at (13,8) stands on a tile it cannot pass` |
 | postój | `stall at tick 143: unit #5 (sword_fighter) at (11,10) has not stepped for 101 ticks (limit 100)` |
+| zajętość | `occupancy at tick 40: the world's tile or vertex grid differs from a rebuild from its units` |
 | powtórka | `replay at tick 120: hash <a> differs from the first run's <b>` |
 | zapis i wczytanie | `save/load: saved at tick 200, the hash at tick 1000 is <a>, the continuous run's is <b>` |
 

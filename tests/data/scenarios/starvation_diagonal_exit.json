@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "F-164, starve path: a woodcutter with condition 4 starves inside its house while a swordsman stands on the tile below the door, so it steps out diagonally (Q1 row 8 b) on tick 40 and dies outside. Before the fix, starve's leaveHouse took the diagonal vertex and the step-0 rule took it again in the same update, so one use leaked; the per-tick occupancy check catches it.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "hut", "type": "woodcutter", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "cutter", "type": "woodcutter", "owner": 0, "at": [8, 12], "condition": 4 } ],
+  "groups": [ { "id": "blocker", "type": "sword_fighter", "owner": 0, "at": [9, 12], "count": 1, "columns": 1, "facing": "N" } ],
+  "orders": [ { "tick": 22, "group": "blocker", "walk": [9, 11], "facing": "N" } ],
+  "checks": { "stall": false },
+  "expect": [
+    { "during": [30, 39], "unit": "cutter", "alive": true, "insideHouse": true },
+    { "during": [36, 60], "group": "blocker", "inside": [9, 11, 9, 11] },
+    { "at": 40, "unit": "cutter", "condition": 0, "insideHouse": false },
+    { "by": 50, "unit": "cutter", "inside": [8, 11, 10, 11] },
+    { "at": 60, "unit": "cutter", "alive": false }
+  ]
+}

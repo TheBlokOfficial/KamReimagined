@@ -4,6 +4,7 @@
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/house.hpp>
+#include <kr/sim/occupancy.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
@@ -15,7 +16,7 @@
 #include <vector>
 
 // The checks every scenario file passes without an `expect` entry (docs/design/scenario-tests.md E8): the
-// two per-tick ones, terrain and stall. The hash checks (replay, save and load) are in
+// per-tick ones, terrain, stall and occupancy. The hash checks (replay, save and load) are in
 // scenario_files_test.cpp because they need whole runs.
 namespace kr::content::testing {
 
@@ -57,10 +58,12 @@ namespace kr::content::testing {
                     checkStall(world, tick, id, unit);
                 }
             });
+            checkOccupancy(world, tick);
         }
 
         [[nodiscard]] const std::vector<std::string>& terrainFailures() const noexcept { return m_terrain; }
         [[nodiscard]] const std::vector<std::string>& stallFailures() const noexcept { return m_stall; }
+        [[nodiscard]] const std::vector<std::string>& occupancyFailures() const noexcept { return m_occupancy; }
 
     private:
         // What a walker looked like the last tick; `ticks` counts the ticks it looked the same.
@@ -148,12 +151,33 @@ namespace kr::content::testing {
             state = {id, unit.tile, unit.next, unit.step, 0};
         }
 
+        // The world's tile and vertex grids equal a rebuild from its units after every tick, not only on the
+        // world's own debug check ticks (F-164: a vertex entered twice leaks and blocks the other diagonal
+        // for good). Reported once, from the first tick they differ.
+        void checkOccupancy(const sim::World& world, std::uint32_t tick) {
+            if (m_occupancyReported) {
+                return;
+            }
+            const std::int32_t width = world.terrain().width();
+            const std::int32_t height = world.terrain().height();
+            sim::UnitOccupancy tiles(width, height);
+            sim::VertexOccupancy vertices(width, height);
+            const bool valid = tiles.rebuild(world.units()) && vertices.rebuild(world.units());
+            if (!valid || tiles != world.occupancy() || vertices != world.vertexOccupancy()) {
+                m_occupancyReported = true;
+                report(m_occupancy, "occupancy at tick " + std::to_string(tick) +
+                                        ": the world's tile or vertex grid differs from a rebuild from its units");
+            }
+        }
+
         bool m_stallOn = true;
+        bool m_occupancyReported = false;
         std::uint32_t m_stallTicks = kDefaultStallTicks;
         std::vector<WalkState> m_walk;       // by unit slot
         std::vector<bool> m_terrainReported; // by unit slot
         std::vector<std::string> m_terrain;
         std::vector<std::string> m_stall;
+        std::vector<std::string> m_occupancy;
     };
 
 }
