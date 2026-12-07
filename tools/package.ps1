@@ -7,6 +7,8 @@
 # Usage, from the repository or worktree root:
 #   tools/package.ps1
 #   tools/package.ps1 -BuildDir build/<name>
+# Named parameters only: a bare word such as `run` would otherwise become the build directory.
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$BuildDir = "build/package",
     [string]$MainCheckout = "D:/Projekty/KamReimagined"
