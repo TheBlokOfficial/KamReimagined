@@ -40,8 +40,10 @@ per area for fixes, a full check, then the marker moves. Every end report states
 
 ## Overrides
 
-**Subagent budget (trial from 2026-12-07).** 150k for `opus` slices, 100k for `sonnet`. Goal: as few `partial`
-returns as possible. Review after a few sessions by how many slices still return `partial`; revert if it does not help.
+context-budget: opus 150k, sonnet 100k
+
+**Subagent budget (trial from 2026-12-07, needs Heliotrop ≥ 4.5.0).** Goal: as few `partial` returns as possible.
+Review after a few sessions by how many slices still return `partial`; revert if it does not help.
 
 ## Checks
 
