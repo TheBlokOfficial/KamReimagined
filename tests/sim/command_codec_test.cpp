@@ -81,7 +81,8 @@ namespace {
                                         .tile = {-3, 70000}}},
             {.hand = 19,
              .command =
-                 kr::sim::OrderGroupFeed{.group = EntityId<kr::sim::Group>{.slot = 308, .generation = 12}}},
+                 kr::sim::OrderGroupFeed{.group = EntityId<kr::sim::Group>{.slot = 308, .generation = 12},
+                                         .hungryOnly = true}},
             {.hand = 20,
              .command =
                  kr::sim::SetMarketWares{.house = EntityId<kr::sim::House>{.slot = 309, .generation = 13},
@@ -182,8 +183,8 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& rally = std::get<kr::sim::SetRallyPoint>(decoded->at(22).command);
     CHECK((rally.house == EntityId<kr::sim::House>{.slot = 307, .generation = 11} &&
            rally.tile == kr::sim::TilePos{-3, 70000}));
-    CHECK(std::get<kr::sim::OrderGroupFeed>(decoded->at(23).command).group ==
-          EntityId<kr::sim::Group>{.slot = 308, .generation = 12});
+    const auto& feed = std::get<kr::sim::OrderGroupFeed>(decoded->at(23).command);
+    CHECK((feed.group == EntityId<kr::sim::Group>{.slot = 308, .generation = 12} && feed.hungryOnly));
     const auto& wares = std::get<kr::sim::SetMarketWares>(decoded->at(24).command);
     CHECK((wares.house == EntityId<kr::sim::House>{.slot = 309, .generation = 13} &&
            wares.side == kr::sim::MarketSide::To && wares.ware == 27));

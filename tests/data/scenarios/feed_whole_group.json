@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "The player's feed (KaM Remake OrderFood with aHungryOnly False) in feed_hungry_only.json's world: every member of the group of four (conditions 300, 360, 361, 1000) is below feedBelow 1485, so all four ask, four of five bread leave the store and every member is refilled.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 },
+    { "id": "serf2", "type": "serf", "owner": 0, "at": [7, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [12, 10], "count": 4, "columns": 2, "facing": "E", "conditions": [300, 360, 361, 1000] } ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "at": 600, "group": "army", "foodRequested": false, "conditionMin": 2000, "conditionMax": 2699 },
+    { "during": [600, 900], "house": "store", "inputMin": { "bread": 1 }, "inputMax": { "bread": 1 } }
+  ]
+}

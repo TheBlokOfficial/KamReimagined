@@ -108,6 +108,7 @@ namespace kr::sim {
             ar.value(command.tile.y);
         } else if constexpr (std::is_same_v<T, OrderGroupFeed>) {
             EntityId<Group>::visit(ar, command.group);
+            ar.value(command.hungryOnly);
         } else if constexpr (std::is_same_v<T, SetMarketWares>) {
             EntityId<House>::visit(ar, command.house);
             ar.value(command.side);

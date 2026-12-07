@@ -176,9 +176,13 @@ namespace kr::sim {
     };
 
     // ADR-0020 F2: every member below the feed threshold without a pending request asks for one piece of
-    // food; a repeat adds nothing for members still waiting.
+    // food; a repeat adds nothing for members still waiting. `hungryOnly` narrows it to the members at or
+    // below the hunger threshold (KaM Remake's OrderFood aHungryOnly, which its AI sends while it builds).
+    // A player order clears the group's offenders, an AI hand's does not (KM_AIGeneral: it may be
+    // following an attacker).
     struct OrderGroupFeed {
         EntityId<Group> group;
+        bool hungryOnly = false;
     };
 
     // The side of a market trade SetMarketWares sets: the ware traded away or the ware bought.

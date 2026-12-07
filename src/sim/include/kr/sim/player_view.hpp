@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/core/random.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
@@ -7,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 
 namespace kr::sim {
 
@@ -70,6 +72,19 @@ namespace kr::sim {
         // attacker's id is empty unless this hand knows it (knowsUnit), as an attack order needs it; its
         // hand and kind stay, as Remake's notification gives them.
         void forEachAttackOnOwn(const std::function<void(const UnitAttacked&)>& visit) const;
+
+        // Rules data, not state: the unit types by id (keys, group types, kinds) and the condition rules.
+        [[nodiscard]] const data::UnitTypeTable& unitTypes() const noexcept;
+        // Of a living own house, false for any other id: its type equips warriors (a barracks), and its
+        // `equips` list names `unitType`, as EquipWarriors requires.
+        [[nodiscard]] bool isBarracks(EntityId<House> id) const noexcept;
+        [[nodiscard]] bool barracksEquips(EntityId<House> id, std::uint8_t unitType) const noexcept;
+        // The ware ids one warrior of `unitType` costs, one piece each (a ware id >= kWareCount is never in
+        // stock); empty for an unknown type.
+        [[nodiscard]] std::span<const std::uint8_t> equipCost(std::uint8_t unitType) const noexcept;
+        // The RngDomain::Ai stream of `subject` and `salt` on this tick, keyed by the match seed: the same
+        // tick, subject and salt always give the same numbers, so a controller keeps no RNG state.
+        [[nodiscard]] core::RandomStream aiRandom(std::uint32_t subject, std::uint16_t salt = 0) const noexcept;
 
     private:
         // The living own group's flag bearer, null for any other id.

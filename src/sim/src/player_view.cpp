@@ -2,10 +2,14 @@
 #include <kr/sim/group_combat.hpp>
 #include <kr/sim/house_cells.hpp>
 #include <kr/sim/player_view.hpp>
+#include <kr/sim/rng_domain.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_event.hpp>
 
+#include <algorithm>
+#include <string>
 #include <variant>
+#include <vector>
 
 namespace kr::sim {
 
@@ -119,6 +123,39 @@ namespace kr::sim {
             }
             visit(seen);
         }
+    }
+
+    const data::UnitTypeTable& PlayerView::unitTypes() const noexcept {
+        return m_world->unitDefinitions().types;
+    }
+
+    bool PlayerView::isBarracks(EntityId<House> id) const noexcept {
+        const House* house = m_world->houses().get(id);
+        return house != nullptr && m_world->houses().isAlive(id) && house->owner == m_hand &&
+               house->type < m_world->houseTypes().types.size() &&
+               !m_world->houseTypes().types[house->type].equips.empty();
+    }
+
+    bool PlayerView::barracksEquips(EntityId<House> id, std::uint8_t unitType) const noexcept {
+        const auto& types = m_world->unitDefinitions().types.types;
+        if (!isBarracks(id) || unitType >= types.size()) {
+            return false;
+        }
+        const std::vector<std::string>& equips =
+            m_world->houseTypes().types[m_world->houses().get(id)->type].equips;
+        return std::ranges::find(equips, types[unitType].key) != equips.end();
+    }
+
+    std::span<const std::uint8_t> PlayerView::equipCost(std::uint8_t unitType) const noexcept {
+        return m_world->equipCost(unitType);
+    }
+
+    core::RandomStream PlayerView::aiRandom(std::uint32_t subject, std::uint16_t salt) const noexcept {
+        return core::RandomStream(core::RngKey{.seed = m_world->seed(),
+                                               .domain = static_cast<std::uint16_t>(RngDomain::Ai),
+                                               .salt = salt,
+                                               .subject = subject,
+                                               .nonce = m_world->tickCount()});
     }
 
     void PlayerView::forEachKnownEnemyHouse(const Visitor<House>& visit) const {

@@ -484,6 +484,11 @@ namespace kr::sim {
         bool leaveHouse(EntityId<Unit> unit);
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }
+        // B5: the ware ids one warrior of `unitType` costs; empty for an unknown type.
+        [[nodiscard]] std::span<const std::uint8_t> equipCost(std::uint8_t unitType) const noexcept {
+            return unitType < m_equipCosts.size() ? std::span<const std::uint8_t>(m_equipCosts[unitType])
+                                                  : std::span<const std::uint8_t>();
+        }
         [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept { return m_passabilityRules; }
         [[nodiscard]] const TreeRules& treeRules() const noexcept { return m_treeRules; }
         [[nodiscard]] const std::vector<data::HouseEconomy>& houseEconomy() const noexcept {
