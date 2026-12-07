@@ -41,6 +41,25 @@ namespace {
                                  .target = data::AiAttackTarget::ClosestHouseFromStart,
                                  .x = 0,
                                  .y = 0});
+        setup.armyType = data::AiArmyType::IronAndLeather;
+        setup.equipRateIron = 350;
+        setup.equipRateLeather = 65535;
+        setup.maxSoldiers = -7;
+        setup.noBuild = true;
+        return setup;
+    }
+
+    // The version 3 army settings at the end: army type u8, two rates u16, max soldiers i32, noBuild bool.
+    constexpr std::size_t kArmyBytes = 10;
+
+    // What an older version loads: the army settings it did not have stay at their defaults.
+    data::AiSetup withDefaultArmy(data::AiSetup setup) {
+        const data::AiSetup defaults;
+        setup.armyType = defaults.armyType;
+        setup.equipRateIron = defaults.equipRateIron;
+        setup.equipRateLeather = defaults.equipRateLeather;
+        setup.maxSoldiers = defaults.maxSoldiers;
+        setup.noBuild = defaults.noBuild;
         return setup;
     }
 
@@ -71,17 +90,35 @@ TEST_CASE("AiSetup refuses other versions, cut or trailing bytes and bad values"
     trailing.push_back(std::byte{0});
     CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, trailing));
 
-    // The last attack's target byte sits 5 bytes from the end (x and y u16 follow).
-    bytes[bytes.size() - 5] = std::byte{4};
+    // The army type is the first of the army settings at the end.
+    std::vector<std::byte> badArmy = bytes;
+    badArmy[badArmy.size() - kArmyBytes] = std::byte{4};
+    CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, badArmy));
+
+    // The last attack's target byte sits 5 bytes before the army settings (x and y u16 follow).
+    bytes[bytes.size() - kArmyBytes - 5] = std::byte{4};
     CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, bytes));
 
-    // Without attacks the last position's group type byte sits 8 bytes from the end (radius u16, backLine
-    // bool, attack count u32 follow).
+    // Without attacks the last position's group type byte sits 8 bytes before the army settings (radius
+    // u16, backLine bool, attack count u32 follow).
     data::AiSetup noAttacks = sampleSetup();
     noAttacks.attacks.clear();
     std::vector<std::byte> defenceOnly = data::saveAiSetup(noAttacks);
-    defenceOnly[defenceOnly.size() - 8] = std::byte{4};
+    defenceOnly[defenceOnly.size() - kArmyBytes - 8] = std::byte{4};
     CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, defenceOnly));
+}
+
+// A save written before the army settings keeps its AI hand: version 2 is the version 3 bytes without
+// them, and loads with Remake's defaults.
+TEST_CASE("AiSetup loads version 2 bytes with default army settings", "[data][save]") {
+    std::vector<std::byte> bytes = data::saveAiSetup(sampleSetup());
+    bytes.resize(bytes.size() - kArmyBytes);
+
+    const std::optional<data::AiSetup> loaded = data::loadAiSetup(2, bytes);
+    REQUIRE(loaded);
+    CHECK(*loaded == withDefaultArmy(sampleSetup()));
+
+    CHECK_FALSE(data::loadAiSetup(2, data::saveAiSetup(sampleSetup()))); // version 3 bytes are trailing in 2
 }
 
 // A save written before attacks existed keeps its AI hand: version 1 is the version 2 bytes without the
@@ -90,12 +127,12 @@ TEST_CASE("AiSetup loads version 1 bytes without attacks", "[data][save]") {
     data::AiSetup setup = sampleSetup();
     setup.attacks.clear();
     std::vector<std::byte> bytes = data::saveAiSetup(setup);
-    bytes.resize(bytes.size() - 4);
+    bytes.resize(bytes.size() - kArmyBytes - 4);
 
     const std::optional<data::AiSetup> loaded = data::loadAiSetup(1, bytes);
     REQUIRE(loaded);
-    CHECK(*loaded == setup);
+    CHECK(*loaded == withDefaultArmy(setup));
 
-    CHECK_FALSE(data::loadAiSetup(1, data::saveAiSetup(sampleSetup()))); // version 2 bytes are trailing in 1
+    CHECK_FALSE(data::loadAiSetup(1, data::saveAiSetup(sampleSetup()))); // version 3 bytes are trailing in 1
     CHECK_FALSE(data::loadAiSetup(0, bytes));
 }

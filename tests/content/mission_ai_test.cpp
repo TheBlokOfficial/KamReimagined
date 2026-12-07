@@ -55,6 +55,32 @@ TEST_CASE("SET_AI_PLAYER hands get their start position, troop params and defenc
                                                            .backLine = true}});
 }
 
+// S4b: the barracks settings; EQUIP_RATE sets both rates, a later field overrides, out of range is ignored.
+TEST_CASE("SET_AI_ARMY_TYPE, SET_AI_NO_BUILD, equip rates and MAX_SOLDIER land on the hand", "[content][ai]") {
+    const auto setups = read("!SET_CURR_PLAYER 1 !SET_AI_PLAYER !SET_AI_ARMY_TYPE 2 !SET_AI_ARMY_TYPE 4 "
+                             "!SET_AI_NO_BUILD !SET_AI_CHARACTER EQUIP_RATE 700 "
+                             "!SET_AI_CHARACTER EQUIP_RATE_LEATHER 600 "
+                             "!SET_AI_CHARACTER EQUIP_RATE_IRON 70000 " // over a Word: ignored
+                             "!SET_AI_CHARACTER EQUIP_RATE_LEATHER -1 " // ignored
+                             "!SET_AI_CHARACTER MAX_SOLDIER 40 "
+                             "!SET_CURR_PLAYER 2 !SET_AI_PLAYER !SET_AI_CHARACTER EQUIP_RATE_IRON 350");
+    REQUIRE(setups[1].has_value());
+    const kr::data::AiSetup& first = *setups[1];
+    CHECK(first.armyType == kr::data::AiArmyType::Iron);
+    CHECK(first.noBuild);
+    CHECK(first.equipRateIron == 700);
+    CHECK(first.equipRateLeather == 600);
+    CHECK(first.maxSoldiers == 40);
+
+    REQUIRE(setups[2].has_value());
+    const kr::data::AiSetup& second = *setups[2];
+    CHECK(second.armyType == kr::data::AiArmyType::IronThenLeather);
+    CHECK_FALSE(second.noBuild);
+    CHECK(second.equipRateIron == 350);
+    CHECK(second.equipRateLeather == 1000);
+    CHECK(second.maxSoldiers == -1);
+}
+
 // The lines as TSK02.dat and TSK05.dat write them: every field, TAKEALL without a number, CLEAR after COPY.
 TEST_CASE("SET_AI_ATTACK records are stored by COPY_AI_ATTACK in the campaign's form", "[content][ai]") {
     const auto setups = read("!SET_CURR_PLAYER 1 !SET_AI_PLAYER "

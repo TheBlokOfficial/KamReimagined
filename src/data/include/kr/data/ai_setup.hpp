@@ -60,6 +60,10 @@ namespace kr::data {
         friend bool operator==(const AiAttack&, const AiAttack&) = default;
     };
 
+    // SET_AI_ARMY_TYPE 0..3, in that order: which warriors the barracks equip.
+    enum class AiArmyType : std::uint8_t { IronThenLeather, Leather, Iron, IronAndLeather };
+    inline constexpr std::size_t kAiArmyTypeCount = 4;
+
     // The classic AI's mission settings of one hand (ADR-0030 "Mission data"); defaults are Remake's.
     struct AiSetup {
         std::uint16_t startX = 1; // SET_AI_START_POSITION, 0-based
@@ -67,17 +71,23 @@ namespace kr::data {
         std::array<AiTroopParams, kUnitGroupTypeCount> troops{}; // by UnitGroupType
         std::vector<AiDefencePosition> defence;                  // list order is fill priority
         std::vector<AiAttack> attacks;                           // in COPY_AI_ATTACK order
+        AiArmyType armyType = AiArmyType::IronThenLeather;
+        std::uint16_t equipRateIron = 500; // EQUIP_RATE_IRON: least ticks between two iron equips
+        std::uint16_t equipRateLeather = 1000;
+        std::int32_t maxSoldiers = -1; // MAX_SOLDIER: army size cap, -1 none (below -1 caps like 0)
+        bool noBuild = false;          // SET_AI_NO_BUILD
 
         friend bool operator==(const AiSetup&, const AiSetup&) = default;
     };
 
     // Version of the saveAiSetup bytes; a save keeps it next to them (ai::Controller::setupVersion).
-    // Version 2 added the attacks; loadAiSetup still reads version 1 (no attacks).
-    inline constexpr std::uint32_t kAiSetupVersion = 2;
+    // Version 2 added the attacks, version 3 the army settings after them; loadAiSetup still reads
+    // versions 1 (no attacks) and 2, with the missing fields at their defaults.
+    inline constexpr std::uint32_t kAiSetupVersion = 3;
 
     [[nodiscard]] std::vector<std::byte> saveAiSetup(const AiSetup& setup);
 
-    // Reads version 1 and kAiSetupVersion. Nullopt for an unknown version, short or trailing bytes, or a
+    // Reads versions 1 to kAiSetupVersion. Nullopt for an unknown version, short or trailing bytes, or a
     // value out of range.
     [[nodiscard]] std::optional<AiSetup> loadAiSetup(std::uint32_t version, std::span<const std::byte> bytes);
 

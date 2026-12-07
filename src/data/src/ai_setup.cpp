@@ -9,6 +9,7 @@ namespace kr::data {
         constexpr std::size_t kAttackBytes = 21;
         constexpr std::uint8_t kDirectionCount = 8;
         constexpr std::uint32_t kFirstAttackVersion = 2;
+        constexpr std::uint32_t kFirstArmyVersion = 3;
 
     }
 
@@ -42,11 +43,16 @@ namespace kr::data {
             writer.writeU16(attack.x);
             writer.writeU16(attack.y);
         }
+        writer.writeU8(static_cast<std::uint8_t>(setup.armyType));
+        writer.writeU16(setup.equipRateIron);
+        writer.writeU16(setup.equipRateLeather);
+        writer.writeI32(setup.maxSoldiers);
+        writer.writeBool(setup.noBuild);
         return writer.takeBuffer();
     }
 
     std::optional<AiSetup> loadAiSetup(std::uint32_t version, std::span<const std::byte> bytes) {
-        if (version != kAiSetupVersion && version != 1) {
+        if (version < 1 || version > kAiSetupVersion) {
             return std::nullopt;
         }
         core::BinaryReader reader(bytes);
@@ -96,6 +102,17 @@ namespace kr::data {
                 if (type >= kAiAttackTypeCount || target >= kAiAttackTargetCount) {
                     return std::nullopt;
                 }
+            }
+        }
+        if (version >= kFirstArmyVersion) {
+            const std::uint8_t armyType = reader.readU8();
+            setup.armyType = static_cast<AiArmyType>(armyType);
+            setup.equipRateIron = reader.readU16();
+            setup.equipRateLeather = reader.readU16();
+            setup.maxSoldiers = reader.readI32();
+            setup.noBuild = reader.readBool();
+            if (armyType >= kAiArmyTypeCount) {
+                return std::nullopt;
             }
         }
         if (!reader.ok() || reader.remaining() != 0) {
