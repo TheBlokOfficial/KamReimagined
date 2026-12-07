@@ -47,6 +47,7 @@ namespace kr::sim {
             const std::vector<data::FieldStage>& stages = corn ? m_fieldStages.corn : m_fieldStages.wine;
             const std::optional<std::size_t> before =
                 data::fieldStageIndex(stages, field->age, field->stubble);
+            const FieldEntry old = *field;
             ++field->age;
             if (field->age >= (corn ? m_fieldStages.cornRipenAt : m_fieldStages.wineRipenAt)) {
                 field->age = 255;
@@ -54,6 +55,8 @@ namespace kr::sim {
             if (const std::optional<std::size_t> after =
                     data::fieldStageIndex(stages, field->age, field->stubble);
                 after && after != before) {
+                // Journalled like setField, so a hand that does not see the tile remembers the old stage.
+                m_fieldWrites.emplace_back(tile, old);
                 if (!stages[*after].keepObject) {
                     setTreeObject(tile, stages[*after].object, dirty);
                 }

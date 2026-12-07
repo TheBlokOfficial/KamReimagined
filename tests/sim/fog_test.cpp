@@ -8,9 +8,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -162,6 +164,27 @@ TEST_CASE("Fog survives a save and load: same hash, viewers rebuilt from the sou
             CHECK(loaded.fog().isExplored(0, {x, y}) == world.fog().isExplored(0, {x, y}));
         }
     }
+}
+
+// Audit AU 1a: a source whose stamp covers tiles its hand never explored is no state the sim produces.
+TEST_CASE("A load rejects a fog source over tiles its hand has not explored", "[sim][fog]") {
+    const World world = walkedWorld(0);
+    auto bytes = saveState(world);
+    const auto fog = saveState(world.fog());
+    const auto fogAt = std::ranges::search(bytes, fog);
+    REQUIRE(fogAt.begin() != bytes.end());
+    const std::span<const std::uint8_t> plane = world.fog().exploredBits(0);
+    REQUIRE_FALSE(plane.empty());
+    std::vector<std::byte> pattern;
+    for (const std::uint8_t bits : plane) {
+        pattern.push_back(static_cast<std::byte>(bits));
+    }
+    const auto planeAt = std::ranges::search(fogAt, pattern);
+    REQUIRE(planeAt.begin() != fogAt.end());
+    REQUIRE(std::ranges::search(planeAt.end(), fogAt.end(), pattern.begin(), pattern.end()).empty());
+    std::ranges::fill(planeAt, std::byte{0});
+    World target = makeWorld();
+    CHECK(loadState(bytes, target) == ReadError::InvalidValue);
 }
 
 TEST_CASE("Shared fog survives a save and load for every hand", "[sim][fog]") {

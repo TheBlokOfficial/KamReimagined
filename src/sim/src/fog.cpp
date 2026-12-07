@@ -188,6 +188,7 @@ namespace kr::sim {
         return nullptr;
     }
 
+    // The reference points into m_unitStamps, which the next call may grow: use it before calling again.
     const std::vector<FogState::Offset>& FogState::unitStamp(std::uint8_t radius) {
         if (m_unitStamps.size() <= radius) {
             m_unitStamps.resize(std::size_t{radius} + 1);
@@ -200,6 +201,7 @@ namespace kr::sim {
         return stamp;
     }
 
+    // The reference points into m_houseStamps, which the next call may grow: use it before calling again.
     const std::vector<FogState::Offset>& FogState::houseStamp(const data::HouseTypeTable& houseTypes,
                                                               std::uint8_t type, std::uint8_t radius) {
         for (const HouseStamp& stamp : m_houseStamps) {
