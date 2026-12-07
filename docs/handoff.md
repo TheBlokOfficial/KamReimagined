@@ -11,9 +11,7 @@ fails while its untracked recon copy sits in the main checkout: move the copy as
 
 **Open decisions.** In ADR-0034 under open questions, each with its recommendation: networking library (ENet, at the
 start of phase 8, needs consent), multiplayer cap 12, fair AI by default, generator on the existing tileset first,
-import from the original only on a decision to publish. Nothing is pushed: `main` and tag `v0.1.0` are local; push on
-the owner's word.
-
+import from the original only on a decision to publish.
 **Start with.** AU, the risk audit, by the procedure in the contract `## Workflow` (Risk audit), scope in `status.md`
 `## Audyt`.
 
