@@ -34,6 +34,7 @@ straight to `main`.
 | Remake research | `research/kam-remake/<topic>.md` | What Remake does, with `path:line` citations; index in [research/kam-remake/README.md](research/kam-remake/README.md) | per research slice | when wrong; never for age | ≤ 10 KB per note |
 | Technology research | `research/tech-stack/<topic>.md` | Comparison of libraries or techniques before an ADR | before a technology ADR | never | |
 | Workflow research | `research/agent-workflow/` | Measurements of agent work behind the workflow rules | when a workflow rule is measured | when the rule it backs is gone | |
+| Changelog | `/CHANGELOG.md` (repo root) | Player-visible changes per release | exists once; a line under `[Unreleased]` with each merged player-visible change, and the section gets its version and date when the tag is made | never; entries stay | one short line per change |
 | Handover note | `handoff.md` | What the next session needs that `status.md` does not hold | at the end of a session that leaves work in flight, a trap or an open decision | by the next session at its end | ~30 lines |
 
 ## Templates

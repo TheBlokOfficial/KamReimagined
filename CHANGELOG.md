@@ -1,0 +1,21 @@
+# Changelog
+
+Player-visible changes per release, newest first. Versions follow [Semantic Versioning](https://semver.org/): `0.x`
+until the first complete public release; the version lives in the top-level `project()` of `CMakeLists.txt`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-07
+
+First versioned build, a snapshot of the work so far.
+
+- World from Remake's TSK and TPR missions: terrain, objects, houses, units, camera and minimap.
+- Full economy: construction, serfs and logistics, production chains, food, the marketplace and the ware distribution.
+- Army: recruitment and equipment in the barracks, group orders, formations, combat, hungry groups.
+- Fog of war.
+- Game loop: main menu, mission start, objectives, victory and defeat screens, pause menu with save and load, building
+  unlocks, sound, loading screen.
+- Enemy AI of the classic missions: defence positions, response to attacks, attacks.
+- Mission events: messages, unit orders, reactions to attacks.
+- Message log with hungry-group alerts.
+- Version label in the main menu and in `crash.log`.
