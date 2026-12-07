@@ -143,6 +143,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Same gap on the campaigns page: pressing the B-022b memo should take `m_keyList` off the campaign list, so its selection turns grey as in Remake.
 - **B-060** (2026-12-06) The index table of `deviations.md` lacks entries #62–64.
 - **B-061** (2026-12-06) The save container version has no layout test like the world version's fingerprint test, so a forgotten bump of `kSaveContainerVersion` goes unnoticed. [saves.md](architecture/saves.md)
+- **B-066** (2026-12-07) Phase 8: peers receive the host's start snapshot instead of building the world locally (owner's decision, AU audit). Today the start world depends on the local hand (`--hand` clears that hand's AI setup, which changes the hashed controller type and fog), so local assembly would desync at tick 0; the snapshot also removes the mission-events path lookup and the gaps in the rules fingerprint. [2-determinism.md](recon/au-audit-recon/2-determinism.md)
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
 
 ## Campaigns and events
