@@ -150,6 +150,33 @@ namespace {
     }
 }
 
+namespace {
+    const char* const kFirstAttackScript =
+        "var iGroup: array [0..3] of Integer;\n"
+        "var bUnitsAttacked: Boolean;\n"
+        "procedure OnMissionStart;\n"
+        "begin\n"
+        "\tiGroup[0] := States.GroupAt(55,71);\n"
+        "\tiGroup[1] := States.GroupAt(51,62);\n"
+        "\tiGroup[2] := States.GroupAt(58,63);\n"
+        "\tiGroup[3] := States.GroupAt(46,73);\n"
+        "end;\n"
+        "procedure OnUnitAttacked(aUnitID, aAttackerID: Integer);\n"
+        "var g: Byte;\n"
+        "begin\n"
+        "\tif not bUnitsAttacked then\n"
+        "\t\tif ((States.UnitOwner(aUnitID) = 4) and (States.UnitOwner(aAttackerID) = 0)) then\n"
+        "\t\tbegin\n"
+        "\t\t\tfor g := 0 to Length(iGroup) -1 do\n"
+        "\t\t\tbegin\n"
+        "\t\t\t\tActions.GroupOrderHalt(iGroup[g]);\n"
+        "\t\t\t\tActions.GroupOrderAttackUnit(iGroup[g], aAttackerID);\n"
+        "\t\t\tend;\n"
+        "\t\t\tbUnitsAttacked := true;\n"
+        "\t\tend;\n"
+        "end;\n";
+}
+
 TEST_CASE("the armies-dead message of TSK01 imports as all(count 3 == 0, count 4 == 0)",
           "[asset_import][events]") {
     const asset_import::EventImportResult result = importScript(kArmiesDeadScript);
@@ -197,9 +224,50 @@ TEST_CASE("TSK01's armies-dead message is imported from the real script", "[asse
     const asset_import::EventImportResult result = importScript(text);
     INFO(result.error);
     REQUIRE(result.ok());
-    REQUIRE(result.events->events.size() == 1);
-    CHECK(*result.events == *importScript(kArmiesDeadScript).events);
+    REQUIRE(result.events->events.size() == 2);
+    CHECK(result.events->events[0] == importScript(kArmiesDeadScript).events->events[0]);
+    CHECK(result.events->events[1] == *importScript(kFirstAttackScript).events->events.begin());
     const data::MissionEventsResult back = data::parseMissionEvents(data::writeMissionEvents(*result.events));
     REQUIRE(back.ok());
     CHECK(*back.events == *result.events);
+}
+
+TEST_CASE("the first-attack response of TSK01 halts and attacks with the four start groups",
+          "[asset_import][events]") {
+    const asset_import::EventImportResult result = importScript(kFirstAttackScript);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    REQUIRE(result.events->events.size() == 1);
+    const data::MissionEvent& event = result.events->events[0];
+    CHECK(event.when.empty());
+    REQUIRE(event.on.has_value());
+    CHECK(*event.on == data::EventAttacked{4, 0});
+    const std::vector<data::EventTile> tiles{{54, 70}, {50, 61}, {57, 62}, {45, 72}};
+    REQUIRE(event.actions.size() == 8);
+    for (std::size_t g = 0; g < tiles.size(); ++g) {
+        CHECK(std::get<data::HaltAction>(event.actions[2 * g]) == data::HaltAction{tiles[g]});
+        CHECK(std::get<data::AttackUnitAction>(event.actions[2 * g + 1]) == data::AttackUnitAction{tiles[g]});
+    }
+    const data::MissionEventsResult back = data::parseMissionEvents(data::writeMissionEvents(*result.events));
+    INFO(back.error);
+    REQUIRE(back.ok());
+    CHECK(*back.events == *result.events);
+}
+
+TEST_CASE("a first-attack response off the known shape is refused with its line", "[asset_import][events]") {
+    auto refusedWith = [](const std::string& from, const std::string& to) {
+        std::string text = kFirstAttackScript;
+        text.replace(text.find(from), from.size(), to);
+        const asset_import::EventImportResult result = importScript(text);
+        return !result.ok() && result.error.starts_with("script line ");
+    };
+    CHECK(refusedWith("bUnitsAttacked := true;", "bOther := true;"));
+    CHECK(refusedWith(") and (", ") or ("));
+    CHECK(refusedWith("UnitOwner(aUnitID) = 4", "UnitOwner(aUnitID) <> 4"));
+    CHECK(refusedWith("UnitOwner(aUnitID) = 4", "UnitOwner(aUnitID) = 16"));
+    CHECK(refusedWith("iGroup[3] := States.GroupAt(46,73)", "iGroup[4] := States.GroupAt(46,73)"));
+    CHECK(refusedWith("GroupOrderAttackUnit(iGroup[g], aAttackerID)",
+                      "GroupOrderAttackUnit(iGroup[g], aUnitID)"));
+    CHECK(refusedWith("\t\t\tbUnitsAttacked := true;",
+                      "\t\t\tbUnitsAttacked := true;\n\t\t\tbUnitsAttacked := true;"));
 }
