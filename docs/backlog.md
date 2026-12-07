@@ -142,7 +142,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Fix: `setKeyList` in `LoadSidebar::open`; check first that arrow keys in the list do not clash with camera scrolling.
   - Same gap on the campaigns page: pressing the B-022b memo should take `m_keyList` off the campaign list, so its selection turns grey as in Remake.
 - **B-060** (2026-12-06) The index table of `deviations.md` lacks entries #62–64.
-- **B-061** (2026-12-06) The save container version has no layout test like the world version's fingerprint test, so a forgotten bump of `kSaveContainerVersion` goes unnoticed. [saves.md](architecture/saves.md)
 - **B-066** (2026-12-07) Phase 8: peers receive the host's start snapshot instead of building the world locally (owner's decision, AU audit). Today the start world depends on the local hand (`--hand` clears that hand's AI setup, which changes the hashed controller type and fog), so local assembly would desync at tick 0; the snapshot also removes the mission-events path lookup and the gaps in the rules fingerprint. [2-determinism.md](recon/au-audit-recon/2-determinism.md)
 - **B-067** (2026-12-07) Agent builds dominate session time: every worktree builds from scratch and `check.ps1` serialises them. Owner approved ccache (a new tool) on 2026-12-07.
   - First measure one agent run: cold build, quick suite and queue wait. Then add ccache to the build (MinGW, `base_dir` so worktree paths share hits) and measure again.

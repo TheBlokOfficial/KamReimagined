@@ -22,14 +22,15 @@ Branch `fix/content-au-save`. Stopped at the context budget; state below is comm
 
 No byte layout change: `kSaveContainerVersion` stays 6 (only stricter reads).
 
-## Not done (start from the branch tip)
+S3a-2 (branch `fix/content-au-save-2`) did: populateWorld skips a house with a plan tile off the map or already
+locked (only SET_STOCK can produce one; SET_HOUSE is checked at import) with the test "populateWorld skips a house
+off the map or on another house's tiles" in mission_houses_test (1b missing test 3, done); and B-061, the container
+layout test in save_file_test.
 
-1. 1b Remainder minor: overlapping mission houses. In `original_map.cpp` populateWorld before `insertBuiltHouse`,
-   skip a house whose type is out of range, or a plan tile (non-None) is off the map (`terrain().containsTile`) or
-   already locked (`terrain().lockAt != None`); count it in `failures.houses` (the stderr warning is the note).
-   Remake: `KM_Terrain.pas:4810` CanPlaceHouseFromScript (also requires a 1-tile inset and a free ring; not adopted
-   by the finding). Then 1b missing test 3 in tests/content (two overlapping SET_HOUSE, second skipped). Check the
-   mission_determinism tests still pass (a shipped mission with overlap would change).
+## Not done (start from `main`)
+
+Only tests are left (for a test-writer), plus item 2, a code fix outside the S3a scope:
+
 2. 1b Findings minor 2 (hungerTimer range check) is in `src/sim/src/world_save.cpp`; the brief scoped "Remainder"
    only, so it was not touched; 1b missing tests 3/4 of "Findings" belong with it.
 3. 1b Remainder missing test 4: Dying house with a stray House lock on one plan tile is rejected by loadWorld; the
@@ -38,8 +39,3 @@ No byte layout change: `kSaveContainerVersion` stays 6 (only stricter reads).
 4. 1b Remainder missing test 5: save_file_test, a command log entry at the saved tick -> `loadSave` Corrupt.
 5. 3-parsers missing tests 1-3: patch `deletedCount`/`noticeCount`/controller `count` past the bytes left ->
    Corrupt; truncation at each block boundary -> Corrupt; duplicate controller hand -> Corrupt.
-6. B-061: a container layout test. Proposal: write a fixed `SaveFile` (every vector one entry, opaque world and
-   snapshot bytes, header worldVersion fixed) with `writeSave`, hash the bytes with the 4 container-version bytes
-   (offset 4..7) masked, and keep a table of `{version, fingerprint}` rows from 6 on in save_file_test; newest row must
-   equal the current hash and `kSaveContainerVersion`. Update `docs/architecture/saves.md:52-57` and delete B-061
-   from `docs/backlog.md`.

@@ -2,18 +2,21 @@
 
 #include <kr/content/save_file.hpp>
 #include <kr/content/scenario.hpp>
+#include <kr/core/state_hasher.hpp>
 #include <kr/sim/command_codec.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -63,6 +66,90 @@ namespace {
         stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     }
 
+    struct ContainerVersion {
+        std::uint32_t version;
+        std::uint64_t fingerprint; // containerFingerprint() of that version
+    };
+
+    // Append-only: one row per kSaveContainerVersion from 6 on, never edited once committed.
+    constexpr std::array kContainerVersions{
+        ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
+    };
+
+    // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and distinct,
+    // so a field added, dropped, resized or moved changes it. The container version bytes are left out, so
+    // bumping the version alone does not; the world parts are opaque bytes, covered by the world's own test.
+    std::uint64_t containerFingerprint() {
+        SaveFile save;
+        save.header = {.containerVersion = kr::content::kSaveContainerVersion,
+                       .worldVersion = 0x0102'0304U,
+                       .rulesFingerprint = 0x1112'1314'1516'1718ULL,
+                       .buildId = "build",
+                       .saveTime = 0x2122'2324'2526'2728LL,
+                       .mapName = "map",
+                       .mapPath = "maps/map.map",
+                       .mode = kr::content::MissionMode::Fight,
+                       .gameTicks = 0x3132'3334U,
+                       .localHand = 3};
+        std::uint8_t next = 0x40;
+        for (kr::data::Rgb8& color : save.session.playerColors) {
+            color = {next, static_cast<std::uint8_t>(next + 1), static_cast<std::uint8_t>(next + 2)};
+            next = static_cast<std::uint8_t>(next + 3);
+        }
+        kr::data::TileLook look{.baseTile = 0x0506, .rotation = 1, .blendingLvl = 2};
+        for (kr::data::TileLayerLook& layer : look.layers) {
+            layer = {.kind = next, .maskImage = 1, .rotation = 2, .corners = 3};
+            ++next;
+        }
+        save.session.look.looks = {look};
+        save.session.look.kindSnapshot = {7};
+        save.session.seed = 0x4142'4344'4546'4748ULL;
+        save.session.localHand = 3;
+        save.session.mode = kr::content::MissionMode::Fight;
+        save.session.lastSaveName = "last";
+        save.session.camera = {.centreX = 1.5F, .centreY = 2.5F, .zoom = 0.75F};
+        save.session.deletedMessages = {0x5152'5354U};
+        save.session.campaignId = "campaign";
+        save.session.campaignMission = 9;
+        save.session.notices = {{.group = {.slot = 0x6162'6364U, .generation = 0x6566'6768U},
+                                 .tile = {.x = 0x0A0B, .y = 0x0C0D},
+                                 .read = true}};
+        save.session.noticesUnseen = true;
+        save.startSnapshot = {std::byte{0x71}};
+        save.commandLog = {sampleLog().back()};
+        save.world = {std::byte{0x72}};
+        save.controllers = {{.assignment = {.hand = 2, .kind = 0x8182'8384U, .setupVersion = 0x8586'8788U,
+                                            .setup = {std::byte{0x89}}},
+                             .state = {.kind = 0x9192'9394U, .version = 0x9596'9798U, .bytes = {std::byte{0x99}}}}};
+
+        const fs::path path = tempSave("layout");
+        REQUIRE(kr::content::writeSave(path, save));
+        std::string bytes = fileBytes(path);
+        fs::remove(path);
+        REQUIRE(bytes.size() > 8);
+        std::fill_n(bytes.begin() + 4, 4, '\0'); // the container version
+        kr::core::StateHasher hasher;
+        hasher.addBytes(std::as_bytes(std::span(bytes.data(), bytes.size())));
+        return hasher.value();
+    }
+
+}
+
+TEST_CASE("The save container layout matches its version", "[content][save]") {
+    const std::uint64_t fingerprint = containerFingerprint();
+    INFO("The save container layout changed (fingerprint 0x"
+         << std::hex << fingerprint << std::dec
+         << "): bump content::kSaveContainerVersion and append a row with the new fingerprint; never edit an "
+            "existing row.");
+
+    CHECK(kContainerVersions.back().version == kr::content::kSaveContainerVersion);
+    CHECK(kContainerVersions.back().fingerprint == fingerprint);
+    for (std::size_t row = 0; row < kContainerVersions.size(); ++row) {
+        CHECK(kContainerVersions[row].version == kContainerVersions.front().version + row);
+        for (std::size_t other = row + 1; other < kContainerVersions.size(); ++other) {
+            CHECK(kContainerVersions[row].fingerprint != kContainerVersions[other].fingerprint);
+        }
+    }
 }
 
 TEST_CASE("A save round-trips its header, session, log and world", "[content][save]") {
