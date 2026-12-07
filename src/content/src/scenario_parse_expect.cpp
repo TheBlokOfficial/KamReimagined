@@ -280,7 +280,7 @@ namespace kr::content::scenario_parse {
                 return fail(forHand, memberPath(path, "forHand"), "is only a key of a tile entry");
             }
             if (!integer(forHand, memberPath(path, "forHand"), entry.tile.forHand, std::uint8_t{0},
-                         std::uint8_t{255})) {
+                         static_cast<std::uint8_t>(sim::kMaxPlayers - 1))) {
                 return false;
             }
         }

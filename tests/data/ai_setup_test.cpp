@@ -106,6 +106,33 @@ TEST_CASE("AiSetup refuses other versions, cut or trailing bytes and bad values"
     std::vector<std::byte> defenceOnly = data::saveAiSetup(noAttacks);
     defenceOnly[defenceOnly.size() - kArmyBytes - 8] = std::byte{4};
     CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, defenceOnly));
+    // The defence count u32 follows the start position (4 bytes) and the troop params (16); a patched
+    // count must not allocate, and a bad direction or attack type byte is refused.
+    data::AiSetup withDefence = sampleSetup();
+    REQUIRE_FALSE(withDefence.defence.empty());
+    const std::vector<std::byte> full = data::saveAiSetup(withDefence);
+    std::vector<std::byte> hugeDefence = full;
+    for (std::size_t i = 20; i < 24; ++i) {
+        hugeDefence[i] = std::byte{0xFF};
+    }
+    CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, hugeDefence));
+
+    data::AiSetup oneAttack = sampleSetup();
+    oneAttack.defence.clear();
+    REQUIRE_FALSE(oneAttack.attacks.empty());
+    std::vector<std::byte> hugeAttack = data::saveAiSetup(oneAttack);
+    for (std::size_t i = 24; i < 28; ++i) { // the attack count follows the empty defence count
+        hugeAttack[i] = std::byte{0xFF};
+    }
+    CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, hugeAttack));
+
+    std::vector<std::byte> badAttackType = data::saveAiSetup(oneAttack);
+    badAttackType[28] = std::byte{2}; // the first attack record starts with its type
+    CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, badAttackType));
+
+    std::vector<std::byte> badDirection = full;
+    badDirection[28] = std::byte{8}; // the first defence record: x and y u16, then the direction
+    CHECK_FALSE(data::loadAiSetup(data::kAiSetupVersion, badDirection));
 }
 
 // A save written before the army settings keeps its AI hand: version 2 is the version 3 bytes without

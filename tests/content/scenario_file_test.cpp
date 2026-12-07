@@ -1180,7 +1180,8 @@ TEST_CASE("scenario file: AI army type, noBuild, equip rates and max soldiers", 
     CHECK(setup.maxSoldiers == 40);
     CHECK(setup.troops == kr::data::AiSetup{}.troops);
 
-    const auto defaults = parseScenario(replaced(kExample, from, R"("players": [ { "hand": 0, "ai": {} }, { "hand": 1 } ],)"));
+    const auto defaults =
+        parseScenario(replaced(kExample, from, R"("players": [ { "hand": 0, "ai": {} }, { "hand": 1 } ],)"));
     INFO(defaults.error.toString());
     REQUIRE(defaults.ok());
     CHECK(*defaults.scenario.players[0].ai == kr::data::AiSetup{});
@@ -1195,4 +1196,38 @@ TEST_CASE("scenario file: AI army type, noBuild, equip rates and max soldiers", 
           "players[0].ai.character.maxSoldiers");
     fails(R"("players": [ { "hand": 0, "ai": { "character": { "equipRateIron": 65536 } } } ],)",
           "players[0].ai.character.equipRateIron");
+}
+
+TEST_CASE("scenario file: a forHand beyond the hands is an error", "[data][scenario]") {
+    expectExpectError(R"("tile": [4, 2], "deposit": "none")",
+                      R"("tile": [4, 2], "forHand": 27, "deposit": "none")", "forHand");
+}
+
+// The AI block's malformed input: each is an error naming its path, and a patched file cannot reach a bad
+// enum.
+TEST_CASE("scenario file: malformed AI blocks name their path", "[data][scenario]") {
+    const std::string from = R"("players": [ { "hand": 0 }, { "hand": 1, "allyOf": [0] } ],)";
+    const auto fails = [&](const std::string& ai, const std::string& expected) {
+        const auto failed =
+            parseScenario(replaced(kExample, from, R"("players": [ { "hand": 0, "ai": )" + ai + " } ],"));
+        INFO(ai);
+        REQUIRE_FALSE(failed.ok());
+        CHECK(failed.error.toString().find(expected) != std::string::npos);
+    };
+    fails(R"({ "colour": 1 })", "colour");
+    fails(R"({ "character": { "troups": { "navy": { "groupSize": 3, "unitsPerRow": 3 } } } })",
+          "players[0].ai.character.troups.navy");
+    fails(R"({ "character": { "troups": { "melee": { "groupSize": 3, "unitsPerRow": 0 } } } })",
+          "players[0].ai.character.troups.melee.unitsPerRow");
+    fails(R"({ "character": { "troups": { "melee": { "groupSize": 3, "unitsPerRow": 256 } } } })",
+          "players[0].ai.character.troups.melee.unitsPerRow");
+    fails(R"({ "defence": [ { "at": [1, 1], "facing": "E", "group": "navy", "radius": 3 } ] })",
+          "players[0].ai.defence[0].group");
+    fails(
+        R"({ "defence": [ { "at": [1, 1], "facing": "E", "group": "melee", "radius": 3, "line": "side" } ] })",
+        "players[0].ai.defence[0].line");
+    fails(R"({ "attacks": [ { "type": "once", "target": "position" } ] })", "players[0].ai.attacks[0]");
+    fails(R"({ "attacks": [ { "type": "once", "target": "unit", "position": [1, 1] } ] })",
+          "players[0].ai.attacks[0]");
+    fails(R"({ "attacks": [ { "type": "twice", "target": "unit" } ] })", "players[0].ai.attacks[0].type");
 }
