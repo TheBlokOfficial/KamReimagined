@@ -205,3 +205,173 @@ TEST_CASE("Shared fog survives a save and load for every hand", "[sim][fog]") {
         }
     }
 }
+
+// Audit AU 1a finding 1: setAlliance changes the read masks at once, so a save taken before the next tick
+// (the loader rebuilds them from the saved alliances) must read and run like the live world.
+TEST_CASE("A save right after setAlliance reads and ticks like the live world", "[sim][fog][save]") {
+    World world = chainWorld();
+    world.tick();
+    world.setAlliance(0, 1, Alliance::Enemy); // breaks the share 0 -> 1
+    world.setAlliance(2, 0, Alliance::Ally);  // hand 0 now receives hand 2's reveals
+    World loaded = makeWorld();
+    REQUIRE(loadState(saveState(world), loaded) == ReadError::None);
+    CHECK(hashOfState(loaded) == hashOfState(world));
+    const auto sameReads = [&] {
+        for (std::uint8_t hand = 0; hand < 4; ++hand) {
+            for (std::int32_t y = 0; y < kHeight; ++y) {
+                for (std::int32_t x = 0; x < kWidth; ++x) {
+                    INFO(int{hand} << ": " << x << ", " << y << " at tick " << world.tickCount());
+                    CHECK(loaded.fog().isVisible(hand, {x, y}) == world.fog().isVisible(hand, {x, y}));
+                    CHECK(loaded.fog().isExplored(hand, {x, y}) == world.fog().isExplored(hand, {x, y}));
+                }
+            }
+        }
+    };
+    sameReads();
+    CHECK_FALSE(world.fog().isVisible(1, kWestSerf)); // the break shows at once
+    for (int i = 0; i < 5; ++i) {
+        world.tick();
+        loaded.tick();
+        REQUIRE(hashOfState(loaded) == hashOfState(world));
+    }
+    sameReads();
+    CHECK(loaded.fog().viewersMatchSources(loaded.houseTypes()));
+}
+
+namespace {
+
+    // A dynamic fog with hand 0 exploring around (3, 3) and one remembered tile on an explored tile.
+    kr::sim::FogState fogWithMemory() {
+        kr::sim::FogState fog(kWidth, kHeight);
+        fog.start(FogMode::Dynamic);
+        fog.explore(0, {3, 3}, 2);
+        std::uint32_t tile = 0;
+        while (!fog.isExplored(0, {static_cast<std::int32_t>(tile % kWidth), static_cast<std::int32_t>(tile / kWidth)})) {
+            ++tile;
+        }
+        kr::sim::SeenTile look;
+        look.tile = tile;
+        look.object = 5;
+        fog.rememberTiles(std::span<const kr::sim::SeenTile>(&look, 1), [](std::uint32_t at) {
+            kr::sim::SeenTile live;
+            live.tile = at;
+            return live;
+        });
+        REQUIRE(fog.seenTiles(0).size() == 1);
+        return fog;
+    }
+
+    kr::sim::FogState freshFog() { return kr::sim::FogState(kWidth, kHeight); }
+
+    std::size_t findOnce(const std::vector<std::byte>& bytes, const std::vector<std::byte>& pattern) {
+        const auto at = std::ranges::search(bytes, pattern);
+        REQUIRE(at.begin() != bytes.end());
+        REQUIRE(std::ranges::search(at.end(), bytes.end(), pattern.begin(), pattern.end()).empty());
+        return static_cast<std::size_t>(at.begin() - bytes.begin());
+    }
+
+    std::vector<std::byte> planeOf(const kr::sim::FogState& fog) {
+        std::vector<std::byte> plane;
+        for (const std::uint8_t bits : fog.exploredBits(0)) {
+            plane.push_back(static_cast<std::byte>(bits));
+        }
+        return plane;
+    }
+
+    // The offset of the first byte in which two saves of the same layout differ.
+    std::size_t firstDifference(const std::vector<std::byte>& a, const std::vector<std::byte>& b) {
+        REQUIRE(a.size() == b.size());
+        const auto [left, right] = std::ranges::mismatch(a, b);
+        REQUIRE(left != a.end());
+        return static_cast<std::size_t>(left - a.begin());
+    }
+
+}
+
+// Audit AU 1a, missing test 4: a patched fog table loads only when the sim could have produced it.
+TEST_CASE("The fog load rejects tables the sim cannot produce", "[sim][fog][save]") {
+    const kr::sim::FogState fog = fogWithMemory();
+    const auto good = saveState(fog);
+    {
+        kr::sim::FogState target = freshFog();
+        REQUIRE(loadState(good, target) == ReadError::None);
+        CHECK(hashOfState(target) == hashOfState(fog));
+        CHECK(target.seenTiles(0).size() == 1);
+    }
+    const std::vector<std::byte> plane = planeOf(fog);
+    REQUIRE_FALSE(plane.empty());
+    const std::size_t planeAt = findOnce(good, plane);
+
+    SECTION("a remembered tile on an unexplored tile") {
+        auto bytes = good;
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(planeAt), plane.size(), std::byte{0});
+        kr::sim::FogState target = freshFog();
+        CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+    }
+    SECTION("an explored plane of the wrong size") {
+        auto bytes = good;
+        REQUIRE(planeAt >= 4);
+        REQUIRE(bytes[planeAt - 4] == static_cast<std::byte>(plane.size())); // the u32 length, low byte
+        bytes[planeAt - 4] = static_cast<std::byte>(plane.size() - 1);
+        bytes.erase(bytes.begin() + static_cast<std::ptrdiff_t>(planeAt + plane.size() - 1));
+        kr::sim::FogState target = freshFog();
+        CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+    }
+    SECTION("remembered tiles in classic mode") {
+        kr::sim::FogState classic = freshFog();
+        classic.start(FogMode::Classic);
+        kr::sim::FogState dynamic = freshFog();
+        dynamic.start(FogMode::Dynamic);
+        const std::size_t modeAt = firstDifference(saveState(classic), saveState(dynamic));
+        auto bytes = good;
+        REQUIRE(bytes[modeAt] == saveState(dynamic)[modeAt]);
+        bytes[modeAt] = saveState(classic)[modeAt];
+        kr::sim::FogState target = freshFog();
+        CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+    }
+    SECTION("knowsAll bits past the hands") {
+        kr::sim::FogState knows = fogWithMemory();
+        knows.setKnowsAll(0, true);
+        const std::size_t flagAt = firstDifference(good, saveState(knows)); // bit 0 of the u32 flags
+        auto bytes = good;
+        const std::uint8_t bit = kr::sim::kMaxPlayers;
+        bytes[flagAt + bit / 8] |= static_cast<std::byte>(1U << (bit % 8));
+        kr::sim::FogState target = freshFog();
+        CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+    }
+}
+
+TEST_CASE("The fog load rejects source rows that are not in ascending slot order", "[sim][fog][save]") {
+    World world = makeWorld();
+    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {2, 2}, Direction::E, 1000).empty());
+    REQUIRE_FALSE(world.insertUnit(kSerf, 0, {6, 2}, Direction::E, 1000).empty());
+    world.startFog(FogMode::Dynamic);
+    const auto good = saveState(world.fog());
+    {
+        kr::sim::FogState target = freshFog();
+        REQUIRE(loadState(good, target) == ReadError::None);
+    }
+    // A row is slot, generation, x, y (u32 each), hand, house type, radius: 19 bytes; x and y locate it.
+    constexpr std::size_t kRow = 19;
+    const auto xy = [](std::uint8_t x) {
+        return std::vector<std::byte>{static_cast<std::byte>(x), std::byte{0}, std::byte{0}, std::byte{0},
+                                      std::byte{2},              std::byte{0}, std::byte{0}, std::byte{0}};
+    };
+    const std::size_t row0 = findOnce(good, xy(2)) - 8;
+    const std::size_t row1 = findOnce(good, xy(6)) - 8;
+    REQUIRE(row1 == row0 + kRow);
+    REQUIRE(std::to_integer<int>(good[row1]) == std::to_integer<int>(good[row0]) + 1); // consecutive slots
+
+    SECTION("a duplicate slot") {
+        auto bytes = good;
+        bytes[row1] = bytes[row0];
+        kr::sim::FogState target = freshFog();
+        CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+    }
+    SECTION("a descending slot") {
+        auto bytes = good;
+        bytes[row0] = std::byte{9};
+        kr::sim::FogState target = freshFog();
+        CHECK(loadState(bytes, target) == ReadError::InvalidValue);
+    }
+}

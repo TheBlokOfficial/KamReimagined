@@ -239,6 +239,7 @@ kr_add_tests(content
         content/scenario_files_test.cpp
         content/feed_hold_save_test.cpp
         content/hungry_walk_save_test.cpp
+        content/fog_hunger_save_test.cpp
         content/hungry_idle_serf_save_test.cpp
         content/mission_determinism_test.cpp
         content/mission_fog_alliance_test.cpp
