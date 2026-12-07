@@ -1,5 +1,6 @@
 #include <kr/sim/combat_policy.hpp>
 #include <kr/sim/group_combat.hpp>
+#include <kr/sim/house_cells.hpp>
 #include <kr/sim/player_view.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/sim/world_event.hpp>
@@ -127,6 +128,16 @@ namespace kr::sim {
                 visit(id, house);
             }
         });
+    }
+
+    std::optional<std::int64_t> PlayerView::houseCellDistance2(EntityId<House> id,
+                                                               TilePos tile) const noexcept {
+        const House* house = m_world->houses().get(id);
+        if (!knowsHouse(id) || house->type >= m_world->houseTypes().types.size()) {
+            return std::nullopt;
+        }
+        return nearestCellDistance2(
+            tile, houseCells(m_world->houseTypes().types[house->type].plan, {house->x, house->y}));
     }
 
 }

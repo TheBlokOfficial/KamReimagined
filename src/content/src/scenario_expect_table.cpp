@@ -260,7 +260,7 @@ namespace kr::content {
                             const std::string& path, E& entry) {
             return parseString<&E::group, &ScenarioGroupExpect::attacking>(p, object, row, path, entry) &&
                    p.checkId(object.find(row.key), memberPath(path, row.key), *entry.group.attacking,
-                             {IdKind::Unit, IdKind::Group});
+                             {IdKind::Unit, IdKind::Group, IdKind::House});
         }
 
         bool parseDeposit(Parser& p, const JsonValue& object, const ExpectCondition&, const std::string& path,
@@ -599,18 +599,25 @@ namespace kr::content {
                 return;
             }
             const bool isAttack = c.group != nullptr && c.group->order == sim::GroupOrder::AttackUnit;
-            // An attack on a named unit or on a member of a named group.
+            const bool isHouseAttack = c.group != nullptr && c.group->order == sim::GroupOrder::AttackHouse;
+            // An attack on a named unit, on a member of a named group or on a named house.
             const auto targets = [&](const ScenarioEntity& entity) {
                 const auto* unit = std::get_if<sim::EntityId<sim::Unit>>(&entity);
                 const auto* group = std::get_if<sim::EntityId<sim::Group>>(&entity);
-                return isAttack && ((unit != nullptr && !unit->empty() && *unit == c.group->targetUnit) ||
-                                    (group != nullptr && !group->empty() && *group == c.group->targetGroup));
+                const auto* house = std::get_if<sim::EntityId<sim::House>>(&entity);
+                return (isAttack &&
+                        ((unit != nullptr && !unit->empty() && *unit == c.group->targetUnit) ||
+                         (group != nullptr && !group->empty() && *group == c.group->targetGroup))) ||
+                       (isHouseAttack && house != nullptr && !house->empty() &&
+                        *house == c.group->targetHouse);
             };
             const auto found = c.ids.find(*want);
             if (found != c.ids.end() && targets(found->second)) {
                 return;
             }
-            std::string held = isAttack ? "an unnamed unit" : "no unit attack";
+            std::string held = isAttack        ? "an unnamed unit"
+                               : isHouseAttack ? "an unnamed house"
+                                               : "no attack";
             const auto named =
                 std::ranges::find_if(c.ids, [&](const auto& pair) { return targets(pair.second); });
             if (named != c.ids.end()) {
