@@ -405,9 +405,10 @@ namespace kr::game {
             if (!used) {
                 continue;
             }
-            const bool hover = m_tree.hovered() == m_noticeRowIcons[i];
+            // A read entry does not react to the pointer (deviation from Remake).
+            const bool hover = !read[i] && m_tree.hovered() == m_noticeRowIcons[i];
             if (read[i]) {
-                label.textColor = hover ? kNoticeReadHoverColor : kNoticeReadColor;
+                label.textColor = kNoticeReadColor;
             } else {
                 label.textColor = hover ? kNoticeUnreadHoverColor : kNoticeUnreadColor;
             }

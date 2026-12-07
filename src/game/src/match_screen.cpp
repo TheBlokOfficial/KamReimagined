@@ -354,9 +354,10 @@ namespace kr::game {
             for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
                 read[i] = m_notices.entries()[i].read;
             }
-            // Remake's flash: lit for 5 of every 10 ticks while unseen entries wait and the panel is closed.
-            const bool flash =
-                m_notices.hasUnseen() && !m_noticesOpen && m_session.world().tickCount() % 10 >= 5;
+            // Remake's flash: lit for 5 of every 10 UI updates (100 ms each, wall clock, so game speed does not
+            // change it) while unseen entries wait and the panel is closed.
+            constexpr std::int64_t kFlashUpdateNs = 100'000'000;
+            const bool flash = m_notices.hasUnseen() && !m_noticesOpen && frame.nowNs / kFlashUpdateNs % 10 >= 5;
             m_ui->panel().showNoticeLog(std::span<const bool>(read.data(), m_notices.entries().size()),
                                         m_noticesOpen, flash, size.height);
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
