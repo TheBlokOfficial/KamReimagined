@@ -10,6 +10,7 @@ Narzędzia pomocnicze projektu.
 
 `check.ps1`: build i testy jednego katalogu budowania, w kolejce na całą maszynę (mutex) i z obniżonym priorytetem, żeby równoległe worktree nie dzieliły procesora; uruchomienie: `tools/check.ps1` (główny checkout, szybki zestaw), `-BuildDir build/<nazwa>` w worktree, `-Config release`, `-Target`, `-NoTests`, `-Full`, `-Filter <regex>`.
 
+`package.ps1`: buduje przenośną paczkę `KamReimagined-<wersja>-win64.zip` (wersja z `project(VERSION)`), w tej samej kolejce co `check.ps1`; konfiguruje `build/package` jako Release bez testów, buduje, uruchamia `cpack` i wypisuje ścieżkę zipa; uruchomienie: `tools/package.ps1` (`-BuildDir`). W paczce: exe bez okna konsoli (stderr idzie do `log.txt` obok exe), `libwinpthread-1.dll`, `data/`, `Maps/`, `Campaigns/` i `kam/` z plikami, które gra czyta w runtime z instalacji Remake (`KR_KAM_REMAKE_DIR`, sprite'y, defines, czcionki, teksty, dźwięki, muzyka; reguły w `cmake/KrPackage.cmake`); `resolveKamDir()` bierze `<exe>/kam`, gdy istnieje i nie podano `--kam-dir` ani `KR_KAM_REMAKE_DIR`. Paczka tylko do prywatnego użytku (ADR-0033). Zapisy, `settings.json`, `log.txt` i `crash.log` leżą obok exe, więc folder po rozpakowaniu musi być zapisywalny (nie Program Files). Test: rozpakować poza repo, uruchomić bez `KR_KAM_REMAKE_DIR`, w `log.txt` ma być `menu ready`.
 Kroki ręcznie, gdyby trzeba je było wykonać bez skryptów (narzędzia na `PATH`, na przykład po `. tools/env.ps1`):
 
 | Krok | Komenda | Czas |

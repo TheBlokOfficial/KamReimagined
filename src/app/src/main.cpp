@@ -1,6 +1,7 @@
 #include <kr/game/application.hpp>
 #include <kr/platform/crash_handler.hpp>
 #include <kr/platform/install_dir.hpp>
+#include <kr/platform/log_file.hpp>
 
 #include <cassert>
 #include <cstdio>
@@ -31,6 +32,10 @@ namespace {
 
 int main(int argc, char** argv) {
     const auto installDir = kr::platform::installDir();
+#ifdef KR_WINDOWED_BUILD
+    kr::platform::redirectStderrWithoutConsole((installDir.empty() ? std::filesystem::path() : installDir) /
+                                               "log.txt");
+#endif
     kr::platform::installCrashHandler((installDir.empty() ? std::filesystem::path() : installDir) /
                                       "crash.log");
     const std::vector<std::string_view> args(argv + (argc > 0 ? 1 : 0), argv + argc);
