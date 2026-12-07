@@ -38,7 +38,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| AU | Audyt | Audyt ryzyk od markera do `main` (procedura w kontrakcie); przed multiplayerem | — | | | |
 | P2 | Wydania | Przełącznik gracz/deweloper: `--dev` i opcja, poziom dojrzałości obszarów, wyszarzone kampanie, multiplayer, potyczka | ? | | | |
 | A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; kilka plasterków, najpierw mapowanie | ? | | | |
 | D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
@@ -55,7 +54,8 @@ Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego
 
 ## Audyt
 
-Ostatni przegląd kodu: `627dc3c` (01.12, audyt fazy 4, raporty w historii gita). Nieaudytowane: wszystko od markera
-do `main` (~14 tys. dodanych linii w `src` i `tests`): mgła, minimapa i reguły wierzchołka z sesji 142–151,
-B-022a–d (kampania) i B-026 (zapis) z sesji 160 oraz plasterki sesji 154–166 (lista wierszy z `·` w `status.md` w
-commicie `3494cbe0`). Kolejny audyt: AU, na początek fazy 6.
+Ostatni audyt ryzyk: `35e12fc3` (07.12, AU, sesja 167; raporty w historii gita, katalog `recon/au-audit-recon/`).
+Pokrył od `627dc3c`: stan `sim` w zapisie i haszu, zagrożenia determinizmu w `sim`, `ai`, `content` i `data`, parsery
+danych, długi bieg misji z AI, zdarzeniami i mgłą dynamiczną z zapisem w połowie. Poza zakresem z założenia: render,
+menu i UI. Przegląd determinizmu nie przeczytał dokładnie plików bez trafień wyszukiwania. Nieaudytowane: wszystko od
+markera do `main`.
