@@ -291,7 +291,6 @@ namespace kr::game {
     inline constexpr std::uint32_t kNoticeUnreadColor = 0xFF00B0FFU;
     inline constexpr std::uint32_t kNoticeUnreadHoverColor = 0xFF4AC7FFU;
     inline constexpr std::uint32_t kNoticeReadColor = 0xFF0080B0U;
-    inline constexpr std::uint32_t kNoticeReadHoverColor = 0xFF006797U;
 
     // A click on the message log, in the order they happened. `row` is the list position (0 the oldest
     // shown) for Select and Read.
