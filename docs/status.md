@@ -59,6 +59,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S3c | AI | Brakujące scenariusze ataków (odpalenie na COUNTER, TakeAll, pozostałe rodzaje celu, atak bez celu), wiersze `players[].ai.attacks` w README scenariuszy | 400/250 | ✓ | 164 | · |
 | S4a | AI | Import zapasów koszar: `ADD_WEAPON`, `ADD_WARE_TO_LAST` do koszar (broń), test parsera ([mapa](recon/ai-recon/s4-mapping.md)) | 350/150 | ✓ | 164 | · |
 | S4b | AI | `AiSetup` v3: `ARMY_TYPE`, `EQUIP_RATE*`, `MAX_SOLDIER`, `NO_BUILD`; import i klucze scenariusza | 350/150 | ✓ | 164 | · |
+| F-164 | UI | Zawieszenie i crash gry: Barbarians, oddział głodnieje, komunikat, dźwięk, list chwilę miga, potem freeze i crash. Najpierw odtworzyć i znaleźć przyczynę. Podejrzane zmiany z sesji 164 (wcześniej tego nie było): `17e80f8c` (miganie z `frame.nowNs`, hover przeczytanych) i `b3073415` (kolejność tworzenia listów i paneli w `panel_ui.cpp`) | ? | | | |
 | S4c | AI | Wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry, wojownicy w drodze), karmienie (pod `NO_BUILD` cała grupa: flaga w `OrderGroupFeed`, jak w Remake; bez bramki pokoju), stan v5, scenariusze. Rozmiary `PlayerView` szacunkowe: gdy brak odczytów koszar i głodu, wydzielić S4c-0 | 550/260 | | | |
 | E6 | Zdarzenia | `fogShare`, `coverFog`, `reveal`, `revealAroundOwn`, importer P4, P5 | ~250 | | | |
 | E7 | Zdarzenia | Start `randomCondition` (P3) | ~120 | | | |
