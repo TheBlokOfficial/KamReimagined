@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(KamReimagined
-    VERSION 0.0.1
+    VERSION 0.1.0
     DESCRIPTION "Knights and Merchants remake with a modular C++ architecture"
     LANGUAGES CXX C) # C only for third-party sources (zlib, stb_image, glad, GLFW)
 
@@ -24,6 +24,7 @@ endif()
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(KrModule)
 include(KrRuntime)
+include(KrBuildInfo)
 include(Dependencies)
 
 add_subdirectory(src)

@@ -66,12 +66,7 @@ namespace kr::menu {
                 m_exit = button;
             }
         }
-        const core::Version version = core::engineVersion();
-        m_version =
-            tree.addLabel({8, 8, 400, 20},
-                          std::string(core::engineName()) + " - " + std::to_string(version.major) + "." +
-                              std::to_string(version.minor) + "." + std::to_string(version.patch),
-                          ui::FontId::Antiqua);
+        m_version = tree.addLabel({8, 8, 400, 20}, core::versionLabel(), ui::FontId::Antiqua);
     }
 
     MainAction MainPage::update(const ui::UiUpdate& update) const {

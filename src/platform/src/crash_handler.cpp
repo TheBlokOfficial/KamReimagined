@@ -1,5 +1,7 @@
 #include <kr/platform/crash_handler.hpp>
 
+#include <kr/core/version.hpp>
+
 #if defined(_WIN64) && defined(__x86_64__)
 
 #include <fcntl.h>
@@ -176,7 +178,9 @@ namespace kr::platform {
             if (now.wSecond < 10)
                 putChar('0');
             putDec(now.wSecond);
-            put(" UTC ====\nreason: ");
+            put(" UTC ====\nversion: ");
+            put(core::versionLabel());
+            put("\nreason: ");
             put(reason);
 #ifdef NDEBUG
             put("\nbuild: release (assert compiled out)");
