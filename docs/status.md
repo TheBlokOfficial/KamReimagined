@@ -64,12 +64,12 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
 | S4c-1 | AI | Strona `sim` S4c: flaga `hungryOnly` w `OrderGroupFeed` (karmienie AI nie czyści winnych), `RngDomain::Ai` przez `PlayerView` (ADR-0030), odczyty koszar i wojowników w drodze, zapis v91, scenariusze ([handover](recon/ai-recon/S4c-handover.md) na gałęzi `feat/ai-s4c-equip-feed`; mapa S4c w `s4-mapping.md` myli się w trzech punktach) | ? | w toku | 165 | |
 | S4c-2 | AI | Kontroler: wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry), wywołania karmienia, stan v5 (tylko dwa zegary), scenariusze; po S4c-1, brief w handoverze | ? | | | |
+| E7a | Zdarzenia | Start `randomCondition` (P3, 24 misje TSK/TPR, [użycie wzorców](recon/mission-events-recon/pattern-usage.md)): dane, klucz `start`, treść, scenariusz ([mapa](recon/mission-events-recon/e7-map.md)) | 480/180 | w toku | 165 | |
+| E7b | Zdarzenia | Importer P3; po E7a | 260/110 | | | |
 | E6a | Zdarzenia | `sim`: `coverFog`, `reveal`, `revealAroundOwn`, maska „nie dziel mgły z” per ręka (P4 łączy sojuszników w 7 z 11 misji, jak w Remake), zapis v91 (v92, jeśli S4c-1 wejdzie pierwszy) ([mapa](recon/mission-events-recon/e6-map.md)) | 370/110 | | | |
 | E6c1 | Zdarzenia | Klucze pliku zdarzeń dla akcji mgły i `fogShare`; po E6a | 445/170 | | | |
 | E6c2 | Zdarzenia | Treść i scenariusze akcji mgły; po E6c1 | 300/230 | | | |
 | E6b | Zdarzenia | Importer P4, P5 (`at` = X−1, Y−1); po E6c1 | 420/230 | | | |
-| E7a | Zdarzenia | Start `randomCondition` (P3): dane, klucz `start`, treść, scenariusz ([mapa](recon/mission-events-recon/e7-map.md)) | 480/180 | | | |
-| E7b | Zdarzenia | Importer P3; po E7a | 260/110 | | | |
 | E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2); po plasterkach AI, które szkolą i budują | ~200 | | | |
 | D3 | Dokumentacja | AI przeciwnika | ? | | | |
 | D4 | Dokumentacja | Mgła i minimapa | ? | | | |
