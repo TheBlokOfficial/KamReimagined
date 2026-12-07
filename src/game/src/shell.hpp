@@ -71,7 +71,6 @@ namespace kr::game {
             std::vector<std::byte> snapshot;
             std::vector<content::CommandLogEntry> log;
             content::SaveCamera camera;
-            std::vector<content::SavedController> controllers;
             std::vector<std::uint32_t> deletedMessages;
             NoticeLog notices;
         };
