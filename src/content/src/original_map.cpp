@@ -105,11 +105,11 @@ namespace kr::content {
             if (!events.ok()) {
                 return events.error;
             }
-            // Without unit definitions there is nothing to resolve the unit keys against.
-            if (std::string error =
-                    rules.units == nullptr
-                        ? std::string()
-                        : checkEventConditions(*events.events, rules.houses, rules.units->types);
+            // Without unit definitions no unit key resolves, so a condition naming one fails the load here
+            // instead of the events being dropped later as a whole.
+            static const data::UnitTypeTable kNoUnits;
+            if (const std::string error = checkEventConditions(
+                    *events.events, rules.houses, rules.units == nullptr ? kNoUnits : rules.units->types);
                 !error.empty()) {
                 return file.string() + ": " + error;
             }
