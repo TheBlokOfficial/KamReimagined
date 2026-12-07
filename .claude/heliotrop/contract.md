@@ -50,7 +50,9 @@ Review after a few sessions by how many slices still return `partial`; revert if
 ## Checks
 
 Every build and test run goes through `tools/check.ps1`, which queues runs machine-wide so parallel agents do not
-freeze the owner's desktop; waiting in its queue is normal. Done means a formatted, warning-free build, a green quick
+freeze the owner's desktop; waiting in its queue is normal. The script blocks until its run ends: call it in the
+foreground with the longest tool timeout (600000 ms); if the run may take longer, start it in the background and wait
+for the completion notification. Never sleep, poll or tail its log while waiting. Done means a formatted, warning-free build, a green quick
 suite, and the CLAUDE.md code and test rules met.
 
 ## Documents
