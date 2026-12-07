@@ -21,7 +21,7 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 | Mgła wojny | [0029](decisions/0029-fog-of-war.md) | 11/11 | ✓ |
 | Minimapa | [0032](decisions/0032-minimap.md) | 9/9 | ✓ |
 | Kampania (K1–K4) | | 4/4 | ✓ |
-| AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 9/13 | w toku |
+| AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 10/13 | w toku |
 | Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | w toku |
 | Dokumentacja stanu podsystemów | | 2/8 | w toku |
 
@@ -57,7 +57,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | E5b-2 | Zdarzenia | Importer P9 (TSK01 OnUnitAttacked): reakcja prawej armii wroga w TSK01; po E5b-1 ([mapa](recon/mission-events-recon/e5b-map.md)) | 260/150 | ✓ | 164 | · |
 | S3b | AI | Ataki klasycznego AI: pula grup, odpalanie, wybór celu (metryka i kolejność z Remake), atak bez celu się zużywa, stan kontrolera v4, oczekiwanie `attacking` na dom, dwa scenariusze ([mapa](recon/ai-recon/s3-mapping.md)) | 650/330 | ✓ | 164 | · |
 | S3c | AI | Brakujące scenariusze ataków (odpalenie na COUNTER, TakeAll, pozostałe rodzaje celu, atak bez celu), wiersze `players[].ai.attacks` w README scenariuszy | 400/250 | ✓ | 164 | · |
-| S4a | AI | Import zapasów koszar: `ADD_WEAPON`, `ADD_WARE_TO_LAST` do koszar (broń), test parsera ([mapa](recon/ai-recon/s4-mapping.md)) | 350/150 | | | |
+| S4a | AI | Import zapasów koszar: `ADD_WEAPON`, `ADD_WARE_TO_LAST` do koszar (broń), test parsera ([mapa](recon/ai-recon/s4-mapping.md)) | 350/150 | ✓ | 164 | · |
 | S4b | AI | `AiSetup` v3: `ARMY_TYPE`, `EQUIP_RATE*`, `MAX_SOLDIER`, `NO_BUILD`; import i klucze scenariusza | 350/150 | | | |
 | S4c | AI | Wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry, wojownicy w drodze), karmienie (pod `NO_BUILD` cała grupa: flaga w `OrderGroupFeed`, jak w Remake; bez bramki pokoju), stan v5, scenariusze. Rozmiary `PlayerView` szacunkowe: gdy brak odczytów koszar i głodu, wydzielić S4c-0 | 550/260 | | | |
 | E6 | Zdarzenia | `fogShare`, `coverFog`, `reveal`, `revealAroundOwn`, importer P4, P5 | ~250 | | | |
