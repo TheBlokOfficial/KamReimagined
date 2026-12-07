@@ -119,10 +119,10 @@ namespace kr::content::scenario_parse {
         return true;
     }
 
-    // "ai": {"startPosition": [x, y], "character": {"troups": {"<group>": {"groupSize", "unitsPerRow"}}},
-    // "defence": [{"at", "facing", "group", "radius", "line"}], "attacks": [{"type", "target", "counter",
-    // "total", "troops": {"<group>": n}, "takeAll", "position"}]}: the hand's SET_AI_* settings (ADR-0030).
-    // The rest of SET_AI_CHARACTER comes with the barracks (S4).
+    // "ai": {"startPosition": [x, y], "armyType", "noBuild", "character": {"troups": {"<group>": {"groupSize",
+    // "unitsPerRow"}}, "equipRateIron", "equipRateLeather", "maxSoldiers"}, "defence": [{"at", "facing",
+    // "group", "radius", "line"}], "attacks": [{"type", "target", "counter", "total", "troops": {"<group>": n},
+    // "takeAll", "position"}]}: the hand's SET_AI_* settings (ADR-0030).
     bool Parser::readAi(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
         static constexpr std::array<std::string_view, 4> kGroupNames{"melee", "antiHorse", "ranged",
                                                                      "mounted"};
@@ -131,15 +131,24 @@ namespace kr::content::scenario_parse {
                                                                                                  "repeat"};
         static constexpr std::array<std::string_view, data::kAiAttackTargetCount> kAttackTargetNames{
             "unit", "houseFromGroup", "houseFromStart", "position"};
+        static constexpr std::array<std::string_view, data::kAiArmyTypeCount> kArmyTypeNames{
+            "ironThenLeather", "leather", "iron", "ironAndLeather"};
         const JsonValue ai = value.find("ai");
         if (!ai.valid()) {
             return true;
         }
         const std::string where = memberPath(path, "ai");
         data::AiSetup& setup = player.ai.emplace();
-        if (!isObject(ai, where) || !keys(ai, where, {"startPosition", "character", "defence", "attacks"})) {
+        std::optional<data::AiArmyType> armyType;
+        std::optional<bool> noBuild;
+        if (!isObject(ai, where) ||
+            !keys(ai, where, {"startPosition", "armyType", "noBuild", "character", "defence", "attacks"}) ||
+            !optionalName(ai, "armyType", where, kArmyTypeNames, armyType) ||
+            !optionalBool(ai, "noBuild", where, noBuild)) {
             return false;
         }
+        setup.armyType = armyType.value_or(setup.armyType);
+        setup.noBuild = noBuild.value_or(setup.noBuild);
         if (const JsonValue start = ai.find("startPosition"); start.valid()) {
             ScenarioPoint at;
             if (!point(start, memberPath(where, "startPosition"), at)) {
@@ -150,13 +159,27 @@ namespace kr::content::scenario_parse {
         }
         if (const JsonValue character = ai.find("character"); character.valid()) {
             const std::string characterPath = memberPath(where, "character");
-            JsonValue troups;
-            if (!isObject(character, characterPath) || !keys(character, characterPath, {"troups"}) ||
-                !required(character, "troups", characterPath, troups) ||
-                !isObject(troups, memberPath(characterPath, "troups"))) {
+            std::optional<std::uint16_t> equipRateIron;
+            std::optional<std::uint16_t> equipRateLeather;
+            std::optional<std::int32_t> maxSoldiers;
+            if (!isObject(character, characterPath) ||
+                !keys(character, characterPath, {"troups", "equipRateIron", "equipRateLeather", "maxSoldiers"}) ||
+                !optionalInteger(character, "equipRateIron", characterPath, equipRateIron, std::uint16_t{0},
+                                 std::numeric_limits<std::uint16_t>::max()) ||
+                !optionalInteger(character, "equipRateLeather", characterPath, equipRateLeather,
+                                 std::uint16_t{0}, std::numeric_limits<std::uint16_t>::max()) ||
+                !optionalInteger(character, "maxSoldiers", characterPath, maxSoldiers, std::int32_t{-1},
+                                 std::numeric_limits<std::int32_t>::max())) {
                 return false;
             }
-            for (const JsonMember& member : troups.members()) {
+            setup.equipRateIron = equipRateIron.value_or(setup.equipRateIron);
+            setup.equipRateLeather = equipRateLeather.value_or(setup.equipRateLeather);
+            setup.maxSoldiers = maxSoldiers.value_or(setup.maxSoldiers);
+            const JsonValue troups = character.find("troups");
+            if (troups.valid() && !isObject(troups, memberPath(characterPath, "troups"))) {
+                return false;
+            }
+            for (const JsonMember& member : troups.members()) { // none when "troups" is absent
                 const std::string troupPath = memberPath(memberPath(characterPath, "troups"), member.key);
                 const auto found = std::ranges::find(kGroupNames, member.key);
                 if (found == kGroupNames.end()) {

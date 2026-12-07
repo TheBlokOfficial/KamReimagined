@@ -1161,3 +1161,38 @@ TEST_CASE("scenario file: goals and the outcome expectation parse; bad names fai
     fails(R"("condition": 4)", R"("condition": 300)", "players[0].goals[1].condition");
     fails(R"("outcome": "lost")", R"("outcome": "defeated")", "outcome");
 }
+
+// S4b: the barracks settings of an AI hand; "character" no longer needs "troups".
+TEST_CASE("scenario file: AI army type, noBuild, equip rates and max soldiers", "[data][scenario]") {
+    const std::string from = R"("players": [ { "hand": 0 }, { "hand": 1, "allyOf": [0] } ],)";
+    const std::string players =
+        R"("players": [ { "hand": 0 }, { "hand": 1, "allyOf": [0], "ai": { "armyType": "leather", )"
+        R"("noBuild": true, "character": { "equipRateIron": 350, "equipRateLeather": 0, "maxSoldiers": 40 } } } ],)";
+    const auto result = parseScenario(replaced(kExample, from, players));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    REQUIRE(result.scenario.players[1].ai.has_value());
+    const kr::data::AiSetup& setup = *result.scenario.players[1].ai;
+    CHECK(setup.armyType == kr::data::AiArmyType::Leather);
+    CHECK(setup.noBuild);
+    CHECK(setup.equipRateIron == 350);
+    CHECK(setup.equipRateLeather == 0);
+    CHECK(setup.maxSoldiers == 40);
+    CHECK(setup.troops == kr::data::AiSetup{}.troops);
+
+    const auto defaults = parseScenario(replaced(kExample, from, R"("players": [ { "hand": 0, "ai": {} }, { "hand": 1 } ],)"));
+    INFO(defaults.error.toString());
+    REQUIRE(defaults.ok());
+    CHECK(*defaults.scenario.players[0].ai == kr::data::AiSetup{});
+
+    const auto fails = [&](const std::string& to, const std::string& expected) {
+        const auto failed = parseScenario(replaced(kExample, from, to));
+        REQUIRE_FALSE(failed.ok());
+        CHECK(failed.error.toString().find(expected) != std::string::npos);
+    };
+    fails(R"("players": [ { "hand": 0, "ai": { "armyType": "wood" } } ],)", "players[0].ai.armyType");
+    fails(R"("players": [ { "hand": 0, "ai": { "character": { "maxSoldiers": -2 } } } ],)",
+          "players[0].ai.character.maxSoldiers");
+    fails(R"("players": [ { "hand": 0, "ai": { "character": { "equipRateIron": 65536 } } } ],)",
+          "players[0].ai.character.equipRateIron");
+}
