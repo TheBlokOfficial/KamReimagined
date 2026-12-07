@@ -38,6 +38,10 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-012** (2026-11-22) Brightness option: research what the value does to the image and add render support; left out of the phase 4 options. [ADR-0024](decisions/0024-main-menu.md)
   - Remake: 0..20, default 1.
   - Open: gamma or multiplier, which layers.
+- **B-063** (2026-12-07) Minimap keeps rendering live over screens that hide the game UI: the in-game settings and the end-of-game statistics screen show the minimap square; it disappears only on return to the main menu (map unloaded).
+- **B-064** (2026-12-07) Camera bounds and minimap viewport are offset on most maps (repro: Barbarians).
+  - The camera stops when the corner tile is near the screen centre, not at the screen edge.
+  - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
 - **B-017** (2026-11-03) Scroll lock while paused.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
   - Key repeat while Up/Down is held (`window.cpp` drops GLFW repeat).
