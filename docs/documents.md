@@ -40,9 +40,10 @@ straight to `main`.
 ## Templates
 
 **Status.** Three tables and an audit line. `## Fazy` (Faza, Zakres, Status). `## Faza N: etapy` for the current
-phase (Etap, ADR, Plasterki done/total, Status). `## Plasterki`: one table for all stages in progress (#, Etap, Cel,
-Rozmiar, Status, Sesja, Audyt), done rows on top and the rest in queue order, so the first row not done is the next
-work. `## Audyt`: one line with the last review marker; the unaudited scope is the rows marked `·`. Status is empty
+phase (Etap, ADR, Plasterki done/total, Status). `## Plasterki`: one table of the queue (#, Etap, Cel, Rozmiar, Status,
+Sesja, Audyt) in order, so the first row not done is the next work; a done row leaves the table at once (git keeps
+it). `## Audyt`: the last review marker and the unaudited scope (everything from the marker to `main`, named by
+area). Status is empty
 (not started), `w toku` or `✓`, centred (`:---:`). No prose beyond a line or two. When a stage closes, its rows leave
 `## Plasterki` and only its stages row stays; when a phase closes, its stages table goes too.
 
