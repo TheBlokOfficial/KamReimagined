@@ -42,7 +42,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
 | `core` | Typy bazowe, fixed-point, RNG, kontenery, logowanie, asercje, strumienie binarne, hash stanu | — |
-| `platform` | Okno, kontekst GL, wejście, czas, system plików, wątki (GLFW) | core |
+| `platform` | Okno, kontekst GL, wejście, czas, system plików, wątki (GLFW), log awarii ze stosem (installCrashHandler) | core |
 | `data` | Parsowanie formatów KaM (rx/rxx, palety, .map/.dat, definicje, teksty) do neutralnych struktur; definicje gry | core |
 | `sim` | Stan świata i tick: teren, gracze, jednostki, budynki, ekonomia, pathfinding, walka, skrypty misji; bez AI (moduł `ai` czyta stan tylko przez `PlayerView`) | core, data |
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |

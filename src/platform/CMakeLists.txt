@@ -1,6 +1,7 @@
 kr_add_module(platform
         DEPS core
         SOURCES
+        src/crash_handler.cpp
         src/input.cpp
         src/install_dir.cpp
         src/recycle.cpp
