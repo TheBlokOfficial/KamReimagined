@@ -9,6 +9,7 @@
 #include <kr/data/player_colors.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
+#include <kr/data/ware_types.hpp>
 #include <kr/sim/terrain_kind.hpp>
 #include <kr/sim/world.hpp>
 
@@ -138,11 +139,21 @@ namespace {
         return map.tiles[static_cast<std::size_t>(y * kVertexEdge + x)];
     }
 
+    const kr::data::WareTable& wareTable() {
+        static const kr::data::WareTable table = [] {
+            auto read = kr::data::readWares(KR_ASSETS_DIR "/wares/wares.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
     kr::content::OriginalMapResult load(const kr::data::MapFile& map, std::string_view text,
                                         const kr::data::Palette* palette = nullptr) {
-        const kr::content::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
-                                                     mapElements(), houseTypes(), defaultColors(),
-                                                     palette,       nullptr};
+        kr::content::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
+                                               mapElements(), houseTypes(), defaultColors(),
+                                               palette,       nullptr};
+        rules.wares = &wareTable();
         auto result = loadOriginalMap(map, transitions(),
                                       {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
         INFO(result.error);
@@ -370,6 +381,41 @@ TEST_CASE("ADD_WARE and ADD_WARE_TO_SECOND fill the current player's first and s
     CHECK(world.addStoreWares(ids.houses[1], 1, 65535));
     CHECK(world.houses().get(ids.houses[1])->stock[1] == 65535);
     CHECK_FALSE(world.addStoreWares(ids.houses[1], kr::sim::kWareCount, 1));
+}
+
+TEST_CASE("ADD_WEAPON and ADD_WARE_TO_LAST stock a barracks with arms wares only", "[game][mission][house]") {
+    constexpr std::size_t kSword = 21;
+    constexpr std::size_t kAxe = 20;
+    constexpr std::size_t kPike = 23;
+    constexpr std::size_t kBow = 24;
+    constexpr std::size_t kHorse = 26;
+    constexpr std::size_t kStone = 1;
+    const auto result =
+        load(flatMap(), "!SET_CURR_PLAYER 0 !ADD_WEAPON 21 5 "                             // no barracks yet
+                        "!SET_HOUSE 21 6 8 !ADD_WARE_TO_LAST 21 10 !ADD_WARE_TO_LAST 1 5 " // stone: not arms
+                        "!ADD_WARE_TO_LAST 23 -1 !ADD_WARE_TO_LAST 23 5 "                  // saturates
+                        "!SET_STOCK 2 3 !ADD_WARE_TO_LAST 1 4 " // a store takes any ware
+                        "!ADD_WEAPON 21 20 !ADD_WEAPON 1 9 !ADD_WEAPON 26 70000 !ADD_WEAPON 24 -1 "
+                        "!ADD_WEAPON 20 0 !ADD_WEAPON 28 3 !ADD_WEAPON -1 3 "
+                        "!SET_CURR_PLAYER 1 !ADD_WEAPON 21 4"); // player 1 has no barracks
+    REQUIRE(result.map->houses.size() == 2);
+    const auto& barracks = result.map->houses[0];
+    CHECK(barracks.type == typeOf(21));
+    std::array<std::uint16_t, kr::sim::kWareCount> expected{};
+    expected[kSword] = 30;
+    expected[kPike] = 65535;
+    expected[kHorse] = 65535;
+    expected[kBow] = 65535;
+    CHECK(barracks.stock == expected);
+    CHECK(barracks.stock[kStone] == 0);
+    CHECK(barracks.stock[kAxe] == 0);
+    CHECK(result.map->houses[1].stock[kStone] == 4);
+    CHECK(result.map->houses[1].stock[kSword] == 0);
+
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes(), {}, {}, {}, {}, {}, wareTable());
+    kr::content::PopulatedIds ids;
+    REQUIRE(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{});
+    CHECK(world.houses().get(ids.houses[0])->stock == expected);
 }
 
 TEST_CASE("Player colours: defaults, SET_MAP_COLOR from pal0, SET_RGB_COLOR as BBGGRR, last wins",

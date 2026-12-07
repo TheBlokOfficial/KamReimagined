@@ -15,6 +15,7 @@
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
+#include <kr/data/ware_types.hpp>
 #include <kr/sim/event_state.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/passability.hpp>
@@ -258,6 +259,8 @@ namespace kr::content {
         // <dataDir>/events: loadMapFile() looks for <campaign folder>/<map name>.events.json here
         // (ADR-0031); empty = no events files.
         std::filesystem::path eventsDir = {};
+        // wares.json: which wares are arms, for ADD_WEAPON and a barracks' ADD_WARE_TO_LAST; null = none are.
+        const data::WareTable* wares = nullptr;
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does
