@@ -351,6 +351,25 @@ TEST_CASE("SET_HOUSE_REPAIR_MODE turns repair on for the player's last house onl
     CHECK_FALSE(world.houses().get(ids.houses[1])->repair);
 }
 
+TEST_CASE("populateWorld skips a house off the map or on another house's tiles", "[game][mission][house]") {
+    // SET_STOCK is unchecked; an overlap would leave the living house without locks once the other is
+    // destroyed, and every later save would fail to load.
+    const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_STOCK 4 5 !SET_CURR_PLAYER 1 !SET_STOCK 5 5 "
+                                        "!SET_STOCK 1 1 !SET_STOCK 8 5");
+    REQUIRE(result.map->houses.size() == 4);
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes());
+    kr::content::PopulatedIds ids;
+    CHECK(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{.houses = 2});
+    REQUIRE(ids.houses.size() == 4);
+    CHECK_FALSE(ids.houses[0].empty());
+    CHECK(ids.houses[1].empty()); // x 3..5 overlaps x 2..4
+    CHECK(ids.houses[2].empty()); // x -1..1, y -1..1
+    CHECK_FALSE(ids.houses[3].empty());
+    CHECK(world.houses().size() == 2);
+    CHECK(world.terrain().lockAt(4, 5) == kr::sim::TileLock::House);
+    CHECK(world.terrain().lockAt(5, 5) == kr::sim::TileLock::None);
+}
+
 TEST_CASE("ADD_WARE and ADD_WARE_TO_SECOND fill the current player's first and second storehouse",
           "[game][mission][house]") {
     // economy-store.md 1.9: the amount is EnsureRange(n, -1, 65535), -1 meaning 65535; stock saturates.

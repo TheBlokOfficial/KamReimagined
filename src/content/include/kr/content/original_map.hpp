@@ -291,7 +291,8 @@ namespace kr::content {
                                                     const data::MissionScript& mission,
                                                     const MissionTerrainRules& rules);
 
-    // What populateWorld() could not insert; all zero for a map loaded by loadOriginalMap.
+    // What populateWorld() could not insert; all zero for a map loaded by loadOriginalMap, unless its
+    // SET_STOCK houses lie off the map or on another house's tiles.
     struct PopulateFailures {
         std::size_t houses = 0;
         std::size_t fields = 0;
@@ -311,7 +312,7 @@ namespace kr::content {
     };
 
     // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their stock
-    // (World::addStoreWares), then its fields (World::insertMissionField), then its units and
+    // (World::addStoreWares), skipping one with a plan tile off the map or already locked, then its fields (World::insertMissionField), then its units and
     // groups interleaved in mission order, so unit slots follow the order KaM Remake creates them in. Then
     // gives the SEND_GROUP orders in mission order (World::orderGroupWalk, OrderSource::Mission) as KaM
     // Remake's PostLoadMission does: before the first tick, so the members start marching in tick 1.

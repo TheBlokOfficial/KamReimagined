@@ -4,6 +4,7 @@
 #include <kr/content/mission_ai.hpp>
 #include <kr/content/original_map.hpp>
 #include <kr/data/goal_sets.hpp>
+#include <kr/data/house_footprint.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain_kind.hpp>
@@ -36,6 +37,22 @@ namespace kr::content {
                 break;
             }
             return sim::HouseLock::Default;
+        }
+
+        // Every plan tile of `house` on the map and unlocked. Not KaM Remake's placement rule (no inset, no
+        // free ring): only what keeps the world's locks consistent.
+        bool fitsUnlocked(const sim::World& world, const MissionHouse& house) {
+            const auto& types = world.houseTypes().types;
+            if (house.type >= types.size()) {
+                return true; // insertBuiltHouse refuses it
+            }
+            bool fits = true;
+            data::forEachFootprintTile(types[house.type], house.x, house.y,
+                                       [&](data::FootprintTile tile, data::HousePlanTile) {
+                                           fits = fits && world.terrain().containsTile(tile.x, tile.y) &&
+                                                  world.terrain().lockAt(tile.x, tile.y) == sim::TileLock::None;
+                                       });
+            return fits;
         }
 
         // The mission's unlock file, if there is one: <unlocksDir>/<campaign folder>/<map name>.unlock.json,
@@ -510,6 +527,13 @@ namespace kr::content {
             world.setUnlockRule(rule.hand, rule.when, rule.type, rule.mode);
         }
         for (const MissionHouse& house : map.houses) {
+            // SET_STOCK places without KaM Remake's checks; a house off the map or on another's tiles would
+            // lose its locks when the other is destroyed, and every later save would be refused.
+            if (!fitsUnlocked(world, house)) {
+                placed.houses.emplace_back();
+                ++failures.houses;
+                continue;
+            }
             placed.houses.push_back(world.insertBuiltHouse(house.type, house.owner, house.x, house.y));
             if (placed.houses.back().empty()) {
                 ++failures.houses;

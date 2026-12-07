@@ -53,5 +53,11 @@ from (the list is `rulesFiles` in `save_file.cpp`), so a changed data file makes
 without values, plus every unit action, task and command alternative and a pool with a freed slot.
 "The world save layout matches its version" in `tests/sim/world_save_test.cpp` fails when the layout changed without a
 version bump: it needs one row per version in `kSaveVersions` and the newest row to equal the current fingerprint.
-A layout change therefore means bumping `kWorldSaveVersion` and appending a row; never edit an old row. A change to the
-file layout or the session block has no such test, so bump `kSaveContainerVersion` by hand.
+A layout change therefore means bumping `kWorldSaveVersion` and appending a row; never edit an old row.
+
+"The save container layout matches its version" in `tests/content/save_file_test.cpp` does the same for the
+container: it writes a fixed `SaveFile` (every list one entry, every value set) with `writeSave`, hashes the bytes with
+the container version bytes zeroed, and compares with the newest row of `kContainerVersions`, whose version must equal
+`kSaveContainerVersion`. A change to the header, session, log or controller blocks, or to the block order, fails it
+until `kSaveContainerVersion` is bumped and a row appended. The world and snapshot blobs are opaque to it; their layout
+is the world test's.
