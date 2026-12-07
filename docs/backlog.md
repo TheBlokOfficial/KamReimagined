@@ -144,3 +144,11 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-060** (2026-12-06) The index table of `deviations.md` lacks entries #62–64.
 - **B-061** (2026-12-06) The save container version has no layout test like the world version's fingerprint test, so a forgotten bump of `kSaveContainerVersion` goes unnoticed. [saves.md](architecture/saves.md)
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
+
+## Campaigns and events
+
+- **B-065** (2026-12-07) Paused classic-AI and mission-event slices, back in phase 12 (ADR-0034); full rows with sizes in `status.md` at commit `524f6dc5`.
+  - S4c-2 barracks equipping controller, brief in [S4c-handover.md](recon/ai-recon/S4c-handover.md).
+  - E7a `randomCondition` (WIP on `feat/events-e7a-random-condition`, unbuilt), E7b importer P3. [e7-map](recon/mission-events-recon/e7-map.md)
+  - E6a fog actions in `sim`, E6c1 keys, E6c2 content, E6b importer P4/P5. [e6-map](recon/mission-events-recon/e6-map.md)
+  - E8 `unitBlock`, `setWareDistribution`, `setHouseAccept`; E4s TSK03 spawn.

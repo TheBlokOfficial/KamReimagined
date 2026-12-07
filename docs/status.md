@@ -69,7 +69,7 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | F-164b | Platforma | Obsługa awarii: `crash.log` obok gry z powodem, tekstem asercji i stosem (`addr2line`, opis w `tools/README.md`), bez nowej biblioteki ([mapa](recon/f164b-crash-recon/mapping.md)) | 110/190 | ✓ | 165 | · |
 | S4c-1 | AI | Strona `sim` S4c: flaga `hungryOnly` w `OrderGroupFeed` (karmienie AI nie czyści winnych), `RngDomain::Ai` przez `PlayerView` (ADR-0030), odczyty koszar i wojowników w drodze, zapis v91, scenariusze ([handover](recon/ai-recon/S4c-handover.md); mapa S4c w `s4-mapping.md` myli się w trzech punktach) | ? | ✓ | 165 | · |
 | V0 | Wydania | Wersja `0.1.0` z `project()`, etykieta w menu i w `crash.log`, `CHANGELOG.md`, tag `v0.1.0` ([ADR-0033](decisions/0033-releases-and-asset-provenance.md)) | — | ✓ | 166 | · |
-| P1 | Wydania | Przenośny ZIP: `tools/package.ps1`, install + CPack, Release bez konsoli ([mapa](recon/p1-package-recon/mapping.md)) | ? | w toku | 166 | |
+| P1 | Wydania | Przenośny ZIP: `tools/package.ps1`, install + CPack, Release bez konsoli, pliki Remake'a w `kam/` ([mapa](recon/p1-package-recon/mapping.md)) | 250/200 | ✓ | 166 | · |
 | P2 | Wydania | Przełącznik gracz/deweloper: `--dev` i opcja, poziom dojrzałości obszarów, wyszarzone kampanie, multiplayer, potyczka | ? | | | |
 | AU | Audyt | Audyt ryzyk od markera do `main` (procedura w kontrakcie); przed multiplayerem | — | | | |
 | A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; kilka plasterków, najpierw mapowanie | ? | | | |
@@ -81,15 +81,6 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | D3 | Dokumentacja | AI przeciwnika: krótko, co z modułu `ai` zostaje dla autonomicznego AI | — | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk | — | | | |
 | F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
-| S4c-2 | AI | Kontroler: wyposażanie w koszarach (popyt, 10 losowań, zegary żelaza/skóry), wywołania karmienia, stan v5 (tylko dwa zegary), scenariusze; brief w handoverze | ~350/260 | wstrzymany | | |
-| E7a | Zdarzenia | Start `randomCondition` (P3, 24 misje TSK/TPR, [użycie wzorców](recon/mission-events-recon/pattern-usage.md)) ([mapa](recon/mission-events-recon/e7-map.md)); WIP na `feat/events-e7a-random-condition`, niezbudowany | 480/180 | wstrzymany | | |
-| E7b | Zdarzenia | Importer P3; po E7a | 260/110 | wstrzymany | | |
-| E6a | Zdarzenia | `sim`: `coverFog`, `reveal`, `revealAroundOwn`, maska „nie dziel mgły z” per ręka (P4: sojusznicy w 7 z 11 misji), zapis v92 ([mapa](recon/mission-events-recon/e6-map.md)) | 370/110 | wstrzymany | | |
-| E6c1 | Zdarzenia | Klucze pliku zdarzeń dla akcji mgły i `fogShare`; po E6a | 445/170 | wstrzymany | | |
-| E6c2 | Zdarzenia | Treść i scenariusze akcji mgły; po E6c1 | 300/230 | wstrzymany | | |
-| E6b | Zdarzenia | Importer P4, P5 (`at` = X−1, Y−1); po E6c1 | 420/230 | wstrzymany | | |
-| E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2) | ~200 | wstrzymany | | |
-| E4s | Zdarzenia | Spawn oddziału w TSK03 (spawn, potem marsz) | ? | wstrzymany | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
