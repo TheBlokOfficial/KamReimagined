@@ -35,4 +35,11 @@ when, numbers) gathered from `research/` and `recon/`, then the code; order D5, 
 rule for briefs and designs: a mechanics claim is checked in the subsystem document, missing facts go to research, and
 new findings are added to that document in the same slice. Put the rule into `documents.md` and the contract.
 
+D3 is a review, not only a description: does the code keep ADR-0030's split (general library vs classic campaign
+controller), and two leaks of the classic AI into `sim` the owner flagged against the symmetric player/AI interface:
+the S3f fog-knowledge flag in `FogState`, and S4c-1's feed that keeps offenders when the hand's controller is an AI
+(same command, behaviour by issuer). Recommend: an explicit command flag usable by both, or one behaviour. Status
+restructure proposed to the owner (close phase 5 with paused rows to the backlog, risk audit, new phases 6 knowledge
+and audit, 7 match loop, 8 multiplayer, 9 generator, 10 autonomous AI); apply on the owner's yes.
+
 **Start with.** Ask the four questions above; meanwhile the documentation slices D5, D6, D8 (no decision needed).
