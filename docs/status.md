@@ -21,7 +21,7 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 | Mgła wojny | [0029](decisions/0029-fog-of-war.md) | 11/11 | ✓ |
 | Minimapa | [0032](decisions/0032-minimap.md) | 9/9 | ✓ |
 | Kampania (K1–K4) | | 4/4 | ✓ |
-| AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 7/10 | w toku |
+| AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 8/11 | w toku |
 | Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | w toku |
 | Dokumentacja stanu podsystemów | | 2/8 | w toku |
 
@@ -55,7 +55,8 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S3a | AI | Dane i import `SET_AI_ATTACK`: `AiAttack` w `AiSetup`, parser COPY/CLEAR, zapis setupu v2 (czyta v1), klucz `attacks` w scenariuszu ([mapa](recon/ai-recon/s3-mapping.md)) | 450/230 | ✓ | 163 | · |
 | E5b-1 | Zdarzenia | `sim`: filtr `on attacked` z wiązaniem napastnika, akcje `halt`/`attackUnit`; `when` opcjonalne w pliku; scenariusz, zapis v90 ([mapa](recon/mission-events-recon/e5b-map.md)) | 330/190 | ✓ | 163 | · |
 | E5b-2 | Zdarzenia | Importer P9 (TSK01 OnUnitAttacked): reakcja prawej armii wroga w TSK01; po E5b-1 ([mapa](recon/mission-events-recon/e5b-map.md)) | 260/150 | ✓ | 164 | · |
-| S3b | AI | Ataki klasycznego AI: pula grup, odpalanie, wybór celu, stan kontrolera v4, oczekiwanie `attacking` na dom, scenariusze ([mapa](recon/ai-recon/s3-mapping.md)). Pytania 1–2 mapy rozstrzygnięte jak w Remake (addendum mapy): atak bez celu zużywa się, metryka i kolejność celów z Remake; poprawić `design/enemy-ai.md:289` | 650/330 | | | |
+| S3b | AI | Ataki klasycznego AI: pula grup, odpalanie, wybór celu (metryka i kolejność z Remake), atak bez celu się zużywa, stan kontrolera v4, oczekiwanie `attacking` na dom, dwa scenariusze ([mapa](recon/ai-recon/s3-mapping.md)) | 650/330 | ✓ | 164 | · |
+| S3c | AI | Brakujące scenariusze ataków (odpalenie na COUNTER, TakeAll, pozostałe rodzaje celu, atak bez celu), wiersze `players[].ai.attacks` w README scenariuszy, ADR-0030: stan kontrolera v4 ([przekazanie](recon/ai-recon/S3c-handover.md)) | 400/250 | | | |
 | S4 | AI | Koszary: import zapasów, wyposażanie, popyt, karmienie | ~300 | | | |
 | E6 | Zdarzenia | `fogShare`, `coverFog`, `reveal`, `revealAroundOwn`, importer P4, P5 | ~250 | | | |
 | E7 | Zdarzenia | Start `randomCondition` (P3) | ~120 | | | |
