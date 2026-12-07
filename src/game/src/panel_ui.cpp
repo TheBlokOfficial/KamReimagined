@@ -118,15 +118,9 @@ namespace kr::game {
         m_quitYes = addButton(m_quitRoot, kQuitYesY, kMenuQuitText, true);
         m_quitBack = addButton(m_quitRoot, kQuitBackY, kMenuGoBackText, true);
         applyChrome();
-        // The message stack and window, placed by showMessages. Default anchors (left, top) draw the scroll
-        // at its own size from the panel's corner; the icons sit on their cell's bottom.
-        for (ui::ControlId& icon : m_messageIcons) {
-            icon = m_tree.addImage({}, m_tree.gui(kMessageIconSprite));
-            ui::Control& control = m_tree.control(icon);
-            control.interactive = true;
-            control.anchors = {true, false, false, true};
-            control.visible = false;
-        }
+        // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left, top)
+        // draw the scroll at its own size from the panel's corner. The icons are created after both panels so they
+        // draw and hit-test above them, as Remake creates its message stack last (KM_InterfaceGamePlay.pas:889-891).
         m_messageRoot = m_tree.addPanel({});
         m_tree.control(m_messageRoot).visible = false;
         m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
@@ -140,16 +134,8 @@ namespace kr::game {
         m_messageClose = m_tree.addImage(kMessageCloseBox, m_tree.gui(kMessageCloseSprite), m_messageRoot);
         m_tree.control(m_messageClose).interactive = true;
         m_tree.control(m_messageClose).hint = m_texts.text(kMessageCloseHintText);
-        // The message log: its icon and panel, placed by showNoticeLog. The rows are an icon image that takes
-        // the clicks (drawn at its own size from its corner, the box spanning the row) under a text label.
-        m_noticeIcon = m_tree.addImage({}, m_tree.gui(kNoticeIconSprite));
-        {
-            ui::Control& icon = m_tree.control(m_noticeIcon);
-            icon.interactive = true;
-            icon.anchors = {true, false, false, true};
-            icon.visible = false;
-            icon.hint = m_texts.text(kNoticeIconHintText);
-        }
+        // The message log panel. The rows are an icon image that takes the clicks (drawn at its own size from
+        // its corner, the box spanning the row) under a text label.
         m_noticeRoot = m_tree.addPanel({});
         m_tree.control(m_noticeRoot).visible = false;
         m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
@@ -169,6 +155,22 @@ namespace kr::game {
                                  kNoticeListBox.width - kNoticeTextX - 4, kNoticeRowHeight},
                                 {}, ui::FontId::Grey, m_noticeRoot);
             m_tree.control(m_noticeRowTexts[slot]).middle = true;
+        }
+        // The message stack: script icons, then the log icon; the icons sit on their cell's bottom.
+        for (ui::ControlId& icon : m_messageIcons) {
+            icon = m_tree.addImage({}, m_tree.gui(kMessageIconSprite));
+            ui::Control& control = m_tree.control(icon);
+            control.interactive = true;
+            control.anchors = {true, false, false, true};
+            control.visible = false;
+        }
+        m_noticeIcon = m_tree.addImage({}, m_tree.gui(kNoticeIconSprite));
+        {
+            ui::Control& icon = m_tree.control(m_noticeIcon);
+            icon.interactive = true;
+            icon.anchors = {true, false, false, true};
+            icon.visible = false;
+            icon.hint = m_texts.text(kNoticeIconHintText);
         }
         m_pause =
             ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
