@@ -16,15 +16,31 @@ namespace kr::data {
 
     }
 
+    bool isValidCampaignId(std::string_view id) noexcept {
+        if (id.size() != kCampaignIdLength) {
+            return false;
+        }
+        for (const char c : id) {
+            const bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+            if (!letter && !(c >= '0' && c <= '9')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     std::optional<CampaignInfo> parseCampaignInfo(std::span<const std::byte> bytes) {
         core::BinaryReader reader(bytes);
         CampaignInfo info;
         const std::size_t idLength = reader.readU16();
-        if (!reader.ok() || idLength > reader.remaining()) {
+        if (!reader.ok() || idLength != kCampaignIdLength || idLength > reader.remaining()) {
             return std::nullopt;
         }
         for (std::size_t i = 0; i < idLength; ++i) {
             info.id.push_back(static_cast<char>(reader.readU8()));
+        }
+        if (!isValidCampaignId(info.id)) {
+            return std::nullopt;
         }
         const int count = reader.readU8();
         if (count > kMaxCampaignMissions) {

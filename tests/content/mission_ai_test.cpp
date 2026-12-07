@@ -22,6 +22,17 @@ namespace {
 
 }
 
+TEST_CASE("AI positions on the edge column or row are off the map, as in Remake's PointInMap",
+          "[content][ai]") {
+    const auto setups = read("!SET_CURR_PLAYER 1 !SET_AI_PLAYER !SET_AI_START_POSITION 32 5 "
+                             "!SET_AI_DEFENSE 32 5 0 0 1 0 !SET_AI_DEFENSE 5 32 0 0 1 0 "
+                             "!SET_AI_DEFENSE 31 31 0 0 1 0");
+    REQUIRE(setups[1].has_value());
+    CHECK(setups[1]->startX == kr::data::AiSetup{}.startX); // the edge start was ignored
+    REQUIRE(setups[1]->defence.size() == 1);
+    CHECK(setups[1]->defence[0].x == 31);
+}
+
 TEST_CASE("SET_AI_PLAYER hands get their start position, troop params and defence positions",
           "[content][ai]") {
     const auto setups = read("!SET_CURR_PLAYER 0 !SET_AI_DEFENSE 5 5 0 0 1 0 "

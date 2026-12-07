@@ -108,6 +108,19 @@ namespace kr::content {
         }
         std::ranges::sort(catalog.m_campaigns, {},
                           [](const CampaignEntry& e) { return e.folder.filename(); });
+        // One id is one progress file and one save lookup, so a later folder reusing an id is dropped.
+        std::vector<CampaignEntry> unique;
+        for (CampaignEntry& entry : catalog.m_campaigns) {
+            const bool taken = std::ranges::any_of(
+                unique, [&entry](const CampaignEntry& other) { return other.id == entry.id; });
+            if (taken) {
+                std::fprintf(stderr, "campaign %s: id %s already used by an earlier folder, skipped\n",
+                             entry.folder.filename().string().c_str(), entry.id.c_str());
+                continue;
+            }
+            unique.push_back(std::move(entry));
+        }
+        catalog.m_campaigns = std::move(unique);
         return catalog;
     }
 

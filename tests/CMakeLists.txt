@@ -228,6 +228,7 @@ kr_add_tests(content
         content/world_assembly_test.cpp
         content/match_assembly_test.cpp
         content/campaign_kam_remake_test.cpp
+        content/campaign_catalog_test.cpp
         content/map_catalog_test.cpp
         content/map_locations_test.cpp
         content/mission_ai_test.cpp

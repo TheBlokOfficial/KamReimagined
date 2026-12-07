@@ -2,6 +2,7 @@
 #include <kr/data/campaign_progress.hpp>
 #include <kr/data/json.hpp>
 
+#include <charconv>
 #include <fstream>
 #include <sstream>
 #include <system_error>
@@ -18,7 +19,7 @@ namespace kr::data {
     }
 
     void recordMissionWin(CampaignProgress& progress, int mission, int missionCount) noexcept {
-        if (mission < 0 || mission >= kMaxCampaignMissions) {
+        if (mission < 0 || mission >= kMaxCampaignMissions || mission >= missionCount) {
             return;
         }
         progress.completedMask |= std::uint64_t{1} << mission;
@@ -30,24 +31,51 @@ namespace kr::data {
 
     std::filesystem::path campaignProgressPath(const std::filesystem::path& savesDir,
                                                const std::string& campaignId) {
+        if (!isValidCampaignId(campaignId)) {
+            return {};
+        }
         return savesDir / "Campaigns" / (campaignId + ".txt");
     }
 
-    CampaignProgress readCampaignProgress(const std::filesystem::path& path) {
+    std::optional<CampaignProgress> loadCampaignProgress(const std::filesystem::path& path) {
+        std::error_code error;
+        if (path.empty() || !std::filesystem::exists(path, error)) {
+            return CampaignProgress{};
+        }
         CampaignProgress progress;
         std::ifstream stream(path);
         std::string key;
         long long unlocked = 0;
-        unsigned long long mask = 0;
-        if (stream >> key >> unlocked && key == "unlocked" && unlocked >= 0 &&
-            unlocked < kMaxCampaignMissions && stream >> key >> mask && key == "completed") {
-            progress.unlocked = static_cast<int>(unlocked);
-            progress.completedMask = mask;
+        std::string maskText;
+        if (!(stream >> key >> unlocked) || key != "unlocked" || unlocked < 0 ||
+            unlocked >= kMaxCampaignMissions || !(stream >> key >> maskText) || key != "completed" ||
+            maskText.empty() || maskText.size() > 20 ||
+            maskText.find_first_not_of("0123456789") != std::string::npos) {
+            return std::nullopt;
         }
+        const auto [end, parseError] =
+            std::from_chars(maskText.data(), maskText.data() + maskText.size(), progress.completedMask);
+        if (parseError != std::errc{} || end != maskText.data() + maskText.size()) {
+            return std::nullopt;
+        }
+        progress.unlocked = static_cast<int>(unlocked);
         return progress;
     }
 
+    CampaignProgress readCampaignProgress(const std::filesystem::path& path) {
+        return loadCampaignProgress(path).value_or(CampaignProgress{});
+    }
+
     bool writeCampaignProgress(const std::filesystem::path& path, const CampaignProgress& progress) {
+        // Defence in depth: the path comes from campaignProgressPath, but refuse any that climbs out.
+        if (path.empty() || path.extension() != ".txt") {
+            return false;
+        }
+        for (const std::filesystem::path& part : path) {
+            if (part == "..") {
+                return false;
+            }
+        }
         std::error_code error;
         std::filesystem::create_directories(path.parent_path(), error);
         std::ostringstream text;

@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace kr::data {
@@ -37,8 +38,13 @@ namespace kr::data {
         std::vector<CampaignMissionInfo> missions;
     };
 
-    // Nullopt when the bytes are truncated, the count exceeds kMaxCampaignMissions, the corner is unknown or
-    // bytes remain after the last mission.
+    // Remake's ids are CAMPAIGN_ID_LENGTH = 3 ANSI letters (KM_CampaignClasses.pas). The id becomes a file and
+    // folder name, so only exactly three ASCII letters or digits are valid.
+    inline constexpr std::size_t kCampaignIdLength = 3;
+    [[nodiscard]] bool isValidCampaignId(std::string_view id) noexcept;
+
+    // Nullopt when the bytes are truncated, the id is not valid (isValidCampaignId), the count exceeds
+    // kMaxCampaignMissions, the corner is unknown or bytes remain after the last mission.
     [[nodiscard]] std::optional<CampaignInfo> parseCampaignInfo(std::span<const std::byte> bytes);
 
     // Nullopt when the file cannot be read or parsed.

@@ -54,7 +54,7 @@ namespace kr::content {
                 }
             } else if (field == "POSITION") {
                 const std::optional<std::int32_t> y = command.param(2);
-                if (value && y && terrain.containsVertex(*value, *y)) {
+                if (value && y && terrain.containsTile(*value, *y)) {
                     attack.x = static_cast<std::uint16_t>(*value);
                     attack.y = static_cast<std::uint16_t>(*y);
                 }
@@ -111,7 +111,7 @@ namespace kr::content {
             return hand && *hand >= 0 && static_cast<std::size_t>(*hand) < kMaxPlayers;
         };
         const auto onMap = [&terrain](std::optional<std::int32_t> x, std::optional<std::int32_t> y) {
-            return x && y && terrain.containsVertex(*x, *y);
+            return x && y && terrain.containsTile(*x, *y);
         };
 
         for (const data::MissionCommand& command : commands) {
