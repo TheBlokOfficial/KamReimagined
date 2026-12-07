@@ -22,7 +22,7 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 | Minimapa | [0032](decisions/0032-minimap.md) | 9/9 | ✓ |
 | Kampania (K1–K4) | | 4/4 | ✓ |
 | AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 7/10 | w toku |
-| Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 6/11 | w toku |
+| Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | w toku |
 | Dokumentacja stanu podsystemów | | 2/8 | w toku |
 
 ## Plasterki
@@ -54,9 +54,9 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | S3f | AI | Flaga wiedzy w `FogState` dla każdej ręki AI (Remake: AI ignoruje mgłę przy wyborze celów, nie w walce), zapis v89 ([mapa](recon/s3f-fog-recon/mapping.md)) | 650/85 | ✓ | 163 | · |
 | S3a | AI | Dane i import `SET_AI_ATTACK`: `AiAttack` w `AiSetup`, parser COPY/CLEAR, zapis setupu v2 (czyta v1), klucz `attacks` w scenariuszu ([mapa](recon/ai-recon/s3-mapping.md)) | 450/230 | ✓ | 163 | · |
 | E5b-1 | Zdarzenia | `sim`: filtr `on attacked` z wiązaniem napastnika, akcje `halt`/`attackUnit`; `when` opcjonalne w pliku; scenariusz, zapis v90 ([mapa](recon/mission-events-recon/e5b-map.md)) | 330/190 | ✓ | 163 | · |
+| E5b-2 | Zdarzenia | Importer P9 (TSK01 OnUnitAttacked): reakcja prawej armii wroga w TSK01; po E5b-1 ([mapa](recon/mission-events-recon/e5b-map.md)) | 260/150 | ✓ | 164 | · |
 | S3b | AI | Ataki klasycznego AI: pula grup, odpalanie, wybór celu, stan kontrolera v4, oczekiwanie `attacking` na dom, scenariusze ([mapa](recon/ai-recon/s3-mapping.md)). Pytania 1–2 mapy rozstrzygnięte jak w Remake (addendum mapy): atak bez celu zużywa się, metryka i kolejność celów z Remake; poprawić `design/enemy-ai.md:289` | 650/330 | | | |
 | S4 | AI | Koszary: import zapasów, wyposażanie, popyt, karmienie | ~300 | | | |
-| E5b-2 | Zdarzenia | Importer P9 (TSK01 OnUnitAttacked): reakcja prawej armii wroga w TSK01; po E5b-1 ([mapa](recon/mission-events-recon/e5b-map.md)) | 260/150 | | | |
 | E6 | Zdarzenia | `fogShare`, `coverFog`, `reveal`, `revealAroundOwn`, importer P4, P5 | ~250 | | | |
 | E7 | Zdarzenia | Start `randomCondition` (P3) | ~120 | | | |
 | E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2); po plasterkach AI, które szkolą i budują | ~200 | | | |
