@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "description": "Dynamic fog memory of a growing field (ADR-0029 seenTiles, audit AU 1b): hand 0's militia sees a corn field at age 4, then walks away. Tile (29,8) = 349 sits in growth bucket 149 (visits at 149, 349, 549, ...), so the field turns 7 and enters stage 2 at tick 549 in grey with no object change: hand 0 remembers the stage it last saw while the live field has grown. The militia walks back, sees the field (stage 3 since age 11 at tick 1749), and the memory entry is dropped. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [ { "at": [29, 8], "kind": "corn", "age": 4 } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [29, 4], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [
+    { "tick": 5, "group": "scout", "walk": [4, 4], "facing": "W" },
+    { "tick": 900, "group": "scout", "walk": [29, 4], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 3, "tile": [29, 8], "visible": true, "remembered": false, "fieldStage": 1 },
+    { "at": 500, "tile": [29, 8], "visible": false, "remembered": false, "fieldStage": 1 },
+    { "at": 600, "tile": [29, 8], "visible": false, "remembered": true, "fieldStage": 2 },
+    { "at": 2000, "tile": [29, 8], "visible": true, "remembered": false, "fieldStage": 3 }
+  ]
+}

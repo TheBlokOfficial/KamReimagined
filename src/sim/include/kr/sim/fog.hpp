@@ -127,6 +127,9 @@ namespace kr::sim {
                     const LiveTile& live);
         // `viewers` from the source table and the read masks from `receivers`, after a load.
         void rebuildViewers(const data::HouseTypeTable& houseTypes, const FogReceivers& receivers);
+        // The read masks alone, when the alliances change: without it the reads until the next update would
+        // use the old receivers while a load rebuilds the new ones, and a save in between would diverge.
+        void setReceivers(const FogReceivers& receivers) noexcept;
         // Mission start reveals (`!CLEAR_UP`, fog-of-war.md "Mission data"): `explored` of `hand` and its
         // receivers, never `visible`, for the tiles a unit standing at the tile left-above `vertex` would
         // stamp with sight `radius` (none for a negative one), or for the whole map. A hand >= kMaxPlayers
@@ -248,7 +251,6 @@ namespace kr::sim {
         // `reveal` also ORs an added stamp into the explored planes of the owner and its receivers.
         void apply(const FogSource& source, bool house, const data::HouseTypeTable& houseTypes, bool add,
                    bool reveal);
-        void setReceivers(const FogReceivers& receivers) noexcept;
         // End of step 10a, dynamic only: refreshes the records of houses with a vertex of their view extent
         // lit for the hand and erases, by the same rule, those of houses that are gone; an unseen record
         // stays as last seen.

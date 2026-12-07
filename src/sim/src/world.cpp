@@ -838,6 +838,7 @@ namespace kr::sim {
         } else {
             m_enemies[hand] &= ~bit;
         }
+        m_fog.setReceivers(fogReceivers());
     }
 
     Alliance World::alliance(std::uint8_t hand, std::uint8_t other) const noexcept {

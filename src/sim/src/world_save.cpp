@@ -355,9 +355,11 @@ namespace kr::sim {
             if (ar.ok()) {
                 ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
                                           self.m_unitDefinitions));
-                // tick - bornTick, a group's age and flag frame, is never negative.
+                // tick - bornTick, a group's age and flag frame, is never negative; checkHunger never sets
+                // the timer above the repeat.
                 self.m_groups.forEach([&ar, &self](EntityId<Group>, const Group& group) {
                     ar.check(group.bornTick <= self.m_tick);
+                    ar.check(group.hungerTimer <= self.m_unitDefinitions.group.hungerRepeat);
                 });
                 // A walk to a house and a member's attack on one name one of the world's (ADR-0011 pkt
                 // 13); tick - lastShotTick and tick - houseAttackTick are never negative (ADR-0011 pkt 6).
@@ -451,7 +453,8 @@ namespace kr::sim {
         if (!ar.ok()) {
             return;
         }
-        // After the houses and units, whose slots its source table names; viewers are rebuilt by visit().
+        // After the houses and units, whose slots its source table names; viewers are cleared by visit() and
+        // rebuilt by rebuildCaches().
         if constexpr (Ar::kLoading) {
             self.m_fog = FogState(self.m_terrain.width(), self.m_terrain.height());
         }
@@ -532,6 +535,10 @@ namespace kr::sim {
             visitFields(ar, loaded);
             if (ar.ok()) {
                 loaded.rebuildCaches();
+                // A source whose stamp covers tiles its hand never explored is no state the sim produces.
+                ar.check(loaded.m_fog.viewersMatchSources(loaded.m_houseTypes));
+            }
+            if (ar.ok()) {
                 loaded.rebuildPlanIndex();
                 // Every vertex may differ from what consumers built before the load.
                 const Terrain& terrain = loaded.m_terrain;
