@@ -20,6 +20,8 @@ straight to `main`.
 
 ## Map
 
+Places are relative to `docs/` unless marked otherwise.
+
 | Type | Place | Purpose | Add | Remove | Limit |
 |---|---|---|---|---|---|
 | Status | `status.md` | The only place for phase, stage and slice status, the work queue and the audit marker | exists once | never | tables only, ~150 lines |

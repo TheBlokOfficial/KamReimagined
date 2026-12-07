@@ -5,7 +5,8 @@
 - Goal, layout, conventions, language, prohibitions: [CLAUDE.md](../../CLAUDE.md)
 - Modules and their dependencies: [overview.md](../../docs/architecture/overview.md)
 - Building and running: [README.md](../../README.md); tools and manual check steps: [tools/README.md](../../tools/README.md)
-- State of work: [status.md](../../docs/status.md)
+- State of work: [status.md](../../docs/status.md); handover note: [docs/handoff.md](../../docs/handoff.md) (absent
+  means nothing carries over)
 - Behaviour reference: `D:\Projekty\kam_remake_ref`; game install with the frozen assets: `D:\Gry\KaM Remake Beta r16397`
 - Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
 
