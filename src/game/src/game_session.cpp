@@ -16,6 +16,11 @@
 
 namespace kr::game {
 
+    std::optional<sim::HandOutcome> decidedOutcome(const sim::World& world, std::uint8_t hand) noexcept {
+        const sim::HandOutcome outcome = world.handOutcome(hand);
+        return outcome == sim::HandOutcome::Playing ? std::nullopt : std::optional<sim::HandOutcome>(outcome);
+    }
+
     GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                              data::UnitDatFile unitDat)
