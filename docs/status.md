@@ -10,9 +10,15 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 |---|---|:---:|
 | 0–3 | Pierwszy obraz, świat z misji, wojsko, gospodarka | ✓ |
 | 4: Pętla gry | Menu główne, start misji z menu, cele misji, ekran zwycięstwa i porażki, menu pauzy z zapisem i wczytaniem, odblokowania budynków, dźwięk | ✓ |
-| 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)) | w toku |
-| 6: Kampania | Kampanie TSK i TPR: mapa kampanii, briefingi, postęp | |
-| Dalej | Własny format mapy, edytor z generatorem map, strategia AI do potyczek, multiplayer, czat głosowy | |
+| 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)); zamykana z AI i zdarzeniami wstrzymanymi | w toku |
+| 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, dokumentacja wiedzy, importer zasobów etap 1 | w toku |
+| 7: Pętla meczu | Lobby, presety startu, zwycięstwo, wyniki, rewanż | |
+| 8: Multiplayer | Lockstep na LAN/IP, wykrywanie rozjazdu, powtórki | |
+| 9: Edytor | Własny format mapy, edytor v1 jako plac zabaw dla AI | |
+| 10: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI | |
+| 11: Generator | Generator map v1, przeplatany z AI | |
+| 12: Kampanie | Rozbudowa edytora, zdarzenia misji, kampanie TSK i TPR | |
+| Dalej | Import z oryginału i zamienniki (przy publikacji), serwer pośredniczący, czat głosowy | |
 
 ## Faza 5: etapy
 
@@ -65,7 +71,8 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | V0 | Wydania | Wersja `0.1.0` z `project()`, etykieta w menu i w `crash.log`, `CHANGELOG.md`, tag `v0.1.0` ([ADR-0033](decisions/0033-releases-and-asset-provenance.md)) | — | ✓ | 166 | · |
 | P1 | Wydania | Przenośny ZIP: `tools/package.ps1`, install + CPack, Release bez konsoli ([mapa](recon/p1-package-recon/mapping.md)) | ? | w toku | 166 | |
 | P2 | Wydania | Przełącznik gracz/deweloper: `--dev` i opcja, poziom dojrzałości obszarów, wyszarzone kampanie, multiplayer, potyczka | ? | | | |
-| A1 | Zasoby | Pochodzenie każdego wpisu paczek w manifeście (oryginał, Remake, nasze) | ? | | | |
+| AU | Audyt | Audyt ryzyk od markera do `main` (procedura w kontrakcie); przed multiplayerem | — | | | |
+| A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; kilka plasterków, najpierw mapowanie | ? | | | |
 | D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
 | D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
 | D6 | Dokumentacja | Walka i ruch; przed autonomicznym AI | — | | | |
@@ -84,8 +91,8 @@ niezmapowany. Audyt: `·` to zrobione, a nieaudytowane.
 | E8 | Zdarzenia | `unitBlock` (P11), `setWareDistribution`, `setHouseAccept` (P2) | ~200 | wstrzymany | | |
 | E4s | Zdarzenia | Spawn oddziału w TSK03 (spawn, potem marsz) | ? | wstrzymany | | |
 
-Sesja 165: właściciel przestawił priorytet na rozgrywkę kompetytywną (multiplayer, generator map, autonomiczne AI);
-misje, kampanie i skrypty zdarzeń wstrzymane. Kształt nowych faz czeka na decyzję ([handoff](handoff.md)).
+Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
+([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
 
 ## Audyt
 
