@@ -463,7 +463,8 @@ namespace kr::content {
                                    &sim.unitDefinitions,
                                    &sim.deposits,
                                    importData.unlocksDir,
-                                   importData.eventsDir};
+                                   importData.eventsDir,
+                                   &sim.wares};
     }
 
     sim::World makeRulesWorld(const SimData& data, std::uint64_t seed) {

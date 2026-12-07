@@ -922,8 +922,7 @@ TEST_CASE("TSK01's ADD_WARE_TO_LAST fills the first storehouse and leaves the ba
     CHECK(first->stock[2] == 50);
     CHECK(first->stock[7] == 750);
 
-    // Other houses (a barracks gets arms) keep no stock here: that needs a sim change (World::addStoreWares
-    // takes storehouses only).
+    // This test's rules carry no ware table, so no ware counts as arms and the barracks stays empty.
     for (const auto& house : result.map->houses) {
         if (house.type != *store) {
             CHECK(std::ranges::all_of(house.stock, [](std::uint16_t n) { return n == 0; }));

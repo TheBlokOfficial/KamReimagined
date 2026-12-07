@@ -223,6 +223,10 @@ namespace kr::content::detail {
                     addWareToLast(command);
                     return;
                 }
+                if (name == "ADD_WEAPON") {
+                    addWeapon(command);
+                    return;
+                }
                 if (name == "SET_HOUSE_REPAIR_MODE") {
                     if (m_lastHouse) {
                         m_result.houses[*m_lastHouse].repair = true;
@@ -319,23 +323,52 @@ namespace kr::content::detail {
             }
 
             // KaM Remake ADD_WARE_TO_LAST: wares into the last SET_HOUSE house, with the amount rule of
-            // ADD_WARE. Remake puts them in a recipe house's input or output slot and a barracks takes only
-            // arms; here only a storehouse holds mission wares (MissionHouse::stock), so others are skipped.
+            // ADD_WARE. Remake puts them in a recipe house's input or output slot; here only a storehouse
+            // (any ware) and a barracks (arms wares) hold mission wares (MissionHouse::stock), so others are
+            // skipped.
             void addWareToLast(const data::MissionCommand& command) {
-                constexpr std::int32_t kMaxStock = 0xFFFF;
                 const auto ware = command.param(0);
-                const auto store = m_rules.houses.typeOfScriptId(kStoreScriptId);
                 if (!m_lastHouse || !ware || *ware < 0 ||
-                    static_cast<std::size_t>(*ware) >= sim::kWareCount || !store) {
+                    static_cast<std::size_t>(*ware) >= sim::kWareCount) {
                     return;
                 }
                 MissionHouse& house = m_result.houses[*m_lastHouse];
-                if (house.type != *store) {
+                const auto accepts = m_rules.houses.types[house.type].accepts;
+                if (accepts == data::HouseAccepts::Any ||
+                    (accepts == data::HouseAccepts::Arms && isArmsWare(*ware))) {
+                    addStock(house, static_cast<std::size_t>(*ware), command.param(1).value_or(-1));
+                }
+            }
+
+            // KaM Remake ADD_WEAPON: arms wares into the current player's first barracks
+            // (FindHouse(htBarracks, 1)), with the amount rule of ADD_WARE; any other ware is skipped.
+            void addWeapon(const data::MissionCommand& command) {
+                const auto ware = command.param(0);
+                if (!ware || *ware < 0 || static_cast<std::size_t>(*ware) >= sim::kWareCount ||
+                    !isArmsWare(*ware)) {
                     return;
                 }
-                const std::int32_t amount = command.param(1).value_or(-1);
+                for (MissionHouse& house : m_result.houses) {
+                    if (house.owner == *m_hand &&
+                        m_rules.houses.types[house.type].accepts == data::HouseAccepts::Arms) {
+                        addStock(house, static_cast<std::size_t>(*ware), command.param(1).value_or(-1));
+                        return;
+                    }
+                }
+            }
+
+            // The ware group is data (wares.json); rules without a ware table know no arms ware.
+            [[nodiscard]] bool isArmsWare(std::int32_t ware) const noexcept {
+                return m_rules.wares != nullptr &&
+                       static_cast<std::size_t>(ware) < m_rules.wares->types.size() &&
+                       m_rules.wares->types[static_cast<std::size_t>(ware)].group == data::WareGroup::Arms;
+            }
+
+            // Remake turns the amount into EnsureRange(n, -1, 65535) with -1 meaning 65535; stock saturates.
+            static void addStock(MissionHouse& house, std::size_t ware, std::int32_t amount) {
+                constexpr std::int32_t kMaxStock = 0xFFFF;
                 const std::int32_t count = amount < 0 ? kMaxStock : std::min(amount, kMaxStock);
-                std::uint16_t& stock = house.stock[static_cast<std::size_t>(*ware)];
+                std::uint16_t& stock = house.stock[ware];
                 stock = static_cast<std::uint16_t>(std::min(stock + count, kMaxStock));
             }
 
