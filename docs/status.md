@@ -6,19 +6,23 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 
 ## Fazy
 
-| Faza | Zakres | Status |
-|---|---|:---:|
-| 0–3 | Pierwszy obraz, świat z misji, wojsko, gospodarka | ✓ |
-| 4: Pętla gry | Menu główne, start misji z menu, cele misji, ekran zwycięstwa i porażki, menu pauzy z zapisem i wczytaniem, odblokowania budynków, dźwięk | ✓ |
-| 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)); zamykana z AI i zdarzeniami wstrzymanymi | w toku |
-| 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, dokumentacja wiedzy, importer zasobów etap 1 | w toku |
-| 7: Pętla meczu | Lobby, presety startu, zwycięstwo, wyniki, rewanż | |
-| 8: Multiplayer | Lockstep na LAN/IP, wykrywanie rozjazdu, powtórki | |
-| 9: Edytor | Własny format mapy, edytor v1 jako plac zabaw dla AI | |
-| 10: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI | |
-| 11: Generator | Generator map v1, przeplatany z AI | |
-| 12: Kampanie | Rozbudowa edytora, zdarzenia misji, kampanie TSK i TPR | |
-| Dalej | Import z oryginału i zamienniki (przy publikacji), serwer pośredniczący, czat głosowy | |
+Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.1.0.
+
+| Faza | Zakres | Status | Wersja |
+|---|---|:---:|:---:|
+| 0–3 | Pierwszy obraz, świat z misji, wojsko, gospodarka | ✓ | |
+| 4: Pętla gry | Menu główne, start misji z menu, cele misji, ekran zwycięstwa i porażki, menu pauzy z zapisem i wczytaniem, odblokowania budynków, dźwięk | ✓ | |
+| 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)); zamykana z AI i zdarzeniami wstrzymanymi | w toku | |
+| 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, dokumentacja wiedzy, importer zasobów etap 1 | w toku | 0.2 |
+| 7: Pętla meczu | Lobby, presety startu, zwycięstwo, wyniki, rewanż | | 0.3 |
+| 8: Multiplayer | Lockstep na LAN/IP, wykrywanie rozjazdu, powtórki | | 0.4 |
+| 9: Edytor | Własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
+| 10: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI | | 0.6 |
+| 11: Generator | Generator map v1, przeplatany z AI | | 0.7 |
+| 12: Kampanie | Rozbudowa edytora, zdarzenia misji, kampanie TSK i TPR | | 0.8 |
+| Kandydat | Tylko stabilizacja: pełny audyt, długie biegi determinizmu | | 0.9 |
+| Wydanie | | | 1.0 |
+| Dalej | Import z oryginału i zamienniki (przy publikacji), serwer pośredniczący, czat głosowy | | |
 
 ## Faza 5: etapy
 
@@ -39,7 +43,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; [ADR-0035](decisions/0035-runtime-packs-and-provenance-manifest.md), [nota](design/runtime-packs.md), [mapa](recon/a1-importer-recon/mapping.md); plasterki S1–S7 poniżej | — | | | |
-| A1-S4 | Zasoby | Teksty (JSON per język, `locales.json`) i czcionki w paczce, ładowanie z `packDir` | 350/600 | | | |
 | A1-S5 | Zasoby | Dźwięki i muzyka: paczka banku dźwięków, kopiowane drzewa WAV/muzyki z wierszami manifestu | 200/400 | | | |
 | A1-S6 | Zasoby | Usunięcie `kamDir` (`resolveKamDir`, `--kam-dir`, błąd startu), README i dokumentacja narzędzi | 150/300 | | | |
 | A1-S7 | Zasoby | (opcjonalnie) Rozmiary i skróty plików wejściowych w `assets_src/import/`, importer odrzuca inną wersję | 150/200 | | | |
