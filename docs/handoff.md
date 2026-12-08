@@ -1,4 +1,4 @@
-# Session 171 handover: D6 and D8 done, D4 next
+# Session 171 handover: D6 and D8 done, D9 next
 
 **Traps.** A `reviewer` subagent cannot write a report file (the harness refuses its Write and it returns the whole
 report twice); ask reviewers for a short text return, and give file reports to a `researcher`. Implementers without
@@ -16,7 +16,8 @@ recommendation: a short new ADR line or accept CMake as truth. (6) Backlog: a sh
 fixed and 13 unsure (B-004, B-005, B-017–B-021, B-025, B-031, B-033, B-034, B-037, B-044); the owner names the items
 known to be fixed. Earlier ones stand: Trees_a provenance, unit speech English only, ADR-0034 open questions, B-066.
 
-**Start with.** D4 (fog and minimap, short): a mapping slice first, like D6 and D8. E7a branch
-`feat/events-e7a-random-condition` stays paused with B-065.
+**Start with.** D9 (`deviations.md` slimmed to one table), then K1, then code (e.g. B-070–B-073). D4 and D3 are
+deferred until work in fog or AI needs them (owner, session 171: knowledge documents cost too much to write and keep
+ahead of need). E7a branch `feat/events-e7a-random-condition` stays paused with B-065.
 
-Resume phrase: `D4`
+Resume phrase: `D9`

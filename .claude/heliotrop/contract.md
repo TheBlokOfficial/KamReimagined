@@ -48,6 +48,11 @@ context-budget: opus 150k, sonnet 150k
 Review after a few sessions by how many slices still return `partial`; revert if it does not help. Sonnet raised to
 150k on 2026-12-08 (owner: a precise brief does not degrade at this length; the fixed part alone is ~88k).
 
+**Knowledge documents (trial from 2026-12-08).** Subsystem trees (D1–D9) are written only when work in the area
+needs them, not ahead. Over the next code slices, note per slice whether the agent read a tree, its context use and
+whether it returned `partial`; if the trees do not cut reading or `partial` returns, trim them to invariants,
+deviations, gaps and tests.
+
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Do not glue small topics unless they read the same files.
 
