@@ -40,12 +40,14 @@ disabled. No delete, minimap or confirmation: Load replaces the running match at
 menu's loading page shows for one frame; Remake shows none here (unverified), a deliberate difference. A failed load
 shows the error page.
 
-**Settings.** A modal form over the match titled "Game Settings" (TX 1531), closed by Esc or its Back button, holding
-the options panel of the main menu with the rows a match can use: window mode, VSync, scroll speed, autosave. The
-language row is absent in a match ([main-menu.md](main-menu.md)). Remake's 600x510 form with its own rows is replaced
-by the modern options panel under [#52](deviations.md#d52). Each control applies at once, scroll speed and autosave
-included; settings are written when the form closes.
-
+**Settings.** Remake's popup form over the running game, which stays visible and is dimmed (black, 40 %); the game
+is not paused. A parchment (GUIMain #18, stretched to 670x640 around Remake's 600x510 content area) centred on the
+whole window, titled "Game Settings" (TX 1531), closed by its Close button (TX 1117) or Esc; a click outside does
+nothing. The content is Remake's, at its positions: Graphics, Sound, Video clips (left) and Controls, Gameplay, Mods
+(right). Rows with a setting of ours work (SFX and music volume, disable music, shuffle, scroll speed, autosave); the
+others are disabled placeholders. Remake's Key-bindings button is left out for now. Window mode, VSync, UI scale and
+the classic minimap are in the main menu's options only. Each control applies at once; settings are written when the
+form closes.
 **Pause.** The pause key P toggles it ("P" is in the overlay text; Remake's default is unverified). The overlay dims
 the whole view, shows "PAUSE" (TX 181, `fntAntiqua`, at the vertical centre) and "Press "P" to resume the game" (TX 338,
 grey, 20 below) with the pause sprite (rxGui 556, atlas unverified). While paused: the simulation stands still, world

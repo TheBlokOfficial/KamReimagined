@@ -3,9 +3,9 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/game/goal_text.hpp>
 #include <kr/game/panel_layout.hpp>
+#include <kr/menu/game_options_page.hpp>
 #include <kr/menu/ingame_load.hpp>
 #include <kr/menu/ingame_save.hpp>
-#include <kr/menu/options_page.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/sim/hand_stats.hpp>
@@ -100,6 +100,18 @@ namespace kr::game {
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
     inline constexpr std::uint32_t kPauseTitleText = 181;
     inline constexpr std::uint32_t kGameSettingsText = 1531; // "Game Settings", the form's title
+    // The settings form (Remake's fbYellow TKMForm around a 600 x 510 content area): the parchment is
+    // GUIMain #18 stretched over content plus margins, the title sits 30 px above the content.
+    inline constexpr std::int32_t kSettingsFormSprite = 18;
+    inline constexpr std::int32_t kSettingsMarginSide = 35;
+    inline constexpr std::int32_t kSettingsMarginTop = 80;
+    inline constexpr std::int32_t kSettingsMarginBottom = 50;
+    inline constexpr std::int32_t kSettingsFormWidth =
+        menu::GameOptionsPage::kContentWidth + 2 * kSettingsMarginSide;
+    inline constexpr std::int32_t kSettingsFormHeight =
+        menu::GameOptionsPage::kContentHeight + kSettingsMarginTop + kSettingsMarginBottom;
+    inline constexpr std::int32_t kSettingsTitleY = -30;
+    inline constexpr std::int32_t kSettingsDimExtent = 5000; // the modal bevel reaches far past any window
     inline constexpr std::uint32_t kPauseHintText = 338;
     // The mission-end hold popup: a 200 x 200 panel with the pause banner (GUI 556), a headline and two
     // 200 x 30 buttons. Texts 328 to 330 are the victory set (headline, continue, results), 331 to 333 the
@@ -209,10 +221,9 @@ namespace kr::game {
     // shared gap, and the music player closes the page (all spacing from panel_kit.hpp).
     inline constexpr std::int32_t kMenuSaveY = kMenuLoadY + ui::kSidePageButtonStep;
     inline constexpr std::int32_t kMenuSettingsY = kMenuSaveY + ui::kSidePageButtonStep;
-    inline constexpr std::int32_t kMenuGoalsY = kMenuSettingsY + ui::kSidePageButtonStep;
     // Quit stays apart from the rest: Remake leaves 30 px between Settings (y 100) and Quit (y 160).
     inline constexpr std::int32_t kMenuQuitGap = 30;
-    inline constexpr std::int32_t kMenuQuitY = kMenuGoalsY + kMenuButtonHeight + kMenuQuitGap;
+    inline constexpr std::int32_t kMenuQuitY = kMenuSettingsY + kMenuButtonHeight + kMenuQuitGap;
     inline constexpr std::int32_t kMenuTimeLabelY = kMenuQuitY + kMenuButtonHeight + ui::kSidePageGap;
     inline constexpr std::int32_t kMenuTimeValueY = kMenuTimeLabelY + ui::kSidePageLabelStep;
     inline constexpr std::int32_t kMenuMapLabelY =
@@ -533,10 +544,10 @@ namespace kr::game {
         menu::LoadSidebar m_loadPage;
         ui::ControlId m_menuSave = ui::kNoControl;
         ui::ControlId m_menuSettings = ui::kNoControl;
-        ui::ControlId m_settingsRoot = ui::kNoControl; // after the popups, so it draws over them
-        ui::ControlId m_settingsWall = ui::kNoControl;
-        ui::ControlId m_settingsPage = ui::kNoControl; // the 1024 x 768 area of the Options page
-        std::optional<menu::OptionsPage> m_options;
+        ui::ControlId m_settingsRoot = ui::kNoControl;  // after the popups, so it draws over them
+        ui::ControlId m_settingsForm = ui::kNoControl;  // the parchment of the popup
+        ui::ControlId m_settingsItems = ui::kNoControl; // the 600 x 510 content area on it
+        std::optional<menu::GameOptionsPage> m_options;
         bool m_settingsOpen = false;
         bool m_settingsClosed = false;
         ui::ControlId m_saveRoot = ui::kNoControl;
@@ -545,7 +556,6 @@ namespace kr::game {
         std::filesystem::path m_savesDir;
         std::optional<std::uint64_t> m_fingerprint;
         std::filesystem::path m_loadRequest;
-        ui::ControlId m_menuGoals = ui::kNoControl;
         ui::ControlId m_goalsRoot = ui::kNoControl;
         struct GoalSlot {
             ui::ControlId bevel = ui::kNoControl;
