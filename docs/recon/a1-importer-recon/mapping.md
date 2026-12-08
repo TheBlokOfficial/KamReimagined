@@ -140,7 +140,109 @@ Budgets: sonnet 100k - 40k = 60k, opus 150k - 40k = 110k usable. Estimate ~12 to
 | Slice | Scope (one subsystem) | read/write (lines) | ~tokens | Model | Fits |
 |---|---|---|---|---|---|
 | S1 | Thin path: `data` pack container read/write + round-trip test; `provenance.json` + manifest writer in `asset_import`; importer `--packs` mode; CMake custom command (pattern `src/app/CMakeLists.txt:37-42`); palette only: `world_assembly.cpp:443-449` reads `packDir` (new `loadImportData` parameter); drop `KrPackage.cmake:33` | 700/450 | 30k | opus (new mechanism) | yes |
-| S2 | Defines: visit() for HouseDat/UnitDat/MapElements/TileDefinition, `loadSimData(dataDir, packDir)`, `rulesFingerprint` over pack, tests (b) to `KR_GAME_DATA_DIR`; drop `KrPackage.cmake:31-32` | 900/500 | 23k | opus (saves) | yes |
+| S2a | Define payloads: `PackPayload` + visit() for `AnimLoop`, `HouseDatFile`, `UnitDatFile`, `MapElement` table (kinds 2-4), `operator==` where missing, importer writes `mapelem`/`houses`/`units` into `defines.krpk` + manifest items, layout pins and pack-vs-install equivalence tests. No runtime change (loaders still read the install) | 700/250 | 55k (cal. ~120k) | opus | yes, margin ~30k |
+| S2b | Tiles payload (kind 5: `TileDefinition` vector, importer reads `assets_src/terrain/terrain_kinds.json`) + both loaders on the pack: `loadSimData(dataDir, packDir)`, `loadImportData(dataDir, packDir, sim)` (kamDir parameter gone from both); startup_assets call sites; all kind (b) test call sites except the fingerprint ones; drop `tiles.json` from `KrPackage.cmake:32` | 800/250 | 56k (cal. ~123k) | opus | yes, margin ~27k |
+| S2c | `rulesFingerprint(dataDir, packDir)` over the raw pack payloads (`readPackPayload`, no new API), `shell.cpp:169`, fingerprint tests (`save_file_test`, `save_file_bounds_test`, `mission_determinism_test`) + fingerprint stability/sensitivity test; drop the three `.dat` from `KrPackage.cmake:31`; `DEPENDS` list in `src/app/CMakeLists.txt:73-75` | 600/180 | 52k (cal. ~114k) | opus (saves) | yes, margin ~36k |
+
+**S2 re-measure (against main d6d785a5).** Old row: 900/500, 23k lines-only, ~63k with the fixed 40k, **~139k
+calibrated** (x2.2, from S1: est ~70k, used ~156k). Measured now: write ~560 lines (visit() ~170, loaders ~60,
+fingerprint ~50, importer ~55, glue/CMake ~25, tests ~200 of which ~70 are call-site edits), read ~1300 lines beyond the
+excerpts: **~70k, calibrated ~153k: does not fit.** Calibrated figure = 2.2 x (12 x read + 25 x write + 40k fixed).
+
+Why a split, not a trim: the fixed part scaled by 2.2 is already ~88k, so strictly <=100k is out of reach for any slice
+that touches code and a build; the three slices above are as small as one coherent, green-main step allows (~115-125k
+calibrated, upper bound: S2 is mechanical, S1 was a new mechanism). Two slices (the (a) payloads+loaders / (b) tiles+
+fingerprint axis) would be ~130k each, margin ~20k, less than S1's overshoot (156k vs 150k): rejected. Why this cut:
+- Defines in one pack read order: loaders cannot move before all four payloads exist (S2a, S2b's tiles), and the
+  fingerprint cannot move before the loaders (S2c), because `rulesFingerprint` hashes `.dat` bytes today and the
+  package must keep shipping `.dat` until S2c (`cmake/KrPackage.cmake:31`). Each slice leaves main green and loses
+  nothing: after S2a the packs hold more than the game reads; after S2b saves still fingerprint the install `.dat`
+  (fingerprint value unchanged until S2c, so saves stay valid across S2a-S2b).
+- `loadSimData` and `loadImportData` change signature once, in S2b (both at once; kamDir removed), so the 7 test files
+  are edited once.
+
+Places found beyond the excerpts above (verbatim; line numbers on main d6d785a5):
+
+`src/data/include/kr/data/pack_file.hpp:122-152` (S1 left kinds 2-5 reserved in `PackKind`, lines 36-46; only
+`PackPayload<Palette>` exists):
+```cpp
+    template <class T> struct PackPayload;
+
+    // Palette is a std::array alias, so its visit lives here rather than on the type.
+    template <> struct PackPayload<Palette> {
+        static constexpr PackKind kKind = PackKind::PaletteColors;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& palette) {
+        ...
+```
+`readPackPayload(const Pack&, std::string_view name, PackKind kind)` (line 100) already returns the raw bytes: S2c needs
+no new API. `PackPayload<std::array<MapElement, 256>>` / `PackPayload<std::vector<TileDefinition>>` follow the same
+pattern; vectors use `ar.count()` and resize under `if constexpr (Ar::kLoading)` (`archive.hpp:19-35`); there is no
+string/vector helper, so `TileDefinition::animLayers` and `anims` are hand-written loops.
+
+Types to encode (all neutral structs, `src/data/include/kr/data/`): `anim_loop.hpp:16-23` (`AnimLoop`, has `==`),
+`house_dat.hpp:76-114` (`HouseDatRecord` has `==`, `HouseDatFile` does not; `std::optional` records, 29 slots),
+`unit_dat.hpp:60-96` (`UnitStats`, `UnitDatRecord` have `==`; `UnitDatFile` does not; `std::vector<UnitDatRecord>`),
+`map_elements.hpp:35-49` (`MapElement` has `==`; table is `std::array<MapElement, 256>` inside `MapElementsResult`),
+`kam_tiles.hpp:20-49` (`TileAnimLayer`, `TileDefinition` have no `==`; `std::vector` members). `HouseDatRecord` also holds
+`int8`/`int16` arrays: all values fit `ArchiveValue`.
+
+Importer, `tools/asset_import/src/pack_import.cpp:239-244` (the one place S2a/S2b extend):
+```cpp
+        data::PackWriter defines;
+        defines.add("palette", palette.colors);
+        if (!writeBinaryFile(outDir / "defines.krpk", defines.finish())) {
+            return "cannot write defines.krpk";
+        }
+        items.push_back({"defines.krpk", "palette", paletteSource, {}});
+```
+`assets_src/import/provenance.json:36-55` already has rules for `mapelem.dat`, `houses.dat`, `unit.dat`, `tiles.json`
+(verified by grep), so no table change. The `.dat` readers take a path (`readMapElements/readHouseDat/readUnitDat`;
+`parseXxx(span)` also exist), so the importer needs no new reader. Pack entry order in `defines.krpk` must be fixed:
+`palette`, `mapelem`, `houses`, `units`, `tiles` (runtime-packs.md:21, 156-160).
+
+Loader places, `src/content/src/world_assembly.cpp`: `loadSimData` 124-195 (`mapelem.dat` 143-149, `houses.dat` 166-172,
+`unit.dat` 188-194; `datFailure` helper becomes unused: check lines 100-122), `loadImportData` 399-460 (tiles 412-417; the
+pack is opened at 445-456, so read `defines.krpk` once and move the open above the tiles read). Public header
+`world_assembly.hpp:73,97-101`. Callers: `startup_assets.cpp:164,172-173`; tests (b), all passing `kam`:
+`scenario_support.hpp:37-44`, `scenario_load_test.cpp:61-68`, `scenario_run_test.cpp:61-68`,
+`mission_determinism_test.cpp:335-343`, `world_assembly_test.cpp:57-196` (7 `loadSimData`, 3 `loadImportData` sites; the
+"missing" cases at 96-115 and 187-199 assert on the messages `tiles.json` / `mapelem.dat` and become `defines.krpk`).
+Fingerprint callers (S2c): `shell.cpp:169`, `save_file_test.cpp:161,441`, `save_file_bounds_test.cpp:203`,
+`mission_determinism_test.cpp:343`. Tests already route `loadImportData` to `gamePackDir()` (`game_packs.hpp:10-14`).
+
+`src/content/src/save_file.cpp:28-50` (`rulesFiles`, the 18 entries incl. the three `.dat` at positions 3, 5, 8; the
+spec's "15 JSON paths" is the other 15) and `:317-329`:
+```cpp
+    std::optional<std::uint64_t> rulesFingerprint(const fs::path& dataDir, const fs::path& kamDir) {
+        core::StateHasher hasher;
+        hasher.add(sim::kWorldSaveVersion);
+        for (const fs::path& path : rulesFiles(dataDir, kamDir)) {
+            const auto bytes = data::readTextFile(path);
+```
+S2c replaces the `.dat` paths by raw payloads in the same positions and appends `tiles` (runtime-packs.md:156-160).
+
+Build wiring: `src/app/CMakeLists.txt:67-77` (packs custom command; add `DEPENDS` on the four input files and the
+terrain kinds already listed at line 74), tests `tests/CMakeLists.txt:255-267` (`KR_GAME_DATA_DIR`,
+`add_dependencies(kr_content_tests kam_reimagined_data)`), `tests/CMakeLists.txt:94-99` (asset_import tests; the
+equivalence tests live next to `tests/asset_import/pack_import_test.cpp:96-128`, which has the install-vs-pack palette
+pattern to copy).
+
+### Re-estimate S3-S7 (same calibration, cal. = 2.2 x (12 x read + 25 x write + 40k))
+
+| Slice | read/write | est | cal. | Budget | Verdict |
+|---|---|---|---|---|---|
+| S3 | 500/250 | 52k | ~114k | sonnet 100k | does not fit sonnet; opus ok but thin: **split** S3a sprite payload (`RxxSprite` visit incl. body bounds) + six packs + id-range manifest rows + equivalence test, S3b loaders (`startup_assets.cpp:21-57,119-128,177-188`, `game_ui.cpp:50-67`) + `KrPackage` drop |
+| S4 | 600/350 | 56k | ~123k | sonnet 100k | **split**: S4a texts+locales JSON (`parseOwnTexts` min id, `loadUiLanguage` texts), S4b font pack (`FntxFont` + atlas entries, FirstOnly) + `KrPackage` drop; both opus-or-split |
+| S5 | 400/200 | 50k | ~110k | sonnet 100k | over sonnet: run on opus, or split sounds pack (`SoundBank`) from the copied WAV/music trees with folder rows |
+| S6 | 300/150 | 47k | ~104k | sonnet 100k | marginally over; mostly deletion with few reads, likely ok on opus or sonnet with a tight brief; no split |
+| S7 | 200/150 | 46k | ~101k | sonnet 100k | at the limit; opus or defer (optional slice) |
+
+Caveats: (1) the 2.2 factor comes from one data point (S1, a new mechanism); S2-S7 are mostly mechanical, so true
+usage may be lower, but the fixed 40k dominates every slice, so all of them calibrate to ~100k+. Re-check after S2a
+(first mechanical slice): if S2a lands <=100k, drop the factor for S3-S7 and keep S3/S4 unsplit on opus. (2) Sonnet's
+100k budget makes every remaining slice a candidate for opus; the contract rule (opus for new mechanism/save slices)
+should be widened or the fixed part trimmed (e.g. run only the area's `-Filter` tests while working, full suite once).
 | S3 | Sprites: 6 sprite packs; `startup_assets.cpp:21-57,119-128,177-188`, `game_ui.cpp:50-67`, step captions; drop `KrPackage.cmake:28-30` | 500/250 | 12k | sonnet | yes |
 | S4 | Texts + fonts: locales/texts JSON, `parseOwnTexts` min id, font pack; `game_ui.cpp:95-155`, `shell.cpp:525`; drop `KrPackage.cmake:34-38` | 600/350 | 25k | sonnet | yes |
 | S5 | Sounds + music: sound-bank pack, copied WAV/music trees with manifest rows; `shell.cpp:288-338`, `application.cpp:74-91`; drop `KrPackage.cmake:39-44` | 400/200 | 10k | sonnet | yes |
