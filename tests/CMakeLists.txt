@@ -95,7 +95,8 @@ kr_add_tests(asset_import
     SOURCES
         asset_import/unlock_script_test.cpp
         asset_import/campaign_script_test.cpp
-        asset_import/pack_import_test.cpp)
+        asset_import/pack_import_test.cpp
+        asset_import/input_files_test.cpp)
 target_compile_definitions(kr_asset_import_tests PRIVATE KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src")
 
 kr_add_tests(sim

@@ -85,6 +85,7 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
             COMMAND asset_import --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${packs_stamp}"
             DEPENDS asset_import "${PROJECT_SOURCE_DIR}/assets_src/import/provenance.json"
+                    "${PROJECT_SOURCE_DIR}/assets_src/import/input_files.json"
                     "${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
                     "${KR_KAM_REMAKE_DIR}/data/gfx/pal0.bbm" "${KR_KAM_REMAKE_DIR}/data/defines/tiles.json"
                     "${KR_KAM_REMAKE_DIR}/data/defines/mapelem.dat" "${KR_KAM_REMAKE_DIR}/data/defines/houses.dat"
