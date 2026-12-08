@@ -257,7 +257,11 @@ namespace kr::sim {
         if (bestBarracks) {
             unit.home = best;
         } else if (best.empty() || !assignWorker(id, best)) {
-            unit.thought = UnitThought::Quest;
+            // KaM Remake shows the question mark only to a unit that is not hungry; a hungry one keeps the
+            // thought it had, which shows hunger unless it is a task's thought.
+            if (unit.condition >= m_unitDefinitions.types.rules.hungryBelow) {
+                unit.thought = UnitThought::Quest;
+            }
             task.ticksLeft = kSeekEvery;
             return;
         }

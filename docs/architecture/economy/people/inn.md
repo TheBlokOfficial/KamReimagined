@@ -53,5 +53,5 @@ seat does not decay. Only an inn type holds inn state.
 ## Tests
 
 `inn_test`, `hungry_idle_serf_save_test` and `hungry_walk_save_test` (content); scenarios `inn_serf_eats`, `inn_no_food`,
-`inn_full_seventh_eater`, `inn_eating_holds_condition`, `inn_wine_fish_restore`, `hungry_walk_no_inn`,
-`idle_serf_turns_hungry`.
+`inn_full_seventh_eater`, `inn_eating_holds_condition`, `inn_wine_fish_restore`, `inn_homeless_worker_eats`,
+`hungry_walk_no_inn`, `idle_serf_turns_hungry`.
