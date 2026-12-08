@@ -32,6 +32,7 @@ kr_add_module(data
         src/mission_unlocks.cpp
         src/movement_rules.cpp
         src/own_texts.cpp
+        src/pack_file.cpp
         src/palette.cpp
         src/player_colors.cpp
         src/rxx_file.cpp

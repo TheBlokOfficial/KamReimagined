@@ -1,3 +1,5 @@
+#include "game_packs.hpp"
+
 #include <kr/content/original_map.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/sim/terrain.hpp>
@@ -70,13 +72,14 @@ TEST_CASE("sim data loads from our data files and the KaM Remake installation", 
 
 TEST_CASE("import data loads without a window and feeds the mission rules", "[game][world_assembly]") {
     const fs::path kam = kamDir();
-    if (kam.empty()) {
-        SKIP("KR_KAM_REMAKE_DIR is not set");
+    const fs::path packDir = kr::content::testing::gamePackDir();
+    if (kam.empty() || packDir.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
     }
     const auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
     INFO(sim.error);
     REQUIRE(sim.ok());
-    const auto result = kr::content::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+    const auto result = kr::content::loadImportData(KR_ASSETS_DIR, kam, packDir, *sim.data);
     INFO(result.error);
     REQUIRE(result.ok());
     const kr::content::ImportData& imported = *result.data;
@@ -99,16 +102,30 @@ TEST_CASE("missing import files are an error naming the file", "[game][world_ass
     kr::content::SimData sim;
     sim.terrainKinds = std::move(kinds.table);
     SECTION("no data directory") {
-        const auto result = kr::content::loadImportData(nowhere, nowhere, sim);
+        const auto result = kr::content::loadImportData(nowhere, nowhere, nowhere, sim);
         CHECK_FALSE(result.ok());
         CHECK(result.error.find("terrain_transitions.json") != std::string::npos);
     }
     SECTION("no KaM Remake installation") {
         // Our own transitions are there, the game's tiles.json is not.
-        const auto result = kr::content::loadImportData(KR_ASSETS_DIR, nowhere, sim);
+        const auto result = kr::content::loadImportData(KR_ASSETS_DIR, nowhere, nowhere, sim);
         CHECK_FALSE(result.ok());
         CHECK(result.error.find("tiles.json") != std::string::npos);
     }
+}
+
+TEST_CASE("a missing defines pack is an error naming it", "[game][world_assembly]") {
+    const fs::path kam = kamDir();
+    if (kam.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
+    INFO(sim.error);
+    REQUIRE(sim.ok());
+    const fs::path nowhere = fs::temp_directory_path() / "kr_world_assembly_no_such_dir";
+    const auto result = kr::content::loadImportData(KR_ASSETS_DIR, kam, nowhere, *sim.data);
+    CHECK_FALSE(result.ok());
+    CHECK(result.error.find("defines.krpk") != std::string::npos);
 }
 
 TEST_CASE("a world assembled from sim data holds the map's entities", "[game][world_assembly]") {

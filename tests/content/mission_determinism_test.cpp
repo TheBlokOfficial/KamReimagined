@@ -252,8 +252,8 @@ namespace {
 
 TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
           "[game][determinism][mission][kam][slow]") {
-    if (std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
-        SKIP("KR_KAM_REMAKE_DIR is not set");
+    if (std::getenv("KR_KAM_REMAKE_DIR") == nullptr || kr::content::testing::gamePackDir().empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
     }
 
     // Run A.
@@ -336,7 +336,8 @@ namespace {
             auto sim = kr::content::loadSimData(KR_GAME_DATA_DIR, kam);
             INFO(sim.error);
             REQUIRE(sim.ok());
-            auto imported = kr::content::loadImportData(KR_GAME_DATA_DIR, kam, *sim.data);
+            auto imported = kr::content::loadImportData(KR_GAME_DATA_DIR, kam,
+                                                        kr::content::testing::gamePackDir(), *sim.data);
             INFO(imported.error);
             REQUIRE(imported.ok());
             const auto fingerprint = kr::content::rulesFingerprint(KR_GAME_DATA_DIR, kam);
@@ -580,8 +581,8 @@ namespace {
 
 TEST_CASE("a campaign mission with AI, events and unlocks runs alike across the game's save and load",
           "[game][determinism][mission][ai][save][kam][slow]") {
-    if (std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
-        SKIP("KR_KAM_REMAKE_DIR is not set");
+    if (std::getenv("KR_KAM_REMAKE_DIR") == nullptr || kr::content::testing::gamePackDir().empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
     }
     // Dynamic fog, the menu's default (ADR-0029); classic is the case above. Both modes double the ~45 s.
     constexpr bool dynamicFog = true;

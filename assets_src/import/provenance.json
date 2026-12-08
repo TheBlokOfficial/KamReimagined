@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "rules": [
+    {
+      "source": "data/Sprites/Tileset.rxx",
+      "provenance": "remake",
+      "basis": "unverified: Remake edits/derivation possible (asset-provenance.md:13, tiles 3, 9, 13, 108 edited; 257-597, masks 4950-4993, animation frames ~5001-6030 Remake-made)"
+    },
+    {
+      "source": "data/Sprites/Trees_a.rxx",
+      "provenance": "remake",
+      "basis": "unverified: Remake edits/derivation possible (asset-provenance.md:26, soft shadows derived)"
+    },
+    {
+      "source": "data/Sprites/Units_a.rxx",
+      "provenance": "original",
+      "basis": "asset-provenance.md:7,25: units.rx in the original install; only ids >= 10000 are Remake-made and they are not imported"
+    },
+    {
+      "source": "data/Sprites/Houses_a.rxx",
+      "provenance": "original",
+      "ranges": [{ "from": 2051, "to": 2079, "provenance": "remake" }],
+      "basis": "asset-provenance.md:7,25: houses.rx in the original install; snow houses 2051-2079 are Remake-made"
+    },
+    {
+      "source": "data/Sprites/GUI_a.rxx",
+      "provenance": "remake",
+      "basis": "unverified for every GUI id (asset-provenance.md:25)"
+    },
+    {
+      "source": "data/Sprites/GUIMain.rxx",
+      "provenance": "remake",
+      "basis": "unverified for every GUI id (asset-provenance.md:25)"
+    },
+    {
+      "source": "data/defines/mapelem.dat",
+      "provenance": "original",
+      "basis": "asset-provenance.md:7: the same file in the original install"
+    },
+    {
+      "source": "data/defines/houses.dat",
+      "provenance": "original",
+      "basis": "asset-provenance.md:7: the same file in the original install"
+    },
+    {
+      "source": "data/defines/unit.dat",
+      "provenance": "original",
+      "basis": "asset-provenance.md:7: the same file in the original install"
+    },
+    {
+      "source": "data/defines/tiles.json",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:7,19: no tiles.json in the original; 597 kinds are Remake's"
+    },
+    {
+      "source": "data/gfx/pal0.bbm",
+      "provenance": "original",
+      "basis": "asset-provenance.md:7: pal0-5.bbm in the original install"
+    },
+    {
+      "source": "data/locales.txt",
+      "provenance": "remake",
+      "basis": "Remake's language list; no counterpart in the original (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/text/",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: .libx texts are Remake's (ADR-0033 Consequences: texts)"
+    },
+    {
+      "source": "data/gfx/fonts/",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: .fntx fonts are Remake's (ADR-0033 Consequences: fonts)"
+    },
+    {
+      "source": "data/sfx/sounds.dat",
+      "provenance": "original",
+      "basis": "asset-provenance.md:7: data/sfx/sounds.dat in the original install"
+    },
+    {
+      "source": "data/sfx/speech.eng/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "Sounds/UI/ButtonClick.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Misc/Victory.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Misc/Defeat.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Buildings/MarketPlace/Trade.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Music/",
+      "provenance": "remake",
+      "basis": "unverified: the original has 15 .sng, the install 24 tracks (asset-provenance.md:7,26)"
+    },
+    {
+      "source": "Maps/",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's Maps folder (ADR-0035 point 6: rows only)"
+    },
+    {
+      "source": "Campaigns/",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's Campaigns folder (ADR-0035 point 6: rows only)"
+    }
+  ]
+}

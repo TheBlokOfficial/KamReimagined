@@ -169,7 +169,8 @@ namespace kr::game {
         for (const std::string& warning : simData.warnings) {
             std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
         }
-        auto importData = content::loadImportData(options.dataDir, kamDir, *simData.data);
+        auto importData =
+            content::loadImportData(options.dataDir, kamDir, options.dataDir / "packs", *simData.data);
         if (!importData.ok()) {
             error = std::move(importData.error);
             return std::nullopt;

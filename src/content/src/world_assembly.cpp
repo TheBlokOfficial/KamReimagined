@@ -3,6 +3,7 @@
 #include <kr/data/goal_sets.hpp>
 #include <kr/data/house_work_sounds.hpp>
 #include <kr/data/movement_rules.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/data/unit_types.hpp>
 #include <kr/data/worker_step_sounds.hpp>
 #include <kr/sim/house.hpp>
@@ -396,7 +397,7 @@ namespace kr::content {
     }
 
     ImportDataResult loadImportData(const std::filesystem::path& dataDir, const std::filesystem::path& kamDir,
-                                    const SimData& sim) {
+                                    const std::filesystem::path& packDir, const SimData& sim) {
         ImportDataResult out;
         ImportData data;
 
@@ -440,13 +441,19 @@ namespace kr::content {
         data.unlocksDir = dataDir / "unlocks";
         data.eventsDir = dataDir / "events";
 
-        const auto palettePath = kamDir / "data" / "gfx" / "pal0.bbm";
-        const auto palette = data::readPalette(palettePath);
-        if (palette.ok()) {
-            data.palette = palette.colors;
-        } else {
-            out.warnings.push_back(datFailure(palettePath, palette) + "; SET_MAP_COLOR is ignored");
+        // Packs are build products, so a missing one is a broken build, not an optional file (ADR-0035).
+        const auto definesPath = packDir / "defines.krpk";
+        const data::PackResult defines = data::readPack(definesPath);
+        if (!defines.ok()) {
+            out.error = defines.message;
+            return out;
         }
+        auto palette = data::readPackValue<data::Palette>(defines.pack, "palette");
+        if (!palette.ok()) {
+            out.error = definesPath.generic_string() + ": " + palette.message;
+            return out;
+        }
+        data.palette = palette.value;
 
         out.data = std::move(data);
         return out;

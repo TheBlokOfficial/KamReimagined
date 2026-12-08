@@ -59,12 +59,13 @@ namespace {
     const Data* data() {
         static const std::optional<Data> loaded = []() -> std::optional<Data> {
             const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
-            if (kam == nullptr) {
+            const fs::path packDir = kr::content::testing::gamePackDir();
+            if (kam == nullptr || packDir.empty()) {
                 return std::nullopt;
             }
             auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
             REQUIRE(sim.ok());
-            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, packDir, *sim.data);
             REQUIRE(imported.ok());
             auto palette = kr::data::readScenarioPalette(fs::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");
             REQUIRE(palette.ok());
