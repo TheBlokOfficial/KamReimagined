@@ -78,8 +78,10 @@ Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza 
 
 ## Ustalenia przekrojowe
 Decyzje orkiestratora (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w [decisions](../decisions/).
-- **Format map i misji.** Gra czyta w runtime formaty Remake'a (`.map`, `.dat` misji, `.rxx`, `mapelem.dat`,
-  `tiles.json`) jako skrót prototypu ([ADR-0003](../decisions/0003-asset-pipeline.md) pkt 7). Docelowo: własny
+- **Format map i misji.** Gra czyta w runtime formaty Remake'a `.map` i `.dat` misji, kopiowane przy konfiguracji
+  CMake do `Maps/` i `Campaigns/` gry, jako skrót prototypu; sprite'y, definicje, teksty, czcionki i dźwięk czyta z paczek
+  ([ADR-0035](../decisions/0035-runtime-packs-and-provenance-manifest.md), [runtime-packs.md](../design/runtime-packs.md)),
+  nie z instalacji Remake'a. Docelowo: własny
   wersjonowany format mapy i misji (ta sama serializacja co zapisy gry), a `.map` + `.dat` stają się wejściem importera;
   tłumaczenie z `game/original_map*` i `game/mission_terrain*` przechodzi do importera bez zmiany reguł. ADR formatu mapy
   powstaje razem z encjami w `sim`.

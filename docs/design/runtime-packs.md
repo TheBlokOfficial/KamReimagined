@@ -144,7 +144,7 @@ Within [overview.md](../architecture/overview.md); no new dependency edge.
 | Module | Gets |
 |---|---|
 | `data` | the container (`kr/data/pack_file.hpp`: writer, reader, kinds, errors); `visit()` on each payload type; pack readers returning the same neutral structs as today. Remake-format readers stay here as the importer's input side. |
-| `tools/asset_import` | `--packs <kamDir> <assetsSrc> <outDir>` mode: Remake readers → packs, file copies, provenance table parser, manifest writer. Links `core`, `data` only. |
+| `tools/asset_import` | `--packs <remakeDir> <assetsSrc> <outDir>` mode: Remake readers → packs, file copies, provenance table parser, manifest writer. Links `core`, `data` only. |
 | `content` | `loadImportData` / `loadSimData` take `packDir` instead of reading the install; `rulesFingerprint` over the pack (below). |
 | `game` | `startup_assets`, `game_ui`, `shell`, `application` read from `packDir`; `audio` unchanged (gets PCM and paths from `game`). |
 | `app` (CMake) | custom command and stamp after `src/app/CMakeLists.txt`'s existing import step, inside the same `KR_KAM_REMAKE_DIR` guard (a CMake warning when it is absent), outputs appended to `KR_GAME_DATA_OUTPUTS`; `DEPENDS` on the importer, `provenance.json`, `assets_src/terrain/terrain_kinds.json`, the Remake input files and every copied file (speech, music, loose WAVs, listed by a configure-time glob). |

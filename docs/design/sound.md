@@ -106,15 +106,15 @@ volume, mute and next track join the existing key mapping later.
 `src/game/src/panel_ui.cpp:158`). `ui::UiUpdate` gains a `clicked` list; `menu` surfaces it as a request and `game`
 reads it for the panel, so both feed the director's click cue.
 
-**Assets.** No importer exists, so sound follows the graphics shortcut of [ADR-0003](../decisions/0003-asset-pipeline.md)
-point 7: read from the Remake install at run time (`kamDir`), never committed. `data::readSoundBank(path)` parses
-`sounds.dat` (layout in research section 1) into mono PCM buffers with the playback rate from the props entry
-`Id = S - 1`, not from the header; the `Volume` field is unused, as in Remake. Voices are read from
-`kamDir/data/sfx/speech.<loc>/`, file counts from one directory listing at load (no `count.dat`), locale the UI
-language code with English fallback. Music is streamed from `kamDir/Music/` in name order. Semantic names (78 ids),
-the house work table, worker steps, citizen table and backups are `assets_src/sound/*.json`. A future importer moves
-these reads like the others. The `sounds.dat` parser is a critical test: on real data (`KR_KAM_REMAKE_DIR`) all 78
-named ids load and the props rate differs from the header for at least one.
+**Assets.** The importer (build time, `KR_KAM_REMAKE_DIR`) reads `sounds.dat` with `data::readSoundBank(path)` (layout
+in research section 1) into mono PCM buffers with the playback rate from the props entry `Id = S - 1`, not from the
+header; the `Volume` field is unused, as in Remake. It writes them to `packs/sounds.krpk` and copies the speech, loose
+WAVs and music byte for byte ([runtime-packs.md](runtime-packs.md), [ADR-0035](../decisions/0035-runtime-packs-and-provenance-manifest.md));
+the game reads only `packDir` (`dataDir/packs`) and never the install. Voices are read from `packs/speech/eng/`
+(English only), file counts from one directory listing at load (no `count.dat`). Music is streamed from `packs/music/`
+in name order. Semantic names (78 ids), the house work table, worker steps, citizen table and backups are
+`assets_src/sound/*.json`. The `sounds.dat` parser is a critical test: on real data (`KR_KAM_REMAKE_DIR`) all 78 named
+ids load and the props rate differs from the header for at least one.
 
 **MP2.** 22 of the 24 tracks are `.mp2` (`D:\Gry\KaM Remake Beta r16397\Music`, checked by file list), 2 are `.mp3`.
 miniaudio's MP3 decoder is `dr_mp3`, based on minimp3, whose source contains Layer I and II routines compiled unless

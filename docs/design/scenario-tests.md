@@ -16,11 +16,11 @@ i `docs/code-maps/scenario-setup.md` (tymczasowe), notatka sesji 2026-10-31.
 
 ### E1. Składanie świata bez okna — Internal
 
-`kr/game/world_assembly.hpp` (scalone, `958a562`): `loadSimData(dataDir, kamDir)` → `SimData` (dane do budowy
+`kr/game/world_assembly.hpp` (scalone, `958a562`): `loadSimData(dataDir, packDir)` → `SimData` (dane do budowy
 `World`), `buildWorld(OriginalMap&, SimData, seed)`. Brak danych to błąd zwrócony wołającemu. Gra używa tego API.
 
 Uzupełnienie w wycinku 2b: wczytanie bez okna także danych importu mapy i reguł misji (`MissionTerrainRules`:
-`tiles.json` z KaM, `map_objects.json`, `terrain_kinds.json`, `houses.json`, `player_colors.json`, `unit.dat`), żeby
+kafelki, `map_objects.json`, `terrain_kinds.json`, `houses.json`, `player_colors.json`, `unit.dat` z paczki `defines.krpk`), żeby
 przekład scenariusza (E2) działał w teście tak jak w grze.
 
 ### E2. Format scenariusza — Internal
@@ -111,7 +111,7 @@ zachowuje sloty i generacje puli. Format zapisu się nie zmienia.
 W teście bez okna ticki idą jeden za drugim, bez zegara: to jest przyspieszenie testów, ograniczone tylko CPU. Test
 dłuższy niż ~1 s dostaje `[slow]`.
 
-Wsparcie testów `tests/game/scenario_support.hpp`: wczytanie (`SKIP` bez `KR_KAM_REMAKE_DIR`), bieg do ticka, hash
+Wsparcie testów `tests/content/scenario_support.hpp`: wczytanie (`SKIP` bez `KR_KAM_REMAKE_DIR` lub bez zbudowanych paczek), bieg do ticka, hash
 stanu; zapis i wczytanie w połowie daje na końcu ten sam hash co bieg ciągły (punkt zapisu przed co najmniej jednym
 rozkazem, żeby sprawdzić mapę `id`); powtórka daje ten sam ciąg hashów.
 
