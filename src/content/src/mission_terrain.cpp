@@ -223,6 +223,10 @@ namespace kr::content::detail {
                     addWareToLast(command);
                     return;
                 }
+                if (name == "ADD_UNIT_TO_LAST") {
+                    addUnitToLast(command);
+                    return;
+                }
                 if (name == "ADD_WEAPON") {
                     addWeapon(command);
                     return;
@@ -323,9 +327,11 @@ namespace kr::content::detail {
             }
 
             // KaM Remake ADD_WARE_TO_LAST: wares into the last SET_HOUSE house, with the amount rule of
-            // ADD_WARE. Remake puts them in a recipe house's input or output slot; here only a storehouse
-            // (any ware) and a barracks (arms wares) hold mission wares (MissionHouse::stock), so others are
-            // skipped.
+            // ADD_WARE. A storehouse (any ware) and a barracks (arms wares) keep them as stock. Any other
+            // house takes a ware it lists as input into that input slot, even when it is also an output;
+            // otherwise a listed output into that output slot. A script never fills an input slot past
+            // 5 (65535 for a market or town hall) nor an output slot past 5; a ware the house does not list
+            // is skipped.
             void addWareToLast(const data::MissionCommand& command) {
                 const auto ware = command.param(0);
                 if (!m_lastHouse || !ware || *ware < 0 ||
@@ -333,10 +339,56 @@ namespace kr::content::detail {
                     return;
                 }
                 MissionHouse& house = m_result.houses[*m_lastHouse];
-                const auto accepts = m_rules.houses.types[house.type].accepts;
-                if (accepts == data::HouseAccepts::Any ||
-                    (accepts == data::HouseAccepts::Arms && isArmsWare(*ware))) {
-                    addStock(house, static_cast<std::size_t>(*ware), command.param(1).value_or(-1));
+                const data::HouseTypeDefinition& type = m_rules.houses.types[house.type];
+                const auto id = static_cast<std::size_t>(*ware);
+                const std::int32_t amount = command.param(1).value_or(-1);
+                if (type.accepts == data::HouseAccepts::Any ||
+                    (type.accepts == data::HouseAccepts::Arms && isArmsWare(*ware))) {
+                    addStock(house, id, amount);
+                    return;
+                }
+                if (m_rules.wares == nullptr) {
+                    return;
+                }
+                constexpr std::int32_t kMaxWare = 0xFFFF;
+                constexpr std::int32_t kSlotWares = 5;
+                const std::int32_t count = amount < 0 ? kMaxWare : std::min(amount, kMaxWare);
+                const auto lists = [&](const std::vector<std::string>& keys) {
+                    return std::any_of(keys.begin(), keys.end(), [&](const std::string& key) {
+                        return m_rules.wares->idOfKey(key) == id;
+                    });
+                };
+                if (lists(type.inputs)) {
+                    const std::int32_t cap =
+                        type.market || type.maxGold ? kMaxWare : kSlotWares;
+                    std::uint16_t& input = house.input[id];
+                    input = static_cast<std::uint16_t>(std::min(input + count, cap));
+                } else if (lists(type.outputs) && house.output[id] < kSlotWares) {
+                    std::uint16_t& output = house.output[id];
+                    output = static_cast<std::uint16_t>(output + std::min(count, kSlotWares - output));
+                }
+            }
+
+            // KaM Remake ADD_UNIT_TO_LAST: one recruit inside the last SET_HOUSE house, which must be a
+            // barracks; Remake reports any other house or unit as a script error and places nothing.
+            void addUnitToLast(const data::MissionCommand& command) {
+                const auto unit = command.param(0);
+                if (!m_lastHouse) {
+                    warn(command, "ADD_UNIT_TO_LAST without a prior SET_HOUSE");
+                    return;
+                }
+                MissionHouse& house = m_result.houses[*m_lastHouse];
+                std::optional<std::size_t> type;
+                if (unit && *unit >= 0 && *unit <= 255 && m_rules.units != nullptr) {
+                    type = m_rules.units->types.typeOfScriptUnitId(static_cast<std::uint8_t>(*unit));
+                }
+                if (m_rules.houses.types[house.type].accepts != data::HouseAccepts::Arms || !type ||
+                    m_rules.units->types.types[*type].key != "recruit") {
+                    warn(command, "ADD_UNIT_TO_LAST only supports a recruit in a barracks");
+                    return;
+                }
+                if (house.recruits < 255) {
+                    ++house.recruits;
                 }
             }
 

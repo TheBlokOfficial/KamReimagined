@@ -9,8 +9,13 @@
 #include <kr/data/player_colors.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/terrain_transitions.hpp>
+#include <kr/data/unit_dat.hpp>
+#include <kr/data/unit_types.hpp>
 #include <kr/data/ware_types.hpp>
+#include <kr/data/work_plans.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/terrain_kind.hpp>
+#include <kr/sim/unit.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -148,11 +153,28 @@ namespace {
         return table;
     }
 
+    const kr::data::UnitTypeTable& unitTypes() {
+        static const kr::data::UnitTypeTable table = [] {
+            auto read = kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json");
+            REQUIRE(read.ok());
+            return std::move(read.table);
+        }();
+        return table;
+    }
+
+    // Without unit.dat: every type has zero stats, enough for placement.
+    const kr::sim::UnitDefinitions& unitDefinitions() {
+        static const kr::sim::UnitDefinitions definitions =
+            kr::sim::makeUnitDefinitions(unitTypes(), kr::data::UnitDatFile{}, {});
+        return definitions;
+    }
+
     kr::content::OriginalMapResult load(const kr::data::MapFile& map, std::string_view text,
-                                        const kr::data::Palette* palette = nullptr) {
+                                        const kr::data::Palette* palette = nullptr,
+                                        const kr::sim::UnitDefinitions* units = nullptr) {
         kr::content::MissionTerrainRules rules{objectRules(), kindTable(),  tileDefinitions(),
                                                mapElements(), houseTypes(), defaultColors(),
-                                               palette,       nullptr};
+                                               palette,       units};
         rules.wares = &wareTable();
         auto result = loadOriginalMap(map, transitions(),
                                       {.encoded = false, .commands = kr::data::tokenizeMission(text)}, rules);
@@ -435,6 +457,66 @@ TEST_CASE("ADD_WEAPON and ADD_WARE_TO_LAST stock a barracks with arms wares only
     kr::content::PopulatedIds ids;
     REQUIRE(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{});
     CHECK(world.houses().get(ids.houses[0])->stock == expected);
+}
+
+TEST_CASE("ADD_WARE_TO_LAST fills recipe-house slots as KaM Remake caps them; ADD_UNIT_TO_LAST adds recruits",
+          "[game][mission][house]") {
+    constexpr std::size_t kCorn = 9;
+    constexpr std::size_t kFlour = 11;
+    constexpr std::size_t kGold = 7;
+    const auto& wares = wareTable();
+    REQUIRE(wares.idOfKey("corn") == kCorn);
+    REQUIRE(wares.idOfKey("flour") == kFlour);
+    REQUIRE(wares.idOfKey("gold") == kGold);
+    const auto result =
+        load(flatMap(),
+             "!SET_CURR_PLAYER 0 !SET_HOUSE 22 3 2 "                       // mill: corn in, flour out
+             "!ADD_WARE_TO_LAST 9 3 !ADD_WARE_TO_LAST 9 99 "             // input saturates at 5
+             "!ADD_WARE_TO_LAST 11 3 !ADD_WARE_TO_LAST 11 4 "              // output topped up to 5
+             "!ADD_WARE_TO_LAST 11 1 !ADD_WARE_TO_LAST 7 5 "               // full slot; not a mill ware
+             "!ADD_UNIT_TO_LAST 13 "                                       // not a barracks
+             "!SET_HOUSE 21 6 8 !ADD_UNIT_TO_LAST 13 !ADD_UNIT_TO_LAST 13 !ADD_UNIT_TO_LAST 13 "
+             "!ADD_UNIT_TO_LAST 0 !ADD_WARE_TO_LAST 9 5 "                 // serf: refused; corn: not arms
+             "!SET_CURR_PLAYER 1 !ADD_UNIT_TO_LAST 13",                    // no house yet for this player
+             nullptr, &unitDefinitions());
+        REQUIRE(result.map->houses.size() == 2);
+    const auto& mill =result.map->houses[0];
+    CHECK(mill.input[kCorn] == 5);
+    CHECK(mill.output[kFlour] == 5);
+    CHECK(mill.input[kFlour] == 0);
+    CHECK(mill.output[kCorn] == 0);
+    CHECK(mill.input[kGold] == 0);
+    CHECK(mill.output[kGold] == 0);
+    CHECK(mill.recruits == 0);
+    const auto& barracks = result.map->houses[1];
+    CHECK(barracks.recruits == 3);
+    CHECK(barracks.input[kCorn] == 0);
+    CHECK(barracks.stock[kCorn] == 0);
+    CHECK(result.mission.warnings.size() == 3);
+
+    std::vector<kr::data::HouseEconomy> economy(houseTypes().types.size());
+    for (const auto& type : houseTypes().types) {
+        for (const auto& key : type.inputs) {
+            economy[type.id].inputs.push_back(static_cast<std::uint8_t>(*wares.idOfKey(key)));
+        }
+        for (const auto& key : type.outputs) {
+            economy[type.id].outputs.push_back(static_cast<std::uint8_t>(*wares.idOfKey(key)));
+        }
+    }
+    const auto recruit = unitTypes().idOfKey("recruit");
+    REQUIRE(recruit.has_value());
+    economy[typeOf(21)].resident = static_cast<std::uint8_t>(*recruit);
+    kr::sim::World world(result.map->terrain, kSeed, houseTypes(), unitDefinitions(),
+                         kr::sim::PassabilityRules(kindTable(), mapElements()), {}, economy, {}, wares);
+    kr::content::PopulatedIds ids;
+    REQUIRE(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{});
+    CHECK(world.houses().get(ids.houses[0])->wareIn[0] == 5);
+    CHECK(world.houses().get(ids.houses[0])->wareOut[0] == 5);
+    CHECK(world.houses().get(ids.houses[1])->recruits.size() == 3);
+
+    const auto hall = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_HOUSE 18 5 5 !ADD_WARE_TO_LAST 7 -1");
+    REQUIRE(hall.map->houses.size() == 1);
+    CHECK(hall.map->houses[0].input[kGold] == 65535); // a town hall is not slot-capped
 }
 
 TEST_CASE("Player colours: defaults, SET_MAP_COLOR from pal0, SET_RGB_COLOR as BBGGRR, last wins",
