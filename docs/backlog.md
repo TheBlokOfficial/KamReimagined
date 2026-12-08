@@ -44,6 +44,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - The camera stops when the corner tile is near the screen centre, not at the screen edge.
   - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
 - **B-070** (2026-12-08) The breeder (hodowca) sprite in the world draws two sprites overlaid: its own animation texture and the axeman's texture. Owner report.
+- **B-079** (2026-12-08) The game-time row on the in-game settings tab updates only when the tab is opened or refreshed, not live. Owner report.
 - **B-078** (2026-12-08) On the fog-of-war border, units and crop-field borders draw over the fog instead of under it: only on tiles whose corners are not all darkened. Owner report.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
 - **B-073** (2026-12-08) The unit portrait in the unit info panel (civilian or troop) brightens too strongly on mouse hover; Remake's hover is probably milder (verify). Click moves the camera to the unit. Owner report.
