@@ -12,7 +12,7 @@
   },
   "outOfTheWay": {"free": 40000, "pushable": 1000, "jam": 300, "random": 2000, "badExchangeJam": 50},
   "jam": {"perPush": 1, "decay": 3, "period": 200, "max": 255},
-  "walk": {"followNodesDivisor": 8, "attackHouseRetry": 40, "closestTileDepth": 256},
+  "walk": {"attackHouseRetry": 40, "closestTileDepth": 256},
   "group": {
     "orderDoneEvery": 7,
     "fightCheckEvery": 5,

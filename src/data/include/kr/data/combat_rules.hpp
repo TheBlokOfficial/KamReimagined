@@ -20,8 +20,7 @@ namespace kr::data {
     // each field.
 
     struct DetectRules {
-        std::uint8_t enemyCheckEvery = 0;    // 1..60 ticks
-        std::uint16_t passingByRange100 = 0; // 0..2000
+        std::uint8_t enemyCheckEvery = 0; // 1..60 ticks
     };
 
     // Step values (strikeStep, pauseSteps) are steps of the Work animation loop, so they stay below 32.
@@ -32,9 +31,8 @@ namespace kr::data {
         std::uint16_t hitRoll = 0;            // 1..1000: a strike hits when damage% >= below(hitRoll)
         std::uint8_t damagePerHit = 0;        // 1..10
         std::array<std::uint8_t, 5> directionMultipliers{}; // 1..20, by the angle between the fighters
-        std::uint16_t searchRange100 = 0; // 0..2000 for each range; minRange100 <= the other four
+        std::uint16_t searchRange100 = 0; // 0..2000 for each range; minRange100 <= the other two
         std::uint16_t diagonalSearchRange100 = 0;
-        std::uint16_t keepRange100 = 0;
         std::uint16_t minRange100 = 0;
         std::uint16_t stormSearchRange100 = 0;
     };
@@ -97,7 +95,6 @@ namespace kr::data {
 
     struct FightRules { // 1..1000
         std::uint16_t afterFightStay = 0;
-        std::uint16_t rangedNoTargetStay = 0;
         std::uint16_t followDistanceDivisor = 0;
         std::uint16_t followOctileMinor100 = 0;
     };

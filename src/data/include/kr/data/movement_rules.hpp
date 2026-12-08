@@ -68,8 +68,6 @@ namespace kr::data {
     };
 
     struct WalkRules {
-        std::uint8_t followNodesDivisor =
-            0; // 1..255: re-path to a moving target every max(dist / this, 1) nodes
         std::uint16_t attackHouseRetry = 0; // 1..10000 ticks between re-paths of a warrior attacking a house
         std::uint16_t closestTileDepth = 0; // 1..4096 spiral tiles searched for the closest walkable tile
     };

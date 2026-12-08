@@ -121,8 +121,7 @@ namespace kr::data {
 
         bool readDetect(const JsonValue& root, DetectRules& rules, JsonError& error) {
             return readIntSection(root, "detect", error,
-                                  field("enemyCheckEvery", rules.enemyCheckEvery, 1, 60),
-                                  field("passingByRange100", rules.passingByRange100, 0, kMaxRange));
+                                  field("enemyCheckEvery", rules.enemyCheckEvery, 1, 60));
         }
 
         bool readMelee(const JsonValue& root, MeleeRules& rules, JsonError& error) {
@@ -131,7 +130,7 @@ namespace kr::data {
             if (!readSection(root, "melee",
                              {"strikeStep", "pauseSteps", "pauseRandom", "hitRoll", "damagePerHit",
                               "directionMultipliers", "searchRange100", "diagonalSearchRange100",
-                              "keepRange100", "minRange100", "stormSearchRange100"},
+                              "minRange100", "stormSearchRange100"},
                              s, error) ||
                 !readInts(s, error, field("strikeStep", rules.strikeStep, 0, kMaxStep),
                           field("pauseRandom", rules.pauseRandom, 1, 10),
@@ -139,7 +138,6 @@ namespace kr::data {
                           field("damagePerHit", rules.damagePerHit, 1, 10),
                           field("searchRange100", rules.searchRange100, 0, kMaxRange),
                           field("diagonalSearchRange100", rules.diagonalSearchRange100, 0, kMaxRange),
-                          field("keepRange100", rules.keepRange100, 0, kMaxRange),
                           field("minRange100", rules.minRange100, 0, kMaxRange),
                           field("stormSearchRange100", rules.stormSearchRange100, 0, kMaxRange)) ||
                 !readIntegerList(s, "pauseSteps", rules.pauseSteps, 1, 16, std::uint8_t{0}, kMaxStep,
@@ -154,8 +152,8 @@ namespace kr::data {
                 error = s.find("pauseSteps").error("'pauseSteps' must be strictly ascending");
                 return false;
             }
-            const std::uint16_t nearest = std::min({rules.searchRange100, rules.diagonalSearchRange100,
-                                                    rules.keepRange100, rules.stormSearchRange100});
+            const std::uint16_t nearest =
+                std::min({rules.searchRange100, rules.diagonalSearchRange100, rules.stormSearchRange100});
             if (rules.minRange100 > nearest) {
                 error = s.find("minRange100").error("'minRange100' must not exceed the other ranges");
                 return false;
@@ -381,7 +379,6 @@ namespace kr::data {
                             field("restorePace", rules.hitPoints.restorePace, 0, 10000)) ||
             !readIntSection(root, "fight", error,
                             field("afterFightStay", rules.fight.afterFightStay, 1, kMaxSmall),
-                            field("rangedNoTargetStay", rules.fight.rangedNoTargetStay, 1, kMaxSmall),
                             field("followDistanceDivisor", rules.fight.followDistanceDivisor, 1, kMaxSmall),
                             field("followOctileMinor100", rules.fight.followOctileMinor100, 1, kMaxSmall)) ||
             !readHouseAttack(root, rules.houseAttack, error) || !readStorm(root, rules.storm, error)) {
