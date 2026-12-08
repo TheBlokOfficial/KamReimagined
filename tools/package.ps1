@@ -35,7 +35,7 @@ try {
         $source = "$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
         if (Test-Path $source) { "-DFETCHCONTENT_SOURCE_DIR_$_=$source" }
     }
-    cmake -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DKR_BUILD_TESTS=OFF @deps | Select-Object -Last 1
+    cmake -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DKR_BUILD_TESTS=OFF -DKR_PLAYER_BUILD=ON @deps | Select-Object -Last 1
     if ($LASTEXITCODE -ne 0) { throw "configure failed" }
 
     cmake --build $BuildDir

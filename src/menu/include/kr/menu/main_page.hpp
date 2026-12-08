@@ -2,6 +2,7 @@
 
 #include <kr/content/match_request.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/maturity.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -40,7 +41,9 @@ namespace kr::menu {
     public:
         // Adds the controls under `page`; the version label hangs from the window corner, so it is a root.
         // Positions are relative to the page's top-left corner.
-        MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // `access` greys out Single Player when no area behind it is open.
+        MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                 const data::AreaAccess& access);
 
         [[nodiscard]] MainAction update(const ui::UiUpdate& update) const;
 

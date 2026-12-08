@@ -97,6 +97,15 @@ namespace kr::game {
             if (minimap.ok()) {
                 assets.minimapSettings = minimap.settings;
             }
+            const auto maturityPath = options.dataDir / "ui" / "maturity.json";
+            const auto maturity = data::readMaturity(maturityPath);
+            if (!acceptDataFile(maturityPath, maturity, "every game area is greyed out in player mode",
+                                error)) {
+                return false;
+            }
+            if (maturity.ok()) {
+                assets.maturity = maturity.table;
+            }
             return true;
         }
 
@@ -210,7 +219,8 @@ namespace kr::game {
                              .houseDat = {},
                              .units = {},
                              .gui = {},
-                             .minimapSettings = {}};
+                             .minimapSettings = {},
+                             .maturity = {}};
         if (!step("Reading Trees_a.rxx ...")) {
             return std::nullopt;
         }

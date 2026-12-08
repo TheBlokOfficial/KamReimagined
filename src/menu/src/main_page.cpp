@@ -51,13 +51,16 @@ namespace kr::menu {
                       ui::TextAlign::Center);
     }
 
-    MainPage::MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
+    MainPage::MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                       const data::AreaAccess& access) {
         addPageDecor(tree, page, texts);
         for (std::size_t i = 0; i < kButtonCount; ++i) {
             const ButtonSpec& spec = kButtons[i];
             const ui::ControlId button = tree.addMenuButton(
                 {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);
-            tree.control(button).enabled = spec.enabled;
+            // Single Player is the door to the areas behind it; Multiplayer has no screen yet, so it stays
+            // disabled whatever its maturity.
+            tree.control(button).enabled = i == 0 ? access.anySinglePlayer() : spec.enabled;
             if (i == 0) {
                 m_single = button;
             } else if (i == 4) {

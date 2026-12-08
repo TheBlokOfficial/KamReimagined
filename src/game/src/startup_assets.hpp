@@ -5,6 +5,7 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/house_dat.hpp>
+#include <kr/data/maturity.hpp>
 #include <kr/data/minimap_settings.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -49,6 +50,8 @@ namespace kr::game {
         std::vector<data::RxxSprite> gui;
         // Minimap margin and minimum size; the defaults without assets_src/ui/minimap.json.
         data::MinimapSettings minimapSettings;
+        // Maturity of the game's areas; all in progress without assets_src/ui/maturity.json.
+        data::MaturityTable maturity;
     };
 
     // --kam-dir, else KR_KAM_REMAKE_DIR; empty when neither is set.

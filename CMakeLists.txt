@@ -11,6 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(KR_BUILD_TESTS "Build unit tests" ON)
+option(KR_PLAYER_BUILD "Default to player mode (ADR-0033 maturity switch); the release package sets it" OFF)
 option(KR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 
 # The game ships self-contained: link the MinGW C++ runtime statically. A blanket `-static`

@@ -23,12 +23,13 @@ namespace kr::menu {
                const content::ImportData& importData, const data::MenuMemory& memory,
                data::Settings& settings, const LanguageList& languages, std::filesystem::path savesDir,
                std::optional<std::uint64_t> fingerprint, content::CampaignCatalog campaigns,
-               std::vector<std::string> campaignImageFolders, bool unlockCampaigns)
+               std::vector<std::string> campaignImageFolders, bool unlockCampaigns,
+               const data::AreaAccess& access)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
-          m_main(m_tree, m_pages[0], texts), m_single(m_tree, m_pages[1], texts),
+          m_main(m_tree, m_pages[0], texts, access), m_single(m_tree, m_pages[1], texts, access),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       memory),
           m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, settings, languages),

@@ -1,0 +1,9 @@
+{
+  "areas": {
+    "singleMissions": "inProgress",
+    "loadGame": "inProgress",
+    "campaigns": "inProgress",
+    "multiplayer": "inProgress",
+    "skirmish": "inProgress"
+  }
+}

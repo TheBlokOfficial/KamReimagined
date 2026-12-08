@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/maturity.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
@@ -13,7 +14,9 @@ namespace kr::menu {
     // tutorials are shown disabled until their milestone.
     class SinglePlayerPage {
     public:
-        SinglePlayerPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // `access` greys out the areas the maturity mode keeps closed.
+        SinglePlayerPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                         const data::AreaAccess& access);
 
         [[nodiscard]] SinglePlayerAction update(const ui::UiUpdate& update) const;
 
