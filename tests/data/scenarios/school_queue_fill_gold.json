@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "description": "A fill order holds six units when the school has gold and five when it has none (economy-g4-people.md S2, S4). The first unit of the order starts at once in the school with gold and frees slot 1, so the order fills all five waiting slots behind it; the school without gold keeps slot 0 empty and holds five waiting.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "gold_school", "type": "school", "owner": 0, "at": [6, 8], "wares": { "gold": 5 } },
+    { "id": "empty_school", "type": "school", "owner": 0, "at": [16, 8] }
+  ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "gold_school", "type": "serf", "count": 6 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "empty_school", "type": "serf", "count": 6 } }
+  ],
+  "expect": [
+    { "at": 2, "house": "gold_school", "training": "serf", "schoolQueue": ["serf", "serf", "serf", "serf", "serf"] },
+    { "at": 2, "house": "empty_school", "training": "none", "schoolQueue": ["serf", "serf", "serf", "serf", "serf"] }
+  ]
+}
