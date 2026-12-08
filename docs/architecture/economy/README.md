@@ -72,7 +72,7 @@ house in phase 7, before phases 8 and 15 see the tick.
 
 An AI reads `World` between ticks and enqueues commands for its hand; they pass the validation of the player's
 ([sim.md](../sim.md) "Commands"). The reads are `World` const members today, `WorldView` is the target
-([game-map.md](../game-map.md)).
+([sim.md](../sim.md)).
 
 | Purpose | Reads |
 |---|---|

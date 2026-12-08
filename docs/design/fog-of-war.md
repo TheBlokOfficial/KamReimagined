@@ -153,7 +153,7 @@ stamp stays for jumps. This is an optimisation, not part of the first slices.
 hashed (a few bytes per source; memories sparse). `viewers` is rebuilt on load from the source table, not from current
 positions, and a debug invariant check (step 16) compares the rebuilt copy with the live one. A world save version bump
 (now 83). The ADR amends the statements in [sim.md](../architecture/sim.md) and
-[game-map.md](../architecture/game-map.md) that visibility is not rebuilt on load and that per-hand counters are saved
+[overview.md](../architecture/overview.md) that visibility is not rebuilt on load and that per-hand counters are saved
 and hashed.
 
 **Queries.** `sim` exposes `isExplored(hand, tile)`, `isVisible(hand, tile)` and the memories, all read-only and

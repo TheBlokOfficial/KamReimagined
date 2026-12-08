@@ -1,7 +1,7 @@
 # Architektura: przegląd
 
 > Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-12-06 (zgodny z `kr_add_module` w `src/*/CMakeLists.txt`). Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
-> Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md). Miejsce brakujących części gry (propozycja): [game-map.md](game-map.md).
+> Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md). Import map i misji, scenariusze, katalogi: [content/README.md](content/README.md).
 
 ## Cele architektoniczne
 1. **Wierność obserwowalna:** rozgrywka i UI mają być tą samą grą w odczuciu (zasady, liczby, czasy, wygląd), a wnętrze zaprojektowane od zera, nowocześnie. Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md).
@@ -78,6 +78,13 @@ Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza 
 
 ## Ustalenia przekrojowe
 Decyzje orkiestratora (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w [decisions](../decisions/).
+- **Gdzie ląduje nowa część gry.** `sim` nie zna renderera, UI, dźwięku ani platformy; stan zmienia się tylko przez
+  `sim::Command`, a `sim` raportuje przez `WorldEvent` i odczyty stanu. Co wymaga zegara, `float`, okna lub dialogu
+  plików, leży nad `sim`. Co zmienia wynik meczu (cele, rozkazy AI, mgła jako reguła), musi być deterministyczne,
+  zapisane i w haszu, więc jest w `sim` albo wchodzi jako komenda.
+- **Moduły jeszcze nieistniejące.** W `src/` nie ma `net` (lobby i lockstep; wymaga biblioteki sieciowej, czyli zgody
+  na nową zależność), `hud` (panele i wejście zostają w `game`) ani `editor` (edytor map jest w `game`). Wydzielenie
+  któregokolwiek, jak każdy nowy moduł lub krawędź, wymaga ADR-a.
 - **Format map i misji.** Gra czyta w runtime formaty Remake'a `.map` i `.dat` misji, kopiowane przy konfiguracji
   CMake do `Maps/` i `Campaigns/` gry, jako skrót prototypu; sprite'y, definicje, teksty, czcionki i dźwięk czyta z paczek
   ([ADR-0035](../decisions/0035-runtime-packs-and-provenance-manifest.md), [runtime-packs.md](../design/runtime-packs.md)),

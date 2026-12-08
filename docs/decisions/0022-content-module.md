@@ -19,7 +19,7 @@ scenarios-and-missions.md found four problems:
 
 [ADR-0016](0016-scenario-tests-game-speed.md) and [ADR-0017](0017-scenario-expectations.md) fix the scenario format,
 the translation of orders and the expectations. This ADR does not change them. The proposal in
-[game-map.md](../architecture/game-map.md) names a `content` module for this code.
+[game-map.md](../architecture/overview.md) names a `content` module for this code.
 
 ## Decision
 - New module `content`, namespace `kr::content`, with dependencies `core`, `data` and `sim` only. It does not depend
@@ -62,7 +62,7 @@ the translation of orders and the expectations. This ADR does not change them. T
 
 ## Consequences
 - [overview.md](../architecture/overview.md) lists `content` with its dependencies. The `game` row covers it.
-  [game-map.md](../architecture/game-map.md) marks `content` as decided by this ADR.
+  [game-map.md](../architecture/overview.md) marks `content` as decided by this ADR.
 - Parse-error tests in `tests/data/scenario_file_test.cpp` and the scenario suite guard the table refactor. Error
   wording and key order in the scenario files must not change.
 - Slices, in order. Each builds and passes the quick suite, with the scenario suite and the parse-error tests

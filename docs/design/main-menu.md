@@ -73,7 +73,7 @@ synchronously on the main thread. Building a mission takes well under a second, 
 hidden mechanism for nothing. Pause stays the fixed-step loop not stepping; `sim` learns nothing of screens.
 
 **Menu module.** The pages go to a new module `menu` (namespace `kr::menu`, deps `core platform data render ui
-content`), not to `game`, which already has 54 files ([game-map.md](../architecture/game-map.md)). `menu` holds one
+content`), not to `game`, which already has 54 files ([overview.md](../architecture/overview.md)). `menu` holds one
 `UiTree` with one page panel per screen page, switched with the existing `addPage`/`showPage`, and one small class per
 page (build plus handlers). Its update returns its own `MenuRequest` (`StartMission{MatchRequest}`, `LoadSave{path}`,
 `Quit`), which the shell maps to a `Transition`. The shell tells the menu what happened through

@@ -45,7 +45,7 @@ issued for tick T acts on units from T+1, while its removals are swept, its terr
 plans are seen by builder assignment and logistics in tick T. This stays. They apply in canonical order: by hand, then
 in issue order within a hand, `kNoHand` commands last, because the order in which commands reach the queue differs
 between lockstep peers. AI and network commands enter the same queue with the same validation; the tick has no AI or
-network phase. An AI reads the view between ticks and enqueues for its hand ([game-map.md](game-map.md)). The AI ADR
+network phase. An AI reads the view between ticks and enqueues for its hand ([enemy-ai.md](../design/enemy-ai.md)). The AI ADR
 keeps three constraints: every peer runs the AI at the same tick boundary on synchronised state, its commands enter the
 canonical order under its hand, and its persistent state is saved and hashed or provably recomputable from saved state.
 

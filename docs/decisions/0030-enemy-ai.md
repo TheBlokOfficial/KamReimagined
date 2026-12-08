@@ -118,7 +118,7 @@ the log with no controllers; the save and load checks save and restore the contr
   responsibilities; `tools/*` may link `content` and `ai` for a headless runner;
 - [sim.md](../architecture/sim.md): the AI paragraph says the AI runs only at the authority, after `tick()`, its
   commands are logged like a human's, and its state is saved outside the world and not hashed;
-- [game-map.md](../architecture/game-map.md): the `ai` module's open questions point here;
+- [game-map.md](../architecture/overview.md): the `ai` module's open questions point here;
 - [fog-of-war.md](../design/fog-of-war.md): the per-hand knowledge flag and what it does and does not affect.
 
 **Scope and the target AI (owner, 2026-12-04).** The project's focus is the target AI built from scratch for skirmish

@@ -154,6 +154,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-067** (2026-12-07) Agent builds dominate session time: every worktree builds from scratch and `check.ps1` serialises them. Owner approved ccache (a new tool) on 2026-12-07.
   - First measure one agent run: cold build, quick suite and queue wait. Then add ccache to the build (MinGW, `base_dir` so worktree paths share hits) and measure again.
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
+- **B-076** (2026-12-08) No test ties `rulesInputs` (the rules fingerprint's file list) to what `loadSimData` actually reads, so a new data file can feed the rules without entering the fingerprint. [save file](architecture/content/save-file.md)
 
 ## Campaigns and events
 

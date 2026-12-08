@@ -33,7 +33,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Kampania (K1–K4) | | 4/4 | ✓ |
 | AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 12/14 | wstrzymany |
 | Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | wstrzymany |
-| Dokumentacja stanu podsystemów | | 4/8 | w toku |
+| Dokumentacja stanu podsystemów | | 5/8 | w toku |
 
 ## Plasterki
 
@@ -42,7 +42,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem; pod generator map | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko | — | | | |
 | D3 | Dokumentacja | AI przeciwnika: krótko, co z modułu `ai` zostaje dla autonomicznego AI | — | | | |
 | D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |

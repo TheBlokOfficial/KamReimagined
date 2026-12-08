@@ -53,7 +53,7 @@ save version 83. No `float` or `double` in state.
 **Amendments to architecture documents.** This ADR amends two statements, and the files change when the code lands:
 - [sim.md](../architecture/sim.md): slot 10a is now used (sources and `viewers`), and visibility is rebuilt on load from
   the saved source table instead of being a pure derived value;
-- [game-map.md](../architecture/game-map.md): per-hand visibility counters are not saved and hashed as such; `explored`,
+- [game-map.md](../architecture/overview.md): per-hand visibility counters are not saved and hashed as such; `explored`,
   the source table and the memories are, and `viewers` is rebuilt.
 
 **Amendment (session 141, mission events).** From the review of [mission-events.md](../design/mission-events.md),

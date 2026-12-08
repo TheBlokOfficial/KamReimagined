@@ -5,7 +5,7 @@ the owner) and [#50](../deviations.md#d50), the research
 [ai-mission-settings.md](../../research/kam-remake/ai-mission-settings.md) and
 [ai-army-behaviour.md](../../research/kam-remake/ai-army-behaviour.md), the code map
 [enemy-ai-recon/code-map.md](../../recon/enemy-ai-recon/code-map.md), [fog-of-war.md](../fog-of-war.md), [sim.md](../../architecture/sim.md),
-[overview.md](../../architecture/overview.md) and [game-map.md](../../architecture/game-map.md), and our code only where
+[overview.md](../../architecture/overview.md) and [game-map.md](../../architecture/overview.md), and our code only where
 the note makes a claim about it. Remake's code was not read. Owner facts not reopened: no difficulty levels; #10's
 direction (one AI, posture from mission data, smarter tactics, same unit and group mechanics).
 
