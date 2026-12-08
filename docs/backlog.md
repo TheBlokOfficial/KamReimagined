@@ -15,9 +15,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Likely causes: the idle scan or the 5-tick fight retry pulling the member back (enemy at 4-10.99), or the march order not replacing the shooting task.
   - Scenario `archer_retreat` does not reproduce it in open field.
   - Needs a "no new group projectiles" condition (`projectilesMin` must not grow after the order) and a bridge variant with returning fire requiring `inside` for all members by the deadline.
-- **B-075** (2026-12-08) Wolves and crabs are not stopped by crop fields in play: the sim never sets `TileSurroundings::cropField`, only mission import avoids fields.
-  - See [steering of animals](architecture/movement/animals/steer.md).
-  - The field registry (`World::fieldAt`) can feed it; `walk_connect.cpp` needs the same input, and the passability update must follow field changes in `build_field.cpp` and `build_dig.cpp`.
 
 ## Look and UI
 

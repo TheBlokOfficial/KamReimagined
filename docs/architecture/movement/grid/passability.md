@@ -62,8 +62,9 @@ is the Remake's.
 
 ## Gaps
 
-- `tileSurroundings` never sets `TileSurroundings::cropField`, so during play wolves and crabs are not stopped by
-  field tiles. Only the mission import (`mission_units.cpp`, `mission_terrain.cpp`) avoids fields when placing animals.
+- `tileSurroundings` leaves `TileSurroundings::cropField` false; `PassabilityCache` sets it from its own crop byte per
+  tile, fed from the field registry (`rebuild` in `World::rebuildCaches`, `setCropField` where the registry gains or
+  loses an entry). `playerSurroundings` (a hand's belief) does not set it.
 - Fog: what a hand believes passable (`playerSurroundings`, `believesPassable`) is described in
   [fog-of-war.md](../../../design/fog-of-war.md), not here.
 

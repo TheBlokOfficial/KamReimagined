@@ -85,12 +85,18 @@ namespace kr::sim {
         return count;
     }
 
-    void PassabilityCache::rebuild(const Terrain& terrain, const PassabilityRules& rules, HeightScale scale) {
+    void PassabilityCache::rebuild(const Terrain& terrain, const PassabilityRules& rules, HeightScale scale,
+                                   std::span<const std::uint32_t> cropTiles) {
         m_width = terrain.width();
         m_height = terrain.height();
         const std::size_t tiles = static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height);
         m_flags.assign(tiles, 0);
         m_diagonalBlocked.assign(tiles, 0);
+        m_cropField.assign(tiles, 0);
+        for (const std::uint32_t tile : cropTiles) {
+            assert(tile < tiles);
+            m_cropField[tile] = 1;
+        }
         for (std::int32_t y = 0; y < m_height; ++y) {
             for (std::int32_t x = 0; x < m_width; ++x) {
                 recomputeTile(terrain, rules, x, y, scale);
@@ -119,7 +125,9 @@ namespace kr::sim {
     bool PassabilityCache::recomputeTile(const Terrain& terrain, const PassabilityRules& rules,
                                          std::int32_t x, std::int32_t y, HeightScale scale) {
         const std::size_t tile = index(x, y);
-        const PassabilityMask flags = computePassability(tileSurroundings(terrain, x, y, scale), rules);
+        TileSurroundings surroundings = tileSurroundings(terrain, x, y, scale);
+        surroundings.cropField = m_cropField[tile] != 0;
+        const PassabilityMask flags = computePassability(surroundings, rules);
         const std::uint8_t diagonal = rules.diagonalBlocked(terrain.objectAt(x, y)) ? 1 : 0;
         const bool changed = flags != m_flags[tile] || diagonal != m_diagonalBlocked[tile];
         m_flags[tile] = flags;

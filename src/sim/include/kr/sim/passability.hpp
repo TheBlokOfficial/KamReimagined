@@ -169,7 +169,8 @@ namespace kr::sim {
     // the noRoadCorner veto. Ignores objects, slopes, overlays, locks and fields.
     [[nodiscard]] bool tileIsSoil(const TileSurroundings& tile, const PassabilityRules& rules) noexcept;
 
-    // Tile (x, y) of `terrain`, whose heights are in `scale`. No crop fields yet: sim has none. Precondition:
+    // Tile (x, y) of `terrain`, whose heights are in `scale`. cropField stays false: the Terrain does not
+    // know the fields, so the caller sets it (PassabilityCache from the field registry). Precondition:
     // terrain.containsTile(x, y).
     [[nodiscard]] TileSurroundings tileSurroundings(const Terrain& terrain, std::int32_t x, std::int32_t y,
                                                     HeightScale scale) noexcept;

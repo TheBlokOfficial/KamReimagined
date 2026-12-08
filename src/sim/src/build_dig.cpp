@@ -90,6 +90,7 @@ namespace kr::sim {
             field != m_fields.end() && field->tile == index) {
             m_fieldWrites.emplace_back(index, *field);
             m_fields.erase(field);
+            m_passability.setCropField(index, false);
             m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Field);
         }
         const TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};

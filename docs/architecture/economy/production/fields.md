@@ -36,8 +36,7 @@ the passability update of the tick ([sim.md](../../sim.md) "Terrain after step 1
 
 ## Gaps
 
-`kFieldGrowthPeriod` is a code constant. `TileSurroundings::cropField` is not fed from the registry (wolves cross fields);
-registry and crop objects stay a double source until the G3 unification (ADR-0018 point 10). No `world_check` function
+`kFieldGrowthPeriod` is a code constant. Registry and crop objects stay a double source until the G3 unification (ADR-0018 point 10). No `world_check` function
 covers fields.
 
 ## Tests
