@@ -31,6 +31,9 @@ the implementer's branch (a researcher writes into its note). Agent worktrees ar
 or abandoned. A new agent worktree starts at an old commit, not at `main`'s tip, so every implementer brief says to
 start with `git checkout -b <branch> main`.
 
+**Bug fixes.** A fix return states, per bug, in a sentence or two of plain words, why the bug happened (the cause,
+not the symptom) and why the fix removes that cause rather than covering it; the orchestrator passes it to the owner.
+
 **Slice order.** First a thin end-to-end path visible in game, then slices that each deepen one part.
 
 **Risk audit.** There is no code review or `test-writer` per slice: the owner checks the game, and bugs go to a fix
@@ -54,7 +57,8 @@ whether it returned `partial`; if the trees do not cut reading or `partial` retu
 deviations, gaps and tests.
 
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
-along a seam. Do not glue small topics unless they read the same files.
+along a seam. Small fixes in one module go to one agent together (owner, 2026-12-08: the fixed ~88k plus ~40k
+build cost per agent outweighs the fix itself), within the budget.
 
 ## Checks
 
