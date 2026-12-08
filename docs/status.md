@@ -43,7 +43,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; [ADR-0035](decisions/0035-runtime-packs-and-provenance-manifest.md), [nota](design/runtime-packs.md), [mapa](recon/a1-importer-recon/mapping.md); plasterki S1–S7 poniżej | — | | | |
-| A1-S6 | Zasoby | Usunięcie `kamDir` (`resolveKamDir`, `--kam-dir`, błąd startu), README i dokumentacja narzędzi | 150/300 | | | |
 | A1-S7 | Zasoby | (opcjonalnie) Rozmiary i skróty plików wejściowych w `assets_src/import/`, importer odrzuca inną wersję | 150/200 | | | |
 | D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
 | D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
