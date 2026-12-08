@@ -19,6 +19,9 @@ straight to `main`.
 **Kept current on change.** The root `README.md`, `tools/README.md` and `architecture/`, including the subsystem
 knowledge documents (D1–D9): a slice that changes a mechanic updates its document, and the risk audit checks them
 against the code. They state rules and mechanisms and point to the data files for numbers instead of copying them.
+A subsystem too large for one short file becomes a directory (`architecture/<subsystem>/`) with a `README.md` table of
+contents and topical subdirectories, one file per mechanism of ~50–120 lines; each file carries its own invariants,
+deviations from Remake, gaps and test coverage, so a slice updates only the files of the mechanism it changes.
 
 ## Map
 

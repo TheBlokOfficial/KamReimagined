@@ -23,6 +23,7 @@ byte-identical across it. A change that needs a different order is a design deci
 | 9 | Schools | School | school queues | queues, new units |
 | 10 | Projectiles | Combat | projectiles by slot, units, houses | projectiles, hit points, house damage |
 | 10a | `updateFog` (ADR-0029) | Visibility | unit and house positions after this tick's movement and shots | per-hand visibility |
+| 10b | `recheckPlans` | Construction | plans, per-hand visibility after 10a | invalid plans removed (`PlanRemoved`) |
 | 11 | Commands, in canonical order | owner of what each command changes | command queue | through owners' mutating functions; tick dirty rect |
 | 12 | Sweep dead slots | registries | | frees slots of all seven pools |
 | 13 | Passability update, if dirty | Terrain | tick dirty rect + 1 | passability; marks logistics due |

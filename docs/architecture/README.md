@@ -7,6 +7,9 @@ command flow, cross-cutting rules and open questions. The authority on modules a
 
 **[sim.md](sim.md).** The inside of the simulation (`kr::sim`): tick order, state ownership, the system pattern.
 
+**[economy/README.md](economy/README.md).** The economy inside `kr::sim` (houses and wares, production, logistics and
+the market, construction, people, statistics), one file per mechanism, with the interface an AI uses.
+
 **[saves.md](saves.md).** The save file: container layout, what each block holds, versions and the layout fingerprint
 test.
 
