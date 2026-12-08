@@ -1,18 +1,24 @@
-# Session 168 handover: A1 importer, S2c next
+# Session 169 handover: knowledge documents D5, D6, D8 next
 
 **In flight.** `feat/events-e7a-random-condition`: E7a WIP, paused with the mission events (B-065); delete the branch
-if phase 12 drops it.
+if phase 12 drops it. Comment-cleanup survey (K1) was running at session end; its result goes to
+`docs/recon/comment-cleanup-recon/survey.md`. If missing, rerun the survey before mapping K1.
 
-**Traps.** Until A1-S6, the packaged game still reads Remake files from `kam/` listed in `cmake/KrPackage.cmake`; a
-loader that starts reading a new Remake file must be added there. Every non-Debug build is `WIN32_EXECUTABLE`; stderr
-goes to `log.txt` next to the exe. Slice estimates in `docs/recon/a1-importer-recon/mapping.md` §4 carry a 2.2x factor
-from S1 that proved too high: S2a used ~62k against ~120k, S2b ~75k; size S3–S7 for sonnet (budget now 150k) without it.
+**Traps.** Every non-Debug build is `WIN32_EXECUTABLE`; stderr goes to `log.txt` next to the exe. Implementers without
+worktree isolation switch the shared checkout to their branch: check out `main` before merging, and do not run two of
+them at once without `isolation: worktree`. CLion can lock a file so `git checkout` fails to replace it; the file then
+shows as modified and equals the branch version.
 
-**Open decisions.** In ADR-0034 under open questions, each with its recommendation: networking library (ENet, at the
-start of phase 8, needs consent), multiplayer cap 12, fair AI by default, generator on the existing tileset first,
-import from the original only on a decision to publish. To turn into an ADR at phase 8: peers get the host's start
-snapshot (B-066).
+**Open decisions.** Trees_a provenance: `provenance.json` says `remake`, the removed A1 mapping said `original`;
+recommendation: a researcher checks `docs/research/kam-remake/asset-provenance.md` and the sources, then fix. Unit
+speech is English only (`packs/speech/eng/`), as before S5; recommendation: keep. ADR-0034 open questions stand
+(ENet at phase 8, cap 12, fair AI, generator on the existing tileset, import from the original only on publishing);
+peers get the host's start snapshot goes to an ADR at phase 8 (B-066).
 
-**Start with.** A1-S2c (opus; makes old saves incompatible, accepted by the owner as Q2), then S3–S7 on sonnet.
+**Start with.** D5. Agreed shape (owner, session 169): first look at the finished D1/D2 documents and follow their
+form; each D document states rules, mechanisms, inputs and outputs, invariants, deviations from Remake, gaps and test
+coverage, and points to data files for numbers instead of copying them. Order D5, D6, D8, then short D4 and D3, D9,
+K1; D7 deferred. After D6, give the owner a list of questions on what the code cannot say, for
+`docs/design/strategy.md` (Polish).
 
-Resume phrase: `A1-S2c`
+Resume phrase: `D5`

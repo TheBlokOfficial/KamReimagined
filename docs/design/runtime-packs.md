@@ -1,7 +1,7 @@
 # Runtime packs and asset provenance (A1, importer stage 1)
 
-Design note before the review and the ADR. Input: [A1 mapping](../recon/a1-importer-recon/mapping.md) (inventory §1,
-spec rows §2, slices §4), [ADR-0003](../decisions/0003-asset-pipeline.md), [ADR-0033](../decisions/0033-releases-and-asset-provenance.md)
+Design note before the review and the ADR. Input: the A1 mapping (`docs/recon/a1-importer-recon/mapping.md`, removed
+when A1 closed; in git history before commit `docs: session 169 end`), [ADR-0003](../decisions/0003-asset-pipeline.md), [ADR-0033](../decisions/0033-releases-and-asset-provenance.md)
 Decision 2, [asset-provenance.md](../research/kam-remake/asset-provenance.md). Owner decisions Q1–Q6 of 2026-12-08 are
 folded in below.
 

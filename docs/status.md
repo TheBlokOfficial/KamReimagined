@@ -42,13 +42,14 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
 | D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
 | D6 | Dokumentacja | Walka i ruch; przed autonomicznym AI | — | | | |
 | D8 | Dokumentacja | Treści i mapa: `content`, `game-map.md` uzgodniony z kodem; pod generator map | — | | | |
-| D4 | Dokumentacja | Mgła i minimapa | — | | | |
+| D4 | Dokumentacja | Mgła i minimapa, krótko | — | | | |
 | D3 | Dokumentacja | AI przeciwnika: krótko, co z modułu `ai` zostaje dla autonomicznego AI | — | | | |
-| D7 | Dokumentacja | UI, menu, dźwięk | — | | | |
+| D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
+| K1 | Kod | Komentarze wg nowej konwencji z CLAUDE.md (bez odsyłaczy do ADR-ów i plasterków); po module, [przegląd](recon/comment-cleanup-recon/survey.md) | ? | | | |
+| D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
