@@ -54,6 +54,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | P5 | Render | Skala UI: najpierw sharp bilinear (rozmycie przy 1,5x), potem Auto = wysokość/1440 co 0,25 i presety 1–2 co 0,25; opis odstępstwa #16 ([badanie](recon/ui-scale-recon/research.md)) | 900/150 + 700/120 | | | |
 | P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
 | P7 | Symulacja | Przejścia terenu przy wydobyciu kamienia: śnieg i ostre krawędzie ([diagnoza](recon/stone-mining-recon/diagnosis.md)) | 350/165 | | | |
+| P8 | Platforma | Przejścia okna przy pełnym ekranie: wyjście z pełnego ekranu najpierw pokazuje pasek tytułu, potem skacze do zapamiętanego rozmiaru; przy oknie zmaksymalizowanym wejście i wyjście dają animację zoomu w lewy górny róg, a okno po wyjściu jest małe i dopiero się maksymalizuje. Najpierw badanie (`src/platform/src/window.cpp`, kolejność zmian stylu, rozmiaru i stanu maksymalizacji) | ? | | | |
 | K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko; odłożony, aż praca nad mgłą go wymusi | — | | | |
