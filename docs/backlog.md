@@ -49,7 +49,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
 - **B-017** (2026-11-03) Scroll lock while paused.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
-  - Key repeat while Up/Down is held (`window.cpp` drops GLFW repeat).
   - Arrow-button hover and hold-to-repeat on the scrollbar.
   - The `$20FFFFFF` hover veil on list headers.
 - **B-019** (2026-11-23) Map description as Remake's scrollable memo with colour markup for the Author and Version lines.
