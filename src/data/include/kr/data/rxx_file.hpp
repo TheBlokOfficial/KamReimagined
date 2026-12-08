@@ -62,6 +62,8 @@ namespace kr::data {
         // units and flags, the build-reveal order on house body sprites (255 shows first).
         bool hasMask = false;
         std::vector<std::uint8_t> mask;
+
+        friend bool operator==(const RxxSprite&, const RxxSprite&) = default;
     };
 
     struct RxxFile {

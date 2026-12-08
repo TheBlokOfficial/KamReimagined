@@ -67,6 +67,10 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
     # Runtime packs and their provenance manifest (ADR-0035): the game reads these instead of the install.
     set(packs_dir "${CMAKE_CURRENT_BINARY_DIR}/data/packs")
     set(packs_stamp "${packs_dir}/imported.stamp")
+    set(pack_sprites)
+    foreach (sprite IN ITEMS Tileset Trees_a Units_a Houses_a GUI_a GUIMain)
+        list(APPEND pack_sprites "${KR_KAM_REMAKE_DIR}/data/Sprites/${sprite}.rxx")
+    endforeach ()
     add_custom_command(OUTPUT "${packs_stamp}"
             COMMAND asset_import --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${packs_stamp}"
@@ -74,7 +78,7 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
                     "${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
                     "${KR_KAM_REMAKE_DIR}/data/gfx/pal0.bbm" "${KR_KAM_REMAKE_DIR}/data/defines/tiles.json"
                     "${KR_KAM_REMAKE_DIR}/data/defines/mapelem.dat" "${KR_KAM_REMAKE_DIR}/data/defines/houses.dat"
-                    "${KR_KAM_REMAKE_DIR}/data/defines/unit.dat"
+                    "${KR_KAM_REMAKE_DIR}/data/defines/unit.dat" ${pack_sprites}
             COMMENT "Importing runtime packs")
     list(APPEND KR_GAME_DATA_OUTPUTS "${packs_stamp}")
 else ()

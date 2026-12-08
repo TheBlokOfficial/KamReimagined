@@ -8,6 +8,7 @@
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/rxx_file.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <cstddef>
@@ -355,6 +356,69 @@ namespace kr::data {
         }
     };
 
+    // Upper bounds of a sprite pack: the Remake reader's own defaults (RxxLimits), so every archive it reads
+    // fits.
+    inline constexpr std::uint32_t kPackMaxSprites = RxxLimits{}.maxSpriteCount;
+    inline constexpr std::uint16_t kPackMaxSpriteSide = RxxLimits{}.maxSpriteSide;
+    inline constexpr std::size_t kPackMaxSpriteBytes =
+        std::size_t{kPackMaxSpriteSide} * kPackMaxSpriteSide * 4;
+
+    // Slots keep their place (sprites[i].index == i + 1, empty ones included); the sprite's pixel arrays must
+    // match its size, as the Remake reader guarantees.
+    template <> struct PackPayload<std::vector<RxxSprite>> {
+        static constexpr PackKind kKind = PackKind::Sprites;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& sprites) {
+            auto spriteCount = static_cast<std::uint32_t>(sprites.size());
+            ar.count(spriteCount, kPackMaxSprites);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    return;
+                }
+                sprites.resize(spriteCount);
+            }
+            std::int32_t expectedIndex = 1;
+            for (auto& sprite : sprites) {
+                if (!ar.ok()) {
+                    return;
+                }
+                ar.value(sprite.index);
+                ar.check(sprite.index == expectedIndex);
+                ++expectedIndex;
+                ar.value(sprite.present);
+                if (!sprite.present) {
+                    continue;
+                }
+                ar.value(sprite.width);
+                ar.value(sprite.height);
+                ar.check(sprite.width <= kPackMaxSpriteSide && sprite.height <= kPackMaxSpriteSide);
+                ar.value(sprite.pivotX);
+                ar.value(sprite.pivotY);
+                bool hasBounds = sprite.bodyBounds.has_value();
+                ar.value(hasBounds);
+                if constexpr (Ar::kLoading) {
+                    if (hasBounds) {
+                        sprite.bodyBounds.emplace();
+                    } else {
+                        sprite.bodyBounds.reset();
+                    }
+                }
+                if (sprite.bodyBounds) {
+                    ar.value(sprite.bodyBounds->left);
+                    ar.value(sprite.bodyBounds->top);
+                    ar.value(sprite.bodyBounds->right);
+                    ar.value(sprite.bodyBounds->bottom);
+                }
+                ar.bytes(sprite.rgba, kPackMaxSpriteBytes);
+                ar.value(sprite.hasMask);
+                ar.bytes(sprite.mask, kPackMaxSpriteBytes);
+                const std::size_t pixels = std::size_t{sprite.width} * sprite.height;
+                ar.check(sprite.rgba.size() == pixels * 4);
+                ar.check(sprite.mask.size() == (sprite.hasMask ? pixels : 0));
+            }
+        }
+    };
+
     template <class T> [[nodiscard]] std::vector<std::byte> encodePackPayload(const T& value) {
         core::BinaryWriter writer;
         core::SaveArchive archive(writer);
@@ -404,6 +468,23 @@ namespace kr::data {
 
     template <class T> void PackWriter::add(std::string name, const T& value) {
         addRaw(std::move(name), PackPayload<T>::kKind, encodePackPayload(value));
+    }
+
+    // A sprite pack (sprites/<name>.krpk) holds the one entry "sprites"; the message names the file.
+    [[nodiscard]] inline PackValueResult<std::vector<RxxSprite>>
+    readSpritePack(const std::filesystem::path& path) {
+        PackValueResult<std::vector<RxxSprite>> out;
+        PackResult pack = readPack(path);
+        if (pack.ok()) {
+            out = readPackValue<std::vector<RxxSprite>>(pack.pack, "sprites");
+            if (!out.ok()) {
+                out.message = path.generic_string() + ": " + out.message;
+            }
+        } else {
+            out.error = pack.error;
+            out.message = std::move(pack.message);
+        }
+        return out;
     }
 
 }

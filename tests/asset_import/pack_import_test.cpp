@@ -5,6 +5,7 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/rxx_file.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -168,4 +169,34 @@ TEST_CASE("the define payloads read from the pack equal the ones read from the i
     const auto tilesInstall = kr::data::readKamTiles(defines / "tiles.json", kinds.table);
     REQUIRE(tilesInstall.ok());
     CHECK(tiles.value == tilesInstall.tiles);
+}
+
+TEST_CASE("the sprite packs read equal the archives read from the install", "[asset_import][packs][kam]") {
+    if (kamDir() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path dir = freshDir("kr_pack_import_sprites");
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
+    struct Source {
+        const char* pack;
+        const char* rxx;
+        kr::data::RxxLayout layout;
+    };
+    const Source sources[] = {{"tileset", "Tileset", kr::data::RxxLayout::Standard},
+                              {"trees", "Trees_a", kr::data::RxxLayout::Standard},
+                              {"units", "Units_a", kr::data::RxxLayout::WithBodyBounds},
+                              {"houses", "Houses_a", kr::data::RxxLayout::Standard},
+                              {"gui", "GUI_a", kr::data::RxxLayout::Standard},
+                              {"guimain", "GUIMain", kr::data::RxxLayout::Standard}};
+    for (const Source& source : sources) {
+        INFO(source.pack);
+        const auto fromPack =
+            kr::data::readSpritePack(dir / "sprites" / (std::string(source.pack) + ".krpk"));
+        INFO(fromPack.message);
+        REQUIRE(fromPack.ok());
+        const auto fromInstall = kr::data::readRxx(
+            fs::path(kamDir()) / "data" / "Sprites" / (std::string(source.rxx) + ".rxx"), source.layout);
+        REQUIRE(fromInstall.ok());
+        CHECK(fromPack.value == fromInstall.file.sprites);
+    }
 }
