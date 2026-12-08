@@ -73,7 +73,6 @@ namespace kr::game {
         }
         m_menuSettings =
             addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false); // attachSettings enables
-        m_menuGoals = addButton(m_menuRoot, kMenuGoalsY, kGoalsText, true);
         m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
         m_goalsRoot = m_tree.addPanel({});
         // Positions and texts are set by setGoalRows; the slots start hidden.
@@ -441,13 +440,16 @@ namespace kr::game {
     void PanelUi::attachSettings(data::Settings& settings) {
         m_settingsRoot = m_tree.addPanel({});
         m_tree.control(m_settingsRoot).visible = false;
-        m_settingsWall = m_tree.addImage({}, m_tree.guiMain(17), m_settingsRoot); // the menu's stone wall
-        m_tree.control(m_settingsWall).tileX = true;
-        m_tree.control(m_settingsWall).tileY = true;
-        m_settingsPage = m_tree.addPanel({0, 0, menu::kPageWidth, menu::kPageHeight}, m_settingsRoot);
-        m_options.emplace(m_tree, m_settingsPage, m_texts, settings, menu::LanguageList{});
-        static_cast<void>(m_tree.addLabel({0, 8, menu::kPageWidth, 20}, m_texts.text(kGameSettingsText),
-                                          ui::FontId::Outline, m_settingsPage, ui::TextAlign::Center));
+        // Remake's modal form: a dim over the running game, the parchment, the content area on it.
+        m_tree.addBevel(
+            {-kSettingsDimExtent, -kSettingsDimExtent, 2 * kSettingsDimExtent, 2 * kSettingsDimExtent},
+            m_settingsRoot);
+        m_settingsForm = m_tree.addImage({}, m_tree.guiMain(kSettingsFormSprite), m_settingsRoot);
+        m_settingsItems = m_tree.addPanel({}, m_settingsRoot);
+        m_options.emplace(m_tree, m_settingsItems, m_texts, settings);
+        static_cast<void>(m_tree.addLabel({0, kSettingsTitleY, menu::GameOptionsPage::kContentWidth, 20},
+                                          m_texts.text(kGameSettingsText), ui::FontId::Outline,
+                                          m_settingsItems, ui::TextAlign::Center));
         m_tree.control(m_menuSettings).enabled = true;
     }
 
@@ -463,10 +465,13 @@ namespace kr::game {
             return;
         }
         m_tree.control(m_settingsRoot).box = {0, 0, width, height};
-        m_tree.control(m_settingsWall).box = {0, 0, width, height};
-        m_tree.control(m_settingsPage).box = {std::max((width - menu::kPageWidth) / 2, 0),
-                                              std::max((height - menu::kPageHeight) / 2, 0), menu::kPageWidth,
-                                              menu::kPageHeight};
+        // Centred on the whole window; a window smaller than the form clips its right and bottom.
+        const std::int32_t formX = std::max((width - kSettingsFormWidth) / 2, 0);
+        const std::int32_t formY = std::max((height - kSettingsFormHeight) / 2, 0);
+        m_tree.control(m_settingsForm).box = {formX, formY, kSettingsFormWidth, kSettingsFormHeight};
+        m_tree.control(m_settingsItems).box = {formX + kSettingsMarginSide, formY + kSettingsMarginTop,
+                                               menu::GameOptionsPage::kContentWidth,
+                                               menu::GameOptionsPage::kContentHeight};
         m_tree.setModal(m_settingsRoot);
     }
 
@@ -782,7 +787,7 @@ namespace kr::game {
                 m_saveRequest = std::move(name);
             }
         }
-        if (m_settingsOpen && m_options && m_options->update(m_tree, update) == menu::OptionsAction::Back) {
+        if (m_settingsOpen && m_options && m_options->update(update)) {
             m_settingsOpen = false;
             m_settingsClosed = true;
         }
@@ -880,8 +885,6 @@ namespace kr::game {
                     m_settingsOpen = true;
                 } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
-                } else if (click.control == m_menuGoals) {
-                    openMenuPage(MenuPage::Goals);
                 } else if (click.control == m_quitBack) {
                     openMenuPage(MenuPage::Menu);
                 } else if (click.control == m_quitYes) {
