@@ -76,6 +76,11 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
         list(APPEND pack_fonts "${KR_KAM_REMAKE_DIR}/data/gfx/fonts/${font}.fntx")
     endforeach ()
     file(GLOB pack_texts "${KR_KAM_REMAKE_DIR}/data/text/text.*.libx")
+    # Sound files copied by the importer; a configure-time glob, so a new file needs a reconfigure.
+    file(GLOB_RECURSE pack_sounds "${KR_KAM_REMAKE_DIR}/data/sfx/speech.eng/*" "${KR_KAM_REMAKE_DIR}/Music/*")
+    foreach (wav IN ITEMS UI/ButtonClick Misc/Victory Misc/Defeat Buildings/MarketPlace/Trade)
+        list(APPEND pack_sounds "${KR_KAM_REMAKE_DIR}/Sounds/${wav}.wav")
+    endforeach ()
     add_custom_command(OUTPUT "${packs_stamp}"
             COMMAND asset_import --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${packs_stamp}"
@@ -85,6 +90,7 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
                     "${KR_KAM_REMAKE_DIR}/data/defines/mapelem.dat" "${KR_KAM_REMAKE_DIR}/data/defines/houses.dat"
                     "${KR_KAM_REMAKE_DIR}/data/defines/unit.dat" ${pack_sprites}
                     "${KR_KAM_REMAKE_DIR}/data/locales.txt" ${pack_texts} ${pack_fonts}
+                    "${KR_KAM_REMAKE_DIR}/data/sfx/sounds.dat" ${pack_sounds}
             COMMENT "Importing runtime packs")
     list(APPEND KR_GAME_DATA_OUTPUTS "${packs_stamp}")
 else ()

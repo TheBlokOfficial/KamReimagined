@@ -59,7 +59,7 @@ namespace kr::game {
                 assets.sim.mapElements, assets.houseDat, assets.sim.houseTypes, assets.sim.marketLook);
         }
 
-        // The formats Remake's Music scan accepts.
+        // The formats Remake's Music scan accepts (the importer copies the folder as it is).
         bool isMusicFile(const std::filesystem::path& file) {
             std::string extension = file.extension().string();
             std::ranges::transform(extension, extension.begin(),
@@ -68,7 +68,7 @@ namespace kr::game {
                    extension == ".ogg";
         }
 
-        // The tracks of Remake's Music folder in name order: the first plays from the menu on and carries
+        // The tracks of the packs' music folder in name order: the first plays from the menu on and carries
         // into the match, and the rest follow it. Without the folder or a sound device the game runs silent.
         // Silent runs (--frames, --scenario) stay silent.
         std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options,
@@ -79,14 +79,14 @@ namespace kr::game {
             std::error_code ignored;
             std::vector<std::filesystem::path> tracks;
             for (const auto& entry :
-                 std::filesystem::directory_iterator(resolveKamDir(options) / "Music", ignored)) {
+                 std::filesystem::directory_iterator(options.dataDir / "packs" / "music", ignored)) {
                 if (entry.is_regular_file(ignored) && isMusicFile(entry.path())) {
                     tracks.push_back(entry.path());
                 }
             }
             std::ranges::sort(tracks, {}, [](const std::filesystem::path& file) { return file.filename(); });
             if (tracks.empty()) {
-                std::fprintf(stderr, "warning: no music found in the KaM Remake Music folder; no music\n");
+                std::fprintf(stderr, "warning: no music found in the packs' music folder; no music\n");
                 return nullptr;
             }
             auto created = audio::Audio::create({});

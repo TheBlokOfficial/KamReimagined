@@ -11,10 +11,12 @@
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <system_error>
 #include <tuple>
 #include <utility>
@@ -135,6 +137,19 @@ namespace kr::asset_import {
         bool writeBinaryFile(const std::filesystem::path& path, std::span<const std::byte> bytes) {
             return data::writeTextFileAtomic(
                 path, std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
+        }
+
+        // Replaces `to` by a byte-for-byte copy of the file or folder `from`; false when nothing was copied.
+        bool copyReplacing(const std::filesystem::path& from, const std::filesystem::path& to) {
+            std::error_code error;
+            std::filesystem::remove_all(to, error);
+            std::filesystem::create_directories(to.parent_path(), error);
+            if (std::filesystem::is_directory(from, error)) {
+                std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, error);
+            } else {
+                std::filesystem::copy_file(from, to, error);
+            }
+            return !error;
         }
 
     }
@@ -385,6 +400,37 @@ namespace kr::asset_import {
             items.push_back({"fonts.krpk", std::move(entry), "data/gfx/fonts/", {}});
         }
 
+        // Sounds: the effects bank in one pack, the standard-format files copied as they are. Folders of
+        // copied files get one manifest row each.
+        const std::string soundsSource = "data/sfx/sounds.dat";
+        const data::SoundBankResult sounds = data::readSoundBank(kamDir / soundsSource);
+        if (!sounds.bank) {
+            return sounds.error;
+        }
+        data::PackWriter effects;
+        effects.add("effects", *sounds.bank);
+        if (!writeBinaryFile(outDir / "sounds.krpk", effects.finish())) {
+            return "cannot write sounds.krpk";
+        }
+        items.push_back({"sounds.krpk", "effects", soundsSource, {}});
+        struct CopiedSource {
+            std::string_view source; // relative to the install; a trailing '/' marks a folder
+            std::string_view path;   // relative to outDir
+        };
+        constexpr std::array<CopiedSource, 6> kCopiedSources{{
+            {"data/sfx/speech.eng/", "speech/eng/"},
+            {"Sounds/UI/ButtonClick.wav", "sounds/UI/ButtonClick.wav"},
+            {"Sounds/Misc/Victory.wav", "sounds/Misc/Victory.wav"},
+            {"Sounds/Misc/Defeat.wav", "sounds/Misc/Defeat.wav"},
+            {"Sounds/Buildings/MarketPlace/Trade.wav", "sounds/Buildings/MarketPlace/Trade.wav"},
+            {"Music/", "music/"},
+        }};
+        for (const CopiedSource& copied : kCopiedSources) {
+            if (!copyReplacing(kamDir / copied.source, outDir / copied.path)) {
+                return "cannot copy " + std::string(copied.source);
+            }
+            items.push_back({std::string(copied.path), "", std::string(copied.source), {}});
+        }
         // Rows only: maps and campaigns are still copied from the install by the build (ADR-0035 point 6).
         for (const std::string_view folder : {"Maps/", "Campaigns/"}) {
             items.push_back({std::string(kPackageRoot) + std::string(folder), "", std::string(folder), {}});

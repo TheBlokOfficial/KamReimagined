@@ -53,7 +53,7 @@ namespace kr::game {
         void onFrame(std::span<const sim::WorldEvent> events, std::span<const std::uint32_t> ticks,
                      const sim::World& world, std::uint8_t localHand, float listenerX, float listenerY);
 
-        // Turns on the unit voices (ADR-0028): `speechDir` is data/sfx/speech.<loc> of the game install. The
+        // Turns on the unit voices (ADR-0028): `speechDir` is packs/speech/<loc> of the game's data. The
         // clips load on first use; without it, or for a missing file, units stay mute.
         void setVoices(std::filesystem::path speechDir, data::UnitVoiceTable table);
 

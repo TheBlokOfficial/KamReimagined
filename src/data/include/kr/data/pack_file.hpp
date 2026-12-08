@@ -10,6 +10,7 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <cstddef>
@@ -480,6 +481,41 @@ namespace kr::data {
         }
     };
 
+    // Upper bounds of a sound bank pack: sounds.dat holds a few hundred clips of at most a few seconds.
+    inline constexpr std::uint32_t kPackMaxSoundClips = 4096;
+    inline constexpr std::uint32_t kPackMaxClipSamples = std::uint32_t{1} << 26;
+
+    // clips[i] is sound i + 1, empty slots included, each with the rate it plays at (the props table applied
+    // at import). headerRates is not stored: only the data tests read it.
+    template <> struct PackPayload<SoundBank> {
+        static constexpr PackKind kKind = PackKind::SoundEffects;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& bank) {
+            auto clipCount = static_cast<std::uint32_t>(bank.clips.size());
+            ar.count(clipCount, kPackMaxSoundClips);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    return;
+                }
+                bank.clips.resize(clipCount);
+            }
+            for (auto& clip : bank.clips) {
+                ar.value(clip.sampleRate);
+                ar.value(clip.sourceBits);
+                auto sampleCount = static_cast<std::uint32_t>(clip.samples.size());
+                ar.count(sampleCount, kPackMaxClipSamples);
+                if constexpr (Ar::kLoading) {
+                    if (!ar.ok()) {
+                        return;
+                    }
+                    clip.samples.resize(sampleCount);
+                }
+                for (auto& sample : clip.samples) {
+                    ar.value(sample);
+                }
+            }
+        }
+    };
     template <class T> [[nodiscard]] std::vector<std::byte> encodePackPayload(const T& value) {
         core::BinaryWriter writer;
         core::SaveArchive archive(writer);
@@ -548,6 +584,8 @@ namespace kr::data {
         return out;
     }
 
+    // sounds.krpk holds the one entry "effects"; the message names the file.
+    [[nodiscard]] PackValueResult<SoundBank> readSoundPack(const std::filesystem::path& path);
     // Entries `<name>` (kind Font) and `<name>/atlas/<n>` (kind FontAtlas) for every atlas, in that order.
     void addFontToPack(PackWriter& writer, std::string_view name, const FntxFont& font);
 

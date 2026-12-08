@@ -238,6 +238,20 @@ namespace kr::data {
         return bytes;
     }
 
+    PackValueResult<SoundBank> readSoundPack(const std::filesystem::path& path) {
+        PackValueResult<SoundBank> out;
+        PackResult pack = readPack(path);
+        if (!pack.ok()) {
+            out.error = pack.error;
+            out.message = std::move(pack.message);
+            return out;
+        }
+        out = readPackValue<SoundBank>(pack.pack, "effects");
+        if (!out.ok()) {
+            out.message = path.generic_string() + ": " + out.message;
+        }
+        return out;
+    }
     namespace {
 
         std::string atlasEntryName(std::string_view name, std::size_t index) {

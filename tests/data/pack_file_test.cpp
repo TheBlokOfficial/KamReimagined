@@ -4,6 +4,7 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -256,6 +257,18 @@ TEST_CASE("a bad pack is an error value", "[data][pack]") {
     }
 }
 
+namespace {
+
+    // An empty slot between two clips, one 8-bit source and one 16-bit.
+    kr::data::SoundBank sampleSounds() {
+        kr::data::SoundBank bank;
+        bank.clips.resize(3);
+        bank.clips[0] = {22050, 8, {-32768, 0, 256}};
+        bank.clips[2] = {11025, 16, {32767, -1}};
+        return bank;
+    }
+
+}
 TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]") {
     // A change here means a visit() used by the packs changed: bump kPackFormatVersion and re-pin.
     static_assert(kr::data::kPackFormatVersion == 1);
@@ -268,6 +281,7 @@ TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]
     CHECK(kr::data::packPayloadFingerprint(sampleSprites()) == 0xcbeaa2cea744dabcULL);
     CHECK(kr::data::packPayloadFingerprint(sampleFont()) == 0x732503c089dd04eeULL);
     CHECK(kr::data::packPayloadFingerprint(std::vector<std::uint8_t>{}) == 0x08285607b4e2c672ULL);
+    CHECK(kr::data::packPayloadFingerprint(sampleSounds()) == 0xf994c749abad07caULL);
 }
 
 TEST_CASE("font payloads round-trip, FirstOnly keeps atlas 0, bad glyphs are refused", "[data][pack]") {
@@ -401,4 +415,23 @@ TEST_CASE("sprite payloads round-trip and refuse pixel arrays that do not match 
         CHECK(kr::data::readPackValue<std::vector<RxxSprite>>(badPack, "sprites").error ==
               PackError::BadPayload);
     }
+}
+
+TEST_CASE("sound bank payloads round-trip and refuse a clip count above the maximum", "[data][pack]") {
+    kr::data::PackWriter writer;
+    writer.add("effects", sampleSounds());
+    const Pack pack = parsedPack(writer.finish());
+    const auto bank = kr::data::readPackValue<kr::data::SoundBank>(pack, "effects");
+    REQUIRE(bank.ok());
+    CHECK(bank.value == sampleSounds());
+    CHECK(bank.value.clip(2) == nullptr);
+    REQUIRE(bank.value.clip(3) != nullptr);
+
+    // A hand-made stream whose count claims more clips than a pack may hold.
+    kr::core::BinaryWriter raw;
+    raw.writeU32(kr::data::kPackMaxSoundClips + 1);
+    kr::data::PackWriter badWriter;
+    badWriter.addRaw("effects", kr::data::PackKind::SoundEffects, raw.takeBuffer());
+    const Pack badPack = parsedPack(badWriter.finish());
+    CHECK(kr::data::readPackValue<kr::data::SoundBank>(badPack, "effects").error == PackError::BadPayload);
 }
