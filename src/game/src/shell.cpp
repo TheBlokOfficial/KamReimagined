@@ -501,6 +501,9 @@ namespace kr::game {
             // Rebuilt at once (the language switch needs a frame for its loading page, this does not); what
             // the player set on the old menu goes through the settings.
             m_settings.menu = m_menu->memory();
+            // The flag only sets the mode at startup (never written to the settings); the player's choice
+            // in Options, already in m_settings, takes over from here.
+            m_options.playerMode.reset();
             openMenu();
             m_menu->showOptions();
             // The new menu is drawn below without an update(): place it, or its pages flash unplaced.
