@@ -48,7 +48,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | D4 | Dokumentacja | Mgła i minimapa, krótko | — | | | |
 | D3 | Dokumentacja | AI przeciwnika: krótko, co z modułu `ai` zostaje dla autonomicznego AI | — | | | |
 | D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
-| K1 | Kod | Komentarze wg nowej konwencji z CLAUDE.md (bez odsyłaczy do ADR-ów i plasterków); ~1600 linii w 406 plikach, 10 plasterków C1–C10 wg [przeglądu](recon/comment-cleanup-recon/survey.md) | 100–245 linii na plasterek | | | |
+| K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | F-164c | Symulacja | Brakujący scenariusz F-164 dla ścieżki logistyki (głodny tragarz w domu wysłany przez przebieg logistyki); prawdopodobnie nowe słownictwo `units[].insideHouse` ([handover](recon/f164-occupancy-recon/fix-handover.md)) | ? | | | |
 
