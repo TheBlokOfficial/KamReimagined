@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "description": "A hungry warrior ordered to feed stands on a tree tile ringed by water except for the diagonal neighbour (14,4) on the store's land. The tree blocks that diagonal step, so his tile is an island and he gets no food: KaM Remake r16397 checks a unit demand with a route check of radius 1 (KM_HandLogistics.pas RouteCanBeMade(..., tpWalk, 1)), which takes only the unit's own tile and its 4 straight neighbours, none of which is in the store's Walk area. The bread stays in the store and the request stays open.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "W": "water", "T": { "tile": "grass", "object": "grown_tree" } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...............WW...",
+      "..............WTW...",
+      "..............WWW...",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [6, 6], "wares": { "bread": 3 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [6, 9], "condition": 2700 }
+  ],
+  "groups": [ { "id": "army", "type": "sword_fighter", "owner": 0, "at": [15, 5], "count": 1, "columns": 1, "facing": "E", "condition": 1000 } ],
+  "orders": [
+    { "tick": 5, "group": "army", "feed": true }
+  ],
+  "expect": [
+    { "at": 1, "group": "army", "inside": [15, 5, 15, 5], "canOrderWalk": { "tile": [14, 4], "allowed": false } },
+    { "during": [6, 600], "group": "army", "foodRequested": true, "conditionMax": 1000 },
+    { "during": [0, 600], "house": "store", "inputMin": { "bread": 3 } },
+    { "during": [0, 600], "unit": "serf", "carrying": "none" }
+  ]
+}
