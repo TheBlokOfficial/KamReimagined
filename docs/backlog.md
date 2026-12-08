@@ -21,7 +21,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Members retry the attack every 7 ticks.
   - Research says 20 ticks of standing end the task but not what restarts it (open question).
   - Test `archers_house_blocked`.
-- **B-074** (2026-12-08) [Deviation #20](design/deviations.md#d20) (melee fighting a civilian switches to an arriving warrior) is rejected: the code already behaves as Remake, but the scenario [`warrior_civilian_switch`](../tests/data/scenarios/warrior_civilian_switch.json) still expects the switch under `knownBug`; rewrite it to pin Remake's behaviour.
 - **B-075** (2026-12-08) Wolves and crabs are not stopped by crop fields in play: the sim never sets `TileSurroundings::cropField`, only mission import avoids fields.
   - See [steering of animals](architecture/movement/animals/steer.md).
 
@@ -39,10 +38,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-012** (2026-11-22) Brightness option: research what the value does to the image and add render support; left out of the phase 4 options. [ADR-0024](decisions/0024-main-menu.md)
   - Remake: 0..20, default 1.
   - Open: gamma or multiplier, which layers.
-- **B-063** (2026-12-07) Minimap keeps rendering live over screens that hide the game UI: the in-game settings and the end-of-game statistics screen show the minimap square; it disappears only on return to the main menu (map unloaded).
-- **B-064** (2026-12-07) Camera bounds and minimap viewport are offset on most maps (repro: Barbarians).
-  - The camera stops when the corner tile is near the screen centre, not at the screen edge.
-  - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
 - **B-017** (2026-11-03) Scroll lock while paused.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
@@ -145,7 +140,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-067** (2026-12-07) Agent builds dominate session time: every worktree builds from scratch and `check.ps1` serialises them. Owner approved ccache (a new tool) on 2026-12-07.
   - First measure one agent run: cold build, quick suite and queue wait. Then add ccache to the build (MinGW, `base_dir` so worktree paths share hits) and measure again.
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
-- **B-076** (2026-12-08) No test ties `rulesInputs` (the rules fingerprint's file list) to what `loadSimData` actually reads, so a new data file can feed the rules without entering the fingerprint. [save file](architecture/content/save-file.md)
 
 ## Campaigns and events
 
