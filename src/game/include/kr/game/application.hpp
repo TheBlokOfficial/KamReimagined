@@ -43,10 +43,6 @@ namespace kr::game {
         // map; its seed and local hand are the defaults for --seed and --hand. Empty = none. Excludes --map,
         // --map-seed, --map-size and --terrain-editor, which belong to a map or to editing it.
         std::filesystem::path scenarioPath;
-        // --kam-dir <path>: KaM Remake installation to read Tileset.rxx and data/defines/tiles.json from, and
-        // the optional map object files Trees_a.rxx and data/defines/mapelem.dat and house files Houses_a.rxx
-        // and data/defines/houses.dat; empty = use KR_KAM_REMAKE_DIR.
-        std::filesystem::path kamDir;
         // --smooth-units: draw units between their positions of the last two ticks. Off by default: KaM
         // Remake moves a unit together with its animation frame once per tick, so its feet do not slide.
         bool smoothUnits = false;
@@ -103,7 +99,7 @@ namespace kr::game {
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json>] "
-        "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] "
+        "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] "
         "[--unlock-campaigns (dev/testing: all campaign missions selectable)] "
         "[--dev | --player (force developer or player mode of the menus)]";
 

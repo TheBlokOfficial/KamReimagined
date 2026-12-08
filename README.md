@@ -13,8 +13,9 @@ is not carried over.
 - Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
 Libraries (zlib, yyjson, GLFW, miniaudio, and Catch2 and stb_image for tests) are downloaded and built on the first
-configuration. The finished game is an exe with its data, with no separate installs. Music is read at run time from
-the `Music` folder of the KaM Remake directory (`--kam-dir`); without it, or without a sound device, the game runs silent.
+configuration. The finished game is an exe with its data, with no separate installs. The game never reads the KaM
+Remake installation: at build time `asset_import` is the only reader of it and writes the runtime packs (sprites,
+texts, fonts, sounds, music) into `data/packs/` next to the exe. Without a sound device the game runs silent.
 
 ## Building
 `tools/kr.ps1` wraps the everyday commands in PowerShell; run it from any directory:
@@ -33,7 +34,8 @@ PowerShell `$PROFILE` (nothing edits it for you).
 
 The tools come from `KR_TOOLCHAIN` (a folder with `mingw64\bin`, `cmake\bin`, `ninja`; or `$KrToolchain = "<folder>"` in
 the git-ignored `tools/toolchain.local.ps1`), then `PATH`, then CLion. `KR_KAM_REMAKE_DIR` defaults to
-`D:\Gry\KaM Remake Beta r16397`. The raw equivalents, with the tools on `PATH`: `cmake --preset debug`,
+`D:\Gry\KaM Remake Beta r16397`; only the build (the importer) needs it, a built game runs without it and without
+any option pointing at an installation. The raw equivalents, with the tools on `PATH`: `cmake --preset debug`,
 `cmake --build --preset debug` (`--preset game-debug` for the game only), `ctest --preset debug-quick` (quick suite) or
 `ctest --preset debug` (all). See [tools/README.md](tools/README.md).
 ## Controls
@@ -67,7 +69,6 @@ The terrain editor works only with the `--terrain-editor` option, which turns of
 ## Command-line options
 Options of `kam_reimagined.exe`. Without `--map`, `--scenario`, `--map-seed` or `--map-size` the game opens the main
 menu; any of the four skips the menu and starts that match.
-- `--kam-dir <path>`: KaM Remake directory (defaults to the `KR_KAM_REMAKE_DIR` variable)
 - `--map-seed <number>`: map generator seed
 - `--map-size <N | WxH>`: size of the generated map in tiles, each side 32-1024; `N` gives a square map, `160x96` is
   width x height; default `128x128`; excludes `--map`

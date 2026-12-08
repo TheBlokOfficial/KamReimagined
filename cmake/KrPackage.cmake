@@ -1,12 +1,8 @@
 # kr_install_game(<target>)
 #
 # Install rules of the portable package (tools/package.ps1 builds Release and runs cpack): the executable, its own
-# data/, Maps/ and Campaigns/ from the build directory, the MinGW thread runtime, and the files the game reads from
-# the frozen KaM Remake installation, into a kam/ subtree that resolveKamDir() finds next to data/. The package is for
-# private use only (ADR-0033), so the Remake files are shipped as they are.
-#
-# The kam/ list is exactly what the runtime reads (startup_assets, game_ui, shell, application); keep it in step
-# when a loader gains a file. A missing file fails `cmake --install`, not the game's start.
+# data/ (with the runtime packs), Maps/ and Campaigns/ from the build directory, and the MinGW thread runtime. The game
+# reads nothing from the KaM Remake installation at run time (ADR-0035); only asset_import does, at build time.
 
 function(kr_install_game target)
     install(TARGETS ${target} RUNTIME DESTINATION .)
@@ -20,9 +16,4 @@ function(kr_install_game target)
         endif ()
     endif ()
 
-    if (NOT KR_KAM_REMAKE_DIR OR NOT IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/data")
-        message(WARNING "KR_KAM_REMAKE_DIR is not set to a KaM Remake installation: the package gets no kam/ files")
-        return()
-    endif ()
-    set(kam "${KR_KAM_REMAKE_DIR}")
 endfunction()
