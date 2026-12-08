@@ -223,8 +223,8 @@ namespace kr::render {
 
         // Draws `decals` in one instanced call over the terrain, in order, with straight alpha blending.
         // `heightsTexture` is TerrainRenderer::heightsTexture(), the vertex heights the terrain is lifted by.
-        // `fogTexture` (0: no fog) shades each decal by the fog level of its tile. Same viewport contract as
-        // draw().
+        // `fogTexture` (0: no fog) shades each decal pixel by the fog of the ground under it, like the
+        // terrain. Same viewport contract as draw().
         void drawDecals(std::span<const GroundDecal> decals, std::uint32_t heightsTexture,
                         const TerrainCamera& camera, Viewport viewport, std::uint32_t fogTexture = 0) const;
 

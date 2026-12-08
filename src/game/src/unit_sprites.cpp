@@ -210,12 +210,21 @@ namespace kr::game {
             return Placement{pose, pose.footY5 + bottom * kScale};
         }
 
+        // The terrain lift (sprite pixels) liftedPixelY takes off the feet at (x5, y5).
+        std::int32_t liftAt(const sim::TerrainView& view, std::int32_t x5, std::int32_t y5) {
+            return roundFifths(y5) - liftedPixelY(view, x5, y5);
+        }
+
+        // Every sprite here takes the fog per pixel from the ground under it, as KaM Remake lays its fog over
+        // all sprites after drawing them: a unit on a tile at the fog's edge fades with the ground beside it
+        // instead of standing out at full light. `lift` is the terrain lift already taken off y.
         void push(const Context& context, std::int32_t x, std::int32_t y, std::int16_t step,
-                  std::uint8_t team, std::int32_t sortKey, sim::EntityId<sim::Unit> unit) {
+                  std::uint8_t team, std::int32_t sortKey, sim::EntityId<sim::Unit> unit, std::int32_t lift) {
             context.out.sprites.push_back(
                 {x, y,
                  render::spriteWithTeam(context.archive.archiveBase + static_cast<std::uint32_t>(step), team),
-                 sortKey});
+                 sortKey, render::kRevealFull, render::fogFootCode(render::FogFoot::Ground, 0), 0,
+                 static_cast<std::uint32_t>(lift)});
             context.out.spriteUnits.push_back(unit);
         }
 
@@ -242,7 +251,7 @@ namespace kr::game {
             }
             const std::int32_t anchor = liftedPixelY(context.view, pose.footX5, pose.footY5) - kThoughtUp;
             push(context, roundFifths(pose.footX5) + sprite->pivotX, anchor + sprite->pivotY, step, kNoTeam,
-                 sortKey + kThoughtShift5, {});
+                 sortKey + kThoughtShift5, {}, liftAt(context.view, pose.footX5, pose.footY5));
         }
 
         // The units eating in an inn, drawn at its entrance tile (economy-g4-people.md I11): slot mod 3 picks
@@ -288,7 +297,8 @@ namespace kr::game {
                 push(context, roundFifths(footX5) + sprite->pivotX,
                      liftedPixelY(context.view, footX5, footY5) + sprite->pivotY, step,
                      static_cast<std::uint8_t>(unit->owner + 1),
-                     (tile.y + 1) * kTileFifths + offsetY5 + static_cast<std::int32_t>(slot), {});
+                     (tile.y + 1) * kTileFifths + offsetY5 + static_cast<std::int32_t>(slot), {},
+                     liftAt(context.view, footX5, footY5));
             }
         }
 
@@ -307,7 +317,8 @@ namespace kr::game {
             const auto team = static_cast<std::uint8_t>(sim::isAnimal(unit) ? kNoTeam : unit.owner + 1);
             const std::int32_t x = roundFifths(pose.footX5);
             const std::int32_t y = liftedPixelY(context.view, pose.footX5, pose.footY5);
-            push(context, x + sprite->pivotX, y + sprite->pivotY, step, team, place->sortKey, id);
+            const std::int32_t lift = roundFifths(pose.footY5) - y;
+            push(context, x + sprite->pivotX, y + sprite->pivotY, step, team, place->sortKey, id, lift);
             addThought(context, unit, pose, place->sortKey);
 
             // The hand layer: the body's step and direction, drawn just over the body (economy-woodcutter-
@@ -326,7 +337,8 @@ namespace kr::game {
                 const render::SpriteGeometry* carried = geometryOf(context.archive.sprites, carryStep);
                 if (carried != nullptr) {
                     push(context, x + carried->pivotX + carryLoop.moveX,
-                         y + carried->pivotY + carryLoop.moveY, carryStep, team, place->sortKey + 1, id);
+                         y + carried->pivotY + carryLoop.moveY, carryStep, team, place->sortKey + 1, id,
+                         lift);
                 }
                 return;
             }
@@ -338,7 +350,8 @@ namespace kr::game {
             const std::int16_t handStep = loopStep(handLoop, pose.animStep);
             const render::SpriteGeometry* hand = geometryOf(context.archive.sprites, handStep);
             if (hand != nullptr) {
-                push(context, x + hand->pivotX, y + hand->pivotY, handStep, team, place->sortKey + 1, id);
+                push(context, x + hand->pivotX, y + hand->pivotY, handStep, team, place->sortKey + 1, id,
+                     lift);
             }
         }
 
@@ -378,7 +391,8 @@ namespace kr::game {
             push(context, roundFifths(pose.footX5) + sprite->pivotX + offset.x - kFlagLeft,
                  liftedPixelY(context.view, pose.footX5, pose.footY5 + shift5) + sprite->pivotY + offset.y -
                      kFlagUp,
-                 step, team, place->sortKey + shift5, {});
+                 step, team, place->sortKey + shift5, {},
+                 liftAt(context.view, pose.footX5, pose.footY5 + shift5));
         }
 
         // Appends the slots of `pool` grouped by owner, slot order kept within an owner (owner << 32 | slot),
@@ -461,9 +475,12 @@ namespace kr::game {
                     loopStep(loop, static_cast<std::uint32_t>(projectileFrame(place->phase, loop.count)));
                 const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
                 if (sprite != nullptr) {
+                    // The fog of the ground track under the shot, not of the point its arc lifts it to.
+                    const auto y = static_cast<std::int32_t>(std::lround(place->y * kTile));
                     push(context, static_cast<std::int32_t>(std::lround(place->x * kTile)) + sprite->pivotX,
-                         static_cast<std::int32_t>(std::lround(place->y * kTile)) + sprite->pivotY, step,
-                         kNoTeam, static_cast<std::int32_t>(std::lround(place->sortY * kTileFifths)), {});
+                         y + sprite->pivotY, step, kNoTeam,
+                         static_cast<std::int32_t>(std::lround(place->sortY * kTileFifths)), {},
+                         static_cast<std::int32_t>(std::lround(place->tileY * kTile)) - y);
                 }
             }
         }

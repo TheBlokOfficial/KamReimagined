@@ -18,6 +18,24 @@ namespace kr::render {
 
         constexpr const char* kVersion = "#version 460 core\n";
 
+        // The fog under a ground point (sprite pixels) of the fog texture: the same weights and per-texel
+        // quantisation as the terrain (fogAt in terrain_shaders.hpp), so a sprite or a decal matches the
+        // ground beside it. Black where unexplored. Needs kTileTexels, kSpritePixelsPerTile and fogAtPoint.
+        constexpr const char* kFogAtGround = R"glsl(
+vec2 fogAtGround(sampler2D fogTexture, vec2 ground) {
+    ivec2 vertices = textureSize(fogTexture, 0);
+    vec2 point = ground / kSpritePixelsPerTile;
+    ivec2 tile = clamp(ivec2(floor(point)), ivec2(0), vertices - 2);
+    vec2 local = clamp(point - vec2(tile), 0.0, 1.0) * kTileTexels;
+    vec2 uv = clamp(floor(local) + 0.5, 0.5, kTileTexels - 0.5) / kTileTexels;
+    vec2 nw = texelFetch(fogTexture, tile, 0).rg;
+    vec2 ne = texelFetch(fogTexture, tile + ivec2(1, 0), 0).rg;
+    vec2 sw = texelFetch(fogTexture, tile + ivec2(0, 1), 0).rg;
+    vec2 se = texelFetch(fogTexture, tile + ivec2(1, 1), 0).rg;
+    return fogAtPoint(vec4(nw.x, ne.x, sw.x, se.x), vec4(nw.y, ne.y, sw.y, se.y), uv);
+}
+)glsl";
+
         // Vertices are pulled from gl_VertexID: six per instance, two triangles over the sprite's rectangle.
         constexpr const char* kSpriteVertex = R"glsl(
 layout(std430, binding = 0) readonly buffer Instances { ivec4 uInstances[]; }; // SpriteInstance, two ivec4 each
@@ -84,24 +102,9 @@ in vec2 vGround;
 
 out vec4 fragColour;
 
-// The fog under a ground point (sprite pixels): the same weights and per-texel quantisation as the terrain
-// (fogAt in terrain_shaders.hpp), so a sprite matches the ground beside it. Black where unexplored.
-vec2 fogAtGround(vec2 ground) {
-    ivec2 vertices = textureSize(uFog, 0);
-    vec2 point = ground / kSpritePixelsPerTile;
-    ivec2 tile = clamp(ivec2(floor(point)), ivec2(0), vertices - 2);
-    vec2 local = clamp(point - vec2(tile), 0.0, 1.0) * kTileTexels;
-    vec2 uv = clamp(floor(local) + 0.5, 0.5, kTileTexels - 0.5) / kTileTexels;
-    vec2 nw = texelFetch(uFog, tile, 0).rg;
-    vec2 ne = texelFetch(uFog, tile + ivec2(1, 0), 0).rg;
-    vec2 sw = texelFetch(uFog, tile + ivec2(0, 1), 0).rg;
-    vec2 se = texelFetch(uFog, tile + ivec2(1, 1), 0).rg;
-    return fogAtPoint(vec4(nw.x, ne.x, sw.x, se.x), vec4(nw.y, ne.y, sw.y, se.y), uv);
-}
-
 // (explored, visible) coverage of a pixel shaded per pixel: the fog of the ground under it (FogFoot::Ground).
 vec2 fogPerPixel() {
-    return fogAtGround(vGround);
+    return fogAtGround(uFog, vGround);
 }
 
 void main() {
@@ -157,7 +160,7 @@ uniform vec2 uViewportSize; // pixels
 out vec2 vTexel;            // atlas texel coordinate
 flat out ivec4 vRect;       // atlas rectangle: x0, y0, x1 - 1, y1 - 1
 flat out int vPage;
-flat out ivec2 vTile;       // the decal's tile, for the fog
+out vec2 vGround;           // sprite pixel of the ground the vertex stands on, for the fog
 
 const int kCornerOfVertex[6] = int[](0, 1, 2, 0, 2, 3);
 const vec2 kCornerUv[4] = vec2[](vec2(1.0, 0.0), vec2(0.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 1.0));
@@ -188,11 +191,13 @@ void main() {
     ivec2 tile = decal.xy;
     float thickness = size.x / kSpritePixelsPerTile * kTileTexels; // texels
     vec2 texel;
+    vec2 ground; // tiles, on the unlifted map
     vec2 uv = kCornerUv[corner] * size; // sprite pixels
     if (shape == 0) {
         int index = quad * 4 + corner;
         ivec2 node = tile + kMarkNode[index];
         texel = vec2(node) * kTileTexels - vec2(0.0, heightAt(node) * kTexelsPerHeight + kMarkRise[index] * kTileTexels);
+        ground = vec2(node);
     } else if (shape <= 2) {
         int row = tile.y + (shape == 2 ? 1 : 0);
         bool farEnd = corner >= 2;
@@ -200,6 +205,7 @@ void main() {
         float x = float(tile.x) + (farEnd ? 1.0 + kFenceOverhang : -kFenceOverhang);
         float rise = (corner == 1 || corner == 2) ? thickness : 0.0;
         texel = vec2(x * kTileTexels, float(row) * kTileTexels - (heightAt(node) - kFenceDrop) * kTexelsPerHeight - rise);
+        ground = vec2(x, float(row));
     } else {
         int column = tile.x + (shape == 4 ? 1 : 0);
         float left = shape == 4 ? float(tile.x + 1) - kFenceOverhang : float(tile.x) + kFenceOverhang - thickness / kTileTexels;
@@ -208,6 +214,7 @@ void main() {
         float bottom = float(tile.y + 1) * kTileTexels - (heightAt(ivec2(column, tile.y + 1)) - kFenceDrop) * kTexelsPerHeight;
         bool low = corner >= 2;
         texel = vec2(x, low ? bottom : top);
+        ground = vec2(x / kTileTexels, float(tile.y + (low ? 1 : 0)));
         // The texture is cropped to the edge's height at one texel per screen texel, not stretched.
         uv = vec2((corner == 1 || corner == 2) ? size.x : 0.0,
                   low ? round((bottom - top) / kTileTexels * kSpritePixelsPerTile) : 0.0);
@@ -217,7 +224,7 @@ void main() {
     vTexel = atlas + uv;
     vRect = ivec4(atlas, atlas + max(size - 1.0, vec2(0.0)));
     vPage = int(entry.z);
-    vTile = tile;
+    vGround = ground * kSpritePixelsPerTile;
 }
 )glsl";
 
@@ -231,7 +238,7 @@ uniform bool uFogOn; // false: no fog texture bound, decals are drawn as they ar
 in vec2 vTexel;
 flat in ivec4 vRect;
 flat in int vPage;
-flat in ivec2 vTile;
+in vec2 vGround;
 
 out vec4 fragColour;
 
@@ -239,8 +246,9 @@ void main() {
     ivec3 texel = ivec3(clamp(ivec2(floor(vTexel)), vRect.xy, vRect.zw), vPage);
     fragColour = texelFetch(uAtlas, texel, 0);
     if (uFogOn) {
-        // The fog of the decal's tile, like a sprite standing on it.
-        vec2 fog = texture(uFog, (vec2(vTile) + 1.0) / vec2(textureSize(uFog, 0))).rg;
+        // Per pixel, the fog of the ground under it like the terrain: a tile-wide shade would leave a fence
+        // lit where its tile's darker corners already fade the ground to black.
+        vec2 fog = fogAtGround(uFog, vGround);
         fragColour.rgb = fogShade(fragColour.rgb, fog.x, fog.y);
     }
 }
@@ -428,9 +436,10 @@ void main() {
         const std::string spriteConstants =
             "const float kTileTexels = " + std::to_string(kTileTexels) +
             ".0;\nconst float kSpritePixelsPerTile = " + std::to_string(kSpritePixelsPerTile) + ".0;\n";
-        impl->program = linkProgram("sprite", {kVersion, kSpriteVertex},
-                                    {kVersion, spriteConstants.c_str(), fogShading.c_str(), kSpriteFragment},
-                                    result.error);
+        impl->program = linkProgram(
+            "sprite", {kVersion, kSpriteVertex},
+            {kVersion, spriteConstants.c_str(), fogShading.c_str(), kFogAtGround, kSpriteFragment},
+            result.error);
         if (impl->program.get() == 0) {
             return result;
         }
@@ -445,8 +454,10 @@ void main() {
             ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) + ".0 / " +
             std::to_string(kLiftTexelsPerHeightDen) +
             ".0;\nconst float kSpritePixelsPerTile = " + std::to_string(kSpritePixelsPerTile) + ".0;\n";
-        impl->decalProgram = linkProgram("decal", {kVersion, decalConstants.c_str(), kDecalVertex},
-                                         {kVersion, fogShading.c_str(), kDecalFragment}, result.error);
+        impl->decalProgram =
+            linkProgram("decal", {kVersion, decalConstants.c_str(), kDecalVertex},
+                        {kVersion, spriteConstants.c_str(), fogShading.c_str(), kFogAtGround, kDecalFragment},
+                        result.error);
         if (impl->decalProgram.get() == 0) {
             return result;
         }
