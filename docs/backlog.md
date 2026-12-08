@@ -42,6 +42,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-064** (2026-12-07) Camera bounds and minimap viewport are offset on most maps (repro: Barbarians).
   - The camera stops when the corner tile is near the screen centre, not at the screen edge.
   - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
+- **B-070** (2026-12-08) The breeder (hodowca) sprite in the world draws two sprites overlaid: its own animation texture and the axeman's texture. Owner report.
+- **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
+- **B-073** (2026-12-08) The unit portrait in the unit info panel (civilian or troop) brightens too strongly on mouse hover; Remake's hover is probably milder (verify). Click moves the camera to the unit. Owner report.
 - **B-017** (2026-11-03) Scroll lock while paused.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
   - Key repeat while Up/Down is held (`window.cpp` drops GLFW repeat).
@@ -116,6 +119,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Scenarios cannot check what a unit carries or a site's ware count (sites from plans have no `id`).
   - No scenario covers the farmer's cut-to-sow retarget (needs a way to hold a unit inside or set a field's age at a tick).
   - `woodcutter_shared_tree` never reaches the lost-target path (C5) and checks only one trunk in total.
+- **B-071** (2026-12-08) A worker without a home does not go to the inn when hungry, so it starves to death. Remake sends hungry units to the inn regardless of a home (verify). Owner report.
 
 ## Infrastructure
 
