@@ -42,10 +42,12 @@ namespace kr::data {
     // the first sprite id (Remake's 1-based numbering, which is the 0-based slot of the second sprite) of
     // each of the seven thoughts, all required; `frames` (2..255) is the length of every range, and ranges do
     // not overlap. A warrior's `equip` (optional, not empty) lists the ware keys (wares.json) the barracks
-    // spends on him, one of each. The condition rules are all required: `hungryBelow`, `deathThoughtAtMost`,
-    // `innServesBelow`, `feedBelow`, `trainedCondition` (0..maxCondition), `decayTicks` (1..255),
-    // `startPermille` and `startSpreadPermille` (the school's start condition in thousandths of maxCondition,
-    // a spread that stays within 0..1000).
+    // spends on him, one of each. `walkArm` (optional, default false, citizens only) marks the citizens
+    // whose unit.dat WalkArm animation is their own empty hand (KaM Remake's SupportsAction(uaWalkArm)); the
+    // others hold unrelated frames there, e.g. the animal breeder's are an axeman's. The condition rules are
+    // all required: `hungryBelow`, `deathThoughtAtMost`, `innServesBelow`, `feedBelow`, `trainedCondition`
+    // (0..maxCondition), `decayTicks` (1..255), `startPermille` and `startSpreadPermille` (the school's start
+    // condition in thousandths of maxCondition, a spread that stays within 0..1000).
 
     inline constexpr std::uint8_t kUnitScriptUnitIdCount = 32;  // SET_UNIT ids 0..31
     inline constexpr std::uint8_t kUnitScriptGroupIdCount = 38; // SET_GROUP ids 0..37
@@ -81,6 +83,7 @@ namespace kr::data {
         std::vector<UnitStatPatch> statPatches;
         std::vector<std::string> equip; // ware keys the barracks spends, 1 each; warriors only, may be empty
         std::optional<StatsSlot> statsSlot{}; // its place on the statistics page; citizens only
+        bool walkArm = false;                 // draws the WalkArm hand layer over its walk; citizens only
     };
 
     struct UnitFlagOffset {

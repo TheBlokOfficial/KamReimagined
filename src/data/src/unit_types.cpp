@@ -100,7 +100,7 @@ namespace kr::data {
             if (!expectObject(entry, "a unit type", error) ||
                 !checkKeys(entry,
                            {"id", "key", "kind", "datRecord", "scriptUnitId", "scriptGroupId", "passability",
-                            "groupType", "statPatches", "equip", "statsSlot"},
+                            "groupType", "statPatches", "equip", "statsSlot", "walkArm"},
                            error) ||
                 !readIntegerMember(entry, "id", type.id, error) || !readKeyMember(entry, "key", key, error) ||
                 !readNameMember(entry, "kind", kKindNames, type.kind, error) ||
@@ -117,6 +117,15 @@ namespace kr::data {
             if (!type.equip.empty() && type.kind != UnitKind::Warrior) {
                 error = entry.find("equip").error("'equip' is allowed only for warriors");
                 return false;
+            }
+            if (const JsonValue walkArm = entry.find("walkArm"); walkArm.valid()) {
+                if (type.kind != UnitKind::Citizen) {
+                    error = walkArm.error("'walkArm' is allowed only for citizens");
+                    return false;
+                }
+                if (!readBool(walkArm, "'walkArm'", type.walkArm, error)) {
+                    return false;
+                }
             }
             if (std::ranges::find(nonUnitSlots, type.datRecord) != nonUnitSlots.end()) {
                 error = entry.find("datRecord")

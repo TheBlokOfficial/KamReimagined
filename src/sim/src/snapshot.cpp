@@ -32,15 +32,17 @@ namespace kr::sim {
         return positionOnAxis(unit.tile.y, unit.next.y, unit);
     }
 
-    std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind,
+    std::optional<data::UnitAction> handLayerOf(const Unit& unit, const data::UnitTypeDefinition& type,
                                                 const data::FieldWork* fieldWork) noexcept {
         using enum data::UnitAction;
-        if (kind != data::UnitKind::Citizen || animationOf(unit.action) != Walk) {
+        if (type.kind != data::UnitKind::Citizen || animationOf(unit.action) != Walk) {
             return std::nullopt;
         }
+        const std::optional<data::UnitAction> emptyHand =
+            type.walkArm ? std::optional<data::UnitAction>{WalkArm} : std::nullopt;
         const auto* work = std::get_if<WorkTask>(&unit.task);
         if (work == nullptr || work->phase != WorkPhase::Field || fieldWork == nullptr) {
-            return WalkArm;
+            return emptyHand;
         }
         // KaM Remake's field plans (WP:266-271): e.g. chop goes out with the axe and comes back with the
         // trunk (the axe again after a lost cycle), plant goes out with the sapling and comes back
@@ -59,7 +61,7 @@ namespace kr::sim {
         if (step == FieldStep::AfterEffect && !work->lostCycle) {
             return fieldWork->walkBack;
         }
-        return WalkArm;
+        return emptyHand;
     }
 
     std::optional<std::uint8_t> carriedWareOf(const Unit& unit, const Pool<Delivery>& deliveries) noexcept {
@@ -104,7 +106,7 @@ namespace kr::sim {
             fieldWork = fieldWorkOf(economy[home->type], work->handField());
         }
         hand[id.slot] =
-            type < types.types.size() ? handLayerOf(unit, types.types[type].kind, fieldWork) : std::nullopt;
+            type < types.types.size() ? handLayerOf(unit, types.types[type], fieldWork) : std::nullopt;
         carry[id.slot] = carriedWareOf(unit, deliveries);
         owner[id.slot] = unit.owner;
         flags[id.slot] = static_cast<std::uint8_t>(entryFlags | (unit.exchanging ? kExchanging : 0U));
