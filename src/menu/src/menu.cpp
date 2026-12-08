@@ -87,8 +87,7 @@ namespace kr::menu {
         }
     }
 
-    MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer, int scale) {
-        m_tree.setPointerScale(scale);
+    void Menu::place(platform::FramebufferSize framebuffer) {
         ui::placeCentredTiling(m_tree, m_background, framebuffer.width, framebuffer.height);
         // Never scaled: the page keeps its size and is centred, clipped to the window's height.
         const int height = std::min(framebuffer.height, kPageHeight);
@@ -97,6 +96,11 @@ namespace kr::menu {
             ui::placePage(m_tree, page, (framebuffer.width - kPageWidth) / 2,
                           (framebuffer.height - height) / 2);
         }
+    }
+
+    MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer, int scale) {
+        m_tree.setPointerScale(scale);
+        place(framebuffer);
         const ui::UiUpdate update = m_tree.update(input);
         if (update.clickSound != ui::ClickSound::None) {
             m_clickSound = update.clickSound;

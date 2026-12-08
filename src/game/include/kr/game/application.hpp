@@ -53,7 +53,8 @@ namespace kr::game {
         // of the saved progress.
         bool unlockCampaigns = false;
         // --dev (false) / --player (true): the maturity mode of the menus (ADR-0033). Unset by the parser
-        // when neither is given, and then the setting (Settings::developerMode) or else playerBuild decides.
+        // when neither is given, and then the setting (Settings::developerMode) or else playerBuild decides. The flag only sets the mode at startup: the first toggle of the Options checkbox
+        // replaces it, and it is never written to the settings.
         std::optional<bool> playerMode;
         // The build's default mode, set by app from KR_PLAYER_BUILD: true = player mode.
         bool playerBuild = false;

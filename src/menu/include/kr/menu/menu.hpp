@@ -70,6 +70,10 @@ namespace kr::menu {
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer,
                                          int scale = 100);
 
+        // Only the placement of update(): a menu rebuilt and drawn in the same frame needs it, or its pages
+        // show for one frame at their unplaced origin.
+        void place(platform::FramebufferSize framebuffer);
+
         // The click sound of the buttons pressed in the last frames, once; the shell plays it.
         [[nodiscard]] ui::ClickSound takeClickSound() noexcept {
             return std::exchange(m_clickSound, ui::ClickSound::None);
