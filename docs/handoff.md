@@ -1,14 +1,27 @@
-# Session 172 handover: backlog fixes
+# Session 173 handover: stabilisation fixes
 
-**Open decisions.** B-072: the owner says where the recruit is missing (recruit cell, greyed worker icon or world),
-ideally with a screenshot beside Remake ([handover](recon/backlog-triage-recon/render-pack-handover.md)).
+Goal set by the owner: a stable game with no known bugs before phases 7-12; phase 7 waits. The owner keeps adding
+reports; each gets research first, then a fix slice.
 
-**Start with.** (1) Release 0.2.1 (owner-approved): `CMakeLists.txt` VERSION 0.2.1, CHANGELOG section 0.2.0 from the
-`[Unreleased]` lines that predate session 172 and 0.2.1 with its fixes (B-071, B-073, B-077, B-070, B-078, B-018 key
-repeat, B-019, B-059, B-079, B-021 caption), tag `v0.2.1`; `v0.2.0` stays as pushed. (2) Delete the backlog items the
-owner approved as obsolete: B-060, B-004, B-005, B-017 (SP part), B-025, B-033. (3) Remaining fixes per
-[triage](recon/backlog-triage-recon/triage.md), grouped per module: sim B-036 (needs a scenario object that blocks
-diagonal steps), B-034, the homeless hungry thought ([handover](recon/backlog-triage-recon/sim-pack-handover.md));
-game B-063, B-064; tests B-074, B-076; K1 (keep save-version history as one-line field descriptions). Then phase 7.
+**Start with.** (1) Run the real-mission tests with `KR_KAM_REMAKE_DIR` set to the game install (TSK01 case near
+`tests/**/original_map_test.cpp:920`, campaign hashes): B-037 (merged) changes mission start state by design and those
+tests were skipped. Then a full quick suite on `main` (B-075 merged after the last full run). (2) Small doc
+updates: `docs/backlog.md` gets "script messages missing from the message log" (phase 12) and the remaining B-031
+parts (town hall page with max gold, market trade lock: sim features needing a design) and order-row wheel/hold;
+`docs/design/deviations.md` gets the live voice-language switch (owner-approved, Remake needs a restart) and the
+owner's direction for own maps: multi-layer terrain (a base layer such as grass under a stone layer that shrinks).
+(3) Queue P1-P7 in `docs/status.md`, then K1.
 
-Resume phrase: `fiksy`
+**Owner decisions taken.** In-game settings: Key-bindings button left out, unsupported rows stay greyed (they mark
+missing features). UI scale: sharp bilinear plus Auto and presets 1-2 in 0.25 steps (owner plays at 1x on 4K).
+Speech: voice follows text language, all 9 locales in the ZIP, live switch if clean.
+
+**Open decisions.** P7 stone mining: (a) Remake falls back to grass under random sand/dirt/snow variants; recommend not
+copying the quirk; (b) whether to fix the map's imported editor terrain types at import (ADR-0004) — measure on the
+owner's map first. Ask before the P7 slice.
+
+**Not checked in game yet** (owner): camera at map edges and minimap rectangle (B-064), no minimap over Options and
+results (B-063), the in-game settings popup look against Remake (guiMain 18; fallback rxGui 409), wolves avoiding
+fields (B-075). Unaudited scope: everything from `35e12fc3` to `main`.
+
+Resume phrase: `stabilizacja`

@@ -47,6 +47,13 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| P1 | Symulacja | Chatka drwala pokazuje drwala po wyjściu głodnego pracownika ([diagnoza](recon/woodcutter-anim-recon/diagnosis.md)) | 220/120 | | | |
+| P2 | UI | Kreska wykresów wyników i wierność wykresu z Remake; wysokość wiersza memo 20 (kampanie 16); pozycja jedzących w karczmie ([wykresy i memo](recon/results-memo-recon/research.md), [karczma](recon/inn-eaters-recon/diagnosis.md)) | ~330/120 | | | |
+| P3 | UI | Panel budynku, po kolei w jednym pliku: Warownia H-C1, wspólne przyciski H-C2 (z kliknięciem w obraz), drwal F1, warsztaty F3, targ F4; kolejność składników tylko w prezentacji ([wspólne](recon/house-panel-recon/common.md), [strony](recon/house-panel-recon/pages.md)) | rozmiary w notatkach | | | |
+| P4 | Gra | Wpisy dziennika dla zdarzeń domów (brak pracownika, wyczerpanie, zamówienie), zapis kontenera 6→7 ([diagnoza](recon/message-log-recon/diagnosis.md)) | 550/245 | | | |
+| P5 | Render | Skala UI: najpierw sharp bilinear (rozmycie przy 1,5x), potem Auto = wysokość/1440 co 0,25 i presety 1–2 co 0,25; opis odstępstwa #16 ([badanie](recon/ui-scale-recon/research.md)) | 900/150 + 700/120 | | | |
+| P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
+| P7 | Symulacja | Przejścia terenu przy wydobyciu kamienia: śnieg i ostre krawędzie ([diagnoza](recon/stone-mining-recon/diagnosis.md)) | 350/165 | | | |
 | K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko; odłożony, aż praca nad mgłą go wymusi | — | | | |
