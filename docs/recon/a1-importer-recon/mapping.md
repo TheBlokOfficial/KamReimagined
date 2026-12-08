@@ -139,10 +139,10 @@ Budgets: sonnet 100k - 40k = 60k, opus 150k - 40k = 110k usable. Estimate ~12 to
 
 | Slice | Scope (one subsystem) | read/write (lines) | ~tokens | Model | Fits |
 |---|---|---|---|---|---|
-| S1 | Thin path: `data` pack container read/write + round-trip test; `provenance.json` + manifest writer in `asset_import`; importer `--packs` mode; CMake custom command (pattern `src/app/CMakeLists.txt:37-42`); palette only: `world_assembly.cpp:443-449` reads `packDir` (new `loadImportData` parameter); drop `KrPackage.cmake:33` | 700/450 | 20k | opus (new mechanism) | yes |
+| S1 | Thin path: `data` pack container read/write + round-trip test; `provenance.json` + manifest writer in `asset_import`; importer `--packs` mode; CMake custom command (pattern `src/app/CMakeLists.txt:37-42`); palette only: `world_assembly.cpp:443-449` reads `packDir` (new `loadImportData` parameter); drop `KrPackage.cmake:33` | 700/450 | 30k | opus (new mechanism) | yes |
 | S2 | Defines: visit() for HouseDat/UnitDat/MapElements/TileDefinition, `loadSimData(dataDir, packDir)`, `rulesFingerprint` over pack, tests (b) to `KR_GAME_DATA_DIR`; drop `KrPackage.cmake:31-32` | 900/500 | 23k | opus (saves) | yes |
 | S3 | Sprites: 6 sprite packs; `startup_assets.cpp:21-57,119-128,177-188`, `game_ui.cpp:50-67`, step captions; drop `KrPackage.cmake:28-30` | 500/250 | 12k | sonnet | yes |
-| S4 | Texts + fonts: locales/texts JSON, `parseOwnTexts` min id, font pack; `game_ui.cpp:95-155`, `shell.cpp:525`; drop `KrPackage.cmake:34-38` | 600/350 | 16k | sonnet | yes |
+| S4 | Texts + fonts: locales/texts JSON, `parseOwnTexts` min id, font pack; `game_ui.cpp:95-155`, `shell.cpp:525`; drop `KrPackage.cmake:34-38` | 600/350 | 25k | sonnet | yes |
 | S5 | Sounds + music: sound-bank pack, copied WAV/music trees with manifest rows; `shell.cpp:288-338`, `application.cpp:74-91`; drop `KrPackage.cmake:39-44` | 400/200 | 10k | sonnet | yes |
 | S6 | Remove kam: `resolveKamDir`, `--kam-dir`, `ApplicationOptions::kamDir`, the startup error, `KrPackage.cmake:23-27` block, README/tools docs, ADR-0003 pt 7 line | 300/150 | 8k | sonnet | yes |
 | S7 (opt.) | ADR-0003 pt 3: input size/hash list in `assets_src`, importer refuses other versions | 200/150 | 6k | sonnet | yes |
