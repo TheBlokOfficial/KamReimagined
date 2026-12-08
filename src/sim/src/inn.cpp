@@ -46,8 +46,11 @@ namespace kr::sim {
         auto* task = std::get_if<EatTask>(&unit.task);
         if (task == nullptr) {
             // Idle outside, or resting in its home with no task (a recruit in its barracks); a worker resting
-            // in its WorkTask asks in updateWork.
-            if (std::holds_alternative<NoTask>(unit.task) && isIdle(unit) &&
+            // in its WorkTask asks in updateWork. A homeless citizen's search is a stay between checks in
+            // KaM Remake, and hunger is checked before the search: here it asks in the tick its seek runs.
+            const auto* seek = std::get_if<GoHomeTask>(&unit.task);
+            const bool seeking = seek != nullptr && seek->phase == HomePhase::Seek && seek->ticksLeft <= 1;
+            if ((std::holds_alternative<NoTask>(unit.task) || seeking) && isIdle(unit) &&
                 (!unit.insideHouse || unit.insideOf == unit.home) && !startEat(id, unit)) {
                 static_cast<void>(startHungryWalk(unit));
             }

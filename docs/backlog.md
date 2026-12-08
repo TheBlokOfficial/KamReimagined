@@ -122,7 +122,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Scenarios cannot check what a unit carries or a site's ware count (sites from plans have no `id`).
   - No scenario covers the farmer's cut-to-sow retarget (needs a way to hold a unit inside or set a field's age at a tick).
   - `woodcutter_shared_tree` never reaches the lost-target path (C5) and checks only one trunk in total.
-- **B-071** (2026-12-08) A worker without a home does not go to the inn when hungry, so it starves to death. Remake sends hungry units to the inn regardless of a home (verify). Owner report.
 
 ## Infrastructure
 
