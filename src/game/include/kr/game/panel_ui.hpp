@@ -442,6 +442,9 @@ namespace kr::game {
 
         // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
         [[nodiscard]] bool textFocus() const noexcept { return m_menuPage == MenuPage::Save; }
+        // Whether a list with the keyboard focus is shown (the Load page's): its arrow and page keys then
+        // belong to it, and the camera must not scroll or zoom with them.
+        [[nodiscard]] bool listFocus() const noexcept { return m_menuPage == MenuPage::Load; }
         // Edits the Save page's field with this frame's characters and keys; call before update().
         void updateText(const platform::Input& input);
 

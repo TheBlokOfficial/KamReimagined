@@ -45,6 +45,7 @@ namespace kr::menu {
                                                                  : SaveCatalog::markInvalid(entry.name)});
         }
         select(tree, ui::kNoListKey);
+        tree.setKeyList(m_list); // the arrow keys move the selection and the row draws in the focused style
     }
 
     void LoadSidebar::select(ui::UiTree& tree, int key) {

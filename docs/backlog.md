@@ -142,9 +142,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Drawing the `FoodPreference` key in `findBetterTarget` in the same tick as the pairing pass may trip the debug duplicate-key guard, so it needs a small design first.
 - **B-058** (2026-12-04) Fog test gap: no scenario pins that a house plan on grey ground follows remembered heights (S10).
   - Scenario vocabulary cannot change terrain heights without a plan check, so it needs a key that sets heights at a tick (or houses placed as construction sites) first.
-- **B-059** (2026-12-06) The in-game load list never gets keyboard focus, so since B-022c its selected row is always the grey inactive style; Remake probably focuses it (white style).
-  - Fix: `setKeyList` in `LoadSidebar::open`; check first that arrow keys in the list do not clash with camera scrolling.
-  - Same gap on the campaigns page: pressing the B-022b memo should take `m_keyList` off the campaign list, so its selection turns grey as in Remake.
+- **B-059** (2026-12-06) The campaigns page memo (B-022b) should take `m_keyList` off the campaign list when pressed, so its selection turns grey as in Remake.
 - **B-060** (2026-12-06) The index table of `deviations.md` lacks entries #62–64.
 - **B-066** (2026-12-07) Phase 8: peers receive the host's start snapshot instead of building the world locally (owner's decision, AU audit). Today the start world depends on the local hand (`--hand` clears that hand's AI setup, which changes the hashed controller type and fog), so local assembly would desync at tick 0 (`content/match_assembly.cpp`); the snapshot also removes the mission-events lookup by on-disk path (`original_map.cpp`) and the gaps in the rules fingerprint (`save_file.cpp`, inputs added since phase 4 that feed the sim).
 - **B-068** (2026-12-07) Fog test gaps left by the AU audit, all partly covered: a house-source mid-match save (only via the `seen_house` scenario), a reject of seen-house rows in Classic fog (the seen-tile-in-Classic reject checks the same thing), and a scenario-level check that an event fires after a load (only the long mission run checks it).

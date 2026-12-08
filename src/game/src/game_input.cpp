@@ -118,7 +118,10 @@ namespace kr::game {
             showStats(*panel, session); // a selection from the statistics page leaves that page shown
             showRatios(*panel, session);
         }
-        updateCameraStep(input, seconds, map, mouseCaptured, screen, m_wheelOnMinimap);
+        const platform::Input noKeys =
+            panel != nullptr && panel->listFocus() ? input.withoutKeys() : platform::Input{};
+        updateCameraStep(panel != nullptr && panel->listFocus() ? noKeys : input, seconds, map, mouseCaptured,
+                         screen, m_wheelOnMinimap);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
         // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
@@ -145,7 +148,10 @@ namespace kr::game {
         m_overEnemy = false;
         m_joinCursor.reset();
         // The pointer is over the pause overlay, and the overlay is not the map's edge: no edge panning.
-        updateCameraStep(input, seconds, map, true, std::nullopt);
+        const platform::Input noKeys =
+            panel != nullptr && panel->listFocus() ? input.withoutKeys() : platform::Input{};
+        updateCameraStep(panel != nullptr && panel->listFocus() ? noKeys : input, seconds, map, true,
+                         std::nullopt);
     }
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
