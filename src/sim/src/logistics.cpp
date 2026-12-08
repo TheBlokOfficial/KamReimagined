@@ -68,16 +68,16 @@ namespace kr::sim {
                        ? static_cast<std::uint32_t>(inputSlot(m_houseEconomy, m_buildWares, *site, pair.ware))
                        : 0;
         };
-        // G2 L4: a walkable tile next to the builder, not its own, in the offer's Walk area.
+        // G2 L4: the unit's own tile or one of its 4 straight neighbours lies in the offer's Walk area, as KaM
+        // Remake's route check of radius 1 for a unit demand takes the tiles at distance 1 or less; a diagonal
+        // neighbour does not count, so a unit cut off by a blocked diagonal step gets nothing.
         const auto besideIn = [&](TilePos tile, AreaId area) {
-            for (std::int32_t dy = -1; dy <= 1; ++dy) {
-                for (std::int32_t dx = -1; dx <= 1; ++dx) {
-                    if ((dx != 0 || dy != 0) && walkArea({.x = tile.x + dx, .y = tile.y + dy}) == area) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            const std::array<TilePos, 5> near{{{.x = tile.x, .y = tile.y},
+                                               {.x = tile.x, .y = tile.y - 1},
+                                               {.x = tile.x - 1, .y = tile.y},
+                                               {.x = tile.x + 1, .y = tile.y},
+                                               {.x = tile.x, .y = tile.y + 1}}};
+            return std::ranges::any_of(near, [&](TilePos candidate) { return walkArea(candidate) == area; });
         };
 
         struct BuilderDemand {

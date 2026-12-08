@@ -102,7 +102,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - A road builder waiting in phase 4 resumes on the stone's hand-over tick, not at the end of its 30-tick wait loop (`build_road_work.json`: hand-over 131, resume 136); check against Remake.
   - The quirk of §10 item 17 (a serf arriving during road dig2 skips phase 4) has no scenario, since it needs a setup unit that starts carrying a ware.
 - **B-036** (2026-11-10) G2 fix leftovers (session 77).
-  - `besideIn` (logistics.cpp) accepts the 8 tiles around a builder, Remake's radius-1 route check (KM_Terrain.pas:4107-4152) accepts the builder's tile and 4 orthogonal neighbours.
   - Site digging starts Work1 once per tile while Remake restarts it on each 11-tick stay (shows only if the Work1 frame count does not divide 11).
   - Hover highlight (`drawHighlight`) is still a 1 px line loop.
   - The cursor's Block mark on unrevealed tiles waits for fog of war.
