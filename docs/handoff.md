@@ -10,7 +10,7 @@ updates: `docs/backlog.md` gets "script messages missing from the message log" (
 parts (town hall page with max gold, market trade lock: sim features needing a design) and order-row wheel/hold;
 `docs/design/deviations.md` gets the live voice-language switch (owner-approved, Remake needs a restart) and the
 owner's direction for own maps: multi-layer terrain (a base layer such as grass under a stone layer that shrinks).
-(3) Queue P1-P8 in `docs/status.md` (P8, window fullscreen transitions, still needs research), then K1.
+(3) Queue P0-P8 (P0 first: the settings scroll is still oversized against Remake; small, research the sprite size first) in `docs/status.md` (P8, window fullscreen transitions, still needs research), then K1.
 
 **Owner decisions taken.** In-game settings: Key-bindings button left out, unsupported rows stay greyed (they mark
 missing features). UI scale: sharp bilinear plus Auto and presets 1-2 in 0.25 steps (owner plays at 1x on 4K).
