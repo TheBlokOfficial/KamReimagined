@@ -73,7 +73,6 @@ caller starts the fight ([melee](../fight/melee.md), [ranged](../fight/ranged.md
 
 - Proposed, not built: `S11`, an AI hand's idle melee units attacking passers-by. `passingByRange100` returns 0 for
   every hand.
-- The scenario `warrior_civilian_switch` still expects the rejected #20 switch under `knownBug` (B-074).
 - Proposed, not built: `S1`, `S2`, `S6`, `S12`, `S13`, `S15`-`S17`, `S20` as named functions
   (`meleeChecksOnArrival`, `periodicEnemyCheck`, `countsAsFight`, `pruneOffender`, `pickOffender`,
   `onRangedAttackNoRoute`, `houseAttackRetry`, `houseAttackerReactsTo`, `rangedAttackForcesTarget`); the behaviours
