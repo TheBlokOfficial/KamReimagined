@@ -7,7 +7,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 - Portable zip package, no console window.
 - Player and developer modes (`--player`, `--dev`); the package starts in player mode, where every game entry is
-  greyed out until its area is finished. Only Settings and Exit are active.
+  greyed out until its area is finished. Only Settings and Exit are active. A "Developer mode" checkbox in Options
+  switches the mode; a launch flag overrides it.
 
 ## [0.1.0] - 2026-12-07
 
