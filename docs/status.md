@@ -6,14 +6,14 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 
 ## Fazy
 
-Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.1.0.
+Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.2.0.
 
 | Faza | Zakres | Status | Wersja |
 |---|---|:---:|:---:|
 | 0–3 | Pierwszy obraz, świat z misji, wojsko, gospodarka | ✓ | |
 | 4: Pętla gry | Menu główne, start misji z menu, cele misji, ekran zwycięstwa i porażki, menu pauzy z zapisem i wczytaniem, odblokowania budynków, dźwięk | ✓ | |
-| 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)); zamykana z AI i zdarzeniami wstrzymanymi | w toku | |
-| 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, dokumentacja wiedzy, importer zasobów etap 1 | w toku | 0.2 |
+| 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)); AI i zdarzenia wstrzymane do fazy 12 | ✓ | |
+| 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, dokumentacja wiedzy, importer zasobów etap 1 | ✓ | 0.2 |
 | 7: Pętla meczu | Lobby, presety startu, zwycięstwo, wyniki, rewanż | | 0.3 |
 | 8: Multiplayer | Lockstep na LAN/IP, wykrywanie rozjazdu, powtórki | | 0.4 |
 | 9: Edytor | Własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
@@ -33,7 +33,12 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Kampania (K1–K4) | | 4/4 | ✓ |
 | AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 12/14 | wstrzymany |
 | Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | wstrzymany |
-| Dokumentacja stanu podsystemów | | 5/7 | w toku |
+
+## Faza 6: etapy
+
+| Etap | ADR | Plasterki | Status |
+|---|---|:---:|:---:|
+| Dokumentacja stanu podsystemów | | 5/7 | ✓ (D3, D4, D7 odłożone do potrzeby) |
 
 ## Plasterki
 
