@@ -77,6 +77,9 @@ namespace kr::content {
                       static_cast<int>(sim::HandOutcome::Lost) == static_cast<int>(ScenarioOutcome::Lost));
         constexpr std::array<std::string_view, 3> kOutcomeNames{"none", "won", "lost"};
         constexpr std::array<std::string_view, 5> kPlanNames{"none", "house", "road", "corn", "wine"};
+        static_assert(static_cast<int>(sim::Passability::Fish) == 2 &&
+                      static_cast<int>(sim::Passability::Crab) == 3);
+        constexpr std::array<std::string_view, 4> kPassableNames{"walk", "wolf", "fish", "crab"};
 
         // Parse functions. The generic ones are named by the member of the entry that holds the subject's
         // conditions (Sub) and the member of that for the condition (Field); the bounds are the type's, or
@@ -266,6 +269,26 @@ namespace kr::content {
         bool parseDeposit(Parser& p, const JsonValue& object, const ExpectCondition&, const std::string& path,
                           E& entry) {
             return p.optionalDeposit(object, path, entry.tile.deposit);
+        }
+
+        // {"walk" | "wolf" | "fish" | "crab": true | false, ...}, at least one.
+        bool parsePassable(Parser& p, const JsonValue& object, const ExpectCondition& row,
+                           const std::string& path, E& entry) {
+            const JsonValue list = object.find(row.key);
+            const std::string where = memberPath(path, row.key);
+            if (!p.isObject(list, where) || !p.keys(list, where, {"walk", "wolf", "fish", "crab"})) {
+                return false;
+            }
+            bool any = false;
+            for (std::size_t i = 0; i < kPassableNames.size(); ++i) {
+                if (list.find(kPassableNames[i]).valid()) {
+                    any = true;
+                    if (!p.optionalBool(list, kPassableNames[i], where, entry.tile.passable[i])) {
+                        return false;
+                    }
+                }
+            }
+            return any || p.fail(list, where, "must not be empty");
         }
 
         bool parseBeastAges(Parser& p, const JsonValue& object, const ExpectCondition&,
@@ -1129,6 +1152,13 @@ namespace kr::content {
              [](C& c) {
                  tileName<&TE::lock, kLockNames>(
                      c, "lock", static_cast<std::size_t>(c.world.terrain().lockAt(c.tile.x, c.tile.y)));
+             }},
+            {"passable", kTile, parsePassable,
+             [](C& c) {
+                 for (std::size_t i = 0; i < kPassableNames.size(); ++i) {
+                     flag(c, "passable " + std::string(kPassableNames[i]), c.entry.tile.passable[i],
+                          c.world.passability().passable(c.tile.x, c.tile.y, static_cast<sim::Passability>(i)));
+                 }
              }},
             {"field", kTile, parseName<t, &TE::field, kFieldNames>,
              [](C& c) {

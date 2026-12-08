@@ -436,6 +436,8 @@ namespace kr::content {
         std::optional<std::int32_t> healthMin;
         std::optional<std::int32_t> healthMax;
         std::optional<ScenarioPlan> plan;
+        // Whether the tile is passable for walk, wolf, fish and crab, indexed by sim::Passability.
+        std::array<std::optional<bool>, 4> passable{};
         // Fog (ADR-0029), read through the fog of `forHand` (default 0); `hand` names the hand subject.
         std::uint8_t forHand = 0;
         std::optional<bool> explored;
