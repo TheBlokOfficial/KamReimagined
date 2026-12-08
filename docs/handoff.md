@@ -16,9 +16,14 @@ recommendation: a short new ADR line or accept CMake as truth. (6) Backlog: a sh
 fixed and 13 unsure (B-004, B-005, B-017–B-021, B-025, B-031, B-033, B-034, B-037, B-044); the owner names the items
 known to be fixed. Earlier ones stand: Trees_a provenance, unit speech English only, ADR-0034 open questions, B-066.
 
-**Start with.** K1, mapping first (its row is `?`), then code (e.g. B-070–B-073). D9 was dropped: `deviations.md`
+**Start with (owner-approved plan, session 171).** (1) Close phase 5 as ✓, AI and events paused to phase 12; the
+"Dokumentacja stanu podsystemów" stage row belongs to phase 6, move it. (2) One quick agent confirms asset importer
+stage 1 is complete: no runtime read of the Remake install left (git shows A1 packs for sprites, texts, sound; zip
+package, maturity switch and the AU audit are merged). (3) If so, close phase 6 and tag 0.2.0 per ADR-0036. (4) Start
+phase 7, the match loop, with the usual pipeline (Remake research, design note). (5) K1 (mapping first, its row is `?`)
+and bugs B-070–B-073 go between phase 7 slices. D9 was dropped: `deviations.md`
 is already one line per entry with stable anchors, and unbuilt directions have no design for an ADR. D4 and D3 are
 deferred until work in fog or AI needs them (owner, session 171: knowledge documents cost too much to write and keep
 ahead of need). E7a branch `feat/events-e7a-random-condition` stays paused with B-065.
 
-Resume phrase: `K1`
+Resume phrase: `fazy`
