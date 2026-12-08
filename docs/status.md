@@ -39,7 +39,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | P2a | Wydania | Przełącznik gracz/deweloper, ścieżka end-to-end: `--dev`/`--player`, `KR_PLAYER_BUILD` w paczce, `assets_src/ui/maturity.json`, w trybie gracza wyszarzone wszystkie wejścia do gry (aktywne tylko Ustawienia i Wyjście), bez dopisku ([mapa](recon/p2-maturity-recon/mapping.md)) | 1250/200 | | | |
-| P2b | Wydania | Opcja trybu w Ustawieniach (`settings.json`), zmiana od razu przebudowuje menu | 750/80 | | | |
+| P2b | Wydania | Opcja trybu w Ustawieniach jako checkbox w miejscu zaślepki „Mody” (`settings.json`), zmiana od razu przebudowuje menu | 750/80 | | | |
 | A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; zmapowany na S1–S7 ([mapa A1](recon/a1-importer-recon/mapping.md)), czeka na decyzje Q1–Q6 i notę projektową | ? | | | |
 | D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
 | D5 | Dokumentacja | Ekonomia; przed autonomicznym AI | — | | | |
