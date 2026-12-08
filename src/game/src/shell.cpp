@@ -503,6 +503,8 @@ namespace kr::game {
             m_settings.menu = m_menu->memory();
             openMenu();
             m_menu->showOptions();
+            // The new menu is drawn below without an update(): place it, or its pages flash unplaced.
+            m_menu->place({size.width * 100 / scale, size.height * 100 / scale});
             break;
         case menu::MenuRequest::Kind::None:
             break;
