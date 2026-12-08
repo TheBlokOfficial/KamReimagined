@@ -226,8 +226,8 @@ namespace kr::game {
         const std::int32_t height = framebuffer.height * 100 / m_scale; // logical, the UI's pixels
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
-        m_list.image({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
-        {
+        if (m_panel.showsMinimap()) {
+            m_list.image({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
             // The edges are image pixels; the list's pixels are 1 / rasterFactor of them, so a 1 px edge
             // stays 1 logical px.
             const std::int32_t factor = render::UiRenderer::rasterFactor(m_scale);
