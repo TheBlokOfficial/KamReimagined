@@ -40,6 +40,7 @@ namespace kr::sim {
             return false;
         }
         // S2: the first free waiting slots; a full queue ignores the rest.
+        const bool idle = house->schoolQueue[0] == kNoTrainee;
         std::uint8_t left = command.count;
         std::size_t added = 0;
         for (std::size_t slot = 1; slot < kSchoolQueueSlots && left > 0; ++slot) {
@@ -47,11 +48,18 @@ namespace kr::sim {
                 house->schoolQueue[slot] = command.unitType;
                 added = slot;
                 --left;
+                // As in Remake, a unit put in slot 1 starts at once when the school has gold, so the same
+                // order goes on to fill the slot it freed: a fill holds six units with gold and five without.
+                if (slot == 1) {
+                    startTraining(*house);
+                    if (house->schoolQueue[1] == kNoTrainee) {
+                        slot = 0;
+                    }
+                }
             }
         }
         std::uint16_t& training = m_handStats[house->owner].units[command.unitType].training;
         training = static_cast<std::uint16_t>(training + command.count - left);
-        const bool idle = house->schoolQueue[0] == kNoTrainee;
         startTraining(*house);
         // Remake's add-then-move: the added unit moves from where the start check left it. One that is
         // already training (old position 0) stays, as SchoolMove ignores slot 0.

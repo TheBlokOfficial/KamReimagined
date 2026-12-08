@@ -14,8 +14,9 @@ type has a non-empty `trains` (`World::schoolOf`).
 ## Mechanisms
 
 - **Commands** (phase 11, through `schoolOf`: own hand, complete, type in `trains`, slot in range).
-  - `SchoolEnqueue` fills the first free waiting slots and ignores the rest; `moveTo` only for a count of one and after
-    the start check (S2).
+  - `SchoolEnqueue` fills the first free waiting slots and ignores the rest; a unit put in slot 1 runs the start check
+    at once, so a fill holds six with gold and five without; `moveTo` only for a count of one and after the start
+    check (S2).
   - `SchoolRemove` shifts waiting slots down (or empties the tail with `andFollowing`); slot 0 cancels the training and
     keeps the gold.
   - `SchoolMove` goes to a lower index only; to slot 0 it displaces the trainee back to slot 1 unless that unit has the
@@ -54,5 +55,5 @@ dirty on removal.
 
 ## Tests
 
-`school_test`; scenarios `school_queue_vocabulary`, `school_queue_full`, `school_queue_gold_wait`, `school_cancel_slot0`,
-`school_graduate`, `takeout_school_gold`, `stats_school_queue`.
+`school_test`; scenarios `school_queue_vocabulary`, `school_queue_full`, `school_queue_fill_gold`, `school_queue_gold_wait`,
+`school_cancel_slot0`, `school_graduate`, `takeout_school_gold`, `stats_school_queue`.

@@ -63,7 +63,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Economy
 
-- **B-077** (2026-12-08) School queue right-click fill: Remake fills all six slots (current plus five queued) when gold is in the school and five when it is not; ours always fills five. Verify in Remake. Owner report.
 - **B-024** (2026-11-15) Marketplace look leftovers: the market draws body, site and largest ware stack but not its flags, fires or the two animated horses.
   - Draws via `assets_src/houses/market.json`; missing parts at `sprites-houses.md` ~:176, :202.
   - Horses have no stack sprite, so a market whose largest pile is horses shows no ware (Remake's choice unchecked).
