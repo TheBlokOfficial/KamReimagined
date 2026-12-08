@@ -90,6 +90,7 @@ namespace kr::game {
         [[nodiscard]] bool saveAs(const std::string& name, const GameSession& session, const Camera& camera);
         [[nodiscard]] content::SaveFile currentSave(const GameSession& session, const Camera& camera) const;
         void openMenu();
+        [[nodiscard]] bool playerMode() const;
         void applyAudio(const data::AudioSettings& audio);
         // Registers the click sounds on m_audio from the Remake install; a missing file leaves that click
         // mute.

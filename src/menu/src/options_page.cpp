@@ -39,7 +39,8 @@ namespace kr::menu {
     }
 
     OptionsPage::OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                             data::Settings& settings, const LanguageList& languages)
+                             data::Settings& settings, const LanguageList& languages,
+                             std::optional<bool> developerMode)
         : m_fontsFull(languages.fontsFull), m_language(languages.current), m_settings(&settings) {
         const data::DisplaySettings& display = settings.display;
         const data::InputSettings& input = settings.input;
@@ -105,9 +106,18 @@ namespace kr::menu {
         replays.checkbox(texts.text(1034), false);
         const ui::Box replaysBox = replays.end();
 
-        Section mods(tree, page, kColumn2X, bottomOf(replaysBox) + kSectionGap, texts.text(1404) + ":");
-        mods.checkbox(texts.text(1405), false);
-        int lowest = bottomOf(mods.end());
+        // The mode checkbox takes the place of the Mods placeholder (Mods are not planned); the in-match page
+        // has no mode to show and keeps the placeholder.
+        int lowest = 0;
+        if (developerMode) {
+            Section mode(tree, page, kColumn2X, bottomOf(replaysBox) + kSectionGap, {});
+            m_developerMode = mode.checkbox(texts.text(data::kTextDeveloperMode), true, *developerMode);
+            lowest = bottomOf(mode.end());
+        } else {
+            Section mods(tree, page, kColumn2X, bottomOf(replaysBox) + kSectionGap, texts.text(1404) + ":");
+            mods.checkbox(texts.text(1405), false);
+            lowest = bottomOf(mods.end());
+        }
 
         if (!languages.locales.empty()) {
             // Column 3
@@ -169,6 +179,9 @@ namespace kr::menu {
                 settings.audio.musicEnabled = !change.checked;
             } else if (change.control == m_shuffle) {
                 settings.audio.shuffle = change.checked;
+            } else if (change.control == m_developerMode) {
+                settings.developerMode = change.checked;
+                return OptionsAction::DeveloperMode;
             } else if (change.control == m_fullFonts) {
                 settings.display.loadFullFonts = change.checked;
                 // Only an upgrade applies at once; unchecking waits for the next start.

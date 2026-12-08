@@ -25,6 +25,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextAuto = kOwnTextBase + 6;
     inline constexpr std::uint32_t kTextDynamicFog = kOwnTextBase + 7;
     inline constexpr std::uint32_t kTextClassicMinimap = kOwnTextBase + 8;
+    inline constexpr std::uint32_t kTextDeveloperMode = kOwnTextBase + 9;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

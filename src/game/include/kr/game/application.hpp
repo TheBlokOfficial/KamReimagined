@@ -57,9 +57,10 @@ namespace kr::game {
         // of the saved progress.
         bool unlockCampaigns = false;
         // --dev (false) / --player (true): the maturity mode of the menus (ADR-0033). Unset by the parser
-        // when neither is given; app then fills it from the build (KR_PLAYER_BUILD). Empty reads as
-        // developer mode.
+        // when neither is given, and then the setting (Settings::developerMode) or else playerBuild decides.
         std::optional<bool> playerMode;
+        // The build's default mode, set by app from KR_PLAYER_BUILD: true = player mode.
+        bool playerBuild = false;
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.
         std::string language = "pol";

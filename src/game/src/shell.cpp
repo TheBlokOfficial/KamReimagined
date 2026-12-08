@@ -495,6 +495,13 @@ namespace kr::game {
             break;
         case menu::MenuRequest::Kind::LoadSave:
             return Transition::loadSave(request.savePath);
+        case menu::MenuRequest::Kind::DeveloperModeChanged:
+            // Rebuilt at once (the language switch needs a frame for its loading page, this does not); what
+            // the player set on the old menu goes through the settings.
+            m_settings.menu = m_menu->memory();
+            openMenu();
+            m_menu->showOptions();
+            break;
         case menu::MenuRequest::Kind::None:
             break;
         }
@@ -517,7 +524,18 @@ namespace kr::game {
                        m_options.savesDir, m_rulesFingerprint,
                        content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain()),
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
-                       data::areaAccess(m_assets.maturity, m_options.playerMode.value_or(false)));
+                       data::areaAccess(m_assets.maturity, playerMode()), !playerMode());
+    }
+
+    // Precedence: the command-line flag, then the Options setting, then the build default.
+    bool Shell::playerMode() const {
+        if (m_options.playerMode) {
+            return *m_options.playerMode;
+        }
+        if (m_settings.developerMode) {
+            return !*m_settings.developerMode;
+        }
+        return m_options.playerBuild;
     }
 
     void Shell::switchLanguage(const std::string& code) {

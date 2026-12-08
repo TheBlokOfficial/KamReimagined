@@ -16,7 +16,16 @@ namespace kr::menu {
     // shell to fill. SettingsClosed: the player left the options page, so the shell stores the settings.
     // LoadSave carries the file of the save to continue.
     struct MenuRequest {
-        enum class Kind : std::uint8_t { None, StartMission, Quit, SettingsClosed, LanguageChosen, LoadSave };
+        // DeveloperModeChanged: settings.developerMode changed; the shell rebuilds the menu.
+        enum class Kind : std::uint8_t {
+            None,
+            StartMission,
+            Quit,
+            SettingsClosed,
+            LanguageChosen,
+            LoadSave,
+            DeveloperModeChanged
+        };
 
         Kind kind = Kind::None;
         content::MatchRequest match;

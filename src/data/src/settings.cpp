@@ -92,6 +92,8 @@ namespace kr::data {
             settings.language = std::string(*language);
         }
 
+        settings.developerMode = root.find("developerMode").asBool();
+
         const JsonValue menu = root.find("menu");
         readInt(menu, "mapRadio", 0, static_cast<int>(kMapRadioCount) - 1, settings.menu.mapRadio);
         const auto maps = menu.find("mapPerRadio").elements();
@@ -113,6 +115,9 @@ namespace kr::data {
         JsonWriter writer;
         writer.beginObject();
         writer.addString("language", settings.language);
+        if (settings.developerMode) {
+            writer.addBool("developerMode", *settings.developerMode);
+        }
         writer.beginObject("display");
         writer.addInt("windowWidth", settings.display.windowWidth);
         writer.addInt("windowHeight", settings.display.windowHeight);
