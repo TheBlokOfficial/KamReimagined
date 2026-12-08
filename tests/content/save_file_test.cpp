@@ -2,6 +2,7 @@
 
 #include <kr/content/save_file.hpp>
 #include <kr/content/scenario.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/sim/command_codec.hpp>
@@ -541,6 +542,53 @@ TEST_CASE("The rules fingerprint follows the raw defines payloads", "[content][s
         const auto changed = repacked(name);
         REQUIRE(changed.has_value());
         CHECK(*changed != *fingerprint);
+    }
+    fs::remove_all(dir);
+}
+
+TEST_CASE("Every data file loadSimData reads is in the rules fingerprint", "[content][save][slow]") {
+    const fs::path packDir = kr::content::testing::gamePackDir();
+    if (packDir.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const fs::path dir = fs::temp_directory_path() / "kr_save_file_test_data";
+    fs::remove_all(dir);
+    fs::copy(KR_ASSETS_DIR, dir, fs::copy_options::recursive);
+    REQUIRE(kr::content::loadSimData(dir, packDir).ok());
+    const auto baseline = kr::content::rulesFingerprint(dir, packDir);
+    REQUIRE(baseline.has_value());
+
+    // These feed the UI and drawing only, not the rules (see rulesInputs).
+    const std::array<std::string, 2> exempt = {"houses/build_menu.json", "houses/market.json"};
+    std::vector<fs::path> files;
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(dir)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".json") {
+            files.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(files);
+    for (const fs::path& file : files) {
+        const std::string relative = fs::relative(file, dir).generic_string();
+        if (std::ranges::find(exempt, relative) != exempt.end()) {
+            continue;
+        }
+        INFO(relative);
+        std::string original;
+        {
+            std::ifstream in(file, std::ios::binary);
+            original.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
+        {
+            std::ofstream out(file, std::ios::binary | std::ios::trunc);
+            out << "{";
+        }
+        // A file the load rejects once it is broken is one the rules depend on.
+        const bool read = !kr::content::loadSimData(dir, packDir).ok();
+        if (read) {
+            CHECK(kr::content::rulesFingerprint(dir, packDir) != baseline);
+        }
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << original;
     }
     fs::remove_all(dir);
 }
