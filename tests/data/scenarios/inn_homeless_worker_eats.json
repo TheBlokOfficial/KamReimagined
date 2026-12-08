@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A carpenter with no sawmill to take (condition 365, not yet hungry) seeks a home every 20 ticks and turns hungry (below 360) during a seek stay; at the next seek it goes to the inn instead, eats the bread and is still homeless (KaM Remake checks hunger before the home search, KM_Units.pas TKMSettledUnit.UpdateState). Without the hunger check it seeks forever and starves.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 8], "wares": { "bread": 1 } }
+  ],
+  "units": [ { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 13], "condition": 365 } ],
+  "expect": [
+    { "at": 30, "unit": "carpenter", "hasHome": false, "conditionMin": 360 },
+    { "by": 300, "unit": "carpenter", "eatingIn": "inn" },
+    { "at": 600, "unit": "carpenter", "hasHome": false, "conditionMin": 1000 },
+    { "at": 600, "house": "inn", "inputMax": { "bread": 0 } }
+  ]
+}
