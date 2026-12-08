@@ -4,7 +4,8 @@
     {
       "source": "data/Sprites/Tileset.rxx",
       "provenance": "remake",
-      "basis": "unverified: Remake edits/derivation possible (asset-provenance.md:13, tiles 3, 9, 13, 108 edited; 257-597, masks 4950-4993, animation frames ~5001-6030 Remake-made)"
+      "ranges": [{ "from": 1, "to": 256, "provenance": "original" }],
+      "basis": "asset-provenance.md:11-13: ids 1-256 are the original tiles; 257-597, masks 4950-4993 and animation frames ~5001-6030 are Remake-made (unverified: tiles 3, 9, 13, 108 are edited)"
     },
     {
       "source": "data/Sprites/Trees_a.rxx",
