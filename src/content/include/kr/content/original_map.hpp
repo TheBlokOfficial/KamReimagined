@@ -48,7 +48,13 @@ namespace kr::content {
         std::int32_t y = 0;
         // By ware id: what ADD_WARE / ADD_WARE_TO_SECOND gave this storehouse, for World::addStoreWares.
         std::array<std::uint16_t, sim::kWareCount> stock{};
-        bool repair = false; // SET_HOUSE_REPAIR_MODE
+        // By ware id: what ADD_WARE_TO_LAST put into a recipe house's input and output slots, already
+        // clamped as KaM Remake does (input 5 per slot, output topped up to 5), for World::addInputWares
+        // and addOutputWares.
+        std::array<std::uint16_t, sim::kWareCount> input{};
+        std::array<std::uint16_t, sim::kWareCount> output{};
+        std::uint8_t recruits = 0; // ADD_UNIT_TO_LAST recruits inside a barracks, for World::placeRecruit
+        bool repair = false;       // SET_HOUSE_REPAIR_MODE
 
         friend bool operator==(const MissionHouse&, const MissionHouse&) = default;
     };
@@ -312,7 +318,8 @@ namespace kr::content {
     };
 
     // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their stock
-    // (World::addStoreWares), skipping one with a plan tile off the map or already locked, then its fields
+    // (World::addStoreWares), input and output wares (addInputWares, addOutputWares) and recruits
+    // (placeRecruit; one the barracks cannot hold counts in PopulateFailures::units), skipping one with a plan tile off the map or already locked, then its fields
     // (World::insertMissionField), then its units and groups interleaved in mission order, so unit slots
     // follow the order KaM Remake creates them in. Then gives the SEND_GROUP orders in mission order
     // (World::orderGroupWalk, OrderSource::Mission) as KaM Remake's PostLoadMission does: before the first

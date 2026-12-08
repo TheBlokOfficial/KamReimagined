@@ -82,8 +82,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Site digging starts Work1 once per tile while Remake restarts it on each 11-tick stay (shows only if the Work1 frame count does not divide 11).
   - Hover highlight (`drawHighlight`) is still a 1 px line loop.
   - The cursor's Block mark on unrevealed tiles waits for fog of war.
-- **B-037** (2026-11-10) G2 fix leftovers (session 78): mission `ADD_WARE_TO_LAST` input and output wares of recipe houses are skipped. [ADR-0020](decisions/0020-economy-g4.md)
-  - `UNIT_ADD_TO_LAST` is unhandled (barracks recruits).
 - **B-038** (2026-11-12) Hand-over timing leftovers (session 88).
   - After handing a ware to a builder Remake holds the serf 5 ticks (`KM_UnitTaskDelivery.pas:525`), ours frees him at once (holding needs a locked stay that also blocks `assignCarrier`).
   - Scenarios cannot check what a unit carries or a site's ware count (sites from plans have no `id`).

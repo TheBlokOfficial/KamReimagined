@@ -546,6 +546,17 @@ namespace kr::content {
                 if (house.stock[ware] != 0) {
                     world.addStoreWares(placed.houses.back(), ware, house.stock[ware]);
                 }
+                if (house.input[ware] != 0) {
+                    world.addInputWares(placed.houses.back(), ware, house.input[ware]);
+                }
+                if (house.output[ware] != 0) {
+                    world.addOutputWares(placed.houses.back(), ware, house.output[ware]);
+                }
+            }
+            for (std::uint8_t i = 0; i < house.recruits; ++i) {
+                if (!world.placeRecruit(placed.houses.back())) {
+                    ++failures.units;
+                }
             }
         }
         for (const MissionField& field : map.fields) {
