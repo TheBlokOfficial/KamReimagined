@@ -50,8 +50,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
   - Arrow-button hover and hold-to-repeat on the scrollbar.
   - The `$20FFFFFF` hover veil on list headers.
-- **B-019** (2026-11-23) Map description as Remake's scrollable memo with colour markup for the Author and Version lines.
-  - M7 shows a plain wrapped label that runs past the box when long.
 - **B-020** (2026-11-23) Single Map page: minimap preview of the selected map and the win/lose goal icons are missing, the space stays empty for now.
   - Preview in Remake: at 4,332, 191x191, sepia, start-location markers that pick the location.
   - Goal icons come from the `.dat`; goals need phase 4 research.
