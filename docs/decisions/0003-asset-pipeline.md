@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-10-18, rewizja 4: 2026-10-20)
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2; źródło zasobów i brak publikacji to decyzja użytkownika (D3, sesja 9)
-- **Zmieniony przez:** ADR-0004 (§4 teren), ADR-0033
+- **Zmieniony przez:** ADR-0004 (§4 teren), ADR-0033, ADR-0035
 
 ## Kontekst
 - **Źródło:** instalacja KaM Remake zawiera całą grafikę oryginału (przetworzoną) i dodatki narysowane przez autorów

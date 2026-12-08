@@ -7,8 +7,9 @@ folded in below.
 
 **Goal.** The game reads nothing from the Remake install at runtime. The importer turns rows 1–16 of the mapping
 inventory into packs under the build's data dir; the runtime reads only those. Every emitted item has a provenance in
-one generated manifest. Maps and campaigns (`cmake/KrMaps.cmake`, `Campaigns/*/images.rxx`) stay as they are: out of
-A1.
+one generated manifest. Maps and campaigns (`cmake/KrMaps.cmake`, `Campaigns/*/images.rxx`) stay as they are and still
+read from the install at build time (they move to our own map format in phase 9); A1 only gives them manifest rows
+(see Provenance).
 
 ## Layout on disk
 
@@ -124,6 +125,9 @@ or folder; rows sorted by `path`, `entry`, `from`:
 }
 ```
 
+`provenance.json` and the manifest also hold folder rows `Maps/` and `Campaigns/` with provenance `remake` (rows only,
+no change to how maps and campaigns are built or shipped), so the publication-blocker list covers them.
+
 `entry`, `from` and `to` are omitted where they do not apply. Range rows cover the ids actually present in the entry:
 an absent id (`present == false`) splits a row, and a `ranges` entry that matches no present id is an importer error.
 `input` comes from one constant in the importer, not from the table, so a change of input does not touch the format.
@@ -161,7 +165,7 @@ Scope, size and model per slice are in mapping §4; what each delivers:
 
 | Slice | Delivers |
 |---|---|
-| S1 | Container + kinds 6; `provenance.json` with the palette and every later source's rule; importer `--packs`; manifest; build step; palette from `defines.krpk`; `KrPackage.cmake` no longer ships `pal0.bbm`. End to end visible: `SET_MAP_COLOR` colours in missions that use it. |
+| S1 | Container + kinds 6; `provenance.json` with the palette and every later source's rule, including `Maps/` and `Campaigns/`; importer `--packs`; manifest; build step; palette from `defines.krpk`; `KrPackage.cmake` no longer ships `pal0.bbm`. End to end visible: `SET_MAP_COLOR` colours in missions that use it. |
 | S2 | Kinds 2–5; `loadSimData(dataDir, packDir)`; new fingerprint `rulesFingerprint(dataDir, packDir)`; tests of kind (b) in mapping §1 moved to `KR_GAME_DATA_DIR`; `.dat` and `tiles.json` no longer shipped. |
 | S3 | Kind 1; six sprite packs with id-range manifest rows; sprite loaders on `packDir`; `.rxx` no longer shipped. |
 | S4 | Kinds 7–8; `locales.json`, `game_texts.<code>.json` in the own-texts shape (`parseOwnTexts` gets a minimum-id parameter, 0 for game texts); font and language loading on `packDir`; `.fntx`, `.libx`, `locales.txt` no longer shipped. |

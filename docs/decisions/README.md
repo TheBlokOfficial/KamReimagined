@@ -18,6 +18,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md) |
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 | Mapa drogowa do 1.0 (fazy 6–12) | [0034](0034-roadmap-to-1-0.md) |
+| Paczki zasobów i pochodzenie (A1) | [0035](0035-runtime-packs-and-provenance-manifest.md) |
 
 ## Pliki ADR
 
@@ -57,3 +58,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0032](0032-minimap.md) | Minimapa: kadr z odkrytego obszaru, obraz z CPU jako tekstura, prezentacja bez stanu w `sim` | Accepted (2026-12-04) |
 | [0033](0033-releases-and-asset-provenance.md) | Wydania, pochodzenie zasobów i przełącznik dojrzałości (tryb gracza i dewelopera) | Accepted (2026-12-07) |
 | [0034](0034-roadmap-to-1-0.md) | Mapa drogowa do 1.0: kolejność faz 6–12, priorytet gry rywalizacyjnej | Accepted (2026-12-07) |
+| [0035](0035-runtime-packs-and-provenance-manifest.md) | Paczki uruchomieniowe `KRPK` i manifest pochodzenia zasobów | Accepted (2026-12-08) |
