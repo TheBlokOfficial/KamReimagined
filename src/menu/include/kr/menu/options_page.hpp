@@ -6,6 +6,7 @@
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,7 +15,9 @@
 namespace kr::menu {
 
     // FullFonts: the Asian fonts box was checked while the fonts are not full; the shell reloads them.
-    enum class OptionsAction : std::uint8_t { None, Back, Language, FullFonts };
+    // DeveloperMode: the mode box changed (settings.developerMode holds the new value); the shell rebuilds
+    // the menu.
+    enum class OptionsAction : std::uint8_t { None, Back, Language, FullFonts, DeveloperMode };
 
     // The languages the player can pick, in list order, and the code in use now; `fontsFull` tells whether
     // all font atlases are loaded already.
@@ -28,11 +31,13 @@ namespace kr::menu {
     // scroll speed, autosave, the sound rows and the language work; the other rows are disabled placeholders.
     // It shows the values of `settings` (the shell's, which must outlive the page) and writes each change
     // straight back into them: the page keeps no copy. Only the language pick is its own, as the shell
-    // applies it through a reload.
+    // applies it through a reload. `developerMode`, when set, is the mode now in force and shows the mode
+    // checkbox (the menu); empty (the in-match page) keeps the Mods placeholder.
     class OptionsPage {
     public:
         OptionsPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                    data::Settings& settings, const LanguageList& languages);
+                    data::Settings& settings, const LanguageList& languages,
+                    std::optional<bool> developerMode = std::nullopt);
 
         // Language when the player picked another one, by its row or its flag; language() is the new code.
         [[nodiscard]] OptionsAction update(ui::UiTree& tree, const ui::UiUpdate& update);
@@ -52,6 +57,7 @@ namespace kr::menu {
         ui::ControlId m_scrollSpeed = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_fullFonts = ui::kNoControl;
+        ui::ControlId m_developerMode = ui::kNoControl;
         bool m_fontsFull = false; // all atlases loaded now
         ui::ControlId m_languageRadio = ui::kNoControl;
         std::vector<ui::ControlId> m_flags; // one per row of the radio, in the same order

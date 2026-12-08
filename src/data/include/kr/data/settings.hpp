@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace kr::data {
@@ -89,6 +90,9 @@ namespace kr::data {
         // UI language, a code of locales.txt; empty = never chosen. Kept verbatim: an unknown code is the
         // consumer's to replace.
         std::string language;
+        // The maturity mode the player chose in Options (ADR-0033): true = developer mode. Empty = never
+        // chosen, so the build's default applies; --dev / --player beat it.
+        std::optional<bool> developerMode;
 
         bool operator==(const Settings&) const = default;
     };

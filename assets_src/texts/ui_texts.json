@@ -6,5 +6,6 @@
   "10005": { "eng": "Interface scale", "pol": "Skala interfejsu" },
   "10006": { "eng": "Auto", "pol": "Auto" },
   "10007": { "eng": "Dynamic fog", "pol": "Dynamiczna mgła" },
-  "10008": { "eng": "Classic minimap", "pol": "Klasyczna minimapa" }
+  "10008": { "eng": "Classic minimap", "pol": "Klasyczna minimapa" },
+  "10009": { "eng": "Developer mode", "pol": "Tryb deweloperski" }
 }

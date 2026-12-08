@@ -68,6 +68,23 @@ TEST_CASE("settings: the classic minimap is off unless the file says so", "[data
     CHECK(settings.gameplay.autosave);
 }
 
+TEST_CASE("settings: the developer mode is unset unless the file says so and round-trips",
+          "[data][settings]") {
+    TempDir dir("kr_settings_test_devmode");
+    const auto file = dir.path / "settings.json";
+    // An old file without the key: unset, so the build default applies.
+    writeFile(file, R"({"gameplay": {"autosave": false}})");
+    CHECK_FALSE(readSettings(file).developerMode.has_value());
+    for (const bool value : {false, true}) {
+        Settings settings;
+        settings.developerMode = value;
+        REQUIRE(writeSettings(file, settings));
+        CHECK(readSettings(file).developerMode == value);
+    }
+    writeFile(file, R"({"developerMode": "yes"})"); // a wrong type counts as unset
+    CHECK_FALSE(readSettings(file).developerMode.has_value());
+}
+
 TEST_CASE("settings: the UI scale reads 100 and 150, old values map, the rest is Auto", "[data][settings]") {
     TempDir dir("kr_settings_test_uiscale");
     const auto file = dir.path / "settings.json";

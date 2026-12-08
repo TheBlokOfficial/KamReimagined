@@ -24,7 +24,7 @@ namespace kr::menu {
                data::Settings& settings, const LanguageList& languages, std::filesystem::path savesDir,
                std::optional<std::uint64_t> fingerprint, content::CampaignCatalog campaigns,
                std::vector<std::string> campaignImageFolders, bool unlockCampaigns,
-               const data::AreaAccess& access)
+               const data::AreaAccess& access, bool developerMode)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
@@ -32,7 +32,8 @@ namespace kr::menu {
           m_main(m_tree, m_pages[0], texts, access), m_single(m_tree, m_pages[1], texts, access),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       memory),
-          m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, settings, languages),
+          m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, settings, languages,
+                    developerMode),
           m_error(m_tree, m_pages[static_cast<std::size_t>(Page::Error)], texts),
           m_campaigns(m_tree, m_pages[static_cast<std::size_t>(Page::Campaigns)], texts, std::move(campaigns),
                       campaignImageFolders, savesDir, unlockCampaigns, memory),
@@ -233,6 +234,11 @@ namespace kr::menu {
                 return {.kind = MenuRequest::Kind::LanguageChosen,
                         .match = {},
                         .language = m_options.language(),
+                        .savePath = {}};
+            case OptionsAction::DeveloperMode:
+                return {.kind = MenuRequest::Kind::DeveloperModeChanged,
+                        .match = {},
+                        .language = {},
                         .savePath = {}};
             case OptionsAction::None:
                 break;
