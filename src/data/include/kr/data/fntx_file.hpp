@@ -33,6 +33,8 @@ namespace kr::data {
         std::uint16_t atlasY = 0;
         std::uint16_t atlasWidth = 0;
         std::uint16_t atlasHeight = 0;
+
+        friend bool operator==(const FntxGlyph&, const FntxGlyph&) = default;
     };
 
     struct FntxFont {
@@ -59,6 +61,8 @@ namespace kr::data {
         // KaM Remake draws characters missing from a font as glyph 0 (the replacement box). Returns that
         // glyph, or nullptr when the font lacks code point 0 itself.
         [[nodiscard]] const FntxGlyph* fallbackGlyph() const noexcept { return findGlyph(0); }
+
+        friend bool operator==(const FntxFont&, const FntxFont&) = default;
     };
 
     enum class FntxError : std::uint8_t {

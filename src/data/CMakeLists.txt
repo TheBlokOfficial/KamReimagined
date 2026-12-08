@@ -16,6 +16,7 @@ kr_add_module(data
         src/json.cpp
         src/kam_tiles.cpp
         src/libx_file.cpp
+        src/locales_json.cpp
         src/localized_texts.cpp
         src/map_elements.cpp
         src/map_file.cpp

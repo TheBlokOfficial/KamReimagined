@@ -71,6 +71,11 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
     foreach (sprite IN ITEMS Tileset Trees_a Units_a Houses_a GUI_a GUIMain)
         list(APPEND pack_sprites "${KR_KAM_REMAKE_DIR}/data/Sprites/${sprite}.rxx")
     endforeach ()
+    set(pack_fonts)
+    foreach (font IN ITEMS outline grey metal game mini antiqua)
+        list(APPEND pack_fonts "${KR_KAM_REMAKE_DIR}/data/gfx/fonts/${font}.fntx")
+    endforeach ()
+    file(GLOB pack_texts "${KR_KAM_REMAKE_DIR}/data/text/text.*.libx")
     add_custom_command(OUTPUT "${packs_stamp}"
             COMMAND asset_import --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${packs_stamp}"
@@ -79,6 +84,7 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
                     "${KR_KAM_REMAKE_DIR}/data/gfx/pal0.bbm" "${KR_KAM_REMAKE_DIR}/data/defines/tiles.json"
                     "${KR_KAM_REMAKE_DIR}/data/defines/mapelem.dat" "${KR_KAM_REMAKE_DIR}/data/defines/houses.dat"
                     "${KR_KAM_REMAKE_DIR}/data/defines/unit.dat" ${pack_sprites}
+                    "${KR_KAM_REMAKE_DIR}/data/locales.txt" ${pack_texts} ${pack_fonts}
             COMMENT "Importing runtime packs")
     list(APPEND KR_GAME_DATA_OUTPUTS "${packs_stamp}")
 else ()

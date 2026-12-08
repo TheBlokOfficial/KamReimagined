@@ -238,4 +238,46 @@ namespace kr::data {
         return bytes;
     }
 
+    namespace {
+
+        std::string atlasEntryName(std::string_view name, std::size_t index) {
+            return std::string(name) + "/atlas/" + std::to_string(index);
+        }
+
+    }
+
+    void addFontToPack(PackWriter& writer, std::string_view name, const FntxFont& font) {
+        writer.add(std::string(name), font);
+        for (std::size_t i = 0; i < font.atlases.size(); ++i) {
+            writer.add(atlasEntryName(name, i), font.atlases[i]);
+        }
+    }
+
+    PackValueResult<FntxFont> readFontFromPack(const Pack& pack, std::string_view name,
+                                               FntxAtlasSet atlasSet) {
+        PackValueResult<FntxFont> out = readPackValue<FntxFont>(pack, name);
+        if (!out.ok()) {
+            return out;
+        }
+        FntxFont& font = out.value;
+        const std::size_t declared = font.atlases.size();
+        const std::size_t kept =
+            atlasSet == FntxAtlasSet::FirstOnly ? std::min<std::size_t>(declared, 1) : declared;
+        const std::size_t atlasBytes = std::size_t{font.atlasWidth} * font.atlasHeight * 4;
+        for (std::size_t i = 0; i < kept; ++i) {
+            const std::string entry = atlasEntryName(name, i);
+            auto atlas = readPackValue<std::vector<std::uint8_t>>(pack, entry);
+            if (!atlas.ok() || atlas.value.size() != atlasBytes) {
+                out.error = atlas.ok() ? PackError::BadPayload : atlas.error;
+                out.message = atlas.ok() ? "entry '" + entry + "' does not match the font's atlas size"
+                                         : std::move(atlas.message);
+                return out;
+            }
+            font.atlases[i] = std::move(atlas.value);
+        }
+        font.atlases.resize(kept);
+        std::erase_if(font.glyphs, [kept](const FntxGlyph& glyph) { return glyph.atlasIndex >= kept; });
+        return out;
+    }
+
 }

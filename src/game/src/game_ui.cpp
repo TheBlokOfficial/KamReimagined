@@ -1,5 +1,6 @@
 #include "game_ui.hpp"
 
+#include <kr/data/locales_json.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/game/panel_layout.hpp>
@@ -48,8 +49,7 @@ namespace kr::game {
 
     }
 
-    std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
-                                        const std::filesystem::path& packDir,
+    std::optional<UiFiles> loadUiAssets(const std::filesystem::path& packDir,
                                         const std::filesystem::path& ownDataDir, std::string_view language,
                                         bool fullFonts) {
         UiFiles assets;
@@ -70,7 +70,7 @@ namespace kr::game {
         }
         assets.guiMain = std::move(guiMain.value);
 
-        auto text = loadUiLanguage(kamDir, ownDataDir, language, fullFonts);
+        auto text = loadUiLanguage(packDir, ownDataDir, language, fullFonts);
         if (!text) {
             return std::nullopt;
         }
@@ -96,15 +96,15 @@ namespace kr::game {
         }
     }
 
-    std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
+    std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& packDir,
                                              const std::filesystem::path& ownDataDir,
                                              std::string_view language, bool fullFonts) {
-        const std::filesystem::path dataDir = kamDir / "data";
+        const std::filesystem::path textsDir = packDir / "texts";
         UiLanguage assets;
-        const std::filesystem::path localesPath = dataDir / "locales.txt";
-        const auto locales = data::readLocales(localesPath);
+        const std::filesystem::path localesPath = textsDir / "locales.json";
+        const auto locales = data::readLocalesJson(localesPath);
         if (!locales.ok()) {
-            warnNoUi(localesPath, std::string(data::toString(locales.error)));
+            warnNoUi(locales.error.toString());
             return std::nullopt;
         }
         assets.language = std::string(language);
@@ -120,14 +120,20 @@ namespace kr::game {
             return std::nullopt;
         }
 
-        auto texts = data::loadLocalizedTexts(dataDir, assets.language);
-        if (!texts.ok()) {
-            warnNoUi(dataDir / "text" / ("text." + assets.language + ".libx"),
-                     std::string(data::toString(texts.error)) + " " + texts.detail);
-            return std::nullopt;
-        }
-        assets.texts = std::move(texts.texts);
         assets.languageChain = data::languageChain(locales.list, assets.language);
+        // One file per language of the chain; only the chosen language's is required, as with Remake's libx
+        // files.
+        std::vector<data::TextLibrary> libraries;
+        for (const std::string& code : assets.languageChain) {
+            auto text = data::readOwnTexts(textsDir / ("game_texts." + code + ".json"), {code}, 0);
+            if (text.ok()) {
+                libraries.push_back(std::move(text.libraries.front()));
+            } else if (libraries.empty()) {
+                warnNoUi(text.error.toString());
+                return std::nullopt;
+            }
+        }
+        assets.texts = data::LocalizedTexts(std::move(libraries));
         // Behind Remake's texts, in chain order, so a language without an entry shows English.
         auto own = data::readOwnTexts(ownDataDir / "texts" / "ui_texts.json", assets.languageChain);
         if (own.ok()) {
@@ -138,22 +144,25 @@ namespace kr::game {
             std::fprintf(stderr, "warning: own texts ignored: %s\n", own.error.toString().c_str());
         }
         for (const data::LocaleInfo& info : locales.list.locales) {
-            if (std::filesystem::exists(dataDir / "text" / ("text." + info.code + ".libx"))) {
+            if (std::filesystem::exists(textsDir / ("game_texts." + info.code + ".json"))) {
                 assets.languages.push_back(info);
             }
         }
 
         const data::FntxAtlasSet atlasSet =
             locale->needsFullFonts || fullFonts ? data::FntxAtlasSet::All : data::FntxAtlasSet::FirstOnly;
+        const auto fonts = data::readPack(packDir / "fonts.krpk");
+        if (!fonts.ok()) {
+            warnNoUi(fonts.message);
+            return std::nullopt;
+        }
         for (std::size_t i = 0; i < ui::kFontCount; ++i) {
-            const std::filesystem::path path =
-                dataDir / "gfx" / "fonts" / (std::string(kFontFileNames[i]) + ".fntx");
-            auto font = data::readFntx(path, atlasSet);
+            auto font = data::readFontFromPack(fonts.pack, kFontFileNames[i], atlasSet);
             if (!font.ok()) {
-                warnNoUi(path, std::string(data::toString(font.error)));
+                warnNoUi(font.message);
                 return std::nullopt;
             }
-            assets.fonts[i] = std::move(font.font);
+            assets.fonts[i] = std::move(font.value);
         }
         assets.atlasSet = atlasSet;
         return assets;

@@ -1,9 +1,13 @@
 #include <kr/asset_import/pack_import.hpp>
+#include <kr/data/fntx_file.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/json_fields.hpp>
 #include <kr/data/kam_tiles.hpp>
+#include <kr/data/libx_file.hpp>
+#include <kr/data/locales_json.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/rxx_file.hpp>
@@ -22,6 +26,11 @@ namespace kr::asset_import {
         namespace jf = data::json_fields;
 
         constexpr std::array<std::string_view, 3> kProvenanceNames{"original", "remake", "ours"};
+
+        // The fonts the game uses (arial and consolas8 are not imported); the order is the pack's entry
+        // order.
+        constexpr std::array<std::string_view, 6> kFontNames{"outline", "grey", "metal",
+                                                             "game",    "mini", "antiqua"};
 
         // Maps and campaigns are shipped next to data/, two levels above the manifest (data/packs/).
         constexpr std::string_view kPackageRoot = "../../";
@@ -318,6 +327,62 @@ namespace kr::asset_import {
                 }
             }
             items.push_back(std::move(item));
+        }
+
+        // Texts: the language list and one file per language, in the own-texts shape (all 30 languages, the
+        // menu lists every one that has a file).
+        const std::string localesSource = "data/locales.txt";
+        const data::LocalesReadResult locales = data::readLocales(kamDir / localesSource);
+        if (!locales.ok()) {
+            return localesSource + ": " + std::string(data::toString(locales.error));
+        }
+        std::filesystem::create_directories(outDir / "texts", ignored);
+        const std::string localesJson = data::writeLocalesJson(locales.list);
+        if (const auto check = data::parseLocalesJson(localesJson); !check.ok()) {
+            return localesSource + ": " + check.error.toString();
+        }
+        if (!data::writeTextFileAtomic(outDir / "texts" / "locales.json", localesJson)) {
+            return "cannot write texts/locales.json";
+        }
+        items.push_back({"texts/locales.json", "", localesSource, {}});
+        for (const data::LocaleInfo& locale : locales.list.locales) {
+            const std::string source = "data/text/text." + locale.code + ".libx";
+            const data::LibxReadResult libx = data::readLibx(kamDir / source);
+            if (!libx.ok()) {
+                // A listed language without a file simply is not offered (as when the game read the install).
+                continue;
+            }
+            const std::string json = data::writeOwnTexts(locale.code, libx.library);
+            if (!data::parseJson(json).ok()) {
+                return source + ": a text is not valid UTF-8";
+            }
+            const std::string packPath = "texts/game_texts." + locale.code + ".json";
+            if (!data::writeTextFileAtomic(outDir / packPath, json)) {
+                return "cannot write " + packPath;
+            }
+            items.push_back({packPath, "", "data/text/", {}});
+        }
+
+        // Fonts: all glyphs and atlases; the runtime picks the atlas set (FirstOnly or All) per language.
+        data::PackWriter fonts;
+        std::vector<std::string> fontEntries;
+        for (const std::string_view name : kFontNames) {
+            const std::string source = "data/gfx/fonts/" + std::string(name) + ".fntx";
+            const data::FntxReadResult font = data::readFntx(kamDir / source, data::FntxAtlasSet::All);
+            if (!font.ok()) {
+                return source + ": " + std::string(data::toString(font.error));
+            }
+            data::addFontToPack(fonts, name, font.font);
+            fontEntries.emplace_back(name);
+            for (std::size_t i = 0; i < font.font.atlases.size(); ++i) {
+                fontEntries.push_back(std::string(name) + "/atlas/" + std::to_string(i));
+            }
+        }
+        if (!writeBinaryFile(outDir / "fonts.krpk", fonts.finish())) {
+            return "cannot write fonts.krpk";
+        }
+        for (std::string& entry : fontEntries) {
+            items.push_back({"fonts.krpk", std::move(entry), "data/gfx/fonts/", {}});
         }
 
         // Rows only: maps and campaigns are still copied from the install by the build (ADR-0035 point 6).

@@ -64,16 +64,16 @@ namespace kr::game {
     // without a readable image is left out. A missing directory adds nothing.
     void loadCampaignImages(const std::filesystem::path& campaignsDir, UiFiles& assets);
 
-    // locales.txt, text.<language>.libx and the fonts (all atlases for a locale that needsFullFonts or when
-    // `fullFonts` is set), plus our own texts from `<ownDataDir>/texts/ui_texts.json` behind them (a broken
-    // file only warns). Warns on stderr and returns nullopt when a file is missing or broken.
-    [[nodiscard]] std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& kamDir,
+    // The language list, the texts of the language chain and the fonts from the packs of `packDir` (all font
+    // atlases for a locale that needsFullFonts or when `fullFonts` is set), plus our own texts from
+    // `<ownDataDir>/texts/ui_texts.json` behind them (a broken file only warns). Warns on stderr and returns
+    // nullopt when a file is missing or broken.
+    [[nodiscard]] std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& packDir,
                                                            const std::filesystem::path& ownDataDir,
                                                            std::string_view language, bool fullFonts);
 
     // The gui and guimain sprite packs of `packDir` plus loadUiLanguage(). Same failure rule.
-    [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
-                                                      const std::filesystem::path& packDir,
+    [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& packDir,
                                                       const std::filesystem::path& ownDataDir,
                                                       std::string_view language, bool fullFonts);
 

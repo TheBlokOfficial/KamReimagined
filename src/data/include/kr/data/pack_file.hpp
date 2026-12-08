@@ -4,6 +4,7 @@
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/anim_loop.hpp>
+#include <kr/data/fntx_file.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
@@ -419,6 +420,66 @@ namespace kr::data {
         }
     };
 
+    // Upper bounds of a font pack, from FntxLimits' defaults: every font the Remake reader accepts fits.
+    inline constexpr std::uint32_t kPackMaxGlyphs = 65536;
+    inline constexpr std::size_t kPackMaxFontAtlasBytes =
+        std::size_t{FntxLimits{}.maxAtlasSide} * FntxLimits{}.maxAtlasSide * 4;
+
+    // The font without its pixels: metrics, the atlas size, the number of atlases (the loaded font gets that
+    // many empty ones) and every glyph. The atlases are separate entries (kind FontAtlas) so that FirstOnly
+    // inflates only atlas 0. Glyphs stay sorted by code point, point at a declared atlas and lie inside it.
+    template <> struct PackPayload<FntxFont> {
+        static constexpr PackKind kKind = PackKind::Font;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& font) {
+            ar.value(font.baseHeight);
+            ar.value(font.wordSpacing);
+            ar.value(font.charSpacing);
+            ar.value(font.lineSpacing);
+            ar.value(font.atlasWidth);
+            ar.value(font.atlasHeight);
+            auto atlasCount = static_cast<std::uint8_t>(font.atlases.size());
+            ar.value(atlasCount);
+            auto glyphCount = static_cast<std::uint32_t>(font.glyphs.size());
+            ar.count(glyphCount, kPackMaxGlyphs);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    return;
+                }
+                font.atlases.resize(atlasCount);
+                font.glyphs.resize(glyphCount);
+            }
+            std::uint32_t previous = 0;
+            bool first = true;
+            for (auto& glyph : font.glyphs) {
+                ar.value(glyph.codePoint);
+                ar.value(glyph.width);
+                ar.value(glyph.height);
+                ar.value(glyph.yOffset);
+                ar.value(glyph.atlasIndex);
+                ar.value(glyph.atlasX);
+                ar.value(glyph.atlasY);
+                ar.value(glyph.atlasWidth);
+                ar.value(glyph.atlasHeight);
+                ar.check(first || glyph.codePoint > previous);
+                ar.check(glyph.atlasIndex < atlasCount);
+                ar.check(std::size_t{glyph.atlasX} + glyph.atlasWidth <= font.atlasWidth &&
+                         std::size_t{glyph.atlasY} + glyph.atlasHeight <= font.atlasHeight);
+                previous = glyph.codePoint;
+                first = false;
+            }
+        }
+    };
+
+    // RGBA pixels of one font atlas; the size is checked against the font entry by readFontFromPack.
+    template <> struct PackPayload<std::vector<std::uint8_t>> {
+        static constexpr PackKind kKind = PackKind::FontAtlas;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& pixels) {
+            ar.bytes(pixels, kPackMaxFontAtlasBytes);
+        }
+    };
+
     template <class T> [[nodiscard]] std::vector<std::byte> encodePackPayload(const T& value) {
         core::BinaryWriter writer;
         core::SaveArchive archive(writer);
@@ -486,5 +547,13 @@ namespace kr::data {
         }
         return out;
     }
+
+    // Entries `<name>` (kind Font) and `<name>/atlas/<n>` (kind FontAtlas) for every atlas, in that order.
+    void addFontToPack(PackWriter& writer, std::string_view name, const FntxFont& font);
+
+    // The font `name` of a pack written by addFontToPack. FirstOnly inflates atlas 0 alone and keeps only its
+    // glyphs, as readFntx does.
+    [[nodiscard]] PackValueResult<FntxFont> readFontFromPack(const Pack& pack, std::string_view name,
+                                                             FntxAtlasSet atlasSet);
 
 }
