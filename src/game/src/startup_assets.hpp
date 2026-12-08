@@ -54,9 +54,6 @@ namespace kr::game {
         data::MaturityTable maturity;
     };
 
-    // --kam-dir, else KR_KAM_REMAKE_DIR; empty when neither is set.
-    [[nodiscard]] std::filesystem::path resolveKamDir(const ApplicationOptions& options);
-
     // Told the caption of each step as it begins ("Reading tileset sprites ..."), for the loading page; false
     // stops the loading (the window was closed).
     using LoadStepCallback = std::function<bool(std::string_view caption)>;

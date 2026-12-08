@@ -1,8 +1,8 @@
 # Builds the portable zip package KamReimagined-<version>-win64.zip (ADR-0033), one caller at a time like check.ps1.
 #
 # Configures build/package as Release without tests, builds, and runs cpack; the zip lands in build/package. The
-# package carries the game files it reads from the Remake installation (KR_KAM_REMAKE_DIR, see tools/env.ps1), so
-# that installation must be present.
+# package carries the runtime packs the importer builds from the Remake installation (KR_KAM_REMAKE_DIR, see
+# tools/env.ps1), so that installation must be present at build time; the game itself never reads it.
 #
 # Usage, from the repository or worktree root:
 #   tools/package.ps1

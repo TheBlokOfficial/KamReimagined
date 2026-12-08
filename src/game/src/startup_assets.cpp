@@ -9,7 +9,6 @@
 #include <kr/game/data_file_policy.hpp>
 
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 namespace kr::game {
@@ -106,20 +105,6 @@ namespace kr::game {
 
     }
 
-    std::filesystem::path resolveKamDir(const ApplicationOptions& options) {
-        if (!options.kamDir.empty()) {
-            return options.kamDir;
-        }
-        const char* fromEnvironment = std::getenv("KR_KAM_REMAKE_DIR");
-        if (fromEnvironment != nullptr) {
-            return std::filesystem::path(fromEnvironment);
-        }
-        // The portable package carries the game files it reads next to data/ (tools/package.ps1).
-        std::error_code ignored;
-        const std::filesystem::path packaged = options.dataDir.parent_path() / "kam";
-        return std::filesystem::is_directory(packaged, ignored) ? packaged : std::filesystem::path();
-    }
-
     std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir) {
         auto houses = data::readSpritePack(packDir / "sprites" / "houses.krpk");
         if (!houses.ok()) {
@@ -146,11 +131,6 @@ namespace kr::game {
             }
             return true;
         };
-        const std::filesystem::path kamDir = resolveKamDir(options);
-        if (kamDir.empty()) {
-            error = "no KaM Remake directory: pass --kam-dir <path> or set KR_KAM_REMAKE_DIR";
-            return std::nullopt;
-        }
         if (!step("Reading game data ...")) {
             return std::nullopt;
         }

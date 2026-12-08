@@ -83,15 +83,13 @@ TEST_CASE("parseCommandLine defaults the seeds and the KaM directory", "[game][c
     const auto result = parse({});
     CHECK(result.options.mapSeed == kr::game::kDefaultMapSeed);
     CHECK_FALSE(result.options.matchSeed.has_value()); // drawn at the start of the mission
-    CHECK(result.options.kamDir.empty());
 }
 
-TEST_CASE("parseCommandLine reads --map-seed N, --seed N and --kam-dir path", "[game][cli]") {
-    const auto result = parse({"--map-seed", "0", "--kam-dir", "D:\\Games\\KaM Remake", "--frames", "3"});
+TEST_CASE("parseCommandLine reads --map-seed N and --seed N", "[game][cli]") {
+    const auto result = parse({"--map-seed", "0", "--frames", "3"});
     REQUIRE(result.ok());
     CHECK(result.options.mapSeed == 0);
     CHECK_FALSE(result.options.matchSeed.has_value());
-    CHECK(result.options.kamDir == std::filesystem::path("D:\\Games\\KaM Remake"));
     CHECK(*result.options.maxFrames == 3);
     CHECK(parse({"--map-seed", "18446744073709551615"}).options.mapSeed == 18446744073709551615ULL);
 
@@ -102,15 +100,14 @@ TEST_CASE("parseCommandLine reads --map-seed N, --seed N and --kam-dir path", "[
     CHECK(parse({"--seed", "0"}).options.matchSeed == 0U);
 }
 
-TEST_CASE("parseCommandLine rejects bad --seed, --map-seed and --kam-dir", "[game][cli]") {
+TEST_CASE("parseCommandLine rejects bad --seed and --map-seed, and the removed --kam-dir", "[game][cli]") {
     for (const std::string_view option : {"--seed", "--map-seed"}) {
         CHECK_FALSE(parse({option}).ok());
         CHECK_FALSE(parse({option, "-1"}).ok());
         CHECK_FALSE(parse({option, "1e3"}).ok());
         CHECK_FALSE(parse({option, "18446744073709551616"}).ok());
     }
-    CHECK_FALSE(parse({"--kam-dir"}).ok());
-    CHECK_FALSE(parse({"--kam-dir", ""}).ok());
+    CHECK_FALSE(parse({"--kam-dir", "D:\\Games\\KaM Remake"}).ok());
 }
 
 TEST_CASE("parseCommandLine reads --map path", "[game][cli]") {

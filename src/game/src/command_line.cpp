@@ -186,14 +186,6 @@ namespace kr::game {
                 result.options.startMatch = true;
                 continue;
             }
-            if (arg == "--kam-dir") {
-                if (!hasValue || args[i + 1].empty()) {
-                    result.error = "--kam-dir needs the KaM Remake directory";
-                    return result;
-                }
-                result.options.kamDir = std::filesystem::path(args[++i]);
-                continue;
-            }
             if (arg == "--smooth-units") {
                 result.options.smoothUnits = true;
                 continue;

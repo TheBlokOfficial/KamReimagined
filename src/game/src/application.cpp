@@ -184,19 +184,15 @@ namespace kr::game {
                 ++progress.step;
                 return !stop.stop_requested();
             };
-            // Without the installation only the error below is printed, not the UI's warnings before it.
-            const std::filesystem::path kamDir = resolveKamDir(options);
-            if (!kamDir.empty()) {
-                if (step("Reading interface ...")) {
-                    files.ui = loadUiAssets(options.dataDir / "packs", options.dataDir, request.language,
-                                            request.fullFonts);
-                }
-                if (files.ui && step("Reading campaigns ...")) {
-                    loadCampaignImages(options.campaignsDir, *files.ui);
-                }
-                if (step("Reading Houses_a.rxx ...")) {
-                    files.houses = loadHouseSprites(options.dataDir / "packs");
-                }
+            if (step("Reading interface ...")) {
+                files.ui = loadUiAssets(options.dataDir / "packs", options.dataDir, request.language,
+                                        request.fullFonts);
+            }
+            if (files.ui && step("Reading campaigns ...")) {
+                loadCampaignImages(options.campaignsDir, *files.ui);
+            }
+            if (step("Reading Houses_a.rxx ...")) {
+                files.houses = loadHouseSprites(options.dataDir / "packs");
             }
             {
                 const std::scoped_lock lock(progress.mutex);
