@@ -42,10 +42,14 @@ per area for fixes, a full check, then the marker moves. Every end report states
 
 ## Overrides
 
-context-budget: opus 150k, sonnet 100k
+context-budget: opus 150k, sonnet 150k
 
 **Subagent budget (trial from 2026-12-07, needs Heliotrop ≥ 4.5.0).** Goal: as few `partial` returns as possible.
-Review after a few sessions by how many slices still return `partial`; revert if it does not help.
+Review after a few sessions by how many slices still return `partial`; revert if it does not help. Sonnet raised to
+150k on 2026-12-08 (owner: a precise brief does not degrade at this length; the fixed part alone is ~88k).
+
+**Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
+along a seam. Do not glue small topics unless they read the same files.
 
 ## Checks
 
