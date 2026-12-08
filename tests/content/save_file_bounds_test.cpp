@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -200,7 +199,8 @@ TEST_CASE("A command log entry at or past the saved tick makes loadSave fail", "
     if (data == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const auto fingerprint = kr::content::rulesFingerprint(KR_ASSETS_DIR, std::getenv("KR_KAM_REMAKE_DIR"));
+    const auto fingerprint =
+        kr::content::rulesFingerprint(KR_ASSETS_DIR, kr::content::testing::gamePackDir());
     REQUIRE(fingerprint.has_value());
 
     kr::content::Scenario scenario = kr::content::testing::loadTestScenario("feed_hungry_warrior");

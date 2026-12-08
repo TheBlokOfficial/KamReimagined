@@ -2,6 +2,7 @@
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/sim/command_codec.hpp>
 
 #include <bit>
@@ -25,28 +26,42 @@ namespace kr::content {
         constexpr std::size_t kMinLogEntryBytes = 12;   // u64 tick and the u32 length of the commands
         constexpr std::size_t kMinControllerBytes = 25; // u8 hand, four u32 fields and two u32 lengths
 
+        // One rules input: a data file, or a raw entry of defines.krpk when `file` is empty.
+        struct RulesInput {
+            fs::path file;
+            std::string_view packEntry;
+            data::PackKind kind = data::PackKind::MapElementTable;
+        };
+
         // Every input of the rules loadWorld() keeps, as loadSimData() reads them; build_menu.json and
-        // market.json only feed the UI and drawing.
-        std::vector<fs::path> rulesFiles(const fs::path& dataDir, const fs::path& kamDir) {
-            const fs::path defines = kamDir / "data" / "defines";
-            return {dataDir / "terrain" / "terrain_kinds.json",
-                    dataDir / "terrain" / "deposits.json",
-                    defines / "mapelem.dat",
-                    dataDir / "houses" / "houses.json",
-                    defines / "houses.dat",
-                    dataDir / "units" / "movement.json",
-                    dataDir / "units" / "units.json",
-                    defines / "unit.dat",
-                    dataDir / "units" / "combat.json",
-                    dataDir / "wares" / "wares.json",
-                    dataDir / "wares" / "market_ratios.json",
-                    dataDir / "houses" / "ware_distribution.json",
-                    dataDir / "houses" / "work_plans.json",
-                    dataDir / "objects" / "map_objects.json",
-                    dataDir / "missions" / "goal_sets.json",
-                    dataDir / "sound" / "house_work.json",
-                    dataDir / "sound" / "worker_steps.json",
-                    dataDir / "ai" / "tactics.json"};
+        // market.json only feed the UI and drawing. Pack entries are hashed raw, so the zlib level does not
+        // change the value; tiles comes last because it joined after the save format existed.
+        std::vector<RulesInput> rulesInputs(const fs::path& dataDir) {
+            const auto file = [&](const fs::path& relative) {
+                return RulesInput{.file = dataDir / relative, .packEntry = {}, .kind = {}};
+            };
+            const auto entry = [](std::string_view name, data::PackKind kind) {
+                return RulesInput{.file = {}, .packEntry = name, .kind = kind};
+            };
+            return {file("terrain/terrain_kinds.json"),
+                    file("terrain/deposits.json"),
+                    entry("mapelem", data::PackKind::MapElementTable),
+                    file("houses/houses.json"),
+                    entry("houses", data::PackKind::HouseDat),
+                    file("units/movement.json"),
+                    file("units/units.json"),
+                    entry("units", data::PackKind::UnitDat),
+                    file("units/combat.json"),
+                    file("wares/wares.json"),
+                    file("wares/market_ratios.json"),
+                    file("houses/ware_distribution.json"),
+                    file("houses/work_plans.json"),
+                    file("objects/map_objects.json"),
+                    file("missions/goal_sets.json"),
+                    file("sound/house_work.json"),
+                    file("sound/worker_steps.json"),
+                    file("ai/tactics.json"),
+                    entry("tiles", data::PackKind::Tiles)};
         }
 
         std::span<const std::byte> asBytes(std::string_view text) {
@@ -314,11 +329,25 @@ namespace kr::content {
 
     }
 
-    std::optional<std::uint64_t> rulesFingerprint(const fs::path& dataDir, const fs::path& kamDir) {
+    std::optional<std::uint64_t> rulesFingerprint(const fs::path& dataDir, const fs::path& packDir) {
+        const data::PackResult defines = data::readPack(packDir / "defines.krpk");
+        if (!defines.ok()) {
+            return std::nullopt;
+        }
         core::StateHasher hasher;
         hasher.add(sim::kWorldSaveVersion);
-        for (const fs::path& path : rulesFiles(dataDir, kamDir)) {
-            const auto bytes = data::readTextFile(path);
+        for (const RulesInput& input : rulesInputs(dataDir)) {
+            if (input.file.empty()) {
+                const data::PackPayloadResult payload =
+                    data::readPackPayload(defines.pack, input.packEntry, input.kind);
+                if (!payload.ok()) {
+                    return std::nullopt;
+                }
+                hasher.add(static_cast<std::uint64_t>(payload.bytes.size()));
+                hasher.addBytes(payload.bytes);
+                continue;
+            }
+            const auto bytes = data::readTextFile(input.file);
             if (!bytes) {
                 return std::nullopt;
             }

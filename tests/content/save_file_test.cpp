@@ -3,6 +3,7 @@
 #include <kr/content/save_file.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/core/state_hasher.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/sim/command_codec.hpp>
 #include <kr/sim/world_save.hpp>
 
@@ -12,12 +13,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -158,7 +159,8 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
     if (data == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const auto fingerprint = kr::content::rulesFingerprint(KR_ASSETS_DIR, std::getenv("KR_KAM_REMAKE_DIR"));
+    const auto fingerprint =
+        kr::content::rulesFingerprint(KR_ASSETS_DIR, kr::content::testing::gamePackDir());
     REQUIRE(fingerprint.has_value());
 
     kr::content::Scenario scenario = kr::content::testing::loadTestScenario("feed_hungry_warrior");
@@ -438,7 +440,8 @@ TEST_CASE("A start snapshot and the command log replay to the same world", "[con
     if (data == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const auto fingerprint = kr::content::rulesFingerprint(KR_ASSETS_DIR, std::getenv("KR_KAM_REMAKE_DIR"));
+    const auto fingerprint =
+        kr::content::rulesFingerprint(KR_ASSETS_DIR, kr::content::testing::gamePackDir());
     REQUIRE(fingerprint.has_value());
 
     constexpr std::uint32_t kTicks = 100;
@@ -493,4 +496,49 @@ TEST_CASE("A start snapshot and the command log replay to the same world", "[con
     CHECK(replay.tickCount() == scenario.world.tickCount());
     CHECK(stateHash(replay) == stateHash(scenario.world));
     fs::remove(path);
+}
+
+TEST_CASE("The rules fingerprint follows the raw defines payloads", "[content][save]") {
+    const fs::path packDir = kr::content::testing::gamePackDir();
+    if (packDir.empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const auto fingerprint = kr::content::rulesFingerprint(KR_ASSETS_DIR, packDir);
+    REQUIRE(fingerprint.has_value());
+    CHECK(kr::content::rulesFingerprint(KR_ASSETS_DIR, packDir) == fingerprint);
+
+    const kr::data::PackResult defines = kr::data::readPack(packDir / "defines.krpk");
+    REQUIRE(defines.ok());
+    const fs::path dir = fs::temp_directory_path() / "kr_save_file_test_packs";
+    fs::create_directories(dir);
+
+    // Re-packs defines.krpk into `dir` with one byte of entry `changed` flipped (none when empty).
+    const auto repacked = [&](std::string_view changed) {
+        kr::data::PackWriter writer;
+        for (const kr::data::PackEntry& entry : defines.pack.entries) {
+            kr::data::PackPayloadResult payload =
+                kr::data::readPackPayload(defines.pack, entry.name, entry.kind);
+            REQUIRE(payload.ok());
+            REQUIRE_FALSE(payload.bytes.empty());
+            if (entry.name == changed) {
+                payload.bytes.back() ^= std::byte{1};
+            }
+            writer.addRaw(entry.name, entry.kind, payload.bytes);
+        }
+        const std::vector<std::byte> bytes = writer.finish();
+        std::ofstream stream(dir / "defines.krpk", std::ios::binary | std::ios::trunc);
+        stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        stream.close();
+        return kr::content::rulesFingerprint(KR_ASSETS_DIR, dir);
+    };
+
+    CHECK(repacked("") == fingerprint);
+    CHECK(repacked("palette") == fingerprint); // the palette feeds drawing, not the rules
+    for (const std::string_view name : {"mapelem", "houses", "units", "tiles"}) {
+        INFO(name);
+        const auto changed = repacked(name);
+        REQUIRE(changed.has_value());
+        CHECK(*changed != *fingerprint);
+    }
+    fs::remove_all(dir);
 }

@@ -73,6 +73,8 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
             DEPENDS asset_import "${PROJECT_SOURCE_DIR}/assets_src/import/provenance.json"
                     "${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
                     "${KR_KAM_REMAKE_DIR}/data/gfx/pal0.bbm" "${KR_KAM_REMAKE_DIR}/data/defines/tiles.json"
+                    "${KR_KAM_REMAKE_DIR}/data/defines/mapelem.dat" "${KR_KAM_REMAKE_DIR}/data/defines/houses.dat"
+                    "${KR_KAM_REMAKE_DIR}/data/defines/unit.dat"
             COMMENT "Importing runtime packs")
     list(APPEND KR_GAME_DATA_OUTPUTS "${packs_stamp}")
 else ()

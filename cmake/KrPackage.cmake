@@ -28,8 +28,6 @@ function(kr_install_game target)
     foreach (sprite IN ITEMS Tileset Trees_a Units_a GUI_a GUIMain Houses_a)
         install(FILES "${kam}/data/Sprites/${sprite}.rxx" DESTINATION kam/data/Sprites)
     endforeach ()
-    install(FILES "${kam}/data/defines/mapelem.dat" "${kam}/data/defines/houses.dat" "${kam}/data/defines/unit.dat"
-            DESTINATION kam/data/defines)
     file(GLOB fonts "${kam}/data/gfx/fonts/*.fntx")
     install(FILES ${fonts} DESTINATION kam/data/gfx/fonts)
     file(GLOB texts "${kam}/data/text/text.*.libx")
