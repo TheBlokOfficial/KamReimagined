@@ -1,4 +1,5 @@
-add_library(kr_asset_import STATIC src/unlock_script.cpp src/campaign_script.cpp src/event_script.cpp)
+add_library(kr_asset_import STATIC src/unlock_script.cpp src/campaign_script.cpp src/event_script.cpp
+        src/pack_import.cpp)
 add_library(kr::asset_import ALIAS kr_asset_import)
 target_include_directories(kr_asset_import PUBLIC include)
 target_link_libraries(kr_asset_import PUBLIC kr::data)

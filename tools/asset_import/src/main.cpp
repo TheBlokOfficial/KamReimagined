@@ -4,9 +4,13 @@
 // For each mission name finds Campaigns/<campaign>/<mission>/<mission>.script in the Remake installation and
 // writes <dataDir>/unlocks/<campaign>/<mission>.unlock.json (the house locks the script sets), or with
 // --events <dataDir>/events/<campaign>/<mission>.events.json (the mission events, only when there are any).
+//
+// Usage: asset_import --packs <kamDir> <assetsSrc> <outDir>
+// Builds the runtime packs and their provenance manifest into <outDir> (ADR-0035).
 
 #include <kr/asset_import/campaign_script.hpp>
 #include <kr/asset_import/event_script.hpp>
+#include <kr/asset_import/pack_import.hpp>
 #include <kr/asset_import/unlock_script.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/mission_events.hpp>
@@ -100,6 +104,18 @@ namespace {
 }
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--packs") == 0) {
+        if (argc != 5) {
+            std::fprintf(stderr, "usage: asset_import --packs <kamDir> <assetsSrc> <outDir>\n");
+            return 2;
+        }
+        const std::string error = kr::asset_import::importPacks(argv[2], argv[3], argv[4]);
+        if (!error.empty()) {
+            std::fprintf(stderr, "asset_import: %s\n", error.c_str());
+            return 1;
+        }
+        return 0;
+    }
     const bool events = argc > 1 && std::strcmp(argv[1], "--events") == 0;
     const int first = events ? 2 : 1;
     if (argc < first + 3) {

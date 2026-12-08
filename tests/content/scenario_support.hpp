@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game_packs.hpp"
+
 #include <kr/content/command_loop.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/content/world_assembly.hpp>
@@ -28,16 +30,18 @@ namespace kr::content::testing {
         data::ScenarioPalette palette;
     };
 
-    // The game data every scenario needs, read once per process; nullptr without KR_KAM_REMAKE_DIR.
+    // The game data every scenario needs, read once per process; nullptr without KR_KAM_REMAKE_DIR or the
+    // built packs.
     inline const ScenarioData* scenarioData() {
         static const std::optional<ScenarioData> loaded = []() -> std::optional<ScenarioData> {
             const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
-            if (kam == nullptr) {
+            const std::filesystem::path packDir = gamePackDir();
+            if (kam == nullptr || packDir.empty()) {
                 return std::nullopt;
             }
             auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
             REQUIRE(sim.ok());
-            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, *sim.data);
+            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, packDir, *sim.data);
             REQUIRE(imported.ok());
             auto palette =
                 data::readScenarioPalette(std::filesystem::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");
@@ -51,7 +55,7 @@ namespace kr::content::testing {
     inline Scenario loadScenarioFile(const std::filesystem::path& path) {
         const ScenarioData* loaded = scenarioData();
         if (loaded == nullptr) {
-            SKIP("KR_KAM_REMAKE_DIR is not set");
+            SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
         }
         auto result = loadScenario(path, loaded->sim, loaded->import, loaded->palette);
         INFO(result.error);

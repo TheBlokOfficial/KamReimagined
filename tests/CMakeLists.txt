@@ -71,6 +71,7 @@ kr_add_tests(data
         data/fntx_metrics_kam_remake_test.cpp
         data/localized_texts_test.cpp
         data/own_texts_test.cpp
+        data/pack_file_test.cpp
         data/scenario_palette_test.cpp
         data/mission_unlocks_test.cpp
         data/mission_events_test.cpp
@@ -93,7 +94,9 @@ target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_ima
 kr_add_tests(asset_import
     SOURCES
         asset_import/unlock_script_test.cpp
-        asset_import/campaign_script_test.cpp)
+        asset_import/campaign_script_test.cpp
+        asset_import/pack_import_test.cpp)
+target_compile_definitions(kr_asset_import_tests PRIVATE KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src")
 
 kr_add_tests(sim
     SOURCES

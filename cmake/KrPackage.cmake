@@ -30,7 +30,6 @@ function(kr_install_game target)
     endforeach ()
     install(FILES "${kam}/data/defines/mapelem.dat" "${kam}/data/defines/houses.dat" "${kam}/data/defines/unit.dat"
             "${kam}/data/defines/tiles.json" DESTINATION kam/data/defines)
-    install(FILES "${kam}/data/gfx/pal0.bbm" DESTINATION kam/data/gfx)
     file(GLOB fonts "${kam}/data/gfx/fonts/*.fntx")
     install(FILES ${fonts} DESTINATION kam/data/gfx/fonts)
     file(GLOB texts "${kam}/data/text/text.*.libx")

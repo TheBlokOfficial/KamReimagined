@@ -1,0 +1,152 @@
+#include <kr/data/pack_file.hpp>
+#include <kr/data/palette.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+using kr::data::Pack;
+using kr::data::PackError;
+using kr::data::PackKind;
+using kr::data::Palette;
+
+namespace {
+
+    // Byte positions in a pack whose first entry is named "palette" (7 bytes).
+    constexpr std::size_t kVersionAt = 4;
+    constexpr std::size_t kCountAt = 6;
+    constexpr std::size_t kFirstKindAt = 12 + 7;
+    constexpr std::size_t kFirstOffsetAt = kFirstKindAt + 2;
+    constexpr std::size_t kFirstRawSizeAt = kFirstOffsetAt + 16;
+
+    Palette samplePalette() {
+        Palette palette{};
+        for (std::size_t i = 0; i < palette.size(); ++i) {
+            palette[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(255 - i),
+                          static_cast<std::uint8_t>(i * 7)};
+        }
+        return palette;
+    }
+
+    const std::vector<std::byte> kOtherPayload{std::byte{1}, std::byte{2}, std::byte{3}, std::byte{250}};
+
+    std::vector<std::byte> samplePack() {
+        kr::data::PackWriter writer;
+        writer.add("palette", samplePalette());
+        writer.addRaw("tiles", PackKind::Tiles, kOtherPayload);
+        return writer.finish();
+    }
+
+    void putU64(std::vector<std::byte>& bytes, std::size_t at, std::uint64_t value) {
+        for (std::size_t i = 0; i < 8; ++i) {
+            bytes[at + i] = static_cast<std::byte>((value >> (8 * i)) & 0xFF);
+        }
+    }
+
+    std::uint64_t getU64(const std::vector<std::byte>& bytes, std::size_t at) {
+        std::uint64_t value = 0;
+        for (std::size_t i = 0; i < 8; ++i) {
+            value |= std::uint64_t{std::to_integer<std::uint8_t>(bytes[at + i])} << (8 * i);
+        }
+        return value;
+    }
+
+    Pack parsedPack(std::vector<std::byte> bytes) {
+        auto result = kr::data::parsePack(std::move(bytes));
+        INFO(result.message);
+        REQUIRE(result.ok());
+        return std::move(result.pack);
+    }
+
+}
+
+TEST_CASE("a pack round-trips its entries in write order", "[data][pack]") {
+    const std::vector<std::byte> bytes = samplePack();
+    CHECK(samplePack() == bytes); // same input, same bytes
+    const Pack pack = parsedPack(bytes);
+    REQUIRE(pack.entries.size() == 2);
+    CHECK(pack.entries[0].name == "palette");
+    CHECK(pack.entries[1].name == "tiles");
+
+    const auto palette = kr::data::readPackValue<Palette>(pack, "palette");
+    INFO(palette.message);
+    REQUIRE(palette.ok());
+    CHECK(palette.value == samplePalette());
+
+    const auto raw = kr::data::readPackPayload(pack, "tiles", PackKind::Tiles);
+    REQUIRE(raw.ok());
+    CHECK(raw.bytes == kOtherPayload);
+}
+
+TEST_CASE("a bad pack is an error value", "[data][pack]") {
+    std::vector<std::byte> bytes = samplePack();
+
+    SECTION("magic") {
+        bytes[0] = std::byte{'X'};
+        CHECK(kr::data::parsePack(bytes).error == PackError::BadMagic);
+    }
+    SECTION("version") {
+        bytes[kVersionAt] = std::byte{kr::data::kPackFormatVersion + 1};
+        CHECK(kr::data::parsePack(bytes).error == PackError::UnsupportedVersion);
+    }
+    SECTION("truncated table") {
+        bytes.resize(kFirstOffsetAt + 3);
+        CHECK(kr::data::parsePack(bytes).error == PackError::BadTable);
+    }
+    SECTION("entry count over the table") {
+        bytes[kCountAt] = std::byte{3};
+        CHECK(kr::data::parsePack(bytes).error == PackError::BadTable);
+    }
+    SECTION("offset out of range") {
+        putU64(bytes, kFirstOffsetAt, bytes.size());
+        CHECK(kr::data::parsePack(bytes).error == PackError::EntryOutOfRange);
+    }
+    SECTION("raw size over the limit") {
+        putU64(bytes, kFirstRawSizeAt, kr::data::kPackMaxRawBytes + 1);
+        CHECK(kr::data::parsePack(bytes).error == PackError::EntryTooLarge);
+    }
+    SECTION("raw size smaller than the payload") {
+        putU64(bytes, kFirstRawSizeAt, getU64(bytes, kFirstRawSizeAt) - 1);
+        const Pack pack = parsedPack(bytes);
+        CHECK(kr::data::readPackValue<Palette>(pack, "palette").error == PackError::SizeMismatch);
+    }
+    SECTION("raw size larger than the payload") {
+        putU64(bytes, kFirstRawSizeAt, getU64(bytes, kFirstRawSizeAt) + 1);
+        const Pack pack = parsedPack(bytes);
+        CHECK(kr::data::readPackValue<Palette>(pack, "palette").error == PackError::SizeMismatch);
+    }
+    SECTION("corrupt payload") {
+        const auto offset = static_cast<std::size_t>(getU64(bytes, kFirstOffsetAt));
+        bytes[offset] = std::byte{0xFF};
+        bytes[offset + 1] = std::byte{0xFF};
+        const Pack pack = parsedPack(bytes);
+        CHECK(kr::data::readPackValue<Palette>(pack, "palette").error == PackError::Corrupt);
+    }
+    SECTION("payload that does not decode") {
+        const Pack pack = parsedPack(bytes);
+        // The 4-byte tiles payload read as a palette: the stream is short.
+        Pack relabelled = pack;
+        relabelled.entries[1].kind = PackKind::PaletteColors;
+        CHECK(kr::data::readPackValue<Palette>(relabelled, "tiles").error == PackError::BadPayload);
+    }
+    SECTION("unknown entry") {
+        const Pack pack = parsedPack(bytes);
+        CHECK(kr::data::readPackValue<Palette>(pack, "mapelem").error == PackError::MissingEntry);
+    }
+    SECTION("wrong kind") {
+        bytes[kFirstKindAt] = std::byte{static_cast<std::uint8_t>(PackKind::Tiles)};
+        const Pack pack = parsedPack(bytes);
+        CHECK(kr::data::readPackValue<Palette>(pack, "palette").error == PackError::WrongKind);
+    }
+    SECTION("missing file") {
+        CHECK(kr::data::readPack("does/not/exist/defines.krpk").error == PackError::CannotReadFile);
+    }
+}
+
+TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]") {
+    // A change here means a visit() used by the packs changed: bump kPackFormatVersion and re-pin.
+    static_assert(kr::data::kPackFormatVersion == 1);
+    CHECK(kr::data::packPayloadFingerprint(Palette{}) == 0x162a8ec37b050525ULL);
+}

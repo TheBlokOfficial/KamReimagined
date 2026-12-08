@@ -74,28 +74,31 @@ namespace kr::content {
                                             const std::filesystem::path& kamDir);
 
     // What the map import needs besides SimData: the look of the terrain (transitions, KaM tile definitions)
-    // and the rules a mission applies to it. Required, except the palette, which only serves SET_MAP_COLOR.
+    // and the rules a mission applies to it.
     struct ImportData {
         data::TerrainTransitions transitions;              // terrain_transitions.json
         std::vector<data::TileDefinition> tileDefinitions; // data/defines/tiles.json of the KaM Remake
         data::MapObjectRuleTable objectRules;              // map_objects.json
         std::vector<data::Rgb8> playerColors;              // player_colors.json
         std::vector<data::Rgb8> mpPlayerColors;            // mp_player_colors.json: the menu's Color choices
-        std::optional<data::Palette> palette; // data/gfx/pal0.bbm; none = SET_MAP_COLOR is ignored
+        std::optional<data::Palette> palette; // packs/defines.krpk; none = SET_MAP_COLOR is ignored
         std::filesystem::path unlocksDir;     // <dataDir>/unlocks: the per-mission unlock files (optional)
         std::filesystem::path eventsDir;      // <dataDir>/events: the per-mission events files (optional)
     };
 
     struct ImportDataResult {
         std::optional<ImportData> data;
-        std::string error;                 // empty on success: the file and the reason
-        std::vector<std::string> warnings; // the optional palette that could not be read
+        std::string error; // empty on success: the file and the reason
+        std::vector<std::string> warnings;
 
         [[nodiscard]] bool ok() const noexcept { return data.has_value(); }
     };
 
+    // `packDir` holds the runtime packs the importer builds (the game's `data/packs`); the palette comes from
+    // its defines.krpk, and a missing pack or entry is an error.
     [[nodiscard]] ImportDataResult loadImportData(const std::filesystem::path& dataDir,
-                                                  const std::filesystem::path& kamDir, const SimData& sim);
+                                                  const std::filesystem::path& kamDir,
+                                                  const std::filesystem::path& packDir, const SimData& sim);
 
     // The rules loadOriginalMap() applies a mission with. Points into both arguments, which must outlive it.
     [[nodiscard]] MissionTerrainRules makeMissionRules(const SimData& sim, const ImportData& importData);

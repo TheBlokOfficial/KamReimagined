@@ -63,6 +63,20 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
             DEPENDS asset_import ${event_scripts}
             COMMENT "Importing mission event files")
     list(APPEND KR_GAME_DATA_OUTPUTS "${events_stamp}")
+
+    # Runtime packs and their provenance manifest (ADR-0035): the game reads these instead of the install.
+    set(packs_dir "${CMAKE_CURRENT_BINARY_DIR}/data/packs")
+    set(packs_stamp "${packs_dir}/imported.stamp")
+    add_custom_command(OUTPUT "${packs_stamp}"
+            COMMAND asset_import --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
+            COMMAND ${CMAKE_COMMAND} -E touch "${packs_stamp}"
+            DEPENDS asset_import "${PROJECT_SOURCE_DIR}/assets_src/import/provenance.json"
+                    "${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
+                    "${KR_KAM_REMAKE_DIR}/data/gfx/pal0.bbm"
+            COMMENT "Importing runtime packs")
+    list(APPEND KR_GAME_DATA_OUTPUTS "${packs_stamp}")
+else ()
+    message(WARNING "KR_KAM_REMAKE_DIR is not set to a KaM Remake installation: no runtime packs, the game cannot start")
 endif ()
 add_custom_target(kam_reimagined_data ALL DEPENDS ${KR_GAME_DATA_OUTPUTS})
 add_dependencies(kam_reimagined kam_reimagined_data)

@@ -1,0 +1,128 @@
+#include <kr/asset_import/pack_import.hpp>
+#include <kr/data/json.hpp>
+#include <kr/data/pack_file.hpp>
+#include <kr/data/palette.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+using kr::asset_import::EmittedItem;
+using kr::asset_import::Provenance;
+
+namespace {
+
+    const char* kamDir() {
+        return std::getenv("KR_KAM_REMAKE_DIR");
+    }
+
+    std::string tableWith(const std::string& rules) {
+        return R"({"format": 1, "rules": [)" + rules + "]}";
+    }
+
+    const std::string kHousesRule =
+        R"({"source": "Houses_a.rxx", "provenance": "original", "basis": "checked",
+            "ranges": [{"from": 5, "to": 7, "provenance": "remake"}]})";
+
+    fs::path freshDir(const std::string& name) {
+        const fs::path dir = fs::temp_directory_path() / name;
+        std::error_code ignored;
+        fs::remove_all(dir, ignored);
+        return dir;
+    }
+
+}
+
+TEST_CASE("a bad provenance table is refused", "[asset_import][packs]") {
+    REQUIRE(kr::asset_import::parseProvenanceTable(tableWith(kHousesRule)).ok());
+    SECTION("format other than 1") {
+        CHECK_FALSE(kr::asset_import::parseProvenanceTable(R"({"format": 2, "rules": []})").ok());
+    }
+    SECTION("unknown class") {
+        CHECK_FALSE(
+            kr::asset_import::parseProvenanceTable(tableWith(R"({"source": "a", "provenance": "mine"})"))
+                .ok());
+    }
+    SECTION("overlapping ranges") {
+        const auto result = kr::asset_import::parseProvenanceTable(tableWith(
+            R"({"source": "a", "provenance": "remake", "ranges": [
+                {"from": 1, "to": 10, "provenance": "ours"}, {"from": 10, "to": 12, "provenance": "ours"}]})"));
+        CHECK_FALSE(result.ok());
+    }
+    SECTION("original without a basis") {
+        CHECK_FALSE(
+            kr::asset_import::parseProvenanceTable(tableWith(R"({"source": "a", "provenance": "original"})"))
+                .ok());
+    }
+    SECTION("two rules for one source") {
+        CHECK_FALSE(kr::asset_import::parseProvenanceTable(tableWith(kHousesRule + "," + kHousesRule)).ok());
+    }
+}
+
+TEST_CASE("the manifest classifies items by their rules", "[asset_import][packs]") {
+    const auto table = kr::asset_import::parseProvenanceTable(tableWith(kHousesRule));
+    REQUIRE(table.ok());
+
+    SECTION("a range override wins and an absent id splits a row") {
+        const std::vector<EmittedItem> items{
+            {"sprites/houses.krpk", "sprites", "Houses_a.rxx", {1, 2, 4, 5, 6, 7, 8}}};
+        const auto manifest = kr::asset_import::classifyItems(table.rules, items);
+        INFO(manifest.error);
+        REQUIRE(manifest.ok());
+        REQUIRE(manifest.rows.size() == 4);
+        CHECK((manifest.rows[0].from == 1u && manifest.rows[0].to == 2u));
+        CHECK(manifest.rows[0].provenance == Provenance::Original);
+        CHECK((manifest.rows[1].from == 4u && manifest.rows[1].to == 4u));
+        CHECK((manifest.rows[2].from == 5u && manifest.rows[2].to == 7u));
+        CHECK(manifest.rows[2].provenance == Provenance::Remake);
+        CHECK((manifest.rows[3].from == 8u && manifest.rows[3].to == 8u));
+        CHECK(manifest.rows[3].provenance == Provenance::Original);
+    }
+    SECTION("a source without a rule") {
+        const std::vector<EmittedItem> items{{"defines.krpk", "palette", "pal0.bbm", {}}};
+        CHECK_FALSE(kr::asset_import::classifyItems(table.rules, items).ok());
+    }
+    SECTION("a range that matches no present id") {
+        const std::vector<EmittedItem> items{{"sprites/houses.krpk", "sprites", "Houses_a.rxx", {1, 2, 8}}};
+        CHECK_FALSE(kr::asset_import::classifyItems(table.rules, items).ok());
+    }
+}
+
+TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][packs][kam]") {
+    if (kamDir() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path first = freshDir("kr_pack_import_a");
+    const fs::path second = freshDir("kr_pack_import_b");
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, first).empty());
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, second).empty());
+    for (const char* name : {"defines.krpk", "manifest.json"}) {
+        INFO(name);
+        const auto a = kr::data::readTextFile(first / name);
+        const auto b = kr::data::readTextFile(second / name);
+        REQUIRE(a.has_value());
+        CHECK(a == b);
+    }
+}
+
+TEST_CASE("the palette read from the pack equals the one read from the install",
+          "[asset_import][packs][kam]") {
+    if (kamDir() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path dir = freshDir("kr_pack_import_palette");
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
+    const auto pack = kr::data::readPack(dir / "defines.krpk");
+    INFO(pack.message);
+    REQUIRE(pack.ok());
+    const auto fromPack = kr::data::readPackValue<kr::data::Palette>(pack.pack, "palette");
+    REQUIRE(fromPack.ok());
+    const auto fromInstall = kr::data::readPalette(fs::path(kamDir()) / "data" / "gfx" / "pal0.bbm");
+    REQUIRE(fromInstall.ok());
+    CHECK(fromPack.value == fromInstall.colors);
+}
