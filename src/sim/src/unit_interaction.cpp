@@ -176,6 +176,13 @@ namespace kr::sim {
             return true;
         }
 
+        // A unit steps aside, is pushed or leaves a site only onto a free or fenced tile, as in KaM Remake
+        // (FindSideStepPosition, GetOutOfTheWay): a tile of road or field work is walkable on a route but
+        // never taken this way.
+        [[nodiscard]] bool lockAllowsStepAside(TileLock lock) noexcept {
+            return lock == TileLock::None || lock == TileLock::Fenced;
+        }
+
     }
 
     core::RandomStream World::moveRandom(EntityId<Unit> id) const noexcept {
@@ -522,7 +529,7 @@ namespace kr::sim {
             const TilePos tile = neighbour(unit.tile, direction);
             const bool besideBlocker = std::abs(tile.x - blocked.x) + std::abs(tile.y - blocked.y) == 1;
             if (!besideBlocker || !m_terrain.containsTile(tile.x, tile.y) ||
-                m_terrain.lockAt(tile.x, tile.y) != TileLock::None ||
+                !lockAllowsStepAside(m_terrain.lockAt(tile.x, tile.y)) ||
                 !m_passability.passable(tile.x, tile.y, passability) ||
                 (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile)) ||
                 !m_occupancy.isFree(tile)) {
@@ -703,7 +710,7 @@ namespace kr::sim {
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
             if (!m_terrain.containsTile(tile.x, tile.y) ||
-                m_terrain.lockAt(tile.x, tile.y) != TileLock::None ||
+                !lockAllowsStepAside(m_terrain.lockAt(tile.x, tile.y)) ||
                 !m_passability.passable(tile.x, tile.y, passability) ||
                 (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile))) {
                 continue;
@@ -741,8 +748,7 @@ namespace kr::sim {
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
             if (!m_terrain.containsTile(tile.x, tile.y) ||
-                (m_terrain.lockAt(tile.x, tile.y) != TileLock::None &&
-                 m_terrain.lockAt(tile.x, tile.y) != TileLock::Fenced) ||
+                !lockAllowsStepAside(m_terrain.lockAt(tile.x, tile.y)) ||
                 !m_passability.passable(tile.x, tile.y, passability) ||
                 (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile))) {
                 continue;
