@@ -2,6 +2,7 @@
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/json_fields.hpp>
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
@@ -254,6 +255,17 @@ namespace kr::asset_import {
         if (!units.ok()) {
             return unitsSource + ": " + units.message;
         }
+        // Kind names resolve against our table at import, so the runtime never reads tiles.json.
+        const data::TerrainKindsResult kinds =
+            data::readTerrainKinds(assetsSrc / "terrain" / "terrain_kinds.json");
+        if (!kinds.ok()) {
+            return kinds.error.toString();
+        }
+        const std::string tilesSource = "data/defines/tiles.json";
+        const data::TileDefinitionsResult tiles = data::readKamTiles(kamDir / tilesSource, kinds.table);
+        if (!tiles.ok()) {
+            return tiles.error.toString();
+        }
 
         // Entry order is fixed (runtime-packs.md): palette, mapelem, houses, units, tiles.
         data::PackWriter defines;
@@ -261,6 +273,7 @@ namespace kr::asset_import {
         defines.add("mapelem", mapElements.elements);
         defines.add("houses", houses.file);
         defines.add("units", units.file);
+        defines.add("tiles", tiles.tiles);
         if (!writeBinaryFile(outDir / "defines.krpk", defines.finish())) {
             return "cannot write defines.krpk";
         }
@@ -268,6 +281,7 @@ namespace kr::asset_import {
         items.push_back({"defines.krpk", "mapelem", mapElementsSource, {}});
         items.push_back({"defines.krpk", "houses", housesSource, {}});
         items.push_back({"defines.krpk", "units", unitsSource, {}});
+        items.push_back({"defines.krpk", "tiles", tilesSource, {}});
 
         // Rows only: maps and campaigns are still copied from the install by the build (ADR-0035 point 6).
         for (const std::string_view folder : {"Maps/", "Campaigns/"}) {

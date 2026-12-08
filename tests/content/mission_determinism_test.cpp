@@ -332,14 +332,15 @@ namespace {
     // The data the game loads, from the game's data dir; read once per process.
     const GameData& gameData() {
         static const GameData loaded = [] {
-            const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
-            auto sim = kr::content::loadSimData(KR_GAME_DATA_DIR, kam);
+            const std::filesystem::path packDir = kr::content::testing::gamePackDir();
+            auto sim = kr::content::loadSimData(KR_GAME_DATA_DIR, packDir);
             INFO(sim.error);
             REQUIRE(sim.ok());
-            auto imported = kr::content::loadImportData(KR_GAME_DATA_DIR, kam,
-                                                        kr::content::testing::gamePackDir(), *sim.data);
+            auto imported = kr::content::loadImportData(KR_GAME_DATA_DIR, packDir, *sim.data);
             INFO(imported.error);
             REQUIRE(imported.ok());
+            // The rules fingerprint still hashes the install's .dat until it moves to the pack.
+            const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
             const auto fingerprint = kr::content::rulesFingerprint(KR_GAME_DATA_DIR, kam);
             REQUIRE(fingerprint.has_value());
             return GameData{std::move(*sim.data), std::move(*imported.data), *fingerprint};

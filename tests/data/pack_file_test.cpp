@@ -1,5 +1,6 @@
 #include <kr/data/anim_loop.hpp>
 #include <kr/data/house_dat.hpp>
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
@@ -17,6 +18,7 @@ using kr::data::Pack;
 using kr::data::PackError;
 using kr::data::PackKind;
 using kr::data::Palette;
+using kr::data::TileDefinition;
 using kr::data::UnitDatFile;
 
 namespace {
@@ -105,6 +107,17 @@ namespace {
         record.anims[13][7] = sampleLoop(1000);
         file.records.push_back(record);
         return file;
+    }
+
+    std::vector<TileDefinition> sampleTiles() {
+        std::vector<TileDefinition> tiles(2);
+        tiles[0].walkable = true;
+        tiles[0].stone = 3;
+        tiles[0].cornerKinds = {1, 2, 3, 4};
+        tiles[1].id = 1;
+        tiles[1].wine = true;
+        tiles[1].animLayers.push_back({.frames = 2, .anims = {5001, 5002}});
+        return tiles;
     }
 
     Pack parsedPack(std::vector<std::byte> bytes) {
@@ -207,6 +220,7 @@ TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]
     // Layouts follow the optional slots and the record count, so the samples hold one of each.
     CHECK(kr::data::packPayloadFingerprint(sampleHouses()) == 0xef0842e6414d8585ULL);
     CHECK(kr::data::packPayloadFingerprint(sampleUnits()) == 0x5f89d8b5ebf2705dULL);
+    CHECK(kr::data::packPayloadFingerprint(sampleTiles()) == 0x7aafe2ade0a7148cULL);
 }
 
 TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][pack]") {
@@ -214,6 +228,7 @@ TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][p
     writer.add("mapelem", sampleMapElements());
     writer.add("houses", sampleHouses());
     writer.add("units", sampleUnits());
+    writer.add("tiles", sampleTiles());
     const Pack pack = parsedPack(writer.finish());
 
     const auto mapElements = kr::data::readPackValue<MapElements>(pack, "mapelem");
@@ -225,6 +240,9 @@ TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][p
     const auto units = kr::data::readPackValue<UnitDatFile>(pack, "units");
     REQUIRE(units.ok());
     CHECK(units.value == sampleUnits());
+    const auto tiles = kr::data::readPackValue<std::vector<TileDefinition>>(pack, "tiles");
+    REQUIRE(tiles.ok());
+    CHECK(tiles.value == sampleTiles());
 
     SECTION("a frame count above the maximum") {
         MapElements bad = sampleMapElements();
@@ -241,5 +259,14 @@ TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][p
         badWriter.add("houses", bad);
         const Pack badPack = parsedPack(badWriter.finish());
         CHECK(kr::data::readPackValue<HouseDatFile>(badPack, "houses").error == PackError::BadPayload);
+    }
+    SECTION("a tile whose id is not its index") {
+        std::vector<TileDefinition> bad = sampleTiles();
+        bad[1].id = 0;
+        kr::data::PackWriter badWriter;
+        badWriter.add("tiles", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readPackValue<std::vector<TileDefinition>>(badPack, "tiles").error ==
+              PackError::BadPayload);
     }
 }

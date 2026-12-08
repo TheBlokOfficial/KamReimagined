@@ -55,17 +55,16 @@ namespace {
         kr::data::ScenarioPalette palette;
     };
 
-    // Everything the translation needs, or nullptr when there is no KaM Remake installation.
+    // Everything the translation needs, or nullptr when the runtime packs are not built.
     const Data* data() {
         static const std::optional<Data> loaded = []() -> std::optional<Data> {
-            const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
             const fs::path packDir = kr::content::testing::gamePackDir();
-            if (kam == nullptr || packDir.empty()) {
+            if (packDir.empty()) {
                 return std::nullopt;
             }
-            auto sim = kr::content::loadSimData(KR_ASSETS_DIR, kam);
+            auto sim = kr::content::loadSimData(KR_ASSETS_DIR, packDir);
             REQUIRE(sim.ok());
-            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, kam, packDir, *sim.data);
+            auto imported = kr::content::loadImportData(KR_ASSETS_DIR, packDir, *sim.data);
             REQUIRE(imported.ok());
             auto palette = kr::data::readScenarioPalette(fs::path(KR_SCENARIOS_ASSETS_DIR) / "palette.json");
             REQUIRE(palette.ok());
