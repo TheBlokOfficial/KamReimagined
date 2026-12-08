@@ -480,6 +480,15 @@ namespace kr::game {
             m_tree.draw(list, windowHeight);
         }
 
+        // Whether the page in view shows the minimap: not the full-window Options and results pages, which
+        // cover the sidebar (as in Remake, where they hide the game panel). As of the last show* calls.
+        [[nodiscard]] bool showsMinimap() const noexcept {
+            const auto open = [this](ui::ControlId root) {
+                return root != ui::kNoControl && m_tree.control(root).visible;
+            };
+            return !open(m_settingsRoot) && !open(m_resultsRoot);
+        }
+
         [[nodiscard]] const ui::UiTree& tree() const noexcept { return m_tree; }
 
         // The click sound of the buttons pressed since the last call, once; the shell plays it, so the input

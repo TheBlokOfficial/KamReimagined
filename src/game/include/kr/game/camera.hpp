@@ -73,8 +73,9 @@ namespace kr::game {
     // kMinZoomFloor..kMaxZoom. `view` is the map view, i.e. the window without side bars.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
-    // Clamps the zoom to minZoom..kMaxZoom, then the centre (not the whole view) to the frame, or to the
-    // map without one. The view may show space past the edge, which is drawn black.
+    // Clamps the zoom to minZoom..kMaxZoom, then the centre to the frame when there is one, then so the
+    // view's edges stay on the map (zbFull; the top may show the pad). The view may show space past the
+    // frame, but never past the map.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into

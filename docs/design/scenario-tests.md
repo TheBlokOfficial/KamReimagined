@@ -216,7 +216,7 @@ zostanie naprawiony. Oczekiwania liczbowe z odsyłaczem do researchu.
 | 9 | cel na granicy zasięgu (10,99 i tuż poza) | strzela / podchodzi | combat-archer-house-route.md |
 | 10 | wręcz 9 na 9, różne typy | walka się kończy, zwycięzca, czas z researchu | combat-fight.md |
 | 11 | atak na oddział: cel odchodzi; rozkaz w trakcie walki | luki C20, C21 | raport 45 |
-| 12 | wojownik walczący z cywilem, nadchodzi wrogi wojownik | przełącza się na wojownika | [#20](deviations.md) |
+| 12 | wojownik walczący z cywilem, nadchodzi wrogi wojownik | zostaje przy cywilu i go zabija (jak Remake) | [#20](deviations.md) odrzucone |
 | 13 | dom niszczony w trakcie ataku | rozkaz się kończy, oddział stoi | combat-house-attack.md |
 | 14 | zapis w trakcie walki, z pociskami w locie | hash po wczytaniu jak bieg ciągły (E8 w scenariuszu walki) | determinizm |
 | 15 | zmiana szyku (obrót, rzędy), zatrzymanie w marszu, oddział jednoosobowy | sloty i kierunek | ADR-0009 |

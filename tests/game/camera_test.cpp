@@ -94,13 +94,15 @@ TEST_CASE("cameraTopPad adds the hills lifted over the top edge to 0.75 tiles", 
     CHECK(cameraTopPad(terrain.view()) == Approx(5.25F));
 }
 
-TEST_CASE("clampCamera bounds the centre to the map without a frame", "[game][camera]") {
+TEST_CASE("clampCamera keeps the view's edges on the map without a frame", "[game][camera]") {
+    // zbFull: 640 x 480 at zoom 1 shows 16 x 12 tiles, so the centre stays 8 and 6 tiles from the edges,
+    // and the top may show the 0.75 tile pad above row 0.
     const Camera topLeft = clamped(-100.0F, -100.0F, 1.0F, kMap64, kSmallView);
-    CHECK(topLeft.centreX == 0.0F);
-    CHECK(topLeft.centreY == 0.0F);
+    CHECK(topLeft.centreX == 8.0F);
+    CHECK(topLeft.centreY == 5.25F);
     const Camera bottomRight = clamped(1000.0F, 1000.0F, 1.0F, kMap64, kSmallView);
-    CHECK(bottomRight.centreX == 64.0F);
-    CHECK(bottomRight.centreY == 64.0F);
+    CHECK(bottomRight.centreX == 56.0F);
+    CHECK(bottomRight.centreY == 58.0F);
 }
 
 TEST_CASE("clampCamera bounds the centre to the frame, edges included", "[game][camera]") {
@@ -115,9 +117,10 @@ TEST_CASE("clampCamera bounds the centre to the frame, edges included", "[game][
     const Camera inside = clamped(12.5F, 21.5F, 1.0F, map, kSmallView);
     CHECK(inside.centreX == 12.5F);
     CHECK(inside.centreY == 21.5F);
-    // A view larger than the frame (zoom 0.5 in 640 x 480 shows 32 x 24 tiles) is not centred.
+    // A view larger than the frame (zoom 0.5 in 640 x 480 shows 32 x 24 tiles) is not centred on it, but
+    // its edges still stay on the map: the centre is at least 16 tiles from the left edge.
     const Camera wide = clamped(11.0F, 21.0F, 0.5F, map, kSmallView);
-    CHECK(wide.centreX == 11.0F);
+    CHECK(wide.centreX == 16.0F);
     CHECK(wide.centreY == 21.0F);
 }
 
@@ -216,10 +219,10 @@ TEST_CASE("Backspace resets the zoom to 1 and only clamps the position", "[game]
     CHECK(camera.centreX == 64.0F);
     CHECK(camera.centreY == 64.0F);
 
-    Camera outside{-3.0F, 64.0F, 3.0F}; // the centre is bound to the map at any zoom
+    Camera outside{-3.0F, 64.0F, 3.0F}; // the view stays on the map at any zoom: 8 tiles from the edge
     updateCamera(outside, input, 0.0F, kMap128, kSmallView);
     CHECK(outside.zoom == 1.0F);
-    CHECK(outside.centreX == 0.0F);
+    CHECK(outside.centreX == 8.0F);
 }
 
 TEST_CASE("arrows pan 15 tiles per second at zoom 1, slower when zoomed in", "[game][camera]") {
