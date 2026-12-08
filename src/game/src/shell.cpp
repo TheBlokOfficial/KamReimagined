@@ -11,6 +11,7 @@
 #include <kr/core/version.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/house_work_sounds.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
@@ -286,53 +287,54 @@ namespace kr::game {
     }
 
     void Shell::loadClickSounds() {
-        const std::filesystem::path kam = resolveKamDir(m_options);
+        const std::filesystem::path packDir = m_options.dataDir / "packs";
         // The original click is sound 9 of the effects bank (TKMSoundEffectOriginal.sfxClick); the stone
         // buttons use Remake's own ButtonClick.wav, falling back to the original click when it is missing.
-        const auto bank = data::readSoundBank(kam / "data" / "sfx" / "sounds.dat");
-        if (bank.bank) {
-            if (const data::SoundClip* clip = bank.bank->clip(kClickOrdinal)) {
+        const auto bank = data::readSoundPack(packDir / "sounds.krpk");
+        if (bank.ok()) {
+            if (const data::SoundClip* clip = bank.value.clip(kClickOrdinal)) {
                 m_flatClick = m_audio->addSound(clip->samples, clip->sampleRate);
                 m_buttonClick = m_flatClick;
             }
-            m_soundDirector.emplace(*m_audio, *bank.bank);
+            m_soundDirector.emplace(*m_audio, bank.value);
             // English speech; a missing file or table leaves the units mute (ADR-0028).
             auto voices = data::readUnitVoices(m_options.dataDir / "sound" / "voices.json");
             if (voices.ok()) {
-                m_soundDirector->setVoices(kam / "data" / "sfx" / "speech.eng", std::move(voices.table));
+                m_soundDirector->setVoices(packDir / "speech" / "eng", std::move(voices.table));
             } else {
                 std::fprintf(stderr, "warning: %s; no unit voices\n", voices.error.toString().c_str());
             }
             auto houseWork = data::readHouseWorkSounds(m_options.dataDir / "sound" / "house_work.json");
             if (houseWork.ok()) {
-                m_soundDirector->setHouseWork(std::move(houseWork.table), *bank.bank);
+                m_soundDirector->setHouseWork(std::move(houseWork.table), bank.value);
             } else {
                 std::fprintf(stderr, "warning: %s; no house work sounds\n",
                              houseWork.error.toString().c_str());
             }
             auto workerSteps = data::readWorkerStepSounds(m_options.dataDir / "sound" / "worker_steps.json");
             if (workerSteps.ok()) {
-                m_soundDirector->setWorkerSteps(std::move(workerSteps.table), *bank.bank);
+                m_soundDirector->setWorkerSteps(std::move(workerSteps.table), bank.value);
             } else {
                 std::fprintf(stderr, "warning: %s; no worker step sounds\n",
                              workerSteps.error.toString().c_str());
             }
         } else {
-            std::fprintf(stderr, "warning: %s; no click sounds\n", bank.error.c_str());
+            std::fprintf(stderr, "warning: %s; no click sounds\n", bank.message.c_str());
         }
-        const auto wav = data::readWavFile(kam / "Sounds" / "UI" / "ButtonClick.wav");
+        const auto wav = data::readWavFile(packDir / "sounds" / "UI" / "ButtonClick.wav");
         if (wav.clip) {
             m_buttonClick = m_audio->addSound(wav.clip->samples, wav.clip->sampleRate);
         }
         if (m_soundDirector) {
             for (const bool victory : {true, false}) {
                 const auto outcome =
-                    data::readWavFile(kam / "Sounds" / "Misc" / (victory ? "Victory.wav" : "Defeat.wav"));
+                    data::readWavFile(packDir / "sounds" / "Misc" / (victory ? "Victory.wav" : "Defeat.wav"));
                 if (outcome.clip) {
                     m_soundDirector->setOutcomeSound(victory, *outcome.clip);
                 }
             }
-            const auto trade = data::readWavFile(kam / "Sounds" / "Buildings" / "MarketPlace" / "Trade.wav");
+            const auto trade =
+                data::readWavFile(packDir / "sounds" / "Buildings" / "MarketPlace" / "Trade.wav");
             if (trade.clip) {
                 m_soundDirector->setTradeSound(*trade.clip);
             }

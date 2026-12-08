@@ -10,6 +10,7 @@
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -111,8 +112,9 @@ TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][
     const fs::path second = freshDir("kr_pack_import_b");
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, first).empty());
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, second).empty());
-    for (const char* name :
-         {"defines.krpk", "fonts.krpk", "texts/locales.json", "texts/game_texts.eng.json", "manifest.json"}) {
+    for (const char* name : {"defines.krpk", "fonts.krpk", "sounds.krpk", "texts/locales.json",
+                             "texts/game_texts.eng.json", "speech/eng/militia/attack0.wav",
+                             "music/01 - Spirit.mp2", "sounds/Misc/Victory.wav", "manifest.json"}) {
         INFO(name);
         const auto a = kr::data::readTextFile(first / name);
         const auto b = kr::data::readTextFile(second / name);
@@ -261,4 +263,19 @@ TEST_CASE("the sprite packs read equal the archives read from the install", "[as
         REQUIRE(fromInstall.ok());
         CHECK(fromPack.value == fromInstall.file.sprites);
     }
+}
+
+TEST_CASE("the sound bank read from the pack equals the one read from the install, props rates included",
+          "[asset_import][packs][kam]") {
+    if (kamDir() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path dir = freshDir("kr_pack_import_sounds");
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
+    const auto fromPack = kr::data::readSoundPack(dir / "sounds.krpk");
+    INFO(fromPack.message);
+    REQUIRE(fromPack.ok());
+    const auto fromInstall = kr::data::readSoundBank(fs::path(kamDir()) / "data" / "sfx" / "sounds.dat");
+    REQUIRE(fromInstall.bank);
+    CHECK(fromPack.value.clips == fromInstall.bank->clips);
 }
