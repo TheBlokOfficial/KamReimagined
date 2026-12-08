@@ -39,7 +39,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | A1 | Zasoby | Importer etap 1: wszystkie odczyty Remake'a w runtime przez importer (sprite'y, definicje, `tiles.json`, paleta, czcionki, teksty, dźwięki, muzyka; [mapa P1](recon/p1-package-recon/mapping.md)), pochodzenie każdego wpisu w manifeście; [ADR-0035](decisions/0035-runtime-packs-and-provenance-manifest.md), [nota](design/runtime-packs.md), [mapa](recon/a1-importer-recon/mapping.md); plasterki S1–S7 poniżej | — | | | |
-| A1-S2c | Zasoby | Odcisk reguł `rulesFingerprint(dataDir, packDir)` z ładunków paczki (stare zapisy niezgodne), `.dat` poza paczką gry; opus | 1300/560 łącznie S2a–c | jw. | | | |
 | A1-S3 | Zasoby | Sprite'y: sześć paczek, loadery z `packDir`, `.rxx` nie jest już dostarczane | 250/500 | | | |
 | A1-S4 | Zasoby | Teksty (JSON per język, `locales.json`) i czcionki w paczce, ładowanie z `packDir` | 350/600 | | | |
 | A1-S5 | Zasoby | Dźwięki i muzyka: paczka banku dźwięków, kopiowane drzewa WAV/muzyki z wierszami manifestu | 200/400 | | | |
