@@ -1,8 +1,8 @@
 # Session 170 handover: D6 writers, then the old architecture documents
 
 **In flight.** D6 is mapped: `docs/recon/d6-combat-recon/map.md` gives two trees (`architecture/movement/` 18 files,
-`architecture/combat/` 10 files) and eight writers W1–W8. They were stopped before writing anything because too many
-agents ran at once; relaunch at most three or four at a time. Decisions already given to them: removed modes
+`architecture/combat/` 10 files) and eight writers W1–W8. They were stopped before writing anything because the session's
+budget was nearly spent; a fresh session can launch all eight at once. Decisions already given to them: removed modes
 (ADR-0012, ADR-0013) get one "removed" line; D6 owns the `Unit` record and action/task machinery; the UI side
 (`src/game` group_march, group_attack, group_panel, unit_pick) is D7; fog rules on orders get one pointer to the fog
 docs; "No dedicated test." where nothing tests a mechanism; what a design note proposes but the code lacks goes under
