@@ -1,3 +1,4 @@
+#include <kr/asset_import/input_files.hpp>
 #include <kr/asset_import/pack_import.hpp>
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/house_dat.hpp>
@@ -254,6 +255,15 @@ namespace kr::asset_import {
         const ProvenanceTableResult table = parseProvenanceTable(*tableText);
         if (!table.ok()) {
             return tablePath.generic_string() + ": " + table.error;
+        }
+
+        const std::filesystem::path recordPath = assetsSrc / "import" / "input_files.json";
+        const std::optional<std::string> recordText = data::readTextFile(recordPath);
+        if (!recordText) {
+            return recordPath.generic_string() + ": cannot read the file";
+        }
+        if (std::string error = checkInputFiles(kamDir, *recordText); !error.empty()) {
+            return error;
         }
 
         std::vector<EmittedItem> items;

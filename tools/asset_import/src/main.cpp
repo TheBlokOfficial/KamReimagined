@@ -6,10 +6,15 @@
 // --events <dataDir>/events/<campaign>/<mission>.events.json (the mission events, only when there are any).
 //
 // Usage: asset_import --packs <kamDir> <assetsSrc> <outDir>
-// Builds the runtime packs and their provenance manifest into <outDir> (ADR-0035).
+// Builds the runtime packs and their provenance manifest into <outDir> (ADR-0035). Refuses an install whose
+// files differ from assets_src/import/input_files.json.
+//
+// Usage: asset_import --record-inputs <kamDir> <assetsSrc>
+// Rewrites <assetsSrc>/import/input_files.json from the install (only to adopt a new Remake version).
 
 #include <kr/asset_import/campaign_script.hpp>
 #include <kr/asset_import/event_script.hpp>
+#include <kr/asset_import/input_files.hpp>
 #include <kr/asset_import/pack_import.hpp>
 #include <kr/asset_import/unlock_script.hpp>
 #include <kr/data/json.hpp>
@@ -110,6 +115,23 @@ int main(int argc, char** argv) {
             return 2;
         }
         const std::string error = kr::asset_import::importPacks(argv[2], argv[3], argv[4]);
+        if (!error.empty()) {
+            std::fprintf(stderr, "asset_import: %s\n", error.c_str());
+            return 1;
+        }
+        return 0;
+    }
+    if (argc > 1 && std::strcmp(argv[1], "--record-inputs") == 0) {
+        if (argc != 4) {
+            std::fprintf(stderr, "usage: asset_import --record-inputs <kamDir> <assetsSrc>\n");
+            return 2;
+        }
+        std::string text;
+        std::string error = kr::asset_import::recordInputFiles(argv[2], text);
+        const fs::path recordPath = fs::path(argv[3]) / "import" / "input_files.json";
+        if (error.empty() && !kr::data::writeTextFileAtomic(recordPath, text)) {
+            error = "cannot write " + recordPath.string();
+        }
         if (!error.empty()) {
             std::fprintf(stderr, "asset_import: %s\n", error.c_str());
             return 1;

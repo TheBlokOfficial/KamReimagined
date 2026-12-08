@@ -1,0 +1,260 @@
+{
+    "format": 1,
+    "files": [
+        {
+            "path": "data/gfx/pal0.bbm",
+            "size": 1358,
+            "hash": "48fdd7357009c79a"
+        },
+        {
+            "path": "data/defines/mapelem.dat",
+            "size": 25146,
+            "hash": "5089ef2ec0c42816"
+        },
+        {
+            "path": "data/defines/houses.dat",
+            "size": 51052,
+            "hash": "26bc928e7df5fa2a"
+        },
+        {
+            "path": "data/defines/unit.dat",
+            "size": 339498,
+            "hash": "5cf29e3469e3667b"
+        },
+        {
+            "path": "data/defines/tiles.json",
+            "size": 89503,
+            "hash": "20ec313e62243384"
+        },
+        {
+            "path": "data/Sprites/Tileset.rxx",
+            "size": 447964,
+            "hash": "1cd0b32ee899e774"
+        },
+        {
+            "path": "data/Sprites/Trees_a.rxx",
+            "size": 544618,
+            "hash": "3ca90cdeaaea6a32"
+        },
+        {
+            "path": "data/Sprites/Units_a.rxx",
+            "size": 5958654,
+            "hash": "787ff35819547231"
+        },
+        {
+            "path": "data/Sprites/Houses_a.rxx",
+            "size": 2217462,
+            "hash": "523f303dbd7e4d27"
+        },
+        {
+            "path": "data/Sprites/GUI_a.rxx",
+            "size": 839672,
+            "hash": "475b51d4f7666f1d"
+        },
+        {
+            "path": "data/Sprites/GUIMain.rxx",
+            "size": 2681916,
+            "hash": "ec623bdd02699f8c"
+        },
+        {
+            "path": "data/locales.txt",
+            "size": 2962,
+            "hash": "d2f70f2aed91e312"
+        },
+        {
+            "path": "data/gfx/fonts/outline.fntx",
+            "size": 2676841,
+            "hash": "e15cb8f5033aabbd"
+        },
+        {
+            "path": "data/gfx/fonts/grey.fntx",
+            "size": 2155414,
+            "hash": "2aba3b3ed24ad725"
+        },
+        {
+            "path": "data/gfx/fonts/metal.fntx",
+            "size": 2868119,
+            "hash": "01a6fcdde6b63369"
+        },
+        {
+            "path": "data/gfx/fonts/game.fntx",
+            "size": 1368769,
+            "hash": "581f77276a0bfb5a"
+        },
+        {
+            "path": "data/gfx/fonts/mini.fntx",
+            "size": 7200,
+            "hash": "d64d6c5e433da176"
+        },
+        {
+            "path": "data/gfx/fonts/antiqua.fntx",
+            "size": 2096126,
+            "hash": "7135f7bef0d82bcb"
+        },
+        {
+            "path": "data/sfx/sounds.dat",
+            "size": 785365,
+            "hash": "c5df2bcc3913746f"
+        },
+        {
+            "path": "Sounds/UI/ButtonClick.wav",
+            "size": 592,
+            "hash": "01713d3c77bfa587"
+        },
+        {
+            "path": "Sounds/Misc/Victory.wav",
+            "size": 523380,
+            "hash": "ee9ab7589a74a3c3"
+        },
+        {
+            "path": "Sounds/Misc/Defeat.wav",
+            "size": 1946352,
+            "hash": "ae9477d9a54a52ac"
+        },
+        {
+            "path": "Sounds/Buildings/MarketPlace/Trade.wav",
+            "size": 11977,
+            "hash": "6e13be70ff0de2c6"
+        },
+        {
+            "path": "data/text/text.bel.libx",
+            "size": 32703,
+            "hash": "e8b7a0ef325275f2"
+        },
+        {
+            "path": "data/text/text.bul.libx",
+            "size": 35564,
+            "hash": "5d421c026aa036fd"
+        },
+        {
+            "path": "data/text/text.chn.libx",
+            "size": 41720,
+            "hash": "e18451cc7739652f"
+        },
+        {
+            "path": "data/text/text.cze.libx",
+            "size": 45453,
+            "hash": "c2e59d37ec312c6d"
+        },
+        {
+            "path": "data/text/text.dut.libx",
+            "size": 48056,
+            "hash": "94f06179d139098e"
+        },
+        {
+            "path": "data/text/text.eng.libx",
+            "size": 43417,
+            "hash": "9db4dbb7c1ba2293"
+        },
+        {
+            "path": "data/text/text.est.libx",
+            "size": 18587,
+            "hash": "06d2c9e44fcc64b0"
+        },
+        {
+            "path": "data/text/text.fin.libx",
+            "size": 26053,
+            "hash": "b4609b84031483b6"
+        },
+        {
+            "path": "data/text/text.fre.libx",
+            "size": 52302,
+            "hash": "9e0845dad58f8ad8"
+        },
+        {
+            "path": "data/text/text.ger.libx",
+            "size": 47078,
+            "hash": "a117a2f2b7939d7c"
+        },
+        {
+            "path": "data/text/text.hun.libx",
+            "size": 49486,
+            "hash": "45a4605410845500"
+        },
+        {
+            "path": "data/text/text.ita.libx",
+            "size": 34899,
+            "hash": "f3c75f4ddd24566f"
+        },
+        {
+            "path": "data/text/text.jpn.libx",
+            "size": 23140,
+            "hash": "b8fdad21f7b863cd"
+        },
+        {
+            "path": "data/text/text.kor.libx",
+            "size": 22653,
+            "hash": "db7d8940326f0249"
+        },
+        {
+            "path": "data/text/text.lit.libx",
+            "size": 11578,
+            "hash": "55eef671fb3970eb"
+        },
+        {
+            "path": "data/text/text.nor.libx",
+            "size": 21172,
+            "hash": "74f41a0fdd621e99"
+        },
+        {
+            "path": "data/text/text.pol.libx",
+            "size": 47275,
+            "hash": "5e2be934fe894b25"
+        },
+        {
+            "path": "data/text/text.ptb.libx",
+            "size": 49969,
+            "hash": "88d350d0205c08c1"
+        },
+        {
+            "path": "data/text/text.rom.libx",
+            "size": 17418,
+            "hash": "dc504676fbee6b35"
+        },
+        {
+            "path": "data/text/text.rus.libx",
+            "size": 78761,
+            "hash": "47367e2e5124d5ce"
+        },
+        {
+            "path": "data/text/text.slv.libx",
+            "size": 20838,
+            "hash": "2e76806866f8efa9"
+        },
+        {
+            "path": "data/text/text.spa.libx",
+            "size": 49813,
+            "hash": "c27e21c055127bd5"
+        },
+        {
+            "path": "data/text/text.srb.libx",
+            "size": 32592,
+            "hash": "c56b2220dc7f3c7f"
+        },
+        {
+            "path": "data/text/text.svk.libx",
+            "size": 22940,
+            "hash": "8fe2064b846c2d2e"
+        },
+        {
+            "path": "data/text/text.swe.libx",
+            "size": 20639,
+            "hash": "82495ef42dd1cc04"
+        },
+        {
+            "path": "data/text/text.tur.libx",
+            "size": 20837,
+            "hash": "3f34b5e322997889"
+        },
+        {
+            "path": "data/text/text.ukr.libx",
+            "size": 74797,
+            "hash": "df5360fb2131bd4f"
+        },
+        {
+            "path": "data/text/text.vie.libx",
+            "size": 11048,
+            "hash": "f7e81a933a8a469f"
+        }
+    ]
+}
