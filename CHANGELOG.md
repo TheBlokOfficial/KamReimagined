@@ -5,6 +5,21 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
+- Hungry citizens without a home go to the inn to eat.
+- A school's fill order takes the slot its first unit frees by starting.
+- Units and field fences are lit by the fog per pixel at the fog's edge.
+- Only citizens that have their own hand-layer frames draw it.
+- The unit portrait in the house and unit panels lifts less on hover.
+- Menu lists repeat Up, Down, Page Up and Page Down while the key is held.
+- The single-map description is a scrollable memo with coloured Author and Version lines.
+- The in-game load list takes the keyboard focus, and the camera ignores the keys meanwhile.
+- Game time on the in-game menu page runs live.
+- The location dropdown shows its caption while no map is selected.
+
+## [0.2.0] - 2026-12-08
+
 - Portable zip package, no console window.
 - Player and developer modes (`--player`, `--dev`); the package starts in player mode, where every game entry is
   greyed out until its area is finished. Only Settings and Exit are active. A "Developer mode" checkbox in Options

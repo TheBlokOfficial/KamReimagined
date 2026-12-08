@@ -6,7 +6,7 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 
 ## Fazy
 
-Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.2.0.
+Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.2.1.
 
 | Faza | Zakres | Status | Wersja |
 |---|---|:---:|:---:|
