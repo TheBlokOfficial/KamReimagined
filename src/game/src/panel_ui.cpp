@@ -622,6 +622,15 @@ namespace kr::game {
         }
     }
 
+    void PanelUi::setMatchInfo(const std::string& mapName, std::int64_t tickCount) {
+        m_mapName = mapName;
+        m_tickCount = tickCount;
+        if (m_menuPage == MenuPage::Menu) {
+            m_tree.control(m_menuTime).text = formatGameTime(m_tickCount);
+            m_tree.control(m_menuMap).text = m_mapName;
+        }
+    }
+
     void PanelUi::openMenuPage(MenuPage page) {
         if (m_menuPage == MenuPage::None) {
             m_tree.control(m_menuTime).text = formatGameTime(m_tickCount);

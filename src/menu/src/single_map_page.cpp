@@ -24,8 +24,9 @@ namespace kr::menu {
         constexpr int kButtonWidth = (kHalf - 6) / 2;
         constexpr int kRadioHeight = 60;
         constexpr int kDescriptionHeight = 300;
-        constexpr int kStartLocationText = 530; // "Start location"
-        constexpr int kLocationText = 561;      // "Location %d"
+        constexpr int kStartLocationText = 530;   // "Start location"
+        constexpr int kLocationText = 561;        // "Location %d"
+        constexpr int kLocationCaptionText = 300; // "Location", shown while no map is selected
         constexpr int kLocationX = 205;
         constexpr int kLocationLabelY = 330;
         constexpr int kLocationWidth = 150;
@@ -105,10 +106,8 @@ namespace kr::menu {
         // Left half: the title and the description of the selected map.
         m_title = tree.addLabel({kPadSide, kPadVert, kHalf, 20}, "", ui::FontId::Outline, page,
                                 ui::TextAlign::Center);
-        tree.addBevel({kPadSide, kPadVert + 20, kHalf, kDescriptionHeight}, page);
-        m_description = tree.addLabel({kPadSide + 5, kPadVert + 25, kHalf - 10, kDescriptionHeight - 10}, "",
-                                      ui::FontId::Metal, page);
-        tree.control(m_description).wrap = true;
+        m_description =
+            tree.addMemo({kPadSide, kPadVert + 20, kHalf, kDescriptionHeight}, ui::FontId::Metal, page);
         // Remake's coordinates, relative to the description panel; the minimap's space to the left stays
         // empty until it is built.
         tree.addLabel({kPadSide + kLocationX, kPadVert + kLocationLabelY, kLocationWidth, 20},
@@ -117,6 +116,7 @@ namespace kr::menu {
             {kPadSide + kLocationX, kPadVert + kLocationLabelY + 20, kLocationWidth, 20}, page);
         tree.control(m_location).font = ui::FontId::Metal;
         tree.control(m_location).enabled = false;
+        tree.setDropdownEmptyCaption(m_location, texts.text(kLocationCaptionText));
         m_locationFormat = texts.text(kLocationText);
         tree.addLabel({kPadSide + kHalf - kColorWidth, kPadVert + kLocationLabelY, kColorWidth, 20},
                       texts.text(kColorText), ui::FontId::Metal, page);
@@ -320,7 +320,7 @@ namespace kr::menu {
         }
         if (m_selected == ui::kNoListKey) {
             tree.control(m_title).text.clear();
-            tree.control(m_description).text.clear();
+            tree.setMemoText(m_description, {});
             return;
         }
         const content::MapEntry& entry = m_entries[static_cast<std::size_t>(m_selected)];
@@ -330,12 +330,12 @@ namespace kr::menu {
             text += "\n\n";
         }
         if (!entry.texts.author.empty()) {
-            text += m_authorLabel + ": " + entry.texts.author + "\n";
+            text += "[$00B0FF]" + m_authorLabel + ":[] " + entry.texts.author + "\n";
         }
         if (!entry.texts.version.empty()) {
-            text += m_versionLabel + ": " + entry.texts.version;
+            text += "[$7070FF]" + m_versionLabel + ":[] " + entry.texts.version;
         }
-        tree.control(m_description).text = std::move(text);
+        tree.setMemoText(m_description, std::move(text));
     }
 
     void SingleMapPage::refill(ui::UiTree& tree) {

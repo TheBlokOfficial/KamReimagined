@@ -10,10 +10,10 @@ namespace kr::ui {
 
         using render::UiColor;
 
-        constexpr float kButtonHover = 0.15F;   // white overlay of a 3D button
-        constexpr float kButtonDisabled = 0.5F; // black overlay of a disabled 3D button
-        constexpr int kStoneBackground = 402;   // GUI.rxx background of the bsGame button
-        constexpr int kMenuBackground = 9;      // GUIMain.rxx background of the bsMenu button
+        constexpr float kButtonHover = 0.15F;                 // white overlay of a 3D button
+        constexpr float kButtonDisabled = 0.5F;               // black overlay of a disabled 3D button
+        constexpr int kStoneBackground = 402;                 // GUI.rxx background of the bsGame button
+        constexpr int kMenuBackground = 9;                    // GUIMain.rxx background of the bsMenu button
         constexpr std::uint32_t kGray = 0xFF808080U;          // icGray, the caption of a disabled button
         constexpr std::uint32_t kLabelDisabled = 0xFF888888U; // a disabled label
         constexpr std::uint32_t kBlack = 0xFF000000U;         // the shadow of a bar caption
@@ -957,6 +957,11 @@ namespace kr::ui {
             const int width = abs.width - abs.height - 8;
             drawText(list, c.font, state.items[static_cast<std::size_t>(state.selected)].text, abs.x + 4,
                      abs.y + 4, options, width);
+        } else if (!state.emptyCaption.empty()) {
+            TextOptions options;
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            drawText(list, c.font, state.emptyCaption, abs.x + 4, abs.y + 4, options,
+                     abs.width - abs.height - 8);
         }
     }
 

@@ -259,6 +259,7 @@ namespace kr::ui {
     struct DropState {
         std::vector<DropItem> items;
         int selected = -1;
+        std::string emptyCaption; // drawn in the box while nothing is selected
         int topRow = 0;
         int pointerRow = -1;      // the row the pointer was last over while open, so a bounce is decided once
         bool onScrollBar = false; // the held press began on the list's scroll bar
@@ -361,6 +362,10 @@ namespace kr::ui {
         ControlId addDropdown(Box box, ControlId parent = kNoControl);
         void setDropdownItems(ControlId id, std::vector<DropItem> items);
         void setDropdownSelected(ControlId id, int index);
+        // The text the box shows while no row is selected (Remake's default caption).
+        void setDropdownEmptyCaption(ControlId id, std::string text) {
+            m_drops.at(id).emptyCaption = std::move(text);
+        }
         [[nodiscard]] const std::vector<DropItem>& dropdownItems(ControlId id) const {
             return m_drops.at(id).items;
         }

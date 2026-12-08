@@ -175,13 +175,13 @@ namespace kr::ui {
         const int current = list.selectedRow();
         const int page = std::max(1, list.visibleRows(height));
         int target = current;
-        if (input.wasPressed(Key::Up)) {
+        if (input.wasTyped(Key::Up)) {
             target = current - 1;
-        } else if (input.wasPressed(Key::Down)) {
+        } else if (input.wasTyped(Key::Down)) {
             target = current + 1;
-        } else if (input.wasPressed(Key::PageUp)) {
+        } else if (input.wasTyped(Key::PageUp)) {
             target = current - page;
-        } else if (input.wasPressed(Key::PageDown)) {
+        } else if (input.wasTyped(Key::PageDown)) {
             target = current + page;
         } else if (input.wasPressed(Key::Home)) {
             target = 0;

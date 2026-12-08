@@ -380,12 +380,9 @@ namespace kr::game {
             return choice;
         }
 
-        // The map name and game time the menu page shows; read when the page opens, as Remake refreshes
-        // them on page show.
-        void setMatchInfo(const std::string& mapName, std::int64_t tickCount) {
-            m_mapName = mapName;
-            m_tickCount = tickCount;
-        }
+        // The map name and game time the menu page shows; the rows follow while the page is shown, so the
+        // time runs live (Remake refreshes only on page show).
+        void setMatchInfo(const std::string& mapName, std::int64_t tickCount);
 
         // The rows the goals page shows (describeGoals) and the title (the decided banner, else "Goals");
         // called every frame, assigns only what changed.
@@ -445,6 +442,9 @@ namespace kr::game {
 
         // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
         [[nodiscard]] bool textFocus() const noexcept { return m_menuPage == MenuPage::Save; }
+        // Whether a list with the keyboard focus is shown (the Load page's): its arrow and page keys then
+        // belong to it, and the camera must not scroll or zoom with them.
+        [[nodiscard]] bool listFocus() const noexcept { return m_menuPage == MenuPage::Load; }
         // Edits the Save page's field with this frame's characters and keys; call before update().
         void updateText(const platform::Input& input);
 
