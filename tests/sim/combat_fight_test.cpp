@@ -65,7 +65,6 @@ namespace {
         melee.directionMultipliers = {1, 2, 3, 4, 5};
         melee.searchRange100 = 100;
         melee.diagonalSearchRange100 = 142;
-        melee.keepRange100 = 142;
         melee.minRange100 = 50;
         melee.stormSearchRange100 = 142;
         return melee;

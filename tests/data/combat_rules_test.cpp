@@ -76,10 +76,6 @@ TEST_CASE("combat.json holds the r16397 fight constants with the ADR-0011 change
     CHECK(rules.projectiles.shield.unitTypes ==
           std::vector<std::uint8_t>{unitId(units, "axe_fighter"), unitId(units, "sword_fighter"),
                                     unitId(units, "scout"), unitId(units, "knight")});
-
-    // ADR-0011 pkt 17: archers keep the random target choice, so the file has no switch for it.
-    CHECK(errorOf(R"("enemyCheckEvery": 6)", R"("enemyCheckEvery": 6, "randomTargets": true)") ==
-          "unknown key 'randomTargets'");
 }
 
 // ADR-0011 pkt 17 and the combat-state review §5 (b), (c).

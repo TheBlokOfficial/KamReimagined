@@ -97,10 +97,7 @@ namespace kr::data {
 
         bool readWalk(const JsonValue& root, WalkRules& rules, JsonError& error) {
             JsonValue s;
-            return readSection(root, "walk", {"followNodesDivisor", "attackHouseRetry", "closestTileDepth"},
-                               s, error) &&
-                   readIntegerMember(s, "followNodesDivisor", rules.followNodesDivisor, error,
-                                     std::uint8_t{1}) &&
+            return readSection(root, "walk", {"attackHouseRetry", "closestTileDepth"}, s, error) &&
                    readIntegerMember(s, "attackHouseRetry", rules.attackHouseRetry, error, std::uint16_t{1},
                                      kMaxTicks) &&
                    readIntegerMember(s, "closestTileDepth", rules.closestTileDepth, error, std::uint16_t{1},

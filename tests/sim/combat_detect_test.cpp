@@ -69,7 +69,6 @@ namespace {
         combat.detect.enemyCheckEvery = 6;
         combat.melee.searchRange100 = 100;
         combat.melee.diagonalSearchRange100 = 142;
-        combat.melee.keepRange100 = 142;
         combat.melee.minRange100 = 50;
         combat.melee.stormSearchRange100 = 142;
         combat.ranged.minRange100 = 400;

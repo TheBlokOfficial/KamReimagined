@@ -1,5 +1,5 @@
 {
-  "detect": {"enemyCheckEvery": 6, "passingByRange100": 0},
+  "detect": {"enemyCheckEvery": 6},
   "melee": {
     "strikeStep": 5,
     "pauseSteps": [0, 3, 6],
@@ -9,7 +9,6 @@
     "directionMultipliers": [1, 2, 3, 4, 5],
     "searchRange100": 100,
     "diagonalSearchRange100": 142,
-    "keepRange100": 142,
     "minRange100": 50,
     "stormSearchRange100": 142
   },
@@ -41,7 +40,7 @@
     "shield": {"types": ["axe_fighter", "sword_fighter", "scout", "knight"], "arrow1e4": 10000, "bolt1e4": 5000, "slingRock1e4": 10000}
   },
   "hitPoints": {"restorePace": 100},
-  "fight": {"afterFightStay": 50, "rangedNoTargetStay": 10, "followDistanceDivisor": 4, "followOctileMinor100": 41},
+  "fight": {"afterFightStay": 50, "followDistanceDivisor": 4, "followOctileMinor100": 41},
   "houseAttack": {
     "meleeDamage": 2,
     "swingTicks": 6,
