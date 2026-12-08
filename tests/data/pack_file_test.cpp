@@ -143,6 +143,27 @@ namespace {
         return sprites;
     }
 
+    // Two 4 x 2 atlases; glyph 'A' sits in atlas 0, 'B' in atlas 1.
+    kr::data::FntxFont sampleFont() {
+        kr::data::FntxFont font;
+        font.baseHeight = 9;
+        font.wordSpacing = 4;
+        font.charSpacing = -1;
+        font.lineSpacing = 2;
+        font.atlasWidth = 4;
+        font.atlasHeight = 2;
+        for (std::uint8_t atlas = 0; atlas < 2; ++atlas) {
+            std::vector<std::uint8_t> pixels(4 * 2 * 4);
+            for (std::size_t i = 0; i < pixels.size(); ++i) {
+                pixels[i] = static_cast<std::uint8_t>(atlas * 100 + i);
+            }
+            font.atlases.push_back(std::move(pixels));
+        }
+        font.glyphs.push_back({'A', 3, 2, 1, 0, 0, 0, 2, 2});
+        font.glyphs.push_back({'B', 4, 2, -1, 1, 1, 0, 3, 2});
+        return font;
+    }
+
     Pack parsedPack(std::vector<std::byte> bytes) {
         auto result = kr::data::parsePack(std::move(bytes));
         INFO(result.message);
@@ -245,6 +266,56 @@ TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]
     CHECK(kr::data::packPayloadFingerprint(sampleUnits()) == 0x5f89d8b5ebf2705dULL);
     CHECK(kr::data::packPayloadFingerprint(sampleTiles()) == 0x7aafe2ade0a7148cULL);
     CHECK(kr::data::packPayloadFingerprint(sampleSprites()) == 0xcbeaa2cea744dabcULL);
+    CHECK(kr::data::packPayloadFingerprint(sampleFont()) == 0x732503c089dd04eeULL);
+    CHECK(kr::data::packPayloadFingerprint(std::vector<std::uint8_t>{}) == 0x08285607b4e2c672ULL);
+}
+
+TEST_CASE("font payloads round-trip, FirstOnly keeps atlas 0, bad glyphs are refused", "[data][pack]") {
+    using kr::data::FntxAtlasSet;
+    kr::data::PackWriter writer;
+    kr::data::addFontToPack(writer, "game", sampleFont());
+    const Pack pack = parsedPack(writer.finish());
+    REQUIRE(pack.entries.size() == 3);
+    CHECK(pack.entries[1].name == "game/atlas/0");
+
+    const auto all = kr::data::readFontFromPack(pack, "game", FntxAtlasSet::All);
+    REQUIRE(all.ok());
+    CHECK(all.value == sampleFont());
+
+    const auto first = kr::data::readFontFromPack(pack, "game", FntxAtlasSet::FirstOnly);
+    REQUIRE(first.ok());
+    CHECK(first.value.atlases.size() == 1);
+    CHECK(first.value.atlases[0] == sampleFont().atlases[0]);
+    REQUIRE(first.value.glyphs.size() == 1);
+    CHECK(first.value.glyphs[0].codePoint == 'A');
+
+    CHECK(kr::data::readFontFromPack(pack, "mini", FntxAtlasSet::All).error == PackError::MissingEntry);
+
+    SECTION("a glyph outside its atlas") {
+        auto bad = sampleFont();
+        bad.glyphs[0].atlasWidth = 5;
+        kr::data::PackWriter badWriter;
+        kr::data::addFontToPack(badWriter, "game", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readFontFromPack(badPack, "game", FntxAtlasSet::All).error == PackError::BadPayload);
+    }
+    SECTION("glyphs out of code point order") {
+        auto bad = sampleFont();
+        std::swap(bad.glyphs[0], bad.glyphs[1]);
+        kr::data::PackWriter badWriter;
+        kr::data::addFontToPack(badWriter, "game", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readFontFromPack(badPack, "game", FntxAtlasSet::All).error == PackError::BadPayload);
+    }
+    SECTION("an atlas that does not match the declared size") {
+        auto bad = sampleFont();
+        bad.atlases[1].pop_back();
+        kr::data::PackWriter badWriter;
+        kr::data::addFontToPack(badWriter, "game", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readFontFromPack(badPack, "game", FntxAtlasSet::All).error == PackError::BadPayload);
+        CHECK(kr::data::readFontFromPack(badPack, "game", FntxAtlasSet::FirstOnly).ok());
+    }
 }
 
 TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][pack]") {

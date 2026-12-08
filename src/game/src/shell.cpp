@@ -541,7 +541,7 @@ namespace kr::game {
     void Shell::switchLanguage(const std::string& code) {
         // The old texts and fonts stay when the files cannot be read (a warning is printed). Fonts already
         // full stay full until the next start.
-        if (auto language = loadUiLanguage(resolveKamDir(m_options), m_options.dataDir, code,
+        if (auto language = loadUiLanguage(m_options.dataDir / "packs", m_options.dataDir, code,
                                            m_settings.display.loadFullFonts || m_ui->fontsFull())) {
             m_ui->setLanguage(std::move(*language));
         }

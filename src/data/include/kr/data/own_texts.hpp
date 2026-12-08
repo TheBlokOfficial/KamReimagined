@@ -35,10 +35,17 @@ namespace kr::data {
         [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     };
 
-    [[nodiscard]] OwnTextsResult parseOwnTexts(std::string_view json, const std::vector<std::string>& chain);
+    // `minId` is the lowest id accepted: kOwnTextBase for our own file, 0 for the game texts the importer
+    // converts from the libx files (texts/game_texts.<code>.json, one language per file).
+    [[nodiscard]] OwnTextsResult parseOwnTexts(std::string_view json, const std::vector<std::string>& chain,
+                                               std::uint32_t minId = kOwnTextBase);
 
     // Reads `path` from disk and parses it; the error's `file` is set to the path.
     [[nodiscard]] OwnTextsResult readOwnTexts(const std::filesystem::path& path,
-                                              const std::vector<std::string>& chain);
+                                              const std::vector<std::string>& chain,
+                                              std::uint32_t minId = kOwnTextBase);
+
+    // The file text for one language in the shape above: ids ascending, absent texts left out.
+    [[nodiscard]] std::string writeOwnTexts(std::string_view code, const TextLibrary& library);
 
 }

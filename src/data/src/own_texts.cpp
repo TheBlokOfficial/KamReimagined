@@ -16,7 +16,8 @@ namespace kr::data {
 
     }
 
-    OwnTextsResult parseOwnTexts(std::string_view json, const std::vector<std::string>& chain) {
+    OwnTextsResult parseOwnTexts(std::string_view json, const std::vector<std::string>& chain,
+                                 std::uint32_t minId) {
         const JsonParseResult parsed = parseJson(json);
         if (!parsed.ok()) {
             return failure(parsed.error);
@@ -33,11 +34,9 @@ namespace kr::data {
             std::uint32_t id = 0;
             const char* end = entry.key.data() + entry.key.size();
             const auto parsedId = std::from_chars(entry.key.data(), end, id);
-            if (parsedId.ec != std::errc{} || parsedId.ptr != end || id < kOwnTextBase ||
-                id > TextLibrary::kMaxId) {
-                return failure(entry.value.error("a text id must be a number from " +
-                                                 std::to_string(kOwnTextBase) + " to " +
-                                                 std::to_string(TextLibrary::kMaxId)));
+            if (parsedId.ec != std::errc{} || parsedId.ptr != end || id < minId || id > TextLibrary::kMaxId) {
+                return failure(entry.value.error("a text id must be a number from " + std::to_string(minId) +
+                                                 " to " + std::to_string(TextLibrary::kMaxId)));
             }
             if (!seen.insert(id).second) {
                 return failure(entry.value.error("a text id is repeated"));
@@ -63,10 +62,11 @@ namespace kr::data {
         return result;
     }
 
-    OwnTextsResult readOwnTexts(const std::filesystem::path& path, const std::vector<std::string>& chain) {
+    OwnTextsResult readOwnTexts(const std::filesystem::path& path, const std::vector<std::string>& chain,
+                                std::uint32_t minId) {
         OwnTextsResult result;
         if (const auto text = readTextFile(path)) {
-            result = parseOwnTexts(*text, chain);
+            result = parseOwnTexts(*text, chain, minId);
         } else {
             result.error.message = "cannot read the file";
         }
@@ -74,6 +74,20 @@ namespace kr::data {
             result.error.file = path.string();
         }
         return result;
+    }
+
+    std::string writeOwnTexts(std::string_view code, const TextLibrary& library) {
+        JsonWriter writer;
+        writer.beginObject();
+        for (std::uint32_t id = 0; id < library.idCount(); ++id) {
+            if (const std::string* text = library.find(id)) {
+                writer.beginObject(std::to_string(id));
+                writer.addString(code, *text);
+                writer.endObject();
+            }
+        }
+        writer.endObject();
+        return writer.finish();
     }
 
 }

@@ -1,9 +1,11 @@
+#include <kr/data/locales_json.hpp>
 #include <kr/data/own_texts.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace kr::data;
@@ -40,6 +42,45 @@ TEST_CASE("own texts: malformed files are errors, not exceptions", "[data][texts
     }
     const auto missing = readOwnTexts("no/such/ui_texts.json", kPolishChain);
     REQUIRE_FALSE(missing.ok());
+}
+
+TEST_CASE("game texts: a written library reads back, ids below the own base allowed with minId 0",
+          "[data][texts]") {
+    TextLibrary library;
+    library.set(0, "zero");
+    library.set(1604, "quote \" newline\n backslash \\ pipe | Pe\xC5\x82ny");
+    library.set(7, ""); // absent, left out
+    const std::string json = writeOwnTexts("pol", library);
+
+    const auto result = parseOwnTexts(json, {"pol"}, 0);
+    REQUIRE(result.ok());
+    REQUIRE(result.libraries.size() == 1);
+    CHECK(*result.libraries[0].find(0) == "zero");
+    CHECK(*result.libraries[0].find(1604) == *library.find(1604));
+    CHECK(result.libraries[0].find(7) == nullptr);
+    CHECK_FALSE(parseOwnTexts(json, {"pol"}).ok()); // the own-texts file still starts at 10000
+}
+
+TEST_CASE("locales.json: a written list reads back, a bad one is an error", "[data][texts]") {
+    LocaleList list;
+    list.locales.push_back({"eng", "English", 1252, false, 0, "", "Remake team"});
+    list.locales.push_back({"rus", "Russian", 1251, true, 7, "eng", ""});
+    const auto result = parseLocalesJson(writeLocalesJson(list));
+    REQUIRE(result.ok());
+    REQUIRE(result.list.locales.size() == 2);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const LocaleInfo& a = result.list.locales[i];
+        const LocaleInfo& b = list.locales[i];
+        CHECK(std::tie(a.code, a.title, a.codepage, a.needsFullFonts, a.flagSpriteId, a.fallbackCode,
+                       a.translatorCredit) == std::tie(b.code, b.title, b.codepage, b.needsFullFonts,
+                                                       b.flagSpriteId, b.fallbackCode, b.translatorCredit));
+    }
+    for (const char* json : {R"({"format": 2, "locales": []})",
+                             R"({"format": 1, "locales": [{"code": "en"}]})", R"({"format": 1})", "[]"}) {
+        INFO(json);
+        CHECK_FALSE(parseLocalesJson(json).ok());
+    }
+    CHECK_FALSE(readLocalesJson("no/such/locales.json").ok());
 }
 
 TEST_CASE("own texts: the shipped file has English for every constant", "[data][texts]") {

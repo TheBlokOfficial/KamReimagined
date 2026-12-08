@@ -188,8 +188,8 @@ namespace kr::game {
             const std::filesystem::path kamDir = resolveKamDir(options);
             if (!kamDir.empty()) {
                 if (step("Reading interface ...")) {
-                    files.ui = loadUiAssets(kamDir, options.dataDir / "packs", options.dataDir,
-                                            request.language, request.fullFonts);
+                    files.ui = loadUiAssets(options.dataDir / "packs", options.dataDir, request.language,
+                                            request.fullFonts);
                 }
                 if (files.ui && step("Reading campaigns ...")) {
                     loadCampaignImages(options.campaignsDir, *files.ui);

@@ -1,8 +1,12 @@
 #include <kr/asset_import/pack_import.hpp>
+#include <kr/data/fntx_file.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/kam_tiles.hpp>
+#include <kr/data/libx_file.hpp>
+#include <kr/data/locales_json.hpp>
 #include <kr/data/map_elements.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/rxx_file.hpp>
@@ -14,6 +18,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -106,7 +111,8 @@ TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][
     const fs::path second = freshDir("kr_pack_import_b");
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, first).empty());
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, second).empty());
-    for (const char* name : {"defines.krpk", "manifest.json"}) {
+    for (const char* name :
+         {"defines.krpk", "fonts.krpk", "texts/locales.json", "texts/game_texts.eng.json", "manifest.json"}) {
         INFO(name);
         const auto a = kr::data::readTextFile(first / name);
         const auto b = kr::data::readTextFile(second / name);
@@ -169,6 +175,62 @@ TEST_CASE("the define payloads read from the pack equal the ones read from the i
     const auto tilesInstall = kr::data::readKamTiles(defines / "tiles.json", kinds.table);
     REQUIRE(tilesInstall.ok());
     CHECK(tiles.value == tilesInstall.tiles);
+}
+
+TEST_CASE("the texts and fonts read from the packs equal the ones read from the install",
+          "[asset_import][packs][kam]") {
+    if (kamDir() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path dir = freshDir("kr_pack_import_texts");
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
+    const fs::path data = fs::path(kamDir()) / "data";
+
+    const auto locales = kr::data::readLocales(data / "locales.txt");
+    REQUIRE(locales.ok());
+    const auto localesPack = kr::data::readLocalesJson(dir / "texts" / "locales.json");
+    INFO(localesPack.error.toString());
+    REQUIRE(localesPack.ok());
+    REQUIRE(localesPack.list.locales.size() == locales.list.locales.size());
+    for (std::size_t i = 0; i < locales.list.locales.size(); ++i) {
+        const auto& a = localesPack.list.locales[i];
+        const auto& b = locales.list.locales[i];
+        CHECK(std::tie(a.code, a.title, a.codepage, a.needsFullFonts, a.flagSpriteId, a.fallbackCode,
+                       a.translatorCredit) == std::tie(b.code, b.title, b.codepage, b.needsFullFonts,
+                                                       b.flagSpriteId, b.fallbackCode, b.translatorCredit));
+        const auto libx = kr::data::readLibx(data / "text" / ("text." + b.code + ".libx"));
+        const auto texts =
+            kr::data::readOwnTexts(dir / "texts" / ("game_texts." + b.code + ".json"), {b.code}, 0);
+        INFO(b.code);
+        if (!libx.ok()) {
+            CHECK_FALSE(texts.ok());
+            continue;
+        }
+        REQUIRE(texts.ok());
+        for (std::uint32_t id = 0; id <= kr::data::TextLibrary::kMaxId; ++id) {
+            const std::string* expected = libx.library.find(id);
+            const std::string* actual = texts.libraries[0].find(id);
+            REQUIRE((expected == nullptr) == (actual == nullptr));
+            if (expected != nullptr) {
+                REQUIRE(*expected == *actual);
+            }
+        }
+    }
+
+    const auto fonts = kr::data::readPack(dir / "fonts.krpk");
+    REQUIRE(fonts.ok());
+    for (const char* name : {"outline", "grey", "metal", "game", "mini", "antiqua"}) {
+        for (const auto set : {kr::data::FntxAtlasSet::All, kr::data::FntxAtlasSet::FirstOnly}) {
+            INFO(name);
+            const auto fromPack = kr::data::readFontFromPack(fonts.pack, name, set);
+            INFO(fromPack.message);
+            REQUIRE(fromPack.ok());
+            const auto fromInstall =
+                kr::data::readFntx(data / "gfx" / "fonts" / (std::string(name) + ".fntx"), set);
+            REQUIRE(fromInstall.ok());
+            CHECK(fromPack.value == fromInstall.font);
+        }
+    }
 }
 
 TEST_CASE("the sprite packs read equal the archives read from the install", "[asset_import][packs][kam]") {
