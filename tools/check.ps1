@@ -48,8 +48,27 @@ try {
 
     $buildArgs = if ($usePreset) { @("--build", "--preset", $Config) } else { @("--build", $BuildDir) }
     if ($Target) { $buildArgs += @("--target", $Target) }
-    cmake @buildArgs
-    if ($LASTEXITCODE -ne 0) { throw "build failed" }
+    $buildLog = Join-Path $env:TEMP ("kr_build_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")
+    cmake @buildArgs > $buildLog 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        # Show the compiler and linker errors here so nobody needs to bypass the queue to see them.
+        $lines = Get-Content $buildLog
+        $hits = for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match 'error:|\berror\b|undefined reference|FAILED:|ld returned') { $i }
+        }
+        $keep = [System.Collections.Generic.SortedSet[int]]::new()
+        foreach ($i in $hits) {
+            for ($j = [Math]::Max(0, $i - 1); $j -le [Math]::Min($lines.Count - 1, $i + 2); $j++) { [void]$keep.Add($j) }
+        }
+        $excerpt = @($keep | ForEach-Object { $lines[$_] })
+        if ($excerpt.Count -eq 0) { $excerpt = @($lines | Select-Object -Last 30) }
+        $excerpt | Select-Object -First 60 | ForEach-Object { Write-Host $_ }
+        if ($excerpt.Count -gt 60) { Write-Host "check: ... excerpt truncated" }
+        Write-Host "check: full build log in $buildLog"
+        throw "build failed"
+    }
+    $lines = Get-Content $buildLog
+    $lines | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
 
     if (-not $NoTests) {
         $testArgs = if ($usePreset) { @("--preset", $(if ($Full) { $Config } else { "$Config-quick" })) } else { @("--test-dir", $BuildDir, "-j", "4") }
