@@ -24,8 +24,9 @@ namespace kr::menu {
         constexpr int kButtonWidth = (kHalf - 6) / 2;
         constexpr int kRadioHeight = 60;
         constexpr int kDescriptionHeight = 300;
-        constexpr int kStartLocationText = 530; // "Start location"
-        constexpr int kLocationText = 561;      // "Location %d"
+        constexpr int kStartLocationText = 530;   // "Start location"
+        constexpr int kLocationText = 561;        // "Location %d"
+        constexpr int kLocationCaptionText = 300; // "Location", shown while no map is selected
         constexpr int kLocationX = 205;
         constexpr int kLocationLabelY = 330;
         constexpr int kLocationWidth = 150;
@@ -115,6 +116,7 @@ namespace kr::menu {
             {kPadSide + kLocationX, kPadVert + kLocationLabelY + 20, kLocationWidth, 20}, page);
         tree.control(m_location).font = ui::FontId::Metal;
         tree.control(m_location).enabled = false;
+        tree.setDropdownEmptyCaption(m_location, texts.text(kLocationCaptionText));
         m_locationFormat = texts.text(kLocationText);
         tree.addLabel({kPadSide + kHalf - kColorWidth, kPadVert + kLocationLabelY, kColorWidth, 20},
                       texts.text(kColorText), ui::FontId::Metal, page);

@@ -56,7 +56,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-021** (2026-11-23) Dropdown leftovers.
   - Keyboard navigation.
   - Scroll bar graphic for lists over 10 rows (wheel only today).
-  - The empty-state caption (T300 "Location" on the location dropdown).
   - Color dropdown does not keep its index across maps.
 - **B-023** (2026-12-04) Minimap roads in the owner's colour as Remake. [#66](design/deviations.md#d66)
   - Remake: `KM_MinimapGame.pas:105-115`; no fields or vineyards, a road tile with a unit takes the unit's colour.
