@@ -93,6 +93,8 @@ namespace kr::data {
         std::array<UnitDirectionLoops, kUnitDatCarryWares> serfCarry{};
         // By file slot, kUnitDatRecordCount entries once parsed. A vector because the records total ~330 KB.
         std::vector<UnitDatRecord> records;
+
+        friend bool operator==(const UnitDatFile&, const UnitDatFile&) = default;
     };
 
     enum class UnitDatError : std::uint8_t {

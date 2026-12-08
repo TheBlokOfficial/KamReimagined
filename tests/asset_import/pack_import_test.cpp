@@ -1,7 +1,10 @@
 #include <kr/asset_import/pack_import.hpp>
+#include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/unit_dat.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -125,4 +128,35 @@ TEST_CASE("the palette read from the pack equals the one read from the install",
     const auto fromInstall = kr::data::readPalette(fs::path(kamDir()) / "data" / "gfx" / "pal0.bbm");
     REQUIRE(fromInstall.ok());
     CHECK(fromPack.value == fromInstall.colors);
+}
+
+TEST_CASE("the define payloads read from the pack equal the ones read from the install",
+          "[asset_import][packs][kam]") {
+    if (kamDir() == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path dir = freshDir("kr_pack_import_defines");
+    REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
+    const auto pack = kr::data::readPack(dir / "defines.krpk");
+    INFO(pack.message);
+    REQUIRE(pack.ok());
+    const fs::path defines = fs::path(kamDir()) / "data" / "defines";
+
+    const auto mapElements = kr::data::readPackValue<kr::data::MapElements>(pack.pack, "mapelem");
+    REQUIRE(mapElements.ok());
+    const auto mapElementsInstall = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(mapElementsInstall.ok());
+    CHECK(mapElements.value == mapElementsInstall.elements);
+
+    const auto houses = kr::data::readPackValue<kr::data::HouseDatFile>(pack.pack, "houses");
+    REQUIRE(houses.ok());
+    const auto housesInstall = kr::data::readHouseDat(defines / "houses.dat");
+    REQUIRE(housesInstall.ok());
+    CHECK(houses.value == housesInstall.file);
+
+    const auto units = kr::data::readPackValue<kr::data::UnitDatFile>(pack.pack, "units");
+    REQUIRE(units.ok());
+    const auto unitsInstall = kr::data::readUnitDat(defines / "unit.dat");
+    REQUIRE(unitsInstall.ok());
+    CHECK(units.value == unitsInstall.file);
 }

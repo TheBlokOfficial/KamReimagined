@@ -48,6 +48,9 @@ namespace kr::data {
         friend bool operator==(const MapElement&, const MapElement&) = default;
     };
 
+    // Indexed by object id.
+    using MapElements = std::array<MapElement, kMapElementCount>;
+
     enum class MapElementsError : std::uint8_t {
         None,
         CannotReadFile,    // file missing, unreadable or larger than kMapElementsMaxFileBytes

@@ -3,7 +3,11 @@
 #include <kr/core/archive.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
+#include <kr/data/anim_loop.hpp>
+#include <kr/data/house_dat.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/unit_dat.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -131,6 +136,153 @@ namespace kr::data {
                 ar.value(color.r);
                 ar.value(color.g);
                 ar.value(color.b);
+            }
+        }
+    };
+
+    // Upper bound of UnitDatFile::records in a pack; the reader always yields exactly this many.
+    inline constexpr std::uint32_t kPackMaxUnitDatRecords = kUnitDatRecordCount;
+
+    namespace detail {
+
+        // Fixed-size arrays (nested or not) carry no count: their size is part of the layout.
+        template <class Ar, class Array> void visitPackArray(Ar& ar, Array& array) {
+            for (auto& element : array) {
+                if constexpr (core::ArchiveValue<std::remove_cvref_t<decltype(element)>>) {
+                    ar.value(element);
+                } else {
+                    visitPackArray(ar, element);
+                }
+            }
+        }
+
+        template <class Ar, class Self> void visitPackAnimLoop(Ar& ar, Self& loop) {
+            visitPackArray(ar, loop.steps);
+            ar.value(loop.count);
+            ar.value(loop.moveX);
+            ar.value(loop.moveY);
+            ar.check(loop.count <= kAnimLoopMaxSteps);
+        }
+
+        template <class Ar, class Loops> void visitPackAnimLoops(Ar& ar, Loops& loops) {
+            for (auto& loop : loops) {
+                visitPackAnimLoop(ar, loop);
+            }
+        }
+
+        template <class Ar, class Self> void visitPackHouseRecord(Ar& ar, Self& record) {
+            ar.value(record.stonePic);
+            ar.value(record.woodPic);
+            ar.value(record.woodPal);
+            ar.value(record.stonePal);
+            visitPackArray(ar, record.supplyIn);
+            visitPackArray(ar, record.supplyOut);
+            visitPackAnimLoops(ar, record.anims);
+            ar.value(record.woodPicSteps);
+            ar.value(record.stonePicSteps);
+            ar.value(record.entranceOffsetX);
+            ar.value(record.entranceOffsetY);
+            ar.value(record.entranceOffsetXpx);
+            ar.value(record.entranceOffsetYpx);
+            visitPackArray(ar, record.buildArea);
+            ar.value(record.woodCost);
+            ar.value(record.stoneCost);
+            for (auto& levels : record.buildSupply) {
+                for (auto& offset : levels) {
+                    ar.value(offset.moveX);
+                    ar.value(offset.moveY);
+                }
+            }
+            ar.value(record.workerWork);
+            ar.value(record.workerRest);
+            visitPackArray(ar, record.wareInput);
+            visitPackArray(ar, record.wareOutput);
+            ar.value(record.resProductionX);
+            ar.value(record.maxHealth);
+            ar.value(record.sight);
+            ar.value(record.workerType);
+        }
+
+        template <class Ar, class Self> void visitPackUnitRecord(Ar& ar, Self& record) {
+            ar.value(record.stats.hitPoints);
+            ar.value(record.stats.attack);
+            ar.value(record.stats.attackHorse);
+            ar.value(record.stats.x4);
+            ar.value(record.stats.defence);
+            ar.value(record.stats.speed);
+            ar.value(record.stats.x7);
+            ar.value(record.stats.sight);
+            ar.value(record.stats.x9);
+            ar.value(record.stats.x10);
+            ar.value(record.stats.canWalkOut);
+            ar.value(record.stats.x11);
+            for (auto& directions : record.anims) {
+                visitPackAnimLoops(ar, directions);
+            }
+        }
+
+    }
+
+    template <> struct PackPayload<MapElements> {
+        static constexpr PackKind kKind = PackKind::MapElementTable;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& table) {
+            for (auto& element : table) {
+                detail::visitPackArray(ar, element.steps);
+                ar.value(element.frameCount);
+                ar.value(element.diagonalBlocked);
+                ar.value(element.allBlocked);
+                ar.value(element.wineOrCorn);
+                ar.value(element.dontPlantNear);
+                ar.value(element.canBeRemoved);
+                ar.value(element.stump);
+                ar.check(element.frameCount <= kMapElementMaxFrames);
+            }
+        }
+    };
+
+    template <> struct PackPayload<HouseDatFile> {
+        static constexpr PackKind kKind = PackKind::HouseDat;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& file) {
+            detail::visitPackAnimLoops(ar, file.beasts);
+            for (auto& slot : file.records) {
+                bool present = slot.has_value();
+                ar.value(present);
+                if constexpr (Ar::kLoading) {
+                    if (!ar.ok()) {
+                        return;
+                    }
+                    if (present) {
+                        slot.emplace();
+                    } else {
+                        slot.reset();
+                    }
+                }
+                if (slot) {
+                    detail::visitPackHouseRecord(ar, *slot);
+                }
+            }
+        }
+    };
+
+    template <> struct PackPayload<UnitDatFile> {
+        static constexpr PackKind kKind = PackKind::UnitDat;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& file) {
+            for (auto& directions : file.serfCarry) {
+                detail::visitPackAnimLoops(ar, directions);
+            }
+            auto recordCount = static_cast<std::uint32_t>(file.records.size());
+            ar.count(recordCount, kPackMaxUnitDatRecords);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    return;
+                }
+                file.records.resize(recordCount);
+            }
+            for (auto& record : file.records) {
+                detail::visitPackUnitRecord(ar, record);
             }
         }
     };

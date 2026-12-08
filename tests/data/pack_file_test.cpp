@@ -1,5 +1,9 @@
+#include <kr/data/anim_loop.hpp>
+#include <kr/data/house_dat.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/unit_dat.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,10 +11,13 @@
 #include <cstdint>
 #include <vector>
 
+using kr::data::HouseDatFile;
+using kr::data::MapElements;
 using kr::data::Pack;
 using kr::data::PackError;
 using kr::data::PackKind;
 using kr::data::Palette;
+using kr::data::UnitDatFile;
 
 namespace {
 
@@ -51,6 +58,53 @@ namespace {
             value |= std::uint64_t{std::to_integer<std::uint8_t>(bytes[at + i])} << (8 * i);
         }
         return value;
+    }
+
+    MapElements sampleMapElements() {
+        MapElements table{};
+        table[5].steps[0] = -1;
+        table[5].steps[29] = 300;
+        table[5].frameCount = 2;
+        table[5].canBeRemoved = true;
+        table[200].stump = -1;
+        table[200].allBlocked = true;
+        return table;
+    }
+
+    kr::data::AnimLoop sampleLoop(std::int16_t first) {
+        kr::data::AnimLoop loop;
+        loop.steps[0] = first;
+        loop.steps[29] = -1;
+        loop.count = 30;
+        loop.moveX = -70000;
+        loop.moveY = 12;
+        return loop;
+    }
+
+    HouseDatFile sampleHouses() {
+        HouseDatFile file;
+        file.beasts[1] = sampleLoop(9);
+        kr::data::HouseDatRecord record;
+        record.stonePic = -1;
+        record.supplyOut[3][4] = 77;
+        record.anims[18] = sampleLoop(-2);
+        record.buildArea[9][0] = -3;
+        record.buildSupply[1][5].moveY = -40;
+        record.wareOutput[2] = 5;
+        record.workerType = -1;
+        file.records[2] = record;
+        return file;
+    }
+
+    UnitDatFile sampleUnits() {
+        UnitDatFile file;
+        file.serfCarry[27][7] = sampleLoop(4);
+        kr::data::UnitDatRecord record;
+        record.stats.hitPoints = 3;
+        record.stats.x10 = -8;
+        record.anims[13][7] = sampleLoop(1000);
+        file.records.push_back(record);
+        return file;
     }
 
     Pack parsedPack(std::vector<std::byte> bytes) {
@@ -149,4 +203,43 @@ TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]
     // A change here means a visit() used by the packs changed: bump kPackFormatVersion and re-pin.
     static_assert(kr::data::kPackFormatVersion == 1);
     CHECK(kr::data::packPayloadFingerprint(Palette{}) == 0x162a8ec37b050525ULL);
+    CHECK(kr::data::packPayloadFingerprint(MapElements{}) == 0xf9f241a9d5ded325ULL);
+    // Layouts follow the optional slots and the record count, so the samples hold one of each.
+    CHECK(kr::data::packPayloadFingerprint(sampleHouses()) == 0xef0842e6414d8585ULL);
+    CHECK(kr::data::packPayloadFingerprint(sampleUnits()) == 0x5f89d8b5ebf2705dULL);
+}
+
+TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][pack]") {
+    kr::data::PackWriter writer;
+    writer.add("mapelem", sampleMapElements());
+    writer.add("houses", sampleHouses());
+    writer.add("units", sampleUnits());
+    const Pack pack = parsedPack(writer.finish());
+
+    const auto mapElements = kr::data::readPackValue<MapElements>(pack, "mapelem");
+    REQUIRE(mapElements.ok());
+    CHECK(mapElements.value == sampleMapElements());
+    const auto houses = kr::data::readPackValue<HouseDatFile>(pack, "houses");
+    REQUIRE(houses.ok());
+    CHECK(houses.value == sampleHouses());
+    const auto units = kr::data::readPackValue<UnitDatFile>(pack, "units");
+    REQUIRE(units.ok());
+    CHECK(units.value == sampleUnits());
+
+    SECTION("a frame count above the maximum") {
+        MapElements bad = sampleMapElements();
+        bad[3].frameCount = static_cast<std::uint8_t>(kr::data::kMapElementMaxFrames + 1);
+        kr::data::PackWriter badWriter;
+        badWriter.add("mapelem", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readPackValue<MapElements>(badPack, "mapelem").error == PackError::BadPayload);
+    }
+    SECTION("an animation step count above the maximum") {
+        HouseDatFile bad = sampleHouses();
+        bad.beasts[2].count = static_cast<std::uint16_t>(kr::data::kAnimLoopMaxSteps + 1);
+        kr::data::PackWriter badWriter;
+        badWriter.add("houses", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readPackValue<HouseDatFile>(badPack, "houses").error == PackError::BadPayload);
+    }
 }
