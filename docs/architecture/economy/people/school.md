@@ -45,12 +45,10 @@ dirty on removal.
 
 ## Deviations from Remake
 
-#40: the progress bar counts the training from the enqueue (see Gaps).
+#40: the progress bar counts the training from its start (`trainingStart`), not from the enqueue.
 
 ## Gaps
 
-- Deviation #40 reads "counts from the enqueue", while the code derives the bar from `trainingStart`, set when a training
-  starts; not reconciled. Either the row or the code needs the owner's decision.
 - The displaced-trainee corner of S5 is specified only as far as scenarios pin it.
 - `schoolOf` tests the role by `trains`; role tests are ladders across files (ADR-0023 role structs are not built).
 

@@ -46,8 +46,9 @@ A freed house is named by no unit, delivery or walk: assured by `destroyHouse`, 
 
 ## Deviations from Remake
 
-Units in a destroyed house are placed outside in the call (Remake: in their next update), so that no saved state names a
-freed house; a replay of a Remake recording would not match, which is not a goal. The side step out of a blocked door is
+#72: units in a destroyed house are placed outside in the call (Remake: in their next update), so that no saved state
+names a freed house; a replay of a Remake recording would not match, which is not a goal.
+[deviations.md](../../../design/deviations.md#d72) The side step out of a blocked door is
 a seeded coin; Remake's push of an idle ally is not modelled. Flag inheritance on completion follows Remake.
 
 ## Gaps

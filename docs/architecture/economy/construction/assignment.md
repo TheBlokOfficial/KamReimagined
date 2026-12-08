@@ -39,8 +39,8 @@ The pass is a pure function of state: no randomness, ties by lower slot.
 
 ## Deviations from Remake
 
-#34 (job order), #35 (assignment every tick). Not in `deviations.md`: ties go to the lower pool slot (Remake scans sites
-backwards).
+#34 (job order), #35 (assignment every tick), [#74](../../../design/deviations.md#d74) (ties go to the lower pool slot; Remake scans
+sites backwards).
 
 ## Gaps
 

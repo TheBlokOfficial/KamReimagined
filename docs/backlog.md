@@ -132,6 +132,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Today reading what a unit does needs `action`, `task`, `insideHouse`, `home` and, for warriors, the `Group`.
 - **B-052** (2026-11-21) Hard-coded keys `"serf"`, `"builder"`, `"timber"`, `"stone"` in `sim/src/world.cpp` break the data rule and fail silently on a rename; give them roles in the data files.
   - About :98 and :135.
+- **B-069** (2026-12-08) Rule constants kept in code (`kMaxWareOut`, dig/hit/field ticks, slope limits, assignment cost weights, beast age) move to data files when the code is touched (game data lives in data files).
 - **B-053** (2026-11-21) `scenario_palette` still lives in `data`, against ADR-0022. [ADR-0022](decisions/0022-content-module.md)
 - **B-056** (2026-11-15) Food for warriors at pickup: Remake lets a serf heading for a house switch to an open warrior food demand when it picks the ware up; we retarget a food ware to another warrior only when its warrior target is gone (G4 slice 27b).
   - Remake: `KM_HandLogistics.pas:1656-1690`.

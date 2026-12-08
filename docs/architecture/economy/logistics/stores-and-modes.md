@@ -54,7 +54,6 @@ distribution RNG use this project's key family. Not in the sim: saving distribut
 
 - Role tests are ladders over house type (`isMarket`, `isBarracks` repeated); ADR-0023's role structs are not built.
 - Two `isBarracks` with different meaning; the ADR names the rename to `hostsRecruits(type)`, not done.
-- ADR-0021 item 18 lists TakeOut as pending; it is implemented.
 - `kWareCount` is checked against `wares.json`, so a data file cannot add a ware.
 
 ## Tests

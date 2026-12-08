@@ -114,3 +114,5 @@ and extends the G1 to G4 models ([ADR-0015](0015-economy-g1.md), [ADR-0018](0018
   pick-up on the delivery tick (question 4); whether a cut work step loses consumed inputs (question 5). Lookups of note §10: Remake's exact phase for case A
   (before slice 12), the exact hungry-worker test (before slice 20), the track bar step, and the mapping questions per
   slice.
+
+Corrected 2026-12-08 (owner): the code keeps and checks an in-flight counter on the market (`House::marketInFlight`), contrary to item 4. The owner accepts the TakeOut delivery mode of item 18 as implemented.

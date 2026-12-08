@@ -63,7 +63,7 @@ site Wood or Stone, Done for a repair; at most `maxBuilders` hitting tasks); `bu
 
 ## Deviations from Remake
 
-#38 (next step in the same tick). Not in `deviations.md`: assignment ties to the lower pool slot; the flatten is seeded by
+#38 (next step in the same tick). [#74](../../../design/deviations.md#d74) (assignment ties to the lower pool slot). Not in `deviations.md`: the flatten is seeded by
 this project's keys.
 
 ## Gaps

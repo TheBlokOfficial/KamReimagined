@@ -49,8 +49,9 @@ uninterrupted one. A `PlaceHousePlan` for a locked type is rejected on the comma
 
 ## Deviations from Remake
 
-Not in `deviations.md`: explicit add and remove commands instead of Remake's toggles; the unlock check on the place command
-(K2) where Remake only disables the button. Non-allies do not block a plan.
+[#73](../../../design/deviations.md#d73) (explicit add and remove commands instead of Remake's toggles);
+[#75](../../../design/deviations.md#d75) (the unlock check on the place command (K2) where Remake only disables the
+button). Non-allies do not block a plan.
 
 ## Gaps
 

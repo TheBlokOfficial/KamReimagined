@@ -79,7 +79,15 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d38"></a>
 - **#38 Kroki zadań:** następny krok w tym samym ticku, bez pustych ticków.
 <a id="d40"></a>
-- **#40 Pasek postępu szkoły:** liczy upływ szkolenia od zakolejkowania; w grze zachowuje się jak w r16397.
+- **#40 Pasek postępu szkoły:** liczy upływ szkolenia od jego rozpoczęcia (`trainingStart`), nie od zakolejkowania; w grze zachowuje się jak w r16397.
+<a id="d72"></a>
+- **#72 Zburzony dom:** mieszkańcy wychodzą na zewnątrz od razu, w tym samym wywołaniu (w Remake'u w swojej następnej aktualizacji), żeby żaden zapisany stan nie wskazywał zwolnionego domu.
+<a id="d73"></a>
+- **#73 Komendy budowy:** plan domu, droga, pole i winnica mają jawne komendy dodania i usunięcia, a nie przełączniki Remake'a.
+<a id="d74"></a>
+- **#74 Remisy przydziału:** przy równym koszcie wygrywa niższy numer slotu w puli (Remake przeszukuje place budowy od końca).
+<a id="d75"></a>
+- **#75 Odblokowanie budynku:** komenda postawienia planu domu zablokowanego typu jest odrzucana przez symulację (w Remake'u blokuje się tylko przycisk).
 
 ## Ruch i walka
 
