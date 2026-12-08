@@ -40,14 +40,18 @@
    private use only.
 
 4. **Maturity switch.** Two modes: player mode and developer mode.
-   - Selected by the launch flag `--dev` and by an option in settings. The release package defaults to player mode, the
-     developer build to developer mode.
-   - Each area carries a maturity level. In player mode an unfinished area is greyed out with an "in progress" hint.
+   - Selected by the launch flags `--dev` and `--player` and by an option in settings. The release package defaults to
+     player mode, the developer build to developer mode. `--player` forces player mode in a developer build, to check
+     the greying without packaging. The package is marked by the CMake option `KR_PLAYER_BUILD`, set by
+     `tools/package.ps1`, because the Release preset (RelWithDebInfo) is also used by developers.
+   - Each area carries a maturity level, kept in a data file (`assets_src/ui/maturity.json`), not in code. In player
+     mode an unfinished area's menu entry is only greyed out (disabled look), with no "in progress" hint.
    - Purpose: a clear boundary during testing between what is finished and what is not. Opening an area to player mode
      is a deliberate step and is recorded in the changelog.
    - It serves internal testing until 1.0, not outside players.
    - It touches UI and menus only, never `sim` (determinism, saves, multiplayer).
-   - Initially player mode offers single missions and settings; campaigns, multiplayer and skirmish are greyed out.
+   - Initially player mode offers no game entry: single missions, load game, campaigns, multiplayer and skirmish are
+     greyed out; only Settings (needed to switch the mode) and Exit stay active.
 
 5. **Deviations register.** [deviations.md](../design/deviations.md) is slimmed to one table with one row per
    player-visible deviation from Remake: number, what, decision, link. Product directions move to ADRs and
