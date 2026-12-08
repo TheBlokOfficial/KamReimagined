@@ -59,8 +59,7 @@ button). Non-allies do not block a plan.
   unverified against the original (ADR-0018 Open).
 - Construction state sits in `World` members and `build_*.cpp`, not a `Construction` struct; `recheckPlans` is inline in
   `World::tick`.
-- `TileSurroundings::cropField` is not fed from the field registry (wolves cross fields); registry and crop objects stay a
-  double source until the G3 unification (ADR-0018 point 10).
+- Field registry and crop objects stay a double source until the G3 unification (ADR-0018 point 10).
 - `kMaxLockableHouseTypes` (a u32 mask per hand) caps types; a type past it is never buildable.
 - Slope and `canBeRemoved` on real object ids are untested (needs the `mapelem.dat` dump).
 

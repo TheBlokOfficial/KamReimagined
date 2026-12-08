@@ -123,6 +123,8 @@ namespace kr::sim {
             m_fields.insert(found, entry);
         }
         queueFieldGrowth(entry);
+        // Wolves and crabs avoid every field tile; the Field dirty mark below gets the passability updated.
+        m_passability.setCropField(entry.tile, true);
         // The renderer draws a field's ground from the registry; the tile's top-left corner covers the tile.
         const auto width = static_cast<std::uint32_t>(m_terrain.width());
         m_tickDirty.include(static_cast<std::int32_t>(entry.tile % width),

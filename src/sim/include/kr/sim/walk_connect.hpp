@@ -51,17 +51,24 @@ namespace kr::sim {
     };
 
     // Passabilities of every tile and the WalkConnect ids of each passability (ADR-0008 point 2). Derived
-    // from a Terrain and the rules, so never saved or hashed: owners rebuild it after a load.
+    // from a Terrain, the rules and the crop-field tiles, so never saved or hashed: owners rebuild it after
+    // a load.
     class PassabilityCache {
     public:
         PassabilityCache() = default;
 
-        // Recomputes everything; the heights of `terrain` are in `scale`.
+        // Recomputes everything; the heights of `terrain` are in `scale`. `cropTiles` are the row-major
+        // indices of the crop-field tiles (TileSurroundings::cropField), each inside the map; the set
+        // replaces the previous one.
         void rebuild(const Terrain& terrain, const PassabilityRules& rules,
-                     HeightScale scale = HeightScale::Terrain);
+                     HeightScale scale = HeightScale::Terrain, std::span<const std::uint32_t> cropTiles = {});
+
+        // Marks or clears the crop field on row-major tile `tile` (inside the map). It takes effect at the
+        // next update() covering the tile. Precondition: rebuild() ran.
+        void setCropField(std::uint32_t tile, bool crop) noexcept { m_cropField[tile] = crop ? 1 : 0; }
 
         // Recomputes the tiles of `rect` (clipped to the map), which must cover every tile whose lock,
-        // object, overlay or corner vertex changed (e.g. a house footprint). Precondition: rebuild() ran on a
+        // object, overlay, crop field or corner vertex changed (e.g. a house footprint). Precondition: rebuild() ran on a
         // terrain of the same size. Ids are relabelled over the whole map when anything changed, so they
         // equal a rebuild. Returns whether any passability or diagonal block changed.
         bool update(const Terrain& terrain, const PassabilityRules& rules, TileRect rect,
@@ -103,6 +110,7 @@ namespace kr::sim {
         std::int32_t m_height = 0;
         std::vector<PassabilityMask> m_flags;
         std::vector<std::uint8_t> m_diagonalBlocked; // 1 when the tile's object blocks diagonal steps
+        std::vector<std::uint8_t> m_cropField;       // 1 on a corn or wine field tile
         std::array<std::vector<AreaId>, kPassabilityCount> m_areas;
         std::array<AreaId, kPassabilityCount> m_areaCounts{};
     };

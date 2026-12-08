@@ -154,7 +154,12 @@ namespace kr::sim {
     }
 
     void World::rebuildCaches() {
-        m_passability.rebuild(m_terrain, m_passabilityRules);
+        std::vector<std::uint32_t> cropTiles;
+        cropTiles.reserve(m_fields.size());
+        for (const FieldEntry& field : m_fields) {
+            cropTiles.push_back(field.tile);
+        }
+        m_passability.rebuild(m_terrain, m_passabilityRules, HeightScale::Terrain, cropTiles);
         m_occupancy = UnitOccupancy(m_terrain.width(), m_terrain.height());
         m_vertexOccupancy = VertexOccupancy(m_terrain.width(), m_terrain.height());
         [[maybe_unused]] const bool valid =

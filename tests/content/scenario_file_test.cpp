@@ -135,7 +135,7 @@ namespace {
     { "at": 97, "tile": [4, 2], "overlay": "dig2", "lock": "roadWork", "field": "wine", "fieldStage": 3,
       "fieldAge": 30, "object": 17, "houseState": "stone", "progressMin": 5, "progressMax": 9, "healthMin": 0,
       "healthMax": 100, "plan": "none", "deposit": "stone:5", "kind": "tkStone" },
-    { "at": 98, "tile": [4, 2], "deposit": "none" },
+    { "at": 98, "tile": [4, 2], "deposit": "none", "passable": { "crab": false, "walk": true } },
     { "at": 99, "tile": [4, 2], "deposit": "gold:exhausted" }
   ],
   "orders": [)");
@@ -287,6 +287,10 @@ TEST_CASE("scenario file: ware, area and insideHouse vocabulary parses", "[data]
     CHECK(tile.tile.kind == "tkStone");
     REQUIRE(s.expect[12].tile.deposit);
     CHECK(s.expect[12].tile.deposit->none);
+    CHECK(s.expect[12].tile.passable[0] == true);
+    CHECK_FALSE(s.expect[12].tile.passable[1].has_value());
+    CHECK_FALSE(s.expect[12].tile.passable[2].has_value());
+    CHECK(s.expect[12].tile.passable[3] == false);
     REQUIRE(s.expect[13].tile.deposit);
     CHECK(s.expect[13].tile.deposit->deposit == kr::data::Deposit{kr::data::DepositResource::Gold, 0, true});
 }
@@ -522,6 +526,12 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
     SECTION("tile conditions") {
         expectExpectError(R"("overlay": "dig2")", R"("overlay": "dig5")", "expect[11].overlay");
         expectExpectError(R"("plan": "none")", R"("plan": "bridge")", "expect[11].plan");
+        expectExpectError(R"("plan": "none")", R"("plan": "none", "passable": {})",
+                          "expect[11].passable: must not be empty");
+        expectExpectError(R"("plan": "none")", R"("plan": "none", "passable": { "horse": true })",
+                          "expect[11].passable");
+        expectExpectError(R"("plan": "none")", R"("plan": "none", "passable": { "wolf": 1 })",
+                          "expect[11].passable.wolf");
         expectExpectError(R"("deposit": "stone:5")", R"("deposit": "stone:6")", "expect[11].deposit");
         expectExpectError(R"("deposit": "stone:5")", R"("deposit": "coal:exhausted")", "expect[11].deposit");
         expectExpectError(R"("deposit": "stone:5")", R"("deposit": "clay:1")", "expect[11].deposit");

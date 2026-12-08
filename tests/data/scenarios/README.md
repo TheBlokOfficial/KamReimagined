@@ -386,6 +386,7 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 | `overlay` | `none`, `dig1`–`dig4`, `road`, `wineSoil` | nakładka kafla (kopanie, droga, zaorana ziemia winnicy przed polem) |
 | `lock` | `none`, `house`, `fenced`, `digged`, `roadWork`, `fieldWork` | blokada kafla |
 | `field` | `none`, `corn`, `wine` | pole na kaflu (`none`: brak pola) |
+| `passable` | obiekt `{"walk" \| "wolf" \| "fish" \| "crab": true / false}`, co najmniej jeden klucz | przechodniość kafla dla danego rodzaju ruchu (`World::passability().passable`); pamięć podręczna nadąża za zmianą terenu i pól na końcu ticku, więc pole dodane przed tickiem 1 liczy się od ticku 1 |
 | `fieldStage` | liczba 0–255 | etap pola; kafel bez pola jest błędem |
 | `fieldAge` | liczba 0–255 | wiek pola (255: dojrzałe); kafel bez pola jest błędem |
 | `object` | liczba 0–255 | obiekt terenu na kaflu |
@@ -490,7 +491,7 @@ Przekład podaje `<plik>: <miejsce>: <co>`, np. `terrain.legend.M.tile`.
 | `orders`: zero lub kilka rodzajów; malejący `tick`; `facing` poza `walk`; `halt`/`storm` z wartością inną niż `true` |
 | `orders`: nieznany `group` albo `group` niebędący oddziałem; `attackHouse` na jednostkę; `attackUnit` na dom |
 | `controller` (ręka) i `construction` (dom): „unsupported, the simulation has no such state yet” |
-| `houses[].wares`, `output*` / `input*`: pusty obiekt, powtórzony towar, `wares` z licznikiem 0; `area`: `treesMin > treesMax`, `saplingsMin > saplingsMax`, zły prostokąt; `tile`: nieznana nazwa w `overlay`, `lock`, `field`, `houseState` lub `plan`, `progressMin > progressMax`, `healthMin > healthMax`, zły `[x, y]` |
+| `houses[].wares`, `output*` / `input*`: pusty obiekt, powtórzony towar, `wares` z licznikiem 0; `area`: `treesMin > treesMax`, `saplingsMin > saplingsMax`, zły prostokąt; `tile`: nieznana nazwa w `overlay`, `lock`, `field`, `houseState` lub `plan`, pusty `passable` lub nieznany klucz w nim, `progressMin > progressMax`, `healthMin > healthMax`, zły `[x, y]` |
 
 **Przekład** (`scenario.cpp`):
 

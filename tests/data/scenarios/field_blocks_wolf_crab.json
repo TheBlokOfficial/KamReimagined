@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "description": "Crop fields block wolves and crabs, not walkers (B-075; KaM Remake AddPassability tpWolf/tpCrab skip TileIsCornField and TileIsWineField at every stage). Start fields, sown, ripe and stubble corn and young and ripe wine, on grass (wolf soil) and on coast sand (crab sand, tile 32); the passability cache takes them in at the end of tick 1. A corn field planned at tick 0 on grass (timings as build_road_over_corn.json) blocks the wolf from the tick it is done (143) until the road's phase 7 removes it (276). A plain grass tile and a plain coast sand tile next to the fields stay open.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "c": 32 },
+    "rows": [
+      "....................",
+      "....................",
+      "..........cccccc....",
+      "..........cccccc....",
+      "..........cccccc....",
+      "..........cccccc....",
+      "..........cccccc....",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "roads": [ [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11] ],
+  "fields": [
+    { "at": [3, 3], "kind": "corn", "age": 0 },
+    { "at": [4, 3], "kind": "corn", "age": 255 },
+    { "at": [5, 3], "kind": "corn", "age": 0, "stubble": true },
+    { "at": [3, 5], "kind": "wine", "age": 1 },
+    { "at": [4, 5], "kind": "wine", "age": 255 },
+    { "at": [11, 3], "kind": "corn", "age": 0 },
+    { "at": [12, 3], "kind": "corn", "age": 255 },
+    { "at": [13, 3], "kind": "corn", "age": 0, "stubble": true },
+    { "at": [11, 5], "kind": "wine", "age": 1 },
+    { "at": [12, 5], "kind": "wine", "age": 255 }
+  ],
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [4, 10], "wares": { "stone": 5 } }
+  ],
+  "units": [
+    { "id": "serf", "type": "serf", "owner": 0, "at": [5, 11] },
+    { "id": "builder", "type": "builder", "owner": 0, "at": [6, 11] }
+  ],
+  "orders": [
+    { "tick": 0, "hand": 0, "fieldPlan": { "kind": "corn", "at": [9, 11] } },
+    { "tick": 150, "hand": 0, "fieldPlan": { "kind": "road", "at": [9, 11] } }
+  ],
+  "expect": [
+    { "during": [1, 300], "tile": [6, 5], "passable": { "walk": true, "wolf": true } },
+    { "during": [1, 300], "tile": [3, 3], "field": "corn", "passable": { "walk": true, "wolf": false } },
+    { "during": [1, 300], "tile": [4, 3], "field": "corn", "passable": { "walk": true, "wolf": false } },
+    { "during": [1, 300], "tile": [5, 3], "field": "corn", "passable": { "walk": true, "wolf": false } },
+    { "during": [1, 300], "tile": [3, 5], "field": "wine", "passable": { "walk": true, "wolf": false } },
+    { "during": [1, 300], "tile": [4, 5], "field": "wine", "passable": { "walk": true, "wolf": false } },
+    { "during": [1, 300], "tile": [14, 5], "passable": { "walk": true, "crab": true } },
+    { "during": [1, 300], "tile": [11, 3], "field": "corn", "passable": { "walk": true, "crab": false } },
+    { "during": [1, 300], "tile": [12, 3], "field": "corn", "passable": { "walk": true, "crab": false } },
+    { "during": [1, 300], "tile": [13, 3], "field": "corn", "passable": { "walk": true, "crab": false } },
+    { "during": [1, 300], "tile": [11, 5], "field": "wine", "passable": { "walk": true, "crab": false } },
+    { "during": [1, 300], "tile": [12, 5], "field": "wine", "passable": { "walk": true, "crab": false } },
+    { "during": [1, 32], "tile": [9, 11], "field": "none", "passable": { "walk": true, "wolf": true } },
+    { "during": [143, 151], "tile": [9, 11], "field": "corn", "lock": "none", "passable": { "walk": true, "wolf": false } },
+    { "during": [152, 275], "tile": [9, 11], "field": "corn", "passable": { "wolf": false } },
+    { "during": [287, 300], "tile": [9, 11], "field": "none", "overlay": "road", "passable": { "walk": true, "wolf": true } }
+  ]
+}
