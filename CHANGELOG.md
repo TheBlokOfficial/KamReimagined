@@ -6,6 +6,8 @@ until the first complete public release; the version lives in the top-level `pro
 ## [Unreleased]
 
 - Portable zip package, no console window.
+- Player and developer modes (`--player`, `--dev`); the package starts in player mode, where every game entry is
+  greyed out until its area is finished. Only Settings and Exit are active.
 
 ## [0.1.0] - 2026-12-07
 
