@@ -45,8 +45,9 @@ fingerprint, `Corrupt` for a file that is not a save or has truncated or malform
 rejects included), and `Unreadable` when the file cannot be read. The header of a file with the right container
 version is returned even when it is `Incompatible`, so the Load list can show it.
 
-**Rules fingerprint.** `rulesFingerprint` hashes `kWorldSaveVersion` and every data file the loaded rules are built
-from (the list is `rulesFiles` in `save_file.cpp`), so a changed data file makes older saves incompatible. UI-only data
+**Rules fingerprint.** `rulesFingerprint` hashes `kWorldSaveVersion` and every input the loaded rules are built
+from: the data files and the raw `mapelem`, `houses`, `units` and `tiles` entries of the packs (the list is
+`rulesInputs` in `save_file.cpp`), so a changed input makes older saves incompatible. UI-only data
 (`build_menu.json`, `market.json`) is left out. Constants in sim code are covered only by the world version.
 
 **Layout fingerprint test.** `worldSchemaFingerprint` runs `visit` through a `SchemaArchive` and hashes the layout

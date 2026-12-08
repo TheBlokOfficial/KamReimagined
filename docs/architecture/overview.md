@@ -37,7 +37,7 @@
           └──────────────────────────────────────────────────┘
 ```
 
-Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` jest tylko planowany; w `src/` nie ma go ani `tools/*`.
+Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` jest tylko planowany; w `src/` go nie ma.
 
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
@@ -54,7 +54,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
 | `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy, edytor map | core, platform, data, sim, content, render, ui, menu, audio, ai (bez `net`, którego jeszcze nie ma) |
 | `app` | `main()`, konfiguracja (ścieżki z `platform::installDir`), złożenie zależności | game, platform |
-| `tools/*` | Inspektor zasobów, konwertery, headless runner | core, data, sim (wg potrzeb) |
+| `tools/*` | Skrypty (`kr.ps1`, `check.ps1`, `package.ps1`, `env.ps1`), importer `asset_import`, generator `market_ratios`, kontrola granicy `ai`, narzędzia deweloperskie w Pythonie; spis w [tools/README.md](../../tools/README.md) | `asset_import`: data; reszta bez modułów gry |
 
 Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza tabeli wymaga ADR-a.
 
@@ -85,25 +85,9 @@ Decyzje orkiestratora (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w
   wersjonowany format mapy i misji (ta sama serializacja co zapisy gry), a `.map` + `.dat` stają się wejściem importera;
   tłumaczenie z `game/original_map*` i `game/mission_terrain*` przechodzi do importera bez zmiany reguł. ADR formatu mapy
   powstaje razem z encjami w `sim`.
-- **Dane reguł.** Reguły gry są w plikach: `assets_src/objects/map_objects.json` (KillByRoad, etapy pól),
-  `assets_src/terrain/overlays.json` (kafle dróg i kopania), flaga `factorable` w `terrain_kinds.json`. Obecny, ale
-  błędny plik danych reguł (`units.json`, `movement.json`, `combat.json`, `overlays.json`, `map_objects.json`, `houses.json`, `work_plans.json`,
-  `wares.json`, `player_colors.json`) kończy start gry błędem; brak pliku tylko ostrzega.
-- **Sprite'y bez referencji.** Sprite'y jednostek bez referencji w tabelach używanych przez grę, w tym machiny
-  oblężnicze (sloty 28–29 `unit.dat`, id 8001..9270), importer nazywa `units/unreferenced/<id>`; gra ich nie używa.
-- **Sprite'y współdzielone.** Sprite'y obiektów mapy współdzielone między gatunkami to aliasy w JSON-ie definicji,
-  bez duplikowania PNG.
-- **Siatka sprite'ów.** Sprite'y są wyrównane do siatki 1/40 kafla (pełny piksel przy zoomie 1); przy zoomie ≠ 1 stopa
-  obiektu może odstawać od terenu o 1 px.
-- **Jednostki.** Rysujemy je z `Units_a.rxx`; geometria jest identyczna z `Units.rxx`, co pilnuje test. W regułach
-  rozstawienia wymiary mapy są w naszej liczbie kafli: W = MapX − 1 wartości Remake'a; dopuszczalne są wszystkie kafle
-  0..W−1.
-- **Research bez binariów.** `researcher` nie czyta binariów (brak powłoki). Wartości tabel `.dat` weryfikuje kod:
-  czytniki `.dat` ze zrzutem i asercjami pokrycia.
-- **Pomiary na danych gry.** `Tileset.rxx`: 5449 sprite'ów, tablica tekstur 1066 warstw. 148 map kampanii się
-  wczytuje, warstwy przejść ma 5 z nich (sesja 6).
-
-## Otwarte kwestie (do kolejnych ADR-ów)
-- Format definicji gry: własne pliki tekstowe (JSON/TOML) generowane z oryginalnych `.dat` vs. czytanie oryginałów wprost.
-- Skrypty misji: zgodność z PascalScript z KaM Remake vs. własny język (Lua).
-- Zakres sieci w MVP.
+- **Dane reguł.** Reguły gry są w plikach danych, nie w kodzie; pełną listę (pliki i wpisy paczki `defines.krpk`)
+  zwraca `rulesInputs` w `src/content/src/save_file.cpp`, a ten sam zestaw wchodzi w odcisk reguł zapisów
+  ([saves.md](saves.md)). Obecny, ale błędny plik danych reguł kończy start gry błędem; brak pliku tylko ostrzega.
+- **Wymiary mapy w regułach rozstawienia** są w naszej liczbie kafli: W = MapX − 1 wartości Remake'a; dopuszczalne są
+  wszystkie kafle 0..W−1. Uwagi o sprite'ach (bez referencji, aliasy, siatka, `Units_a.rxx`):
+  [runtime-packs.md](../design/runtime-packs.md) "Sprite notes".

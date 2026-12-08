@@ -2,9 +2,8 @@
 
 **Status.** The target design of the simulation, binding for every refactor slice and every new `sim` feature. Where
 today's code differs, the text says so and the last section lists the gaps. Module rules are in
-[overview.md](overview.md), the general simulation rules in [CLAUDE.md](../../CLAUDE.md) "Simulation". The current
-tick, systems and state clusters are mapped in sim-tick-map.md
-(commit `b90cfcc`); this document builds on that map and does not repeat it.
+[overview.md](overview.md), the general simulation rules in [CLAUDE.md](../../CLAUDE.md) "Simulation". The phase table
+matches `World::tick` (`src/sim/src/world.cpp`).
 
 ## Tick order
 
@@ -29,15 +28,17 @@ byte-identical across it. A change that needs a different order is a design deci
 | 13 | Passability update, if dirty | Terrain | tick dirty rect + 1 | passability; marks logistics due |
 | 14 | Builder assignment | Construction | plans, sites, idle builders by slot | builder tasks |
 | 15 | Logistics pass, if due | Logistics | houses, units, food demands | deliveries, reservations, carrier tasks; clears due flag |
-| 15a | *Objectives (future)* | Objectives | settled state of the tick | goal progress, goal and mission-end events |
-| 15b | *Triggers (future)* | Triggers | settled state, goal progress | trigger state; actions through command internals |
+| 15a | Objectives, `updateGoals` (ADR-0025) | Objectives | settled state of the tick, hand statistics | hand outcomes, goal and mission-end events |
+| 15b | Mission events, `updateEvents` (ADR-0031) | Triggers | settled state, goal result, the tick's events | fired flags; actions through command internals |
+| 15c | Chart sampling, `sampleCharts` (ADR-0025) | Objectives | the tick's final hand statistics | chart samples on a sampling tick |
+| 15d | Fog memory, `rememberChangedTiles` | Visibility | terrain and field write journals of the tick | remembered tile looks (dynamic fog); last write of the tick |
 | 16 | Invariant checks (debug, every N ticks) | | links, reservations, occupancy | |
 | 17 | Snapshots | Snapshots | units, houses, deliveries, projectiles | previous and current snapshot |
 
 **Inside a phase.** Step 7 runs per unit: dying, hunger, enemy check, step completion, the action, then the tasks in a
 fixed order, repeated after a house entry. The action runs before the task, so a walk a task starts moves next tick.
-This order and the logistics pass order (owners, then units, food demands and house pairs by slot) are in
-sim-tick-map.md section 1 and belong to the contract.
+This order and the logistics pass order (owners, then units, food demands and house pairs by slot) belong to the
+contract.
 
 **Commands.** Commands enter by `enqueue` between ticks and apply at step 11, after units and projectiles: a command
 issued for tick T acts on units from T+1, while its removals are swept, its terrain changes reach passability and its
@@ -52,7 +53,7 @@ canonical order under its hand, and its persistent state is saved and hashed or 
 its rect at once, as `refreshFieldWork` does. The tick dirty rect is not saved and a load rebuilds passability in
 full, so a rect left for the next tick would make a run loaded between the two ticks diverge from the uninterrupted one.
 
-**Slot 10a and future slots.** Visibility (10a, `World::updateFog`, right after `updateProjectiles`) sees where units and houses stand after this tick's movement and shots, before
+**Slots 10a, 15a and 15b.** Visibility (10a, `World::updateFog`, right after `updateProjectiles`) sees where units and houses stand after this tick's movement and shots, before
 commands, which matches commands acting from the next tick; dead units still hold their slots until step 12, so it
 skips them itself. Objectives (15a) see the state after commands, sweep, builder assignment and logistics, so a house
 destroyed or a unit killed anywhere in the tick counts in that tick. Triggers (15b) run after objectives and see their
@@ -63,26 +64,29 @@ once (above), and a goal they change is evaluated next tick.
 ## State ownership
 
 **`World` is a composition** of system-owned state structs plus two shared registries, units and houses. Every member
-has exactly one owner, the only system that writes it; others read it through the view or call the owner. Struct
-names are the target, members are today's.
+has exactly one owner, the only system that writes it; others read it through the view or call the owner. Only
+`HandStats` and `FogState` exist as structs today; every other struct below, and `WorldBuilder` and `WorldView` in
+"System pattern", is a target, and its state is still flat members of `World`. Per-record fields are in
+[unit-record.md](movement/units/unit-record.md), [group-record.md](movement/groups/group-record.md) and
+[plans.md](economy/construction/plans.md).
 
-| Struct | Owner | Members today |
-|---|---|---|
-| `Rules` | none, const, built by `WorldBuilder` | `m_houseTypes`, `m_unitDefinitions`, `m_passabilityRules`, `m_treeRules`, `m_houseEconomy`, `m_fieldStages`, `m_wares`, `m_marketRatios`, `m_wareDistribution`, `m_buildWares`, `m_equipCosts`, unit-type members |
-| `TerrainState` | Terrain | `m_terrain`, `m_passability` (cache); others change tiles through Terrain functions that grow the dirty rect, or update passability for their rect at once (`refreshFieldWork`) |
-| `GrowthState` | Terrain growth | `m_trees`, `m_fallingTrees`, `m_fields`, growth and field wheels (cache) |
-| `MovementState` | Unit movement | `m_jam`; `m_occupancy`, `m_vertexOccupancy`, `m_pathfinder` (caches) |
-| `GroupState` | Groups | `m_groups`, `m_laneMask`, `m_laneCache` (cache) |
-| `CombatState` | Combat | `m_projectiles` |
-| `PlanState` | Construction | `m_housePlans`, `m_fieldPlans`; `m_planKeys`, `m_planOnTile` (tile index, cache) |
-| `LogisticsState` | Logistics | `m_deliveries`, `m_foodDemands`, `m_logisticsDirty` (set only through `markLogisticsDirty()`); `m_logisticsEveryTick` is a run option, not saved, carried over a load |
-| `HandSettings` | Hand settings | `m_handControllers`, `m_enemies`, `m_houseUnlocked`, `m_houseLocks`, `m_unitChoices`, `m_distribution` |
-| `HandStats` | Hand statistics | `m_handStats`, changed only through record functions called where the counted thing happens |
-| per-role house state | market, school, barracks, inn, farm, delivery policy | role fields of `House` (step 6 of the former roadmap, in git history) |
-| `TickState` | tick driver | `m_tick`, `m_seed`, `m_pending`, `m_events`, `m_tickDirty`, `m_lastTerrainDirty`, `m_updating` |
-| `Snapshots` | Snapshots | `m_previousSnapshot`, `m_currentSnapshot`, `m_projectileSnapshot` |
+| Struct | Owner |
+|---|---|
+| `Rules` (const, built by `WorldBuilder`) | none |
+| `TerrainState` | Terrain; others change tiles through Terrain functions that grow the dirty rect, or update passability for their rect at once (`refreshFieldWork`) |
+| `GrowthState` | Terrain growth |
+| `MovementState` | Unit movement |
+| `GroupState` | Groups ([group-record.md](movement/groups/group-record.md)) |
+| `CombatState` | Combat |
+| `PlanState` | Construction ([plans.md](economy/construction/plans.md)) |
+| `LogisticsState` | Logistics; the due flag is set only through `markLogisticsDirty()` |
+| `HandSettings` | Hand settings |
+| `HandStats` (exists) | Hand statistics, changed only through record functions called where the counted thing happens |
+| per-role house state | market, school, barracks, inn, farm, delivery policy (role fields of `House`) |
+| `TickState` | tick driver |
+| `Snapshots` | Snapshots |
 
-Visibility, objectives and triggers each get their own struct, saved and hashed. Visibility (`FogState`) saves its
+Visibility, objectives and triggers each get their own struct, saved and hashed. Visibility (`FogState`, exists) saves its
 `knowsAll` bitmask (an imported AI hand knows every house and unit, ADR-0030; not shared with receivers and not
 read by `isVisible`), `explored` planes (one per hand), the source table written at slot 10a and the `seenHouses` records refreshed there
 (dynamic mode); the `viewers` counts are rebuilt on load from that saved
@@ -96,7 +100,7 @@ no rule of its own, so it does not become a new hub. System fields keep one owne
 `progress` and `repair`; work owns `workState`, `order` and `exhausted`; logistics owns the economy core (`wareIn`,
 `wareOut`, `stock`, reservations, demand counters), and other systems move wares only through logistics functions,
 which also mark logistics due; combat owns `House::damage` and unit hit points; homes own `House::worker` and
-`Unit::home`. A unit's `task`, `action` and `tile` stay shared because a unit is one actor whose activity passes
+`Unit::home` (unit fields: [unit-record.md](movement/units/unit-record.md)). A unit's `task`, `action` and `tile` stay shared because a unit is one actor whose activity passes
 between systems: logistics gives a carrier its delivery, a group gives a member its order, combat interrupts, death
 and house destruction end any task, and movement advances the action and tile. They get no pretend owner. Instead a
 task kind is started and ended only through its owning system's functions, and a system that must end another's task
@@ -105,7 +109,7 @@ calls that owner. Identity fields (`type`, `owner`, position) are written at cre
 ## System pattern
 
 **A system is its state struct plus free functions called from the tick.** It reads other state through a const
-`WorldView` and writes only its own struct and the registry fields it owns. When it must change another system's
+`WorldView` (target; today `World` const members) and writes only its own struct and the registry fields it owns. When it must change another system's
 state mid-tick, it calls that owner's narrow mutating function, never the field: house destruction closes deliveries
 through logistics, logistics and builder assignment send a hungry unit to eat through the inn's `sendToEat`, an
 arriving delivery trades through the market. There is no intra-tick message queue between systems, because deferring
@@ -114,7 +118,7 @@ a change to a later point in the tick would change timing.
 **Derived caches** (passability, occupancy, wheels, lane cache, pathfinder, plan tile index) belong to the system that owns their
 source. They are neither saved nor hashed, and that system rebuilds them after load.
 
-**`WorldBuilder`** is the only way to get a populated `World`: maps, missions, scenario setup and loading a save all
+**`WorldBuilder`** (target) is the only way to get a populated `World`: maps, missions, scenario setup and loading a save all
 go through it, so the runtime API keeps commands, the tick and reads. Setup mutators on `World` today
 (`insertBuiltHouse`, `add*Wares`, `setBeastAges`, `placeRecruit`, `setHouseTerms`, `setMarketTrade`) move there.
 `WorldView` also serves the layers above, with per-role read views for panels and scenario checks that read many house
@@ -174,13 +178,13 @@ no sim decision depends on whether anyone listened. Trigger messages and sound c
 
 Steps named "roadmap step" refer to the code-order list of the former roadmap, in git history.
 
-- `World` is one class with a flat member list and about 334 member functions over 32 files, so every system sees
-  and writes everything: step 5 (state structs, `WorldBuilder`, `WorldView`).
-- `m_logisticsDirty` is set at 35 sites in 12 files: step 4, first cut. `m_handStats` has 12 write sites in 5 files:
-  step 5.
+- `World` is one class with a flat member list, so every system sees and writes everything: step 5 (state
+  structs, `WorldBuilder`, `WorldView`).
+- `m_logisticsDirty` is set from many sites across files: step 4, first cut. `m_handStats` is written from several
+  files: step 5.
 - `world.cpp` mixes the save visitor, invariant checks, delivery ladders, house lifecycle, field registry and command
   applies: step 4, cuts A and B.
-- The enter-house sequence is copied in six task files, `isIdle` five times, the door formula about 22 times: step 4.
+- The enter-house sequence, `isIdle` and the door formula are copied across task files: step 4.
 - Role fields sit in `House`, cross-system flags on `Unit` (`foodRequested`, `deliveryHold`, `joinsGroupOnExit`,
   `equippedIn`), and delivery targets are `isMarket`/`isBarracks` ladders: step 6 (ADR, format change).
 - The task updater list in `updateUnit` is written twice by hand: no step in status.md yet.

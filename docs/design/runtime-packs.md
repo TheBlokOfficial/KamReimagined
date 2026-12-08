@@ -153,7 +153,7 @@ A missing pack keeps the policy of the file it replaces (fatal for the tileset),
 `palette` entry and the houses and trees sprite packs become fatal too: packs are build products, so a missing one is a
 broken build, not a legitimate absence.
 
-**Rules fingerprint** (Q2, S2): `rulesFingerprint(dataDir, packDir)` keeps `rulesFiles`' order, its 15 JSON paths and
+**Rules fingerprint** (Q2, S2): `rulesFingerprint(dataDir, packDir)` keeps `rulesInputs`' order, its 15 JSON paths and
 the length-prefix-then-bytes scheme. The three `defines/*.dat` entries are replaced, in the same positions, by the raw
 (uncompressed) payloads of `mapelem`, `houses` and `units` from `defines.krpk`, so a change of zlib level does not
 change it; the raw `tiles` payload is added as a new entry (`tiles.json` was never hashed). It changes once in S2; saves
@@ -200,6 +200,15 @@ Critical only (CLAUDE.md Tests):
   payloads or `tiles` changes; save and load tests pass against the pack dir.
 
 Not tested: the contents of `provenance.json`, manifest row counts, copied file bytes.
+
+## Sprite notes
+
+- Unit sprites with no reference in the tables the game uses, siege machines included (`unit.dat` slots 28-29, ids
+  8001..9270), are named `units/unreferenced/<id>` by the importer; the game does not use them.
+- Map-object sprites shared between species are aliases in the definition JSON, not duplicated PNGs.
+- Sprites sit on a 1/40-tile grid (a full pixel at zoom 1); at other zooms an object's foot can differ from the terrain
+  by 1 px.
+- Units are drawn from `Units_a.rxx`; its geometry equals `Units.rxx`, which a test pins.
 
 ## Gaps
 
