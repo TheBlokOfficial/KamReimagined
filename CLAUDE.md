@@ -22,8 +22,9 @@ reference only when the owner adopts them.
 
 ## Language
 
-Documents, code, comments, identifiers and commits are in English, except [docs/status.md](docs/status.md) and
-[docs/design/deviations.md](docs/design/deviations.md), which are in Polish because the owner reads and decides them.
+Documents, code, comments, identifiers and commits are in English, except [docs/status.md](docs/status.md),
+[docs/design/deviations.md](docs/design/deviations.md) and `docs/design/strategy.md` (the owner's knowledge of how to
+play), which are in Polish because the owner reads and decides them.
 Older Polish documents stay Polish until rewritten, and a small edit keeps a document's language. Identifiers, paths and
 commands stay in the original.
 
@@ -42,7 +43,13 @@ the project (FetchContent in `cmake/Dependencies.cmake`) and ships with the game
 `kPascalCase`, files `snake_case.hpp/.cpp`. Formatting by `.clang-format`, with no `// namespace ...` comments on
 closing braces. A module links only the dependencies its entry in overview.md allows (`kr_add_module(... DEPS ...)`).
 Game data (unit, building and ware stats) lives in data files, not in code tables. No global singletons: dependencies
-are passed explicitly. Comments explain why, not what.
+are passed explicitly.
+
+**Comments.** A public header comment states what the function or type does and its contract: units, ranges,
+ownership, error behaviour, whether it is deterministic state. Inside implementation a comment explains only a why the
+code does not show: an invariant, a trap, a non-obvious order, behaviour kept from the original. Every comment is
+self-contained: the reason in words, in place; a link to a document may follow a long reason, never replace it. No
+history (slice, session, review-finding or ADR numbers, "changed in"), no restating the code, no commented-out code.
 
 **Simulation.** It is deterministic: no `float` or `double` in state (fixed-point or int), its own RNG, no wall-clock
 time, no uninitialised data, and no result that depends on hashed-container iteration order or memory addresses. It
