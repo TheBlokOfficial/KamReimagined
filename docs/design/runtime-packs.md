@@ -171,7 +171,7 @@ Scope, size and model per slice are in mapping §4; what each delivers:
 | S4 | Kinds 7–8; `locales.json`, `game_texts.<code>.json` in the own-texts shape (`parseOwnTexts` gets a minimum-id parameter, 0 for game texts); font and language loading on `packDir`; `.fntx`, `.libx`, `locales.txt` no longer shipped. |
 | S5 | Kind 9; WAV and music trees copied with folder rows; `Shell` sounds and music on `packDir`; the rest of `KrPackage.cmake`'s Remake list dropped. |
 | S6 | `resolveKamDir`, `--kam-dir`, `ApplicationOptions::kamDir` and the "no KaM Remake directory" error removed; README and tools docs updated; ADR-0003 point 7 marked superseded (see the ADR below). |
-| S7 (opt.) | ADR-0003 point 3: size and hash list of the read input files in `assets_src/import/`; the importer refuses another version. |
+| S7 | ADR-0003 point 3: `assets_src/import/input_files.json` records size and FNV-1a 64 hash of the importer's single input files (23 fixed files plus `data/text/*.libx`; the copied `speech`, `Music`, `Maps`, `Campaigns` are not covered). `--packs` refuses an install whose files differ, naming the file. `asset_import --record-inputs <kamDir> <assetsSrc>` regenerates the record for a new Remake version (see [tools/README.md](../../tools/README.md)). |
 
 S3, S4, S5 are independent after S1; S6 last. Each slice moves the tests that pass `KR_ASSETS_DIR` or the Remake dir
 to a runtime loader for its category onto the built pack dir in the same slice; every moved test skips (`SKIP`) when
