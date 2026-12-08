@@ -57,7 +57,7 @@ namespace kr::game {
     // --kam-dir, else KR_KAM_REMAKE_DIR; empty when neither is set.
     [[nodiscard]] std::filesystem::path resolveKamDir(const ApplicationOptions& options);
 
-    // Told the caption of each step as it begins ("Reading Tileset.rxx ..."), for the loading page; false
+    // Told the caption of each step as it begins ("Reading tileset sprites ..."), for the loading page; false
     // stops the loading (the window was closed).
     using LoadStepCallback = std::function<bool(std::string_view caption)>;
 
@@ -67,9 +67,10 @@ namespace kr::game {
                                                                  std::string& error,
                                                                  const LoadStepCallback& onStep = {});
 
-    // Houses_a.rxx, Houses.rxx with soft shadows like the trees. Optional: empty (with a warning) when it
-    // cannot be read, and the houses stay in the world but are not drawn.
-    [[nodiscard]] std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& kamDir);
+    // `<packDir>/sprites/houses.krpk`, from Houses_a.rxx (Houses.rxx with soft shadows like the trees).
+    // Optional: empty (with a warning) when it cannot be read, and the houses stay in the world but are not
+    // drawn.
+    [[nodiscard]] std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir);
 
     // Hands the house sprites to `assets` with the houses.dat they are drawn with; empty sprites leave both
     // out.

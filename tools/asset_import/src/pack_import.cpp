@@ -6,6 +6,7 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/rxx_file.hpp>
 #include <kr/data/unit_dat.hpp>
 
 #include <algorithm>
@@ -282,6 +283,42 @@ namespace kr::asset_import {
         items.push_back({"defines.krpk", "houses", housesSource, {}});
         items.push_back({"defines.krpk", "units", unitsSource, {}});
         items.push_back({"defines.krpk", "tiles", tilesSource, {}});
+
+        // Only Units carries the body bounds rectangle; the pack keeps it as the reader found it.
+        struct SpriteSource {
+            std::string_view pack;
+            std::string_view file;
+            data::RxxLayout layout;
+        };
+        constexpr std::array<SpriteSource, 6> kSpriteSources{{
+            {"tileset", "Tileset", data::RxxLayout::Standard},
+            {"trees", "Trees_a", data::RxxLayout::Standard},
+            {"units", "Units_a", data::RxxLayout::WithBodyBounds},
+            {"houses", "Houses_a", data::RxxLayout::Standard},
+            {"gui", "GUI_a", data::RxxLayout::Standard},
+            {"guimain", "GUIMain", data::RxxLayout::Standard},
+        }};
+        std::filesystem::create_directories(outDir / "sprites", ignored);
+        for (const SpriteSource& spriteSource : kSpriteSources) {
+            const std::string source = "data/Sprites/" + std::string(spriteSource.file) + ".rxx";
+            const data::RxxReadResult rxx = data::readRxx(kamDir / source, spriteSource.layout);
+            if (!rxx.ok()) {
+                return source + ": " + std::string(data::toString(rxx.error));
+            }
+            const std::string packPath = "sprites/" + std::string(spriteSource.pack) + ".krpk";
+            data::PackWriter sprites;
+            sprites.add("sprites", rxx.file.sprites);
+            if (!writeBinaryFile(outDir / packPath, sprites.finish())) {
+                return "cannot write " + packPath;
+            }
+            EmittedItem item{packPath, "sprites", source, {}};
+            for (const data::RxxSprite& sprite : rxx.file.sprites) {
+                if (sprite.present) {
+                    item.ids.push_back(static_cast<std::uint32_t>(sprite.index));
+                }
+            }
+            items.push_back(std::move(item));
+        }
 
         // Rows only: maps and campaigns are still copied from the install by the build (ADR-0035 point 6).
         for (const std::string_view folder : {"Maps/", "Campaigns/"}) {

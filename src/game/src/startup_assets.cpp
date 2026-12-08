@@ -3,6 +3,7 @@
 #include "minimap.hpp"
 
 #include <kr/data/map_elements.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/game/data_file_policy.hpp>
@@ -15,45 +16,39 @@ namespace kr::game {
 
     namespace {
 
-        // Trees_a.rxx is Trees.rxx with soft shadows (map-objects-render.md §4). Objects are optional:
-        // without their sprites the game still runs, only without them. mapelem.dat is part of the
-        // simulation data.
-        void loadMapObjectAssets(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path treesPath = kamDir / "data" / "Sprites" / "Trees_a.rxx";
-            auto trees = data::readRxx(treesPath, data::RxxLayout::Standard);
+        // The trees pack comes from Trees_a.rxx, Trees.rxx with soft shadows (map-objects-render.md §4).
+        // Objects are optional here although a missing pack means a broken build (ADR-0035): without their
+        // sprites the game still runs, only without them. mapelem is part of the simulation data.
+        void loadMapObjectAssets(const std::filesystem::path& packDir, StartupAssets& assets) {
+            auto trees = data::readSpritePack(packDir / "sprites" / "trees.krpk");
             if (!trees.ok()) {
-                std::fprintf(stderr, "warning: cannot load '%s': %s; map objects are not drawn\n",
-                             treesPath.string().c_str(), std::string(data::toString(trees.error)).c_str());
+                std::fprintf(stderr, "warning: %s; map objects are not drawn\n", trees.message.c_str());
                 return;
             }
-            assets.trees = std::move(trees.file.sprites);
+            assets.trees = std::move(trees.value);
         }
 
-        // Units_a.rxx is Units.rxx with soft shadows, like the trees and houses; its sprites carry the body
-        // bounds. Optional: without it the units stay in the world but are not drawn.
-        void loadUnitSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path path = kamDir / "data" / "Sprites" / "Units_a.rxx";
-            auto units = data::readRxx(path, data::RxxLayout::WithBodyBounds);
+        // The units pack comes from Units_a.rxx, Units.rxx with soft shadows, like the trees and houses; its
+        // sprites carry the body bounds. Optional: without it the units stay in the world but are not drawn.
+        void loadUnitSprites(const std::filesystem::path& packDir, StartupAssets& assets) {
+            auto units = data::readSpritePack(packDir / "sprites" / "units.krpk");
             if (!units.ok()) {
-                std::fprintf(stderr, "warning: cannot load '%s': %s; units are not drawn\n",
-                             path.string().c_str(), std::string(data::toString(units.error)).c_str());
+                std::fprintf(stderr, "warning: %s; units are not drawn\n", units.message.c_str());
                 return;
             }
-            assets.units = std::move(units.file.sprites);
+            assets.units = std::move(units.value);
         }
 
-        // GUI_a.rxx again for the world layer (cursor marks, plan markup, fences, tablets); the UI parses its
-        // own copy. Its plan, fence and tablet sprites have soft shadows where GUI.rxx has a dither
-        // (sprite-soft-shadows.md). Optional.
-        void loadGuiSprites(const std::filesystem::path& kamDir, StartupAssets& assets) {
-            const std::filesystem::path path = kamDir / "data" / "Sprites" / "GUI_a.rxx";
-            auto gui = data::readRxx(path, data::RxxLayout::Standard);
+        // The gui pack (from GUI_a.rxx) again for the world layer (cursor marks, plan markup, fences,
+        // tablets); the UI reads its own copy. Its plan, fence and tablet sprites have soft shadows where
+        // GUI.rxx has a dither (sprite-soft-shadows.md). Optional.
+        void loadGuiSprites(const std::filesystem::path& packDir, StartupAssets& assets) {
+            auto gui = data::readSpritePack(packDir / "sprites" / "gui.krpk");
             if (!gui.ok()) {
-                std::fprintf(stderr, "warning: cannot load '%s': %s; cursor marks are not drawn\n",
-                             path.string().c_str(), std::string(data::toString(gui.error)).c_str());
+                std::fprintf(stderr, "warning: %s; cursor marks are not drawn\n", gui.message.c_str());
                 return;
             }
-            assets.gui = std::move(gui.file.sprites);
+            assets.gui = std::move(gui.value);
         }
 
         // Decides what a result of reading one of our own data files means. An absent file only warns (the
@@ -125,15 +120,13 @@ namespace kr::game {
         return std::filesystem::is_directory(packaged, ignored) ? packaged : std::filesystem::path();
     }
 
-    std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& kamDir) {
-        const std::filesystem::path spritesPath = kamDir / "data" / "Sprites" / "Houses_a.rxx";
-        auto houses = data::readRxx(spritesPath, data::RxxLayout::Standard);
+    std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir) {
+        auto houses = data::readSpritePack(packDir / "sprites" / "houses.krpk");
         if (!houses.ok()) {
-            std::fprintf(stderr, "warning: cannot load '%s': %s; houses are not drawn\n",
-                         spritesPath.string().c_str(), std::string(data::toString(houses.error)).c_str());
+            std::fprintf(stderr, "warning: %s; houses are not drawn\n", houses.message.c_str());
             return {};
         }
-        return std::move(houses.file.sprites);
+        return std::move(houses.value);
     }
 
     void attachHouseSprites(StartupAssets& assets, std::vector<data::RxxSprite> houses) {
@@ -184,25 +177,21 @@ namespace kr::game {
                     maskTiles.message;
             return std::nullopt;
         }
-        // Reading the .rxx directly is a temporary shortcut ADR-0003 allows until the asset importer
-        // exists.
-        if (!step("Reading Tileset.rxx ...")) {
+        if (!step("Reading tileset sprites ...")) {
             return std::nullopt;
         }
-        const std::filesystem::path tilesetPath = kamDir / "data" / "Sprites" / "Tileset.rxx";
-        auto tileset = data::readRxx(tilesetPath, data::RxxLayout::Standard);
+        auto tileset = data::readSpritePack(packDir / "sprites" / "tileset.krpk");
         if (!tileset.ok()) {
-            error =
-                "cannot load '" + tilesetPath.string() + "': " + std::string(data::toString(tileset.error));
+            error = std::move(tileset.message);
             return std::nullopt;
         }
         // Taken before the terrain kinds move into the assets.
         auto baseTiles = simData.data->terrainKinds.baseTiles();
         // The minimap's terrain colours; the sprites leave the CPU once the renderer has them.
         MinimapColours colours;
-        colours.tiles = meanTileColors(tileset.file.sprites);
+        colours.tiles = meanTileColors(tileset.value);
         colours.kinds = kindColors(baseTiles, colours.tiles);
-        colours.maskCoverage = maskCoverage(tileset.file.sprites, maskTiles.tileIds);
+        colours.maskCoverage = maskCoverage(tileset.value, maskTiles.tileIds);
         std::vector<std::uint8_t> kindWater;
         for (const data::TerrainKindInfo& kind : simData.data->terrainKinds.kinds) {
             kindWater.push_back(kind.water ? 1 : 0);
@@ -211,7 +200,7 @@ namespace kr::game {
                              .baseTiles = std::move(baseTiles),
                              .importData = std::move(*importData.data),
                              .maskTiles = std::move(maskTiles.tileIds),
-                             .tileset = std::move(tileset.file.sprites),
+                             .tileset = std::move(tileset.value),
                              .minimapColours = std::move(colours),
                              .kindWater = std::move(kindWater),
                              .overlays = std::nullopt,
@@ -222,18 +211,18 @@ namespace kr::game {
                              .gui = {},
                              .minimapSettings = {},
                              .maturity = {}};
-        if (!step("Reading Trees_a.rxx ...")) {
+        if (!step("Reading tree sprites ...")) {
             return std::nullopt;
         }
-        loadMapObjectAssets(kamDir, assets);
-        if (!step("Reading Units_a.rxx ...")) {
+        loadMapObjectAssets(packDir, assets);
+        if (!step("Reading unit sprites ...")) {
             return std::nullopt;
         }
-        loadUnitSprites(kamDir, assets);
-        if (!step("Reading GUI_a.rxx ...")) {
+        loadUnitSprites(packDir, assets);
+        if (!step("Reading GUI sprites ...")) {
             return std::nullopt;
         }
-        loadGuiSprites(kamDir, assets);
+        loadGuiSprites(packDir, assets);
         if (!loadOptionalGameData(options, assets, error)) {
             return std::nullopt;
         }

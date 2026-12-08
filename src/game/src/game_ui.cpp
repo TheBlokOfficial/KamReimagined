@@ -1,6 +1,7 @@
 #include "game_ui.hpp"
 
 #include <kr/data/own_texts.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/game/panel_layout.hpp>
 
 #include <algorithm>
@@ -20,6 +21,11 @@ namespace kr::game {
         void warnNoUi(const std::filesystem::path& path, const std::string& reason) {
             std::fprintf(stderr, "warning: cannot load '%s': %s; the game starts without UI\n",
                          path.string().c_str(), reason.c_str());
+        }
+
+        // A pack error already names its file.
+        void warnNoUi(const std::string& message) {
+            std::fprintf(stderr, "warning: %s; the game starts without UI\n", message.c_str());
         }
 
         // The cursor image of `sprite` with binary alpha like the Remake's cursors (a pixel is either
@@ -43,28 +49,26 @@ namespace kr::game {
     }
 
     std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
+                                        const std::filesystem::path& packDir,
                                         const std::filesystem::path& ownDataDir, std::string_view language,
                                         bool fullFonts) {
-        const std::filesystem::path dataDir = kamDir / "data";
         UiFiles assets;
-        // GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in the shadows of
-        // the world-markup ids (sprite-soft-shadows.md).
-        const std::filesystem::path guiPath = dataDir / "Sprites" / "GUI_a.rxx";
-        auto gui = data::readRxx(guiPath, data::RxxLayout::Standard);
+        // The gui pack is GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in
+        // the shadows of the world-markup ids (sprite-soft-shadows.md).
+        auto gui = data::readSpritePack(packDir / "sprites" / "gui.krpk");
         if (!gui.ok()) {
-            warnNoUi(guiPath, std::string(data::toString(gui.error)));
+            warnNoUi(gui.message);
             return std::nullopt;
         }
-        assets.gui = std::move(gui.file.sprites);
+        assets.gui = std::move(gui.value);
 
-        // The main menu's sprites; like the others read from the install (ADR-0003's temporary shortcut).
-        const std::filesystem::path guiMainPath = dataDir / "Sprites" / "GUIMain.rxx";
-        auto guiMain = data::readRxx(guiMainPath, data::RxxLayout::Standard);
+        // The main menu's sprites.
+        auto guiMain = data::readSpritePack(packDir / "sprites" / "guimain.krpk");
         if (!guiMain.ok()) {
-            warnNoUi(guiMainPath, std::string(data::toString(guiMain.error)));
+            warnNoUi(guiMain.message);
             return std::nullopt;
         }
-        assets.guiMain = std::move(guiMain.file.sprites);
+        assets.guiMain = std::move(guiMain.value);
 
         auto text = loadUiLanguage(kamDir, ownDataDir, language, fullFonts);
         if (!text) {

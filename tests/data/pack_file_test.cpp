@@ -18,6 +18,7 @@ using kr::data::Pack;
 using kr::data::PackError;
 using kr::data::PackKind;
 using kr::data::Palette;
+using kr::data::RxxSprite;
 using kr::data::TileDefinition;
 using kr::data::UnitDatFile;
 
@@ -118,6 +119,28 @@ namespace {
         tiles[1].wine = true;
         tiles[1].animLayers.push_back({.frames = 2, .anims = {5001, 5002}});
         return tiles;
+    }
+
+    // An empty slot, a sprite with body bounds and one with a mask.
+    std::vector<RxxSprite> sampleSprites() {
+        std::vector<RxxSprite> sprites(3);
+        sprites[0].index = 1;
+        sprites[1].index = 2;
+        sprites[1].present = true;
+        sprites[1].width = 2;
+        sprites[1].height = 1;
+        sprites[1].pivotX = -1;
+        sprites[1].pivotY = -3;
+        sprites[1].bodyBounds = kr::data::SpriteBounds{0, -2, 1, 1};
+        sprites[1].rgba = {1, 2, 3, 255, 4, 5, 6, 0};
+        sprites[2].index = 3;
+        sprites[2].present = true;
+        sprites[2].width = 1;
+        sprites[2].height = 2;
+        sprites[2].rgba = {9, 8, 7, 255, 6, 5, 4, 255};
+        sprites[2].hasMask = true;
+        sprites[2].mask = {200, 0};
+        return sprites;
     }
 
     Pack parsedPack(std::vector<std::byte> bytes) {
@@ -221,6 +244,7 @@ TEST_CASE("pack payload layouts are pinned to the format version", "[data][pack]
     CHECK(kr::data::packPayloadFingerprint(sampleHouses()) == 0xef0842e6414d8585ULL);
     CHECK(kr::data::packPayloadFingerprint(sampleUnits()) == 0x5f89d8b5ebf2705dULL);
     CHECK(kr::data::packPayloadFingerprint(sampleTiles()) == 0x7aafe2ade0a7148cULL);
+    CHECK(kr::data::packPayloadFingerprint(sampleSprites()) == 0xcbeaa2cea744dabcULL);
 }
 
 TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][pack]") {
@@ -267,6 +291,43 @@ TEST_CASE("define payloads round-trip and refuse out-of-range counts", "[data][p
         badWriter.add("tiles", bad);
         const Pack badPack = parsedPack(badWriter.finish());
         CHECK(kr::data::readPackValue<std::vector<TileDefinition>>(badPack, "tiles").error ==
+              PackError::BadPayload);
+    }
+}
+
+TEST_CASE("sprite payloads round-trip and refuse pixel arrays that do not match the size", "[data][pack]") {
+    kr::data::PackWriter writer;
+    writer.add("sprites", sampleSprites());
+    const Pack pack = parsedPack(writer.finish());
+    const auto sprites = kr::data::readPackValue<std::vector<RxxSprite>>(pack, "sprites");
+    REQUIRE(sprites.ok());
+    CHECK(sprites.value == sampleSprites());
+
+    SECTION("a pixel array shorter than the size") {
+        auto bad = sampleSprites();
+        bad[1].rgba.pop_back();
+        kr::data::PackWriter badWriter;
+        badWriter.add("sprites", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readPackValue<std::vector<RxxSprite>>(badPack, "sprites").error ==
+              PackError::BadPayload);
+    }
+    SECTION("a mask on a sprite that declares none") {
+        auto bad = sampleSprites();
+        bad[2].hasMask = false;
+        kr::data::PackWriter badWriter;
+        badWriter.add("sprites", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readPackValue<std::vector<RxxSprite>>(badPack, "sprites").error ==
+              PackError::BadPayload);
+    }
+    SECTION("a slot whose index is not its place") {
+        auto bad = sampleSprites();
+        bad[0].index = 5;
+        kr::data::PackWriter badWriter;
+        badWriter.add("sprites", bad);
+        const Pack badPack = parsedPack(badWriter.finish());
+        CHECK(kr::data::readPackValue<std::vector<RxxSprite>>(badPack, "sprites").error ==
               PackError::BadPayload);
     }
 }

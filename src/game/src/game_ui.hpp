@@ -71,8 +71,9 @@ namespace kr::game {
                                                            const std::filesystem::path& ownDataDir,
                                                            std::string_view language, bool fullFonts);
 
-    // GUI.rxx and GUIMain.rxx plus loadUiLanguage(). Same failure rule.
+    // The gui and guimain sprite packs of `packDir` plus loadUiLanguage(). Same failure rule.
     [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& kamDir,
+                                                      const std::filesystem::path& packDir,
                                                       const std::filesystem::path& ownDataDir,
                                                       std::string_view language, bool fullFonts);
 
