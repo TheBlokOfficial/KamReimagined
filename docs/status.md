@@ -33,7 +33,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Kampania (K1–K4) | | 4/4 | ✓ |
 | AI przeciwnika | [0030](decisions/0030-enemy-ai.md) | 12/14 | wstrzymany |
 | Zdarzenia misji | [0031](decisions/0031-mission-events.md) | 7/11 | wstrzymany |
-| Dokumentacja stanu podsystemów | | 5/8 | w toku |
+| Dokumentacja stanu podsystemów | | 5/7 | w toku |
 
 ## Plasterki
 
@@ -42,7 +42,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| D9 | Dokumentacja | `deviations.md` odchudzony do jednej tabeli; kierunki produktu do ADR-ów | — | | | |
 | K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko; odłożony, aż praca nad mgłą go wymusi | — | | | |
