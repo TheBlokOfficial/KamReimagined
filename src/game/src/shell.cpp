@@ -166,7 +166,7 @@ namespace kr::game {
           m_window(std::move(window)), m_title(engineTitle()), m_assets(std::move(assets)),
           m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
         if (shouldPersistSettings(m_options)) {
-            m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, resolveKamDir(m_options));
+            m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, m_options.dataDir / "packs");
         }
         if (m_audio != nullptr) {
             loadClickSounds();

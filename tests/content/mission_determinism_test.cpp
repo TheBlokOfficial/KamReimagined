@@ -339,9 +339,7 @@ namespace {
             auto imported = kr::content::loadImportData(KR_GAME_DATA_DIR, packDir, *sim.data);
             INFO(imported.error);
             REQUIRE(imported.ok());
-            // The rules fingerprint still hashes the install's .dat until it moves to the pack.
-            const char* kam = std::getenv("KR_KAM_REMAKE_DIR");
-            const auto fingerprint = kr::content::rulesFingerprint(KR_GAME_DATA_DIR, kam);
+            const auto fingerprint = kr::content::rulesFingerprint(KR_GAME_DATA_DIR, packDir);
             REQUIRE(fingerprint.has_value());
             return GameData{std::move(*sim.data), std::move(*imported.data), *fingerprint};
         }();

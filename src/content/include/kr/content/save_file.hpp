@@ -129,10 +129,11 @@ namespace kr::content {
         Incompatible, // another container version, world version or rules fingerprint
     };
 
-    // A hash of every data file the rules a loaded world keeps are built from, plus kWorldSaveVersion; the
-    // sim's code constants are covered only by that version. Empty if a file cannot be read.
+    // A hash of every data file and defines.krpk payload the rules a loaded world keeps are built from, plus
+    // kWorldSaveVersion; the sim's code constants are covered only by that version. Empty if an input cannot
+    // be read.
     [[nodiscard]] std::optional<std::uint64_t> rulesFingerprint(const std::filesystem::path& dataDir,
-                                                                const std::filesystem::path& kamDir);
+                                                                const std::filesystem::path& packDir);
 
     // Writes `<path>.tmp`, then renames it over `path`.
     [[nodiscard]] bool writeSave(const std::filesystem::path& path, const SaveFile& save);
