@@ -15,15 +15,10 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Likely causes: the idle scan or the 5-tick fight retry pulling the member back (enemy at 4-10.99), or the march order not replacing the shooting task.
   - Scenario `archer_retreat` does not reproduce it in open field.
   - Needs a "no new group projectiles" condition (`projectilesMin` must not grow after the order) and a bridge variant with returning fire requiring `inside` for all members by the deadline.
-- **B-004** (2026-11-03) Known bug left open at phase 2 close, archers at a house in a crowd: with 6 archers the leader gets stuck 3 tiles from the house although the 4-10.99 band is free.
-  - Test `archers_house_crowd` (`knownBug`).
-- **B-005** (2026-11-03) Known bug left open at phase 2 close, archers boxed in with no tile in house range: the group never finishes the order.
-  - Members retry the attack every 7 ticks.
-  - Research says 20 ticks of standing end the task but not what restarts it (open question).
-  - Test `archers_house_blocked`.
 - **B-074** (2026-12-08) [Deviation #20](design/deviations.md#d20) (melee fighting a civilian switches to an arriving warrior) is rejected: the code already behaves as Remake, but the scenario [`warrior_civilian_switch`](../tests/data/scenarios/warrior_civilian_switch.json) still expects the switch under `knownBug`; rewrite it to pin Remake's behaviour.
 - **B-075** (2026-12-08) Wolves and crabs are not stopped by crop fields in play: the sim never sets `TileSurroundings::cropField`, only mission import avoids fields.
   - See [steering of animals](architecture/movement/animals/steer.md).
+  - The field registry (`World::fieldAt`) can feed it; `walk_connect.cpp` needs the same input, and the passability update must follow field changes in `build_field.cpp` and `build_dig.cpp`.
 
 ## Look and UI
 
@@ -44,7 +39,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - The camera stops when the corner tile is near the screen centre, not at the screen edge.
   - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
-- **B-017** (2026-11-03) Scroll lock while paused.
+- **B-017** (2026-11-03) Phase 8: in multiplayer, scroll and zoom are blocked on pause unless speed changes are allowed (Remake `KM_InterfaceGamePlay.pas:3107-3111`); single player keeps them.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
   - Arrow-button hover and hold-to-repeat on the scrollbar.
   - The `$20FFFFFF` hover veil on list headers.
@@ -53,7 +48,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Goal icons come from the `.dat`; goals need phase 4 research.
 - **B-021** (2026-11-23) Dropdown leftovers.
   - Keyboard navigation.
-  - Scroll bar graphic for lists over 10 rows (wheel only today).
   - Color dropdown does not keep its index across maps.
 - **B-023** (2026-12-04) Minimap roads in the owner's colour as Remake. [#66](design/deviations.md#d66)
   - Remake: `KM_MinimapGame.pas:105-115`; no fields or vineyards, a road tile with a unit takes the unit's colour.
@@ -68,9 +62,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Horses have no stack sprite, so a market whose largest pile is horses shows no ware (Remake's choice unchecked).
   - From/To selection frames are 1-px outlines standing in for an original sprite not found.
   - Ware stack slot base (1723) is derived from research ids, not yet seen in game.
-- **B-025** (2026-11-15) Market leftover after the last trade: any From left in In stays there and is not offered.
-  - When the last trade completes on a ware's arrival; only the amount command moves In to Out.
-  - Check against Remake (MK §1.5).
 - **B-027** (2026-11-03) Passability relabel cost of tree growth.
   - A tree stage or felled tree that changes passability marks the tile dirty, and any dirty tile relabels walk connectivity over the whole map.
   - Measure on a 1024x1024 map with many trees before G3 adds fields to the same wheel.
@@ -86,17 +77,11 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Today the house draws every output slot as one pile of `supplyOut[slot][min(n, 5)]`.
   - Rule only summarised.
 - **B-031** (2026-11-05) House panel leftovers. [research](research/kam-remake/economy-house-panel-layout.md)
-  - No closed triangle, no hungry-worker, under-construction or demolish states, no woodcutter page.
-  - Town hall has no -/+ row for its max gold (stays at the data default).
-  - The magnifier cursor ignores the build, road and delete cursor modes, for units and houses alike.
+  - Town hall has no -/+ row for its max gold (stays at the data default; needs a command, save and hash).
 - **B-032** (2026-11-05) Carrier switching targets: after repeated walk failures a carrier with a ware can switch between two targets forever.
   - A 5-tick `Rethink` pause each time; not seen in game yet.
-- **B-033** (2026-11-05) Wolves cross fields: in Remake wolves (and crabs on sand) cannot walk on corn and wine tiles.
-  - Our sim leaves `TileSurroundings::cropField` unset.
-  - The field registry (ADR-0018 §10) can now feed it, `walk_connect` needs the same input, and the passability update must follow field changes once fields are built in game (G2-12).
 - **B-034** (2026-11-05) Lock checks that block every lock.
   - Step-aside candidates (`unit_interaction.cpp`) and tree planting (`tree_growth.cpp`) treat any lock as blocked, so they avoid Fenced, RoadWork and FieldWork tiles which Remake allows for stepping aside (review S9, S22).
-  - `group_march.cpp` checks only `House`, so marching ignores sites.
   - Check once the locks have writers (G2-4, G2-7, G2-11, G2-12).
 - **B-035** (2026-11-09) Builder hand-over leftovers. [economy-g2-construction.md](design/economy-g2-construction.md)
   - A road builder waiting in phase 4 resumes on the stone's hand-over tick, not at the end of its 30-tick wait loop (`build_road_work.json`: hand-over 131, resume 136); check against Remake.
@@ -106,9 +91,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Site digging starts Work1 once per tile while Remake restarts it on each 11-tick stay (shows only if the Work1 frame count does not divide 11).
   - Hover highlight (`drawHighlight`) is still a 1 px line loop.
   - The cursor's Block mark on unrevealed tiles waits for fog of war.
-- **B-037** (2026-11-10) G2 fix leftovers (session 78): mission `ADD_WARE_TO_LAST` wares for non-store houses are skipped. [ADR-0020](decisions/0020-economy-g4.md)
-  - Affects barracks arms, workshop inputs and outputs; `World::addStoreWares` takes stores only.
-  - `UNIT_ADD_TO_LAST` is unhandled (barracks recruits and ware grid are in G4; mission stock for the barracks stays here).
+- **B-037** (2026-11-10) G2 fix leftovers (session 78): mission `ADD_WARE_TO_LAST` input and output wares of recipe houses are skipped. [ADR-0020](decisions/0020-economy-g4.md)
+  - `UNIT_ADD_TO_LAST` is unhandled (barracks recruits).
 - **B-038** (2026-11-12) Hand-over timing leftovers (session 88).
   - After handing a ware to a builder Remake holds the serf 5 ticks (`KM_UnitTaskDelivery.pas:525`), ours frees him at once (holding needs a locked stay that also blocks `assignCarrier`).
   - Scenarios cannot check what a unit carries or a site's ware count (sites from plans have no `id`).
@@ -138,7 +122,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-058** (2026-12-04) Fog test gap: no scenario pins that a house plan on grey ground follows remembered heights (S10).
   - Scenario vocabulary cannot change terrain heights without a plan check, so it needs a key that sets heights at a tick (or houses placed as construction sites) first.
 - **B-059** (2026-12-06) The campaigns page memo (B-022b) should take `m_keyList` off the campaign list when pressed, so its selection turns grey as in Remake.
-- **B-060** (2026-12-06) The index table of `deviations.md` lacks entries #62–64.
 - **B-066** (2026-12-07) Phase 8: peers receive the host's start snapshot instead of building the world locally (owner's decision, AU audit). Today the start world depends on the local hand (`--hand` clears that hand's AI setup, which changes the hashed controller type and fog), so local assembly would desync at tick 0 (`content/match_assembly.cpp`); the snapshot also removes the mission-events lookup by on-disk path (`original_map.cpp`) and the gaps in the rules fingerprint (`save_file.cpp`, inputs added since phase 4 that feed the sim).
 - **B-068** (2026-12-07) Fog test gaps left by the AU audit, all partly covered: a house-source mid-match save (only via the `seen_house` scenario), a reject of seen-house rows in Classic fog (the seen-tile-in-Classic reject checks the same thing), and a scenario-level check that an event fires after a load (only the long mission run checks it).
   - Scenario vocabulary `saveAt`/reload would turn the C++ fog-memory cases in `tests/content/fog_hunger_save_test.cpp` into scenario files; the generic runner already saves mid-run.
