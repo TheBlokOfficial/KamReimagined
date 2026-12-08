@@ -1,6 +1,7 @@
 #include <kr/asset_import/pack_import.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
@@ -159,4 +160,12 @@ TEST_CASE("the define payloads read from the pack equal the ones read from the i
     const auto unitsInstall = kr::data::readUnitDat(defines / "unit.dat");
     REQUIRE(unitsInstall.ok());
     CHECK(units.value == unitsInstall.file);
+
+    const auto kinds = kr::data::readTerrainKinds(fs::path(KR_ASSETS_DIR) / "terrain" / "terrain_kinds.json");
+    REQUIRE(kinds.ok());
+    const auto tiles = kr::data::readPackValue<std::vector<kr::data::TileDefinition>>(pack.pack, "tiles");
+    REQUIRE(tiles.ok());
+    const auto tilesInstall = kr::data::readKamTiles(defines / "tiles.json", kinds.table);
+    REQUIRE(tilesInstall.ok());
+    CHECK(tiles.value == tilesInstall.tiles);
 }

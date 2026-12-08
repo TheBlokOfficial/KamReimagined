@@ -161,7 +161,8 @@ namespace kr::game {
         if (!step("Reading game data ...")) {
             return std::nullopt;
         }
-        auto simData = content::loadSimData(options.dataDir, kamDir);
+        const std::filesystem::path packDir = options.dataDir / "packs";
+        auto simData = content::loadSimData(options.dataDir, packDir);
         if (!simData.ok()) {
             error = std::move(simData.error);
             return std::nullopt;
@@ -169,8 +170,7 @@ namespace kr::game {
         for (const std::string& warning : simData.warnings) {
             std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
         }
-        auto importData =
-            content::loadImportData(options.dataDir, kamDir, options.dataDir / "packs", *simData.data);
+        auto importData = content::loadImportData(options.dataDir, packDir, *simData.data);
         if (!importData.ok()) {
             error = std::move(importData.error);
             return std::nullopt;

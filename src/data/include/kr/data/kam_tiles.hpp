@@ -20,6 +20,8 @@ namespace kr::data {
     struct TileAnimLayer {
         std::uint8_t frames = 0;          // "Frames" as in the file (TKMTileAnimLayer.Frames)
         std::vector<std::uint16_t> anims; // "Anims": animation sprite ids, in file order
+
+        bool operator==(const TileAnimLayer&) const = default;
     };
 
     struct TileDefinition {
@@ -46,6 +48,8 @@ namespace kr::data {
         // TerKinds[(corner + 4 - rotation) mod 4]).
         std::array<std::uint8_t, 4> cornerKinds{};
         std::vector<TileAnimLayer> animLayers;
+
+        bool operator==(const TileDefinition&) const = default;
     };
 
     struct TileDefinitionsResult {

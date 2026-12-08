@@ -23,11 +23,13 @@ namespace kr::content {
 
     namespace {
 
-        // The binary readers say what went wrong in `message` (when they have more to say than the code).
         template <typename Result>
-        std::string datFailure(const std::filesystem::path& path, const Result& result) {
-            return "cannot load '" + path.string() +
-                   "': " + (result.message.empty() ? std::string(toString(result.error)) : result.message);
+        std::string packFailure(const std::filesystem::path& path, const Result& result) {
+            return path.generic_string() + ": " + result.message;
+        }
+
+        std::filesystem::path definesPackPath(const std::filesystem::path& packDir) {
+            return packDir / "defines.krpk";
         }
 
         // The one place that hands SimData's rules to a world, so a fresh match and a loaded save share them.
@@ -121,7 +123,7 @@ namespace kr::content {
 
     }
 
-    SimDataResult loadSimData(const std::filesystem::path& dataDir, const std::filesystem::path& kamDir) {
+    SimDataResult loadSimData(const std::filesystem::path& dataDir, const std::filesystem::path& packDir) {
         SimDataResult out;
         SimData data;
 
@@ -140,13 +142,20 @@ namespace kr::content {
         }
         data.deposits = std::move(deposits.table);
 
-        const auto elementsPath = kamDir / "data" / "defines" / "mapelem.dat";
-        auto elements = data::readMapElements(elementsPath);
-        if (!elements.ok()) {
-            out.error = datFailure(elementsPath, elements);
+        // Packs are build products, so a missing one is a broken build, not an optional file (ADR-0035).
+        const auto definesPath = definesPackPath(packDir);
+        const data::PackResult defines = data::readPack(definesPath);
+        if (!defines.ok()) {
+            out.error = defines.message;
             return out;
         }
-        data.mapElements = elements.elements;
+
+        auto elements = data::readPackValue<data::MapElements>(defines.pack, "mapelem");
+        if (!elements.ok()) {
+            out.error = packFailure(definesPath, elements);
+            return out;
+        }
+        data.mapElements = elements.value;
 
         const auto houseTypesPath = dataDir / "houses" / "houses.json";
         auto houseTypes = data::readHouseTypes(houseTypesPath);
@@ -163,13 +172,12 @@ namespace kr::content {
         }
         data.buildMenu = buildMenu.menu;
 
-        const auto houseDatPath = kamDir / "data" / "defines" / "houses.dat";
-        auto houseDat = data::readHouseDat(houseDatPath);
+        auto houseDat = data::readPackValue<data::HouseDatFile>(defines.pack, "houses");
         if (!houseDat.ok()) {
-            out.error = datFailure(houseDatPath, houseDat);
+            out.error = packFailure(definesPath, houseDat);
             return out;
         }
-        data.houseDat = std::move(houseDat.file);
+        data.houseDat = std::move(houseDat.value);
 
         const auto movementPath = dataDir / "units" / "movement.json";
         const auto movement = data::readMovementRules(movementPath);
@@ -185,13 +193,12 @@ namespace kr::content {
             out.error = types.error.toString();
             return out;
         }
-        const auto unitDatPath = kamDir / "data" / "defines" / "unit.dat";
-        auto unitDat = data::readUnitDat(unitDatPath);
+        auto unitDat = data::readPackValue<data::UnitDatFile>(defines.pack, "units");
         if (!unitDat.ok()) {
-            out.error = datFailure(unitDatPath, unitDat);
+            out.error = packFailure(definesPath, unitDat);
             return out;
         }
-        data.unitDat = std::move(unitDat.file);
+        data.unitDat = std::move(unitDat.value);
         out.warnings = data::applyStatPatches(types.table, data.unitDat);
 
         data.unitDefinitions = sim::makeUnitDefinitions(types.table, data.unitDat, rules.speed);
@@ -396,7 +403,7 @@ namespace kr::content {
         return out;
     }
 
-    ImportDataResult loadImportData(const std::filesystem::path& dataDir, const std::filesystem::path& kamDir,
+    ImportDataResult loadImportData(const std::filesystem::path& dataDir,
                                     const std::filesystem::path& packDir, const SimData& sim) {
         ImportDataResult out;
         ImportData data;
@@ -409,12 +416,33 @@ namespace kr::content {
         }
         data.transitions = std::move(transitions.transitions);
 
-        auto tiles = data::readKamTiles(kamDir / "data" / "defines" / "tiles.json", sim.terrainKinds);
-        if (!tiles.ok()) {
-            out.error = tiles.error.toString();
+        // Packs are build products, so a missing one is a broken build, not an optional file (ADR-0035).
+        const auto definesPath = definesPackPath(packDir);
+        const data::PackResult defines = data::readPack(definesPath);
+        if (!defines.ok()) {
+            out.error = defines.message;
             return out;
         }
-        data.tileDefinitions = std::move(tiles.tiles);
+
+        auto tiles = data::readPackValue<std::vector<data::TileDefinition>>(defines.pack, "tiles");
+        if (!tiles.ok()) {
+            out.error = packFailure(definesPath, tiles);
+            return out;
+        }
+        // The importer resolved the corner kinds against its terrain_kinds.json; a pack built from another
+        // table would index past ours.
+        const std::size_t kindCount = sim.terrainKinds.kinds.size();
+        const bool kindsInRange =
+            std::ranges::all_of(tiles.value, [kindCount](const data::TileDefinition& tile) {
+                return std::ranges::all_of(tile.cornerKinds,
+                                           [kindCount](std::uint8_t kind) { return kind < kindCount; });
+            });
+        if (!kindsInRange) {
+            out.error =
+                definesPath.generic_string() + ": entry 'tiles' names a terrain kind past terrain_kinds.json";
+            return out;
+        }
+        data.tileDefinitions = std::move(tiles.value);
 
         auto objectRules =
             data::readMapObjectRules(dataDir / "objects" / "map_objects.json", sim.terrainKinds.kinds.size());
@@ -441,13 +469,6 @@ namespace kr::content {
         data.unlocksDir = dataDir / "unlocks";
         data.eventsDir = dataDir / "events";
 
-        // Packs are build products, so a missing one is a broken build, not an optional file (ADR-0035).
-        const auto definesPath = packDir / "defines.krpk";
-        const data::PackResult defines = data::readPack(definesPath);
-        if (!defines.ok()) {
-            out.error = defines.message;
-            return out;
-        }
         auto palette = data::readPackValue<data::Palette>(defines.pack, "palette");
         if (!palette.ok()) {
             out.error = definesPath.generic_string() + ": " + palette.message;

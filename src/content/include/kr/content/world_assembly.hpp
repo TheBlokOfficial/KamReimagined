@@ -68,10 +68,10 @@ namespace kr::content {
         [[nodiscard]] bool ok() const noexcept { return data.has_value(); }
     };
 
-    // Reads our data files from `dataDir` (the assets_src layout) and the game files from `kamDir`
-    // (the KaM Remake installation: data/defines/{unit,houses,mapelem}.dat).
+    // Reads our data files from `dataDir` (the assets_src layout) and the map elements, house and unit
+    // defines from `packDir`'s defines.krpk (the runtime packs the importer builds, the game's `data/packs`).
     [[nodiscard]] SimDataResult loadSimData(const std::filesystem::path& dataDir,
-                                            const std::filesystem::path& kamDir);
+                                            const std::filesystem::path& packDir);
 
     // What the map import needs besides SimData: the look of the terrain (transitions, KaM tile definitions)
     // and the rules a mission applies to it.
@@ -94,10 +94,9 @@ namespace kr::content {
         [[nodiscard]] bool ok() const noexcept { return data.has_value(); }
     };
 
-    // `packDir` holds the runtime packs the importer builds (the game's `data/packs`); the palette comes from
-    // its defines.krpk, and a missing pack or entry is an error.
+    // `packDir` holds the runtime packs the importer builds (the game's `data/packs`); the tile definitions
+    // and the palette come from its defines.krpk, and a missing pack or entry is an error.
     [[nodiscard]] ImportDataResult loadImportData(const std::filesystem::path& dataDir,
-                                                  const std::filesystem::path& kamDir,
                                                   const std::filesystem::path& packDir, const SimData& sim);
 
     // The rules loadOriginalMap() applies a mission with. Points into both arguments, which must outlive it.

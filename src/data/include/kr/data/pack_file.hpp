@@ -5,6 +5,7 @@
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/anim_loop.hpp>
 #include <kr/data/house_dat.hpp>
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/unit_dat.hpp>
@@ -283,6 +284,73 @@ namespace kr::data {
             }
             for (auto& record : file.records) {
                 detail::visitPackUnitRecord(ar, record);
+            }
+        }
+    };
+
+    // Upper bounds of the tile table in a pack: ids are u16, layer and frame lists are tiny in practice.
+    inline constexpr std::uint32_t kPackMaxTiles = 65536;
+    inline constexpr std::uint32_t kPackMaxTileAnimLayers = 255;
+    inline constexpr std::uint32_t kPackMaxTileAnims = 65535;
+
+    // Corner kinds are indices into terrain_kinds.json as resolved at import; the loader checks them
+    // against the runtime table. Tile i must have id i, as parseKamTiles guarantees.
+    template <> struct PackPayload<std::vector<TileDefinition>> {
+        static constexpr PackKind kKind = PackKind::Tiles;
+
+        template <class Ar, class Self> static void visit(Ar& ar, Self& tiles) {
+            auto tileCount = static_cast<std::uint32_t>(tiles.size());
+            ar.count(tileCount, kPackMaxTiles);
+            if constexpr (Ar::kLoading) {
+                if (!ar.ok()) {
+                    return;
+                }
+                tiles.resize(tileCount);
+            }
+            std::size_t index = 0;
+            for (auto& tile : tiles) {
+                ar.value(tile.id);
+                ar.check(tile.id == index);
+                ++index;
+                ar.value(tile.walkable);
+                ar.value(tile.roadable);
+                ar.value(tile.stone);
+                ar.value(tile.coal);
+                ar.value(tile.iron);
+                ar.value(tile.gold);
+                ar.value(tile.ironMinable);
+                ar.value(tile.goldMinable);
+                ar.value(tile.water);
+                ar.value(tile.hasWater);
+                ar.value(tile.ice);
+                ar.value(tile.snow);
+                ar.value(tile.sand);
+                ar.value(tile.soil);
+                ar.value(tile.corn);
+                ar.value(tile.wine);
+                detail::visitPackArray(ar, tile.cornerKinds);
+                auto layerCount = static_cast<std::uint32_t>(tile.animLayers.size());
+                ar.count(layerCount, kPackMaxTileAnimLayers);
+                if constexpr (Ar::kLoading) {
+                    if (!ar.ok()) {
+                        return;
+                    }
+                    tile.animLayers.resize(layerCount);
+                }
+                for (auto& layer : tile.animLayers) {
+                    ar.value(layer.frames);
+                    auto animCount = static_cast<std::uint32_t>(layer.anims.size());
+                    ar.count(animCount, kPackMaxTileAnims);
+                    if constexpr (Ar::kLoading) {
+                        if (!ar.ok()) {
+                            return;
+                        }
+                        layer.anims.resize(animCount);
+                    }
+                    for (auto& anim : layer.anims) {
+                        ar.value(anim);
+                    }
+                }
             }
         }
     };
