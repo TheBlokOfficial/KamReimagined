@@ -92,6 +92,7 @@ namespace kr::ui {
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_scroll = tree.addImage(kScrollBox, render::kNoUiSprite, m_page);
         tree.control(m_scroll).interactive = true; // hover lift and the click that centres the camera
+        tree.control(m_scroll).hoverLift = 0.1F;   // Remake lights the unit portrait only a little
         tree.control(m_scroll).hint = texts.text(kScrollHintText);
         tree.addLabel(kConditionLabelBox, texts.text(kConditionText), FontId::Grey, m_page,
                       TextAlign::Center);

@@ -132,10 +132,12 @@ namespace kr::ui {
         bool tileY = false;
         float lightness = 0.0F; // >= 0
         std::optional<data::Rgb8> teamColor;
-        // Image: clickable, and lit by +0.4 under the pointer while enabled. A Button always is.
+        // Image: clickable, and lit by hoverLift under the pointer while enabled. A Button always is.
         bool interactive = false;
         // Image: true keeps it clickable without the lift (the language flags, which Remake does not light).
         bool noHoverLift = false;
+        // Image: the lightness added under the pointer; Remake's default is 0.4, its unit portrait uses 0.1.
+        float hoverLift = 0.4F;
         // Button: false greys the icon while the button stays clickable (Remake's ShowImageEnabled).
         bool imageEnabled = true;
 

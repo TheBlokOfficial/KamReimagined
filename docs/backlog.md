@@ -45,7 +45,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
 - **B-070** (2026-12-08) The breeder (hodowca) sprite in the world draws two sprites overlaid: its own animation texture and the axeman's texture. Owner report.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
-- **B-073** (2026-12-08) The unit portrait in the unit info panel (civilian or troop) brightens too strongly on mouse hover; Remake's hover is probably milder (verify). Click moves the camera to the unit. Owner report.
 - **B-017** (2026-11-03) Scroll lock while paused.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
   - Key repeat while Up/Down is held (`window.cpp` drops GLFW repeat).

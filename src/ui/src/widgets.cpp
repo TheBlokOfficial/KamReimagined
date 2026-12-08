@@ -10,7 +10,6 @@ namespace kr::ui {
 
         using render::UiColor;
 
-        constexpr float kHoverLift = 0.4F;      // an interactive image under the pointer (gui-widgets.md 2)
         constexpr float kButtonHover = 0.15F;   // white overlay of a 3D button
         constexpr float kButtonDisabled = 0.5F; // black overlay of a disabled 3D button
         constexpr int kStoneBackground = 402;   // GUI.rxx background of the bsGame button
@@ -683,7 +682,7 @@ namespace kr::ui {
         // axis then tile it as well instead of stretching. Without tiling the extents are the drawn size.
         (tiled ? sprite.width : sprite.drawWidth) = px.extent;
         (tiled ? sprite.height : sprite.drawHeight) = py.extent;
-        sprite.lightness = c.lightness + (hover ? kHoverLift : 0.0F);
+        sprite.lightness = c.lightness + (hover ? c.hoverLift : 0.0F);
         sprite.enabled = c.enabled;
         sprite.teamColor = c.teamColor;
         list.sprite(sprite);
