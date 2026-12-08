@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/unit_dat.hpp>
+#include <kr/data/unit_types.hpp>
 #include <kr/data/work_plans.hpp>
 #include <kr/sim/delivery.hpp>
 #include <kr/sim/direction.hpp>
@@ -29,8 +30,10 @@ namespace kr::sim {
     // The hand layer drawn over a citizen's Walk body (KaM Remake: WalkArm, or the walk's own
     // WalkArm..WalkBooty2 action; economy-woodcutter-render.md Q3): in field work the layers of `fieldWork`,
     // the plan's entry in the home's economy (the woodcutter's axe, trunk or sapling), the empty hand
-    // otherwise. None over another body, for a warrior (his WalkArm is the flag) or an animal.
-    [[nodiscard]] std::optional<data::UnitAction> handLayerOf(const Unit& unit, data::UnitKind kind,
+    // otherwise when `type.walkArm` holds. None over another body, for a warrior (his WalkArm is the flag),
+    // an animal or a citizen without the empty hand (his unit.dat WalkArm slot holds another unit's frames).
+    [[nodiscard]] std::optional<data::UnitAction> handLayerOf(const Unit& unit,
+                                                              const data::UnitTypeDefinition& type,
                                                               const data::FieldWork* fieldWork) noexcept;
 
     // The ware a carrier holds (economy-g1-logistics.md L18): its delivery's ware from the pickup at the

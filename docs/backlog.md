@@ -43,8 +43,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-064** (2026-12-07) Camera bounds and minimap viewport are offset on most maps (repro: Barbarians).
   - The camera stops when the corner tile is near the screen centre, not at the screen edge.
   - The minimap's camera rectangle is shifted against Remake (owner's screenshots, session 164); likely one cause.
-- **B-070** (2026-12-08) The breeder (hodowca) sprite in the world draws two sprites overlaid: its own animation texture and the axeman's texture. Owner report.
-- **B-078** (2026-12-08) On the fog-of-war border, units and crop-field borders draw over the fog instead of under it: only on tiles whose corners are not all darkened. Owner report.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
 - **B-017** (2026-11-03) Scroll lock while paused.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.

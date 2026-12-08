@@ -291,6 +291,20 @@ TEST_CASE("parseUnitTypes reads a warrior's equip list and allows it only for wa
     CHECK(kr::data::checkUnitReferences(read.table, wares).empty());
 }
 
+TEST_CASE("parseUnitTypes reads walkArm, false when absent, and allows it only for citizens",
+          "[data][units]") {
+    const auto plain = parseUnitTypes(unitsJson(citizen("")));
+    REQUIRE(plain.ok());
+    CHECK_FALSE(plain.table.types[0].walkArm);
+    const auto arm = parseUnitTypes(unitsJson(citizen(R"(, "walkArm": true)")));
+    REQUIRE(arm.ok());
+    CHECK(arm.table.types[0].walkArm);
+    CHECK_FALSE(parses(unitsJson(citizen(R"(, "walkArm": 1)"))));
+    CHECK_FALSE(parses(unitsJson(
+        R"({"id": 0, "key": "w", "kind": "warrior", "datRecord": 0, "passability": "walk", "groupType": "melee",)"
+        R"( "walkArm": true})")));
+}
+
 TEST_CASE("parseUnitTypes rejects a bad render section", "[data][units]") {
     const auto withRender = [](const std::string& render) { return parses(unitsJson(citizen(), render)); };
     const std::string flags = R"("flagOffsets": {"melee": {"x": [0,0,0,0,0,0,0,0], "y": [0,0,0,0,0,0,0,0]}, )"
