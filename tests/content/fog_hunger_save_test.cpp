@@ -32,9 +32,9 @@ namespace {
     bool hasMemory(const kr::sim::World& world, Memory kind) {
         for (std::uint8_t hand = 0; hand < kr::sim::kMaxPlayers; ++hand) {
             const auto& fog = world.fog();
-            const bool found = kind == Memory::House    ? !fog.seenHouses(hand).empty()
-                               : kind == Memory::Tile   ? !fog.seenTiles(hand).empty()
-                                                        : !fog.seenVertices(hand).empty();
+            const bool found = kind == Memory::House  ? !fog.seenHouses(hand).empty()
+                               : kind == Memory::Tile ? !fog.seenTiles(hand).empty()
+                                                      : !fog.seenVertices(hand).empty();
             if (found) {
                 return true;
             }

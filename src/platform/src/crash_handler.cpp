@@ -1,6 +1,5 @@
-#include <kr/platform/crash_handler.hpp>
-
 #include <kr/core/version.hpp>
+#include <kr/platform/crash_handler.hpp>
 
 #if defined(_WIN64) && defined(__x86_64__)
 

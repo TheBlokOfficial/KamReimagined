@@ -38,8 +38,8 @@ namespace kr::data {
         std::vector<CampaignMissionInfo> missions;
     };
 
-    // Remake's ids are CAMPAIGN_ID_LENGTH = 3 ANSI letters (KM_CampaignClasses.pas). The id becomes a file and
-    // folder name, so only exactly three ASCII letters or digits are valid.
+    // Remake's ids are CAMPAIGN_ID_LENGTH = 3 ANSI letters (KM_CampaignClasses.pas). The id becomes a file
+    // and folder name, so only exactly three ASCII letters or digits are valid.
     inline constexpr std::size_t kCampaignIdLength = 3;
     [[nodiscard]] bool isValidCampaignId(std::string_view id) noexcept;
 

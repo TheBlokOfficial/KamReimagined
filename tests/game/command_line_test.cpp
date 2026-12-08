@@ -50,7 +50,8 @@ TEST_CASE("parseCommandLine accepts no arguments", "[game][cli]") {
     CHECK_FALSE(result.options.maxFrames.has_value());
 }
 
-TEST_CASE("the flags --dev and --player force the maturity mode, none leaves it to the build", "[game][cli]") {
+TEST_CASE("the flags --dev and --player force the maturity mode, none leaves it to the build",
+          "[game][cli]") {
     CHECK_FALSE(parse({}).options.playerMode.has_value());
     CHECK(parse({"--player"}).options.playerMode == true);
     CHECK(parse({"--dev"}).options.playerMode == false);

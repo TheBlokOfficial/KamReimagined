@@ -118,9 +118,10 @@ namespace kr::game {
         m_quitYes = addButton(m_quitRoot, kQuitYesY, kMenuQuitText, true);
         m_quitBack = addButton(m_quitRoot, kQuitBackY, kMenuGoBackText, true);
         applyChrome();
-        // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left, top)
-        // draw the scroll at its own size from the panel's corner. The icons are created after both panels so they
-        // draw and hit-test above them, as Remake creates its message stack last (KM_InterfaceGamePlay.pas:889-891).
+        // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left,
+        // top) draw the scroll at its own size from the panel's corner. The icons are created after both
+        // panels so they draw and hit-test above them, as Remake creates its message stack last
+        // (KM_InterfaceGamePlay.pas:889-891).
         m_messageRoot = m_tree.addPanel({});
         m_tree.control(m_messageRoot).visible = false;
         m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),

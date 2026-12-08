@@ -118,7 +118,8 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     loadFromMemory(saved, resumed);
     std::vector<CommandLogEntry> resumedLog;
     {
-        kr::content::ScenarioRun run(resumed, kr::content::controllerSource(restoreParts(parts, resumed.world)),
+        kr::content::ScenarioRun run(resumed,
+                                     kr::content::controllerSource(restoreParts(parts, resumed.world)),
                                      &resumedLog); // no start(): loaded
         run.advance(kEnd - kSaveTick);
     }
@@ -155,7 +156,8 @@ TEST_CASE("Controllers that do not restore who plays fail the restore", "[conten
     const auto both = restore({part(1, kKind), part(2, kKind)});
     REQUIRE(both.has_value());
     CHECK(both->size() == 2);
-    CHECK_FALSE(restore({part(1, kKind), part(2, kKind + 1)}).has_value()); // a kind the factory does not make
-    CHECK_FALSE(restore({part(1, kKind), part(1, kKind)}).has_value());     // one hand twice
-    CHECK_FALSE(restore({part(0, kKind)}).has_value());                     // a human hand
+    CHECK_FALSE(
+        restore({part(1, kKind), part(2, kKind + 1)}).has_value());     // a kind the factory does not make
+    CHECK_FALSE(restore({part(1, kKind), part(1, kKind)}).has_value()); // one hand twice
+    CHECK_FALSE(restore({part(0, kKind)}).has_value());                 // a human hand
 }

@@ -286,7 +286,8 @@ namespace kr::sim {
         unit->next = entrance;
         unit->action = AbandonWalkAction{};
         // The vertex only where the unit's update advances the step next (World::m_advancing); elsewhere the
-        // step-0 rule of updateUnit takes it, so the exit keeps its timing and enters the vertex once (F-164).
+        // step-0 rule of updateUnit takes it, so the exit keeps its timing and enters the vertex once
+        // (F-164).
         startStep(id, *unit, direction,
                   std::max<std::uint16_t>(isDiagonal(direction) ? ticks.diagonal : ticks.straight, 1),
                   m_advancing == id);

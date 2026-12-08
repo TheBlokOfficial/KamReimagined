@@ -31,10 +31,10 @@ namespace kr::content {
     [[nodiscard]] std::vector<SavedController>
     saveControllers(const std::vector<ai::Assignment>& controllers);
 
-    // The controllers of a loaded save, made by `factory`, for the loaded `world`. Empty when a part's kind or
-    // setup cannot be rebuilt, a hand repeats or a part is on a hand `world` does not give to the AI: a save
-    // always restores who plays (ADR-0030), so such a save does not load. A part's state of an unknown kind
-    // or version still starts that controller fresh.
+    // The controllers of a loaded save, made by `factory`, for the loaded `world`. Empty when a part's kind
+    // or setup cannot be rebuilt, a hand repeats or a part is on a hand `world` does not give to the AI: a
+    // save always restores who plays (ADR-0030), so such a save does not load. A part's state of an unknown
+    // kind or version still starts that controller fresh.
     [[nodiscard]] std::optional<std::vector<ai::Assignment>>
     restoreControllers(std::span<const SavedController> saved, const ai::ControllerFactory& factory,
                        const sim::World& world);

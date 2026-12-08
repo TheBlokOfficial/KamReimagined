@@ -1,6 +1,5 @@
-#include <kr/core/version.hpp>
-
 #include <kr/core/build_info.hpp>
+#include <kr/core/version.hpp>
 
 namespace kr::core {
 

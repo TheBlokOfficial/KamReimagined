@@ -13,8 +13,8 @@ namespace kr::core {
     [[nodiscard]] Version engineVersion() noexcept;
     [[nodiscard]] std::string_view engineName() noexcept;
 
-    // "v0.1.0 (abc1234)", with "-dirty" after the commit for a modified tree and "unknown" without git. A string
-    // literal, so it is safe to read from the crash handler.
+    // "v0.1.0 (abc1234)", with "-dirty" after the commit for a modified tree and "unknown" without git. A
+    // string literal, so it is safe to read from the crash handler.
     [[nodiscard]] const char* versionLabel() noexcept;
 
 }

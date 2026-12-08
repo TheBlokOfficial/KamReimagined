@@ -149,7 +149,8 @@ TEST_CASE("A Dying house with a stray House lock on a plan tile does not load", 
     REQUIRE(plain.size() == withLock.size());
     const auto differs = std::ranges::mismatch(plain, withLock);
     REQUIRE(differs.in1 != plain.end());
-    const auto locksAt = static_cast<std::size_t>(differs.in1 - plain.begin()) - world.terrain().tileIndex(3, 3);
+    const auto locksAt =
+        static_cast<std::size_t>(differs.in1 - plain.begin()) - world.terrain().tileIndex(3, 3);
     REQUIRE(std::ranges::all_of(lockBytes(world), [](std::byte lock) { return lock == std::byte{0}; }));
 
     std::vector<std::byte> bytes = dying;

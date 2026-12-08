@@ -723,7 +723,8 @@ namespace kr::sim {
         }
         // Remake's timer is signed and goes below zero; saturating at 0 fires at the same checks.
         const std::uint16_t every = m_unitDefinitions.group.hungerCheckEvery;
-        group.hungerTimer = group.hungerTimer > every ? static_cast<std::uint16_t>(group.hungerTimer - every) : 0;
+        group.hungerTimer =
+            group.hungerTimer > every ? static_cast<std::uint16_t>(group.hungerTimer - every) : 0;
         if (group.hungerTimer == 0) {
             if (handOutcome(group.owner) != HandOutcome::Lost) {
                 m_events.emplace_back(TroopHungry{.hand = group.owner, .group = id});

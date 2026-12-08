@@ -63,7 +63,9 @@ namespace kr::content::testing {
 
         [[nodiscard]] const std::vector<std::string>& terrainFailures() const noexcept { return m_terrain; }
         [[nodiscard]] const std::vector<std::string>& stallFailures() const noexcept { return m_stall; }
-        [[nodiscard]] const std::vector<std::string>& occupancyFailures() const noexcept { return m_occupancy; }
+        [[nodiscard]] const std::vector<std::string>& occupancyFailures() const noexcept {
+            return m_occupancy;
+        }
 
     private:
         // What a walker looked like the last tick; `ticks` counts the ticks it looked the same.
@@ -165,8 +167,9 @@ namespace kr::content::testing {
             const bool valid = tiles.rebuild(world.units()) && vertices.rebuild(world.units());
             if (!valid || tiles != world.occupancy() || vertices != world.vertexOccupancy()) {
                 m_occupancyReported = true;
-                report(m_occupancy, "occupancy at tick " + std::to_string(tick) +
-                                        ": the world's tile or vertex grid differs from a rebuild from its units");
+                report(m_occupancy,
+                       "occupancy at tick " + std::to_string(tick) +
+                           ": the world's tile or vertex grid differs from a rebuild from its units");
             }
         }
 

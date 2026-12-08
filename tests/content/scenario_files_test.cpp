@@ -84,7 +84,8 @@ namespace {
     }
 
     // The controllers of a loaded save, rebuilt from their saved parts as the game does.
-    ControllerSet restoredControllers(const std::vector<SavedController>& parts, const kr::sim::World& world) {
+    ControllerSet restoredControllers(const std::vector<SavedController>& parts,
+                                      const kr::sim::World& world) {
         auto restored =
             restoreControllers(parts, kr::ai::classicControllerFactory(scenarioData()->sim.aiTactics), world);
         REQUIRE(restored.has_value());
@@ -201,8 +202,8 @@ namespace {
                 // Covers the saved but unhashed state, such as the older chart samples.
                 fail("save/load at tick " + std::to_string(saveTick) + ": re-saved bytes differ");
             } else {
-                ScenarioRun run(resumed,
-                                controllerSource(restoredControllers(savedControllers, resumed.world))); // no start()
+                ScenarioRun run(resumed, controllerSource(restoredControllers(savedControllers,
+                                                                              resumed.world))); // no start()
                 run.advance(end - saveTick);
                 const std::uint64_t hash = stateHash(resumed.world);
                 if (hash != first.last) {

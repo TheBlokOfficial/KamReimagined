@@ -36,8 +36,8 @@ namespace kr::data {
     // A missing or malformed file gives the initial progress.
     [[nodiscard]] CampaignProgress readCampaignProgress(const std::filesystem::path& path);
 
-    // Through a temp file and a rename, creating the folder. False when it could not be written or the path is
-    // empty, not a .txt file or contains "..".
+    // Through a temp file and a rename, creating the folder. False when it could not be written or the path
+    // is empty, not a .txt file or contains "..".
     [[nodiscard]] bool writeCampaignProgress(const std::filesystem::path& path,
                                              const CampaignProgress& progress);
 

@@ -67,7 +67,8 @@ TEST_CASE("SET_AI_PLAYER hands get their start position, troop params and defenc
 }
 
 // S4b: the barracks settings; EQUIP_RATE sets both rates, a later field overrides, out of range is ignored.
-TEST_CASE("SET_AI_ARMY_TYPE, SET_AI_NO_BUILD, equip rates and MAX_SOLDIER land on the hand", "[content][ai]") {
+TEST_CASE("SET_AI_ARMY_TYPE, SET_AI_NO_BUILD, equip rates and MAX_SOLDIER land on the hand",
+          "[content][ai]") {
     const auto setups = read("!SET_CURR_PLAYER 1 !SET_AI_PLAYER !SET_AI_ARMY_TYPE 2 !SET_AI_ARMY_TYPE 4 "
                              "!SET_AI_NO_BUILD !SET_AI_CHARACTER EQUIP_RATE 700 "
                              "!SET_AI_CHARACTER EQUIP_RATE_LEATHER 600 "

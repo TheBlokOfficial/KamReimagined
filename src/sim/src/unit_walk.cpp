@@ -303,10 +303,10 @@ namespace kr::sim {
             }
         }
         // From here to the advance below, a step out of a house started in this update takes its vertex at
-        // once, as the advance moves it off step 0 in the same update. Started anywhere else (starve above, the
-        // logistics pass, another unit's update, the task run after the advance), it stays at step 0 without
-        // the vertex, which the rule above takes in the unit's next update, so the vertex is entered once and
-        // a tick never ends with a step-0 diagonal holding it (VertexOccupancy).
+        // once, as the advance moves it off step 0 in the same update. Started anywhere else (starve above,
+        // the logistics pass, another unit's update, the task run after the advance), it stays at step 0
+        // without the vertex, which the rule above takes in the unit's next update, so the vertex is entered
+        // once and a tick never ends with a step-0 diagonal holding it (VertexOccupancy).
         m_advancing = id;
 
         if (auto* stay = std::get_if<StayAction>(&unit.action)) {

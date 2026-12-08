@@ -47,11 +47,11 @@ namespace kr::content {
                 return true; // insertBuiltHouse refuses it
             }
             bool fits = true;
-            data::forEachFootprintTile(types[house.type], house.x, house.y,
-                                       [&](data::FootprintTile tile, data::HousePlanTile) {
-                                           fits = fits && world.terrain().containsTile(tile.x, tile.y) &&
-                                                  world.terrain().lockAt(tile.x, tile.y) == sim::TileLock::None;
-                                       });
+            data::forEachFootprintTile(
+                types[house.type], house.x, house.y, [&](data::FootprintTile tile, data::HousePlanTile) {
+                    fits = fits && world.terrain().containsTile(tile.x, tile.y) &&
+                           world.terrain().lockAt(tile.x, tile.y) == sim::TileLock::None;
+                });
             return fits;
         }
 

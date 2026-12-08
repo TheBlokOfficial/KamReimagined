@@ -72,8 +72,8 @@ TEST_CASE("info.cmp accepts exactly 64 missions", "[data][campaign]") {
 
 TEST_CASE("info.cmp refuses an id that is not three ASCII letters or digits", "[data][campaign]") {
     // The id becomes a file and folder name: no separators, drive letters, dots, NUL, wrong length.
-    const std::vector<std::string> bad = {"../", "a/b", "a\\b", "C:x", std::string("a\0b", 3), "..\\", "TS",
-                                          " TK", "TSK1", "T.K", "T\xC9K"};
+    const std::vector<std::string> bad = {
+        "../", "a/b", "a\\b", "C:x", std::string("a\0b", 3), "..\\", "TS", " TK", "TSK1", "T.K", "T\xC9K"};
     for (const std::string& id : bad) {
         std::vector<std::byte> bytes = bytesOf({static_cast<int>(id.size()), 0});
         for (const char c : id) {
@@ -124,7 +124,8 @@ TEST_CASE("campaign progress unlocks only by wins and never lowers", "[data][cam
     CHECK(beyond == CampaignProgress{});
 }
 
-TEST_CASE("campaign progress files that are malformed are detected and read as defaults", "[data][campaign]") {
+TEST_CASE("campaign progress files that are malformed are detected and read as defaults",
+          "[data][campaign]") {
     const auto dir = std::filesystem::temp_directory_path() /
                      ("kr_campaign_malformed_" +
                       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -158,9 +159,9 @@ TEST_CASE("campaign progress files that are malformed are detected and read as d
 }
 
 TEST_CASE("campaign progress writer refuses a path that climbs out or is not a .txt", "[data][campaign]") {
-    const auto dir = std::filesystem::temp_directory_path() /
-                     ("kr_campaign_escape_" +
-                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto dir =
+        std::filesystem::temp_directory_path() /
+        ("kr_campaign_escape_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     CHECK_FALSE(writeCampaignProgress({}, CampaignProgress{}));
     CHECK_FALSE(writeCampaignProgress(dir / "Campaigns" / ".." / ".." / "escape.txt", CampaignProgress{}));
     CHECK_FALSE(writeCampaignProgress(dir / "Campaigns" / "x.dat", CampaignProgress{}));

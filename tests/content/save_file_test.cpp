@@ -77,9 +77,10 @@ namespace {
         ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
     };
 
-    // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and distinct,
-    // so a field added, dropped, resized or moved changes it. The container version bytes are left out, so
-    // bumping the version alone does not; the world parts are opaque bytes, covered by the world's own test.
+    // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and
+    // distinct, so a field added, dropped, resized or moved changes it. The container version bytes are left
+    // out, so bumping the version alone does not; the world parts are opaque bytes, covered by the world's
+    // own test.
     std::uint64_t containerFingerprint() {
         SaveFile save;
         save.header = {.containerVersion = kr::content::kSaveContainerVersion,
@@ -119,9 +120,10 @@ namespace {
         save.startSnapshot = {std::byte{0x71}};
         save.commandLog = {sampleLog().back()};
         save.world = {std::byte{0x72}};
-        save.controllers = {{.assignment = {.hand = 2, .kind = 0x8182'8384U, .setupVersion = 0x8586'8788U,
-                                            .setup = {std::byte{0x89}}},
-                             .state = {.kind = 0x9192'9394U, .version = 0x9596'9798U, .bytes = {std::byte{0x99}}}}};
+        save.controllers = {
+            {.assignment =
+                 {.hand = 2, .kind = 0x8182'8384U, .setupVersion = 0x8586'8788U, .setup = {std::byte{0x89}}},
+             .state = {.kind = 0x9192'9394U, .version = 0x9596'9798U, .bytes = {std::byte{0x99}}}}};
 
         const fs::path path = tempSave("layout");
         REQUIRE(kr::content::writeSave(path, save));

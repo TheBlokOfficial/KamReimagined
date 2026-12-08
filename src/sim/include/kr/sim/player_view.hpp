@@ -84,7 +84,8 @@ namespace kr::sim {
         [[nodiscard]] std::span<const std::uint8_t> equipCost(std::uint8_t unitType) const noexcept;
         // The RngDomain::Ai stream of `subject` and `salt` on this tick, keyed by the match seed: the same
         // tick, subject and salt always give the same numbers, so a controller keeps no RNG state.
-        [[nodiscard]] core::RandomStream aiRandom(std::uint32_t subject, std::uint16_t salt = 0) const noexcept;
+        [[nodiscard]] core::RandomStream aiRandom(std::uint32_t subject,
+                                                  std::uint16_t salt = 0) const noexcept;
 
     private:
         // The living own group's flag bearer, null for any other id.

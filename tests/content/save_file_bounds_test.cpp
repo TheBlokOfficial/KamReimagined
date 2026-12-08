@@ -34,7 +34,8 @@ namespace {
     }
 
     std::vector<kr::content::CommandLogEntry> logAt(std::uint64_t tick) {
-        const std::vector<kr::sim::IssuedCommand> commands{{.hand = 0, .command = kr::sim::SetDeliveryMode{}}};
+        const std::vector<kr::sim::IssuedCommand> commands{
+            {.hand = 0, .command = kr::sim::SetDeliveryMode{}}};
         return {{.tick = tick, .commands = kr::sim::encodeCommands(commands)}};
     }
 
@@ -51,7 +52,8 @@ namespace {
         save.session.look.looks.resize(2);
         save.session.look.kindSnapshot = {1, 2, 3};
         save.session.deletedMessages = {0x1111'1111U, 0x2222'2222U};
-        save.session.notices = {{.group = {.slot = 0x3333'3333U, .generation = 1}, .tile = {4, 5}, .read = false}};
+        save.session.notices = {
+            {.group = {.slot = 0x3333'3333U, .generation = 1}, .tile = {4, 5}, .read = false}};
         save.startSnapshot = {std::byte{1}, std::byte{2}};
         save.commandLog = logAt(3);
         save.world = {std::byte{3}, std::byte{4}, std::byte{5}};
@@ -193,7 +195,8 @@ TEST_CASE("Two controllers for one hand make the save corrupt", "[content][save]
     fs::remove(path);
 }
 
-// A log entry of tick T holds what was queued before tick T ran, so a save at tick N has only entries below N.
+// A log entry of tick T holds what was queued before tick T ran, so a save at tick N has only entries below
+// N.
 TEST_CASE("A command log entry at or past the saved tick makes loadSave fail", "[content][save]") {
     const kr::content::testing::ScenarioData* data = kr::content::testing::scenarioData();
     if (data == nullptr) {

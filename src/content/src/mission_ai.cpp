@@ -73,7 +73,8 @@ namespace kr::content {
                 const auto size = toU16(command.param(2));
                 const auto perRow = toU16(command.param(3));
                 if (isGroupType(value) && size && perRow) {
-                    setup.troops[static_cast<std::size_t>(*value)] = {.groupSize = *size, .unitsPerRow = *perRow};
+                    setup.troops[static_cast<std::size_t>(*value)] = {.groupSize = *size,
+                                                                      .unitsPerRow = *perRow};
                 }
             } else if (field == "EQUIP_RATE") {
                 if (const auto rate = toU16(value)) {

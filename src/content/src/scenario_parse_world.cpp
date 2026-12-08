@@ -119,10 +119,10 @@ namespace kr::content::scenario_parse {
         return true;
     }
 
-    // "ai": {"startPosition": [x, y], "armyType", "noBuild", "character": {"troups": {"<group>": {"groupSize",
-    // "unitsPerRow"}}, "equipRateIron", "equipRateLeather", "maxSoldiers"}, "defence": [{"at", "facing",
-    // "group", "radius", "line"}], "attacks": [{"type", "target", "counter", "total", "troops": {"<group>": n},
-    // "takeAll", "position"}]}: the hand's SET_AI_* settings (ADR-0030).
+    // "ai": {"startPosition": [x, y], "armyType", "noBuild", "character": {"troups": {"<group>":
+    // {"groupSize", "unitsPerRow"}}, "equipRateIron", "equipRateLeather", "maxSoldiers"}, "defence": [{"at",
+    // "facing", "group", "radius", "line"}], "attacks": [{"type", "target", "counter", "total", "troops":
+    // {"<group>": n}, "takeAll", "position"}]}: the hand's SET_AI_* settings (ADR-0030).
     bool Parser::readAi(const JsonValue& value, const std::string& path, ScenarioPlayer& player) {
         static constexpr std::array<std::string_view, 4> kGroupNames{"melee", "antiHorse", "ranged",
                                                                      "mounted"};
@@ -163,7 +163,8 @@ namespace kr::content::scenario_parse {
             std::optional<std::uint16_t> equipRateLeather;
             std::optional<std::int32_t> maxSoldiers;
             if (!isObject(character, characterPath) ||
-                !keys(character, characterPath, {"troups", "equipRateIron", "equipRateLeather", "maxSoldiers"}) ||
+                !keys(character, characterPath,
+                      {"troups", "equipRateIron", "equipRateLeather", "maxSoldiers"}) ||
                 !optionalInteger(character, "equipRateIron", characterPath, equipRateIron, std::uint16_t{0},
                                  std::numeric_limits<std::uint16_t>::max()) ||
                 !optionalInteger(character, "equipRateLeather", characterPath, equipRateLeather,

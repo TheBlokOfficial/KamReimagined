@@ -246,7 +246,8 @@ namespace {
         fog.start(FogMode::Dynamic);
         fog.explore(0, {3, 3}, 2);
         std::uint32_t tile = 0;
-        while (!fog.isExplored(0, {static_cast<std::int32_t>(tile % kWidth), static_cast<std::int32_t>(tile / kWidth)})) {
+        while (!fog.isExplored(
+            0, {static_cast<std::int32_t>(tile % kWidth), static_cast<std::int32_t>(tile / kWidth)})) {
             ++tile;
         }
         kr::sim::SeenTile look;
@@ -261,7 +262,9 @@ namespace {
         return fog;
     }
 
-    kr::sim::FogState freshFog() { return kr::sim::FogState(kWidth, kHeight); }
+    kr::sim::FogState freshFog() {
+        return kr::sim::FogState(kWidth, kHeight);
+    }
 
     std::size_t findOnce(const std::vector<std::byte>& bytes, const std::vector<std::byte>& pattern) {
         const auto at = std::ranges::search(bytes, pattern);
@@ -354,8 +357,14 @@ TEST_CASE("The fog load rejects source rows that are not in ascending slot order
     // A row is slot, generation, x, y (u32 each), hand, house type, radius: 19 bytes; x and y locate it.
     constexpr std::size_t kRow = 19;
     const auto xy = [](std::uint8_t x) {
-        return std::vector<std::byte>{static_cast<std::byte>(x), std::byte{0}, std::byte{0}, std::byte{0},
-                                      std::byte{2},              std::byte{0}, std::byte{0}, std::byte{0}};
+        return std::vector<std::byte>{static_cast<std::byte>(x),
+                                      std::byte{0},
+                                      std::byte{0},
+                                      std::byte{0},
+                                      std::byte{2},
+                                      std::byte{0},
+                                      std::byte{0},
+                                      std::byte{0}};
     };
     const std::size_t row0 = findOnce(good, xy(2)) - 8;
     const std::size_t row1 = findOnce(good, xy(6)) - 8;
