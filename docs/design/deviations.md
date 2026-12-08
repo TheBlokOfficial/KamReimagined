@@ -21,7 +21,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d48"></a>
 - **#48 Skrypty misji:** bez PascalScript; własność danych mapy i misji, a zdarzenia TSK i TPR w deklaratywnym formacie wyzwalaczy importowanym w czasie budowania; inne kampanie i mapy fanowskie nieobsługiwane.
 <a id="d50"></a>
-- **#50 Wojsko:** ruch i walka jak w r16397; zostają tylko #13, #14, #20 i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów); lista w sim-differences.md.
+- **#50 Wojsko:** ruch i walka jak w r16397; zostają tylko #13, #14 i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów); lista w sim-differences.md.
 <a id="d57"></a>
 - **#57 Cele misji:** lista celów z postępem dostępna w trakcie gry, bez nowej grafiki ([mission-goals-end.md](mission-goals-end.md)).
 <a id="d58"></a>
@@ -96,7 +96,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d14"></a>
 - **#14 Zwierzę na przekątnej:** tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej ([ADR-0009](../decisions/0009-movement.md)).
 <a id="d20"></a>
-- **#20 Melee walczący z cywilem:** co 6 ticków szuka wojownika w zasięgu i się przełącza (przyjęte, niezaimplementowane, więc działa jak w Remake'u).
+- **#20 Melee walczący z cywilem:** co 6 ticków szuka wojownika w zasięgu i się przełącza. Odrzucone (08.12): zostaje zachowanie Remake'u.
 
 ## Teren i technika
 

@@ -10,6 +10,12 @@ command flow, cross-cutting rules and open questions. The authority on modules a
 **[economy/README.md](economy/README.md).** The economy inside `kr::sim` (houses and wares, production, logistics and
 the market, construction, people, statistics), one file per mechanism, with the interface an AI uses.
 
+**[movement/README.md](movement/README.md).** Movement inside `kr::sim` (grid and occupancy, pathfinding, walking,
+unit interaction, animals, group orders and formations), one file per mechanism.
+
+**[combat/README.md](combat/README.md).** Combat inside `kr::sim` (enemy detection, melee and ranged fights,
+projectiles, hit points and death, group fighting, storm and house attack), one file per mechanism.
+
 **[saves.md](saves.md).** The save file: container layout, what each block holds, versions and the layout fingerprint
 test.
 

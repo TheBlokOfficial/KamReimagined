@@ -21,8 +21,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Members retry the attack every 7 ticks.
   - Research says 20 ticks of standing end the task but not what restarts it (open question).
   - Test `archers_house_blocked`.
-- **B-006** (2026-11-03) Known bug left open at phase 2 close, warrior switching from a civilian to a warrior target: accepted as a deviation, not implemented. [deviation #20](design/deviations.md)
-  - Test `warrior_civilian_switch` (`knownBug`).
+- **B-074** (2026-12-08) [Deviation #20](design/deviations.md#d20) (melee fighting a civilian switches to an arriving warrior) is rejected: the code already behaves as Remake, but the scenario [`warrior_civilian_switch`](../tests/data/scenarios/warrior_civilian_switch.json) still expects the switch under `knownBug`; rewrite it to pin Remake's behaviour.
+- **B-075** (2026-12-08) Wolves and crabs are not stopped by crop fields in play: the sim never sets `TileSurroundings::cropField`, only mission import avoids fields.
+  - See [steering of animals](architecture/movement/animals/steer.md).
 
 ## Look and UI
 
