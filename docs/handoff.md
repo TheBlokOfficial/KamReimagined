@@ -1,8 +1,8 @@
 # Session 169 handover: knowledge documents D5, D6, D8 next
 
 **In flight.** `feat/events-e7a-random-condition`: E7a WIP, paused with the mission events (B-065); delete the branch
-if phase 12 drops it. Comment-cleanup survey (K1) done: `docs/recon/comment-cleanup-recon/survey.md`
-(slices C1–C11; merge C11 into C10). Save-version tables keep their field-set words and drop the ADR references.
+if phase 12 drops it. K1 narrowed by the owner to the bare-pointer comments only (list in
+`docs/recon/comment-cleanup-recon/survey.md`); the full sweep C1–C11 was dropped.
 
 **Traps.** Every non-Debug build is `WIN32_EXECUTABLE`; stderr goes to `log.txt` next to the exe. Implementers without
 worktree isolation switch the shared checkout to their branch: check out `main` before merging, and do not run two of

@@ -49,7 +49,7 @@ are passed explicitly.
 ownership, error behaviour, whether it is deterministic state. Inside implementation a comment explains only a why the
 code does not show: an invariant, a trap, a non-obvious order, behaviour kept from the original. Every comment is
 self-contained: the reason in words, in place; a link to a document may follow a long reason, never replace it. No
-history (slice, session, review-finding or ADR numbers, "changed in"), no restating the code, no commented-out code.
+history (slice, session, review-finding or ADR numbers, "changed in"), no restating the code, no commented-out code. Older comments are fixed only in the functions a change touches.
 
 **Simulation.** It is deterministic: no `float` or `double` in state (fixed-point or int), its own RNG, no wall-clock
 time, no uninitialised data, and no result that depends on hashed-container iteration order or memory addresses. It
