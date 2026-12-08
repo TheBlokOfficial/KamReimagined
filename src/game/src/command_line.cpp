@@ -206,6 +206,10 @@ namespace kr::game {
                 result.options.unlockCampaigns = true;
                 continue;
             }
+            if (arg == "--dev" || arg == "--player") {
+                result.options.playerMode = arg == "--player";
+                continue;
+            }
             if (arg == "--terrain-editor") {
                 result.options.terrainEditor = true;
                 continue;

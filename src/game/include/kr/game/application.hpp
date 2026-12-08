@@ -56,6 +56,10 @@ namespace kr::game {
         // --unlock-campaigns: development and testing switch; every campaign mission is selectable regardless
         // of the saved progress.
         bool unlockCampaigns = false;
+        // --dev (false) / --player (true): the maturity mode of the menus (ADR-0033). Unset by the parser
+        // when neither is given; app then fills it from the build (KR_PLAYER_BUILD). Empty reads as
+        // developer mode.
+        std::optional<bool> playerMode;
         // --lang <code>: language of the UI texts, a code of KaM Remake's data/locales.txt. An unknown code
         // falls back to English with a warning.
         std::string language = "pol";
@@ -99,7 +103,8 @@ namespace kr::game {
         "usage: kam_reimagined [--frames N] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json>] "
         "[--kam-dir <KaM Remake dir>] [--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] "
-        "[--unlock-campaigns (dev/testing: all campaign missions selectable)]";
+        "[--unlock-campaigns (dev/testing: all campaign missions selectable)] "
+        "[--dev | --player (force developer or player mode of the menus)]";
 
     struct MapPathResult {
         std::filesystem::path path; // the .map file to load

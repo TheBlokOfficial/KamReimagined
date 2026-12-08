@@ -54,6 +54,14 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "error: %s\n%s\n", commandLine.error.c_str(), usage.c_str());
         return 2;
     }
+    if (!commandLine.options.playerMode) {
+        // No --dev / --player: the build decides (the release package is a player build).
+#ifdef KR_PLAYER_BUILD
+        commandLine.options.playerMode = true;
+#else
+        commandLine.options.playerMode = false;
+#endif
+    }
     if (!installDir.empty()) {
         commandLine.options.dataDir = installDir / "data";
         commandLine.options.mapsDir = installDir / "Maps";

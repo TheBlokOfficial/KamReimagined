@@ -9,7 +9,7 @@ foreach (data_file IN ITEMS terrain/terrain_kinds.json terrain/terrain_transitio
         terrain/overlays.json objects/map_objects.json houses/houses.json houses/market.json houses/build_menu.json houses/work_plans.json houses/ware_distribution.json players/player_colors.json players/mp_player_colors.json
         units/units.json units/movement.json units/combat.json scenarios/palette.json wares/wares.json wares/market_ratios.json
         texts/ui_texts.json missions/goal_sets.json sound/voices.json sound/house_work.json sound/worker_steps.json ui/minimap.json
-        ai/tactics.json)
+        ui/maturity.json ai/tactics.json)
     set(data_source "${PROJECT_SOURCE_DIR}/assets_src/${data_file}")
     set(data_output "${CMAKE_CURRENT_BINARY_DIR}/data/${data_file}")
     get_filename_component(data_output_dir "${data_output}" DIRECTORY)
@@ -78,7 +78,8 @@ kr_copy_mingw_runtime(kam_reimagined)
 # The executable has no console in non-Debug builds (the package is double-clicked); the platform layer then sends
 # stderr to log.txt. Debug keeps the console of CLion and the terminal.
 set_target_properties(kam_reimagined PROPERTIES WIN32_EXECUTABLE $<NOT:$<CONFIG:Debug>>)
-target_compile_definitions(kam_reimagined PRIVATE $<$<NOT:$<CONFIG:Debug>>:KR_WINDOWED_BUILD>)
+target_compile_definitions(kam_reimagined PRIVATE $<$<NOT:$<CONFIG:Debug>>:KR_WINDOWED_BUILD>
+                          $<$<BOOL:${KR_PLAYER_BUILD}>:KR_PLAYER_BUILD>)
 
 include(KrPackage)
 kr_install_game(kam_reimagined)

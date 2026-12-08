@@ -28,12 +28,20 @@ namespace kr::menu {
     }
 
     SinglePlayerPage::SinglePlayerPage(ui::UiTree& tree, ui::ControlId page,
-                                       const data::LocalizedTexts& texts) {
+                                       const data::LocalizedTexts& texts, const data::AreaAccess& access) {
         addPageDecor(tree, page, texts);
         for (const ButtonSpec& spec : kButtons) {
             const ui::ControlId button = tree.addMenuButton(
                 {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);
-            tree.control(button).enabled = spec.enabled;
+            bool enabled = spec.enabled;
+            if (spec.text == 227) {
+                enabled = enabled && access.campaigns;
+            } else if (spec.text == 230) {
+                enabled = enabled && access.singleMissions;
+            } else if (spec.text == 233) {
+                enabled = enabled && access.loadGame;
+            }
+            tree.control(button).enabled = enabled;
             if (spec.text == 227) {
                 m_campaigns = button;
             } else if (spec.text == 230) {

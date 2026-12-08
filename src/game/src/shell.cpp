@@ -516,7 +516,8 @@ namespace kr::game {
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint,
                        content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain()),
-                       m_ui->campaignFolders(), m_options.unlockCampaigns);
+                       m_ui->campaignFolders(), m_options.unlockCampaigns,
+                       data::areaAccess(m_assets.maturity, m_options.playerMode.value_or(false)));
     }
 
     void Shell::switchLanguage(const std::string& code) {
@@ -710,12 +711,13 @@ namespace kr::game {
         saveSettings();
         content::LoadSaveResult loaded =
             content::loadSave(path, m_assets.sim, m_rulesFingerprint.value_or(0));
-        // A loaded match must not rerun the controllers' start pass; one that cannot be rebuilt fails the load.
+        // A loaded match must not rerun the controllers' start pass; one that cannot be rebuilt fails the
+        // load.
         std::optional<std::vector<ai::Assignment>> controllers;
         if (loaded.status == content::SaveStatus::Ok) {
-            controllers =
-                content::restoreControllers(loaded.save->controllers,
-                                            ai::classicControllerFactory(m_assets.sim.aiTactics), *loaded.world);
+            controllers = content::restoreControllers(loaded.save->controllers,
+                                                      ai::classicControllerFactory(m_assets.sim.aiTactics),
+                                                      *loaded.world);
         }
         if (!controllers) {
             pageText = "cannot load " + path.string();
