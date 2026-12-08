@@ -111,6 +111,8 @@ namespace kr::data {
     struct HouseDatFile {
         std::array<HouseAnimLoop, kHouseDatBeastLoops> beasts{}; // index: houseDatBeastIndex
         std::array<std::optional<HouseDatRecord>, kHouseDatRecordCount> records{}; // by script id; 26 empty
+
+        friend bool operator==(const HouseDatFile&, const HouseDatFile&) = default;
     };
 
     // house: 0 = swine farm, 1 = stables; beast 0..4; age 0..2.

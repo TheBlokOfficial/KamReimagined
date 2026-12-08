@@ -1,8 +1,11 @@
 #include <kr/asset_import/pack_import.hpp>
+#include <kr/data/house_dat.hpp>
 #include <kr/data/json.hpp>
 #include <kr/data/json_fields.hpp>
+#include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
+#include <kr/data/unit_dat.hpp>
 
 #include <algorithm>
 #include <array>
@@ -236,12 +239,35 @@ namespace kr::asset_import {
         if (!palette.ok()) {
             return paletteSource + ": " + palette.message;
         }
+        const std::string mapElementsSource = "data/defines/mapelem.dat";
+        const data::MapElementsResult mapElements = data::readMapElements(kamDir / mapElementsSource);
+        if (!mapElements.ok()) {
+            return mapElementsSource + ": " + mapElements.message;
+        }
+        const std::string housesSource = "data/defines/houses.dat";
+        const data::HouseDatResult houses = data::readHouseDat(kamDir / housesSource);
+        if (!houses.ok()) {
+            return housesSource + ": " + houses.message;
+        }
+        const std::string unitsSource = "data/defines/unit.dat";
+        const data::UnitDatResult units = data::readUnitDat(kamDir / unitsSource);
+        if (!units.ok()) {
+            return unitsSource + ": " + units.message;
+        }
+
+        // Entry order is fixed (runtime-packs.md): palette, mapelem, houses, units, tiles.
         data::PackWriter defines;
         defines.add("palette", palette.colors);
+        defines.add("mapelem", mapElements.elements);
+        defines.add("houses", houses.file);
+        defines.add("units", units.file);
         if (!writeBinaryFile(outDir / "defines.krpk", defines.finish())) {
             return "cannot write defines.krpk";
         }
         items.push_back({"defines.krpk", "palette", paletteSource, {}});
+        items.push_back({"defines.krpk", "mapelem", mapElementsSource, {}});
+        items.push_back({"defines.krpk", "houses", housesSource, {}});
+        items.push_back({"defines.krpk", "units", unitsSource, {}});
 
         // Rows only: maps and campaigns are still copied from the install by the build (ADR-0035 point 6).
         for (const std::string_view folder : {"Maps/", "Campaigns/"}) {
