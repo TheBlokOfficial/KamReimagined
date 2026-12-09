@@ -10,6 +10,7 @@ kr_add_module(render
         src/terrain_picking.cpp
         src/terrain_renderer.cpp
         src/tile_overlays.cpp
+        src/tile_outline.cpp
         src/ui_atlas.cpp
         src/ui_draw_list.cpp
         src/ui_renderer.cpp

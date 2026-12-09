@@ -167,6 +167,7 @@ kr_add_tests(render
         render/terrain_picking_test.cpp
         render/map_object_layer_test.cpp
         render/tile_overlays_test.cpp
+        render/tile_outline_test.cpp
         render/world_sprite_layer_test.cpp
         render/house_build_steps_test.cpp
         render/ui_draw_list_test.cpp
