@@ -22,9 +22,7 @@
   },
   "players": [ { "hand": 0 } ],
   "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [5, 5], "count": 1, "columns": 1, "facing": "E" } ],
-  "orders": [
-    { "tick": 5, "group": "scout", "walk": [34, 5], "facing": "E" }
-  ],
+  "events": [ { "when": { "time": { "op": ">=", "ticks": 5 } }, "do": [ { "walk": { "group": [5, 5], "to": [34, 5], "facing": "E" } } ] } ],
   "expect": [
     { "at": 3, "tile": [5, 9], "visible": true },
     { "at": 600, "tile": [5, 9], "explored": true, "visible": false },

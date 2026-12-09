@@ -25,7 +25,8 @@ namespace kr::game {
                 return false;
             }
             const sim::TileLock lock = world.playerTile(hand, target).lock;
-            return lock == sim::TileLock::House || lock == sim::TileLock::Fenced || lock == sim::TileLock::Digged;
+            return lock == sim::TileLock::House || lock == sim::TileLock::Fenced ||
+                   lock == sim::TileLock::Digged;
         }
 
     }

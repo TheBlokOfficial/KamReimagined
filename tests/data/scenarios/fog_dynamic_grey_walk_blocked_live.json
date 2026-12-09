@@ -31,8 +31,8 @@
     { "id": "digger", "type": "builder", "owner": 1, "at": [31, 11] }
   ],
   "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [31, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "events": [ { "when": { "time": { "op": ">=", "ticks": 5 } }, "do": [ { "walk": { "group": [31, 5], "to": [8, 3], "facing": "W" } } ] } ],
   "orders": [
-    { "tick": 5, "group": "scout", "walk": [8, 3], "facing": "W" },
     { "tick": 500, "hand": 1, "housePlan": { "type": "school", "at": [33, 10] } },
     { "tick": 1450, "hand": 0, "rallyPoint": { "house": "barracks", "at": [32, 9] } },
     { "tick": 1450, "group": "scout", "walk": [32, 9], "facing": "E" }
