@@ -43,7 +43,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.display.loadFullFonts = true;
     settings.display.uiScale = 150;
     settings.input.scrollSpeed = 17;
-    settings.gameplay = {.autosave = false, .minimapClassic = true};
+    settings.gameplay = {.autosave = false};
     settings.audio = {.sfxVolume = 3, .musicVolume = kMaxVolume, .musicEnabled = false, .shuffle = true};
     settings.menu.mapRadio = 2;
     settings.menu.mapPerRadio[1] = "Map \"with\" quotes";
@@ -57,15 +57,11 @@ TEST_CASE("settings round trip", "[data][settings]") {
     CHECK_FALSE(std::filesystem::exists(dir.path / "settings.json.tmp"));
 }
 
-TEST_CASE("settings: the classic minimap is off unless the file says so", "[data][settings]") {
+TEST_CASE("settings: a stale minimapClassic key is ignored", "[data][settings]") {
     TempDir dir("kr_settings_test_classic");
     const auto file = dir.path / "settings.json";
-    writeFile(file, R"({"gameplay": {"autosave": false}})");
-    CHECK_FALSE(readSettings(file).gameplay.minimapClassic);
-    writeFile(file, R"({"gameplay": {"minimapClassic": true}})");
-    const Settings settings = readSettings(file);
-    CHECK(settings.gameplay.minimapClassic);
-    CHECK(settings.gameplay.autosave);
+    writeFile(file, R"({"gameplay": {"autosave": false, "minimapClassic": true}})");
+    CHECK_FALSE(readSettings(file).gameplay.autosave);
 }
 
 TEST_CASE("settings: the developer mode is unset unless the file says so and round-trips",
