@@ -133,7 +133,8 @@ namespace kr::ui {
         bool tileY = false;
         float lightness = 0.0F; // >= 0
         std::optional<data::Rgb8> teamColor;
-        // Image: clickable, and lit by hoverLift under the pointer while enabled. A Button always is.
+        // Image: clickable, and lit by hoverLift under the pointer while enabled. A Button always is. A
+        // Minimap reports clicks too when set.
         bool interactive = false;
         // Image: true keeps it clickable without the lift (the language flags, which Remake does not light).
         bool noHoverLift = false;
@@ -177,6 +178,8 @@ namespace kr::ui {
         ControlId control = kNoControl;
         platform::MouseButton button = platform::MouseButton::Left;
         platform::Modifiers modifiers; // as held at the release
+        int x = 0;                     // the pointer at the release, in UI pixels from the window's top left
+        int y = 0;
     };
 
     // A track bar whose value the mouse changed this frame; reported only when the value really differs.

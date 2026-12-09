@@ -4,7 +4,10 @@
 #include <kr/sim/placement.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -315,6 +318,160 @@ namespace kr::content {
         return preview;
     }
 
+    namespace {
+
+        // Where the picture sits in its `side` square: the longer side fills it, the shorter is centred.
+        struct PaintRect {
+            int left = 0;
+            int top = 0;
+            int width = 0;
+            int height = 0;
+        };
+
+        [[nodiscard]] PaintRect paintRect(int imageWidth, int imageHeight, int side) noexcept {
+            int paintWidth = side;
+            int paintHeight = side;
+            if (imageWidth > imageHeight) {
+                paintHeight = roundDivEven(std::int64_t{side} * imageHeight, imageWidth);
+            } else {
+                paintWidth = roundDivEven(std::int64_t{side} * imageWidth, imageHeight);
+            }
+            return {(side - paintWidth) / 2, (side - paintHeight) / 2, paintWidth, paintHeight};
+        }
+
+        // A marker's centre in the `side` square, kept `radius` inside the picture like Remake's
+        // MapCoordsToLocal.
+        struct Point {
+            int x = 0;
+            int y = 0;
+        };
+
+        [[nodiscard]] Point markerCentre(const MapPreviewMarker& marker, int imageWidth, int imageHeight,
+                                         int side, int radius) noexcept {
+            const PaintRect paint = paintRect(imageWidth, imageHeight, side);
+            const std::int64_t x = std::max(0, marker.tile.x);
+            const std::int64_t y = std::max(0, marker.tile.y);
+            return {paint.left + std::clamp(roundDivEven(x * paint.width, imageWidth), radius,
+                                            std::max(radius, paint.width - radius)),
+                    paint.top + std::clamp(roundDivEven(y * paint.height, imageHeight), radius,
+                                           std::max(radius, paint.height - radius))};
+        }
+
+        // Source-over of an Outline texel (straight RGBA) onto an opaque or transparent pixel.
+        void blendTexel(std::uint8_t* pixel, const std::uint8_t* texel) noexcept {
+            const int alpha = texel[3];
+            if (alpha == 0) {
+                return;
+            }
+            for (int c = 0; c < 3; ++c) {
+                pixel[c] =
+                    static_cast<std::uint8_t>((texel[c] * alpha + pixel[c] * (255 - alpha) + 127) / 255);
+            }
+            pixel[3] = static_cast<std::uint8_t>(alpha + (pixel[3] * (255 - alpha) + 127) / 255);
+        }
+
+        constexpr int kDiscVertices = 16;
+        constexpr double kPi = 3.14159265358979323846;
+
+        // Remake's WriteCircle: a filled 16-gon with vertices at sin/cos of i/8 pi, sampled at pixel centres.
+        void fillDisc(MapPreviewImage& image, Point centre, int radius, data::Rgb8 color) {
+            std::array<std::pair<double, double>, kDiscVertices> poly{};
+            for (int i = 0; i < kDiscVertices; ++i) {
+                const double angle = i / 8.0 * kPi;
+                poly[static_cast<std::size_t>(i)] = {centre.x + std::sin(angle) * radius,
+                                                     centre.y + std::cos(angle) * radius};
+            }
+            for (int y = std::max(0, centre.y - radius); y <= std::min(image.height - 1, centre.y + radius);
+                 ++y) {
+                for (int x = std::max(0, centre.x - radius);
+                     x <= std::min(image.width - 1, centre.x + radius); ++x) {
+                    const double px = x + 0.5;
+                    const double py = y + 0.5;
+                    bool inside = true;
+                    for (int i = 0; i < kDiscVertices && inside; ++i) {
+                        const auto& a = poly[static_cast<std::size_t>(i)];
+                        const auto& b = poly[static_cast<std::size_t>((i + 1) % kDiscVertices)];
+                        // The vertices wind so that the inside has a non-positive cross product on every
+                        // edge.
+                        inside =
+                            (b.first - a.first) * (py - a.second) - (b.second - a.second) * (px - a.first) <=
+                            0.0;
+                    }
+                    if (!inside) {
+                        continue;
+                    }
+                    std::uint8_t* pixel =
+                        &image.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                                     static_cast<std::size_t>(x)) *
+                                    4];
+                    pixel[0] = color.r;
+                    pixel[1] = color.g;
+                    pixel[2] = color.b;
+                    pixel[3] = 255;
+                }
+            }
+        }
+
+        // The digits of `number` centred on `centreX`, the text cell's top at `top`, each font texel drawn as
+        // a factor x factor block.
+        void drawNumber(MapPreviewImage& image, int number, int centreX, int top, const data::FntxFont& font,
+                        data::FntxAtlasSet atlasSet, int factor) {
+            struct Placed {
+                const data::FntxGlyph* glyph;
+                int x;
+            };
+            std::vector<Placed> glyphs;
+            int advance = 0;
+            for (const char digit : std::to_string(number)) {
+                const data::FntxGlyph* glyph = font.findGlyph(static_cast<char32_t>(digit));
+                if (glyph == nullptr && atlasSet == data::FntxAtlasSet::All) {
+                    glyph = font.fallbackGlyph();
+                }
+                glyphs.push_back({glyph, advance});
+                advance += std::max(0, (glyph != nullptr ? int{glyph->width} : 0) + font.charSpacing);
+            }
+            // The trailing charSpacing does not count, as in the UI's text layout.
+            const int width = advance - font.charSpacing;
+            const int origin = centreX - (width * factor) / 2;
+            for (const Placed& placed : glyphs) {
+                if (placed.glyph == nullptr || atlasSet == data::FntxAtlasSet::FirstOnly) {
+                    continue;
+                }
+                const data::FntxGlyph& glyph = *placed.glyph;
+                if (glyph.atlasIndex >= font.atlases.size()) {
+                    continue;
+                }
+                const std::vector<std::uint8_t>& atlas = font.atlases[glyph.atlasIndex];
+                for (int gy = 0; gy < glyph.atlasHeight; ++gy) {
+                    for (int gx = 0; gx < glyph.atlasWidth; ++gx) {
+                        const std::size_t at =
+                            (static_cast<std::size_t>(glyph.atlasY + gy) * font.atlasWidth +
+                             static_cast<std::size_t>(glyph.atlasX + gx)) *
+                            4;
+                        if (at + 4 > atlas.size()) {
+                            continue;
+                        }
+                        for (int dy = 0; dy < factor; ++dy) {
+                            for (int dx = 0; dx < factor; ++dx) {
+                                const int x = origin + (placed.x + gx) * factor + dx;
+                                const int y = top + (glyph.yOffset + gy) * factor + dy;
+                                if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
+                                    continue;
+                                }
+                                blendTexel(&image.rgba[(static_cast<std::size_t>(y) *
+                                                            static_cast<std::size_t>(image.width) +
+                                                        static_cast<std::size_t>(x)) *
+                                                       4],
+                                           &atlas[at]);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+
     MapPreviewImage fitMapPreview(const MapPreviewImage& image, int side) {
         MapPreviewImage result;
         if (side < 1 || image.width < 1 || image.height < 1 ||
@@ -322,15 +479,11 @@ namespace kr::content {
                 static_cast<std::size_t>(image.width) * static_cast<std::size_t>(image.height) * 4) {
             return result;
         }
-        int paintWidth = side;
-        int paintHeight = side;
-        if (image.width > image.height) {
-            paintHeight = roundDivEven(std::int64_t{side} * image.height, image.width);
-        } else {
-            paintWidth = roundDivEven(std::int64_t{side} * image.width, image.height);
-        }
-        const int left = (side - paintWidth) / 2;
-        const int top = (side - paintHeight) / 2;
+        const PaintRect paint = paintRect(image.width, image.height, side);
+        const int paintWidth = paint.width;
+        const int paintHeight = paint.height;
+        const int left = paint.left;
+        const int top = paint.top;
         result.width = side;
         result.height = side;
         result.rgba.assign(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4, 0);
@@ -350,6 +503,42 @@ namespace kr::content {
             }
         }
         return result;
+    }
+
+    void drawMapPreviewMarkers(MapPreviewImage& fitted, const MapPreviewImage& source,
+                               const data::FntxFont& font, data::FntxAtlasSet atlasSet, int factor) {
+        if (fitted.width < 1 || fitted.height < 1 || fitted.width != fitted.height || source.width < 1 ||
+            source.height < 1 || factor < 1 ||
+            fitted.rgba.size() !=
+                static_cast<std::size_t>(fitted.width) * static_cast<std::size_t>(fitted.height) * 4) {
+            return;
+        }
+        const int radius = kMapPreviewMarkerRadius * factor;
+        std::vector<Point> centres;
+        for (const MapPreviewMarker& marker : source.markers) {
+            centres.push_back(markerCentre(marker, source.width, source.height, fitted.width, radius));
+            fillDisc(fitted, centres.back(), radius, marker.color);
+        }
+        for (std::size_t i = 0; i < centres.size(); ++i) {
+            // Remake writes the label at the centre's y - 6 in logical pixels.
+            drawNumber(fitted, source.markers[i].location + 1, centres[i].x, centres[i].y - 6 * factor, font,
+                       atlasSet, factor);
+        }
+    }
+
+    std::optional<int> markerAt(const MapPreviewImage& image, int side, int radius, int x, int y) {
+        if (side < 1 || image.width < 1 || image.height < 1 || radius < 1) {
+            return std::nullopt;
+        }
+        for (const MapPreviewMarker& marker : image.markers) {
+            const Point centre = markerCentre(marker, image.width, image.height, side, radius);
+            const std::int64_t dx = std::int64_t{centre.x} - x;
+            const std::int64_t dy = std::int64_t{centre.y} - y;
+            if (dx * dx + dy * dy < std::int64_t{radius} * radius) {
+                return marker.location;
+            }
+        }
+        return std::nullopt;
     }
 
 }

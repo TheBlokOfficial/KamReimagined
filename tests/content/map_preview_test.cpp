@@ -109,7 +109,7 @@ TEST_CASE("renderMapPreview: units and houses own their tiles and reveal discs",
 }
 
 TEST_CASE("fitMapPreview keeps the aspect and centres the shorter side", "[content][maps]") {
-    MapPreviewImage image{.width = 4, .height = 2, .rgba = {}};
+    MapPreviewImage image{.width = 4, .height = 2, .rgba = {}, .markers = {}};
     for (std::uint8_t i = 0; i < 8; ++i) {
         image.rgba.insert(image.rgba.end(), {i, 0, 0, 255});
     }
@@ -127,4 +127,21 @@ TEST_CASE("fitMapPreview keeps the aspect and centres the shorter side", "[conte
     CHECK(pixel(big, 0, 47)[3] == 255);
     CHECK(pixel(big, 0, 142)[3] == 255);
     CHECK(pixel(big, 0, 143)[3] == 0);
+}
+
+TEST_CASE("markerAt maps tiles through the fit, keeps a marker inside and picks the first hit",
+          "[content][maps]") {
+    // 100 x 50 tiles at 191: painted 191 x 96 (95.5 rounds to even), top margin 47.
+    MapPreviewImage image{.width = 100, .height = 50, .rgba = {}, .markers = {}};
+    image.markers.push_back({{50, 25}, {}, 2}); // centre (96, 47 + 48)
+    image.markers.push_back({{51, 25}, {}, 5}); // overlaps the first one
+    image.markers.push_back({{99, 49}, {}, 7}); // pulled in to (183, 47 + 88)
+    constexpr int kRadius = 8;
+    CHECK(kr::content::markerAt(image, 191, kRadius, 96, 95) == 2);
+    CHECK(kr::content::markerAt(image, 191, kRadius, 103, 95) == 2);
+    CHECK(kr::content::markerAt(image, 191, kRadius, 104, 95) == 5);
+    CHECK(kr::content::markerAt(image, 191, kRadius, 96, 87) == std::nullopt); // distance 8 is outside
+    CHECK(kr::content::markerAt(image, 191, kRadius, 183, 135) == 7);
+    CHECK(kr::content::markerAt(image, 191, kRadius, 189, 135) == 7);
+    CHECK(kr::content::markerAt(image, 191, kRadius, 191, 135) == std::nullopt);
 }

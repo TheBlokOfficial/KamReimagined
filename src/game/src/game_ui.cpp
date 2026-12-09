@@ -314,8 +314,11 @@ namespace kr::game {
     void GameUi::drawMenu(const menu::Menu& menu, render::Viewport framebuffer) {
         const std::int32_t previewSide = kMenuPreviewSize * render::UiRenderer::rasterFactor(m_scale);
         if (!m_menuPreview.rgba.empty() && m_menuPreviewSide != previewSide) {
-            const content::MapPreviewImage fitted = content::fitMapPreview(m_menuPreview, previewSide);
+            content::MapPreviewImage fitted = content::fitMapPreview(m_menuPreview, previewSide);
             if (!fitted.rgba.empty()) {
+                content::drawMapPreviewMarkers(fitted, m_menuPreview,
+                                               (*m_fonts)[static_cast<std::size_t>(ui::FontId::Outline)],
+                                               m_atlasSet, render::UiRenderer::rasterFactor(m_scale));
                 m_renderer.setDynamicImage(previewSide, previewSide, fitted.rgba);
             }
             m_menuPreviewSide = previewSide;

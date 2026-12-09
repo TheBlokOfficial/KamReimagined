@@ -119,6 +119,7 @@ namespace kr::menu {
         m_previewView = tree.addMinimap(
             {kPadSide + kPreviewBevel, kPadVert + kPreviewY, kPreviewSize, kPreviewSize}, page);
         tree.control(m_previewView).visible = false;
+        tree.control(m_previewView).interactive = true; // reports the click that picks a location marker
         // Remake's coordinates, relative to the description panel.
         tree.addLabel({kPadSide + kLocationX, kPadVert + kLocationLabelY, kLocationWidth, 20},
                       texts.text(kStartLocationText), ui::FontId::Metal, page);
@@ -352,6 +353,7 @@ namespace kr::menu {
     void SingleMapPage::showPreview(ui::UiTree& tree) {
         const std::optional<std::uint8_t> hand = selectedHand();
         tree.control(m_previewView).visible = false;
+        m_hitImage = {};
         if (!hand) {
             return;
         }
@@ -385,8 +387,27 @@ namespace kr::menu {
         if (preview.image.rgba.empty()) {
             return;
         }
+        // Remake's ShowLocs: the markers appear only when there is a location to choose between.
+        if (m_hands.size() > 1) {
+            for (const std::uint8_t loc : m_hands) {
+                const std::optional<content::MapPreviewTile>& start =
+                    loc < preview.starts.size() ? preview.starts[loc] : std::nullopt;
+                if (start && (start->x != 0 || start->y != 0) && loc < colors.size()) {
+                    preview.image.markers.push_back({*start, colors[loc], loc});
+                }
+            }
+        }
+        m_hitImage = {preview.image.width, preview.image.height, {}, preview.image.markers};
         m_pendingPreview = std::move(preview.image);
         tree.control(m_previewView).visible = true;
+    }
+
+    void SingleMapPage::chooseLocation(ui::UiTree& tree, int index) {
+        m_chosen = index;
+        updateStart(tree);
+        showAlliances(tree);
+        showColors(tree); // row 0 follows the chosen location
+        showPreview(tree);
     }
 
     void SingleMapPage::refill(ui::UiTree& tree) {
@@ -458,11 +479,7 @@ namespace kr::menu {
         }
         for (const ui::UiDropChange& change : update.dropChanges) {
             if (change.control == m_location) {
-                m_chosen = change.index;
-                updateStart(tree);
-                showAlliances(tree);
-                showColors(tree); // row 0 follows the chosen location
-                showPreview(tree);
+                chooseLocation(tree, change.index);
             } else if (change.control == m_color) {
                 // Not rebuilt: the list may be open and scrolled.
                 m_lastColor = change.index;
@@ -492,6 +509,19 @@ namespace kr::menu {
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
+            }
+            if (click.control == m_previewView) {
+                // A click on a marker picks its location, as the dropdown would.
+                const ui::Box box = tree.absoluteBox(m_previewView);
+                const std::optional<int> loc =
+                    content::markerAt(m_hitImage, kPreviewSize, content::kMapPreviewMarkerRadius,
+                                      click.x - box.x, click.y - box.y);
+                const auto row = loc ? std::ranges::find(m_hands, *loc) : m_hands.end();
+                if (row != m_hands.end() && static_cast<int>(row - m_hands.begin()) != m_chosen) {
+                    const int index = static_cast<int>(row - m_hands.begin());
+                    tree.setDropdownSelected(m_location, index);
+                    chooseLocation(tree, index);
+                }
             }
             if (click.control == m_start) {
                 return SingleMapAction::Start;
