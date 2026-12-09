@@ -12,7 +12,8 @@ or hashed.
 
 **Frame.** The minimap shows a frame of tiles, not always the whole map. The rules (camera area, margin, edges, zoom,
 the frame as the area widened to the map aspect, the "dynamic view" match rule, whole map when it is off or for a
-spectator) are in [ADR-0037](../decisions/0037-dynamic-view.md) and are not repeated here. What this note adds: the margin (8 tiles) is a value
+spectator) are in [ADR-0037](../decisions/0037-dynamic-view.md), and the camera area is the same rectangle as the frame
+([ADR-0038](../decisions/0038-camera-area-is-minimap-frame.md)); they are not repeated here. What this note adds: the margin (8 tiles) is a value
 in a data file, tuned by the owner in game; no shipped game documents a rule to copy. The drawn area has the whole
 map's aspect: the longer side fills 176 px, the shorter one is centred, and the frame is stretched to it (under 3 %
 scale error per axis from the rounding). A square map has no bands; in a non-square one the bands show the panel

@@ -1,6 +1,7 @@
 # ADR-0037: Dynamic view: camera area and minimap frame
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR-0038](0038-camera-area-is-minimap-frame.md) (the camera area is the
+  minimap frame, with the map's aspect)
 - **Date:** 2026-12-09
 - **Supersedes in part:** [ADR-0032](0032-minimap.md): the camera bound, the minimap frame rule and the classic-minimap
   player setting. The rest of ADR-0032 (CPU image, colours, objects, input) stands.

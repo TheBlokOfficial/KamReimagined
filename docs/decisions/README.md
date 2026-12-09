@@ -61,4 +61,5 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0034](0034-roadmap-to-1-0.md) | Mapa drogowa do 1.0: kolejność faz 6–12, priorytet gry rywalizacyjnej | Accepted (2026-12-07) |
 | [0035](0035-runtime-packs-and-provenance-manifest.md) | Paczki uruchomieniowe `KRPK` i manifest pochodzenia zasobów | Accepted (2026-12-08) |
 | [0036](0036-version-numbering-to-1-0.md) | Numeracja wersji do 1.0: faza = wersja minor, 0.9 kandydat, 1.0 wydanie | Accepted (2026-12-08) |
-| [0037](0037-dynamic-view.md) | Dynamiczny widok: obszar kamery i kadr minimapy (zastępuje część 0032) | Accepted (2026-12-09) |
+| [0037](0037-dynamic-view.md) | Dynamiczny widok: obszar kamery i kadr minimapy (zastępuje część 0032) | Accepted (2026-12-09), superseded in part by 0038 |
+| [0038](0038-camera-area-is-minimap-frame.md) | Obszar kamery jest kadrem minimapy (zastępuje część 0037) | Accepted (2026-12-09) |
