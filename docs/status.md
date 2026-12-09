@@ -47,7 +47,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| M1a | Sim | Czekanie przy drzwiach jak w Remake (pusty wiersz `waitDoorway`, wykrywany bez zmiany zapisu) + scenariusz drzwi; najpierw sprawdzić długość GoInOut w Remake ([mapa](recon/unit-actor-recon/m1-map.md)); opus | ~300/100 | | | |
 | MV0 | Sim | Badanie i notatka projektowa ruchu (właściciel, 09.12): jeden mechanizm ruchu dla wszystkich jednostek bez przypadków specjalnych (bez kolumn w przesmykach); rezerwacja kafli z wyprzedzeniem (cooperative pathfinding) i przydział miejsc w szyku bez krzyżowania tras; przyczyny zatorów w naszym kodzie, koszt na dużej mapie, 2–3 warianty do wyboru właściciela; przed A1–A4 | – | | | |
 | M1b | Sim | Pomiar startowy ruchu (po M1a, przed zmianą ruchu z MV0): scenariusze mierzące czas rozładowania kolumny (`march_column_pass.json`, B-002) i oddziału 4×5 na zakręcie i w tłoku (czas przejścia, postoje), bez kodu `sim`; co dokładnie mierzyć, poda badanie MV0 | ? | | | |
 | SC1b | Content | Przypadek F4 „zabicie w kroku 0 po przekątnej” z `world_save_test.cpp` jako scenariusz z `kill`; po M1a (czas drzwi może się przesunąć); śmierć w walce już pokrywają istniejące scenariusze; poprawić nieaktualny komentarz „no scripted orders” w `scenario_files_test.cpp` | ~360/90 | | | |
