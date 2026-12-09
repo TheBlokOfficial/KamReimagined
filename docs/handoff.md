@@ -22,6 +22,8 @@
   if it fails.
 - Remake's builder tower-range rule in `GetOutOfTheWay` is absent in ours ([m1-map](recon/unit-actor-recon/m1-map.md));
   owner decides whether to add it with M1a.
+- Owner 2026-12-09, after the fixes: keep only the classic minimap; dynamic view is removed (slice C5, C1c dropped).
+  The camera-minimum question below lapses with it.
 - Camera minimum: when the map aspect is close to the window's, the start allows no zoom-out (area = view at default
   zoom, as decided). Recommendation if the owner wants slack: minimum = view one zoom step out.
 - Thresholds in `movement.json` (lower = more fluid than the original) after M1b measures the clear times.
