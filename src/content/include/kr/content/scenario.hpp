@@ -76,9 +76,16 @@ namespace kr::content {
     // the index of the next order and moves past the queued ones. An order whose group is gone, or whose
     // target is gone or of the wrong kind, is skipped without an error, like a click on a target that no
     // longer exists. An order already past (tick < tickCount()) is skipped too; resuming with
-    // firstDueOrder() keeps that from happening.
+    // firstDueOrder() keeps that from happening. A `kill` order is not queued: it is applied at once through
+    // applyScriptedKills(), so it is not in the command log, and its UnitDied event is cleared by the
+    // tick that follows (a scripted kill raises no death sound or message).
     void issueDueOrders(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids,
                         std::size_t& cursor);
+
+    // Calls World::kill(unit, kNoHand) for each `kill` order whose tick is the world's tickCount(); a unit
+    // already dead or dying is left alone. Not a sim::Command, so no player or peer can issue it.
+    // issueDueOrders() calls it; a replay from a command log calls it too, because the log has no kill.
+    void applyScriptedKills(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids);
 
     // The cursor for a world that is already at `tickCount` (after loadWorld): the index of the first order
     // with tick >= tickCount. The schedule is scenario data, not world state, so it is not saved.

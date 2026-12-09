@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "description": "The scenario's own `kill` order, applied at the start of a tick through World::kill (no player or network can issue it). Of two idle serfs only `doomed` is killed, at the start of tick 5 (the samples after tick 5 and on): it is alive in the sample at 5, dead from 6 on, and its corpse stays where it stood. `spared` is never touched. The order is not in the command log, so the replay check of scenario_files_test also proves that a replay applies it again.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............",
+      "............"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "units": [
+    { "id": "doomed", "type": "serf", "owner": 0, "at": [4, 4] },
+    { "id": "spared", "type": "serf", "owner": 0, "at": [8, 4] }
+  ],
+  "orders": [
+    { "tick": 5, "kill": "doomed" }
+  ],
+  "checks": { "stall": false },
+  "expect": [
+    { "at": 5, "unit": "doomed", "alive": true, "position": [400, 400] },
+    { "during": [6, 10], "unit": "doomed", "alive": false, "position": [400, 400] },
+    { "during": [0, 30], "unit": "spared", "alive": true, "position": [800, 400] }
+  ]
+}

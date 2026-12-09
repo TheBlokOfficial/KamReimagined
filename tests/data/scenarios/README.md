@@ -183,7 +183,7 @@ z `terrain_kinds.json`. Liczby działają bez palety.
 
 ## Rozkazy
 
-Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj.
+Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątek: `kill`, niżej w tabeli).
 
 | Rodzaj | Wartość | Dodatkowe pola | Uwagi | Odpowiednik w `.dat` |
 |---|---|---|---|---|
@@ -196,6 +196,8 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj.
 | `feed` | `true` \| `"hungryOnly"` | — | `false` jest błędem; komenda `OrderGroupFeed`: każdy żywy członek prosi o jedzenie (`foodRequested`), gdy jego kondycja jest poniżej progu `feedBelow`; `"hungryOnly"` (karmienie AI w trakcie budowy) tylko członkowie z kondycją `<= hungryBelow` | — |
 | `split` | `{ "single": true \| false }` | `single` opcjonalne, domyślnie `false` | komenda `OrderGroupSplit`: oddział jednego typu oddaje nowemu oddziałowi ostatnią połowę członków, oddział mieszany wszystkich pierwszego odmiennego typu, `single` tylko ostatniego członka; id rozkazu zostaje przy starym oddziale; świat pomija rozkaz dla oddziału poniżej 2 członków i szturmującego lidera | — |
 | `link` | `{ "target": id oddziału }` | — | komenda `OrderGroupLink`: członkowie oddziału dochodzą na koniec oddziału `target`, który zachowuje lidera i liczbę w rzędzie i powtarza swój rozkaz; oddział rozkazu znika; świat pomija rozkaz dla tego samego oddziału, innego właściciela i innego typu oddziału (walczący wręcz, przeciw konnicy, strzelcy, konni) | — |
+
+| `kill` | id jednostki | — | bez `group` i bez `hand` (oba są błędem); runner woła wprost `World::kill(jednostka, kNoHand)` na początku ticku, przed `World::tick()`; to nie jest `sim::Command`, więc gracz ani sieć nie mają do tego dostępu i rozkaz nie trafia do logu komend (`replayLog` w `scenario_support.hpp` stosuje go ponownie); martwa lub umierająca jednostka: nic; zdarzenie `UnitDied` czyści kolejny tick (brak dźwięku i komunikatu) | — |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 

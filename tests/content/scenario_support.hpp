@@ -90,20 +90,23 @@ namespace kr::content::testing {
 
     // Replays a recorded run (ADR-0030): loads `startSnapshot` into `scenario` (fresh, of the same file),
     // then until tick `end` queues each tick's logged commands, ticks and calls `observe(world)`. No
-    // controllers and no scripted orders run: the log alone has to give the recorded run. False when an
-    // entry does not decode or one is left unreplayed.
+    // controllers and no scripted orders run: the log alone has to give the recorded run, except that the
+    // scenario's `kill` orders are applied again, since a kill is not a command and is not in the log.
+    // False when an entry does not decode or one is left unreplayed.
     [[nodiscard]] inline bool replayLog(Scenario& scenario, const std::vector<std::byte>& startSnapshot,
                                         const std::vector<CommandLogEntry>& log, std::uint32_t end,
                                         const CommandSource& observe) {
         loadFromMemory(startSnapshot, scenario);
         std::size_t cursor = 0;
         bool decoded = true;
-        const CommandTick sources{
-            .preTick =
-                [&](sim::World& world) { decoded = enqueueLoggedCommands(world, log, cursor) && decoded; },
-            .log = nullptr,
-            .observe = observe,
-            .controllers = {}};
+        const CommandTick sources{.preTick =
+                                      [&](sim::World& world) {
+                                          applyScriptedKills(world, scenario.orders, scenario.ids);
+                                          decoded = enqueueLoggedCommands(world, log, cursor) && decoded;
+                                      },
+                                  .log = nullptr,
+                                  .observe = observe,
+                                  .controllers = {}};
         while (scenario.world.tickCount() < end) {
             runCommandTick(scenario.world, sources);
         }

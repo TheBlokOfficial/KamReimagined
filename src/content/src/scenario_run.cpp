@@ -6,12 +6,25 @@
 
 namespace kr::content {
 
+    void applyScriptedKills(sim::World& world, std::span<const ScenarioOrder> orders,
+                            const ScenarioIds& ids) {
+        for (const ScenarioOrder& order : orders) {
+            if (order.kind != ScenarioOrderKind::Kill || order.tick != world.tickCount()) {
+                continue;
+            }
+            const auto unit = idOf<sim::EntityId<sim::Unit>>(ids, order.target);
+            if (unit) {
+                world.kill(*unit, sim::kNoHand);
+            }
+        }
+    }
+
     void issueDueOrders(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids,
                         std::size_t& cursor) {
         for (; cursor < orders.size() && orders[cursor].tick <= world.tickCount(); ++cursor) {
             const ScenarioOrder& order = orders[cursor];
-            if (order.tick < world.tickCount()) {
-                continue;
+            if (order.tick < world.tickCount() || order.kind == ScenarioOrderKind::Kill) {
+                continue; // a kill is applied by applyScriptedKills, below
             }
             if (order.hand) {
                 for (const auto& command : commandsFor(world, order, {}, ids)) {
@@ -32,6 +45,7 @@ namespace kr::content {
                 }
             }
         }
+        applyScriptedKills(world, orders, ids);
     }
 
     std::size_t firstDueOrder(std::span<const ScenarioOrder> orders, std::uint32_t tickCount) noexcept {

@@ -518,6 +518,16 @@ namespace kr::content {
             return target == nullptr ? std::nullopt : Cmd{sim::OrderGroupLink{group, *target}};
         }
 
+        bool parseKill(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
+            return targetBody(p, body, path, order, {IdKind::Unit});
+        }
+
+        // A kill is no command: the runner calls World::kill itself (applyScriptedKills), so a player or
+        // the network can never reach it.
+        Cmd killCommand(const sim::World&, const ScenarioOrder&, GroupId, const ScenarioIds&) {
+            return std::nullopt;
+        }
+
         // Resolve functions: the names in the order to ids; a failure names the order's member.
 
         std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
@@ -598,7 +608,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 29> kOrders{{
+        constexpr std::array<OrderDescriptor, 30> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -632,6 +642,7 @@ namespace kr::content {
             {"setWoodcutterMode", Kind::SetWoodcutterMode, true, parseWoodcutterMode, woodcutterModeCommand},
             {"split", Kind::Split, false, parseSplit, splitCommand},
             {"link", Kind::Link, false, parseLink, linkCommand},
+            {"kill", Kind::Kill, false, parseKill, killCommand},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -643,7 +654,7 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Link) + 1);
+        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Kill) + 1);
 
     }
 
