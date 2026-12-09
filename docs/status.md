@@ -53,7 +53,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | P10b | Menu | Podgląd: strona menu i wgranie obrazu (poluzowany warunek rozmiaru w `GameUi::setMinimapImage`) | 900/140 | | | |
 | P10c | Menu | Podgląd: znaczniki lokacji jako piksele obrazu z opisem Outline, wybór kliknięciem przy kilku lokacjach ludzkich | 600/160 | | | |
 | P2b | UI | Wykres wyników jak w Remake, reszta: przełączanie serii kliknięciem w legendę, podświetlenie po najechaniu, znacznik końca pokoju, reguła przycinania, rozmiar 610x574 z przesunięciem lewego panelu jak w Remake, przełączenia trwają do zamknięcia ekranu ([badanie](recon/results-memo-recon/research.md), [mapa](recon/results-memo-recon/p2b-map.md)) | 351/172 | | | |
-| K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
+| K1 | Kod | Tylko gołe odsyłacze w komentarzach (7 miejsc, bez powodu słowami): odtworzyć powód albo usunąć; lista w [mapie](recon/comment-cleanup-recon/k1-map.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | 100/9 | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko; odłożony, aż praca nad mgłą go wymusi | — | | | |
 | D3 | Dokumentacja | AI przeciwnika: co z modułu `ai` zostaje; odłożony do pracy nad autonomicznym AI | — | | | |
