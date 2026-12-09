@@ -47,7 +47,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C1 | UI | Kamera i minimapa: ramka całej mapy stała od startu, granice kamery tylko z terenu, prostokąt kamery przycięty do mapy i domknięty u góry, jeden pomocnik stałoprzecinkowy, testy ([przegląd](recon/minimap-camera-recon/review.md), R1–R3, R5–R7) | 1350/200 | | | |
 | C2 | UI | Kamera na starcie misji z `!CENTER_SCREEN` gracza jak w Remake (R4), test parsera; po C1 | 450/80 | | | |
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json` (i ustawienia klasycznej minimapy, jeśli właściciel się zgodzi); po C1 | 250/60 | | | |
 | G1a | Render | Obwódka zaznaczenia kafli: czysta geometria (pierścienie z narożnikami po dwusiecznej, limit ostrza 4h z fazowaniem, krawędzie wewnętrzne wielokaflowych kształtów raz, jak siatka w Remake) i test, bez podpięcia ([mapa](recon/tile-outline-recon/g1-map.md)) | 80/360 | | | |
