@@ -154,7 +154,7 @@ namespace kr::ui {
         std::optional<SchoolPage> school; // set: the page has the school's unit chooser
         std::optional<BarracksPage> barracks;     // set: the page is the barracks', lines unused
         std::optional<MarketPage> market;         // set: the page is the market's, lines unused
-        std::optional<WoodcutterPage> woodcutter; // set: the mode controls sit above the output lines
+        std::optional<WoodcutterPage> woodcutter; // set: the mode controls sit under the output lines
         std::optional<bool> repair;               // the repair button's state; none: no button (a site)
         bool repairEnabled = false;               // false: shown dimmed and without a click (a foreign house)
         // The delivery button's pending mode (sim::DeliveryMode: 0 Delivery, 1 Closed, 2 TakeOut); none: no
@@ -219,6 +219,9 @@ namespace kr::ui {
         // The action of a completed click on the repair, Destroy, Cancel or an order button.
         [[nodiscard]] std::optional<HousePanelAction> actionOf(const UiClick& click) const;
 
+        // The action of a radio selection the mouse made: the woodcutter's mode (slot: the mode).
+        [[nodiscard]] std::optional<HousePanelAction> radioActionOf(const UiRadioChange& change) const;
+
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
         [[nodiscard]] ControlId healthBar() const noexcept { return m_bar; }
@@ -240,8 +243,7 @@ namespace kr::ui {
         ControlId m_closeWorker = kNoControl;
         ControlId m_closedMark = kNoControl;
         ControlId m_woodcutterMode = kNoControl;
-        std::array<ControlId, 3> m_woodcutterEntries{};
-        std::array<ControlId, 3> m_woodcutterLabels{};
+        ControlId m_woodcutterRadio = kNoControl;
         ControlId m_confirmLabel = kNoControl;
         ControlId m_destroy = kNoControl;
         ControlId m_cancel = kNoControl;
