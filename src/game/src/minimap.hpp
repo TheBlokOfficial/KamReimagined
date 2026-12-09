@@ -26,28 +26,6 @@ namespace kr::game {
         friend bool operator==(const MinimapFrame&, const MinimapFrame&) = default;
     };
 
-    // Bounding box of the explored tiles, inclusive; empty when nothing is explored.
-    struct ExploredBox {
-        bool empty = true;
-        std::int32_t x0 = 0;
-        std::int32_t y0 = 0;
-        std::int32_t x1 = 0;
-        std::int32_t y1 = 0;
-    };
-
-    // Scans a fog explored plane (bit y * width + x). A row without a set bit costs one byte test per 8
-    // tiles.
-    [[nodiscard]] ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width,
-                                          std::int32_t height);
-
-    // The minimap frame for a camera area (cameraArea, as tiles), which is also the camera's bounds: the area
-    // joined with previous,
-    // the frame of the last update, widened to the whole map's aspect (rounded up to whole tiles, so within a
-    // tile of it), centred and shifted into the map. So it contains the area and previous, stays in the map
-    // and never shrinks. A zero-size area (dynamic view off, spectator) gives the whole map.
-    [[nodiscard]] MinimapFrame minimapFrameOfArea(const MinimapFrame& area,
-                                                  const std::optional<MinimapFrame>& previous,
-                                                  std::int32_t mapWidth, std::int32_t mapHeight);
     // Positions in tiles or pixels in 1/65536 units; a pixel's centre is its index + 0.5.
     inline constexpr std::int32_t kMinimapFractionBits = 16;
     struct MinimapPoint {
@@ -64,8 +42,7 @@ namespace kr::game {
 
     // The frame fitted into a square image. The drawn area has the whole map's aspect, whatever the frame
     // (the frame is stretched to it, within a tile): the longer map side fills the image and the shorter is
-    // rounded to the nearest pixel and centred (KaM Remake), the rest is band. So the bands are those of the
-    // whole map and never change as the frame grows; none on a square map.
+    // rounded to the nearest pixel and centred (KaM Remake), the rest is band; none on a square map.
     struct MinimapFit {
         MinimapFrame frame; // the tiles the drawn area shows
         std::int32_t imageSize = 0;
@@ -201,7 +178,7 @@ namespace kr::game {
         // run per frame, so the tick is compared by its bucket, not by a counter.
         [[nodiscard]] bool needsRebuild(const MinimapRebuildKey& key) const noexcept;
 
-        // Rebuilds the fit of `key.frame` and the image; `seen` is the hand's view of the terrain, `looks`
+        // Rebuilds the fit (the whole map) and the image; `seen` is the hand's view of the terrain, `looks`
         // the tile looks the main view draws for it, `playerColors` the flag colour by hand.
         void rebuild(const sim::World& world, const sim::TerrainView& seen,
                      std::span<const data::TileLook> looks, const MinimapRebuildKey& key,

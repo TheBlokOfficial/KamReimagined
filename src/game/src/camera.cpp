@@ -31,19 +31,6 @@ namespace kr::game {
                    pointer.x < static_cast<float>(view.width) && pointer.y < static_cast<float>(view.height);
         }
 
-        // The area the camera works in: the camera area, or the whole map without one.
-        CameraFrame workFrame(const CameraMap& map) noexcept {
-            if (map.area.width > 0 && map.area.height > 0) {
-                return map.area;
-            }
-            return {0, 0, map.width, map.height};
-        }
-
-        // The pad above row 0 counts only where the area reaches the map's top edge.
-        float framePad(const CameraFrame& frame, const CameraMap& map) noexcept {
-            return frame.y == 0 ? map.topPad : 0.0F;
-        }
-
         // The zoom at which the view covers the bounds and whatever of it already lies outside them. An edge
         // outside the bounds (a start camera) stays where it is through a zoom-out, so a floor from the
         // bounds alone would stop the view before its other edge reaches the far boundary.
@@ -51,12 +38,10 @@ namespace kr::game {
             if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
                 return kMinZoomFloor;
             }
-            const CameraFrame frame = workFrame(map);
             const VisibleTiles seen = visibleTiles(camera, view);
-            const float spanX = std::max(static_cast<float>(frame.x + frame.width), seen.x1) -
-                                std::min(static_cast<float>(frame.x), seen.x0);
-            const float spanY = std::max(static_cast<float>(frame.y + frame.height), seen.y1) -
-                                std::min(static_cast<float>(frame.y) - framePad(frame, map), seen.y0);
+            const float spanX = std::max(static_cast<float>(map.width), seen.x1) - std::min(0.0F, seen.x0);
+            const float spanY =
+                std::max(static_cast<float>(map.height), seen.y1) - std::min(-map.topPad, seen.y0);
             const float fitX = static_cast<float>(view.width) / (kCellPixels * spanX);
             const float fitY = static_cast<float>(view.height) / (kCellPixels * spanY);
             return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
@@ -84,16 +69,6 @@ namespace kr::game {
             centre += std::clamp(0.0F, std::min(lowShift, highShift), std::max(lowShift, highShift));
         }
 
-        // One axis of the minimum area: [low, high) grown to `length` tiles around its middle and shifted
-        // into [0, size]; `length` is at most `size`.
-        void growAxis(std::int32_t& low, std::int32_t& high, std::int32_t length,
-                      std::int32_t size) noexcept {
-            if (high - low >= length) {
-                return;
-            }
-            low = std::clamp((low + high - length) / 2, 0, size - length);
-            high = low + length;
-        }
         // Changes the zoom while the map point under `anchor` stays under it (on flat ground and up to the
         // renderer's snapping of the origin to whole pixels).
         void zoomAround(Camera& camera, float zoom, platform::PointerPosition anchor,
@@ -224,10 +199,9 @@ namespace kr::game {
         if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
             return kMinZoomFloor;
         }
-        const CameraFrame frame = workFrame(map);
-        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(frame.width));
-        const float fitY = static_cast<float>(view.height) /
-                           (kCellPixels * (static_cast<float>(frame.height) + framePad(frame, map)));
+        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(map.width));
+        const float fitY =
+            static_cast<float>(view.height) / (kCellPixels * (static_cast<float>(map.height) + map.topPad));
         return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
     }
 
@@ -237,35 +211,6 @@ namespace kr::game {
         return {camera.centreX - halfWidth, camera.centreY - halfHeight, camera.centreX + halfWidth,
                 camera.centreY + halfHeight};
     }
-    CameraFrame cameraArea(const std::optional<CameraFrame>& previous, const CameraFrame& explored,
-                           std::int32_t margin, const CameraMap& map, render::Viewport view) noexcept {
-        if (map.width <= 0 || map.height <= 0) {
-            return {};
-        }
-        std::int32_t x0 = map.width / 2;
-        std::int32_t y0 = map.height / 2;
-        std::int32_t x1 = x0;
-        std::int32_t y1 = y0;
-        if (explored.width > 0 && explored.height > 0) {
-            x0 = std::max(0, explored.x - margin);
-            y0 = std::max(0, explored.y - margin);
-            x1 = std::min(map.width, explored.x + explored.width + margin);
-            y1 = std::min(map.height, explored.y + explored.height + margin);
-        }
-        const auto tiles = [](int pixels, std::int32_t size) {
-            const auto cell = static_cast<std::int32_t>(kCellPixels / kDefaultZoom);
-            return std::clamp((std::max(pixels, 0) + cell - 1) / cell, 0, size);
-        };
-        growAxis(x0, x1, tiles(view.width, map.width), map.width);
-        growAxis(y0, y1, tiles(view.height, map.height), map.height);
-        if (previous && previous->width > 0 && previous->height > 0) {
-            x0 = std::min(x0, previous->x);
-            y0 = std::min(y0, previous->y);
-            x1 = std::max(x1, previous->x + previous->width);
-            y1 = std::max(y1, previous->y + previous->height);
-        }
-        return {x0, y0, x1 - x0, y1 - y0};
-    }
 
     void clampCamera(Camera& camera, const Camera& before, const CameraMap& map,
                      render::Viewport view) noexcept {
@@ -274,15 +219,12 @@ namespace kr::game {
         }
         // Read before the zoom changes: `before` may be `camera` itself.
         const VisibleTiles was = visibleTiles(before, view);
-        // No floor from the map or the area: a larger window or a growing area must never zoom the view.
+        // No floor from the map: a larger window must never zoom the view.
         camera.zoom = std::clamp(camera.zoom, kMinZoomFloor, kMaxZoom);
-        const CameraFrame frame = workFrame(map);
         const VisibleTiles now = visibleTiles(camera, view);
-        clampAxis(camera.centreX, {was.x0, was.x1}, {now.x0, now.x1}, static_cast<float>(frame.x),
-                  static_cast<float>(frame.x + frame.width));
-        clampAxis(camera.centreY, {was.y0, was.y1}, {now.y0, now.y1},
-                  static_cast<float>(frame.y) - framePad(frame, map),
-                  static_cast<float>(frame.y + frame.height));
+        clampAxis(camera.centreX, {was.x0, was.x1}, {now.x0, now.x1}, 0.0F, static_cast<float>(map.width));
+        clampAxis(camera.centreY, {was.y0, was.y1}, {now.y0, now.y1}, -map.topPad,
+                  static_cast<float>(map.height));
     }
 
     float wheelZoomFactor(float notches, float scrollSpeed) noexcept {

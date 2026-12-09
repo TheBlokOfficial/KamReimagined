@@ -8,11 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 
 using Catch::Approx;
 using kr::game::Camera;
-using kr::game::cameraArea;
 using kr::game::CameraMap;
 using kr::game::cameraMap;
 using kr::game::cameraTopPad;
@@ -70,25 +68,6 @@ namespace {
         return camera;
     }
 
-}
-
-TEST_CASE("cameraArea is the explored tiles plus the margin, at least the view at zoom 1, and only grows",
-          "[game][camera]") {
-    using kr::game::CameraFrame;
-    const CameraMap map{200, 120, 0.75F};
-    // Nothing explored: the view at zoom 1 (48 x 27 tiles in 1920 x 1080) centred on the map.
-    CHECK(cameraArea(std::nullopt, {}, 8, map, kFullHd) == CameraFrame{76, 46, 48, 27});
-    // A small explored box: the minimum, centred on the box and its margin.
-    CHECK(cameraArea(std::nullopt, {100, 60, 4, 4}, 8, map, kFullHd) == CameraFrame{78, 48, 48, 27});
-    // Near the map's corner the minimum is shifted into the map, keeping its size.
-    CHECK(cameraArea(std::nullopt, {0, 0, 3, 3}, 8, map, kFullHd) == CameraFrame{0, 0, 48, 27});
-    // A box larger than the minimum: the box and its margin.
-    const CameraFrame large = cameraArea(std::nullopt, {10, 10, 100, 50}, 8, map, kFullHd);
-    CHECK(large == CameraFrame{2, 2, 116, 66});
-    // Only grows: a box elsewhere joins the previous area.
-    CHECK(cameraArea(large, {0, 0, 3, 3}, 8, map, kFullHd) == CameraFrame{0, 0, 118, 68});
-    // Never larger than the map, whatever the window.
-    CHECK(cameraArea(std::nullopt, {}, 8, map, {12000, 9000}) == CameraFrame{0, 0, 200, 120});
 }
 
 TEST_CASE("minZoom lets a 64 x 64 map shrink until it fits the view in one axis", "[game][camera]") {
@@ -154,11 +133,9 @@ namespace {
 
 TEST_CASE("clampCamera never moves an edge outward past the bounds and leaves an unmoved camera alone",
           "[game][camera]") {
-    for (const CameraMap& map :
-         {CameraMap{64, 64, 0.75F}, CameraMap{160, 96, 3.0F}, CameraMap{100, 250, 0.75F, {20, 30, 40, 50}}}) {
-        const kr::game::CameraFrame bound =
-            map.area.width > 0 ? map.area : kr::game::CameraFrame{0, 0, map.width, map.height};
-        const float top = static_cast<float>(bound.y) - (bound.y == 0 ? map.topPad : 0.0F);
+    for (const CameraMap& map : {CameraMap{64, 64, 0.75F}, CameraMap{160, 96, 3.0F}}) {
+        const float top = -map.topPad;
+
         for (const Viewport view : {kSmallView, kFullHd, Viewport{3840, 2160}, Viewport{300, 1400}}) {
             for (const float zoom : {0.005F, 0.2F, 1.0F, 3.0F, 20.0F}) {
                 for (const float start : {-1000.0F, 37.5F, 1000.0F}) {
@@ -170,10 +147,8 @@ TEST_CASE("clampCamera never moves an edge outward past the bounds and leaves an
                         CHECK(camera.zoom <= kMaxZoom);
                         const VisibleTiles was = visibleTiles(before, view);
                         const VisibleTiles seen = visibleTiles(camera, view);
-                        checkAxis(seen.x0, seen.x1, was.x0, was.x1, static_cast<float>(bound.x),
-                                  static_cast<float>(bound.x + bound.width));
-                        checkAxis(seen.y0, seen.y1, was.y0, was.y1, top,
-                                  static_cast<float>(bound.y + bound.height));
+                        checkAxis(seen.x0, seen.x1, was.x0, was.x1, 0.0F, static_cast<float>(map.width));
+                        checkAxis(seen.y0, seen.y1, was.y0, was.y1, top, static_cast<float>(map.height));
                         const Camera once = camera;
                         clampCamera(camera, camera, map, view);
                         CHECK(camera.centreX == once.centreX);
@@ -242,66 +217,41 @@ TEST_CASE("a window resized either way neither moves the camera nor zooms it", "
     }
 }
 
-TEST_CASE("the camera area bounds the edges; without one the whole map does", "[game][camera]") {
-    CameraMap map{200, 120, 0.75F, {40, 30, 100, 60}};
-    // Zoom 2 in 1920 x 1080 shows 24 x 13.5 tiles; the area does not reach row 0, so no pad.
-    const Camera framed = clamped(-500.0F, -500.0F, 2.0F, map, kFullHd);
-    CHECK(framed.centreX == Approx(52.0));
-    CHECK(framed.centreY == Approx(36.75));
-    CHECK(minZoom(map, kFullHd) == Approx(1080.0 / (40.0 * 60.0)));
-    map.area = {}; // dynamic view off: the whole map with its top pad
+TEST_CASE("the whole map bounds the edges, with the top pad above row 0", "[game][camera]") {
+    const CameraMap map{200, 120, 0.75F};
+    // Zoom 2 in 1920 x 1080 shows 24 x 13.5 tiles.
     const Camera whole = clamped(-500.0F, -500.0F, 2.0F, map, kFullHd);
     CHECK(whole.centreX == Approx(12.0));
     CHECK(whole.centreY == Approx(6.0));
 }
 
-TEST_CASE("a growing area never moves or zooms the camera", "[game][camera]") {
-    // Started outside an area smaller than the view (48 x 27 tiles), and inside one on x but larger than it
-    // on y; the area then grows off-centre, past the view, to the whole map.
-    for (Camera camera : {Camera{10.0F, 10.0F, 1.0F}, Camera{100.0F, 60.0F, 1.0F}}) {
-        CameraMap map{200, 120, 0.75F, {60, 40, 100, 24}};
-        Input input;
-        for (const kr::game::CameraFrame grown :
-             {kr::game::CameraFrame{60, 40, 100, 24}, kr::game::CameraFrame{57, 38, 106, 28},
-              kr::game::CameraFrame{40, 30, 120, 60}, kr::game::CameraFrame{0, 0, 200, 120}}) {
-            const Camera before = camera;
-            map.area = grown;
-            input.beginFrame();
-            updateCamera(camera, input, 0.1F, map, kFullHd);
-            CHECK(camera.zoom == before.zoom);
-            CHECK(camera.centreX == before.centreX);
-            CHECK(camera.centreY == before.centreY);
-        }
-    }
-}
-
-TEST_CASE("an area smaller than the view keeps the camera; the player's zoom-out is not raised to its floor",
+TEST_CASE("a map smaller than the view keeps the camera; the player's zoom-out is not raised to the floor",
           "[game][camera]") {
-    CameraMap map{200, 120, 0.75F};
-    Camera camera = clamped(100.0F, 60.0F, 0.4F, map, kFullHd);
-    map.area = {90, 50, 32, 20}; // its floor, 1080 / (40 * 20) = 1.35, lies above the zoom
+    const CameraMap map{20, 12, 0.75F};
+    Camera camera = clamped(10.0F, 6.0F, 0.4F, map, kFullHd); // the map's floor, 2.1, lies above the zoom
     clampCamera(camera, camera, map, kFullHd);
     CHECK(camera.zoom == 0.4F);
-    CHECK(camera.centreX == 100.0F);
-    CHECK(camera.centreY == 60.0F);
+    CHECK(camera.centreX == 10.0F);
+    CHECK(camera.centreY == 6.0F);
     Input input;
     input.onPointerMoved({100.0F, 100.0F});
     input.beginFrame();
     input.onScroll({0.0F, -1.0F});
     updateCamera(camera, input, 0.0F, map, kFullHd);
-    CHECK(camera.zoom == 0.4F); // zooming out stops where it is, below the floor
+    CHECK(camera.zoom == Approx(0.4F)); // zooming out stops where it is, below the floor
+    const float stopped = camera.zoom;
     input.beginFrame();
     input.onScroll({0.0F, 1.0F});
     updateCamera(camera, input, 0.0F, map, kFullHd);
-    CHECK(camera.zoom == Approx(0.4 * 1.0615457));
+    CHECK(camera.zoom == Approx(stopped * 1.0615457));
 }
-TEST_CASE("zooming out goes on past one axis covering the area and stops when both do", "[game][camera]") {
-    // A wide, short area: the view is higher than it from zoom 0.675 on, but not yet as wide as it until
-    // 0.24.
-    const CameraMap map{200, 120, 0.75F, {0, 40, 200, 40}};
-    const float coversHeight = 1080.0F / (40.0F * 40.0F);
+
+TEST_CASE("zooming out goes on past one axis covering the map and stops when both do", "[game][camera]") {
+    // A wide, short map: the view is higher than it from zoom 0.66 on, but not yet as wide as it until 0.24.
+    const CameraMap map{200, 40, 0.75F};
+    const float coversHeight = 1080.0F / (40.0F * 40.75F);
     const float coversWidth = 1920.0F / (40.0F * 200.0F);
-    Camera camera{100.0F, 60.0F, 1.0F};
+    Camera camera{100.0F, 20.0F, 1.0F};
     Input input;
     input.onPointerMoved({960.0F, 540.0F});
     for (int notch = 0; notch < 60; ++notch) {
