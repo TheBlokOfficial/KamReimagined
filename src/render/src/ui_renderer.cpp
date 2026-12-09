@@ -21,22 +21,33 @@ namespace kr::render {
 
         constexpr const char* kVersion = "#version 460 core\n";
 
-        // One triangle over the whole framebuffer that shows the offscreen UI texture, filtered.
+        // One triangle over the whole framebuffer that shows the offscreen UI texture, upscaled.
         constexpr const char* kCompositeVertex = R"glsl(
-out vec2 vUv;
 void main() {
     vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-    vUv = corner;
     gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }
 )glsl";
 
+        // Sharp bilinear: every texel is `uScale` framebuffer pixels wide (>= 1), and the linear filter is
+        // used only in a zone of one framebuffer pixel around each texel border; elsewhere the sample sits
+        // on the texel centre. The texture is anchored at the framebuffer's top left (`uTop` is its height).
         constexpr const char* kCompositeFragment = R"glsl(
-in vec2 vUv;
 layout(binding = 0) uniform sampler2D uImage;
+uniform float uScale;
+uniform float uTop;
 out vec4 oColour;
 void main() {
-    oColour = texture(uImage, vUv);
+    vec2 size = vec2(textureSize(uImage, 0));
+    vec2 p = vec2(gl_FragCoord.x, uTop - gl_FragCoord.y) / uScale;
+    if (p.x >= size.x || p.y >= size.y) {
+        discard;
+    }
+    vec2 base = floor(p);
+    vec2 f = p - base;
+    vec2 toPrevious = clamp(f * uScale - 0.5, -0.5, 0.0);
+    vec2 toNext = clamp((f - 1.0) * uScale + 0.5, 0.0, 0.5);
+    oColour = texture(uImage, (base + 0.5 + toPrevious + toNext) / size);
 }
 )glsl";
 
@@ -413,8 +424,11 @@ void main() {
         GlTexture image;
         ImageSize imageSize;
         GLint viewportLocation = -1;
-        // The offscreen target of a scale above 100 and the pass that filters it onto the framebuffer.
+        // The offscreen target of a scale that is not a whole multiple of 100 and the pass that filters it
+        // onto the framebuffer.
         GlProgram compositeProgram;
+        GLint compositeScaleLocation = -1;
+        GLint compositeTopLocation = -1;
         GlVertexArray emptyVao;
         GlTexture offscreen;
         GlFramebuffer offscreenFrame;
@@ -460,6 +474,8 @@ void main() {
         if (impl->compositeProgram.get() == 0) {
             return result;
         }
+        impl->compositeScaleLocation = glGetUniformLocation(impl->compositeProgram.get(), "uScale");
+        impl->compositeTopLocation = glGetUniformLocation(impl->compositeProgram.get(), "uTop");
         GLuint emptyName = 0;
         glCreateVertexArrays(1, &emptyName);
         impl->emptyVao.reset(emptyName);
@@ -562,15 +578,18 @@ void main() {
                           static_cast<GLsizeiptr>(batch.vertices.size() * sizeof(Vertex)),
                           batch.vertices.data(), GL_STREAM_DRAW);
 
-        // The commands are in logical pixels, `framebuffer * 100 / percent` of them. 100 draws them one to
-        // one straight into the framebuffer; above it they go at the integer factor 2 into an offscreen
-        // texture, which is then filtered down to the framebuffer, so the pixels stay even (sharp bilinear).
-        const std::int32_t logicalWidth = framebuffer.width * 100 / std::max(percent, 100);
-        const std::int32_t logicalHeight = framebuffer.height * 100 / std::max(percent, 100);
-        const bool offscreen = percent > 100;
-        const std::int32_t scale = offscreen ? 2 : 1;
+        // The commands are in logical pixels, `framebuffer * 100 / percent` of them. A whole multiple of 100
+        // draws each as a block of `scale` pixels straight into the framebuffer; any other scale draws them
+        // one to one into an offscreen texture that the sharp-bilinear pass upscales.
+        const std::int32_t clampedPercent = std::max(percent, 100);
+        const std::int32_t logicalWidth = framebuffer.width * 100 / clampedPercent;
+        const std::int32_t logicalHeight = framebuffer.height * 100 / clampedPercent;
+        const bool offscreen = clampedPercent % 100 != 0;
+        const std::int32_t scale = offscreen ? 1 : clampedPercent / 100;
         const std::int32_t targetWidth = logicalWidth * scale;
         const std::int32_t targetHeight = logicalHeight * scale;
+        // Direct drawing is anchored at the framebuffer's top left (GL's origin is the bottom left).
+        const std::int32_t targetBottom = offscreen ? 0 : framebuffer.height - targetHeight;
         glDisable(GL_SCISSOR_TEST);
         if (offscreen) {
             if (impl.offscreenWidth != targetWidth || impl.offscreenHeight != targetHeight) {
@@ -595,7 +614,7 @@ void main() {
             glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
             glClear(GL_COLOR_BUFFER_BIT);
         }
-        glViewport(0, 0, targetWidth, targetHeight);
+        glViewport(0, targetBottom, targetWidth, targetHeight);
         glEnable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
@@ -621,7 +640,7 @@ void main() {
             if (run.scissor) {
                 glEnable(GL_SCISSOR_TEST);
                 glScissor(run.scissor->x * scale,
-                          targetHeight - (run.scissor->y + run.scissor->height) * scale,
+                          targetBottom + targetHeight - (run.scissor->y + run.scissor->height) * scale,
                           run.scissor->width * scale, run.scissor->height * scale);
             } else {
                 glDisable(GL_SCISSOR_TEST);
@@ -637,6 +656,10 @@ void main() {
             glViewport(0, 0, framebuffer.width, framebuffer.height);
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // the texture holds premultiplied colour
             glUseProgram(impl.compositeProgram.get());
+            glProgramUniform1f(impl.compositeProgram.get(), impl.compositeScaleLocation,
+                               static_cast<float>(clampedPercent) / 100.0F);
+            glProgramUniform1f(impl.compositeProgram.get(), impl.compositeTopLocation,
+                               static_cast<float>(framebuffer.height));
             glBindVertexArray(impl.emptyVao.get());
             glBindTextureUnit(0, impl.offscreen.get());
             glDrawArrays(GL_TRIANGLES, 0, 3);

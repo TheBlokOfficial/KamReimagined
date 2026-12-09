@@ -50,10 +50,11 @@ namespace kr::render {
         // Replaces the glyph pages of all fonts; a page with inconsistent dimensions draws nothing.
         void setFontPages(std::span<const UiFontPageImage> pages);
 
-        // The pixels per logical pixel the list is rasterised at for a UI scale `percent`: 1 at 100, 2 above
-        // (the offscreen pass). An image of logical size * this maps 1:1 onto the intermediate.
+        // The pixels per logical pixel the list is rasterised at for a UI scale `percent`: the whole factor
+        // at 100, 200, ... (drawn straight into the framebuffer), 1 at every other scale (the 1x offscreen
+        // pass). An image of logical size * this maps 1:1 onto the pixels the list is rasterised at.
         [[nodiscard]] static constexpr std::int32_t rasterFactor(std::int32_t percent) noexcept {
-            return percent > 100 ? 2 : 1;
+            return percent >= 100 && percent % 100 == 0 ? percent / 100 : 1;
         }
 
         // Replaces the dynamic image UiImage commands draw: `rgba` holds width * height pixels, row-major,
@@ -64,9 +65,12 @@ namespace kr::render {
         // Draws `list` over the framebuffer of `framebuffer` pixels: sets the viewport to the whole buffer
         // and leaves blending and scissoring off. The scissor stack must be balanced
         // (UiDrawList::scissorDepth() == 0). The list's pixels are logical: each covers `percent` / 100
-        // framebuffer pixels. 100 samples the atlas by texel straight into the framebuffer; above it the list
-        // is drawn at a whole factor 2 into an offscreen texture that is filtered linearly onto the
-        // framebuffer (sharp bilinear), alpha-blended over what is there.
+        // framebuffer pixels. A whole multiple of 100 samples the atlas by texel straight into the
+        // framebuffer, each logical pixel a square block. Any other scale draws the list one to one into an
+        // offscreen texture of the logical size, which a sharp-bilinear pass upscales onto the framebuffer
+        // (texel interiors stay flat, the blend zone at a texel border is about one framebuffer pixel),
+        // alpha-blended over what is there. The interface is anchored at the top left; any strip the logical
+        // size leaves over on the right and bottom stays untouched.
         void draw(const UiDrawList& list, Viewport framebuffer, std::int32_t percent = 100) const;
 
     private:

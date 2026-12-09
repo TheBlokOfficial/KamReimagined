@@ -96,7 +96,8 @@ namespace kr::game {
         void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt);
 
         // The minimap image's side in pixels at the current UI scale: 176 logical pixels times the renderer's
-        // raster factor (1 at scale 100, 2 above), so it maps 1:1 onto the intermediate the list is drawn at.
+        // raster factor (the whole factor at 100, 200, ..., 1 at other scales), so it maps 1:1 onto the
+        // pixels the list is drawn at.
         [[nodiscard]] std::int32_t minimapImageSize() const noexcept {
             return kMinimapSize * render::UiRenderer::rasterFactor(m_scale);
         }
