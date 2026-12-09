@@ -242,6 +242,17 @@ TEST_CASE("minimapViewEdges clips the rectangle to the frame's drawn area and ke
     CHECK(noEdges(minimapViewEdges(fit, tile(0, 0), tile(40, 20))));
 }
 
+namespace {
+
+    // A jump to the camera's centre from the map's centre at the same zoom, then the edge rule.
+    void clampFromCentre(Camera& camera, const CameraMap& map, kr::render::Viewport view) {
+        const Camera from{static_cast<float>(map.width) * 0.5F, static_cast<float>(map.height) * 0.5F,
+                          camera.zoom};
+        clampCamera(camera, from, map, view);
+    }
+
+}
+
 TEST_CASE("minimapViewEdges stays inside the drawn area while the frame grows, for any clamped camera",
           "[game][minimap]") {
     const CameraMap bounds{200, 120, 1.75F};
@@ -254,7 +265,7 @@ TEST_CASE("minimapViewEdges stays inside the drawn area while the frame grows, f
             for (const float zoom : {0.01F, 1.0F, 4.0F}) {
                 for (const float centre : {-500.0F, 10.0F, 90.0F, 500.0F}) {
                     Camera camera{centre, centre * 0.7F, zoom};
-                    clampCamera(camera, bounds, view);
+                    clampFromCentre(camera, bounds, view);
                     const MinimapViewEdges edges = edgesOf(fit, visibleTiles(camera, view));
                     if (!noEdges(edges)) {
                         checkClosedInside(fit, edges);
@@ -355,7 +366,7 @@ TEST_CASE("minimapViewEdges draws the top on the drawn top border with the camer
     const MinimapFit fit = wholeFit(176, 128, 64);
     const CameraMap map{128, 64, 2.25F};
     Camera camera{60.0F, -100.0F, 1.0F};
-    clampCamera(camera, map, {640, 480});
+    clampFromCentre(camera, map, {640, 480});
     REQUIRE(visibleTiles(camera, {640, 480}).y0 == Approx(-2.25));
     const MinimapViewEdges edges = edgesOf(fit, visibleTiles(camera, {640, 480}));
     checkClosedInside(fit, edges);
@@ -378,7 +389,7 @@ TEST_CASE("minimapViewEdges stays a closed rectangle inside the drawn area for a
                 for (const float zoom : {0.01F, 0.3F, 1.0F, 4.0F}) {
                     for (const float centre : {-500.0F, 10.0F, 33.3F, 500.0F}) {
                         Camera camera{centre, centre * 0.7F, zoom};
-                        clampCamera(camera, bounds, view);
+                        clampFromCentre(camera, bounds, view);
                         checkClosedInside(fit, edgesOf(fit, visibleTiles(camera, view)));
                     }
                 }
@@ -531,8 +542,8 @@ TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
 
 namespace {
 
-    // GameInput's per-update order without input: the frame from the explored box, the reachable frame
-    // from it and the camera, then the clamp.
+    // GameInput's per-update order without input: the minimap frame and the camera area from the explored
+    // box, then the camera's update.
     struct ExploreRun {
         CameraMap map;
         kr::render::Viewport view{1696, 1080};
@@ -540,32 +551,24 @@ namespace {
         bool whole = false;
         Camera camera;
         std::optional<MinimapFrame> frame;
-        std::optional<CameraFrame> reach;
-
-        void bindAndClamp() {
-            reach = reachFrame(reach, camera, map, view);
-            map.bound = *reach;
-            clampCamera(camera, map, view);
-        }
+        std::optional<CameraFrame> area;
 
         void explore(const ExploredBox& explored) {
             frame = nextFrame(frame, explored, map.width, map.height, settings, whole);
-            map.frame = {frame->x, frame->y, frame->width, frame->height};
-            bindAndClamp();
+            area = whole ? CameraFrame{0, 0, map.width, map.height}
+                         : cameraArea(area,
+                                      {explored.x0, explored.y0, explored.x1 - explored.x0 + 1,
+                                       explored.y1 - explored.y0 + 1},
+                                      settings.margin, map, view);
+            map.area = *area;
+            const Input none;
+            updateCamera(camera, none, 0.0F, map, view);
         }
     };
 
     bool holds(const CameraFrame& outer, const CameraFrame& inner) {
         return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
                inner.y + inner.height <= outer.y + outer.height;
-    }
-
-    // The view inside the reachable frame, the pad above row 0 counted where the frame reaches it.
-    bool holdsView(const CameraFrame& reach, const VisibleTiles& view, float pad) {
-        const float top = static_cast<float>(reach.y) - (reach.y == 0 ? pad : 0.0F);
-        return view.x0 >= static_cast<float>(reach.x) && view.y0 >= top &&
-               view.x1 <= static_cast<float>(reach.x + reach.width) &&
-               view.y1 <= static_cast<float>(reach.y + reach.height);
     }
 
     ExploreRun startRun(std::int32_t width, std::int32_t height, const ExploredBox& start) {
@@ -606,14 +609,12 @@ TEST_CASE("exploring never moves the camera or changes its zoom, smaller or larg
                 explored.y1 = std::min(explored.y1 + 1, map.height - 1);
                 break;
             }
-            const CameraFrame reachBefore = *run.reach;
+            const CameraFrame areaBefore = *run.area;
             run.explore(explored);
             REQUIRE(run.camera.zoom == start.zoom);
             REQUIRE(run.camera.centreX == start.centreX);
             REQUIRE(run.camera.centreY == start.centreY);
-            CHECK(holds(*run.reach, reachBefore));
-            CHECK(holds(*run.reach, run.map.frame));
-            CHECK(holdsView(*run.reach, visibleTiles(run.camera, run.view), run.map.topPad));
+            CHECK(holds(*run.area, areaBefore));
             // The white rectangle stays closed inside the drawn area even where the view passes the frame.
             const MinimapFit fit = fitFrame(*run.frame, 176, map.width, map.height);
             const VisibleTiles seen = visibleTiles(run.camera, run.view);
@@ -631,15 +632,14 @@ TEST_CASE("after a zoom-out to the floor and back, exploring still never moves t
     for (int notch = 0; notch < 60; ++notch) {
         input.beginFrame();
         input.onScroll({0.0F, -1.0F});
-        moveCamera(run.camera, input, 0.0F, run.map, run.view, atCentre);
-        run.bindAndClamp();
-        CHECK(holdsView(*run.reach, visibleTiles(run.camera, run.view), run.map.topPad));
+        updateCamera(run.camera, input, 0.0F, run.map, run.view, atCentre);
     }
-    CHECK(run.reach->width > run.frame->width); // the wide view widened the bound on x
-    const CameraFrame widened = *run.reach;
-    run.camera.zoom = 1.0F;
-    run.bindAndClamp();
-    CHECK(holds(*run.reach, widened)); // zooming back in does not take the area back
+    CHECK(run.camera.zoom == Approx(minZoom(run.map, run.view)));
+    for (int notch = 0; notch < 60; ++notch) {
+        input.beginFrame();
+        input.onScroll({0.0F, 1.0F});
+        updateCamera(run.camera, input, 0.0F, run.map, run.view, atCentre);
+    }
     const Camera before = run.camera;
     ExploredBox explored = box(40, 40, 99, 99);
     for (int step = 0; step < 20; ++step) {
@@ -659,15 +659,12 @@ TEST_CASE("classic mode binds the camera to the whole map whatever is explored",
     run.camera.centreX = 10.0F;
     run.camera.centreY = 10.0F;
     run.explore(box(5, 5, 9, 9));
-    CHECK(*run.reach == CameraFrame{0, 0, 160, 96});
-    Camera whole = run.camera;
-    whole.centreX = 10.0F;
-    whole.centreY = 10.0F;
-    clampCamera(whole, CameraMap{160, 96, 1.75F}, run.view);
-    CHECK(run.camera.centreX == whole.centreX);
-    CHECK(run.camera.centreY == whole.centreY);
+    CHECK(*run.area == CameraFrame{0, 0, 160, 96});
+    // The start view crosses the map's top-left corner and stays there.
+    CHECK(run.camera.centreX == 10.0F);
+    CHECK(run.camera.centreY == 10.0F);
     run.explore(box(5, 5, 60, 40));
-    CHECK(*run.reach == CameraFrame{0, 0, 160, 96});
+    CHECK(*run.area == CameraFrame{0, 0, 160, 96});
 }
 
 TEST_CASE("each tile explored past the margin moves that frame edge out by a tile", "[game][minimap]") {

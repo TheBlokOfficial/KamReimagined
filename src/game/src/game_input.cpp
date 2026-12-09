@@ -95,7 +95,8 @@ namespace kr::game {
             m_camera.centreY = options.startCamera->centreY;
             m_camera.zoom = options.startCamera->zoom;
         }
-        clampCamera(m_camera, m_cameraMap, map.size);
+        // A start or loaded camera outside the area stays where it is; only the zoom range applies.
+        clampCamera(m_camera, m_camera, m_cameraMap, map.size);
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
@@ -154,11 +155,9 @@ namespace kr::game {
     }
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
-        const CameraFrame frame = m_cameraMap.frame;
-        const CameraFrame bound = m_cameraMap.bound;
+        const CameraFrame area = m_cameraMap.area;
         m_cameraMap = cameraMap(terrain);
-        m_cameraMap.frame = frame;
-        m_cameraMap.bound = bound;
+        m_cameraMap.area = area;
     }
 
     void GameInput::syncCameraFrame(const sim::World& world, render::Viewport view) {
@@ -168,7 +167,7 @@ namespace kr::game {
         const bool whole = m_minimapClassic || hand >= sim::kMaxPlayers;
         if (whole != m_frameWhole) {
             m_frame.reset(); // a whole-map frame would otherwise never shrink back
-            m_reach.reset();
+            m_area.reset();
             m_frameWhole = whole;
         }
         const std::int32_t width = m_cameraMap.width;
@@ -176,11 +175,16 @@ namespace kr::game {
         const ExploredBox box =
             whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(hand), width, height);
         m_frame = nextFrame(m_frame, box, width, height, m_frameSettings, whole);
-        m_cameraMap.frame = {m_frame->x, m_frame->y, m_frame->width, m_frame->height};
-        // The camera is bound to a frame that only grows and holds its view, not to the shown frame: the
-        // shown frame grows and re-centres while exploring, and clamping to it would move the camera.
-        m_reach = reachFrame(m_reach, m_camera, m_cameraMap, view);
-        m_cameraMap.bound = *m_reach;
+        if (whole) {
+            m_area = CameraFrame{0, 0, width, height};
+        } else {
+            // The box's x1 and y1 are the last explored tiles, inclusive.
+            const CameraFrame explored =
+                box.empty ? CameraFrame{}
+                          : CameraFrame{box.x0, box.y0, box.x1 - box.x0 + 1, box.y1 - box.y0 + 1};
+            m_area = cameraArea(m_area, explored, m_frameSettings.margin, m_cameraMap, view);
+        }
+        m_cameraMap.area = *m_area;
     }
 
     void GameInput::validateSelection(const sim::World& world) {
@@ -341,9 +345,10 @@ namespace kr::game {
     }
 
     void GameInput::centreCamera(float tileX, float tileY, const MapRect& map) noexcept {
+        const Camera before = m_camera;
         m_camera.centreX = tileX;
         m_camera.centreY = tileY;
-        clampCamera(m_camera, m_cameraMap, map.size);
+        clampCamera(m_camera, before, m_cameraMap, map.size);
     }
 
     bool GameInput::updateUi(const platform::Input& input, float seconds, const MapRect& map, PanelUi* panel,
@@ -643,9 +648,7 @@ namespace kr::game {
             const sim::EntityId<sim::Unit> shown =
                 m_selection ? shownMember(session.world(), *m_selection) : m_unit;
             if (const auto point = session.unitMapPoint(shown)) {
-                m_camera.centreX = point->first;
-                m_camera.centreY = point->second;
-                clampCamera(m_camera, m_cameraMap, map.size);
+                centreCamera(point->first, point->second, map);
             }
         }
         if (m_selection) {
@@ -1122,12 +1125,8 @@ namespace kr::game {
                                      bool mouseCaptured, const std::optional<ScreenPointer>& screen,
                                      bool wheelAtCentre) {
         const CameraPlacement placement{map.x, mouseCaptured, screen, wheelAtCentre};
-        moveCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
-                   placement, m_options.scrollSpeed);
-        // Widened to a zoom-out before the clamp, so the clamp never centres a view larger than the bound.
-        m_reach = reachFrame(m_reach, m_camera, m_cameraMap, map.size);
-        m_cameraMap.bound = *m_reach;
-        clampCamera(m_camera, m_cameraMap, map.size);
+        updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
+                     placement, m_options.scrollSpeed);
     }
 
     std::optional<render::ScreenPoint> GameInput::mapPoint(platform::PointerPosition pointer,
