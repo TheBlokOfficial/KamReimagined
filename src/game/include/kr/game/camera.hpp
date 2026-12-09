@@ -45,22 +45,13 @@ namespace kr::game {
         }
     };
 
-    // A rectangle of tiles the camera's view is bound to: x..x+width, y..y+height.
-    struct CameraFrame {
-        std::int32_t x = 0;
-        std::int32_t y = 0;
-        std::int32_t width = 0;
-        std::int32_t height = 0;
-    };
-
-    // What the camera may show: the map's tiles plus the pad above them for hills lifted over the top edge
-    // (the pad sets the minimum zoom).
+    // The camera's bounds: the whole map [0, width] x [-topPad, height] in tiles, from the terrain alone.
+    // Fog, the minimap and the UI never change them, so they are the same from the first frame of a match
+    // to its end and with or without a UI; only a terrain height change near the top edge moves topPad.
     struct CameraMap {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
         float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
-        // The explored-area frame the camera's view is bound to; with a zero size the whole map.
-        CameraFrame frame = {};
     };
 
     // How far the highest vertex is lifted above the map's top edge, in tiles (0 when nothing is), plus
@@ -69,14 +60,15 @@ namespace kr::game {
 
     [[nodiscard]] CameraMap cameraMap(const sim::TerrainView& terrain) noexcept;
 
-    // zbFull: the zoom at which the frame just fits the view in one axis, within kMinZoomFloor..kMaxZoom;
-    // the top pad counts where the frame touches row 0. `view` is the map view, i.e. the window without
-    // side bars.
+    // zbFull: the zoom at which the whole map with its top pad just fits the view in both axes,
+    // min(view.width / (40 width), view.height / (40 (height + topPad))), within kMinZoomFloor..kMaxZoom.
+    // `view` is the map view, i.e. the window without side bars; kMinZoomFloor for an empty view or map.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
-    // Clamps the zoom to minZoom..kMaxZoom, then the centre so the view's edges stay inside the frame (the
-    // whole map when there is none), the top showing the pad where the frame touches row 0. On an axis
-    // where the view is still larger than the frame the centre is the frame's centre.
+    // Clamps the zoom to minZoom..kMaxZoom, then the centre so the view's edges stay inside
+    // [0, width] x [-topPad, height]. On an axis where the view is still larger than that the centre is its
+    // middle and cannot move. An empty view or map leaves the camera unchanged (a minimised or collapsed
+    // window does not wipe the zoom). Idempotent.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into

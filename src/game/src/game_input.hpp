@@ -208,7 +208,6 @@ namespace kr::game {
         void visitDragTile(sim::TilePos tile, bool first, GameSession& session);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
-        void syncCameraFrame() noexcept;
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                               bool mouseCaptured, const std::optional<ScreenPointer>& screen,
                               bool wheelAtCentre = false);

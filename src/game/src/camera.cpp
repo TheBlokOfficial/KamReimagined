@@ -35,35 +35,19 @@ namespace kr::game {
             return std::clamp(zoom, minZoom(map, view), kMaxZoom);
         }
 
-        // The frame the camera works in: the explored frame, or the whole map without one.
-        CameraFrame workFrame(const CameraMap& map) noexcept {
-            if (map.frame.width > 0 && map.frame.height > 0) {
-                return map.frame;
-            }
-            return {0, 0, map.width, map.height};
-        }
-
-        // The pad above row 0 counts only where the frame reaches the map's top edge.
-        float framePad(const CameraFrame& frame, const CameraMap& map) noexcept {
-            return frame.y == 0 ? map.topPad : 0.0F;
-        }
-
-        // KaM Remake's zbFull, applied to the frame: the view's edges, not its centre, stay inside the frame.
-        // On an axis where the view is larger than the frame the camera is centred on the frame and cannot
-        // move.
+        // KaM Remake's zbFull: the view's edges, not its centre, stay inside the bounds. On an axis where the
+        // view is larger than the bounds the camera is centred on them and cannot move.
         void clampAxis(float& centre, float half, float low, float high) noexcept {
             centre =
                 low + half > high - half ? (low + high) * 0.5F : std::clamp(centre, low + half, high - half);
         }
 
         void clampCentre(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
-            const CameraFrame frame = workFrame(map);
             const float pixels = camera.pixelsPerTile();
-            clampAxis(camera.centreX, static_cast<float>(view.width) * 0.5F / pixels,
-                      static_cast<float>(frame.x), static_cast<float>(frame.x + frame.width));
-            clampAxis(camera.centreY, static_cast<float>(view.height) * 0.5F / pixels,
-                      static_cast<float>(frame.y) - framePad(frame, map),
-                      static_cast<float>(frame.y + frame.height));
+            clampAxis(camera.centreX, static_cast<float>(view.width) * 0.5F / pixels, 0.0F,
+                      static_cast<float>(map.width));
+            clampAxis(camera.centreY, static_cast<float>(view.height) * 0.5F / pixels, -map.topPad,
+                      static_cast<float>(map.height));
         }
         // Changes the zoom while the map point under `anchor` stays under it (on flat ground and up to the
         // renderer's snapping of the origin to whole pixels).
@@ -194,10 +178,9 @@ namespace kr::game {
         if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
             return kMinZoomFloor;
         }
-        const CameraFrame frame = workFrame(map);
-        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(frame.width));
-        const float fitY = static_cast<float>(view.height) /
-                           (kCellPixels * (static_cast<float>(frame.height) + framePad(frame, map)));
+        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(map.width));
+        const float fitY =
+            static_cast<float>(view.height) / (kCellPixels * (static_cast<float>(map.height) + map.topPad));
         return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
     }
 
@@ -208,6 +191,9 @@ namespace kr::game {
                 camera.centreY + halfHeight};
     }
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
+        if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
+            return;
+        }
         camera.zoom = clampZoom(camera.zoom, map, view);
         clampCentre(camera, map, view);
     }

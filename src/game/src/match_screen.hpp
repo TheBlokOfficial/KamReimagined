@@ -94,7 +94,8 @@ namespace kr::game {
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).
         [[nodiscard]] const data::LocalizedTexts& missionTexts() const noexcept { return m_missionTexts; }
-        // Classic minimap (whole-map frame, transparent bands), set live from the settings.
+        // The classic minimap setting, set live from the settings. Stored only: the minimap always shows the
+        // whole map with transparent bands, so the setting has no effect.
         void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
 
     private:
