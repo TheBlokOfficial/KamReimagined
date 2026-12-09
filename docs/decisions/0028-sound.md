@@ -37,11 +37,14 @@ only. New sim events carry the tile and are added by the slice that plays them.
 reference 4, max 32, rolloff 1, max gain 1, cut 32 and far 16 tiles (2D). Tile x maps to X, tile y to Y, height to Z,
 default miniaudio orientation, so stereo follows X only.
 
-**Runtime reading of Remake sound files.** No importer exists, so sound follows [ADR-0003](0003-asset-pipeline.md) point
-7: `data::readSoundBank` parses `sounds.dat` at run time from the Remake install into mono PCM at the props rate; voices
-come from `speech.<loc>` with counts from one directory listing; music is streamed from `Music/` in name order. Tables
-(78 effect names, house work, worker steps, citizen voices, backup folders) are `assets_src/sound/*.json`. A future
-importer takes these reads over.
+**Sound files in the runtime packs.** The importer reads `sounds.dat` with `data::readSoundBank` into mono PCM at the
+props rate and writes it to `packs/sounds.krpk`; it copies every `data/sfx/speech.<loc>` folder of the install (9
+locales) to `packs/speech/<loc>/` and the music to `packs/music/` ([runtime-packs.md](../design/runtime-packs.md),
+[ADR-0035](0035-runtime-packs-and-provenance-manifest.md)); the game reads only `packDir`. Voice counts come from one
+directory listing. Unit voices follow the text language: the first of the chosen language, its fallback from the locale
+table and English that has a speech folder, picked again when the language is switched live
+([deviations #76](../design/deviations.md)). Music is streamed in name order. Tables (78 effect names, house work,
+worker steps, citizen voices, backup folders) are `assets_src/sound/*.json`.
 
 **MP2.** Decode at run time through miniaudio's `dr_mp3`. The first slice plays `01 - Spirit.mp2` to prove it. If
 detection fails, force the MP3 decoder. Transcoding at import is the last resort and needs the owner's consent for an

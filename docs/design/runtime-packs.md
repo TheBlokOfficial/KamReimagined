@@ -23,7 +23,7 @@ installed with `data/`.
 | `fonts.krpk` | per font `<name>` and `<name>/atlas/<n>` (6 fonts used today; `arial`, `consolas8` not imported) | S4 |
 | `texts/locales.json`, `texts/game_texts.<code>.json` | own JSON, one texts file per language, all 30 (see Texts) | S4 |
 | `sounds.krpk` | entry `effects` (the `sounds.dat` bank, props rates applied) | S5 |
-| `speech/eng/...`, `sounds/...`, `music/...` | WAV, MP2, MP3 copied byte for byte (standard formats) | S5 |
+| `speech/<loc>/...`, `sounds/...`, `music/...` | WAV, MP2, MP3 copied byte for byte (standard formats); `speech/` holds all 9 locales of the install (about 111 MB), the game picks one by the text language ([ADR-0028](../decisions/0028-sound.md)) | S5 |
 | `manifest.json` | provenance of everything above | S1, grows per slice |
 
 ## Container format `KRPK`
@@ -106,7 +106,7 @@ default for the whole source; `ranges` override it for inclusive sprite-id range
 free text citing the research. The importer fails when a source it emits has no rule, when a value is not one of the
 three classes, or when ranges overlap; so the table is always complete and an unverified source is written down as
 `remake` on purpose. `original` needs a `basis` citing a verification. The initial classifications are the Provenance
-column of mapping §2, except that Tileset 1–256, `speech/eng/` and `trees` are `remake` with the basis "unverified:
+column of mapping §2, except that Tileset 1–256, `speech/` (every locale) and `trees` are `remake` with the basis "unverified:
 Remake edits/derivation possible" (asset-provenance.md: tiles 3, 9, 13, 108 edited, conversion unverified, shadows
 derived); ranges marked approximate there stay `remake` until verified.
 

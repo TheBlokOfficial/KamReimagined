@@ -110,8 +110,8 @@ reads it for the panel, so both feed the director's click cue.
 in research section 1) into mono PCM buffers with the playback rate from the props entry `Id = S - 1`, not from the
 header; the `Volume` field is unused, as in Remake. It writes them to `packs/sounds.krpk` and copies the speech, loose
 WAVs and music byte for byte ([runtime-packs.md](runtime-packs.md), [ADR-0035](../decisions/0035-runtime-packs-and-provenance-manifest.md));
-the game reads only `packDir` (`dataDir/packs`) and never the install. Voices are read from `packs/speech/eng/`
-(English only), file counts from one directory listing at load (no `count.dat`). Music is streamed from `packs/music/`
+the game reads only `packDir` (`dataDir/packs`) and never the install. Voices are read from `packs/speech/<loc>/`,
+chosen by the text language ([ADR-0028](../decisions/0028-sound.md)), file counts from one directory listing at load (no `count.dat`). Music is streamed from `packs/music/`
 in name order. Semantic names (78 ids), the house work table, worker steps, citizen table and backups are
 `assets_src/sound/*.json`. The `sounds.dat` parser is a critical test: on real data (`KR_KAM_REMAKE_DIR`) all 78 named
 ids load and the props rate differs from the header for at least one.
