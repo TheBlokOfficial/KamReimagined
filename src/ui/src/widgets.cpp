@@ -325,10 +325,10 @@ namespace kr::ui {
         }
     }
 
-    // TKMDropList: a left press on the box opens the list; with it open the row under the pointer is selected
-    // on press and while dragging, the release over the list closes it, a press elsewhere or Esc closes it
-    // (Remake's full-screen shape swallows that press, so does the pressed state here). The open list takes
-    // the pointer over any control.
+    // TKMDropList: a left press on the box opens the list; with it open the row under the pointer is only
+    // highlighted, a press that began on a row and is released over a row chooses it and closes the list, a
+    // press elsewhere or Esc closes it (Remake's full-screen shape swallows that press, so does the pressed
+    // state here). The open list takes the pointer over any control.
     void UiTree::updateDropdown(const platform::Input& input, int x, int y, UiUpdate& result) {
         using platform::MouseButton;
         closeStaleDropdown();
@@ -345,7 +345,8 @@ namespace kr::ui {
                     state.topRow = state.selected;
                 }
                 state.topRow = ensureRange(state.topRow, 0, std::max(count - kDropRows, 0));
-                state.pointerRow = -1;
+                state.pointerRow = state.cameFromRow = -1;
+                state.rowPressed = false;
                 m_openDrop = m_pressed = m_hovered;
                 m_pressedButton = MouseButton::Left;
             }
@@ -371,10 +372,11 @@ namespace kr::ui {
             m_pressed = m_hovered = id;
             m_pressedButton = MouseButton::Left;
             m_openDrop = inList ? id : kNoControl;
-            state.pointerRow = -1;
             state.onScrollBar = false;
             state.thumbGrab = -1;
+            state.rowPressed = inList;
             if (inList && dropHasBar(state) && x >= list.x + list.width - kScrollBarWidth) {
+                state.rowPressed = false;
                 // Same as the column list: the arrows step a row, on the track the thumb's centre jumps to
                 // the pointer and the drag goes on from there, on the thumb it is held where grabbed.
                 state.onScrollBar = true;
@@ -404,27 +406,37 @@ namespace kr::ui {
             }
             return; // the bar never selects a row nor closes the list
         }
-        if (inList && m_pressed == id && (press || input.isDown(MouseButton::Left))) {
-            const int row = state.topRow + (y - list.y) / kDropRowHeight;
-            int index = row;
-            // A separator is not a choice: the pointer going down passes to the row below, going up to the
-            // row above. Decided when the pointer enters the row, or it would flip every frame.
-            if (!state.items[static_cast<std::size_t>(row)].selectable) {
-                if (row == state.pointerRow) {
-                    index = state.selected;
-                } else {
-                    index = ensureRange(row > state.selected ? row + 1 : row - 1, 0, count - 1);
-                }
+        const int row = state.topRow + (y - list.y) / kDropRowHeight;
+        if (inList) {
+            if (row != state.pointerRow) {
+                state.cameFromRow = state.pointerRow;
+                state.pointerRow = row;
             }
-            state.pointerRow = row;
-            if (index != state.selected && state.items[static_cast<std::size_t>(index)].selectable) {
-                state.selected = index;
-                result.dropChanges.push_back({id, index});
-            }
+        } else {
+            state.pointerRow = -1;
+            state.cameFromRow = -1;
         }
-        if (inList && m_pressed == id && input.wasReleased(MouseButton::Left)) {
-            m_openDrop = kNoControl;
+        if (!input.wasReleased(MouseButton::Left)) {
+            return;
         }
+        const bool chosen = inList && m_pressed == id && state.rowPressed;
+        state.rowPressed = false;
+        if (!chosen) {
+            return;
+        }
+        // The choice is made once, here, and the list closes with it: a layout change after it can select
+        // nothing, and a press or a drag over the rows only highlights.
+        int index = row;
+        // A separator is not a choice: a pointer that came from above passes to the row below, one that came
+        // from below to the row above.
+        if (!state.items[static_cast<std::size_t>(row)].selectable) {
+            index = ensureRange(state.cameFromRow < row ? row + 1 : row - 1, 0, count - 1);
+        }
+        if (index != state.selected && state.items[static_cast<std::size_t>(index)].selectable) {
+            state.selected = index;
+            result.dropChanges.push_back({id, index});
+        }
+        m_openDrop = kNoControl;
     }
 
     Box UiTree::absoluteBox(ControlId id) const {
@@ -1014,7 +1026,10 @@ namespace kr::ui {
         for (int i = 0; i < rows; ++i) {
             const int row = state.topRow + i;
             const int y = box.y + i * kDropRowHeight;
-            if (row == state.selected) {
+            if (row ==
+                (state.pointerRow >= 0 && state.items[static_cast<std::size_t>(state.pointerRow)].selectable
+                     ? state.pointerRow
+                     : state.selected)) {
                 list.fillRect({box.x, y, itemWidth, kDropRowHeight, colorOf(0x88888888U)});
                 list.fillRect({box.x, y, itemWidth, 2, white});
                 list.fillRect({box.x, y + kDropRowHeight - 2, itemWidth, 2, white});

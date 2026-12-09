@@ -264,7 +264,9 @@ namespace kr::ui {
         int selected = -1;
         std::string emptyCaption; // drawn in the box while nothing is selected
         int topRow = 0;
-        int pointerRow = -1;      // the row the pointer was last over while open, so a bounce is decided once
+        int pointerRow = -1;     // the row under the pointer while open (highlighted), -1 outside the list
+        int cameFromRow = -1;    // the row the pointer left to reach pointerRow, decides a separator's bounce
+        bool rowPressed = false; // the held press began on a row, so its release may choose
         bool onScrollBar = false; // the held press began on the list's scroll bar
         int thumbGrab = -1;       // where on the thumb a drag holds it, -1 when not dragging it
     };
@@ -357,9 +359,11 @@ namespace kr::ui {
 
         // A dropdown (drop list): a bevel box with the selected item and an arrow button. A left press opens
         // the list under the box (kDropRows rows of 20 px at most, the wheel scrolls); a press or a drag over
-        // a row selects it and `dropChanges` reports a different one, the release over the list closes it,
-        // and a press elsewhere or Esc closes it. An open list is drawn and hit last, above the whole tree. A
-        // disabled or empty dropdown does not open. The setters do not report. The box is 20 high.
+        // rows only highlights, the release over a row of a press that began on a row chooses it once,
+        // `dropChanges` reports it when it differs, and the list closes. A release elsewhere chooses nothing,
+        // and a press elsewhere or Esc closes it without a choice. An open list is drawn and hit last, above
+        // the whole tree. A disabled or empty dropdown does not open. The setters do not report. The box is
+        // 20 high.
         static constexpr int kDropRows = 10;
         static constexpr int kDropRowHeight = 20;
         ControlId addDropdown(Box box, ControlId parent = kNoControl);
