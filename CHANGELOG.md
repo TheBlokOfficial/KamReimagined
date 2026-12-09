@@ -5,6 +5,10 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Trees, saplings, fields, vines and stones under grey fog show their last seen state.
+- The camera stops at the explored area plus 8 tiles and is never moved or zoomed by exploring; zooming out at an edge grows the view toward the open side.
+- The minimap keeps the map's proportions and shows the camera's area, with wood bands at the sides.
+
 ## [0.2.1] - 2026-12-09
 
 - Hungry citizens without a home go to the inn to eat.
