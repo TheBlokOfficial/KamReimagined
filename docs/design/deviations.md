@@ -21,7 +21,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d48"></a>
 - **#48 Skrypty misji:** bez PascalScript; własność danych mapy i misji, a zdarzenia TSK i TPR w deklaratywnym formacie wyzwalaczy importowanym w czasie budowania; inne kampanie i mapy fanowskie nieobsługiwane.
 <a id="d50"></a>
-- **#50 Wojsko:** ruch i walka jak w r16397; zostają tylko #13, #14 i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów); lista w sim-differences.md.
+- **#50 Wojsko:** ruch i walka jak w r16397; zostają tylko #13, #14 i różnice B12–B14 z ADR-ów ruchu i walki (przydział slotów, trasa bez cache'u, kolejność ciosów); lista w sim-differences.md. Ruch grup (przydział slotów, trasy, start kroków) nadpisuje #80.
 <a id="d57"></a>
 - **#57 Cele misji:** lista celów z postępem dostępna w trakcie gry, bez nowej grafiki ([mission-goals-end.md](mission-goals-end.md)).
 <a id="d58"></a>
@@ -95,6 +95,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 
 <a id="d13"></a>
 - **#13 Rozkaz oddziału w walce (MP):** blokadę sprawdza symulacja w chwili wykonania, spóźniony rozkaz odrzucany w całości ([ADR-0009](../decisions/0009-movement.md)).
+<a id="d80"></a>
+- **#80 Ruch grup bez zatorów:** jeden mechanizm dla wszystkich jednostek (cywile, wojsko, zwierzęta), bez trybu oddziału. Najpierw przydział slotów wg głębokości zamiast algorytmu węgierskiego: członkowie biorą sloty po kolei, od najbliższego rozkazowi, każdy najgłębszy wolny; dowódca zostaje na slocie 0. Potem „pasy”: pochodna warstwa zajętości z najbliższych kroków tras idących jednostek wchodzi do kosztu ścieżki, plus losowe opóźnienie startu 0–3 ticki i losowy rozstrzygacz remisów na jednostkę (z RNG symulacji). Bez zmiany zapisu. Widoczna różnica względem r16397 (drabina i progi były przeniesione wiersz po wierszu); testy przypięte do czasów Remake'a zmieniają się celowo. Decyzja właściciela (10.12), [ADR-0040](../decisions/0040-group-movement-slot-claim-and-lanes.md). Nadpisuje część #44 i #50 o ruchu grup.
 <a id="d14"></a>
 - **#14 Zwierzę na przekątnej:** tick bez ruchu tylko przy zawróceniu po przekątnej właśnie przebytej ([ADR-0009](../decisions/0009-movement.md)).
 <a id="d20"></a>
@@ -138,7 +140,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d43"></a>
 - **#43 Miękkie reguły rozgrywki:** każda jako wymienna funkcja lub parametr danych.
 <a id="d44"></a>
-- **#44 Ruch:** przy problemach najpierw szukamy błędu portu, bez nowych mechanik.
+- **#44 Ruch:** przy problemach najpierw szukamy błędu portu, bez nowych mechanik. Nadpisane przez #80 w części zatorów grup: tam nowe mechaniki (przydział slotów wg głębokości, pasy) są przyjęte.
 <a id="d46"></a>
 - **#46 Rynek:** G5 buduje rynek Remake'a, później możliwa przebudowa (handel między graczami, losowe oferty).
 <a id="d49"></a>
