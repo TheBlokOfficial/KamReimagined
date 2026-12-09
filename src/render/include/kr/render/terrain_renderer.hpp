@@ -140,8 +140,9 @@ namespace kr::render {
         // picked vertex. Same viewport contract as draw(); a pick off the uploaded map draws nothing.
         void drawHighlight(const TerrainCamera& camera, Viewport viewport, const TerrainPick& pick) const;
 
-        // Draws the outline of each of `tiles` (the highlight's tile outline) in one colour over what is
-        // drawn; tiles off the uploaded map are skipped. Same viewport contract as draw().
+        // Draws the outline of the shape formed by `tiles` in one colour over what is drawn
+        // (buildTileOutline: corners close on sloped terrain, an edge shared by two tiles is drawn once);
+        // tiles off the uploaded map are skipped. Same viewport contract as draw().
         void drawTileOutlines(const TerrainCamera& camera, Viewport viewport,
                               std::span<const sim::TilePos> tiles, const std::array<float, 4>& colour) const;
 

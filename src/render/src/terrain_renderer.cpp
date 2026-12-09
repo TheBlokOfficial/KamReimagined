@@ -7,6 +7,7 @@
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/terrain_shading.hpp>
+#include <kr/render/tile_outline.hpp>
 #include <kr/render/tile_overlays.hpp>
 
 #include <algorithm>
@@ -149,6 +150,8 @@ namespace kr::render {
         TerrainStyle style;
         GlProgram program;
         GlVertexArray emptyVao;
+        GlVertexArray outlineVao; // one vec3 attribute: the outline mesh
+        GlBuffer outlineVertices;
         GlTexture tiles;
         GlTexture heights;
         GlTexture appearance;
@@ -181,6 +184,7 @@ namespace kr::render {
         std::size_t layerCount = 0;
         std::int32_t width = 0; // map size of the uploaded terrain, 0 before setTerrain()
         std::int32_t height = 0;
+        std::vector<std::uint8_t> vertexHeights; // CPU copy of the heights texture, for the outline mesh
         std::uint64_t mapSeed = 0;
         data::SavedTerrainLook saved;
         std::vector<FieldGround> fieldGrounds;     // by ascending tile, applied over the tiles' looks
@@ -246,12 +250,22 @@ namespace kr::render {
                                 GL_RED_INTEGER, GL_UNSIGNED_INT, words.data());
         }
 
-        void uploadHeights(const sim::TerrainView& view, const sim::VertexRect& rect) const {
+        void uploadHeights(const sim::TerrainView& view, const sim::VertexRect& rect) {
             const std::int32_t x0 = std::max(rect.x0, 0);
             const std::int32_t y0 = std::max(rect.y0, 0);
             const std::int32_t x1 = std::min(rect.x1, view.vertexWidth());
             const std::int32_t y1 = std::min(rect.y1, view.vertexHeight());
             if (x0 < x1 && y0 < y1) {
+                const auto stride = static_cast<std::size_t>(view.vertexWidth());
+                for (std::int32_t y = y0; y < y1; ++y) {
+                    const auto row = static_cast<std::size_t>(y) * stride;
+                    std::copy(view.heights.begin() +
+                                  static_cast<std::ptrdiff_t>(row + static_cast<std::size_t>(x0)),
+                              view.heights.begin() +
+                                  static_cast<std::ptrdiff_t>(row + static_cast<std::size_t>(x1)),
+                              vertexHeights.begin() +
+                                  static_cast<std::ptrdiff_t>(row + static_cast<std::size_t>(x0)));
+                }
                 uploadRect(heights.get(), GL_RED_INTEGER, GL_UNSIGNED_BYTE, view.heights.data(),
                            view.vertexWidth(), x0, y0, x1, y1);
             }
@@ -360,6 +374,15 @@ namespace kr::render {
         GLuint vao = 0;
         glCreateVertexArrays(1, &vao);
         impl->emptyVao.reset(vao);
+        GLuint outlineName = 0;
+        glCreateBuffers(1, &outlineName);
+        impl->outlineVertices.reset(outlineName);
+        glCreateVertexArrays(1, &outlineName);
+        impl->outlineVao.reset(outlineName);
+        glVertexArrayVertexBuffer(outlineName, 0, impl->outlineVertices.get(), 0, sizeof(OutlineVertex));
+        glEnableVertexArrayAttrib(outlineName, 0);
+        glVertexArrayAttribFormat(outlineName, 0, 3, GL_FLOAT, GL_FALSE, 0);
+        glVertexArrayAttribBinding(outlineName, 0, 0);
         impl->uploadTiles(tileset, atlas);
         impl->uploadTileInfo(atlas);
 
@@ -408,6 +431,8 @@ namespace kr::render {
         impl.mapSeed = mapSeed;
         impl.saved = terrainLookFits(saved, view) ? std::move(saved) : data::SavedTerrainLook{};
         impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
+        impl.vertexHeights.assign(
+            static_cast<std::size_t>(view.vertexWidth()) * static_cast<std::size_t>(view.vertexHeight()), 0);
         impl.appearance = createDataTexture(GL_RGBA16UI, view.width, view.height);
         impl.overlays = createDataTexture(GL_R16UI, view.width, view.height);
         // Storage starts undefined, and refreshOverlays() may upload nothing: every tile must read as none.
@@ -541,30 +566,54 @@ namespace kr::render {
         if (tiles.empty() || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 || viewport.height <= 0) {
             return;
         }
+        std::vector<sim::TilePos> onMap;
+        onMap.reserve(tiles.size());
+        for (const sim::TilePos tile : tiles) {
+            if (tile.x >= 0 && tile.x < impl.width && tile.y >= 0 && tile.y < impl.height) {
+                onMap.push_back(tile);
+            }
+        }
+        if (onMap.empty()) {
+            return;
+        }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
+        const float scale = camera.texelScale();
+        // Projected like kHighlightVertex's cornerScreen: a vertex of height H sits H * kTexelsPerHeight
+        // texels higher.
+        const auto corner = [&](std::int32_t vertexX, std::int32_t vertexY) {
+            const auto height =
+                static_cast<float>(impl.vertexHeights[static_cast<std::size_t>(vertexY) *
+                                                          static_cast<std::size_t>(impl.width + 1) +
+                                                      static_cast<std::size_t>(vertexX)]);
+            const float lift = height * static_cast<float>(kLiftTexelsPerHeightNum) /
+                               static_cast<float>(kLiftTexelsPerHeightDen);
+            return OutlinePoint{origin.x + static_cast<float>(vertexX * kTileTexels) * scale,
+                                origin.y + (static_cast<float>(vertexY * kTileTexels) - lift) * scale};
+        };
+        // KaM Remake draws these frames with glLineWidth(Zoom * 2); its Zoom is screen pixels per tile texel.
+        const float lineWidth = 2.0F * scale;
+        const std::vector<OutlineVertex> mesh = buildTileOutline(onMap, corner, lineWidth * 0.5F, true);
+        if (mesh.empty()) {
+            return;
+        }
+        // Orphaned every call: the shape changes with the cursor.
+        glNamedBufferData(impl.outlineVertices.get(),
+                          static_cast<GLsizeiptr>(mesh.size() * sizeof(OutlineVertex)), mesh.data(),
+                          GL_STREAM_DRAW);
+
         const GLuint program = impl.highlightProgram.get();
         const Impl::HighlightLocations& at = impl.highlight;
-        glProgramUniform2f(program, at.origin, origin.x, origin.y);
-        glProgramUniform1f(program, at.texelScale, camera.texelScale());
         glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
         glProgramUniform1i(program, at.part, 2);
         glProgramUniform4f(program, at.colour, colour[0], colour[1], colour[2], colour[3]);
-        // KaM Remake draws these frames with glLineWidth(Zoom * 2); its Zoom is screen pixels per tile texel.
-        glProgramUniform1f(program, at.lineWidth, 2.0F * camera.texelScale());
+        glProgramUniform1f(program, at.lineWidth, lineWidth);
 
         glUseProgram(program);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glBindVertexArray(impl.emptyVao.get());
-        glBindTextureUnit(kHeightsUnit, impl.heights.get());
-        for (const sim::TilePos tile : tiles) {
-            if (tile.x < 0 || tile.x >= impl.width || tile.y < 0 || tile.y >= impl.height) {
-                continue;
-            }
-            glProgramUniform2i(program, at.tile, tile.x, tile.y);
-            glDrawArrays(GL_TRIANGLES, 0, 24);
-        }
+        glBindVertexArray(impl.outlineVao.get());
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(mesh.size()));
         glDisable(GL_BLEND);
         glBindVertexArray(0);
         glUseProgram(0);
