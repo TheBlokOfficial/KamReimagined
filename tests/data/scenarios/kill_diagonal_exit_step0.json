@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "description": "A unit killed at step 0 of a diagonal step out of a house lies still and leaks no vertex. A free serf with condition 360 starts inside a store whose door tile and the west side hold a swordsman; the east swordsman steps away (ordered on tick 8). On tick 10 the serf turns hungry and the logistics pass, outside the serf's own update, sends it out by the freed diagonal, so the tick ends with the serf at step 0 without its vertex. The `kill` of tick 10 strikes at the start of the next tick, at that step 0: the corpse must neither move nor take the vertex, which vanish would never give back, so the occupancy check (tile and vertex grids against a rebuild) would fail from then on. Ported from the world_save_test case of the same name (F4).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "roads": [ [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11] ],
+  "houses": [
+    { "id": "store", "type": "store", "owner": 0, "at": [5, 10] },
+    { "id": "inn", "type": "inn", "owner": 0, "at": [15, 10], "wares": { "bread": 1 } }
+  ],
+  "units": [ { "id": "serf", "type": "serf", "owner": 0, "at": [8, 14], "insideHouse": "store", "condition": 360 } ],
+  "groups": [
+    { "id": "south", "type": "sword_fighter", "owner": 0, "at": [4, 11], "count": 1, "columns": 1, "facing": "N" },
+    { "id": "west", "type": "sword_fighter", "owner": 0, "at": [3, 11], "count": 1, "columns": 1, "facing": "N" },
+    { "id": "east", "type": "sword_fighter", "owner": 0, "at": [5, 11], "count": 1, "columns": 1, "facing": "N" }
+  ],
+  "orders": [
+    { "tick": 8, "group": "east", "walk": [5, 12], "facing": "N" },
+    { "tick": 10, "kill": "serf" }
+  ],
+  "expect": [
+    { "during": [1, 9], "unit": "serf", "insideHouse": true },
+    { "at": 10, "unit": "serf", "alive": true, "insideHouse": false },
+    { "during": [11, 12], "unit": "serf", "alive": false }
+  ]
+}
