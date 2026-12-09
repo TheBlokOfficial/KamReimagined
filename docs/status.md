@@ -47,6 +47,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| F1 | Mgła | Rozkazy gracza (marsz, punkt zbiórki) na czarną mgłę odrzucane z dźwiękiem odmowy, także odmowa na zakazanym terenie z dźwiękiem; atak na budynek w szarej mgle ([badanie](recon/fog-orders-recon/research.md)) | — | w toku | 176 | |
+| C1d | UI | Kamera nie skacze przy odkrywaniu (granica tylko rośnie), prostokąt na minimapie przycięty do narysowanej mapy, margines ramki śledzony na bieżąco (8 kafli); prędkości F5–F8 x1/x1,5/x3/x10; obiekty w szarej mgle z pamięci ([diagnoza](recon/minimap-camera-recon/c1d-diagnosis.md), [drzewa](recon/fog-memory-recon/trees-research.md)) | — | w toku | 176 | |
+| F2 | Render | Jednostki na granicy widoczności: część sprite'a nad szarą mgłą płynnie wymazywana (alfa z przejścia mgły) zamiast wyszarzana; budynki i obiekty dalej wyszarzane | ? | | | |
 | C1c | UI | Klasyczna minimapa jako reguła meczu: checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (jak mgła), znika z ustawień gry; domyślnie przycięta; po C1b ([mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md)) | 330/80 | | | |
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json`; ustawienie klasycznej minimapy zostaje; po C1b | 250/60 | | | |
 
