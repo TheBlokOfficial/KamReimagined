@@ -17,6 +17,39 @@
 
 namespace kr::game {
 
+    // A rectangle of tiles: x..x+width-1, y..y+height-1.
+    struct MinimapFrame {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+        friend bool operator==(const MinimapFrame&, const MinimapFrame&) = default;
+    };
+
+    // Bounding box of the explored tiles, inclusive; empty when nothing is explored.
+    struct ExploredBox {
+        bool empty = true;
+        std::int32_t x0 = 0;
+        std::int32_t y0 = 0;
+        std::int32_t x1 = 0;
+        std::int32_t y1 = 0;
+    };
+
+    // Scans a fog explored plane (bit y * width + x). A row without a set bit costs one byte test per 8
+    // tiles.
+    [[nodiscard]] ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width,
+                                          std::int32_t height);
+
+    // The frame after the explored box changed. A frame always has the whole map's aspect, rounded up to
+    // whole tiles (so within a tile of it), and stays inside the map. Kept while the box lies inside
+    // `current`; otherwise the smallest such frame that covers the box plus the margin, at least the minimum
+    // size, and `current` (so it never shrinks), centred on that area and shifted into the map. The whole
+    // map when `wholeMap` is set. With nothing explored: `current`, or the minimum frame centred on the map.
+    // Display only: the camera's bounds never depend on it.
+    [[nodiscard]] MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
+                                         std::int32_t mapWidth, std::int32_t mapHeight,
+                                         const data::MinimapSettings& settings, bool wholeMap);
+
     // Positions in tiles or pixels in 1/65536 units; a pixel's centre is its index + 0.5.
     inline constexpr std::int32_t kMinimapFractionBits = 16;
     struct MinimapPoint {
@@ -31,23 +64,24 @@ namespace kr::game {
     // pointer and the view rectangle, so the press and the drawing agree.
     [[nodiscard]] std::int64_t toMinimapFixed(float value) noexcept;
 
-    // The whole map fitted into a square image: the drawn area has the map's aspect, the longer side fills
-    // the image and the shorter is rounded to the nearest pixel and centred (KaM Remake), the rest is band.
-    // No bands on a square map. Fixed for a match; it changes only with the image size.
+    // The frame fitted into a square image. The drawn area has the whole map's aspect, whatever the frame
+    // (the frame is stretched to it, within a tile): the longer map side fills the image and the shorter is
+    // rounded to the nearest pixel and centred (KaM Remake), the rest is band. So the bands are those of the
+    // whole map and never change as the frame grows; none on a square map.
     struct MinimapFit {
-        std::int32_t mapWidth = 0; // tiles
-        std::int32_t mapHeight = 0;
+        MinimapFrame frame; // the tiles the drawn area shows
         std::int32_t imageSize = 0;
         std::int32_t offsetX = 0; // the drawn area inside the image, in pixels; the rest is band
         std::int32_t offsetY = 0;
         std::int32_t drawWidth = 0;
         std::int32_t drawHeight = 0;
     };
-    [[nodiscard]] MinimapFit fitFrame(std::int32_t imageSize, std::int32_t mapWidth, std::int32_t mapHeight);
+    [[nodiscard]] MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize,
+                                      std::int32_t mapWidth, std::int32_t mapHeight);
 
-    // Pixel position (continuous, 1/65536 pixel) to tile position, and back: the drawn area is the map
-    // [0, mapWidth] x [0, mapHeight]. The only mapping between tiles and image pixels. Not clamped: a point
-    // on a band maps outside the map; the caller clamps.
+    // Pixel position (continuous, 1/65536 pixel) to tile position, and back: the drawn area is the frame.
+    // The only mapping between tiles and image pixels. Not clamped: a point on a band maps outside the
+    // frame; the caller clamps.
     [[nodiscard]] MinimapPoint pixelToTile(const MinimapFit& fit, MinimapPoint pixel) noexcept;
     [[nodiscard]] MinimapPoint tileToPixel(const MinimapFit& fit, MinimapPoint tile) noexcept;
 
@@ -66,8 +100,8 @@ namespace kr::game {
     // Left, top, right, bottom; all four, or none when the rectangle does not overlap the drawn area.
     using MinimapViewEdges = std::array<std::optional<MinimapSegment>, 4>;
     // The edges of the tile rectangle [min, max] (tile units, 1/65536) in the image, clamped to the drawn
-    // area: always a closed rectangle, an edge past the area (the top pad, a view larger than the map) lies
-    // on its border. No pixel is ever emitted outside the drawn area.
+    // area: always a closed rectangle, an edge past the area (the top pad, a view larger than the frame, a
+    // view partly outside the frame) lies on its border. No pixel is ever emitted outside the drawn area.
     [[nodiscard]] MinimapViewEdges minimapViewEdges(const MinimapFit& fit, MinimapPoint min,
                                                     MinimapPoint max) noexcept;
     // Mean RGB of every present tileset sprite, indexed by tile id (sprite index - 1); black for an empty
@@ -158,6 +192,8 @@ namespace kr::game {
         std::int32_t windowWidth = 0;
         std::int32_t windowHeight = 0;
         std::int32_t imageSize = 0;
+        // The tiles to show (GameInput::minimapFrame, the camera's bounds too); a zero size is the whole map.
+        MinimapFrame frame;
         friend bool operator==(const MinimapRebuildKey&, const MinimapRebuildKey&) = default;
     };
 
@@ -169,8 +205,8 @@ namespace kr::game {
         // run per frame, so the tick is compared by its bucket, not by a counter.
         [[nodiscard]] bool needsRebuild(const MinimapRebuildKey& key) const noexcept;
 
-        // Rebuilds the fit and the image; `seen` is the hand's view of the terrain, `looks` the tile looks
-        // the main view draws for it, `playerColors` the flag colour by hand.
+        // Rebuilds the fit of `key.frame` and the image; `seen` is the hand's view of the terrain, `looks`
+        // the tile looks the main view draws for it, `playerColors` the flag colour by hand.
         void rebuild(const sim::World& world, const sim::TerrainView& seen,
                      std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
                      std::span<const data::Rgb8> playerColors);

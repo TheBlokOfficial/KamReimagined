@@ -155,6 +155,7 @@ namespace kr::game {
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
         m_session.setLocalHand(inputOptions.localHand);
+        m_input.setMinimapFrameSettings(host.minimapSettings);
         // A loaded match shows the messages it already had, without the horn, except those deleted before
         // the save (ADR-0031 E3b).
         m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(),
@@ -738,7 +739,8 @@ namespace kr::game {
                                             .uiScale = m_uiScale,
                                             .windowWidth = size.width,
                                             .windowHeight = size.height,
-                                            .imageSize = m_ui->minimapImageSize()};
+                                            .imageSize = m_ui->minimapImageSize(),
+                                            .frame = m_input.minimapFrame()};
                 if (m_minimap.needsRebuild(key)) {
                     std::array<data::Rgb8, sim::kMaxPlayers> colours{};
                     for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {

@@ -7,6 +7,7 @@
 #include <kr/sim/unit_kind.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <utility>
 
@@ -18,16 +19,135 @@ namespace kr::game {
             return std::max(low, std::min(value, high));
         }
 
+        MinimapFrame wholeMapFrame(std::int32_t mapWidth, std::int32_t mapHeight) noexcept {
+            return {0, 0, mapWidth, mapHeight};
+        }
+
+        // `length` tiles along one axis around [low, high], clamped into [0, mapSize).
+        void centreAxis(std::int32_t low, std::int32_t high, std::int32_t length, std::int32_t mapSize,
+                        std::int32_t& start) noexcept {
+            start = clampTo((low + high + 1 - length) / 2, 0, mapSize - length);
+        }
+
+        std::int32_t ceilDiv(std::int64_t numerator, std::int64_t denominator) noexcept {
+            return static_cast<std::int32_t>((numerator + denominator - 1) / denominator);
+        }
+
+        // The smallest frame of the map's aspect (rounded up to whole tiles) that is at least `width` x
+        // `height`, never larger than the map.
+        void matchAspect(std::int32_t width, std::int32_t height, std::int32_t mapWidth,
+                         std::int32_t mapHeight, std::int32_t& outWidth, std::int32_t& outHeight) noexcept {
+            width = std::clamp(width, 1, mapWidth);
+            height = std::clamp(height, 1, mapHeight);
+            if (static_cast<std::int64_t>(width) * mapHeight >=
+                static_cast<std::int64_t>(height) * mapWidth) {
+                outWidth = width;
+                outHeight =
+                    std::min(mapHeight, ceilDiv(static_cast<std::int64_t>(width) * mapHeight, mapWidth));
+            } else {
+                outHeight = height;
+                outWidth =
+                    std::min(mapWidth, ceilDiv(static_cast<std::int64_t>(height) * mapWidth, mapHeight));
+            }
+        }
+
+        // The length of [low, high] on one axis, at least the minimum size.
+        std::int32_t extent(std::int32_t low, std::int32_t high,
+                            const data::MinimapSettings& settings) noexcept {
+            return std::max(high - low + 1, settings.minimumSize);
+        }
+
+        bool contains(const MinimapFrame& frame, const ExploredBox& box) noexcept {
+            return box.x0 >= frame.x && box.y0 >= frame.y && box.x1 < frame.x + frame.width &&
+                   box.y1 < frame.y + frame.height;
+        }
+
+    }
+
+    ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width, std::int32_t height) {
+        ExploredBox box;
+        if (width <= 0 || height <= 0) {
+            return box;
+        }
+        for (std::int32_t y = 0; y < height; ++y) {
+            const std::int64_t rowStart = static_cast<std::int64_t>(y) * width;
+            const std::int64_t rowEnd = rowStart + width;
+            for (std::int64_t byte = rowStart >> 3; byte <= (rowEnd - 1) >> 3; ++byte) {
+                if (byte >= static_cast<std::int64_t>(bits.size()) ||
+                    bits[static_cast<std::size_t>(byte)] == 0) {
+                    continue;
+                }
+                // Only the bits of this row: a byte can hold the end of one row and the start of the next.
+                const std::int64_t base = byte * 8;
+                const auto low = static_cast<unsigned>(std::max(rowStart, base) - base);
+                const auto high = static_cast<unsigned>(std::min(rowEnd, base + 8) - base);
+                const unsigned inRow = ((1U << high) - 1U) & ~((1U << low) - 1U);
+                const unsigned value = bits[static_cast<std::size_t>(byte)] & inRow;
+                if (value == 0) {
+                    continue;
+                }
+                const auto first = static_cast<std::int32_t>(base + std::countr_zero(value) - rowStart);
+                const auto last = static_cast<std::int32_t>(base + (std::bit_width(value) - 1) - rowStart);
+                if (box.empty) {
+                    box = {false, first, y, last, y};
+                } else {
+                    box.x0 = std::min(box.x0, first);
+                    box.x1 = std::max(box.x1, last);
+                    box.y1 = y;
+                }
+            }
+        }
+        return box;
+    }
+
+    MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
+                           std::int32_t mapWidth, std::int32_t mapHeight,
+                           const data::MinimapSettings& settings, bool wholeMap) {
+        if (wholeMap) {
+            return wholeMapFrame(mapWidth, mapHeight);
+        }
+        if (box.empty) {
+            if (current) {
+                return *current;
+            }
+            MinimapFrame frame;
+            matchAspect(settings.minimumSize, settings.minimumSize, mapWidth, mapHeight, frame.width,
+                        frame.height);
+            frame.x = (mapWidth - frame.width) / 2;
+            frame.y = (mapHeight - frame.height) / 2;
+            return frame;
+        }
+        if (current && contains(*current, box)) {
+            return *current;
+        }
+        // The area to show: the box with its margin and, once there is a frame, that frame too. The new
+        // frame is the smallest one of the map's aspect that covers it, so it contains `current`.
+        std::int32_t x0 = box.x0 - settings.margin;
+        std::int32_t x1 = box.x1 + settings.margin;
+        std::int32_t y0 = box.y0 - settings.margin;
+        std::int32_t y1 = box.y1 + settings.margin;
+        if (current) {
+            x0 = std::min(x0, current->x);
+            x1 = std::max(x1, current->x + current->width - 1);
+            y0 = std::min(y0, current->y);
+            y1 = std::max(y1, current->y + current->height - 1);
+        }
+        MinimapFrame frame;
+        matchAspect(extent(x0, x1, settings), extent(y0, y1, settings), mapWidth, mapHeight, frame.width,
+                    frame.height);
+        centreAxis(x0, x1, frame.width, mapWidth, frame.x);
+        centreAxis(y0, y1, frame.height, mapHeight, frame.y);
+        return frame;
     }
 
     std::int64_t toMinimapFixed(float value) noexcept {
         return static_cast<std::int64_t>(std::llround(value * static_cast<float>(1 << kMinimapFractionBits)));
     }
 
-    MinimapFit fitFrame(std::int32_t imageSize, std::int32_t mapWidth, std::int32_t mapHeight) {
+    MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize, std::int32_t mapWidth,
+                        std::int32_t mapHeight) {
         MinimapFit fit;
-        fit.mapWidth = mapWidth;
-        fit.mapHeight = mapHeight;
+        fit.frame = frame;
         fit.imageSize = imageSize;
         const std::int32_t side = std::max({mapWidth, mapHeight, 1});
         // Rounded to nearest, as KaM Remake's Round, so the bands match it to the pixel.
@@ -41,19 +161,23 @@ namespace kr::game {
     MinimapPoint pixelToTile(const MinimapFit& fit, MinimapPoint pixel) noexcept {
         const std::int64_t width = std::max(fit.drawWidth, 1);
         const std::int64_t height = std::max(fit.drawHeight, 1);
-        return {(pixel.x - (static_cast<std::int64_t>(fit.offsetX) << kMinimapFractionBits)) * fit.mapWidth /
-                    width,
-                (pixel.y - (static_cast<std::int64_t>(fit.offsetY) << kMinimapFractionBits)) * fit.mapHeight /
-                    height};
+        return {(static_cast<std::int64_t>(fit.frame.x) << kMinimapFractionBits) +
+                    (pixel.x - (static_cast<std::int64_t>(fit.offsetX) << kMinimapFractionBits)) *
+                        fit.frame.width / width,
+                (static_cast<std::int64_t>(fit.frame.y) << kMinimapFractionBits) +
+                    (pixel.y - (static_cast<std::int64_t>(fit.offsetY) << kMinimapFractionBits)) *
+                        fit.frame.height / height};
     }
 
     MinimapPoint tileToPixel(const MinimapFit& fit, MinimapPoint tile) noexcept {
-        const std::int64_t width = std::max(fit.mapWidth, 1);
-        const std::int64_t height = std::max(fit.mapHeight, 1);
+        const std::int64_t width = std::max(fit.frame.width, 1);
+        const std::int64_t height = std::max(fit.frame.height, 1);
         return {(static_cast<std::int64_t>(fit.offsetX) << kMinimapFractionBits) +
-                    tile.x * fit.drawWidth / width,
+                    (tile.x - (static_cast<std::int64_t>(fit.frame.x) << kMinimapFractionBits)) *
+                        fit.drawWidth / width,
                 (static_cast<std::int64_t>(fit.offsetY) << kMinimapFractionBits) +
-                    tile.y * fit.drawHeight / height};
+                    (tile.y - (static_cast<std::int64_t>(fit.frame.y) << kMinimapFractionBits)) *
+                        fit.drawHeight / height};
     }
 
     MinimapPoint minimapAimTile(const MinimapFit& fit, MinimapPoint pixel, std::int32_t mapWidth,
@@ -453,9 +577,12 @@ namespace kr::game {
     void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen,
                           std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
                           std::span<const data::Rgb8> playerColors) {
-        // A spectator sees everything.
+        // A spectator sees everything; classic mode only widens the frame and keeps fog and object filters.
         const bool unfiltered = key.hand >= sim::kMaxPlayers;
-        m_fit = fitFrame(key.imageSize, seen.width, seen.height);
+        const MinimapFrame frame = key.frame.width > 0 && key.frame.height > 0
+                                       ? key.frame
+                                       : MinimapFrame{0, 0, seen.width, seen.height};
+        m_fit = fitFrame(frame, key.imageSize, seen.width, seen.height);
         // The target levels, not the main view's animated ones; an unfiltered image has no fog.
         FogBuffers fog;
         if (!unfiltered) {
