@@ -69,9 +69,8 @@ namespace kr::data {
         MinimapSettingsResult result;
         JsonValue road;
         if (!expectObject(root, "the file", error) ||
-            !checkKeys(root, {"margin", "minimumSize", "roadColor", "animalColors"}, error) ||
+            !checkKeys(root, {"margin", "roadColor", "animalColors"}, error) ||
             !readIntegerMember(root, "margin", result.settings.margin, error, 0, 64) ||
-            !readIntegerMember(root, "minimumSize", result.settings.minimumSize, error, 1, 1024) ||
             !requireMember(root, "roadColor", road, error) ||
             !readColor(road, result.settings.roadColor, error) ||
             !readAnimalColors(root, result.settings.animalColors, error)) {

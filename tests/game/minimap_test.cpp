@@ -36,9 +36,14 @@ namespace {
     const MinimapSettings kSettings = [] {
         MinimapSettings settings;
         settings.margin = 4;
-        settings.minimumSize = 32;
         return settings;
     }();
+
+    // The frame of a camera area; the two rectangles have the same shape.
+    MinimapFrame frameOf(const CameraFrame& area, std::int32_t mapWidth, std::int32_t mapHeight,
+                         const std::optional<MinimapFrame>& previous = std::nullopt) {
+        return minimapFrameOfArea({area.x, area.y, area.width, area.height}, previous, mapWidth, mapHeight);
+    }
 
     MinimapFit wholeFit(std::int32_t imageSize, std::int32_t mapWidth, std::int32_t mapHeight) {
         return fitFrame({0, 0, mapWidth, mapHeight}, imageSize, mapWidth, mapHeight);
@@ -97,74 +102,45 @@ TEST_CASE("exploredBox is the bounding box of the set bits, rows crossing byte b
     CHECK(found.y1 == 30);
 }
 
-TEST_CASE("nextFrame adds the margin, keeps the minimum and clamps to the map", "[game][minimap]") {
-    // 40 wide + 2 * 4 margin.
-    const MinimapFrame big = nextFrame(std::nullopt, box(50, 50, 89, 89), 200, 200, kSettings, false);
-    CHECK(big == MinimapFrame{46, 46, 48, 48});
-
-    // A single tile gives the 32 x 32 minimum, centred on it.
-    const MinimapFrame small = nextFrame(std::nullopt, box(100, 100, 100, 100), 200, 200, kSettings, false);
-    CHECK(small.width == 32);
-    CHECK(small.height == 32);
-    CHECK(small.x <= 100);
-    CHECK(small.x + small.width > 100);
-
-    // At the map corner the frame stays inside the map.
-    const MinimapFrame corner = nextFrame(std::nullopt, box(0, 0, 2, 2), 200, 200, kSettings, false);
-    CHECK(corner == MinimapFrame{0, 0, 32, 32});
-
-    // A map smaller than the minimum is the whole map.
-    CHECK(nextFrame(std::nullopt, box(1, 1, 2, 2), 20, 24, kSettings, false) == MinimapFrame{0, 0, 20, 24});
-}
-
-TEST_CASE("nextFrame grows only when the box with its margin leaves the frame and never shrinks",
+TEST_CASE("the minimap frame is the camera area widened to the map's aspect, inside the map",
           "[game][minimap]") {
-    const MinimapFrame first = nextFrame(std::nullopt, box(100, 100, 110, 110), 200, 200, kSettings, false);
-    // Inside the frame, even though the box grew: unchanged.
-    CHECK(nextFrame(first, box(95, 95, 115, 115), 200, 200, kSettings, false) == first);
-    // An empty plane keeps the frame too.
-    CHECK(nextFrame(first, ExploredBox{}, 200, 200, kSettings, false) == first);
+    // A tall map (2 x taller than wide) with a small square area stays a tall rectangle.
+    const MinimapFrame tall = minimapFrameOfArea({40, 100, 30, 30}, std::nullopt, 100, 200);
+    CHECK(tall.width == 30);
+    CHECK(tall.height == 60);
+    CHECK(tall == MinimapFrame{40, 85, 30, 60});
 
-    const MinimapFrame grown = nextFrame(first, box(100, 100, 150, 110), 200, 200, kSettings, false);
-    CHECK(grown != first);
-    CHECK(grown.x <= first.x);
-    CHECK(grown.y <= first.y);
-    CHECK(grown.x + grown.width >= first.x + first.width);
-    CHECK(grown.y + grown.height >= first.y + first.height);
-    CHECK(grown.x + grown.width > 150);
+    // A wide map with a tall area widens it sideways, shifted into the map at the border.
+    CHECK(minimapFrameOfArea({0, 10, 20, 60}, std::nullopt, 200, 100) == MinimapFrame{0, 10, 120, 60});
+    CHECK(minimapFrameOfArea({170, 10, 30, 60}, std::nullopt, 200, 100) == MinimapFrame{80, 10, 120, 60});
+
+    // No area (dynamic view off, spectator) or one as large as the map: the whole map.
+    CHECK(minimapFrameOfArea({}, std::nullopt, 96, 80) == MinimapFrame{0, 0, 96, 80});
+    CHECK(minimapFrameOfArea({0, 0, 96, 80}, std::nullopt, 96, 80) == MinimapFrame{0, 0, 96, 80});
 }
 
-TEST_CASE("nextFrame is the whole map when everything is explored or the flag is set", "[game][minimap]") {
-    const MinimapFrame all{0, 0, 96, 80};
-    CHECK(nextFrame(std::nullopt, box(0, 0, 95, 79), 96, 80, kSettings, false) == all);
-    CHECK(nextFrame(MinimapFrame{10, 10, 32, 32}, box(20, 20, 21, 21), 96, 80, kSettings, true) == all);
-}
-
-TEST_CASE("nextFrame without any explored tile gives the minimum frame in the map's aspect, centred",
-          "[game][minimap]") {
-    CHECK(nextFrame(std::nullopt, ExploredBox{}, 128, 96, kSettings, false) == MinimapFrame{42, 32, 43, 32});
-}
-
-TEST_CASE("nextFrame keeps the map's aspect, stays in the map and never shrinks while it grows",
-          "[game][minimap]") {
-    // 200 x 120: 5 x 3 tiles per step; the frame is within one tile of the aspect on every step.
+TEST_CASE("the minimap frame keeps the map's aspect, holds the area and grows with it", "[game][minimap]") {
+    // 200 x 120: within one tile of the aspect on every step.
     const auto aspectKept = [](const MinimapFrame& f) {
         return std::abs(f.height * 200 - f.width * 120) < 200;
     };
+    CameraMap map{200, 120, 1.75F};
+    std::optional<CameraFrame> area;
     std::optional<MinimapFrame> frame;
-    const ExploredBox boxes[] = {box(100, 60, 104, 62), box(90, 55, 110, 70), box(60, 40, 110, 70),
-                                 box(60, 40, 170, 75),  box(0, 0, 170, 75),   box(0, 0, 199, 119)};
-    for (const ExploredBox& next : boxes) {
-        const MinimapFrame grown = nextFrame(frame, next, 200, 120, kSettings, false);
+    for (const ExploredBox& next : {box(100, 60, 104, 62), box(90, 55, 110, 70), box(60, 40, 110, 70),
+                                    box(60, 40, 170, 75), box(0, 0, 170, 75), box(0, 0, 199, 119)}) {
+        area = cameraArea(area, {next.x0, next.y0, next.x1 - next.x0 + 1, next.y1 - next.y0 + 1},
+                          kSettings.margin, map, {640, 480});
+        const MinimapFrame grown = frameOf(*area, 200, 120, frame);
         CHECK(grown.x >= 0);
         CHECK(grown.y >= 0);
         CHECK(grown.x + grown.width <= 200);
         CHECK(grown.y + grown.height <= 120);
-        CHECK((aspectKept(grown) || grown == MinimapFrame{0, 0, 200, 120}));
-        CHECK(grown.x <= next.x0);
-        CHECK(grown.y <= next.y0);
-        CHECK(grown.x + grown.width > next.x1);
-        CHECK(grown.y + grown.height > next.y1);
+        CHECK(aspectKept(grown));
+        CHECK(grown.x <= area->x);
+        CHECK(grown.y <= area->y);
+        CHECK(grown.x + grown.width >= area->x + area->width);
+        CHECK(grown.y + grown.height >= area->y + area->height);
         if (frame) {
             CHECK(grown.x <= frame->x);
             CHECK(grown.y <= frame->y);
@@ -176,6 +152,18 @@ TEST_CASE("nextFrame keeps the map's aspect, stays in the map and never shrinks 
     CHECK(*frame == MinimapFrame{0, 0, 200, 120});
 }
 
+TEST_CASE("a tall map with a little explored is a tall minimap frame, not a square one", "[game][minimap]") {
+    const CameraMap map{64, 128, 1.75F};
+    // The camera area is at least the view at default zoom (about 17 x 12 tiles here) around the start.
+    const CameraFrame area =
+        cameraArea(std::nullopt, {30, 60, 3, 3}, kSettings.margin, map, kr::render::Viewport{700, 500});
+    const MinimapFrame frame = frameOf(area, map.width, map.height);
+    CHECK(frame.height == 2 * frame.width);
+    CHECK(frame.x <= area.x);
+    CHECK(frame.y <= area.y);
+    CHECK(frame.x + frame.width >= area.x + area.width);
+    CHECK(frame.y + frame.height >= area.y + area.height);
+}
 TEST_CASE("A frame keeps the whole map's drawn area and maps its corners to the frame's", "[game][minimap]") {
     const MinimapFrame frame{50, 30, 100, 60};
     const MinimapFit fit = fitFrame(frame, 176, 200, 120);
@@ -256,10 +244,11 @@ namespace {
 TEST_CASE("minimapViewEdges stays inside the drawn area while the frame grows, for any clamped camera",
           "[game][minimap]") {
     const CameraMap bounds{200, 120, 1.75F};
-    std::optional<MinimapFrame> frame;
+    std::optional<CameraFrame> area;
     for (const ExploredBox& next : {box(100, 60, 104, 62), box(60, 40, 110, 70), box(0, 0, 170, 75)}) {
-        frame = nextFrame(frame, next, 200, 120, kSettings, false);
-        const MinimapFit fit = fitFrame(*frame, 176, 200, 120);
+        area = cameraArea(area, {next.x0, next.y0, next.x1 - next.x0 + 1, next.y1 - next.y0 + 1},
+                          kSettings.margin, bounds, {1696, 1080});
+        const MinimapFit fit = fitFrame(frameOf(*area, 200, 120), 176, 200, 120);
         for (const kr::render::Viewport view :
              {kr::render::Viewport{1696, 1080}, kr::render::Viewport{640, 480}}) {
             for (const float zoom : {0.01F, 1.0F, 4.0F}) {
@@ -511,10 +500,9 @@ TEST_CASE("a tile's fog is the brightest corner, so no grey band at the edge of 
 
 TEST_CASE("minimap settings parse and reject bad files", "[game][minimap]") {
     const auto good = kr::data::parseMinimapSettings(
-        R"({"margin": 6, "minimumSize": 40, "roadColor": "#102030", "animalColors": {"wolf": "#B0B0B0", "fish": "#0080B0"}})");
+        R"({"margin": 6, "roadColor": "#102030", "animalColors": {"wolf": "#B0B0B0", "fish": "#0080B0"}})");
     REQUIRE(good.ok());
     CHECK(good.settings.margin == 6);
-    CHECK(good.settings.minimumSize == 40);
     CHECK(good.settings.roadColor == kr::data::Rgb8{0x10, 0x20, 0x30});
     REQUIRE(good.settings.animalColors.size() == 2);
     CHECK(good.settings.animalColors[1].key == "fish");
@@ -522,15 +510,13 @@ TEST_CASE("minimap settings parse and reject bad files", "[game][minimap]") {
 
     const char* const tail = R"("roadColor": "#102030", "animalColors": {})";
     CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6})").ok());
-    CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6, "minimumSize": 32})").ok());
     CHECK_FALSE(
-        kr::data::parseMinimapSettings(std::string(R"({"margin": 6, "minimumSize": 0, )") + tail + "}").ok());
-    CHECK_FALSE(kr::data::parseMinimapSettings(
-                    std::string(R"({"margin": 6, "minimumSize": 32, "extra": 1, )") + tail + "}")
-                    .ok());
-    CHECK_FALSE(kr::data::parseMinimapSettings(
-                    R"({"margin": 6, "minimumSize": 32, "roadColor": "red", "animalColors": {}})")
-                    .ok());
+        kr::data::parseMinimapSettings(std::string(R"({"margin": 6, "minimumSize": 32, )") + tail + "}")
+            .ok());
+    CHECK_FALSE(
+        kr::data::parseMinimapSettings(std::string(R"({"margin": 6, "extra": 1, )") + tail + "}").ok());
+    CHECK_FALSE(
+        kr::data::parseMinimapSettings(R"({"margin": 6, "roadColor": "red", "animalColors": {}})").ok());
 }
 
 TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
@@ -550,17 +536,17 @@ namespace {
         MinimapSettings settings = kSettings;
         bool whole = false;
         Camera camera;
-        std::optional<MinimapFrame> frame;
         std::optional<CameraFrame> area;
+        std::optional<MinimapFrame> frame;
 
         void explore(const ExploredBox& explored) {
-            frame = nextFrame(frame, explored, map.width, map.height, settings, whole);
             area = whole ? CameraFrame{0, 0, map.width, map.height}
                          : cameraArea(area,
                                       {explored.x0, explored.y0, explored.x1 - explored.x0 + 1,
                                        explored.y1 - explored.y0 + 1},
                                       settings.margin, map, view);
             map.area = *area;
+            frame = frameOf(*area, map.width, map.height, frame);
             const Input none;
             updateCamera(camera, none, 0.0F, map, view);
         }
@@ -665,18 +651,4 @@ TEST_CASE("classic mode binds the camera to the whole map whatever is explored",
     CHECK(run.camera.centreY == 10.0F);
     run.explore(box(5, 5, 60, 40));
     CHECK(*run.area == CameraFrame{0, 0, 160, 96});
-}
-
-TEST_CASE("each tile explored past the margin moves that frame edge out by a tile", "[game][minimap]") {
-    for (const std::int32_t margin : {4, 8, 13}) {
-        MinimapSettings settings = kSettings;
-        settings.margin = margin;
-        MinimapFrame frame = nextFrame(std::nullopt, box(60, 60, 100, 100), 200, 200, settings, false);
-        const std::int32_t left = frame.x;
-        for (std::int32_t x1 = 101; x1 < 130; ++x1) {
-            frame = nextFrame(frame, box(60, 60, x1, 100), 200, 200, settings, false);
-            CHECK(frame.x + frame.width - 1 == x1 + margin); // the margin stays whole
-            CHECK(frame.x == left);
-        }
-    }
 }

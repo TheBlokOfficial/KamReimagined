@@ -17,7 +17,7 @@ namespace kr::data {
     // The objects' colours: the road, and each animal by its unit key (units.json), "#RRGGBB". Remake's
     // animal table is $BBGGRR; the file holds plain RGB.
     //
-    // File format: {"margin": 8, "minimumSize": 32, "roadColor": "#C8B48C", "animalColors": {"wolf":
+    // File format: {"margin": 8, "roadColor": "#C8B48C", "animalColors": {"wolf":
     // "#B0B0B0"}}
     struct MinimapAnimalColor {
         std::string key;
@@ -25,7 +25,6 @@ namespace kr::data {
     };
     struct MinimapSettings {
         std::int32_t margin = 8;
-        std::int32_t minimumSize = 32;
         Rgb8 roadColor{200, 180, 140};
         std::vector<MinimapAnimalColor> animalColors;
     };
