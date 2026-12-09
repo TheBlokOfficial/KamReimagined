@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "description": "Row 0d (KaM Remake waits, uncounted, for a unit going in or out of a house). A carpenter closed out of its sawmill at tick 40 steps out at 42 diagonally SW from the entrance (9,10) onto (8,11), since militiaman s holds the street tile (9,11) and militiaman e the SE side (10,11). Walker w1 reaches (7,11) at 44 bound for (8,11) and waits there through the door step, which ends on arrival at 55; w2 beside it on (8,12) then asks to step onto w1's tile. Uncounted, w1 never reaches the dodge count and steps on to (8,11) at 68; counting the door step it would dodge to (8,12) at 68 instead. Ticks are ours (ADR-0017), the by deadline +20 %.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 10], "wares": { "trunk": 1 } } ],
+  "units": [ { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [9, 12] } ],
+  "groups": [
+    { "id": "s", "type": "militia", "owner": 0, "at": [9, 13], "count": 1, "columns": 1, "facing": "N" },
+    { "id": "e", "type": "militia", "owner": 0, "at": [10, 11], "count": 1, "columns": 1, "facing": "N" },
+    { "id": "w1", "type": "militia", "owner": 0, "at": [4, 11], "count": 1, "columns": 1, "facing": "E" },
+    { "id": "w2", "type": "militia", "owner": 0, "at": [8, 12], "count": 1, "columns": 1, "facing": "N" }
+  ],
+  "orders": [
+    { "tick": 12, "group": "w1", "walk": [8, 11] },
+    { "tick": 28, "group": "s", "walk": [9, 11] },
+    { "tick": 40, "hand": 0, "setClosedForWorker": { "house": "mill" } },
+    { "tick": 46, "group": "w2", "walk": [7, 11] }
+  ],
+  "expect": [
+    { "at": 41, "unit": "carpenter", "insideHouse": true },
+    { "at": 56, "unit": "carpenter", "onTile": [8, 11] },
+    { "during": [44, 60], "group": "w1", "inside": [7, 11, 7, 11] },
+    { "during": [12, 90], "group": "w1", "inside": [4, 11, 8, 11] },
+    { "by": 82, "group": "w1", "inside": [8, 11, 8, 11] }
+  ]
+}
