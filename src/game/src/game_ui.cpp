@@ -226,19 +226,6 @@ namespace kr::game {
         const std::int32_t height = framebuffer.height * 100 / m_scale; // logical, the UI's pixels
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
-        if (m_panel.showsMinimap()) {
-            m_list.image({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
-            // The edges are image pixels; the list's pixels are 1 / rasterFactor of them, so a 1 px edge
-            // stays 1 logical px.
-            const std::int32_t factor = render::UiRenderer::rasterFactor(m_scale);
-            for (const std::optional<MinimapSegment>& edge : m_minimapView) {
-                if (edge) {
-                    m_list.fillRect({kMinimapX + edge->x0 / factor, kMinimapY + edge->y0 / factor,
-                                     edge->x1 / factor - edge->x0 / factor + 1,
-                                     edge->y1 / factor - edge->y0 / factor + 1, render::UiColor{}});
-                }
-            }
-        }
         if (march) {
             const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
             render::UiSprite image;
@@ -250,6 +237,21 @@ namespace kr::game {
             m_list.sprite(image);
         }
         m_renderer.draw(m_list, framebuffer, m_scale);
+    }
+
+    void GameUi::setMinimapView(const MinimapViewEdges& edges) {
+        // The edges are image pixels; the list's pixels are 1 / rasterFactor of them, so a 1 px edge stays
+        // 1 logical px.
+        const std::int32_t factor = render::UiRenderer::rasterFactor(m_scale);
+        std::vector<ui::Box> boxes;
+        for (const std::optional<MinimapSegment>& edge : edges) {
+            if (edge) {
+                boxes.push_back({edge->x0 / factor, edge->y0 / factor,
+                                 edge->x1 / factor - edge->x0 / factor + 1,
+                                 edge->y1 / factor - edge->y0 / factor + 1});
+            }
+        }
+        m_panel.setMinimapEdges(std::move(boxes));
     }
 
     void GameUi::setMinimapImage(std::int32_t side, std::span<const std::uint8_t> rgba) {

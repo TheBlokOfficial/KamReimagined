@@ -91,7 +91,8 @@ namespace kr::ui {
         Dropdown,   // its state is in UiTree::m_drops; the caption font is Control::font
         Checkbox,   // checked = Control::value 1; the caption is Control::text in Control::font
         Chart,      // its state is in UiTree::chart
-        Memo        // its text is Control::text in Control::font, its scrolling in UiTree::columnList
+        Memo,       // its text is Control::text in Control::font, its scrolling in UiTree::columnList
+        Minimap     // the renderer's dynamic image over the box, the view edges in UiTree::m_minimapEdges
     };
 
     struct Anchors {
@@ -164,7 +165,7 @@ namespace kr::ui {
         int highlight = -1;
 
         // TrackBar: the value 0..maxValue, set by the mouse (press, drag, wheel) or by the page. A non-empty
-        // `text` is the caption strip (20 px, grey font) above the 20 px bar strip, so the box is 40 high.
+        // `text` is the caption strip (20 px, Metal font) above the 20 px bar strip, so the box is 40 high.
         int value = 0;
         int maxValue = 5;
     };
@@ -377,6 +378,16 @@ namespace kr::ui {
         ControlId addChart(Box box, ControlId parent = kNoControl);
         [[nodiscard]] ChartState& chart(ControlId id) { return m_charts.at(id); }
 
+        // A minimap (TKMMinimapView): draws the renderer's dynamic image stretched over the box, then the
+        // view rectangle's edges, and takes the pointer, so a modal above it blocks it by tree order and by
+        // the modal rule. The image itself is the renderer's; the tree holds only the edges.
+        ControlId addMinimap(Box box, ControlId parent = kNoControl);
+        // The view rectangle's edge rectangles in logical pixels relative to the box, drawn in white until
+        // the next call.
+        void setMinimapEdges(ControlId id, std::vector<Box> edges) {
+            m_minimapEdges.at(id) = std::move(edges);
+        }
+
         // A memo (TKMMemo without its selection and caret, deviation #69): the text wrapped at
         // the box width less the scroll bar and 8 px, one line per row of the list state's rowHeight
         // (kMemoRowHeight unless the owner changes it) over a bevel (edge 1, back 0.5). With more lines than
@@ -418,6 +429,8 @@ namespace kr::ui {
         void setModal(ControlId root) noexcept { m_modal = root; }
         void clearModal() noexcept { m_modal = kNoControl; }
         [[nodiscard]] ControlId modal() const noexcept { return m_modal; }
+        // Whether a modal is set and shown, so only its subtree takes the pointer.
+        [[nodiscard]] bool modalActive() const { return m_modal != kNoControl && shown(m_modal); }
 
         // Appends the tree to `list` in tree order and the hint bar last; `windowHeight` is the window's
         // height in pixels.
@@ -436,7 +449,6 @@ namespace kr::ui {
         ControlId add(ControlKind kind, Box box, ControlId parent);
         void rebuildOrder();
         [[nodiscard]] bool shown(ControlId id) const;
-        [[nodiscard]] bool modalActive() const { return m_modal != kNoControl && shown(m_modal); }
         [[nodiscard]] bool inModal(ControlId id) const;
         [[nodiscard]] ControlId hitTest(int x, int y) const;
         [[nodiscard]] bool clickable(ControlId id) const;
@@ -485,6 +497,7 @@ namespace kr::ui {
         std::map<ControlId, RadioState> m_radios;
         std::map<ControlId, DropState> m_drops;
         std::map<ControlId, ChartState> m_charts;
+        std::map<ControlId, std::vector<Box>> m_minimapEdges;
         ControlId m_openDrop = kNoControl; // at most one list is open
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
