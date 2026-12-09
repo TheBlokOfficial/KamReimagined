@@ -31,6 +31,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Remake: 0..20, default 1.
   - Open: gamma or multiplier, which layers.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
+- **B-073** (2026-12-09) Script messages are missing from the message log; they arrive with the mission scripts in phase 12.
+- **B-074** (2026-12-09) Order rows (house order -/+ rows) change the amount only by click; add the mouse wheel and press-and-hold repeat.
 - **B-017** (2026-11-03) Phase 8: in multiplayer, scroll and zoom are blocked on pause unless speed changes are allowed (Remake `KM_InterfaceGamePlay.pas:3107-3111`); single player keeps them.
 - **B-018** (2026-11-23) Menu list widgets lack some Remake behaviours.
   - Arrow-button hover and hold-to-repeat on the scrollbar.
@@ -69,7 +71,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Today the house draws every output slot as one pile of `supplyOut[slot][min(n, 5)]`.
   - Rule only summarised.
 - **B-031** (2026-11-05) House panel leftovers. [research](research/kam-remake/economy-house-panel-layout.md)
-  - Town hall has no -/+ row for its max gold (stays at the data default; needs a command, save and hash).
+  - Town hall has no page with a -/+ row for its max gold (stays at the data default; needs a command, save and hash).
+  - Market has no trade lock.
+  - Both are sim features that need a design first.
 - **B-032** (2026-11-05) Carrier switching targets: after repeated walk failures a carrier with a ware can switch between two targets forever.
   - A 5-tick `Rethink` pause each time; not seen in game yet.
 - **B-035** (2026-11-09) Builder hand-over leftovers. [economy-g2-construction.md](design/economy-g2-construction.md)

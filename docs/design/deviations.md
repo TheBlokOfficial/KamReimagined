@@ -63,6 +63,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#70 Ekran ładowania przy starcie:** w oknie gry (strona ładowania menu: tło, ramka, napis „Wczytywanie”, linia stanu i pasek postępu) zamiast osobnego okna dialogowego Remake'a z ikoną i napisami autorów; okno otwiera się przed wczytaniem plików, które idzie w tle (przyjęte w sesji 138).
 <a id="d71"></a>
 - **#71 Dziennik komunikatów:** przeczytany wpis (szary) nie reaguje na najechanie kursorem; w Remake'u najechanie przyciemnia go jeszcze bardziej. Kliknięcie działa tak samo.
+<a id="d76"></a>
+- **#76 Język głosu:** zmiana języka w opcjach działa od razu, bez restartu (Remake wymaga restartu); głos podąża za językiem tekstu (przyjęte przez właściciela).
 
 ## Gospodarka
 
