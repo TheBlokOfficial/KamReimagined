@@ -21,8 +21,8 @@
 namespace kr::content {
 
     // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission,
-    // 6: message log
-    inline constexpr std::uint32_t kSaveContainerVersion = 6;
+    // 6: message log, 7: house rows and the text of each message log row
+    inline constexpr std::uint32_t kSaveContainerVersion = 7;
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -44,11 +44,14 @@ namespace kr::content {
         std::uint8_t localHand = 0;
     };
 
-    // One message log entry (Remake's TKMLogMessage): the group, the tile it stood on when the notice was
-    // posted, so a dead group's entry still has a place to show, and whether the player read it.
+    // One message log entry (Remake's TKMLogMessage): the house it names, else the group (a file with both
+    // set is Corrupt), the tile it was at when the notice was posted, so a gone
+    // entity's entry still has a place to show, its game text id and whether the player read it.
     struct SavedNotice {
         sim::EntityId<sim::Group> group;
+        sim::EntityId<sim::House> house;
         sim::TilePos tile;
+        std::uint32_t text = 0;
         bool read = false;
 
         friend bool operator==(const SavedNotice&, const SavedNotice&) = default;

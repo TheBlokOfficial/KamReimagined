@@ -76,6 +76,53 @@ namespace kr::game {
             return std::pair{group->members.front(), leader->tile};
         }
 
+        // A standing house's entrance tile; nullopt for a destroyed one.
+        std::optional<sim::TilePos> houseEntrance(const sim::World& world, sim::EntityId<sim::House> id) {
+            const sim::House* house = world.houses().get(id);
+            if (house == nullptr || !world.houses().isAlive(id)) {
+                return std::nullopt;
+            }
+            const auto& types = world.houseTypes().types;
+            const int offset = house->type < types.size() ? types[house->type].entranceOffsetX() : 0;
+            return sim::TilePos{house->x + offset, house->y};
+        }
+
+        // Remake's message texts of a house whose search found nothing; the woodcutter's depends on its
+        // mode when the message is posted, so a planting-only woodcutter reports no room to plant.
+        std::uint32_t exhaustedText(const sim::World& world, const sim::HouseExhausted& event) {
+            constexpr std::uint32_t kStoneText = 174;
+            constexpr std::uint32_t kCoalText = 175;
+            constexpr std::uint32_t kIronText = 176;
+            constexpr std::uint32_t kGoldText = 177;
+            constexpr std::uint32_t kNoTreesText = 178;
+            constexpr std::uint32_t kNoPlantingRoomText = 1022;
+            constexpr std::uint32_t kFishTooFarText = 355;
+            constexpr std::uint32_t kCannotCatchText = 356;
+            switch (event.reason) {
+            case sim::HouseExhaustion::NoTrees: {
+                const sim::House* house = world.houses().get(event.house);
+                const bool plantOnly = house != nullptr && world.houses().isAlive(event.house) &&
+                                       house->woodcutterMode == sim::WoodcutterMode::PlantOnly;
+                return plantOnly ? kNoPlantingRoomText : kNoTreesText;
+            }
+            case sim::HouseExhaustion::Stone:
+                return kStoneText;
+            case sim::HouseExhaustion::Coal:
+                return kCoalText;
+            case sim::HouseExhaustion::Iron:
+                return kIronText;
+            case sim::HouseExhaustion::Gold:
+                return kGoldText;
+            case sim::HouseExhaustion::FishTooFar:
+                return kFishTooFarText;
+            case sim::HouseExhaustion::CannotCatch:
+                return kCannotCatchText;
+            case sim::HouseExhaustion::None:
+                break;
+            }
+            return 0;
+        }
+
     }
 
     void TitleStats::onFrame(platform::Window& window, std::int64_t nowNs, std::int64_t tickCount,
@@ -205,8 +252,9 @@ namespace kr::game {
         }
     }
 
-    // Remake's MessageLog_ShowMessage: marks `row` read and, while its group lives, selects it and centres
-    // the camera on it; a dead group's entry centres on the tile it was posted at when `centreOnDead`.
+    // Remake's MessageLog_ShowMessage: marks `row` read and, while its group lives or its house stands,
+    // selects it and centres the camera on it (a house on its entrance); a gone entity's entry centres on the
+    // tile it was posted at when `centreOnDead`.
     void MatchScreen::showNotice(std::size_t row, bool centreOnDead) {
         if (row >= m_notices.entries().size()) {
             return;
@@ -214,7 +262,14 @@ namespace kr::game {
         m_notices.markRead(row);
         const NoticeLog::Entry& entry = m_notices.entries()[row];
         sim::TilePos tile = entry.tile;
-        if (const auto leader = groupLeader(m_session.world(), entry.group)) {
+        if (!entry.house.empty()) {
+            if (const auto entrance = houseEntrance(m_session.world(), entry.house)) {
+                m_input.selectHouse(entry.house);
+                tile = *entrance;
+            } else if (!centreOnDead) {
+                return;
+            }
+        } else if (const auto leader = groupLeader(m_session.world(), entry.group)) {
             m_input.select(GroupSelection{entry.group, leader->first});
             tile = leader->second;
         } else if (!centreOnDead) {
@@ -350,16 +405,17 @@ namespace kr::game {
             // The log icon sits lowest and pushes the script icons up by one cell.
             m_ui->panel().showMessages(m_messages.items().size(), m_messages.shown(), messageText,
                                        size.height, m_notices.entries().empty() ? 0 : 1);
-            std::array<bool, NoticeLog::kCapacity> read{};
+            std::array<NoticeRow, NoticeLog::kCapacity> rows{};
             for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
-                read[i] = m_notices.entries()[i].read;
+                const NoticeLog::Entry& entry = m_notices.entries()[i];
+                rows[i] = {.text = entry.text, .group = entry.house.empty(), .read = entry.read};
             }
             // Remake's flash: lit for 5 of every 10 UI updates (100 ms each, wall clock, so game speed does
             // not change it) while unseen entries wait and the panel is closed.
             constexpr std::int64_t kFlashUpdateNs = 100'000'000;
             const bool flash =
                 m_notices.hasUnseen() && !m_noticesOpen && frame.nowNs / kFlashUpdateNs % 10 >= 5;
-            m_ui->panel().showNoticeLog(std::span<const bool>(read.data(), m_notices.entries().size()),
+            m_ui->panel().showNoticeLog(std::span<const NoticeRow>(rows.data(), m_notices.entries().size()),
                                         m_noticesOpen, flash, size.height);
             m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
             // After showPause: the popup takes the modal from the pause overlay.
@@ -543,14 +599,33 @@ namespace kr::game {
         if (delivered > 0 && m_sound != nullptr) {
             m_sound->playMessageNotice(4.0F);
         }
-        // Hungry-group notices of the local hand, unless it has Lost (Remake's ShowMessage). The horn is the
-        // sound director's.
+        // Hungry-group and house notices of the local hand, unless it has Lost (Remake's ShowMessage): every
+        // event the sound director plays the horn for gets its row. A house type without an "unoccupied" text
+        // posts none, as in Remake.
         if (m_ui != nullptr && m_session.world().handOutcome(m_input.localHand()) != sim::HandOutcome::Lost) {
+            const sim::World& world = m_session.world();
+            const std::uint8_t hand = m_input.localHand();
+            const auto addHouse = [&](sim::EntityId<sim::House> house, std::uint32_t text) {
+                if (text != 0) {
+                    m_notices.add(house, houseEntrance(world, house).value_or(sim::TilePos{}), text);
+                }
+            };
             for (const sim::WorldEvent& event : m_session.frameEvents()) {
-                const auto* hungry = std::get_if<sim::TroopHungry>(&event);
-                if (hungry != nullptr && hungry->hand == m_input.localHand()) {
-                    const auto leader = groupLeader(m_session.world(), hungry->group);
-                    m_notices.add(hungry->group, leader ? leader->second : sim::TilePos{});
+                if (const auto* hungry = std::get_if<sim::TroopHungry>(&event);
+                    hungry != nullptr && hungry->hand == hand) {
+                    const auto leader = groupLeader(world, hungry->group);
+                    m_notices.add(hungry->group, leader ? leader->second : sim::TilePos{}, kNoticeHungryText);
+                } else if (const auto* unstaffed = std::get_if<sim::HouseUnstaffed>(&event);
+                           unstaffed != nullptr && unstaffed->owner == hand) {
+                    const auto& types = world.houseTypes().types;
+                    addHouse(unstaffed->house,
+                             unstaffed->type < types.size() ? types[unstaffed->type].unoccupiedText : 0U);
+                } else if (const auto* exhausted = std::get_if<sim::HouseExhausted>(&event);
+                           exhausted != nullptr && exhausted->owner == hand) {
+                    addHouse(exhausted->house, exhaustedText(world, *exhausted));
+                } else if (const auto* done = std::get_if<sim::WareOrderCompleted>(&event);
+                           done != nullptr && done->owner == hand) {
+                    addHouse(done->house, kNoticeOrderDoneText);
                 }
             }
         }

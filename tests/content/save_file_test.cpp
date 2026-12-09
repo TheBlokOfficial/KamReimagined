@@ -76,6 +76,7 @@ namespace {
     // Append-only: one row per kSaveContainerVersion from 6 on, never edited once committed.
     constexpr std::array kContainerVersions{
         ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
+        ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
     };
 
     // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and
@@ -115,7 +116,9 @@ namespace {
         save.session.campaignId = "campaign";
         save.session.campaignMission = 9;
         save.session.notices = {{.group = {.slot = 0x6162'6364U, .generation = 0x6566'6768U},
+                                 .house = {.slot = 0x6A6B'6C6DU, .generation = 0x6E6F'7071U},
                                  .tile = {.x = 0x0A0B, .y = 0x0C0D},
+                                 .text = 0x7374'7576U,
                                  .read = true}};
         save.session.noticesUnseen = true;
         save.startSnapshot = {std::byte{0x71}};
@@ -334,13 +337,31 @@ TEST_CASE("A save round-trips its campaign and mission", "[content][save]") {
     fs::remove(path);
 }
 
-// The message log survives a load (Remake saves it per hand): ids, tiles, read flags and the icon flash.
+// The message log survives a load (Remake saves it per hand): group and house ids, tiles, texts, read flags
+// and the icon flash.
 TEST_CASE("A save round-trips its message log", "[content][save]") {
     const fs::path path = tempSave("notices");
     SaveFile save = headlessSave();
-    save.session.notices = {{.group = {.slot = 3, .generation = 7}, .tile = {12, 40}, .read = true},
-                            {.group = {.slot = 0, .generation = 0}, .tile = {0, 0}, .read = false},
-                            {.group = {.slot = 9, .generation = 1}, .tile = {255, 1}, .read = false}};
+    using kr::content::SavedNotice;
+    const auto group = [](std::uint32_t slot, std::uint32_t generation, kr::sim::TilePos tile,
+                          std::uint32_t text, bool read) {
+        return SavedNotice{.group = {.slot = slot, .generation = generation},
+                           .house = {},
+                           .tile = tile,
+                           .text = text,
+                           .read = read};
+    };
+    const auto house = [](std::uint32_t slot, std::uint32_t generation, kr::sim::TilePos tile,
+                          std::uint32_t text, bool read) {
+        return SavedNotice{.group = {},
+                           .house = {.slot = slot, .generation = generation},
+                           .tile = tile,
+                           .text = text,
+                           .read = read};
+    };
+    save.session.notices = {group(3, 7, {12, 40}, 180, true), group(0, 0, {0, 0}, 0, false),
+                            house(5, 2, {30, 31}, 988, false), house(6, 1, {7, 8}, 829, true),
+                            group(9, 1, {255, 1}, 180, false)};
     save.session.noticesUnseen = true;
     REQUIRE(kr::content::writeSave(path, save));
     const auto read = kr::content::readSave(path, kFingerprint);
@@ -357,13 +378,25 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
     CHECK(empty.save->session.notices.empty());
     CHECK_FALSE(empty.save->session.noticesUnseen);
 
-    // A save from before the message log is not read at all.
-    std::string bytes = fileBytes(path);
-    REQUIRE(bytes[4] == static_cast<char>(6));
-    bytes[4] = static_cast<char>(5);
-    writeBytes(path, bytes);
-    CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Incompatible);
-    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Incompatible);
+    // A save from before house rows (6) or before the message log (5) is not read at all.
+    const std::string current = fileBytes(path);
+    REQUIRE(current[4] == static_cast<char>(7));
+    for (const char older : {static_cast<char>(6), static_cast<char>(5)}) {
+        std::string bytes = current;
+        bytes[4] = older;
+        writeBytes(path, bytes);
+        CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Incompatible);
+        CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Incompatible);
+    }
+
+    // An entry naming both a group and a house is damaged.
+    save.session.notices = {{.group = {.slot = 1, .generation = 1},
+                             .house = {.slot = 2, .generation = 1},
+                             .tile = {1, 1},
+                             .text = 180,
+                             .read = false}};
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt);
     fs::remove(path);
 }
 

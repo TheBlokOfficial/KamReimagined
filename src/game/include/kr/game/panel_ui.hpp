@@ -287,21 +287,30 @@ namespace kr::game {
 
     // The message log (Remake's Panel_MessageLog, B-039b): its icon (GUI 495) sits lowest in the message
     // column, the panel is a 600 x 247 window holding the scroll, the close image and up to kNoticeRows
-    // rows of an icon (GUI 588) and a game text, 20 px apart. Colours are ABGR: gold unread, dark gold read,
-    // each with a lighter hover.
+    // rows of an icon (GUI 588 for a group, 587 otherwise) and a game text, 20 px apart. Colours are ABGR:
+    // gold unread, dark gold read, each with a lighter hover.
     inline constexpr std::int32_t kNoticeRows = 8;
     inline constexpr std::int32_t kNoticeIconSprite = 495;
     inline constexpr std::int32_t kNoticeRowSprite = 588;
+    inline constexpr std::int32_t kNoticeHouseRowSprite = 587;
     inline constexpr std::int32_t kNoticeWindowHeight = 247;
     inline constexpr std::int32_t kNoticeRowHeight = 20;
     inline constexpr ui::Box kNoticeListBox{45, 60, 510, 162};
     inline constexpr std::int32_t kNoticeIconX = 4;  // the row icon's inset in the list
     inline constexpr std::int32_t kNoticeTextX = 29; // the text's inset: the icon column's 25 plus the inset
     inline constexpr std::uint32_t kNoticeHungryText = 180;
+    inline constexpr std::uint32_t kNoticeOrderDoneText = 829;
     inline constexpr std::uint32_t kNoticeIconHintText = 354;
     inline constexpr std::uint32_t kNoticeUnreadColor = 0xFF00B0FFU;
     inline constexpr std::uint32_t kNoticeUnreadHoverColor = 0xFF4AC7FFU;
     inline constexpr std::uint32_t kNoticeReadColor = 0xFF0080B0U;
+
+    // One message log row: its game text, whether it names a group (else a house) and whether it was read.
+    struct NoticeRow {
+        std::uint32_t text = 0;
+        bool group = false;
+        bool read = false;
+    };
 
     // A click on the message log, in the order they happened. `row` is the list position (0 the oldest
     // shown) for Select and Read.
@@ -410,9 +419,9 @@ namespace kr::game {
             return std::exchange(m_messageActions, {});
         }
 
-        // The message log: its icon shows once `read` (one flag per row, oldest first, at most kNoticeRows)
-        // is not empty, lit while `flash`; the panel shows while `open`. Called every frame, before update().
-        void showNoticeLog(std::span<const bool> read, bool open, bool flash, std::int32_t height);
+        // The message log: its icon shows once `rows` (oldest first, at most kNoticeRows) is not empty, lit
+        // while `flash`; the panel shows while `open`. Called every frame, before update().
+        void showNoticeLog(std::span<const NoticeRow> rows, bool open, bool flash, std::int32_t height);
 
         // The message log clicks since the last call, once, in order.
         [[nodiscard]] std::vector<NoticeAction> takeNoticeActions() {
