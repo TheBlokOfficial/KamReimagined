@@ -234,6 +234,30 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::placeInside(EntityId<Unit> id, EntityId<House> houseId) {
+        Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
+        const House* house = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;
+        if (unit == nullptr || house == nullptr || house->buildState != BuildState::Done ||
+            house->owner != unit->owner || !isFreeCarrier(*unit) || !unit->home.empty() ||
+            unit->insideHouse || !unit->insideOf.empty() || unit->isStepping()) {
+            return false;
+        }
+        m_occupancy.clear(unit->tile);
+        // An inside unit keeps the entrance as its tile, as one spawned in a house does; it holds none.
+        const TilePos entrance =
+            toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y));
+        unit->tile = entrance;
+        unit->next = entrance;
+        unit->insideHouse = true;
+        unit->insideOf = houseId;
+        unit->action = StayAction{};
+        stand(*unit);
+        markLogisticsDirty(); // L14: a free carrier's start moved
+        m_currentSnapshot.write(id, *unit, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
+                                kNoInterpolate);
+        return true;
+    }
+
     void World::dropRecruit(EntityId<House> houseId, EntityId<Unit> unit) {
         if (House* house = m_houses.get(houseId); house != nullptr) {
             if (const auto found = std::ranges::find(house->recruits, unit); found != house->recruits.end()) {

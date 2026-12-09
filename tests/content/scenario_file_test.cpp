@@ -392,6 +392,31 @@ TEST_CASE("scenario file: condition and count vocabulary", "[data][scenario]") {
             "expect[0].condition: is not a condition of a units");
 }
 
+TEST_CASE("scenario file: a unit's insideHouse names a house", "[data][scenario]") {
+    const auto file = [](const std::string& inside) {
+        return R"({ "format": 1, "description": "x", "seed": 1, "localHand": 0,
+  "terrain": { "legend": { ".": "grass" }, "rows": [ "...." ] }, "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [2, 2] } ],
+  "units": [ { "id": "s", "type": "serf", "owner": 0, "at": [1, 1])" +
+               inside + R"( }, { "id": "t", "type": "serf", "owner": 0, "at": [0, 0] } ] })";
+    };
+    const auto result = parseScenario(file(R"(, "insideHouse": "store")"));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.units[0].insideHouse == "store");
+    CHECK(result.scenario.units[1].insideHouse.empty());
+
+    const auto rejects = [&](const std::string& inside, const std::string& expected) {
+        const auto bad = parseScenario(file(inside));
+        REQUIRE_FALSE(bad.ok());
+        INFO(bad.error.toString());
+        CHECK(bad.error.message.find(expected) != std::string::npos);
+    };
+    rejects(R"(, "insideHouse": "inn")", "units[0].insideHouse: unknown id 'inn'");
+    rejects(R"(, "insideHouse": "s")", "units[0].insideHouse: id 's' is a unit");
+    rejects(R"(, "insideHouse": 3)", "units[0].insideHouse");
+}
+
 TEST_CASE("scenario file: beastAges parses on a house and as a house condition", "[data][scenario]") {
     const auto withAges = [](const std::string& setup, const std::string& condition) {
         return replaced(replaced(withExpect(), R"("owner": 0, "at": [4, 10] })",

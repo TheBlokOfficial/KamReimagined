@@ -155,6 +155,9 @@ namespace kr::content {
         // Start condition (ticks until hunger), >= 0; the translation in `game` rejects one above the type's
         // maximum. none: the drawn default of a placed unit.
         std::optional<std::int32_t> condition;
+        // The id of a house of `houses` the unit starts inside (World::placeInside: a free serf, a finished
+        // house of its owner), placed at `at` first; empty: on the map.
+        std::string insideHouse;
     };
 
     struct ScenarioGroup : ScenarioPlacement { // `at` is the leader's flag tile (SET_GROUP)

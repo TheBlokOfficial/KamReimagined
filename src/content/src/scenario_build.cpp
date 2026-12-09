@@ -460,6 +460,10 @@ namespace kr::content {
             result.error = std::move(failure->text);
             return result;
         }
+        if ((failure = placeUnitsInside(file, source, world, placed.houses, placed.units))) {
+            result.error = std::move(failure->text);
+            return result;
+        }
         if ((failure = placeFields(file, source, world))) {
             result.error = std::move(failure->text);
             return result;

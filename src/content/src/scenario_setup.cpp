@@ -151,6 +151,26 @@ namespace kr::content {
         return std::nullopt;
     }
 
+    // Moves the units with an `insideHouse` into their houses (World::placeInside); a refusal is a mistake
+    // in the file. The parser has checked that each id names a house.
+    std::optional<Failure> placeUnitsInside(const ScenarioFile& file, const std::string& source,
+                                            sim::World& world,
+                                            const std::vector<sim::EntityId<sim::House>>& houses,
+                                            const std::vector<sim::EntityId<sim::Unit>>& units) {
+        for (std::size_t i = 0; i < file.units.size(); ++i) {
+            if (file.units[i].insideHouse.empty()) {
+                continue;
+            }
+            const auto house = std::ranges::find(file.houses, file.units[i].insideHouse, &ScenarioHouse::id);
+            if (house == file.houses.end() ||
+                !world.placeInside(units[i], houses[static_cast<std::size_t>(house - file.houses.begin())])) {
+                return fail(source, indexed("units", i, "insideHouse"),
+                            "not a free serf, or not a finished house of the unit's owner");
+            }
+        }
+        return std::nullopt;
+    }
+
     // Lays the file's fields with their ages (World::placeField); a refused one is a mistake in the file.
     std::optional<Failure> placeFields(const ScenarioFile& file, const std::string& source,
                                        sim::World& world) {
