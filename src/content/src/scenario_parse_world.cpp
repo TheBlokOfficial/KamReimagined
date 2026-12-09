@@ -501,13 +501,18 @@ namespace kr::content::scenario_parse {
             return true;
         }
         ScenarioUnit item;
-        if (!keys(value, path, {"id", "type", "owner", "at", "fishCount", "condition"}) ||
+        std::optional<std::string> inside;
+        if (!keys(value, path, {"id", "type", "owner", "at", "fishCount", "condition", "insideHouse"}) ||
             !placement(value, path, kind, item) ||
             !optionalInteger(value, "fishCount", path, item.fishCount, std::uint8_t{1}, std::uint8_t{255}) ||
             !optionalInteger(value, "condition", path, item.condition, std::int32_t{0},
-                             std::numeric_limits<std::int32_t>::max())) {
+                             std::numeric_limits<std::int32_t>::max()) ||
+            !optionalString(value, "insideHouse", path, inside) ||
+            (inside && !checkId(value.find("insideHouse"), memberPath(path, "insideHouse"), *inside,
+                                {IdKind::House}))) {
             return false;
         }
+        item.insideHouse = inside.value_or("");
         m_file.units.push_back(std::move(item));
         return true;
     }

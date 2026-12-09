@@ -395,6 +395,11 @@ namespace kr::sim {
         // it (economy-g4-people.md B2): home set, on the recruit list, resting, with a drawn start condition.
         // False and no change for another house or a full unit pool. Scenario setup.
         bool placeRecruit(EntityId<House> house);
+        // Puts a free serf standing on the map (no task, home or group) inside a living, finished house of
+        // its hand that is not its home, as a finished entry leaves it: its tile freed, resting. Its own
+        // update then steps it out as for any free unit inside a house not its home. False and no change for
+        // another unit or house. Scenario setup.
+        bool placeInside(EntityId<Unit> unit, EntityId<House> house);
         // Sets a living house's starting delivery terms as plain state, real and pending mode alike with no
         // flip timer, and the accept flags (economy-g5-market-panel.md D2, D7, D8); the caller checks that
         // the house type fits them. False and no change for a dead house. Scenario setup, since a command

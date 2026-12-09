@@ -60,10 +60,15 @@ namespace kr::content {
     std::optional<Failure> resolveOrders(const ScenarioFile& file, const std::string& source,
                                          const content::SimData& sim, std::vector<ScenarioOrder>& orders);
 
-    // Setup: the file's wares, market, terms, beasts, recruits and fields in the built world.
+    // Setup: the file's wares, market, terms, beasts, recruits, units inside houses and fields in the built
+    // world.
     std::optional<Failure> addHouseWares(const ScenarioFile& file, const std::string& source,
                                          const content::SimData& sim, sim::World& world,
                                          const std::vector<sim::EntityId<sim::House>>& houses);
+    std::optional<Failure> placeUnitsInside(const ScenarioFile& file, const std::string& source,
+                                            sim::World& world,
+                                            const std::vector<sim::EntityId<sim::House>>& houses,
+                                            const std::vector<sim::EntityId<sim::Unit>>& units);
     std::optional<Failure> placeFields(const ScenarioFile& file, const std::string& source,
                                        sim::World& world);
 

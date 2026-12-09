@@ -125,6 +125,7 @@ przekład.
 | `units[].id`, `units[].owner`, `units[].at` | jak dla domu | `id` opcjonalne, reszta wymagana | pojedyncza jednostka | `SET_UNIT` |
 | `units[].fishCount` | liczba 1–255 | opcjonalne, domyślna wartość typu (10) | wielkość ławicy; tylko dla `fish` (inny typ jest błędem przekładu) | `SET_UNIT` czwarty parametr |
 | `units[].condition` | liczba ≥ 0, nie więcej niż `maxCondition` (przekład) | opcjonalne, losowana wartość startowa | kondycja startowa (ticki do głodu) | nadpisuje wynik importera |
+| `units[].insideHouse` | `id` domu z `houses` | opcjonalne, brak (na mapie) | jednostka zaczyna w środku domu, jak po wejściu: kafel `at` zwolniony, odpoczynek (`World::placeInside`); tylko wolny tragarz (`serf`) w ukończonym domu swojego gracza, inaczej błąd przekładu; jak każda wolna jednostka w cudzym domu wychodzi w swojej aktualizacji, gdy kafel pod drzwiami lub obok jest wolny | po imporcie |
 | `units[].type` | klucz z `assets_src/units/units.json`, rodzaj inny niż `warrior` (np. `serf`) | wymagane | pojedynczy żołnierz jest błędem | `SET_UNIT` (`scriptUnitId`) |
 | `groups[].id`, `groups[].owner` | jak dla domu | `id` opcjonalne, reszta wymagana | oddział | `SET_CURR_PLAYER` |
 | `groups[].type` | klucz z `units.json`, rodzaj `warrior` (np. `sword_fighter`, `militia`, `bowman`) | wymagane | tylko wojskowe | `SET_GROUP` (`scriptGroupId`) |
