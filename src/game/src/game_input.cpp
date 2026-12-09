@@ -183,9 +183,12 @@ namespace kr::game {
                           : CameraFrame{box.x0, box.y0, box.x1 - box.x0 + 1, box.y1 - box.y0 + 1};
             m_area = cameraArea(m_area, explored, m_frameSettings.margin, m_cameraMap, view);
         }
-        m_cameraMap.area = *m_area;
         m_frame =
             minimapFrameOfArea({m_area->x, m_area->y, m_area->width, m_area->height}, m_frame, width, height);
+        // The camera works in the frame the minimap draws, not in the bare area: the area's minimum is the
+        // view at default zoom, so bounding by it would leave no zoom-out at the start, and the frame's
+        // widening to the map's aspect would be drawn but never reachable.
+        m_cameraMap.area = {m_frame->x, m_frame->y, m_frame->width, m_frame->height};
     }
 
     void GameInput::validateSelection(const sim::World& world) {

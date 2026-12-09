@@ -44,10 +44,29 @@ namespace kr::game {
             return frame.y == 0 ? map.topPad : 0.0F;
         }
 
-        // The player's zoom from `current` towards `target`: zooming out stops at the floor, but a zoom
+        // The zoom at which the view covers the bounds and whatever of it already lies outside them. An edge
+        // outside the bounds (a start camera) stays where it is through a zoom-out, so a floor from the
+        // bounds alone would stop the view before its other edge reaches the far boundary.
+        float zoomFloor(const Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
+            if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
+                return kMinZoomFloor;
+            }
+            const CameraFrame frame = workFrame(map);
+            const VisibleTiles seen = visibleTiles(camera, view);
+            const float spanX = std::max(static_cast<float>(frame.x + frame.width), seen.x1) -
+                                std::min(static_cast<float>(frame.x), seen.x0);
+            const float spanY = std::max(static_cast<float>(frame.y + frame.height), seen.y1) -
+                                std::min(static_cast<float>(frame.y) - framePad(frame, map), seen.y0);
+            const float fitX = static_cast<float>(view.width) / (kCellPixels * spanX);
+            const float fitY = static_cast<float>(view.height) / (kCellPixels * spanY);
+            return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
+        }
+
+        // The player's zoom from the camera's towards `target`: zooming out stops at the floor, but a zoom
         // already below it (the window grew) stays where it is rather than jumping in.
-        float playerZoom(float target, float current, const CameraMap& map, render::Viewport view) noexcept {
-            return std::clamp(target, std::min(minZoom(map, view), current), kMaxZoom);
+        float playerZoom(float target, const Camera& camera, const CameraMap& map,
+                         render::Viewport view) noexcept {
+            return std::clamp(target, std::min(zoomFloor(camera, map, view), camera.zoom), kMaxZoom);
         }
 
         // One axis of the edge rule. Each edge may go out to the boundary or to where it was before,
@@ -98,7 +117,7 @@ namespace kr::game {
             }
             camera.wheelCarry -= notches;
             const float zoom =
-                playerZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), camera.zoom, map, view);
+                playerZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), camera, map, view);
             if (placement.wheelAtCentre) {
                 zoomAround(camera, zoom,
                            {static_cast<float>(view.width) * 0.5F, static_cast<float>(view.height) * 0.5F},
@@ -115,10 +134,10 @@ namespace kr::game {
                           render::Viewport view, float scrollSpeed) noexcept {
             const float step = (0.2F + scrollSpeed / 20.0F) * seconds;
             if (input.isDown(Key::PageDown)) {
-                camera.zoom = playerZoom(camera.zoom * (1.0F + step), camera.zoom, map, view);
+                camera.zoom = playerZoom(camera.zoom * (1.0F + step), camera, map, view);
             }
             if (input.isDown(Key::PageUp)) {
-                camera.zoom = playerZoom(camera.zoom * (1.0F - step), camera.zoom, map, view);
+                camera.zoom = playerZoom(camera.zoom * (1.0F - step), camera, map, view);
             }
         }
 
@@ -291,7 +310,7 @@ namespace kr::game {
     void moveCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                     render::Viewport view, const CameraPlacement& placement, float scrollSpeed) noexcept {
         if (input.wasPressed(Key::Backspace)) {
-            camera.zoom = playerZoom(kDefaultZoom, camera.zoom, map, view);
+            camera.zoom = playerZoom(kDefaultZoom, camera, map, view);
         }
         applyWheelZoom(camera, input, map, view, placement, scrollSpeed);
         applyKeyZoom(camera, input, seconds, map, view, scrollSpeed);
