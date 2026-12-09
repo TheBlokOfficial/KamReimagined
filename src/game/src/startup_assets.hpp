@@ -51,7 +51,7 @@ namespace kr::game {
         std::vector<data::RxxSprite> units;
         // GUI.rxx for the marks that lie on the world; empty = they are not drawn.
         std::vector<data::RxxSprite> gui;
-        // Minimap margin and minimum size; the defaults without assets_src/ui/minimap.json.
+        // Minimap road and animal colours; the defaults without assets_src/ui/minimap.json.
         data::MinimapSettings minimapSettings;
         // Maturity of the game's areas; all in progress without assets_src/ui/maturity.json.
         data::MaturityTable maturity;

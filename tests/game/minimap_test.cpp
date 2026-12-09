@@ -1,49 +1,17 @@
 #include "minimap.hpp"
 
 #include <kr/game/camera.hpp>
-#include <kr/platform/input.hpp>
 #include <kr/render/terrain_shading.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstdlib>
-
 using namespace kr::game;
 using Catch::Approx;
-using kr::data::MinimapSettings;
-using kr::platform::Input;
 
 namespace {
 
     constexpr std::int64_t kOne = std::int64_t{1} << kMinimapFractionBits;
-
-    ExploredBox box(int x0, int y0, int x1, int y1) {
-        return {false, x0, y0, x1, y1};
-    }
-
-    // Plane of a w x h map with the listed tiles set.
-    std::vector<std::uint8_t> plane(int w, int h, std::initializer_list<std::pair<int, int>> tiles) {
-        std::vector<std::uint8_t> bits(static_cast<std::size_t>((w * h + 7) / 8), 0);
-        for (const auto& [x, y] : tiles) {
-            const std::size_t i = static_cast<std::size_t>(y) * w + x;
-            bits[i >> 3] = static_cast<std::uint8_t>(bits[i >> 3] | (1U << (i & 7U)));
-        }
-        return bits;
-    }
-
-    // The tests' own tuning, independent of the shipped file and the struct's defaults.
-    const MinimapSettings kSettings = [] {
-        MinimapSettings settings;
-        settings.margin = 4;
-        return settings;
-    }();
-
-    // The frame of a camera area; the two rectangles have the same shape.
-    MinimapFrame frameOf(const CameraFrame& area, std::int32_t mapWidth, std::int32_t mapHeight,
-                         const std::optional<MinimapFrame>& previous = std::nullopt) {
-        return minimapFrameOfArea({area.x, area.y, area.width, area.height}, previous, mapWidth, mapHeight);
-    }
 
     MinimapFit wholeFit(std::int32_t imageSize, std::int32_t mapWidth, std::int32_t mapHeight) {
         return fitFrame({0, 0, mapWidth, mapHeight}, imageSize, mapWidth, mapHeight);
@@ -89,81 +57,6 @@ namespace {
 
 }
 
-TEST_CASE("exploredBox is the bounding box of the set bits, rows crossing byte borders included",
-          "[game][minimap]") {
-    CHECK(exploredBox({}, 50, 50).empty);
-    CHECK(exploredBox(plane(50, 50, {}), 50, 50).empty);
-
-    const ExploredBox found = exploredBox(plane(50, 50, {{7, 3}, {44, 3}, {20, 30}}), 50, 50);
-    REQUIRE_FALSE(found.empty);
-    CHECK(found.x0 == 7);
-    CHECK(found.x1 == 44);
-    CHECK(found.y0 == 3);
-    CHECK(found.y1 == 30);
-}
-
-TEST_CASE("the minimap frame is the camera area widened to the map's aspect, inside the map",
-          "[game][minimap]") {
-    // A tall map (2 x taller than wide) with a small square area stays a tall rectangle.
-    const MinimapFrame tall = minimapFrameOfArea({40, 100, 30, 30}, std::nullopt, 100, 200);
-    CHECK(tall.width == 30);
-    CHECK(tall.height == 60);
-    CHECK(tall == MinimapFrame{40, 85, 30, 60});
-
-    // A wide map with a tall area widens it sideways, shifted into the map at the border.
-    CHECK(minimapFrameOfArea({0, 10, 20, 60}, std::nullopt, 200, 100) == MinimapFrame{0, 10, 120, 60});
-    CHECK(minimapFrameOfArea({170, 10, 30, 60}, std::nullopt, 200, 100) == MinimapFrame{80, 10, 120, 60});
-
-    // No area (dynamic view off, spectator) or one as large as the map: the whole map.
-    CHECK(minimapFrameOfArea({}, std::nullopt, 96, 80) == MinimapFrame{0, 0, 96, 80});
-    CHECK(minimapFrameOfArea({0, 0, 96, 80}, std::nullopt, 96, 80) == MinimapFrame{0, 0, 96, 80});
-}
-
-TEST_CASE("the minimap frame keeps the map's aspect, holds the area and grows with it", "[game][minimap]") {
-    // 200 x 120: within one tile of the aspect on every step.
-    const auto aspectKept = [](const MinimapFrame& f) {
-        return std::abs(f.height * 200 - f.width * 120) < 200;
-    };
-    CameraMap map{200, 120, 1.75F};
-    std::optional<CameraFrame> area;
-    std::optional<MinimapFrame> frame;
-    for (const ExploredBox& next : {box(100, 60, 104, 62), box(90, 55, 110, 70), box(60, 40, 110, 70),
-                                    box(60, 40, 170, 75), box(0, 0, 170, 75), box(0, 0, 199, 119)}) {
-        area = cameraArea(area, {next.x0, next.y0, next.x1 - next.x0 + 1, next.y1 - next.y0 + 1},
-                          kSettings.margin, map, {640, 480});
-        const MinimapFrame grown = frameOf(*area, 200, 120, frame);
-        CHECK(grown.x >= 0);
-        CHECK(grown.y >= 0);
-        CHECK(grown.x + grown.width <= 200);
-        CHECK(grown.y + grown.height <= 120);
-        CHECK(aspectKept(grown));
-        CHECK(grown.x <= area->x);
-        CHECK(grown.y <= area->y);
-        CHECK(grown.x + grown.width >= area->x + area->width);
-        CHECK(grown.y + grown.height >= area->y + area->height);
-        if (frame) {
-            CHECK(grown.x <= frame->x);
-            CHECK(grown.y <= frame->y);
-            CHECK(grown.x + grown.width >= frame->x + frame->width);
-            CHECK(grown.y + grown.height >= frame->y + frame->height);
-        }
-        frame = grown;
-    }
-    CHECK(*frame == MinimapFrame{0, 0, 200, 120});
-}
-
-TEST_CASE("a tall map with a little explored is a tall minimap frame, not a square one", "[game][minimap]") {
-    const CameraMap map{64, 128, 1.75F};
-    // The camera area is at least the view at default zoom (about 17 x 12 tiles here) around the start.
-    const CameraFrame area =
-        cameraArea(std::nullopt, {30, 60, 3, 3}, kSettings.margin, map, kr::render::Viewport{700, 500});
-    const MinimapFrame frame = frameOf(area, map.width, map.height);
-    CHECK(frame.height == 2 * frame.width);
-    CHECK(frame.x <= area.x);
-    CHECK(frame.y <= area.y);
-    CHECK(frame.x + frame.width >= area.x + area.width);
-    CHECK(frame.y + frame.height >= area.y + area.height);
-}
 TEST_CASE("A frame keeps the whole map's drawn area and maps its corners to the frame's", "[game][minimap]") {
     const MinimapFrame frame{50, 30, 100, 60};
     const MinimapFit fit = fitFrame(frame, 176, 200, 120);
@@ -239,30 +132,6 @@ namespace {
         clampCamera(camera, from, map, view);
     }
 
-}
-
-TEST_CASE("minimapViewEdges stays inside the drawn area while the frame grows, for any clamped camera",
-          "[game][minimap]") {
-    const CameraMap bounds{200, 120, 1.75F};
-    std::optional<CameraFrame> area;
-    for (const ExploredBox& next : {box(100, 60, 104, 62), box(60, 40, 110, 70), box(0, 0, 170, 75)}) {
-        area = cameraArea(area, {next.x0, next.y0, next.x1 - next.x0 + 1, next.y1 - next.y0 + 1},
-                          kSettings.margin, bounds, {1696, 1080});
-        const MinimapFit fit = fitFrame(frameOf(*area, 200, 120), 176, 200, 120);
-        for (const kr::render::Viewport view :
-             {kr::render::Viewport{1696, 1080}, kr::render::Viewport{640, 480}}) {
-            for (const float zoom : {0.01F, 1.0F, 4.0F}) {
-                for (const float centre : {-500.0F, 10.0F, 90.0F, 500.0F}) {
-                    Camera camera{centre, centre * 0.7F, zoom};
-                    clampFromCentre(camera, bounds, view);
-                    const MinimapViewEdges edges = edgesOf(fit, visibleTiles(camera, view));
-                    if (!noEdges(edges)) {
-                        checkClosedInside(fit, edges);
-                    }
-                }
-            }
-        }
-    }
 }
 
 TEST_CASE("fitFrame draws the whole map's aspect, rounds the shorter side to nearest and centres it",
@@ -500,23 +369,18 @@ TEST_CASE("a tile's fog is the brightest corner, so no grey band at the edge of 
 
 TEST_CASE("minimap settings parse and reject bad files", "[game][minimap]") {
     const auto good = kr::data::parseMinimapSettings(
-        R"({"margin": 6, "roadColor": "#102030", "animalColors": {"wolf": "#B0B0B0", "fish": "#0080B0"}})");
+        R"({"roadColor": "#102030", "animalColors": {"wolf": "#B0B0B0", "fish": "#0080B0"}})");
     REQUIRE(good.ok());
-    CHECK(good.settings.margin == 6);
     CHECK(good.settings.roadColor == kr::data::Rgb8{0x10, 0x20, 0x30});
     REQUIRE(good.settings.animalColors.size() == 2);
     CHECK(good.settings.animalColors[1].key == "fish");
     CHECK(good.settings.animalColors[1].color == kr::data::Rgb8{0x00, 0x80, 0xB0});
 
     const char* const tail = R"("roadColor": "#102030", "animalColors": {})";
-    CHECK_FALSE(kr::data::parseMinimapSettings(R"({"margin": 6})").ok());
-    CHECK_FALSE(
-        kr::data::parseMinimapSettings(std::string(R"({"margin": 6, "minimumSize": 32, )") + tail + "}")
-            .ok());
-    CHECK_FALSE(
-        kr::data::parseMinimapSettings(std::string(R"({"margin": 6, "extra": 1, )") + tail + "}").ok());
-    CHECK_FALSE(
-        kr::data::parseMinimapSettings(R"({"margin": 6, "roadColor": "red", "animalColors": {}})").ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(R"({})").ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(std::string(R"({"margin": 6, )") + tail + "}").ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(std::string(R"({"extra": 1, )") + tail + "}").ok());
+    CHECK_FALSE(kr::data::parseMinimapSettings(R"({"roadColor": "red", "animalColors": {}})").ok());
 }
 
 TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
@@ -524,162 +388,4 @@ TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
         kr::data::readMinimapSettings(std::filesystem::path(KR_ASSETS_DIR) / "ui" / "minimap.json");
     REQUIRE(shipped.ok());
     CHECK(shipped.settings.animalColors.size() == 8);
-}
-
-namespace {
-
-    // GameInput's per-update order without input: the camera area from the explored box, its minimap frame
-    // as the camera's bounds, then the camera's update.
-    struct ExploreRun {
-        CameraMap map;
-        kr::render::Viewport view{1696, 1080};
-        MinimapSettings settings = kSettings;
-        bool whole = false;
-        Camera camera;
-        std::optional<CameraFrame> area;
-        std::optional<MinimapFrame> frame;
-
-        void explore(const ExploredBox& explored) {
-            area = whole ? CameraFrame{0, 0, map.width, map.height}
-                         : cameraArea(area,
-                                      {explored.x0, explored.y0, explored.x1 - explored.x0 + 1,
-                                       explored.y1 - explored.y0 + 1},
-                                      settings.margin, map, view);
-            frame = frameOf(*area, map.width, map.height, frame);
-            map.area = {frame->x, frame->y, frame->width, frame->height};
-            const Input none;
-            updateCamera(camera, none, 0.0F, map, view);
-        }
-    };
-
-    bool holds(const CameraFrame& outer, const CameraFrame& inner) {
-        return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
-               inner.y + inner.height <= outer.y + outer.height;
-    }
-
-    ExploreRun startRun(std::int32_t width, std::int32_t height, const ExploredBox& start) {
-        ExploreRun run;
-        run.map = CameraMap{width, height, 1.75F};
-        run.camera.centreX = static_cast<float>(start.x0 + start.x1 + 1) * 0.5F;
-        run.camera.centreY = static_cast<float>(start.y0 + start.y1 + 1) * 0.5F;
-        run.explore(start);
-        return run;
-    }
-
-}
-
-TEST_CASE("exploring never moves the camera or changes its zoom, smaller or larger frame than the view",
-          "[game][minimap][camera]") {
-    struct Case {
-        std::int32_t width;
-        std::int32_t height;
-        ExploredBox start;
-    };
-    for (const Case map : {Case{128, 128, box(30, 60, 49, 79)}, Case{160, 96, box(110, 20, 129, 39)},
-                           Case{128, 128, box(0, 0, 9, 9)}}) {
-        ExploreRun run = startRun(map.width, map.height, map.start);
-        ExploredBox explored = map.start;
-        const Camera start = run.camera;
-        for (int step = 0; step < 80; ++step) {
-            // Asymmetric growth, mostly east, some north and south.
-            switch (step % 5) {
-            case 0:
-            case 1:
-            case 3:
-                explored.x1 = std::min(explored.x1 + 1, map.width - 1);
-                break;
-            case 2:
-                explored.y0 = std::max(explored.y0 - 1, 0);
-                break;
-            default:
-                explored.y1 = std::min(explored.y1 + 1, map.height - 1);
-                break;
-            }
-            const CameraFrame areaBefore = *run.area;
-            run.explore(explored);
-            REQUIRE(run.camera.zoom == start.zoom);
-            REQUIRE(run.camera.centreX == start.centreX);
-            REQUIRE(run.camera.centreY == start.centreY);
-            CHECK(holds(*run.area, areaBefore));
-            // The white rectangle stays closed inside the drawn area even where the view passes the frame.
-            const MinimapFit fit = fitFrame(*run.frame, 176, map.width, map.height);
-            const VisibleTiles seen = visibleTiles(run.camera, run.view);
-            checkClosedInside(fit, edgesOf(fit, seen));
-        }
-    }
-}
-
-TEST_CASE("after a zoom-out to the floor and back, exploring still never moves the camera",
-          "[game][minimap][camera]") {
-    ExploreRun run = startRun(160, 160, box(40, 40, 99, 99));
-    REQUIRE(run.frame->width > 42); // larger than the 1696-pixel view at zoom 1
-    Input input;
-    const CameraPlacement atCentre{0, false, std::nullopt, true};
-    for (int notch = 0; notch < 60; ++notch) {
-        input.beginFrame();
-        input.onScroll({0.0F, -1.0F});
-        updateCamera(run.camera, input, 0.0F, run.map, run.view, atCentre);
-    }
-    CHECK(run.camera.zoom == Approx(minZoom(run.map, run.view)));
-    for (int notch = 0; notch < 60; ++notch) {
-        input.beginFrame();
-        input.onScroll({0.0F, 1.0F});
-        updateCamera(run.camera, input, 0.0F, run.map, run.view, atCentre);
-    }
-    const Camera before = run.camera;
-    ExploredBox explored = box(40, 40, 99, 99);
-    for (int step = 0; step < 20; ++step) {
-        explored.x0 -= 1;
-        explored.y1 += 1;
-        run.explore(explored);
-        REQUIRE(run.camera.zoom == before.zoom);
-        REQUIRE(run.camera.centreX == before.centreX);
-        REQUIRE(run.camera.centreY == before.centreY);
-    }
-}
-
-TEST_CASE("classic mode binds the camera to the whole map whatever is explored", "[game][minimap][camera]") {
-    ExploreRun run;
-    run.map = CameraMap{160, 96, 1.75F};
-    run.whole = true;
-    run.camera.centreX = 10.0F;
-    run.camera.centreY = 10.0F;
-    run.explore(box(5, 5, 9, 9));
-    CHECK(*run.area == CameraFrame{0, 0, 160, 96});
-    // The start view crosses the map's top-left corner and stays there.
-    CHECK(run.camera.centreX == 10.0F);
-    CHECK(run.camera.centreY == 10.0F);
-    run.explore(box(5, 5, 60, 40));
-    CHECK(*run.area == CameraFrame{0, 0, 160, 96});
-}
-
-TEST_CASE("the camera reaches every tile of the minimap frame by zoom-out and by panning",
-          "[game][minimap][camera]") {
-    // A small explored blob at the mission start makes the camera area the view at default zoom; the
-    // frame widens it to the square map's aspect. Near the top the widening lies wholly below the area.
-    for (const ExploredBox start : {box(60, 60, 67, 67), box(30, 0, 79, 9)}) {
-        ExploreRun zoomed = startRun(128, 128, start);
-        const MinimapFrame frame = *zoomed.frame;
-        Input input;
-        const CameraPlacement atCentre{0, false, std::nullopt, true};
-        for (int notch = 0; notch < 60; ++notch) {
-            input.beginFrame();
-            input.onScroll({0.0F, -1.0F});
-            updateCamera(zoomed.camera, input, 0.0F, zoomed.map, zoomed.view, atCentre);
-        }
-        CHECK(zoomed.camera.zoom < kDefaultZoom);
-        const VisibleTiles all = visibleTiles(zoomed.camera, zoomed.view);
-        CHECK(all.x0 <= static_cast<float>(frame.x));
-        CHECK(all.y0 <= static_cast<float>(frame.y));
-        CHECK(all.x1 >= static_cast<float>(frame.x + frame.width));
-        CHECK(all.y1 >= static_cast<float>(frame.y + frame.height));
-
-        ExploreRun panned = startRun(128, 128, start);
-        Input down;
-        down.onKey(kr::platform::Key::Down, true);
-        for (int step = 0; step < 100; ++step) {
-            updateCamera(panned.camera, down, 0.1F, panned.map, panned.view);
-        }
-        CHECK(visibleTiles(panned.camera, panned.view).y1 == Approx(frame.y + frame.height));
-    }
 }

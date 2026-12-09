@@ -84,8 +84,7 @@ namespace kr::game {
             }
             const auto minimapPath = options.dataDir / "ui" / "minimap.json";
             const auto minimap = data::readMinimapSettings(minimapPath);
-            if (!acceptDataFile(minimapPath, minimap, "the minimap frame uses its default margin and size",
-                                error)) {
+            if (!acceptDataFile(minimapPath, minimap, "the minimap uses its default colours", error)) {
                 return false;
             }
             if (minimap.ok()) {

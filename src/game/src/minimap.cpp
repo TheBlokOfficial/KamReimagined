@@ -7,7 +7,6 @@
 #include <kr/sim/unit_kind.hpp>
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <utility>
 
@@ -19,94 +18,8 @@ namespace kr::game {
             return std::max(low, std::min(value, high));
         }
 
-        MinimapFrame wholeMapFrame(std::int32_t mapWidth, std::int32_t mapHeight) noexcept {
-            return {0, 0, mapWidth, mapHeight};
-        }
-
-        std::int32_t ceilDiv(std::int64_t numerator, std::int64_t denominator) noexcept {
-            return static_cast<std::int32_t>((numerator + denominator - 1) / denominator);
-        }
-
-        // The smallest frame of the map's aspect (rounded up to whole tiles) that is at least `width` x
-        // `height`, never larger than the map.
-        void matchAspect(std::int32_t width, std::int32_t height, std::int32_t mapWidth,
-                         std::int32_t mapHeight, std::int32_t& outWidth, std::int32_t& outHeight) noexcept {
-            width = std::clamp(width, 1, mapWidth);
-            height = std::clamp(height, 1, mapHeight);
-            if (static_cast<std::int64_t>(width) * mapHeight >=
-                static_cast<std::int64_t>(height) * mapWidth) {
-                outWidth = width;
-                outHeight =
-                    std::min(mapHeight, ceilDiv(static_cast<std::int64_t>(width) * mapHeight, mapWidth));
-            } else {
-                outHeight = height;
-                outWidth =
-                    std::min(mapWidth, ceilDiv(static_cast<std::int64_t>(height) * mapWidth, mapHeight));
-            }
-        }
-
     }
 
-    ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width, std::int32_t height) {
-        ExploredBox box;
-        if (width <= 0 || height <= 0) {
-            return box;
-        }
-        for (std::int32_t y = 0; y < height; ++y) {
-            const std::int64_t rowStart = static_cast<std::int64_t>(y) * width;
-            const std::int64_t rowEnd = rowStart + width;
-            for (std::int64_t byte = rowStart >> 3; byte <= (rowEnd - 1) >> 3; ++byte) {
-                if (byte >= static_cast<std::int64_t>(bits.size()) ||
-                    bits[static_cast<std::size_t>(byte)] == 0) {
-                    continue;
-                }
-                // Only the bits of this row: a byte can hold the end of one row and the start of the next.
-                const std::int64_t base = byte * 8;
-                const auto low = static_cast<unsigned>(std::max(rowStart, base) - base);
-                const auto high = static_cast<unsigned>(std::min(rowEnd, base + 8) - base);
-                const unsigned inRow = ((1U << high) - 1U) & ~((1U << low) - 1U);
-                const unsigned value = bits[static_cast<std::size_t>(byte)] & inRow;
-                if (value == 0) {
-                    continue;
-                }
-                const auto first = static_cast<std::int32_t>(base + std::countr_zero(value) - rowStart);
-                const auto last = static_cast<std::int32_t>(base + (std::bit_width(value) - 1) - rowStart);
-                if (box.empty) {
-                    box = {false, first, y, last, y};
-                } else {
-                    box.x0 = std::min(box.x0, first);
-                    box.x1 = std::max(box.x1, last);
-                    box.y1 = y;
-                }
-            }
-        }
-        return box;
-    }
-
-    MinimapFrame minimapFrameOfArea(const MinimapFrame& area, const std::optional<MinimapFrame>& previous,
-                                    std::int32_t mapWidth, std::int32_t mapHeight) {
-        if (area.width <= 0 || area.height <= 0) {
-            return wholeMapFrame(mapWidth, mapHeight);
-        }
-        // Centring on the area alone could move an edge in when the area grows on one side only.
-        std::int32_t x0 = area.x;
-        std::int32_t y0 = area.y;
-        std::int32_t x1 = area.x + area.width;
-        std::int32_t y1 = area.y + area.height;
-        if (previous) {
-            x0 = std::min(x0, previous->x);
-            y0 = std::min(y0, previous->y);
-            x1 = std::max(x1, previous->x + previous->width);
-            y1 = std::max(y1, previous->y + previous->height);
-        }
-        MinimapFrame frame;
-        matchAspect(x1 - x0, y1 - y0, mapWidth, mapHeight, frame.width, frame.height);
-        // The union lies in the map and the frame is at least as large, so the shift into the map keeps it
-        // around the union.
-        frame.x = std::clamp(x0 + (x1 - x0 - frame.width) / 2, 0, mapWidth - frame.width);
-        frame.y = std::clamp(y0 + (y1 - y0 - frame.height) / 2, 0, mapHeight - frame.height);
-        return frame;
-    }
     std::int64_t toMinimapFixed(float value) noexcept {
         return static_cast<std::int64_t>(std::llround(value * static_cast<float>(1 << kMinimapFractionBits)));
     }

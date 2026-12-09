@@ -45,24 +45,13 @@ namespace kr::game {
         }
     };
 
-    // A rectangle of tiles: x..x+width, y..y+height.
-    struct CameraFrame {
-        std::int32_t x = 0;
-        std::int32_t y = 0;
-        std::int32_t width = 0;
-        std::int32_t height = 0;
-        friend bool operator==(const CameraFrame&, const CameraFrame&) = default;
-    };
-
-    // The camera's bounds: `area` (with dynamic view on, the minimap frame of cameraArea, so the camera
-    // reaches every tile the minimap draws) or, with a zero-size area, the whole map [0, width] in tiles; the
-    // top may show the pad above row 0 where the area reaches it. The area is set by the input each update
-    // from the fog, never read back from a drawn image, so the bounds exist without a UI.
+    // The camera's bounds: the whole map [0, width] x [0, height] in tiles, and above row 0 the pad where the
+    // hills lift the top rows into view. Taken from the terrain by cameraMap, never from a drawn image, so
+    // the bounds exist without a UI.
     struct CameraMap {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
         float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
-        CameraFrame area = {};       // zero size: the whole map
     };
 
     // How far the highest vertex is lifted above the map's top edge, in tiles (0 when nothing is), plus
@@ -71,27 +60,18 @@ namespace kr::game {
 
     [[nodiscard]] CameraMap cameraMap(const sim::TerrainView& terrain) noexcept;
 
-    // The camera area with dynamic view on (ADR-0037): the map cut to `explored` (the explored tiles; zero
-    // size when nothing is) plus `margin` tiles on each side, at least the view at kDefaultZoom on each axis
-    // (whole tiles, centred on the explored tiles, or on the map with none, shifted into the map, never
-    // larger than the map), joined with `previous` so it only grows. Not deterministic state: derived each
-    // update from the fog and the window. An empty map gives a zero-size area.
-    [[nodiscard]] CameraFrame cameraArea(const std::optional<CameraFrame>& previous,
-                                         const CameraFrame& explored, std::int32_t margin,
-                                         const CameraMap& map, render::Viewport view) noexcept;
-
-    // zbFull: the zoom at which the bounds (the area, or the whole map) with the top pad where they reach
-    // row 0 just fit the view in both axes, min(view.width / (40 width), view.height / (40 (height + pad))),
-    // within kMinZoomFloor..kMaxZoom. The floor the player's zoom-out stops at while the view lies inside
-    // the bounds; a view partly outside them may zoom out further. `view` is the map view, i.e.
+    // zbFull: the zoom at which the whole map with the top pad just fits the view in both axes,
+    // min(view.width / (40 width), view.height / (40 (height + pad))), within kMinZoomFloor..kMaxZoom. The
+    // floor the player's zoom-out stops at while the view lies inside the map; a view partly outside it may
+    // zoom out further. `view` is the map view, i.e.
     // the window without side bars; kMinZoomFloor for an empty view or map.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
     // The edge rule after the camera moved from `before` (same view): the zoom is clamped to
     // kMinZoomFloor..kMaxZoom, then each axis is shifted once so no view edge lies further out than both
-    // the area boundary and where that edge was in `before`. An edge already outside the area therefore
+    // the map boundary and where that edge was in `before`. An edge already outside the map therefore
     // stays and may only move inward; the boundary blocks a move outward but never pushes or centres the
-    // view, so a camera that did not move is left as it is whatever the area. After a zoom that took both
+    // view, so a camera that did not move is left as it is. After a zoom that took both
     // edges of an axis out, the axis is shifted as far toward the boundary as one shift allows. An empty
     // view or map leaves the camera unchanged. `before` may be `camera` itself.
     void clampCamera(Camera& camera, const Camera& before, const CameraMap& map,
