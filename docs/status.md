@@ -47,7 +47,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C4b | UI | Według [ADR-0037](decisions/0037-dynamic-view.md) i [mapy](recon/minimap-camera-recon/c4-map.md): limit oddalenia do wymaksowania obu osi (R6); minimapa z obszaru kamery w proporcji mapy i klik przez regułę krawędzi (R8, R9); usunąć `minimumSize`; po C4a | ~800/220 | w toku | 177 | |
 | F4 | Sim | Jednostka zabita w trakcie kroku umiera w miejscu: przyczyna w `sim` — po zabiciu krok dalej biegnie, więc ciało sunie; śmierć ma zatrzymać krok w połowie jak w Remake (pierwszy krok modelu aktora, [porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
 | M1 | Sim | Zatory w ruchu zgodnie z Remake: czekanie przy drzwiach (pusty wiersz `waitDoorway`), sprawdzić przejezdność kafli do odepchnięcia cywila na drodze; scenariusze mierzące czas rozładowania kolumny i zatoru oddziału; potem właściciel decyduje o progach w `movement.json` ([sekcja 5](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
 | C1c | UI | „Dynamiczny widok” jako reguła meczu (R1): checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (kontener 7→8), znika z ustawień gry; domyślnie włączony; [mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md) do przemianowania | 330/80 | | | |
