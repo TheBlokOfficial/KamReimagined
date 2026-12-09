@@ -334,12 +334,13 @@ uniform vec2 uViewportSize;
 const ivec2 kOutline[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
 const vec2 kDiamond[4] = vec2[](vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0));
 const float kMarkerRadius = 4.0; // pixels
-// Part 2 is the thick outline: four edge quads of six vertices, corner order (along, side) per triangle.
-const ivec2 kQuad[6] = ivec2[](ivec2(0, -1), ivec2(1, -1), ivec2(0, 1), ivec2(0, 1), ivec2(1, -1), ivec2(1, 1));
-
 uniform float uLineWidth; // pixels, part 2 only
 
 uniform vec4 uLine; // part 3: from and to in lifted texels
+
+// Part 2 is the thick outline, a triangle mesh built on the CPU (buildTileOutline): screen position and signed
+// pixel distance from the line axis.
+layout(location = 0) in vec3 aOutline;
 
 out float vCover; // signed pixel distance from the line axis, part 2 only
 out float vAlong; // pixel distance from the line's start, part 3 only
@@ -359,17 +360,10 @@ void main() {
         screen = (gl_VertexID == 0 ? from : to) + vec2(0.5);
         vAlong = float(gl_VertexID) * length(to - from);
     } else if (uPart == 2) {
-        // Wide GL lines do not exist in core profile: expand each edge in screen space, a half width past both
-        // ends so the corners overlap and close, plus a pixel of soft edge (what GL_LINE_SMOOTH gives).
-        int edge = gl_VertexID / 6;
-        ivec2 quad = kQuad[gl_VertexID % 6];
-        vec2 from = cornerScreen(uTile + kOutline[edge]);
-        vec2 to = cornerScreen(uTile + kOutline[(edge + 1) % 4]);
-        vec2 along = normalize(to - from);
-        float half_ = uLineWidth * 0.5;
-        float reach = half_ + 1.0;
-        screen = (quad.x == 0 ? from - along * half_ : to + along * half_) + vec2(-along.y, along.x) * float(quad.y) * reach;
-        vCover = float(quad.y) * reach;
+        // Wide GL lines do not exist in core profile: the mesh already holds the stroke's quads, a pixel of soft
+        // edge wider than the line (what GL_LINE_SMOOTH gives).
+        screen = aOutline.xy;
+        vCover = aOutline.z;
     } else if (uPart == 0) {
         // Lines through pixel centres rasterise to exactly one pixel per step instead of flickering between two.
         screen = cornerScreen(uTile + kOutline[gl_VertexID]) + vec2(0.5);
