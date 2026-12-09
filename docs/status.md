@@ -49,7 +49,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | C1c | UI | Klasyczna minimapa jako reguła meczu: checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (jak mgła), znika z ustawień gry; domyślnie przycięta; po C1b ([mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md)) | 330/80 | | | |
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json`; ustawienie klasycznej minimapy zostaje; po C1b | 250/60 | | | |
-| P10c | Menu | Podgląd: znaczniki lokacji jako piksele obrazu z opisem Outline, wybór kliknięciem przy kilku lokacjach ludzkich | 600/160 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
