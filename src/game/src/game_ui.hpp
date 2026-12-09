@@ -2,6 +2,7 @@
 
 #include "minimap.hpp"
 
+#include <kr/content/map_preview.hpp>
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/rxx_file.hpp>
@@ -107,6 +108,12 @@ namespace kr::game {
         // frame until the next call.
         void setMinimapView(const MinimapViewEdges& edges);
 
+        // The single map page's preview: one pixel per tile, scaled into the page's square (191 logical
+        // pixels times the raster factor) with transparent margins and uploaded to the image slot the
+        // minimap uses. It is kept and uploaded again by drawMenu() when the scale changes or a match has
+        // used the slot meanwhile.
+        void setMenuPreview(content::MapPreviewImage image);
+
         // The main menu over the whole framebuffer, with this UI's renderer and fonts; the menu is built from
         // assets() and texts().
         void drawMenu(const menu::Menu& menu, render::Viewport framebuffer);
@@ -165,6 +172,8 @@ namespace kr::game {
         bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
         int m_chosenScale = data::kUiScaleAuto; // the setting
+        content::MapPreviewImage m_menuPreview; // the last preview as given, empty: none
+        std::int32_t m_menuPreviewSide = 0;     // side it was uploaded at; 0: the slot holds another image
         std::int32_t m_minimapSide = 0;         // side of the image in the renderer, 0: none
         int m_scale = 100; // in force for the last frameScale(); draw and the cursors use it
     };

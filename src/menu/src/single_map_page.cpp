@@ -27,6 +27,9 @@ namespace kr::menu {
         constexpr int kStartLocationText = 530;   // "Start location"
         constexpr int kLocationText = 561;        // "Location %d"
         constexpr int kLocationCaptionText = 300; // "Location", shown while no map is selected
+        constexpr int kPreviewSize = 191;         // the map preview's square, in the description panel
+        constexpr int kPreviewY = 332;            // its top; the bevel frames it 4 px wider on every side
+        constexpr int kPreviewBevel = 4;
         constexpr int kLocationX = 205;
         constexpr int kLocationLabelY = 330;
         constexpr int kLocationWidth = 150;
@@ -83,9 +86,9 @@ namespace kr::menu {
 
     SingleMapPage::SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                                  const content::MapCatalog& catalog, const content::ImportData& importData,
-                                 const data::MenuMemory& memory)
+                                 const content::MapPreviewRules& previewRules, const data::MenuMemory& memory)
         : m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette),
-          m_memory(memory) {
+          m_memory(memory), m_previewRules(previewRules) {
         m_authorLabel = texts.text(kAuthorText);
         m_versionLabel = texts.text(kVersionText);
         // Right half: the map type filter over the list. The key of a row is the map's index in the
@@ -108,8 +111,15 @@ namespace kr::menu {
                                 ui::TextAlign::Center);
         m_description =
             tree.addMemo({kPadSide, kPadVert + 20, kHalf, kDescriptionHeight}, ui::FontId::Metal, page);
-        // Remake's coordinates, relative to the description panel; the minimap's space to the left stays
-        // empty until it is built.
+        // The map preview in its bevel, bottom-left of the description panel; the bevel stays when the
+        // preview is hidden.
+        tree.addBevel({kPadSide, kPadVert + kPreviewY - kPreviewBevel, kPreviewSize + 2 * kPreviewBevel,
+                       kPreviewSize + 2 * kPreviewBevel},
+                      page);
+        m_previewView = tree.addMinimap(
+            {kPadSide + kPreviewBevel, kPadVert + kPreviewY, kPreviewSize, kPreviewSize}, page);
+        tree.control(m_previewView).visible = false;
+        // Remake's coordinates, relative to the description panel.
         tree.addLabel({kPadSide + kLocationX, kPadVert + kLocationLabelY, kLocationWidth, 20},
                       texts.text(kStartLocationText), ui::FontId::Metal, page);
         m_location = tree.addDropdown(
@@ -179,6 +189,7 @@ namespace kr::menu {
         list.topRow = 0;
         showLocations(tree);
         showSelection(tree);
+        showPreview(tree);
         refill(tree); // scrolls the selected row into view
     }
 
@@ -338,6 +349,46 @@ namespace kr::menu {
         tree.setMemoText(m_description, std::move(text));
     }
 
+    void SingleMapPage::showPreview(ui::UiTree& tree) {
+        const std::optional<std::uint8_t> hand = selectedHand();
+        tree.control(m_previewView).visible = false;
+        if (!hand) {
+            return;
+        }
+        const content::MapEntry& entry = m_entries[static_cast<std::size_t>(m_selected)];
+        if (!m_previewMap || m_previewMapPath != entry.mapPath) {
+            m_previewMap.reset();
+            data::MapReadResult map = data::readMap(entry.mapPath);
+            if (!map.ok()) {
+                return;
+            }
+            m_previewMap = std::move(map.file);
+            m_previewMapPath = entry.mapPath;
+        }
+        std::filesystem::path datPath = entry.mapPath;
+        datPath.replace_extension(".dat");
+        const data::MissionReadResult mission = data::readMission(datPath);
+        if (!mission.ok()) {
+            return;
+        }
+        // Remake replaces only the chosen hand's colour with the player's pick.
+        const std::vector<content::LocationInfo>& locations = entry.locations.locations;
+        std::vector<data::Rgb8> colors;
+        for (std::size_t loc = 0; loc < locations.size(); ++loc) {
+            colors.push_back(locationColor(locations[loc].color, loc));
+        }
+        if (m_chosenColor && *hand < colors.size()) {
+            colors[*hand] = *m_chosenColor;
+        }
+        content::MapPreview preview =
+            content::renderMapPreview(*m_previewMap, mission.script.commands, m_previewRules, *hand, colors);
+        if (preview.image.rgba.empty()) {
+            return;
+        }
+        m_pendingPreview = std::move(preview.image);
+        tree.control(m_previewView).visible = true;
+    }
+
     void SingleMapPage::refill(ui::UiTree& tree) {
         // Ascending is the visible order Remake gives a first click: build before fight, few to many
         // locations, A-Z (the catalogue order), small to large.
@@ -396,6 +447,7 @@ namespace kr::menu {
                 }
                 showLocations(tree);
                 showSelection(tree);
+                showPreview(tree);
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {
@@ -410,6 +462,7 @@ namespace kr::menu {
                 updateStart(tree);
                 showAlliances(tree);
                 showColors(tree); // row 0 follows the chosen location
+                showPreview(tree);
             } else if (change.control == m_color) {
                 // Not rebuilt: the list may be open and scrolled.
                 m_lastColor = change.index;
@@ -417,6 +470,7 @@ namespace kr::menu {
                     change.index > 0
                         ? tree.dropdownItems(m_color)[static_cast<std::size_t>(change.index)].swatch
                         : std::nullopt;
+                showPreview(tree);
             }
         }
         for (const ui::UiCheckChange& change : update.checkChanges) {

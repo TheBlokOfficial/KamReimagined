@@ -526,6 +526,9 @@ namespace kr::game {
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
         glClear(GL_COLOR_BUFFER_BIT);
         if (size.width > 0 && size.height > 0) {
+            if (std::optional<content::MapPreviewImage> preview = m_menu->takeMapPreview()) {
+                m_ui->setMenuPreview(std::move(*preview));
+            }
             m_ui->drawMenu(*m_menu, {size.width, size.height});
         }
         m_window.swapBuffers();
@@ -535,7 +538,7 @@ namespace kr::game {
     void Shell::openMenu() {
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
-                       m_assets.importData, m_settings.menu, m_settings,
+                       m_assets.importData, m_assets.mapPreviewRules, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint,
                        content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain()),
