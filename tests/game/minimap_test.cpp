@@ -10,10 +10,31 @@
 
 using namespace kr::game;
 using Catch::Approx;
+using kr::data::MinimapSettings;
 
 namespace {
 
     constexpr std::int64_t kOne = std::int64_t{1} << kMinimapFractionBits;
+
+    ExploredBox box(int x0, int y0, int x1, int y1) {
+        return {false, x0, y0, x1, y1};
+    }
+
+    // Plane of a w x h map with the listed tiles set.
+    std::vector<std::uint8_t> plane(int w, int h, std::initializer_list<std::pair<int, int>> tiles) {
+        std::vector<std::uint8_t> bits(static_cast<std::size_t>((w * h + 7) / 8), 0);
+        for (const auto& [x, y] : tiles) {
+            const std::size_t i = static_cast<std::size_t>(y) * w + x;
+            bits[i >> 3] = static_cast<std::uint8_t>(bits[i >> 3] | (1U << (i & 7U)));
+        }
+        return bits;
+    }
+
+    const MinimapSettings kSettings; // margin 4, minimum 32
+
+    MinimapFit wholeFit(std::int32_t imageSize, std::int32_t mapWidth, std::int32_t mapHeight) {
+        return fitFrame({0, 0, mapWidth, mapHeight}, imageSize, mapWidth, mapHeight);
+    }
 
     MinimapPoint tile(double x, double y) {
         return {toMinimapFixed(static_cast<float>(x)), toMinimapFixed(static_cast<float>(y))};
@@ -44,25 +65,214 @@ namespace {
         CHECK(edges[3]->y0 == edges[2]->y1);
     }
 
+    bool noEdges(const MinimapViewEdges& edges) {
+        for (const auto& edge : edges) {
+            if (edge.has_value()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+}
+
+TEST_CASE("exploredBox is the bounding box of the set bits, rows crossing byte borders included",
+          "[game][minimap]") {
+    CHECK(exploredBox({}, 50, 50).empty);
+    CHECK(exploredBox(plane(50, 50, {}), 50, 50).empty);
+
+    const ExploredBox found = exploredBox(plane(50, 50, {{7, 3}, {44, 3}, {20, 30}}), 50, 50);
+    REQUIRE_FALSE(found.empty);
+    CHECK(found.x0 == 7);
+    CHECK(found.x1 == 44);
+    CHECK(found.y0 == 3);
+    CHECK(found.y1 == 30);
+}
+
+TEST_CASE("nextFrame adds the margin, keeps the minimum and clamps to the map", "[game][minimap]") {
+    // 40 wide + 2 * 4 margin.
+    const MinimapFrame big = nextFrame(std::nullopt, box(50, 50, 89, 89), 200, 200, kSettings, false);
+    CHECK(big == MinimapFrame{46, 46, 48, 48});
+
+    // A single tile gives the 32 x 32 minimum, centred on it.
+    const MinimapFrame small = nextFrame(std::nullopt, box(100, 100, 100, 100), 200, 200, kSettings, false);
+    CHECK(small.width == 32);
+    CHECK(small.height == 32);
+    CHECK(small.x <= 100);
+    CHECK(small.x + small.width > 100);
+
+    // At the map corner the frame stays inside the map.
+    const MinimapFrame corner = nextFrame(std::nullopt, box(0, 0, 2, 2), 200, 200, kSettings, false);
+    CHECK(corner == MinimapFrame{0, 0, 32, 32});
+
+    // A map smaller than the minimum is the whole map.
+    CHECK(nextFrame(std::nullopt, box(1, 1, 2, 2), 20, 24, kSettings, false) == MinimapFrame{0, 0, 20, 24});
+}
+
+TEST_CASE("nextFrame grows only when the box leaves the frame and never shrinks", "[game][minimap]") {
+    const MinimapFrame first = nextFrame(std::nullopt, box(100, 100, 110, 110), 200, 200, kSettings, false);
+    // Inside the frame, even though the box grew: unchanged.
+    CHECK(nextFrame(first, box(95, 95, 115, 115), 200, 200, kSettings, false) == first);
+    // An empty plane keeps the frame too.
+    CHECK(nextFrame(first, ExploredBox{}, 200, 200, kSettings, false) == first);
+
+    const MinimapFrame grown = nextFrame(first, box(100, 100, 150, 110), 200, 200, kSettings, false);
+    CHECK(grown != first);
+    CHECK(grown.x <= first.x);
+    CHECK(grown.y <= first.y);
+    CHECK(grown.x + grown.width >= first.x + first.width);
+    CHECK(grown.y + grown.height >= first.y + first.height);
+    CHECK(grown.x + grown.width > 150);
+}
+
+TEST_CASE("nextFrame is the whole map when everything is explored or the flag is set", "[game][minimap]") {
+    const MinimapFrame all{0, 0, 96, 80};
+    CHECK(nextFrame(std::nullopt, box(0, 0, 95, 79), 96, 80, kSettings, false) == all);
+    CHECK(nextFrame(MinimapFrame{10, 10, 32, 32}, box(20, 20, 21, 21), 96, 80, kSettings, true) == all);
+}
+
+TEST_CASE("nextFrame without any explored tile gives the minimum frame in the map's aspect, centred",
+          "[game][minimap]") {
+    CHECK(nextFrame(std::nullopt, ExploredBox{}, 128, 96, kSettings, false) == MinimapFrame{42, 32, 43, 32});
+}
+
+TEST_CASE("nextFrame keeps the map's aspect, stays in the map and never shrinks while it grows",
+          "[game][minimap]") {
+    // 200 x 120: 5 x 3 tiles per step; the frame is within one tile of the aspect on every step.
+    const auto aspectKept = [](const MinimapFrame& f) {
+        return std::abs(f.height * 200 - f.width * 120) < 200;
+    };
+    std::optional<MinimapFrame> frame;
+    const ExploredBox boxes[] = {box(100, 60, 104, 62), box(90, 55, 110, 70), box(60, 40, 110, 70),
+                                 box(60, 40, 170, 75),  box(0, 0, 170, 75),   box(0, 0, 199, 119)};
+    for (const ExploredBox& next : boxes) {
+        const MinimapFrame grown = nextFrame(frame, next, 200, 120, kSettings, false);
+        CHECK(grown.x >= 0);
+        CHECK(grown.y >= 0);
+        CHECK(grown.x + grown.width <= 200);
+        CHECK(grown.y + grown.height <= 120);
+        CHECK((aspectKept(grown) || grown == MinimapFrame{0, 0, 200, 120}));
+        CHECK(grown.x <= next.x0);
+        CHECK(grown.y <= next.y0);
+        CHECK(grown.x + grown.width > next.x1);
+        CHECK(grown.y + grown.height > next.y1);
+        if (frame) {
+            CHECK(grown.x <= frame->x);
+            CHECK(grown.y <= frame->y);
+            CHECK(grown.x + grown.width >= frame->x + frame->width);
+            CHECK(grown.y + grown.height >= frame->y + frame->height);
+        }
+        frame = grown;
+    }
+    CHECK(*frame == MinimapFrame{0, 0, 200, 120});
+}
+
+TEST_CASE("A frame keeps the whole map's drawn area and maps its corners to the frame's", "[game][minimap]") {
+    const MinimapFrame frame{50, 30, 100, 60};
+    const MinimapFit fit = fitFrame(frame, 176, 200, 120);
+    const MinimapFit whole = wholeFit(176, 200, 120);
+    CHECK(fit.offsetX == whole.offsetX);
+    CHECK(fit.offsetY == whole.offsetY);
+    CHECK(fit.drawWidth == whole.drawWidth);
+    CHECK(fit.drawHeight == whole.drawHeight);
+    REQUIRE(fit.offsetY == 35);
+    REQUIRE(fit.drawHeight == 106);
+
+    const MinimapPoint topLeft = pixelToTile(fit, pixel(0, 35));
+    CHECK(topLeft.x == 50 * kOne);
+    CHECK(topLeft.y == 30 * kOne);
+    const MinimapPoint bottomRight = pixelToTile(fit, pixel(176, 35 + 106));
+    CHECK(bottomRight.x == 150 * kOne);
+    CHECK(bottomRight.y == 90 * kOne);
+    const MinimapPoint back = tileToPixel(fit, {150 * kOne, 90 * kOne});
+    CHECK(back.x == 176 * kOne);
+    CHECK(back.y == 141 * kOne);
+}
+
+TEST_CASE("minimapAimTile maps a press through the frame and clamps a band press to it", "[game][minimap]") {
+    const MinimapFit fit = fitFrame({50, 30, 100, 60}, 176, 200, 120); // 176 x 106 drawn at y 35
+    const MinimapPoint corner = minimapAimTile(fit, pixel(0, 35), 200, 120);
+    CHECK(corner.x == 50 * kOne);
+    CHECK(corner.y == 30 * kOne);
+    const MinimapPoint far = minimapAimTile(fit, {176 * kOne - 1, 141 * kOne - 1}, 200, 120);
+    CHECK(far.x < 150 * kOne);
+    CHECK(far.x >= 149 * kOne);
+    CHECK(far.y < 90 * kOne);
+    CHECK(far.y >= 89 * kOne);
+    // A press on a band clamps to the drawn area first, so it lands on the frame's border row, never on
+    // the tiles outside the frame.
+    const MinimapPoint above = minimapAimTile(fit, pixel(88, 0), 200, 120);
+    CHECK(above.y == 30 * kOne);
+    CHECK(above.x == 100 * kOne);
+    const MinimapPoint below = minimapAimTile(fit, pixel(88, 1000), 200, 120);
+    CHECK(below.y < 90 * kOne);
+    CHECK(below.y >= 89 * kOne);
+}
+
+TEST_CASE("minimapViewEdges clips the rectangle to the frame's drawn area and keeps it closed",
+          "[game][minimap]") {
+    const MinimapFit fit = fitFrame({50, 30, 100, 60}, 176, 200, 120);
+    // Inside the frame: the left edge at (60 - 50) * 176 / 100 = 17.6.
+    const MinimapViewEdges inside = minimapViewEdges(fit, tile(60, 40), tile(80, 60));
+    checkClosedInside(fit, inside);
+    CHECK(inside[0]->x0 == 17);
+    // Larger than the frame: on the drawn area's borders.
+    const MinimapViewEdges larger = minimapViewEdges(fit, tile(0, 0), tile(200, 120));
+    checkClosedInside(fit, larger);
+    CHECK(larger[0]->x0 == fit.offsetX);
+    CHECK(larger[1]->y0 == fit.offsetY);
+    CHECK(larger[2]->x0 == fit.offsetX + fit.drawWidth - 1);
+    CHECK(larger[3]->y0 == fit.offsetY + fit.drawHeight - 1);
+    // Partly outside: the outside edge lies on the border.
+    const MinimapViewEdges partial = minimapViewEdges(fit, tile(30, 40), tile(80, 100));
+    checkClosedInside(fit, partial);
+    CHECK(partial[0]->x0 == fit.offsetX);
+    CHECK(partial[3]->y0 == fit.offsetY + fit.drawHeight - 1);
+    // Fully outside the frame, though inside the map: nothing.
+    CHECK(noEdges(minimapViewEdges(fit, tile(160, 100), tile(190, 115))));
+    CHECK(noEdges(minimapViewEdges(fit, tile(0, 0), tile(40, 20))));
+}
+
+TEST_CASE("minimapViewEdges stays inside the drawn area while the frame grows, for any clamped camera",
+          "[game][minimap]") {
+    const CameraMap bounds{200, 120, 1.75F};
+    std::optional<MinimapFrame> frame;
+    for (const ExploredBox& next : {box(100, 60, 104, 62), box(60, 40, 110, 70), box(0, 0, 170, 75)}) {
+        frame = nextFrame(frame, next, 200, 120, kSettings, false);
+        const MinimapFit fit = fitFrame(*frame, 176, 200, 120);
+        for (const kr::render::Viewport view :
+             {kr::render::Viewport{1696, 1080}, kr::render::Viewport{640, 480}}) {
+            for (const float zoom : {0.01F, 1.0F, 4.0F}) {
+                for (const float centre : {-500.0F, 10.0F, 90.0F, 500.0F}) {
+                    Camera camera{centre, centre * 0.7F, zoom};
+                    clampCamera(camera, bounds, view);
+                    const MinimapViewEdges edges = edgesOf(fit, visibleTiles(camera, view));
+                    if (!noEdges(edges)) {
+                        checkClosedInside(fit, edges);
+                    }
+                }
+            }
+        }
+    }
 }
 
 TEST_CASE("fitFrame draws the whole map's aspect, rounds the shorter side to nearest and centres it",
           "[game][minimap]") {
-    const MinimapFit wide = fitFrame(176, 128, 64);
+    const MinimapFit wide = wholeFit(176, 128, 64);
     CHECK(wide.drawWidth == 176);
     CHECK(wide.drawHeight == 88);
     CHECK(wide.offsetX == 0);
     CHECK(wide.offsetY == 44);
 
     // KaM Remake: Round(352 * 100 / 250) = Round(140.8) = 141, offset (352 - 141) div 2.
-    const MinimapFit tall = fitFrame(352, 100, 250);
+    const MinimapFit tall = wholeFit(352, 100, 250);
     CHECK(tall.drawHeight == 352);
     CHECK(tall.drawWidth == 141);
     CHECK(tall.offsetX == 105);
     CHECK(tall.offsetY == 0);
 
     // Round(176 * 96 / 160) = Round(105.6) = 106.
-    const MinimapFit other = fitFrame(176, 160, 96);
+    const MinimapFit other = wholeFit(176, 160, 96);
     CHECK(other.drawWidth == 176);
     CHECK(other.drawHeight == 106);
     CHECK(other.offsetY == 35);
@@ -70,7 +280,7 @@ TEST_CASE("fitFrame draws the whole map's aspect, rounds the shorter side to nea
 
 TEST_CASE("pixelToTile and tileToPixel are inverse and map the drawn area onto the whole map",
           "[game][minimap]") {
-    const MinimapFit fit = fitFrame(176, 128, 64);
+    const MinimapFit fit = wholeFit(176, 128, 64);
     const MinimapPoint topLeft = pixelToTile(fit, pixel(0, 44));
     CHECK(topLeft.x == 0);
     CHECK(topLeft.y == 0);
@@ -90,7 +300,7 @@ TEST_CASE("pixelToTile and tileToPixel are inverse and map the drawn area onto t
 
 TEST_CASE("minimapAimTile maps the drawn corners to the map corners and clamps a band press",
           "[game][minimap]") {
-    const MinimapFit fit = fitFrame(176, 128, 64); // 176 x 88 drawn, bands above and below
+    const MinimapFit fit = wholeFit(176, 128, 64); // 176 x 88 drawn, bands above and below
     CHECK(minimapAimTile(fit, pixel(0, 44), 128, 64).x == 0);
     CHECK(minimapAimTile(fit, pixel(0, 44), 128, 64).y == 0);
     const MinimapPoint far = minimapAimTile(fit, {176 * kOne - 1, 132 * kOne - 1}, 128, 64);
@@ -109,7 +319,7 @@ TEST_CASE("minimapAimTile maps the drawn corners to the map corners and clamps a
 }
 
 TEST_CASE("minimapViewEdges clamps the rectangle to the drawn area and keeps it closed", "[game][minimap]") {
-    const MinimapFit fit = fitFrame(176, 128, 64);
+    const MinimapFit fit = wholeFit(176, 128, 64);
     checkClosedInside(fit, minimapViewEdges(fit, tile(20, 30), tile(40, 40)));
     for (const auto& edge : minimapViewEdges(fit, tile(200, 200), tile(220, 220))) {
         CHECK_FALSE(edge.has_value());
@@ -122,7 +332,7 @@ TEST_CASE("minimapViewEdges clamps the rectangle to the drawn area and keeps it 
 
 TEST_CASE("minimapViewEdges puts an exactly fitting axis on the borders, a few 1/65536 off included",
           "[game][minimap]") {
-    const MinimapFit fit = fitFrame(176, 128, 64);
+    const MinimapFit fit = wholeFit(176, 128, 64);
     for (const std::int64_t off : {-3, 0, 3}) {
         const MinimapViewEdges edges = minimapViewEdges(fit, {off, 10 * kOne}, {128 * kOne + off, 30 * kOne});
         checkClosedInside(fit, edges);
@@ -133,7 +343,7 @@ TEST_CASE("minimapViewEdges puts an exactly fitting axis on the borders, a few 1
 
 TEST_CASE("minimapViewEdges draws the top on the drawn top border with the camera at its top bound",
           "[game][minimap]") {
-    const MinimapFit fit = fitFrame(176, 128, 64);
+    const MinimapFit fit = wholeFit(176, 128, 64);
     const CameraMap map{128, 64, 2.25F};
     Camera camera{60.0F, -100.0F, 1.0F};
     clampCamera(camera, map, {640, 480});
@@ -152,7 +362,7 @@ TEST_CASE("minimapViewEdges stays a closed rectangle inside the drawn area for a
     for (const Case map : {Case{64, 64}, Case{128, 64}, Case{100, 250}, Case{160, 96}}) {
         const CameraMap bounds{map.width, map.height, 1.75F};
         for (const std::int32_t imageSize : {176, 264, 352}) {
-            const MinimapFit fit = fitFrame(imageSize, map.width, map.height);
+            const MinimapFit fit = wholeFit(imageSize, map.width, map.height);
             for (const kr::render::Viewport view :
                  {kr::render::Viewport{1696, 1080}, kr::render::Viewport{3472, 2160},
                   kr::render::Viewport{640, 480}}) {

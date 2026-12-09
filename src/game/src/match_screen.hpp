@@ -94,9 +94,8 @@ namespace kr::game {
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).
         [[nodiscard]] const data::LocalizedTexts& missionTexts() const noexcept { return m_missionTexts; }
-        // The classic minimap setting, set live from the settings. Stored only: the minimap always shows the
-        // whole map with transparent bands, so the setting has no effect.
-        void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
+        // Classic minimap (whole-map frame instead of the explored area), set live from the settings.
+        void setMinimapClassic(bool classic) noexcept { m_input.setMinimapClassic(classic); }
 
     private:
         // What one frame reads from the clock and the window; valid for that frame only.
@@ -165,7 +164,6 @@ namespace kr::game {
         bool m_noticesOpen = false; // the message log panel; never with a script message open
         const ApplicationOptions& m_options;
         GameSession m_session;
-        bool m_minimapClassic = false;
         Minimap m_minimap;   // the sidebar's overview image, rebuilt in render()
         int m_uiScale = 100; // the UI scale of the frame in percent (ui_scale.hpp); the panel is that wide
         MapRect m_map;       // the map view, set every frame

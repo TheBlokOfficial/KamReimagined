@@ -45,13 +45,23 @@ namespace kr::game {
         }
     };
 
-    // The camera's bounds: the whole map [0, width] x [-topPad, height] in tiles, from the terrain alone.
-    // Fog, the minimap and the UI never change them, so they are the same from the first frame of a match
-    // to its end and with or without a UI; only a terrain height change near the top edge moves topPad.
+    // A rectangle of tiles the camera's view is bound to: x..x+width, y..y+height.
+    struct CameraFrame {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::int32_t width = 0;
+        std::int32_t height = 0;
+    };
+
+    // The camera's bounds: the frame (the explored area the minimap shows) or, with a zero-size frame, the
+    // whole map [0, width] in tiles; the top may show the pad above row 0 where the bounds reach it. The
+    // frame is set by the input each update from the fog, never read back from a drawn image, so the bounds
+    // exist without a UI.
     struct CameraMap {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
         float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
+        CameraFrame frame = {};      // zero size: the whole map
     };
 
     // How far the highest vertex is lifted above the map's top edge, in tiles (0 when nothing is), plus
@@ -60,15 +70,16 @@ namespace kr::game {
 
     [[nodiscard]] CameraMap cameraMap(const sim::TerrainView& terrain) noexcept;
 
-    // zbFull: the zoom at which the whole map with its top pad just fits the view in both axes,
-    // min(view.width / (40 width), view.height / (40 (height + topPad))), within kMinZoomFloor..kMaxZoom.
-    // `view` is the map view, i.e. the window without side bars; kMinZoomFloor for an empty view or map.
+    // zbFull: the zoom at which the bounds (the frame, or the whole map) with the top pad where they reach
+    // row 0 just fit the view in both axes, min(view.width / (40 width), view.height / (40 (height + pad))),
+    // within kMinZoomFloor..kMaxZoom. The floor the player's zoom-out stops at. `view` is the map view, i.e.
+    // the window without side bars; kMinZoomFloor for an empty view or map.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
-    // Clamps the zoom to minZoom..kMaxZoom, then the centre so the view's edges stay inside
-    // [0, width] x [-topPad, height]. On an axis where the view is still larger than that the centre is its
-    // middle and cannot move. An empty view or map leaves the camera unchanged (a minimised or collapsed
-    // window does not wipe the zoom). Idempotent.
+    // Clamps the zoom to the whole map's minZoom (the frame ignored)..kMaxZoom, then the centre so the
+    // view's edges stay inside the bounds. A frame change therefore never changes the zoom: on an axis where
+    // the view is larger than the bounds the centre is their middle and cannot move. An empty view or map
+    // leaves the camera unchanged (a minimised or collapsed window does not wipe the zoom). Idempotent.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into
@@ -120,8 +131,10 @@ namespace kr::game {
 
     // One frame of input, then clampCamera. Wheel notches zoom around the map point under the pointer
     // (flat projection); PageDown / PageUp zoom in / out continuously around the view centre; Backspace
-    // resets the zoom; arrows and the screen edge pan; the middle mouse button drags (and stops edge
-    // panning). The wheel and a drag start only with the pointer over the map view and not captured.
+    // resets the zoom. A zoom the player makes stops at minZoom when zooming out, but a zoom already below
+    // it (the frame shrank) is not raised; arrows and the screen edge pan; the middle mouse button drags (and
+    // stops edge panning). The wheel and a drag start only with the pointer over the map view and not
+    // captured.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                       render::Viewport view, const CameraPlacement& placement,
                       float scrollSpeed = kScrollSpeed) noexcept;

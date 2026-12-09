@@ -31,8 +31,23 @@ namespace kr::game {
                    pointer.x < static_cast<float>(view.width) && pointer.y < static_cast<float>(view.height);
         }
 
-        float clampZoom(float zoom, const CameraMap& map, render::Viewport view) noexcept {
-            return std::clamp(zoom, minZoom(map, view), kMaxZoom);
+        // The frame the camera works in: the explored frame, or the whole map without one.
+        CameraFrame workFrame(const CameraMap& map) noexcept {
+            if (map.frame.width > 0 && map.frame.height > 0) {
+                return map.frame;
+            }
+            return {0, 0, map.width, map.height};
+        }
+
+        // The pad above row 0 counts only where the frame reaches the map's top edge.
+        float framePad(const CameraFrame& frame, const CameraMap& map) noexcept {
+            return frame.y == 0 ? map.topPad : 0.0F;
+        }
+
+        // The player's zoom from `current` towards `target`: zooming out stops at the floor, but a zoom
+        // already below it (the frame shrank, the window grew) stays where it is rather than jumping in.
+        float playerZoom(float target, float current, const CameraMap& map, render::Viewport view) noexcept {
+            return std::clamp(target, std::min(minZoom(map, view), current), kMaxZoom);
         }
 
         // KaM Remake's zbFull: the view's edges, not its centre, stay inside the bounds. On an axis where the
@@ -43,11 +58,13 @@ namespace kr::game {
         }
 
         void clampCentre(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
+            const CameraFrame frame = workFrame(map);
             const float pixels = camera.pixelsPerTile();
-            clampAxis(camera.centreX, static_cast<float>(view.width) * 0.5F / pixels, 0.0F,
-                      static_cast<float>(map.width));
-            clampAxis(camera.centreY, static_cast<float>(view.height) * 0.5F / pixels, -map.topPad,
-                      static_cast<float>(map.height));
+            clampAxis(camera.centreX, static_cast<float>(view.width) * 0.5F / pixels,
+                      static_cast<float>(frame.x), static_cast<float>(frame.x + frame.width));
+            clampAxis(camera.centreY, static_cast<float>(view.height) * 0.5F / pixels,
+                      static_cast<float>(frame.y) - framePad(frame, map),
+                      static_cast<float>(frame.y + frame.height));
         }
         // Changes the zoom while the map point under `anchor` stays under it (on flat ground and up to the
         // renderer's snapping of the origin to whole pixels).
@@ -71,8 +88,10 @@ namespace kr::game {
                 return;
             }
             camera.wheelCarry -= notches;
+            const float zoom =
+                playerZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), camera.zoom, map, view);
             if (placement.wheelAtCentre) {
-                zoomAround(camera, clampZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), map, view),
+                zoomAround(camera, zoom,
                            {static_cast<float>(view.width) * 0.5F, static_cast<float>(view.height) * 0.5F},
                            view);
                 return;
@@ -80,18 +99,17 @@ namespace kr::game {
             if (placement.mouseCaptured || !pointerOverView(input, placement.viewX, view)) {
                 return; // KaM Remake zooms only with the pointer over the map
             }
-            const float zoom = clampZoom(camera.zoom * wheelZoomFactor(notches, scrollSpeed), map, view);
             zoomAround(camera, zoom, viewPointer(input, placement.viewX), view);
         }
 
-        void applyKeyZoom(Camera& camera, const platform::Input& input, float seconds,
-                          float scrollSpeed) noexcept {
+        void applyKeyZoom(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                          render::Viewport view, float scrollSpeed) noexcept {
             const float step = (0.2F + scrollSpeed / 20.0F) * seconds;
             if (input.isDown(Key::PageDown)) {
-                camera.zoom *= 1.0F + step;
+                camera.zoom = playerZoom(camera.zoom * (1.0F + step), camera.zoom, map, view);
             }
             if (input.isDown(Key::PageUp)) {
-                camera.zoom *= 1.0F - step;
+                camera.zoom = playerZoom(camera.zoom * (1.0F - step), camera.zoom, map, view);
             }
         }
 
@@ -178,9 +196,10 @@ namespace kr::game {
         if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
             return kMinZoomFloor;
         }
-        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(map.width));
-        const float fitY =
-            static_cast<float>(view.height) / (kCellPixels * (static_cast<float>(map.height) + map.topPad));
+        const CameraFrame frame = workFrame(map);
+        const float fitX = static_cast<float>(view.width) / (kCellPixels * static_cast<float>(frame.width));
+        const float fitY = static_cast<float>(view.height) /
+                           (kCellPixels * (static_cast<float>(frame.height) + framePad(frame, map)));
         return std::clamp(std::min(fitX, fitY), kMinZoomFloor, kMaxZoom);
     }
 
@@ -194,7 +213,9 @@ namespace kr::game {
         if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
             return;
         }
-        camera.zoom = clampZoom(camera.zoom, map, view);
+        // The whole map's floor, not the frame's: a frame that changes with the fog must never zoom the view.
+        const CameraMap wholeMap{map.width, map.height, map.topPad};
+        camera.zoom = std::clamp(camera.zoom, minZoom(wholeMap, view), kMaxZoom);
         clampCentre(camera, map, view);
     }
 
@@ -223,10 +244,10 @@ namespace kr::game {
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
                       render::Viewport view, const CameraPlacement& placement, float scrollSpeed) noexcept {
         if (input.wasPressed(Key::Backspace)) {
-            camera.zoom = kDefaultZoom;
+            camera.zoom = playerZoom(kDefaultZoom, camera.zoom, map, view);
         }
         applyWheelZoom(camera, input, map, view, placement, scrollSpeed);
-        applyKeyZoom(camera, input, seconds, scrollSpeed);
+        applyKeyZoom(camera, input, seconds, map, view, scrollSpeed);
         applyDrag(camera, input, view, placement);
         applyScroll(camera, input, seconds, placement, scrollSpeed);
         clampCamera(camera, map, view);

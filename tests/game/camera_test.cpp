@@ -189,6 +189,58 @@ TEST_CASE("a window shrunk and grown again keeps the centre and raises the zoom 
     clampCamera(camera, kMap128, kSmallView);
     CHECK(camera.zoom == Approx(minZoom(kMap128, k4)));
 }
+
+TEST_CASE("an explored frame bounds the centre; without one the whole map does", "[game][camera]") {
+    CameraMap map{200, 120, 0.75F, {40, 30, 100, 60}};
+    // Zoom 2 in 1920 x 1080 shows 24 x 13.5 tiles; the frame does not reach row 0, so no pad.
+    const Camera framed = clamped(-500.0F, -500.0F, 2.0F, map, kFullHd);
+    CHECK(framed.centreX == Approx(52.0));
+    CHECK(framed.centreY == Approx(36.75));
+    CHECK(minZoom(map, kFullHd) == Approx(1080.0 / (40.0 * 60.0)));
+    map.frame = {}; // classic: the whole map with its top pad
+    const Camera whole = clamped(-500.0F, -500.0F, 2.0F, map, kFullHd);
+    CHECK(whole.centreX == Approx(12.0));
+    CHECK(whole.centreY == Approx(6.0));
+}
+
+TEST_CASE("a growing frame leaves the zoom and the centre alone", "[game][camera]") {
+    CameraMap map{200, 120, 0.75F, {60, 40, 40, 24}};
+    // The view (48 x 27 tiles) is larger than the frame: centred on it, the zoom kept.
+    Camera camera = clamped(10.0F, 10.0F, 1.0F, map, kFullHd);
+    CHECK(camera.zoom == 1.0F);
+    CHECK(camera.centreX == Approx(80.0));
+    CHECK(camera.centreY == Approx(52.0));
+    for (const kr::game::CameraFrame grown :
+         {kr::game::CameraFrame{40, 30, 100, 60}, kr::game::CameraFrame{0, 0, 200, 120}}) {
+        const Camera before = camera;
+        map.frame = grown;
+        clampCamera(camera, map, kFullHd);
+        CHECK(camera.zoom == before.zoom);
+        CHECK(camera.centreX == before.centreX);
+        CHECK(camera.centreY == before.centreY);
+    }
+}
+
+TEST_CASE("a frame smaller than the view keeps the zoom; the player's zoom-out is not raised to its floor",
+          "[game][camera]") {
+    CameraMap map{200, 120, 0.75F};
+    Camera camera = clamped(100.0F, 60.0F, 0.4F, map, kFullHd);
+    map.frame = {90, 50, 32, 20}; // its floor, 1080 / (40 * 20) = 1.35, lies above the zoom
+    clampCamera(camera, map, kFullHd);
+    CHECK(camera.zoom == 0.4F);
+    CHECK(camera.centreX == Approx(106.0));
+    CHECK(camera.centreY == Approx(60.0));
+    Input input;
+    input.onPointerMoved({100.0F, 100.0F});
+    input.beginFrame();
+    input.onScroll({0.0F, -1.0F});
+    updateCamera(camera, input, 0.0F, map, kFullHd);
+    CHECK(camera.zoom == 0.4F); // zooming out stops where it is, below the floor
+    input.beginFrame();
+    input.onScroll({0.0F, 1.0F});
+    updateCamera(camera, input, 0.0F, map, kFullHd);
+    CHECK(camera.zoom == Approx(0.4 * 1.0615457));
+}
 TEST_CASE("each wheel notch multiplies the zoom, zooming out is not the inverse", "[game][camera]") {
     CHECK(wheelZoomFactor(1.0F) == Approx(1.0615457)); // 1 + sqrt(6 / 11) / 12
     CHECK(wheelZoomFactor(-1.0F) == Approx(0.9384543));

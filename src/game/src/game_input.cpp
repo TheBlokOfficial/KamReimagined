@@ -101,6 +101,7 @@ namespace kr::game {
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                            const MapRect& map, GameSession& session, PanelUi* panel,
                            const std::optional<ScreenPointer>& screen, bool worldInput) {
+        syncCameraFrame(session.world());
         if (!worldInput) {
             updateFrozen(input, seconds, map, panel);
             return;
@@ -153,7 +154,26 @@ namespace kr::game {
     }
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
+        const CameraFrame frame = m_cameraMap.frame;
         m_cameraMap = cameraMap(terrain);
+        m_cameraMap.frame = frame;
+    }
+
+    void GameInput::syncCameraFrame(const sim::World& world) {
+        // From the fog of this update, before the camera moves, so the bounds are never a frame late and
+        // need no minimap image.
+        const std::uint8_t hand = m_options.localHand;
+        const bool whole = m_minimapClassic || hand >= sim::kMaxPlayers;
+        if (whole != m_frameWhole) {
+            m_frame.reset(); // a whole-map frame would otherwise never shrink back
+            m_frameWhole = whole;
+        }
+        const std::int32_t width = m_cameraMap.width;
+        const std::int32_t height = m_cameraMap.height;
+        const ExploredBox box =
+            whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(hand), width, height);
+        m_frame = nextFrame(m_frame, box, width, height, m_frameSettings, whole);
+        m_cameraMap.frame = {m_frame->x, m_frame->y, m_frame->width, m_frame->height};
     }
 
     void GameInput::validateSelection(const sim::World& world) {
