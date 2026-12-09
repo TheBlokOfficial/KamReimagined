@@ -244,21 +244,13 @@ namespace kr::game {
 
     namespace {
 
-        // Samples before the first change are not drawn but the one just before it (Remake trims the flat
-        // start of a series); a series that never changes is drawn whole.
         ui::ChartLine makeLine(std::uint32_t color, std::string name, std::vector<std::uint32_t> values) {
-            const auto change =
-                std::ranges::find_if(values, [&](std::uint32_t v) { return v != values.front(); });
             ui::ChartLine line;
             line.color = 0xFF000000U | static_cast<std::uint32_t>(color);
             line.name = std::move(name);
-            line.first = change == values.end() || change == values.begin()
-                             ? 0
-                             : static_cast<std::size_t>(change - values.begin()) - 1;
             line.values = std::move(values);
             return line;
         }
-
         std::uint32_t abgr(const data::Rgb8& rgb) {
             return static_cast<std::uint32_t>(rgb.r) | static_cast<std::uint32_t>(rgb.g) << 8 |
                    static_cast<std::uint32_t>(rgb.b) << 16;
@@ -271,6 +263,9 @@ namespace kr::game {
         m_tree.control(m_resultsRoot).visible = kind.has_value();
         if (!kind) {
             m_chartTab = 0;
+            m_chartHiddenTab = 0;
+            m_chartHidden = {};
+            m_tree.chart(m_chart).hidden.clear();
             if (m_tree.modal() == m_resultsRoot) {
                 m_tree.clearModal();
             }
@@ -333,7 +328,13 @@ namespace kr::game {
             button.down = tab == m_chartTab;
         }
         ui::ChartState& chart = m_tree.chart(m_chart);
-        chart = {};
+        if (m_chartHiddenTab != m_chartTab) {
+            m_chartHidden[static_cast<std::size_t>(m_chartHiddenTab)] = std::move(chart.hidden);
+            chart.hidden = m_chartHidden[static_cast<std::size_t>(m_chartTab)];
+            m_chartHiddenTab = m_chartTab;
+        }
+        chart.lines.clear();
+        chart.minSeconds = 0;
         chart.maxSeconds = static_cast<std::uint32_t>(m_tickCount / 10);
         // Each tab names what it plots; only Resources counts produced quantity.
         chart.yTitle = m_texts.text(m_chartTab == kChartTabCount - 1
@@ -370,6 +371,7 @@ namespace kr::game {
                 }
             }
         }
+        ui::trimChartToFirstVariation(chart);
         m_tree.setModal(m_resultsRoot);
     }
 

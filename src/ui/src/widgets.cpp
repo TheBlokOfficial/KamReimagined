@@ -464,7 +464,8 @@ namespace kr::ui {
         const Control& c = m_controls[id];
         return c.enabled && shown(id) &&
                (c.kind == ControlKind::Button || c.kind == ControlKind::Radio ||
-                c.kind == ControlKind::Checkbox || (c.kind == ControlKind::Image && c.interactive));
+                c.kind == ControlKind::Checkbox || c.kind == ControlKind::Chart ||
+                (c.kind == ControlKind::Image && c.interactive));
     }
 
     // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
@@ -493,7 +494,7 @@ namespace kr::ui {
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
                               c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
                               c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap ||
-                              c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Chart || c.interactive || !c.hint.empty());
             if (!takes || !shown(id)) {
                 continue;
             }
@@ -563,6 +564,10 @@ namespace kr::ui {
         const int pointerX = static_cast<int>(std::floor(pointer.x)) * 100 / m_pointerScale;
         const int pointerY = static_cast<int>(std::floor(pointer.y)) * 100 / m_pointerScale;
         m_hovered = input.pointerInside() ? hitTest(pointerX, pointerY) : kNoControl;
+        for (auto& [id, chart] : m_charts) {
+            chart.hoverLine =
+                id == m_hovered ? chartLegendRowAt(chart, absoluteBox(id), pointerX, pointerY) : -1;
+        }
 
         // Track bars: a left press in the bar strip starts a drag, the value follows the pointer while the
         // button is held and the pointer is within the strip's rows, the wheel steps by one.
@@ -653,6 +658,16 @@ namespace kr::ui {
                     Control& box = m_controls[m_pressed];
                     box.value = box.value == 0 ? 1 : 0;
                     result.checkChanges.push_back({m_pressed, box.value != 0});
+                } else if (m_hovered == m_pressed && clickable(m_pressed) &&
+                           m_controls[m_pressed].kind == ControlKind::Chart) {
+                    // A release on a legend row shows or hides that line.
+                    ChartState& chart = m_charts.at(m_pressed);
+                    if (const int row = chartLegendRowAt(chart, absoluteBox(m_pressed), pointerX, pointerY);
+                        row >= 0) {
+                        chart.hidden.resize(chart.lines.size(), false);
+                        chart.hidden[static_cast<std::size_t>(row)] =
+                            !chart.hidden[static_cast<std::size_t>(row)];
+                    }
                 } else if (m_hovered == m_pressed && clickable(m_pressed)) {
                     result.clicks.push_back({m_pressed, button, input.modifiersAtRelease(button)});
                     if (const Control& clicked = m_controls[m_pressed]; clicked.kind == ControlKind::Button) {
@@ -1222,35 +1237,81 @@ namespace kr::ui {
         }
     }
 
+    void trimChartToFirstVariation(ChartState& chart) {
+        std::size_t maxLength = 0;
+        for (const ChartLine& line : chart.lines) {
+            maxLength = std::max(maxLength, line.values.size());
+        }
+        // The stored value is K - 1 of the earliest variation, but a later line replaces it only when its K
+        // is below the stored value, so a line whose K equals it does not (kept from the original).
+        long long stored = -1;
+        for (const ChartLine& line : chart.lines) {
+            const auto& values = line.values;
+            for (std::size_t k = 1; k < values.size(); ++k) {
+                if (values[k] != values.front()) {
+                    if (stored == -1 || static_cast<long long>(k) < stored) {
+                        stored = static_cast<long long>(k) - 1;
+                    }
+                    break;
+                }
+            }
+        }
+        chart.minSeconds = 0;
+        if (stored <= 0) {
+            return;
+        }
+        // Five percent of the rest before the variation, rounded half up, at least one sample.
+        const long long margin =
+            std::max<long long>(1, (static_cast<long long>(maxLength) - stored + 10) / 20);
+        const auto start = static_cast<std::size_t>(std::max<long long>(0, stored - margin));
+        for (ChartLine& line : chart.lines) {
+            line.values.erase(line.values.begin(), line.values.begin() + static_cast<std::ptrdiff_t>(std::min(
+                                                                             start, line.values.size())));
+        }
+        const std::uint64_t length = maxLength;
+        chart.minSeconds =
+            static_cast<std::uint32_t>((2ULL * start * chart.maxSeconds + length) / (2ULL * length));
+    }
+
+    int chartLegendRowAt(const ChartState& chart, Box abs, int x, int y) {
+        const int top = abs.y + 8;
+        if (x < abs.x + abs.width - kChartLegendWidth + 5 || y < top) {
+            return -1;
+        }
+        const int row = (y - top) / kChartLegendRow;
+        return row < static_cast<int>(chart.lines.size()) ? row : -1;
+    }
+
     // TKMChart: a white outlined plot with dashed grid lines at round quantity and time steps (labels on the
-    // left and below, ticks under the plot) and a legend box in the last kLegendWidth pixels.
+    // left and below, ticks under the plot) and a legend column to the right of it. Only the lines not hidden
+    // in the legend are drawn and count towards the scale; the line under the pointer in the legend is pink
+    // and drawn again 3 px wide on top.
     void UiTree::drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const {
-        constexpr int kLegendWidth = 150;
-        constexpr int kLeft = 50;
-        constexpr int kTop = 28;
-        constexpr int kBottom = 24;
-        constexpr int kRowHeight = 20;
         drawBevel(list, abs, 0.75F, 0.4F);
-        const auto text = [&](FontId font, const std::string& line, int x, int y, TextAlign align,
-                              int width) {
+        const auto text = [&](FontId font, const std::string& line, int x, int y, TextAlign align, int width,
+                              std::uint32_t color = kWhite) {
             TextOptions options;
             options.align = align;
             options.boxWidth = width;
+            options.defaultColor = color;
             drawText(list, font, line, x, y, options, width);
         };
         if (state.lines.empty()) {
             text(FontId::Grey, state.noData, abs.x, abs.y + abs.height / 2 - 6, TextAlign::Center, abs.width);
             return;
         }
-        const int left = abs.x + kLeft;
-        const int top = abs.y + kTop;
-        const int width = abs.width - kLegendWidth - kLeft - 10;
-        const int height = abs.height - kTop - kBottom;
+        const int left = abs.x + kChartPlotLeft;
+        const int top = abs.y;
+        const int width = abs.width - kChartLegendWidth - kChartPlotLeft;
+        const int height = abs.height - kChartPlotBottom;
         text(FontId::Outline, state.yTitle, left + 5, top + 5, TextAlign::Left, width);
-        std::uint64_t peak = 1;
+        std::uint64_t peak = 0;
         std::size_t samples = 0;
-        for (const ChartLine& line : state.lines) {
-            peak = std::max<std::uint64_t>(peak, *std::ranges::max_element(line.values));
+        for (std::size_t i = 0; i < state.lines.size(); ++i) {
+            const ChartLine& line = state.lines[i];
+            if (!state.isHidden(i) && !line.values.empty()) {
+                peak = std::max<std::uint64_t>(peak, *std::ranges::max_element(line.values));
+            }
             samples = std::max(samples, line.values.size());
         }
         // The scale tops out 10 % above the peak, at least one unit above it.
@@ -1261,17 +1322,18 @@ namespace kr::ui {
             valueStep *= five ? 5 : 2;
         }
         // Time steps 30 s, 1, 5, 10, 15, 30 min, 1 h, then doubling, up to the first that gives fewer than 7.
+        const std::uint32_t span = std::max<std::uint32_t>(state.maxSeconds - state.minSeconds, 1);
         constexpr std::uint32_t kTimeSteps[] = {30, 60, 300, 600, 900, 1800, 3600};
         std::uint32_t timeStep = kTimeSteps[std::size(kTimeSteps) - 1];
         bool found = false;
         for (const std::uint32_t candidate : kTimeSteps) {
-            if (state.maxSeconds / candidate < 7) {
+            if (span / candidate < 7) {
                 timeStep = candidate;
                 found = true;
                 break;
             }
         }
-        while (!found && state.maxSeconds / timeStep >= 7) {
+        while (!found && span / timeStep >= 7) {
             timeStep *= 2;
         }
         const UiColor white = colorOf(kWhite);
@@ -1288,32 +1350,58 @@ namespace kr::ui {
         for (std::uint64_t value = 0; value <= scaleTop; value += valueStep) {
             const int y = top + height - static_cast<int>(height * value / scaleTop);
             dashes(left, y, width, true, gridH);
-            text(FontId::Grey, std::to_string(value), abs.x, y - 6, TextAlign::Right, kLeft - 4);
+            text(FontId::Grey, std::to_string(value), abs.x, y - 6, TextAlign::Right, kChartPlotLeft - 5);
         }
-        for (std::uint32_t seconds = 0; seconds <= state.maxSeconds; seconds += timeStep) {
-            const int x = left + static_cast<int>(static_cast<std::uint64_t>(width) * seconds /
-                                                  std::max<std::uint32_t>(state.maxSeconds, 1));
-            dashes(x, top, height, false, gridV);
-            list.fillRect({x, top + height, 2, 5, white});
+        // A tick, its time label and the dashed line up the plot; the peacetime end is drawn in gold.
+        const auto timeMark = [&](std::uint32_t seconds, bool peace) {
+            const int x = left + static_cast<int>(static_cast<std::uint64_t>(width) *
+                                                  (seconds - state.minSeconds) / span);
+            const UiColor lineColor = peace ? colorOf(0xFF0080B0U) : gridV;
+            const std::uint32_t labelColor = peace ? 0xFF00B0FFU : kWhite;
+            dashes(x, top, height, false, lineColor);
+            list.fillRect({x, top + height - 2, 2, 5, peace ? lineColor : white});
             char time[16];
             std::snprintf(time, sizeof time, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60, seconds % 60);
-            text(FontId::Grey, time, x - 30, top + height + 6, TextAlign::Center, 60);
+            text(FontId::Game, time, x - 30, top + height + 4, TextAlign::Center, 60, labelColor);
+            if (peace) {
+                text(FontId::Game, state.peaceText, x - 3 - 60, top + height + 4, TextAlign::Right, 60,
+                     labelColor);
+            }
+        };
+        if (state.maxSeconds > state.minSeconds) {
+            if (state.peaceSeconds != 0 && state.peaceSeconds >= state.minSeconds &&
+                state.peaceSeconds <= state.maxSeconds) {
+                for (std::uint32_t back = 0; back <= (state.peaceSeconds - state.minSeconds) / timeStep;
+                     ++back) {
+                    timeMark(state.peaceSeconds - back * timeStep, back == 0);
+                }
+                for (std::uint32_t ahead = 1; ahead <= (state.maxSeconds - state.peaceSeconds) / timeStep;
+                     ++ahead) {
+                    timeMark(state.peaceSeconds + ahead * timeStep, false);
+                }
+            } else {
+                for (std::uint32_t seconds = (state.minSeconds + timeStep - 1) / timeStep * timeStep;
+                     seconds <= state.maxSeconds; seconds += timeStep) {
+                    timeMark(seconds, false);
+                }
+            }
         }
-        list.fillRect({left, top, width, 1, white});
-        list.fillRect({left, top + height, width + 1, 1, white});
-        list.fillRect({left, top, 1, height, white});
-        list.fillRect({left + width, top, 1, height, white});
-        const int legendX = abs.x + abs.width - kLegendWidth + 5;
-        const int legendHeight = static_cast<int>(state.lines.size()) * kRowHeight + 4;
+        const int legendX = left + width + 5;
+        const int legendHeight = static_cast<int>(state.lines.size()) * kChartLegendRow + 6;
         const UiColor legendBack{0.188F, 0.188F, 0.188F, 0.125F};
         const UiColor legendEdge{0.5F, 0.5F, 0.5F, 1.0F};
-        list.fillRect({legendX, top, kLegendWidth - 10, legendHeight, legendBack});
-        list.fillRect({legendX, top, kLegendWidth - 10, 1, legendEdge});
-        list.fillRect({legendX, top + legendHeight - 1, kLegendWidth - 10, 1, legendEdge});
+        list.fillRect({legendX, top, kChartLegendWidth, legendHeight, legendBack});
+        list.fillRect({legendX, top, kChartLegendWidth, 1, legendEdge});
+        list.fillRect({legendX, top + legendHeight - 1, kChartLegendWidth, 1, legendEdge});
         list.fillRect({legendX, top, 1, legendHeight, legendEdge});
-        list.fillRect({legendX + kLegendWidth - 11, top, 1, legendHeight, legendEdge});
-        int legendY = top + 2;
-        for (const ChartLine& line : state.lines) {
+        list.fillRect({legendX + kChartLegendWidth - 1, top, 1, legendHeight, legendEdge});
+
+        const UiFont& marks = m_assets.fonts[static_cast<std::size_t>(FontId::Grey)];
+        const int checkSize =
+            (marks.font != nullptr ? measureText(*marks.font, marks.atlasSet, "v").height : 0) + 1;
+        constexpr std::uint32_t kPink = 0xFFFF00FFU;
+        constexpr std::uint32_t kDarkPink = 0xFFAA00AAU;
+        const auto lineColor = [&](const ChartLine& line) {
             UiColor color = colorOf(line.color);
             // A line is never darker than brightness 0.3 (HSB value), so it stays readable on the plot.
             const float brightest = std::max({color.r, color.g, color.b});
@@ -1323,29 +1411,70 @@ namespace kr::ui {
                 color.g = brightest > 0.0F ? color.g * lift : 0.3F;
                 color.b = brightest > 0.0F ? color.b * lift : 0.3F;
             }
+            // One too close to the highlight colour would vanish when highlighted.
+            const UiColor pink = colorOf(kPink);
+            const float distance =
+                std::sqrt((color.r - pink.r) * (color.r - pink.r) + (color.g - pink.g) * (color.g - pink.g) +
+                          (color.b - pink.b) * (color.b - pink.b));
+            return distance < 0.1F ? colorOf(kDarkPink) : color;
+        };
+        const auto plot = [&](const ChartLine& line, const UiColor& color, int thickness) {
             const auto at = [&](std::size_t index) {
-                const std::size_t span = std::max<std::size_t>(samples, 2) - 1;
+                const std::size_t steps = std::max<std::size_t>(samples, 2) - 1;
                 return render::UiPoint{
-                    left + static_cast<int>(width * index / span),
+                    left + static_cast<int>(width * index / steps),
                     top + height -
                         static_cast<int>(height * static_cast<std::uint64_t>(line.values[index]) / scaleTop)};
             };
-            // A GL wide line is 2 px thick across its minor axis: a steep segment is 2 px wide, not 2 px tall
-            // (and so about 1 px thick), and the segments join without gaps.
-            for (std::size_t i = line.first + 1; i < line.values.size(); ++i) {
+            // A GL wide line is `thickness` px thick across its minor axis: a steep segment is that many px
+            // wide, not tall (and so about 1 px thick), and the segments join without gaps.
+            for (std::size_t i = 1; i < line.values.size(); ++i) {
                 const render::UiPoint from = at(i - 1);
                 const render::UiPoint to = at(i);
                 const bool flat = std::abs(to.x - from.x) >= std::abs(to.y - from.y);
-                const int dx = flat ? 0 : 2;
-                const int dy = flat ? 2 : 0;
+                const int dx = flat ? 0 : thickness;
+                const int dy = flat ? thickness : 0;
                 list.quad({{from, to, {to.x + dx, to.y + dy}, {from.x + dx, from.y + dy}}, color});
             }
-            list.fillRect({legendX + 6, legendY + 4, 10, 10, color});
-            text(FontId::Game, line.name, legendX + 22, legendY + 2, TextAlign::Left, kLegendWidth - 34);
-            legendY += kRowHeight;
+        };
+        const int boxX = left + width + 10;
+        int legendY = top + 8;
+        for (std::size_t i = 0; i < state.lines.size(); ++i) {
+            const ChartLine& line = state.lines[i];
+            const bool highlighted = state.hoverLine == static_cast<int>(i);
+            const UiColor base = lineColor(line);
+            const UiColor color = highlighted ? colorOf(kPink) : base;
+            const auto channel = [](float v) { return static_cast<std::uint32_t>(v * 255.0F + 0.5F); };
+            const std::uint32_t textColor =
+                highlighted ? kPink
+                            : channel(base.r) | channel(base.g) << 8 | channel(base.b) << 16 | 0xFF000000U;
+            if (!state.isHidden(i)) {
+                plot(line, color, 2);
+            }
+            drawBevel(list, {boxX, legendY, checkSize - 4, checkSize - 4}, 1.0F, 0.3F);
+            const UiColor outline{0.627F, 0.627F, 0.627F, 0.5F};
+            list.fillRect({boxX, legendY, checkSize - 4, 1, outline});
+            list.fillRect({boxX, legendY + checkSize - 5, checkSize - 4, 1, outline});
+            list.fillRect({boxX, legendY, 1, checkSize - 4, outline});
+            list.fillRect({boxX + checkSize - 5, legendY, 1, checkSize - 4, outline});
+            if (!state.isHidden(i)) {
+                text(FontId::Grey, "v", boxX + (checkSize - 4) / 2 - 20, legendY - 1, TextAlign::Center, 40,
+                     textColor);
+            }
+            text(FontId::Game, line.name, boxX + checkSize, legendY, TextAlign::Left,
+                 kChartLegendWidth - 10 - checkSize, textColor);
+            legendY += kChartLegendRow;
         }
+        // The highlighted line goes on top of the others, thicker, to show where it passes under them.
+        if (state.hoverLine >= 0 && state.hoverLine < static_cast<int>(state.lines.size()) &&
+            !state.isHidden(static_cast<std::size_t>(state.hoverLine))) {
+            plot(state.lines[static_cast<std::size_t>(state.hoverLine)], colorOf(kPink), 3);
+        }
+        list.fillRect({left, top, width, 1, white});
+        list.fillRect({left, top + height, width + 1, 1, white});
+        list.fillRect({left, top, 1, height, white});
+        list.fillRect({left + width, top, 1, height, white});
     }
-
     void UiTree::setDrawOrigin(ControlId id) const {
         while (m_controls[id].parent != kNoControl) {
             id = m_controls[id].parent;

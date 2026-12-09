@@ -159,7 +159,7 @@ namespace kr::game {
     inline constexpr std::int32_t kResultsRowCount = 10;
     inline constexpr std::int32_t kResultsBackplateSprite = 18;
     inline constexpr std::int32_t kResultsRowsX =
-        40; // the parchment starts 10 px left of it, at the 30 px margin
+        20; // the parchment starts 10 px left of it, at the 10 px margin
     inline constexpr std::int32_t kResultsRowsY = 146;
     inline constexpr std::int32_t kResultsBackplateWidth = 385;
     inline constexpr std::int32_t kResultsBackplateHeight = 399;
@@ -175,19 +175,19 @@ namespace kr::game {
     inline constexpr std::uint32_t kStatsShowHintText = 1172;
     inline constexpr float kResultsDimAlpha = 0.625F; // Remake's $A0000000 shape
     // The chart panel: one row of four icon-only flat tabs (53 Army, 588 Citizens, 587 Houses, 360 Resources)
-    // spanning the chart's width, the chart under them, its bottom level with the parchment's. Texts 266-269
-    // name the tabs and head the chart, 270 heads the Resources chart, 271 is an empty chart and 272 the
-    // local hand's line. Margins are 30 px on the layout's sides, 20 between the parchment and the chart.
+    // spanning the chart's width, the 610 x 574 chart under them at x 400, 5 px right of the parchment, as in
+    // Remake. Texts 266-269 name the tabs and head the chart, 270 heads the Resources chart, 271 is an empty
+    // chart and 272 the local hand's line.
     inline constexpr std::int32_t kChartTabCount = 4;
     inline constexpr std::array<std::int32_t, kChartTabCount> kChartTabIcons = {53, 588, 587, 360};
-    inline constexpr std::int32_t kChartPanelX = 435;
-    inline constexpr std::int32_t kChartPanelY = 136;
-    inline constexpr std::int32_t kChartTabWidth = 136;
+    inline constexpr std::int32_t kChartPanelX = 400;
+    inline constexpr std::int32_t kChartPanelY = 110;
+    inline constexpr std::int32_t kChartTabWidth = 148;
     inline constexpr std::int32_t kChartTabHeight = 32;
-    inline constexpr std::int32_t kChartTabGap = 5;
+    inline constexpr std::int32_t kChartTabGap = 6;
     inline constexpr std::int32_t kChartY = 36;
-    inline constexpr std::int32_t kChartWidth = 559;
-    inline constexpr std::int32_t kChartHeight = 363;
+    inline constexpr std::int32_t kChartWidth = 610;
+    inline constexpr std::int32_t kChartHeight = 574;
     inline constexpr std::uint32_t kChartTitleText = 266; // + tab
     inline constexpr std::uint32_t kChartAxisText = 270;
     inline constexpr std::uint32_t kChartNoDataText = 271;
@@ -620,6 +620,10 @@ namespace kr::game {
         std::array<ui::ControlId, kChartTabCount> m_chartTabs{};
         ui::ControlId m_chart = ui::kNoControl;
         std::int32_t m_chartTab = 0; // opens on Army
+        // The legend toggles of the tabs not shown, kept until the results screen closes; those of the shown
+        // tab are in the chart's own state.
+        std::array<std::vector<bool>, kChartTabCount> m_chartHidden;
+        std::int32_t m_chartHiddenTab = 0; // the tab whose toggles the chart's state holds
         std::optional<ui::GroupPanelModel> m_group;
         float m_flagClock = 0.0F; // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;
