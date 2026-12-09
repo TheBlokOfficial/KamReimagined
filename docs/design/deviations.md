@@ -29,7 +29,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d59"></a>
 - **#59 Aktywna pauza:** kamera, panele i rozkazy działają, rozkazy czekają w kolejce do wznowienia i są widoczne jako „duchy”.
 <a id="d66"></a>
-- **#66 Minimapa:** przycięta do odkrytego obszaru gracza w proporcjach całej mapy (pasy przezroczyste jak w Remake, stałe od pierwszej klatki), drogi w neutralnym kolorze, cywile pominięci, krawędzie widoku kamery trzymają się wycinka (zbFull Remake względem wycinka), więc kamera nie zdradza krawędzi mapy ([ADR-0032](../decisions/0032-minimap.md)).
+- **#66 Minimapa:** przycięta do odkrytego obszaru gracza w proporcjach całej mapy (pasy przezroczyste jak w Remake, stałe od pierwszej klatki), drogi w neutralnym kolorze, cywile pominięci, wycinek śledzi odkryty obszar ze stałym marginesem czarnych pól, krawędzie widoku kamery trzymają się obszaru, który rośnie z wycinkiem, nigdy nie maleje i zawsze mieści widok (zbFull Remake względem tego obszaru), więc odkrywanie nie przesuwa kamery ani nie zmienia przybliżenia, a kamera nie zdradza krawędzi mapy ([ADR-0032](../decisions/0032-minimap.md)).
 <a id="d67"></a>
 - **#67 Serwer multiplayer:** serwer lokalny z gry jak w Remake'u oraz osobny build serwera dedykowanego (kierunek, realizacja z multiplayerem).
 
@@ -118,6 +118,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#32 Nadrabianie po przycięciu:** najwyżej 0,5 s czasu gry na klatkę, reszta przepada ([ADR-0016](../decisions/0016-scenario-tests-game-speed.md)).
 <a id="d78"></a>
 - **#78 Grunt po wydobytym kamieniu:** odsłonięty grunt ma rodzaj kafla pod spodem także wtedy, gdy to losowa odmiana piasku, ziemi lub śniegu; Remake rozpoznaje tylko kafle podstawowe i w pozostałych przypadkach daje trawę. Decyzja właściciela (09.12): grunt pasuje do otoczenia. Rozwiązanie doraźne dla map z Remake'a; własne mapy dostaną teren wielowarstwowy (#42).
+<a id="d79"></a>
+- **#79 Prędkości gry:** F5–F8 ustawiają x1, x1,5, x3, x10 zamiast 1, 3, 6, 10 z Remake'a; wybór właściciela. Symulacja dostaje zawsze całe ticki, ułamek czasu gry zostaje w pętli gry.
 
 ## Zachowane jak w r16397, bez numeru odstępstwa
 

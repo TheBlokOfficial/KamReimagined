@@ -171,7 +171,7 @@ namespace kr::game {
         Autosave m_autosave; // empty: this match is never autosaved
         SaveAs m_saveAs;     // empty: no hand-made saves
         std::int64_t m_previousNs;
-        int m_speed; // game speed multiplier, x1 at every start; the speed indicator reads it
+        int m_speed; // game speed in tenths (game_speed.hpp), x1 at every start; the speed indicator reads it
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
         bool m_verdictTitled = false;         // the scenario's expectation verdict is in the title
         std::optional<ResultsKind> m_results; // the results screen is up with this headline

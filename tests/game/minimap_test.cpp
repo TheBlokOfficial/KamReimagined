@@ -1,6 +1,7 @@
 #include "minimap.hpp"
 
 #include <kr/game/camera.hpp>
+#include <kr/platform/input.hpp>
 #include <kr/render/terrain_shading.hpp>
 
 #include <catch2/catch_approx.hpp>
@@ -11,6 +12,7 @@
 using namespace kr::game;
 using Catch::Approx;
 using kr::data::MinimapSettings;
+using kr::platform::Input;
 
 namespace {
 
@@ -30,7 +32,13 @@ namespace {
         return bits;
     }
 
-    const MinimapSettings kSettings; // margin 4, minimum 32
+    // The tests' own tuning, independent of the shipped file and the struct's defaults.
+    const MinimapSettings kSettings = [] {
+        MinimapSettings settings;
+        settings.margin = 4;
+        settings.minimumSize = 32;
+        return settings;
+    }();
 
     MinimapFit wholeFit(std::int32_t imageSize, std::int32_t mapWidth, std::int32_t mapHeight) {
         return fitFrame({0, 0, mapWidth, mapHeight}, imageSize, mapWidth, mapHeight);
@@ -109,7 +117,8 @@ TEST_CASE("nextFrame adds the margin, keeps the minimum and clamps to the map", 
     CHECK(nextFrame(std::nullopt, box(1, 1, 2, 2), 20, 24, kSettings, false) == MinimapFrame{0, 0, 20, 24});
 }
 
-TEST_CASE("nextFrame grows only when the box leaves the frame and never shrinks", "[game][minimap]") {
+TEST_CASE("nextFrame grows only when the box with its margin leaves the frame and never shrinks",
+          "[game][minimap]") {
     const MinimapFrame first = nextFrame(std::nullopt, box(100, 100, 110, 110), 200, 200, kSettings, false);
     // Inside the frame, even though the box grew: unchanged.
     CHECK(nextFrame(first, box(95, 95, 115, 115), 200, 200, kSettings, false) == first);
@@ -517,7 +526,160 @@ TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
     const auto shipped =
         kr::data::readMinimapSettings(std::filesystem::path(KR_ASSETS_DIR) / "ui" / "minimap.json");
     REQUIRE(shipped.ok());
-    CHECK(shipped.settings.margin == 4);
-    CHECK(shipped.settings.minimumSize == 32);
     CHECK(shipped.settings.animalColors.size() == 8);
+}
+
+namespace {
+
+    // GameInput's per-update order without input: the frame from the explored box, the reachable frame
+    // from it and the camera, then the clamp.
+    struct ExploreRun {
+        CameraMap map;
+        kr::render::Viewport view{1696, 1080};
+        MinimapSettings settings = kSettings;
+        bool whole = false;
+        Camera camera;
+        std::optional<MinimapFrame> frame;
+        std::optional<CameraFrame> reach;
+
+        void bindAndClamp() {
+            reach = reachFrame(reach, camera, map, view);
+            map.bound = *reach;
+            clampCamera(camera, map, view);
+        }
+
+        void explore(const ExploredBox& explored) {
+            frame = nextFrame(frame, explored, map.width, map.height, settings, whole);
+            map.frame = {frame->x, frame->y, frame->width, frame->height};
+            bindAndClamp();
+        }
+    };
+
+    bool holds(const CameraFrame& outer, const CameraFrame& inner) {
+        return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
+               inner.y + inner.height <= outer.y + outer.height;
+    }
+
+    // The view inside the reachable frame, the pad above row 0 counted where the frame reaches it.
+    bool holdsView(const CameraFrame& reach, const VisibleTiles& view, float pad) {
+        const float top = static_cast<float>(reach.y) - (reach.y == 0 ? pad : 0.0F);
+        return view.x0 >= static_cast<float>(reach.x) && view.y0 >= top &&
+               view.x1 <= static_cast<float>(reach.x + reach.width) &&
+               view.y1 <= static_cast<float>(reach.y + reach.height);
+    }
+
+    ExploreRun startRun(std::int32_t width, std::int32_t height, const ExploredBox& start) {
+        ExploreRun run;
+        run.map = CameraMap{width, height, 1.75F};
+        run.camera.centreX = static_cast<float>(start.x0 + start.x1 + 1) * 0.5F;
+        run.camera.centreY = static_cast<float>(start.y0 + start.y1 + 1) * 0.5F;
+        run.explore(start);
+        return run;
+    }
+
+}
+
+TEST_CASE("exploring never moves the camera or changes its zoom, smaller or larger frame than the view",
+          "[game][minimap][camera]") {
+    struct Case {
+        std::int32_t width;
+        std::int32_t height;
+        ExploredBox start;
+    };
+    for (const Case map : {Case{128, 128, box(30, 60, 49, 79)}, Case{160, 96, box(110, 20, 129, 39)},
+                           Case{128, 128, box(0, 0, 9, 9)}}) {
+        ExploreRun run = startRun(map.width, map.height, map.start);
+        ExploredBox explored = map.start;
+        const Camera start = run.camera;
+        for (int step = 0; step < 80; ++step) {
+            // Asymmetric growth, mostly east, some north and south.
+            switch (step % 5) {
+            case 0:
+            case 1:
+            case 3:
+                explored.x1 = std::min(explored.x1 + 1, map.width - 1);
+                break;
+            case 2:
+                explored.y0 = std::max(explored.y0 - 1, 0);
+                break;
+            default:
+                explored.y1 = std::min(explored.y1 + 1, map.height - 1);
+                break;
+            }
+            const CameraFrame reachBefore = *run.reach;
+            run.explore(explored);
+            REQUIRE(run.camera.zoom == start.zoom);
+            REQUIRE(run.camera.centreX == start.centreX);
+            REQUIRE(run.camera.centreY == start.centreY);
+            CHECK(holds(*run.reach, reachBefore));
+            CHECK(holds(*run.reach, run.map.frame));
+            CHECK(holdsView(*run.reach, visibleTiles(run.camera, run.view), run.map.topPad));
+            // The white rectangle stays closed inside the drawn area even where the view passes the frame.
+            const MinimapFit fit = fitFrame(*run.frame, 176, map.width, map.height);
+            const VisibleTiles seen = visibleTiles(run.camera, run.view);
+            checkClosedInside(fit, edgesOf(fit, seen));
+        }
+    }
+}
+
+TEST_CASE("after a zoom-out to the floor and back, exploring still never moves the camera",
+          "[game][minimap][camera]") {
+    ExploreRun run = startRun(160, 160, box(40, 40, 99, 99));
+    REQUIRE(run.frame->width > 42); // larger than the 1696-pixel view at zoom 1
+    Input input;
+    const CameraPlacement atCentre{0, false, std::nullopt, true};
+    for (int notch = 0; notch < 60; ++notch) {
+        input.beginFrame();
+        input.onScroll({0.0F, -1.0F});
+        moveCamera(run.camera, input, 0.0F, run.map, run.view, atCentre);
+        run.bindAndClamp();
+        CHECK(holdsView(*run.reach, visibleTiles(run.camera, run.view), run.map.topPad));
+    }
+    CHECK(run.reach->width > run.frame->width); // the wide view widened the bound on x
+    const CameraFrame widened = *run.reach;
+    run.camera.zoom = 1.0F;
+    run.bindAndClamp();
+    CHECK(holds(*run.reach, widened)); // zooming back in does not take the area back
+    const Camera before = run.camera;
+    ExploredBox explored = box(40, 40, 99, 99);
+    for (int step = 0; step < 20; ++step) {
+        explored.x0 -= 1;
+        explored.y1 += 1;
+        run.explore(explored);
+        REQUIRE(run.camera.zoom == before.zoom);
+        REQUIRE(run.camera.centreX == before.centreX);
+        REQUIRE(run.camera.centreY == before.centreY);
+    }
+}
+
+TEST_CASE("classic mode binds the camera to the whole map whatever is explored", "[game][minimap][camera]") {
+    ExploreRun run;
+    run.map = CameraMap{160, 96, 1.75F};
+    run.whole = true;
+    run.camera.centreX = 10.0F;
+    run.camera.centreY = 10.0F;
+    run.explore(box(5, 5, 9, 9));
+    CHECK(*run.reach == CameraFrame{0, 0, 160, 96});
+    Camera whole = run.camera;
+    whole.centreX = 10.0F;
+    whole.centreY = 10.0F;
+    clampCamera(whole, CameraMap{160, 96, 1.75F}, run.view);
+    CHECK(run.camera.centreX == whole.centreX);
+    CHECK(run.camera.centreY == whole.centreY);
+    run.explore(box(5, 5, 60, 40));
+    CHECK(*run.reach == CameraFrame{0, 0, 160, 96});
+}
+
+TEST_CASE("each tile explored past the margin moves that frame edge out by a tile", "[game][minimap]") {
+    for (const std::int32_t margin : {4, 8, 13}) {
+        MinimapSettings settings = kSettings;
+        settings.margin = margin;
+        MinimapFrame frame = nextFrame(std::nullopt, box(60, 60, 100, 100), 200, 200, settings, false);
+        const std::int32_t left = frame.x;
+        for (std::int32_t x1 = 101; x1 < 130; ++x1) {
+            frame = nextFrame(frame, box(60, 60, x1, 100), 200, 200, settings, false);
+            CHECK(frame.x + frame.width - 1 == x1 + margin); // the margin stays whole
+            CHECK(frame.x == left);
+        }
+    }
 }

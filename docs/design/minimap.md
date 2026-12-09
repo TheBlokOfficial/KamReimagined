@@ -13,9 +13,11 @@ or hashed.
 **Frame.** The minimap shows a frame of tiles, not always the whole map. In the default mode the frame is the
 bounding rectangle of the hand's explored tiles plus a margin, at least a minimum size, widened to the whole map's
 aspect (rounded up to whole tiles), centred on the explored box and shifted into the map. When the whole map is
-explored the frame is exactly the map. The frame changes only when the explored box leaves it, grows in one step to
-the smallest aspect-correct frame covering the box and the old frame, and never shrinks, so it does not rescale on every explored tile (players
-disliked Civilization's constant rescaling). The margin (start: 4 tiles) and minimum (start: 32×32) are values in a
+explored the frame is exactly the map. The frame tracks the explored box with its margin: an explored tile past the
+margin moves that edge out by the tile, so the black margin stays the same width; it grows to the smallest
+aspect-correct frame covering the box with its margin and the old frame, and never shrinks (the owner chose this over
+growing in larger, rarer steps). The camera's bound grows from the frame but only ever widens and always holds the
+view, so exploring never moves the camera or changes its zoom. The margin (start: 8 tiles) and minimum (start: 32×32) are values in a
 data file, tuned by the owner in game; no shipped game documents a rule to copy. The minimum also caps the zoom at
 176/32 = 5.5 px per tile. The drawn area has the whole map's aspect, fixed from the first frame: the longer map side
 fills 176 px, the shorter one is centred, and the frame is stretched to it (under 3 % scale error per axis from the
@@ -102,6 +104,6 @@ seen edge has no grey band. The classic-mode checkbox took the place of the opti
 row, and it applies at once, also in a match. Superseded: the camera's view edges, not its centre, are bound to the
 frame (M8 row).
 
-**Tests.** Critical tests in `tests/game/`: the frame rule (growth only when the box leaves the frame, margin, minimum,
+**Tests.** Critical tests in `tests/game/`: the frame rule (growth only when the box with its margin leaves the frame, margin, minimum,
 clamping, whole map), the fit and the pixel-to-tile round trip, the main-colour averaging, and the C++ light function
 against the shader's numbers (edge, water). No pixel tests before the owner accepts the look.

@@ -218,7 +218,7 @@ namespace kr::game {
         void visitDragTile(sim::TilePos tile, bool first, GameSession& session);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
-        void syncCameraFrame(const sim::World& world);
+        void syncCameraFrame(const sim::World& world, render::Viewport view);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                               bool mouseCaptured, const std::optional<ScreenPointer>& screen,
                               bool wheelAtCentre = false);
@@ -252,6 +252,8 @@ namespace kr::game {
         bool m_minimapClassic = false;
         bool m_frameWhole = false; // the rule m_frame grew under
         std::optional<MinimapFrame> m_frame;
+        // The camera's bound (reachFrame): grows with m_frame and with the view, reset with it.
+        std::optional<CameraFrame> m_reach;
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/game/fixed_step_loop.hpp>
 #include <kr/platform/input.hpp>
 
 #include <cstdint>
@@ -7,21 +8,23 @@
 
 namespace kr::game {
 
-    // Game speed as a whole multiplier of simulation time per real time. It only scales the time handed to
-    // the fixed-step loop; the simulation never sees it, so it cannot change the state hash.
-    inline constexpr int kNormalSpeed = 1;
+    // Game speed in tenths of a multiplier of simulation time per real time (FixedStepLoop::kSpeedScale):
+    // 15 is x1.5. It only scales the time handed to the fixed-step loop, which runs whole ticks; the
+    // simulation never sees it, so it cannot change the state hash.
+    inline constexpr int kNormalSpeed = FixedStepLoop::kSpeedScale;
 
-    // The speed F5..F8 select (x1, x3, x6, x10); 0 for any other key.
+    // The speed F5..F8 select (x1, x1.5, x3, x10, the owner's set rather than KaM Remake's x1, x3, x6,
+    // x10); 0 for any other key.
     [[nodiscard]] constexpr int speedForKey(platform::Key key) noexcept {
         switch (key) {
         case platform::Key::F5:
-            return 1;
-        case platform::Key::F6:
-            return 3;
-        case platform::Key::F7:
-            return 6;
-        case platform::Key::F8:
             return 10;
+        case platform::Key::F6:
+            return 15;
+        case platform::Key::F7:
+            return 30;
+        case platform::Key::F8:
+            return 100;
         default:
             return 0;
         }
@@ -47,9 +50,11 @@ namespace kr::game {
         return static_cast<int>((realNs / kSpeedClockStepNs) % kSpeedClockFrames);
     }
 
-    // "x3": the speed label (whole multipliers only, Remake's `##0.##` format without the fraction).
-    [[nodiscard]] inline std::string speedLabel(int speed) {
-        return "x" + std::to_string(speed);
+    // "x3", "x1.5": the speed label from tenths, as Remake's `##0.##` format (no trailing zero).
+    [[nodiscard]] inline std::string speedLabel(int speedTenths) {
+        const int tenths = speedTenths % FixedStepLoop::kSpeedScale;
+        return "x" + std::to_string(speedTenths / FixedStepLoop::kSpeedScale) +
+               (tenths != 0 ? "." + std::to_string(tenths) : "");
     }
 
     // Game time as HH:mm:ss from the tick count (10 ticks a second); hours have at least two digits and no

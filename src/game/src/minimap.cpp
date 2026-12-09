@@ -57,9 +57,12 @@ namespace kr::game {
             return std::max(high - low + 1, settings.minimumSize);
         }
 
-        bool contains(const MinimapFrame& frame, const ExploredBox& box) noexcept {
-            return box.x0 >= frame.x && box.y0 >= frame.y && box.x1 < frame.x + frame.width &&
-                   box.y1 < frame.y + frame.height;
+        // Whether `frame` holds the box with its margin, as far as the map reaches.
+        bool containsWithMargin(const MinimapFrame& frame, const ExploredBox& box, std::int32_t margin,
+                                std::int32_t mapWidth, std::int32_t mapHeight) noexcept {
+            return std::max(box.x0 - margin, 0) >= frame.x && std::max(box.y0 - margin, 0) >= frame.y &&
+                   std::min(box.x1 + margin, mapWidth - 1) < frame.x + frame.width &&
+                   std::min(box.y1 + margin, mapHeight - 1) < frame.y + frame.height;
         }
 
     }
@@ -117,7 +120,10 @@ namespace kr::game {
             frame.y = (mapHeight - frame.height) / 2;
             return frame;
         }
-        if (current && contains(*current, box)) {
+        // The margin is kept whole on every explored tile, not only once the box leaves the frame: the
+        // frame grows tile by tile and its black border stays the same width (the owner's choice over
+        // fewer rescales).
+        if (current && containsWithMargin(*current, box, settings.margin, mapWidth, mapHeight)) {
             return *current;
         }
         // The area to show: the box with its margin and, once there is a frame, that frame too. The new

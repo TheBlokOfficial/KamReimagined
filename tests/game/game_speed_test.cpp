@@ -8,19 +8,19 @@ using kr::platform::Key;
 
 // The F5..F8 speed keys and their scaling, as the scenario-tests spec E5 sets them.
 TEST_CASE("nextSpeed selects the speed of F5..F8", "[game][speed]") {
-    CHECK(nextSpeed(kNormalSpeed, Key::F6) == 3);
-    CHECK(nextSpeed(kNormalSpeed, Key::F7) == 6);
-    CHECK(nextSpeed(3, Key::F8) == 10);
+    CHECK(nextSpeed(kNormalSpeed, Key::F6) == 15);
+    CHECK(nextSpeed(kNormalSpeed, Key::F7) == 30);
+    CHECK(nextSpeed(30, Key::F8) == 100);
 }
 
 TEST_CASE("nextSpeed returns to x1 on the key of the current speed", "[game][speed]") {
-    CHECK(nextSpeed(6, Key::F7) == 1);
-    CHECK(nextSpeed(1, Key::F5) == 1);
-    CHECK(nextSpeed(10, Key::F6) == 3);
+    CHECK(nextSpeed(30, Key::F7) == kNormalSpeed);
+    CHECK(nextSpeed(kNormalSpeed, Key::F5) == kNormalSpeed);
+    CHECK(nextSpeed(100, Key::F6) == 15);
 }
 
 TEST_CASE("nextSpeed ignores other keys", "[game][speed]") {
-    CHECK(nextSpeed(6, Key::F4) == 6);
+    CHECK(nextSpeed(30, Key::F4) == 30);
 }
 
 // The time text of the speed indicator: HH:mm:ss from 10 ticks a second, as scenario-tests E6 sets it.
@@ -41,7 +41,8 @@ TEST_CASE("speedClockFrame turns every 100 ms of real time and wraps after 16 fr
     CHECK(kr::game::speedClockFrame(1'600'000'000) == 0);
 }
 
-TEST_CASE("speedLabel is x and the whole multiplier", "[game][speed]") {
-    CHECK(kr::game::speedLabel(3) == "x3");
-    CHECK(kr::game::speedLabel(10) == "x10");
+TEST_CASE("speedLabel is x and the multiplier, a fraction only when there is one", "[game][speed]") {
+    CHECK(kr::game::speedLabel(30) == "x3");
+    CHECK(kr::game::speedLabel(100) == "x10");
+    CHECK(kr::game::speedLabel(15) == "x1.5");
 }
