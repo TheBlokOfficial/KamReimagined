@@ -48,7 +48,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | P2b | UI | Wykres wyników jak w Remake, reszta: przełączanie serii kliknięciem w legendę, podświetlenie po najechaniu, znacznik końca pokoju, reguła przycinania, rozmiar 610x574 ([badanie](recon/results-memo-recon/research.md)) | ? | | | |
-| P3 | UI | Panel budynku, po kolei w jednym pliku: drwal F1, warsztaty F3, targ F4; kolejność składników tylko w prezentacji ([wspólne](recon/house-panel-recon/common.md), [strony](recon/house-panel-recon/pages.md)) | rozmiary w notatkach | | | |
+| P3 | UI | Panel budynku, po kolei w jednym pliku: warsztaty F1, drwal F3, targ F4 (oznaczenia jak w [stronach](recon/house-panel-recon/pages.md)); kolejność składników tylko w prezentacji ([wspólne](recon/house-panel-recon/common.md), [strony](recon/house-panel-recon/pages.md)) | rozmiary w notatkach | | | |
 | P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
 | P7 | Symulacja | Przejścia terenu przy wydobyciu kamienia: śnieg i ostre krawędzie ([diagnoza](recon/stone-mining-recon/diagnosis.md)) | 350/165 | | | |
 | P10a | Treść | Podgląd mapy w menu jednej misji jak w Remake (rysowany z `.map` i `.dat` przy wyborze, 191x191 sepia, tylko kafle odkryte dla lokacji): generator w `content` z testem ([badanie](recon/menu-preview-recon/research.md)) | 450/330 | | | |
