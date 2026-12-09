@@ -94,8 +94,10 @@ namespace kr::render {
 
     // How a sprite shaded per pixel (fogFootCode) takes the fog: every pixel takes the fog of the ground
     // under it, like the terrain beside it (the fog is a pure overlay); the foot row and span are unused.
+    // Fade: the pixel is not greyed but faded out (colour and alpha) by the visible coverage of its ground.
     enum class FogFoot : std::uint32_t {
         Ground = 0,
+        Fade = 1,
     };
 
     // SpriteInstance::reserved0 of a sprite shaded per pixel; reserved1 then holds fogFootSpan and reserved2
