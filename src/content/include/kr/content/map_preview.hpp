@@ -1,0 +1,79 @@
+#pragma once
+
+#include <kr/data/color.hpp>
+#include <kr/data/house_types.hpp>
+#include <kr/data/map_file.hpp>
+#include <kr/data/mission_script.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace kr::content {
+
+    struct SimData;
+
+    // The menu's minimap of a mission, drawn from its .map and .dat alone the way KaM Remake's map preview
+    // does: base tile colour lit by the height slope, tiles a location owns in its flag colour, only the
+    // tiles revealed for the chosen location, all toned sepia. Not simulation state; the output is a pure
+    // function of the inputs.
+
+    // What the preview needs to know about the script ids of a .dat, plain data so the menu needs no sim.
+    struct MapPreviewRules {
+        struct House {
+            data::HousePlan plan{}; // KaM Remake's PlanYX; non-empty tiles become the location's
+            std::int16_t sight = 0; // reveal radius in tiles
+        };
+        struct Unit {
+            bool animal = false;    // animals of SET_UNIT neither own nor reveal
+            std::int16_t sight = 0; // reveal radius in tiles
+        };
+        std::vector<std::optional<House>> houses; // by SET_HOUSE script id; nullopt: no such house
+        std::vector<std::optional<Unit>> units;   // by SET_UNIT script id; nullopt: no such unit
+        std::vector<std::optional<Unit>> groups;  // by SET_GROUP script id; nullopt: no such unit
+        std::vector<data::Rgb8> tileColors;       // main colour by base tile id; black past the end
+    };
+
+    // The rules from the loaded game data; `tileColors` is the tileset's mean colour per tile id.
+    [[nodiscard]] MapPreviewRules makeMapPreviewRules(const SimData& data,
+                                                      std::vector<data::Rgb8> tileColors);
+
+    struct MapPreviewTile {
+        int x = 0; // 0-based tile coordinates as in the .dat
+        int y = 0;
+
+        friend bool operator==(const MapPreviewTile&, const MapPreviewTile&) = default;
+    };
+
+    // An RGBA8 image, rows from the top, 4 bytes per pixel in R, G, B, A order.
+    struct MapPreviewImage {
+        int width = 0;
+        int height = 0;
+        std::vector<std::uint8_t> rgba; // width * height * 4
+    };
+
+    struct MapPreview {
+        // One pixel per map tile: (verticesX - 1) x (verticesY - 1), every pixel opaque. Unrevealed tiles are
+        // black.
+        MapPreviewImage image;
+        // CENTER_SCREEN of each location, indexed like the `handColors` given; nullopt without one.
+        std::vector<std::optional<MapPreviewTile>> starts;
+    };
+
+    // Draws `map` with the `commands` of its .dat, revealed for location `revealFor`. `handColors[i]` is the
+    // flag colour of location i (the caller resolves SET_MAP_COLOR / SET_RGB_COLOR and the player's choice);
+    // tiles owned by a location without an entry show their terrain. Commands keep KaM Remake's preview
+    // reading, quirks included: missing or non-numeric parameters count as -1, so a SET_STOCK without a
+    // third parameter changes nothing. A map without tiles gives an empty image.
+    [[nodiscard]] MapPreview renderMapPreview(const data::MapFile& map,
+                                              std::span<const data::MissionCommand> commands,
+                                              const MapPreviewRules& rules, int revealFor,
+                                              std::span<const data::Rgb8> handColors);
+
+    // `image` scaled into a `side` x `side` square as KaM Remake's minimap view does: the longer side fills
+    // it, the shorter is centred, each pixel samples the nearest source pixel; the margins are transparent
+    // (alpha 0). An empty image or a side below 1 gives an empty image.
+    [[nodiscard]] MapPreviewImage fitMapPreview(const MapPreviewImage& image, int side);
+
+}

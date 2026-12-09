@@ -1,0 +1,130 @@
+#include <kr/content/map_preview.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+    using kr::content::MapPreviewImage;
+    using kr::content::MapPreviewRules;
+    using kr::data::Rgb8;
+
+    // A flat map of `x` x `y` vertices, every tile id 0.
+    kr::data::MapFile flatMap(std::int32_t x, std::int32_t y) {
+        kr::data::MapFile map;
+        map.verticesX = x;
+        map.verticesY = y;
+        map.tiles.resize(static_cast<std::size_t>(x) * static_cast<std::size_t>(y));
+        return map;
+    }
+
+    MapPreviewRules testRules() {
+        MapPreviewRules rules;
+        rules.tileColors = {Rgb8{.r = 100, .g = 50, .b = 20}};
+        MapPreviewRules::House house;
+        house.plan[3][2] = kr::data::HousePlanTile::Entrance; // the house position
+        house.plan[2][1] = kr::data::HousePlanTile::House;
+        house.sight = 0;
+        rules.houses = {house};
+        rules.units = {MapPreviewRules::Unit{.animal = false, .sight = 1},
+                       MapPreviewRules::Unit{.animal = true, .sight = 5}};
+        rules.groups = {MapPreviewRules::Unit{.animal = false, .sight = 1}};
+        return rules;
+    }
+
+    std::vector<kr::data::MissionCommand> script(std::string_view text) {
+        return kr::data::tokenizeMission(text);
+    }
+
+    std::array<std::uint8_t, 4> pixel(const MapPreviewImage& image, int x, int y) {
+        const auto at = (static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
+                         static_cast<std::size_t>(x)) *
+                        4;
+        return {image.rgba[at], image.rgba[at + 1], image.rgba[at + 2], image.rgba[at + 3]};
+    }
+
+    constexpr std::array<std::uint8_t, 4> kBlack{0, 0, 0, 255};
+    const std::vector<Rgb8> kHandColors{Rgb8{.r = 200, .g = 0, .b = 0}, Rgb8{.r = 0, .g = 0, .b = 200}};
+
+}
+
+TEST_CASE("renderMapPreview: one opaque pixel per tile, unrevealed tiles black", "[content][maps]") {
+    const auto map = flatMap(4, 3);
+    const auto commands = script("!SET_CURR_PLAYER 1 !CLEAR_UP 255");
+    const auto preview = kr::content::renderMapPreview(map, commands, testRules(), 0, kHandColors);
+    REQUIRE(preview.image.width == 3);
+    REQUIRE(preview.image.height == 2);
+    REQUIRE(preview.image.rgba.size() == 3 * 2 * 4);
+    for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 3; ++x) {
+            CHECK(pixel(preview.image, x, y) == kBlack); // revealed for location 1 only
+        }
+    }
+    CHECK(kr::content::renderMapPreview(flatMap(1, 1), commands, testRules(), 0, kHandColors)
+              .image.rgba.empty());
+}
+
+TEST_CASE("renderMapPreview: terrain light, owners and sepia as KaM Remake", "[content][maps]") {
+    auto map = flatMap(4, 3);
+    map.tiles[1].height = 22; // vertex (1, 0): tile (1, 0) lit +64, tile (2, 0) has it as west neighbour
+    const auto commands = script("!SET_CURR_PLAYER 0 !CLEAR_UP 255 !SET_STREET 2 1 !CENTER_SCREEN 1 1");
+    const auto preview = kr::content::renderMapPreview(map, commands, testRules(), 0, kHandColors);
+    // (100, 50, 20) toned: sepia matrix, then 40 % mixed into 60 % of the original.
+    CHECK(pixel(preview.image, 0, 0) == std::array<std::uint8_t, 4>{93, 59, 35, 255});
+    CHECK(pixel(preview.image, 1, 0) == std::array<std::uint8_t, 4>{166, 128, 97, 255}); // +64
+    CHECK(pixel(preview.image, 2, 0) == std::array<std::uint8_t, 4>{57, 25, 11, 255});   // -32
+    CHECK(pixel(preview.image, 2, 1) == std::array<std::uint8_t, 4>{152, 28, 22, 255});  // hand 0's road
+    REQUIRE(preview.starts.size() == 2);
+    CHECK(preview.starts[0] == kr::content::MapPreviewTile{1, 1});
+    CHECK_FALSE(preview.starts[1].has_value());
+
+    const auto again = kr::content::renderMapPreview(map, commands, testRules(), 0, kHandColors);
+    CHECK(again.image.rgba == preview.image.rgba);
+}
+
+TEST_CASE("renderMapPreview: units and houses own their tiles and reveal discs", "[content][maps]") {
+    const auto map = flatMap(8, 8);
+    const auto commands = script("!SET_CURR_PLAYER 0 !SET_UNIT 0 1 1 !SET_UNIT 1 5 5 !SET_HOUSE 0 5 2 "
+                                 "!SET_CURR_PLAYER 1 !SET_UNIT 0 6 6");
+    const auto preview = kr::content::renderMapPreview(map, commands, testRules(), 0, kHandColors);
+    const std::array<std::uint8_t, 4> owned{152, 28, 22, 255};
+    const std::array<std::uint8_t, 4> terrain{93, 59, 35, 255};
+    CHECK(pixel(preview.image, 1, 1) == owned);   // the unit
+    CHECK(pixel(preview.image, 0, 1) == terrain); // its sight 1 disc
+    CHECK(pixel(preview.image, 1, 2) == terrain);
+    CHECK(pixel(preview.image, 0, 0) == kBlack); // outside the disc
+    CHECK(pixel(preview.image, 5, 5) == kBlack); // an animal neither owns nor reveals
+    CHECK(pixel(preview.image, 5, 2) == owned);  // house position, sight 0 reveals it alone
+    CHECK(pixel(preview.image, 4, 1) == kBlack); // owned plan tile, but not revealed
+    CHECK(pixel(preview.image, 6, 6) == kBlack); // location 1's unit: not revealed for 0
+
+    const auto forOne = kr::content::renderMapPreview(map, commands, testRules(), 1, kHandColors);
+    CHECK(pixel(forOne.image, 6, 6) == std::array<std::uint8_t, 4>{15, 14, 130, 255}); // (0, 0, 200) toned
+    CHECK(pixel(forOne.image, 1, 1) == kBlack);
+}
+
+TEST_CASE("fitMapPreview keeps the aspect and centres the shorter side", "[content][maps]") {
+    MapPreviewImage image{.width = 4, .height = 2, .rgba = {}};
+    for (std::uint8_t i = 0; i < 8; ++i) {
+        image.rgba.insert(image.rgba.end(), {i, 0, 0, 255});
+    }
+    const auto fitted = kr::content::fitMapPreview(image, 4);
+    REQUIRE(fitted.width == 4);
+    REQUIRE(fitted.height == 4);
+    CHECK(pixel(fitted, 0, 0) == std::array<std::uint8_t, 4>{0, 0, 0, 0}); // transparent margin
+    CHECK(pixel(fitted, 0, 1) == std::array<std::uint8_t, 4>{0, 0, 0, 255});
+    CHECK(pixel(fitted, 3, 2) == std::array<std::uint8_t, 4>{7, 0, 0, 255});
+    CHECK(pixel(fitted, 3, 3) == std::array<std::uint8_t, 4>{0, 0, 0, 0});
+
+    const auto big = kr::content::fitMapPreview(image, 191);
+    REQUIRE(big.rgba.size() == std::size_t{191} * 191 * 4);
+    CHECK(pixel(big, 0, 46)[3] == 0); // 191 * 2 / 4 = 95.5 rounds to even: 96 rows from row 47
+    CHECK(pixel(big, 0, 47)[3] == 255);
+    CHECK(pixel(big, 0, 142)[3] == 255);
+    CHECK(pixel(big, 0, 143)[3] == 0);
+}

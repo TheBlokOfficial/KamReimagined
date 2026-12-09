@@ -6,6 +6,7 @@ kr_add_module(content
         src/controller_set.cpp
         src/map_catalog.cpp
         src/map_locations.cpp
+        src/map_preview.cpp
         src/match_assembly.cpp
         src/mission_ai.cpp
         src/mission_terrain.cpp
