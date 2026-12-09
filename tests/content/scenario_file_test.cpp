@@ -123,7 +123,7 @@ namespace {
     { "at": 5, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [0, 0, 5, 5] },
     { "by": 50, "group": "west", "aliveMin": 1, "aliveMax": 8,
       "distance": { "house": "barracks", "min100": 100, "max100": 800 } },
-    { "during": [10, 20], "unit": "serf1", "alive": true, "onTile": [2, 2] },
+    { "during": [10, 20], "unit": "serf1", "alive": true, "onTile": [2, 2], "position": [250, 300] },
     { "at": 60, "unit": "serf1", "alive": false, "inside": [1, 1, 3, 3] },
     { "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40, "damageAtMost": 90 },
     { "at": 1, "group": "west", "alive": 0, "distance": { "tile": [3, 4], "max100": 250 } },
@@ -195,6 +195,9 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(during.unit.alive == true);
     REQUIRE(during.unit.onTile);
     CHECK(during.unit.onTile->y == 2);
+    REQUIRE(during.unit.position);
+    CHECK(during.unit.position->x == 250);
+    CHECK(during.unit.position->y == 300);
 
     CHECK(s.expect[3].unit.alive == false);
     CHECK(s.expect[3].unit.inside->y0 == 1);

@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "description": "Woodcutters walking home starve on a walk and die where the death finds them, as in KaM Remake (death drops the walk and nothing moves the body again): the corpse stays at its drawn position until it is removed. Measured: condition phase 0 (decay on ticks 10, 20, 30), a corpse removed 16 ticks after its death, straight steps of 10 ticks moving from tick 2, diagonal steps of 14. a dies on tick 10 at step 8 of 10 (y 9.20), b on tick 20 at step 8 of its second step (y 8.20). c walks two diagonals (14 ticks each) towards its door and dies on tick 30 with its second step at its end: the step is ended first, so the body lies on the tile it reached, (16, 8).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "hutA", "type": "woodcutter", "owner": 0, "at": [4, 6] },
+    { "id": "hutB", "type": "woodcutter", "owner": 0, "at": [10, 6] },
+    { "id": "hutC", "type": "woodcutter", "owner": 0, "at": [16, 6] }
+  ],
+  "units": [
+    { "id": "a", "type": "woodcutter", "owner": 0, "at": [4, 10], "condition": 1 },
+    { "id": "b", "type": "woodcutter", "owner": 0, "at": [10, 10], "condition": 2 },
+    { "id": "c", "type": "woodcutter", "owner": 0, "at": [18, 10], "condition": 3 }
+  ],
+  "checks": { "stall": false },
+  "expect": [
+    { "at": 9, "unit": "a", "alive": true, "position": [400, 920] },
+    { "during": [10, 25], "unit": "a", "alive": false, "position": [400, 920] },
+    { "at": 18, "unit": "b", "alive": true, "position": [1000, 830] },
+    { "during": [20, 35], "unit": "b", "alive": false, "position": [1000, 820] },
+    { "at": 29, "unit": "c", "alive": true, "position": [1600, 800] },
+    { "during": [30, 45], "unit": "c", "alive": false, "position": [1600, 800] }
+  ]
+}

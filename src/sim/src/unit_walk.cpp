@@ -269,6 +269,11 @@ namespace kr::sim {
         if (std::holds_alternative<DieTask>(unit.task) && !updateDying(id, unit)) {
             return;
         }
+        // A corpse lies where the death found it, part way along its step, as in KaM Remake, where the death
+        // drops the walk and nothing moves the body again: no arrival, no vertex taken, no advance. A unit
+        // dying after an exchange step still walks that step, which is its partner's too.
+        const auto* die = std::get_if<DieTask>(&unit.task);
+        const bool dying = die != nullptr && die->phase == DiePhase::Animating;
         if (!isAnimal(unit) && !isDeadOrDying(unit) && starve(id, unit)) {
             return;
         }
@@ -282,7 +287,7 @@ namespace kr::sim {
         if (enemyCheckDue(m_tick, id, m_unitDefinitions.combat.detect.enemyCheckEvery)) {
             checkForEnemy(id, unit, combat);
         }
-        const bool arrived = unit.stepTotal > 0 && unit.step == unit.stepTotal;
+        const bool arrived = !dying && unit.stepTotal > 0 && unit.step == unit.stepTotal;
         if (arrived) {
             completeStep(unit);
         }
@@ -293,10 +298,11 @@ namespace kr::sim {
         // Step 0 here is an animal's U-turn that only reserved its tile (Unit). It takes the crossed vertex
         // whatever action it has by now, so the vertex count stays matched to completeStep's leave, and waits
         // without limit while a step along the other diagonal crosses it, like KaM Remake's Steer. An
-        // exchange partner's step 0 is started by the lower slot of the pair, vertex included.
-        bool advance = true;
-        if (unit.isStepping() && unit.step == 0 && !unit.exchanging && unit.tile.x != unit.next.x &&
-            unit.tile.y != unit.next.y) {
+        // exchange partner's step 0 is started by the lower slot of the pair, vertex included. A corpse at
+        // step 0 never takes it: vanish leaves the vertex only after step 0, so it would never be given back.
+        bool advance = !dying;
+        if (advance && unit.isStepping() && unit.step == 0 && !unit.exchanging &&
+            unit.tile.x != unit.next.x && unit.tile.y != unit.next.y) {
             advance = m_vertexOccupancy.canCross(unit.tile, unit.next);
             if (advance) {
                 m_vertexOccupancy.enter(unit.tile, unit.next);
@@ -362,8 +368,8 @@ namespace kr::sim {
         }
 
         // Every stepping tick advances the step and the walk animation; a waiting unit keeps its frame. An
-        // animated stay (a corpse ending its step) advances its own loop once per tick instead, and a fight
-        // its Work loop in updateFight.
+        // animated stay (a corpse, held on its step above) advances its own loop once per tick instead, and a
+        // fight its Work loop in updateFight.
         const auto* stay = std::get_if<StayAction>(&unit.action);
         const bool animated = stay != nullptr && stay->animate;
         m_advancing = {};
