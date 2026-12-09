@@ -85,19 +85,51 @@ TEST_CASE("nextFrame is the whole map when everything is explored or the flag is
     CHECK(nextFrame(MinimapFrame{10, 10, 32, 32}, box(20, 20, 21, 21), 96, 80, kSettings, true) == all);
 }
 
-TEST_CASE("nextFrame without any explored tile gives the minimum frame centred on the map",
+TEST_CASE("nextFrame without any explored tile gives the minimum frame in the map's aspect, centred",
           "[game][minimap]") {
-    CHECK(nextFrame(std::nullopt, ExploredBox{}, 128, 96, kSettings, false) == MinimapFrame{48, 32, 32, 32});
+    CHECK(nextFrame(std::nullopt, ExploredBox{}, 128, 96, kSettings, false) == MinimapFrame{42, 32, 43, 32});
 }
 
-TEST_CASE("fitFrame keeps the aspect, fills the longer side and centres the shorter", "[game][minimap]") {
-    const MinimapFit wide = fitFrame({10, 20, 64, 32}, 176);
+TEST_CASE("nextFrame keeps the map's aspect, stays in the map and never shrinks while it grows",
+          "[game][minimap]") {
+    // 200 x 120: 5 x 3 tiles per step; the frame is within one tile of the aspect on every step.
+    const auto aspectKept = [](const MinimapFrame& f) {
+        return std::abs(f.height * 200 - f.width * 120) < 200;
+    };
+    std::optional<MinimapFrame> frame;
+    const ExploredBox boxes[] = {box(100, 60, 104, 62), box(90, 55, 110, 70), box(60, 40, 110, 70),
+                                 box(60, 40, 170, 75),  box(0, 0, 170, 75),   box(0, 0, 199, 119)};
+    for (const ExploredBox& next : boxes) {
+        const MinimapFrame grown = nextFrame(frame, next, 200, 120, kSettings, false);
+        CHECK(grown.x >= 0);
+        CHECK(grown.y >= 0);
+        CHECK(grown.x + grown.width <= 200);
+        CHECK(grown.y + grown.height <= 120);
+        CHECK((aspectKept(grown) || grown == MinimapFrame{0, 0, 200, 120}));
+        CHECK(grown.x <= next.x0);
+        CHECK(grown.y <= next.y0);
+        CHECK(grown.x + grown.width > next.x1);
+        CHECK(grown.y + grown.height > next.y1);
+        if (frame) {
+            CHECK(grown.x <= frame->x);
+            CHECK(grown.y <= frame->y);
+            CHECK(grown.x + grown.width >= frame->x + frame->width);
+            CHECK(grown.y + grown.height >= frame->y + frame->height);
+        }
+        frame = grown;
+    }
+    CHECK(*frame == MinimapFrame{0, 0, 200, 120});
+}
+
+TEST_CASE("fitFrame draws the whole map's aspect, fills the longer side and centres the shorter",
+          "[game][minimap]") {
+    const MinimapFit wide = fitFrame({10, 20, 64, 32}, 176, 128, 64);
     CHECK(wide.drawWidth == 176);
     CHECK(wide.drawHeight == 88);
     CHECK(wide.offsetX == 0);
     CHECK(wide.offsetY == 44);
 
-    const MinimapFit tall = fitFrame({0, 0, 40, 100}, 352);
+    const MinimapFit tall = fitFrame({0, 0, 40, 100}, 352, 100, 250);
     CHECK(tall.drawHeight == 352);
     CHECK(tall.drawWidth == 140);
     CHECK(tall.offsetX == 106);
@@ -105,7 +137,7 @@ TEST_CASE("fitFrame keeps the aspect, fills the longer side and centres the shor
 }
 
 TEST_CASE("pixelToTile and tileToPixel are inverse and map the draw area onto the frame", "[game][minimap]") {
-    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176);
+    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176, 128, 64);
     const std::int64_t one = std::int64_t{1} << kMinimapFractionBits;
 
     // The top-left corner of the drawn area is the frame's top-left tile corner, the bottom-right the far
@@ -128,7 +160,7 @@ TEST_CASE("pixelToTile and tileToPixel are inverse and map the draw area onto th
 }
 
 TEST_CASE("minimapAimTile clamps a band press to the frame, then the tile to the map", "[game][minimap]") {
-    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176); // 176 x 88 drawn, bands above and below
+    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176, 128, 64); // 176 x 88 drawn, bands above and below
     const auto pixel = [](std::int64_t x, std::int64_t y) {
         return MinimapPoint{x << kMinimapFractionBits, y << kMinimapFractionBits};
     };
@@ -146,7 +178,7 @@ TEST_CASE("minimapAimTile clamps a band press to the frame, then the tile to the
 }
 
 TEST_CASE("minimapViewEdges skips an edge outside the drawn area and clips the others", "[game][minimap]") {
-    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176);
+    const MinimapFit fit = fitFrame({10, 20, 64, 32}, 176, 128, 64);
     const std::int64_t one = std::int64_t{1} << kMinimapFractionBits;
     const auto tile = [&](std::int64_t x, std::int64_t y) { return MinimapPoint{x * one, y * one}; };
     const MinimapViewEdges inside = minimapViewEdges(fit, tile(20, 30), tile(40, 40));

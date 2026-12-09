@@ -45,7 +45,7 @@ namespace kr::game {
         }
     };
 
-    // A rectangle of tiles the camera centre is bound to: x..x+width, y..y+height.
+    // A rectangle of tiles the camera's view is bound to: x..x+width, y..y+height.
     struct CameraFrame {
         std::int32_t x = 0;
         std::int32_t y = 0;
@@ -59,7 +59,7 @@ namespace kr::game {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
         float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
-        // The explored-area frame the camera centre is bound to; with a zero size the whole map.
+        // The explored-area frame the camera's view is bound to; with a zero size the whole map.
         CameraFrame frame = {};
     };
 
@@ -69,13 +69,14 @@ namespace kr::game {
 
     [[nodiscard]] CameraMap cameraMap(const sim::TerrainView& terrain) noexcept;
 
-    // zbFull: the zoom at which the map (with its top pad) just fits the view in one axis, within
-    // kMinZoomFloor..kMaxZoom. `view` is the map view, i.e. the window without side bars.
+    // zbFull: the zoom at which the frame just fits the view in one axis, within kMinZoomFloor..kMaxZoom;
+    // the top pad counts where the frame touches row 0. `view` is the map view, i.e. the window without
+    // side bars.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
-    // Clamps the zoom to minZoom..kMaxZoom, then the centre to the frame when there is one, then so the
-    // view's edges stay on the map (zbFull; the top may show the pad). The view may show space past the
-    // frame, but never past the map.
+    // Clamps the zoom to minZoom..kMaxZoom, then the centre so the view's edges stay inside the frame (the
+    // whole map when there is none), the top showing the pad where the frame touches row 0. On an axis
+    // where the view is still larger than the frame the centre is the frame's centre.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into

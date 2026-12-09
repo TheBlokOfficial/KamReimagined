@@ -105,25 +105,50 @@ TEST_CASE("clampCamera keeps the view's edges on the map without a frame", "[gam
     CHECK(bottomRight.centreY == 58.0F);
 }
 
-TEST_CASE("clampCamera bounds the centre to the frame, edges included", "[game][camera]") {
-    // Deviation 66: the view may show space past the frame; only its centre is bound.
-    const CameraMap map{64, 64, 0.75F, {10, 20, 16, 12}};
-    const Camera low = clamped(-5.0F, -5.0F, 1.0F, map, kSmallView);
-    CHECK(low.centreX == 10.0F);
-    CHECK(low.centreY == 20.0F);
-    const Camera high = clamped(1000.0F, 1000.0F, 1.0F, map, kSmallView);
-    CHECK(high.centreX == 26.0F);
-    CHECK(high.centreY == 32.0F);
-    const Camera inside = clamped(12.5F, 21.5F, 1.0F, map, kSmallView);
-    CHECK(inside.centreX == 12.5F);
-    CHECK(inside.centreY == 21.5F);
-    // A view larger than the frame (zoom 0.5 in 640 x 480 shows 32 x 24 tiles) is not centred on it, but
-    // its edges still stay on the map: the centre is at least 16 tiles from the left edge.
-    const Camera wide = clamped(11.0F, 21.0F, 0.5F, map, kSmallView);
-    CHECK(wide.centreX == 16.0F);
-    CHECK(wide.centreY == 21.0F);
+TEST_CASE("clampCamera keeps the view's edges inside the frame", "[game][camera]") {
+    // Deviation 66: zbFull applied to the frame. 640 x 480 at zoom 1 shows 16 x 12 tiles, the frame's size,
+    // so the camera cannot move off its centre.
+    const CameraMap exact{64, 64, 0.75F, {10, 20, 16, 12}};
+    const Camera low = clamped(-5.0F, -5.0F, 1.0F, exact, kSmallView);
+    CHECK(low.centreX == 18.0F);
+    CHECK(low.centreY == 26.0F);
+    const Camera high = clamped(1000.0F, 1000.0F, 1.0F, exact, kSmallView);
+    CHECK(high.centreX == 18.0F);
+    CHECK(high.centreY == 26.0F);
+
+    // A bigger frame leaves room: the centre keeps half a view from each frame edge (8 and 6 tiles).
+    const CameraMap roomy{64, 64, 0.75F, {10, 20, 32, 24}};
+    const Camera corner = clamped(-5.0F, -5.0F, 1.0F, roomy, kSmallView);
+    CHECK(corner.centreX == 18.0F);
+    CHECK(corner.centreY == 26.0F);
+    const Camera far = clamped(1000.0F, 1000.0F, 1.0F, roomy, kSmallView);
+    CHECK(far.centreX == 34.0F);
+    CHECK(far.centreY == 38.0F);
+    const Camera inside = clamped(25.0F, 30.0F, 1.0F, roomy, kSmallView);
+    CHECK(inside.centreX == 25.0F);
+    CHECK(inside.centreY == 30.0F);
 }
 
+TEST_CASE("clampCamera centres a view larger than the frame on that axis and stops the zoom-out",
+          "[game][camera]") {
+    const CameraMap map{64, 64, 0.75F, {10, 20, 16, 12}};
+    // Zoom-out stops where the frame fills the view on one axis: 640 / (40 * 16) and 480 / (40 * 12).
+    CHECK(minZoom(map, kSmallView) == Approx(1.0));
+    CHECK(clamped(18.0F, 26.0F, 0.2F, map, kSmallView).zoom == Approx(1.0));
+    // A wide window shows 32 x 12 tiles at that zoom: centred on the frame in x, edge-bound in y.
+    const Viewport wide{1280, 480};
+    CHECK(minZoom(map, wide) == Approx(1.0));
+    const Camera centred = clamped(40.0F, 1000.0F, 1.0F, map, wide);
+    CHECK(centred.centreX == 18.0F);
+    CHECK(centred.centreY == 26.0F);
+}
+
+TEST_CASE("clampCamera lets the top pad show where the frame touches row 0", "[game][camera]") {
+    const CameraMap map{64, 64, 0.75F, {0, 0, 32, 24}};
+    CHECK(clamped(-5.0F, -5.0F, 1.0F, map, kSmallView).centreY == 5.25F);
+    // The pad counts for the zoom limit too: 480 / (40 * 24.75).
+    CHECK(minZoom(map, kSmallView) == Approx(480.0 / (40.0 * 24.75)).epsilon(0.001));
+}
 TEST_CASE("each wheel notch multiplies the zoom, zooming out is not the inverse", "[game][camera]") {
     CHECK(wheelZoomFactor(1.0F) == Approx(1.0615457)); // 1 + sqrt(6 / 11) / 12
     CHECK(wheelZoomFactor(-1.0F) == Approx(0.9384543));
