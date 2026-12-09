@@ -47,12 +47,12 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| P2b | UI | Wykres wyników jak w Remake, reszta: przełączanie serii kliknięciem w legendę, podświetlenie po najechaniu, znacznik końca pokoju, reguła przycinania, rozmiar 610x574 ([badanie](recon/results-memo-recon/research.md)) | ? | | | |
 | P3 | UI | Panel budynku, po kolei w jednym pliku: warsztaty F1, drwal F3, targ F4 (oznaczenia jak w [stronach](recon/house-panel-recon/pages.md)); kolejność składników tylko w prezentacji ([wspólne](recon/house-panel-recon/common.md), [strony](recon/house-panel-recon/pages.md)) | rozmiary w notatkach | | | |
 | P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
 | P10a | Treść | Podgląd mapy w menu jednej misji jak w Remake (rysowany z `.map` i `.dat` przy wyborze, 191x191 sepia, tylko kafle odkryte dla lokacji): generator w `content` z testem ([badanie](recon/menu-preview-recon/research.md)) | 450/330 | | | |
 | P10b | Menu | Podgląd: strona menu i wgranie obrazu (poluzowany warunek rozmiaru w `GameUi::setMinimapImage`) | 900/140 | | | |
 | P10c | Menu | Podgląd: znaczniki lokacji jako piksele obrazu z opisem Outline, wybór kliknięciem przy kilku lokacjach ludzkich | 600/160 | | | |
+| P2b | UI | Wykres wyników jak w Remake, reszta: przełączanie serii kliknięciem w legendę, podświetlenie po najechaniu, znacznik końca pokoju, reguła przycinania, rozmiar 610x574 ([badanie](recon/results-memo-recon/research.md)) | ? | | | |
 | K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko; odłożony, aż praca nad mgłą go wymusi | — | | | |
