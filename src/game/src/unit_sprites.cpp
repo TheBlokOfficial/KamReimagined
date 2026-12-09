@@ -291,9 +291,11 @@ namespace kr::game {
                     continue;
                 }
                 const auto column = static_cast<std::int32_t>(slot % 3) - 1;
-                const std::int32_t footX5 = tile.x * kTileFifths + kFootX5 + column * kTileFifths / 2;
+                // Remake anchors an eater at the entrance tile's top-left corner, not at the tile centre
+                // where a walking unit stands, so the walking foot offset is left out.
+                const std::int32_t footX5 = tile.x * kTileFifths + column * kTileFifths / 2;
                 const std::int32_t offsetY5 = column * kTileFifths / 20;
-                const std::int32_t footY5 = tile.y * kTileFifths + kFootY5 + offsetY5;
+                const std::int32_t footY5 = tile.y * kTileFifths + offsetY5;
                 push(context, roundFifths(footX5) + sprite->pivotX,
                      liftedPixelY(context.view, footX5, footY5) + sprite->pivotY, step,
                      static_cast<std::uint8_t>(unit->owner + 1),
