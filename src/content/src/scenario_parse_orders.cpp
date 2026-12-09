@@ -16,12 +16,28 @@ namespace kr::content::scenario_parse {
             return false;
         }
         ScenarioOrder order;
+        std::size_t kindIndex = table.size();
+        std::size_t kindCount = 0;
+        for (std::size_t i = 0; i < table.size(); ++i) {
+            if (value.find(table[i].key).valid()) {
+                kindIndex = i;
+                ++kindCount;
+            }
+        }
+        if (kindCount != 1) {
+            return fail(value, path,
+                        "needs exactly one of " + kindKeys + " (found " + std::to_string(kindCount) + ")");
+        }
+        const OrderDescriptor& descriptor = table[kindIndex];
         const JsonValue groupValue = value.find("group");
         const JsonValue handValue = value.find("hand");
-        if (groupValue.valid() == handValue.valid()) {
+        // A scripted kill is the scenario's own action, given to no group and no hand.
+        const bool scripted = descriptor.kind == ScenarioOrderKind::Kill;
+        if (scripted ? (groupValue.valid() || handValue.valid()) : groupValue.valid() == handValue.valid()) {
             return fail(value, path,
-                        std::string("needs exactly one of group, hand (found ") +
-                            (groupValue.valid() ? "both" : "neither") + ")");
+                        scripted ? std::string("a kill order is given with neither group nor hand")
+                                 : std::string("needs exactly one of group, hand (found ") +
+                                       (groupValue.valid() ? "both" : "neither") + ")");
         }
         if (!integerMember(value, "tick", path, order.tick)) {
             return false;
@@ -39,22 +55,9 @@ namespace kr::content::scenario_parse {
                         "ticks must not decrease (the previous order is at tick " +
                             std::to_string(m_file.orders.back().tick) + ")");
         }
-        std::size_t kindIndex = table.size();
-        std::size_t kindCount = 0;
-        for (std::size_t i = 0; i < table.size(); ++i) {
-            if (value.find(table[i].key).valid()) {
-                kindIndex = i;
-                ++kindCount;
-            }
-        }
-        if (kindCount != 1) {
-            return fail(value, path,
-                        "needs exactly one of " + kindKeys + " (found " + std::to_string(kindCount) + ")");
-        }
-        const OrderDescriptor& descriptor = table[kindIndex];
         const JsonValue body = value.find(descriptor.key);
         const std::string bodyPath = memberPath(path, descriptor.key);
-        if (descriptor.handOnly != handValue.valid()) {
+        if (!scripted && descriptor.handOnly != handValue.valid()) {
             return fail(body, bodyPath,
                         descriptor.handOnly ? "a plan order is given with hand, not group"
                                             : "a group order is given with group, not hand");
