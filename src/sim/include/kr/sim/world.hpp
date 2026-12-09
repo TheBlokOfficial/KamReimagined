@@ -480,7 +480,8 @@ namespace kr::sim {
         bool enterHouse(EntityId<Unit> unit, EntityId<House> house);
         // W6 (Q1 row 8): a unit inside a house (insideOf) starts a step from the entrance tile to the
         // walkable, free tile below it, else to a free side of that tile (both free: a Work draw), and
-        // clears insideOf; false and no change when none is.
+        // clears insideOf; the house's worker stepping out sets its workState to Empty. False and no
+        // change when none is.
         bool leaveHouse(EntityId<Unit> unit);
 
         [[nodiscard]] const UnitDefinitions& unitDefinitions() const noexcept { return m_unitDefinitions; }

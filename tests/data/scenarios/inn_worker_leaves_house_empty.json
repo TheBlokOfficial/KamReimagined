@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "A carpenter (condition 380, home reached first) gets hungry, steps out of its sawmill at tick 230 and walks to the inn, where it is seated about 360 to 470 (measured in our sim, ADR-0017). The sawmill shows its worker inside (workState idle) only while the carpenter is in it, as in KaM Remake (TaskGoEat sets the house empty as the worker walks out): empty from the tick it steps out, through the meal, until it is home again.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [
+    { "id": "mill", "type": "sawmill", "owner": 0, "at": [10, 6] },
+    { "id": "inn", "type": "inn", "owner": 0, "at": [10, 14], "wares": { "bread": 1 } }
+  ],
+  "units": [ { "id": "carpenter", "type": "carpenter", "owner": 0, "at": [10, 8], "condition": 380 } ],
+  "expect": [
+    { "during": [150, 229], "unit": "carpenter", "insideHouse": true },
+    { "during": [150, 229], "house": "mill", "workState": "idle" },
+    { "during": [230, 400], "house": "mill", "workState": "empty" },
+    { "at": 400, "unit": "carpenter", "eatingIn": "inn" },
+    { "by": 900, "house": "mill", "workState": "idle" }
+  ]
+}

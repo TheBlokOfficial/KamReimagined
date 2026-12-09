@@ -250,6 +250,10 @@ namespace kr::sim {
             [[fallthrough]];
         case HungryPhase::In: {
             if (unit.insideHouse) {
+                // Back inside, the house shows its worker again (leaveHouse cleared it), as in KaM Remake.
+                if (House& home = *m_houses.get(unit.home); home.worker == id) {
+                    home.workState = HouseWorkState::Idle;
+                }
                 // Drawn when the stay starts, in the tick the unit hides (finishEntry).
                 core::RandomStream random(
                     core::RngKey{.seed = m_seed,
