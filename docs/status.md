@@ -47,16 +47,17 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| F4 | Sim/Render | Jednostka zabita w trakcie kroku umiera w miejscu: animacja śmierci (szkielet) nie może sunąć z kafla na kafel; najpierw ustalić przyczynę (stan kroku w `sim` po śmierci czy przesunięcie kroku/interpolacja w renderze) i przekazać ją właścicielowi; zachowanie Remake jako wzór | ? | | | |
-| A1 | Sim | Model aktora krok 2: zestaw akcji per rodzaj jednostki (cywil, żołnierz, zwierzę) ([porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
-| A2 | Sim | Model aktora krok 3: jedno miejsce startu każdej akcji, przerwania zadeklarowane przy akcji | ? | | | |
-| A3 | Sim | Model aktora krok 4: zadania decydują tylko po końcu akcji (zmiana zapisu) | ? | | | |
-| A4 | Sim | Model aktora krok 5: chodzenie jako pojedyncze kroki-akcje (zmiana zapisu, największe ryzyko) | ? | | | |
+| C4b | UI | Według [ADR-0037](decisions/0037-dynamic-view.md) i [mapy](recon/minimap-camera-recon/c4-map.md): limit oddalenia do wymaksowania obu osi (R6); minimapa z obszaru kamery w proporcji mapy i klik przez regułę krawędzi (R8, R9); usunąć `minimumSize`; po C4a | ~800/220 | w toku | 177 | |
+| F4 | Sim | Jednostka zabita w trakcie kroku umiera w miejscu: przyczyna w `sim` — po zabiciu krok dalej biegnie, więc ciało sunie; śmierć ma zatrzymać krok w połowie jak w Remake (pierwszy krok modelu aktora, [porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
+| M1 | Sim | Zatory w ruchu zgodnie z Remake: czekanie przy drzwiach (pusty wiersz `waitDoorway`), sprawdzić przejezdność kafli do odepchnięcia cywila na drodze; scenariusze mierzące czas rozładowania kolumny i zatoru oddziału; potem właściciel decyduje o progach w `movement.json` ([sekcja 5](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
+| C1c | UI | „Dynamiczny widok” jako reguła meczu (R1): checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (kontener 7→8), znika z ustawień gry; domyślnie włączony; [mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md) do przemianowania | 330/80 | | | |
 | F2 | Render | Jednostki na granicy widoczności: część sprite'a nad szarą mgłą płynnie wymazywana (alfa z przejścia mgły) zamiast wyszarzana; budynki i obiekty dalej wyszarzane | ? | | | |
 | HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
 | P2c | UI | Linie wykresu wyników gładkie przy skali niecałkowitej (np. x1,5 na 4K): dziś schodkowe, bo rysowane bez wygładzania krawędzi, a przy skali niecałkowitej być może też w teksturze pikseli logicznych (deviations #16; do potwierdzenia); rysować je w pikselach fizycznych z wygładzaniem | ? | | | |
-| C4b | UI | Według [ADR-0037](decisions/0037-dynamic-view.md) i [mapy](recon/minimap-camera-recon/c4-map.md): limit oddalenia do wymaksowania obu osi (R6); minimapa z obszaru kamery w proporcji mapy i klik przez regułę krawędzi (R8, R9); usunąć `minimumSize`; po C4a | ~800/220 | | | |
-| C1c | UI | „Dynamiczny widok” jako reguła meczu (R1): checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (kontener 7→8), znika z ustawień gry; domyślnie włączony; [mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md) do przemianowania | 330/80 | | | |
+| A1 | Sim | Model aktora: zestaw akcji per rodzaj jednostki (cywil, żołnierz, zwierzę); A1–A4 przed fazą 10 ([porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
+| A2 | Sim | Model aktora: jedno miejsce startu każdej akcji, przerwania zadeklarowane przy akcji | ? | | | |
+| A3 | Sim | Model aktora: zadania decydują tylko po końcu akcji (zmiana zapisu); dopiero gdy coś tego wymaga | ? | | | |
+| A4 | Sim | Model aktora: chodzenie jako pojedyncze kroki-akcje (zmiana zapisu, największe ryzyko); dopiero gdy coś tego wymaga | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
