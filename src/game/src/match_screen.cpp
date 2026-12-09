@@ -738,8 +738,7 @@ namespace kr::game {
                                             .uiScale = m_uiScale,
                                             .windowWidth = size.width,
                                             .windowHeight = size.height,
-                                            .imageSize = m_ui->minimapImageSize(),
-                                            .classic = m_minimapClassic};
+                                            .imageSize = m_ui->minimapImageSize()};
                 if (m_minimap.needsRebuild(key)) {
                     std::array<data::Rgb8, sim::kMaxPlayers> colours{};
                     for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
@@ -750,12 +749,9 @@ namespace kr::game {
                 }
                 // Every frame, outside the 10-tick image, so it follows the camera and a paused match.
                 const VisibleTiles view = visibleTiles(m_input.camera(), m_map.size);
-                const auto fixed = [](float tiles) {
-                    return static_cast<std::int64_t>(
-                        std::lround(tiles * static_cast<float>(1 << kMinimapFractionBits)));
-                };
-                m_ui->setMinimapView(minimapViewEdges(m_minimap.fit(), {fixed(view.x0), fixed(view.y0)},
-                                                      {fixed(view.x1), fixed(view.y1)}));
+                m_ui->setMinimapView(minimapViewEdges(m_minimap.fit(),
+                                                      {toMinimapFixed(view.x0), toMinimapFixed(view.y0)},
+                                                      {toMinimapFixed(view.x1), toMinimapFixed(view.y1)}));
                 m_ui->draw({size.width, size.height}, m_input.march().image());
             }
         }

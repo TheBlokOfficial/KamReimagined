@@ -105,7 +105,6 @@ namespace kr::game {
             updateFrozen(input, seconds, map, panel);
             return;
         }
-        syncCameraFrame();
         const std::optional<GroupSelection> before = m_selection;
         const sim::EntityId<sim::House> houseBefore = m_house;
         const sim::EntityId<sim::Unit> unitBefore = m_unit;
@@ -134,7 +133,6 @@ namespace kr::game {
 
     void GameInput::updateFrozen(const platform::Input& input, float seconds, const MapRect& map,
                                  PanelUi* panel) {
-        syncCameraFrame();
         if (panel != nullptr) {
             static_cast<void>(panel->update(input, false)); // its buttons and shortcuts order nothing
         }
@@ -156,16 +154,6 @@ namespace kr::game {
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
         m_cameraMap = cameraMap(terrain);
-        syncCameraFrame();
-    }
-
-    void GameInput::syncCameraFrame() noexcept {
-        // Before the first frame exists the camera is bound to the whole map.
-        m_cameraMap.frame = {};
-        if (m_minimapFit != nullptr && m_minimapFit->imageSize > 0) {
-            const MinimapFrame& frame = m_minimapFit->frame;
-            m_cameraMap.frame = {frame.x, frame.y, frame.width, frame.height};
-        }
     }
 
     void GameInput::validateSelection(const sim::World& world) {
@@ -358,11 +346,9 @@ namespace kr::game {
         const auto minimapTile = [&](platform::PointerPosition logical) {
             const float toImage =
                 static_cast<float>(m_minimapFit->imageSize) / static_cast<float>(kMinimapSize);
-            const auto fixed = [&](float value) {
-                return static_cast<std::int64_t>(std::lround(value * toImage * (1 << kMinimapFractionBits)));
-            };
-            return minimapAimTile(*m_minimapFit, {fixed(logical.x), fixed(logical.y)}, m_cameraMap.width,
-                                  m_cameraMap.height);
+            return minimapAimTile(*m_minimapFit,
+                                  {toMinimapFixed(logical.x * toImage), toMinimapFixed(logical.y * toImage)},
+                                  m_cameraMap.width, m_cameraMap.height);
         };
         constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
         if (update.minimapAim && minimapReady) {
