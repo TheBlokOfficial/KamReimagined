@@ -123,9 +123,14 @@ void main() {
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
     vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
+    float fade = 1.0;
     if (uFogOn && vFogTile < 0) {
         vec2 fog = fogPerPixel();
-        colour = fogShade(colour, fog.x, fog.y);
+        if (((vFogTile >> 29) & 3) == 1) {
+            fade = clamp(fog.y, 0.0, 1.0);
+        } else {
+            colour = fogShade(colour, fog.x, fog.y);
+        }
     } else if (uFogOn && vFogTile != 0) {
         // The fog of the sprite's ground tile: its centre is the middle of the four corner vertices.
         ivec2 tile = ivec2(vFogTile & 0xFFFF, vFogTile >> 16) - 1;
@@ -141,7 +146,8 @@ void main() {
         // At least as explored as the nearest explored corner: 1 in steady state, rising with the explore fade.
         colour = fogShade(colour, max(fog.x, nearest), fog.y);
     }
-    fragColour = vec4(colour, 1.0 - (1.0 - base.a) * (1.0 - mask));
+    // The output is premultiplied, so a fade scales colour and alpha alike.
+    fragColour = vec4(colour, 1.0 - (1.0 - base.a) * (1.0 - mask)) * fade;
 }
 )glsl";
 

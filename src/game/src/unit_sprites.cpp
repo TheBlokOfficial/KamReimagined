@@ -215,15 +215,15 @@ namespace kr::game {
             return roundFifths(y5) - liftedPixelY(view, x5, y5);
         }
 
-        // Every sprite here takes the fog per pixel from the ground under it, as KaM Remake lays its fog over
-        // all sprites after drawing them: a unit on a tile at the fog's edge fades with the ground beside it
-        // instead of standing out at full light. `lift` is the terrain lift already taken off y.
+        // Every sprite here fades out per pixel by the visible coverage of the ground under it (a deliberate
+        // difference from KaM Remake, which greys units): the part of a unit on a visible tile that reaches over
+        // grey fog dissolves instead of standing out. `lift` is the terrain lift already taken off y.
         void push(const Context& context, std::int32_t x, std::int32_t y, std::int16_t step,
                   std::uint8_t team, std::int32_t sortKey, sim::EntityId<sim::Unit> unit, std::int32_t lift) {
             context.out.sprites.push_back(
                 {x, y,
                  render::spriteWithTeam(context.archive.archiveBase + static_cast<std::uint32_t>(step), team),
-                 sortKey, render::kRevealFull, render::fogFootCode(render::FogFoot::Ground, 0), 0,
+                 sortKey, render::kRevealFull, render::fogFootCode(render::FogFoot::Fade, 0), 0,
                  static_cast<std::uint32_t>(lift)});
             context.out.spriteUnits.push_back(unit);
         }
