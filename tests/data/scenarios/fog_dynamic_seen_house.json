@@ -23,8 +23,8 @@
   "players": [ { "hand": 0 }, { "hand": 1 } ],
   "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [9, 8] } ],
   "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [5, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "events": [ { "when": { "time": { "op": ">=", "ticks": 5 } }, "do": [ { "walk": { "group": [5, 5], "to": [34, 5], "facing": "E" } } ] } ],
   "orders": [
-    { "tick": 5, "group": "scout", "walk": [34, 5], "facing": "E" },
     { "tick": 610, "hand": 1, "demolish": { "house": "store" } },
     { "tick": 660, "group": "scout", "walk": [5, 5], "facing": "E" }
   ],

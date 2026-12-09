@@ -23,8 +23,8 @@
   "players": [ { "hand": 0 } ],
   "fields": [ { "at": [29, 8], "kind": "corn", "age": 4 } ],
   "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [29, 4], "count": 1, "columns": 1, "facing": "E" } ],
+  "events": [ { "when": { "time": { "op": ">=", "ticks": 5 } }, "do": [ { "walk": { "group": [29, 4], "to": [4, 4], "facing": "W" } } ] } ],
   "orders": [
-    { "tick": 5, "group": "scout", "walk": [4, 4], "facing": "W" },
     { "tick": 900, "group": "scout", "walk": [29, 4], "facing": "E" }
   ],
   "expect": [

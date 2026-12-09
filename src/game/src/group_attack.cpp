@@ -10,6 +10,11 @@ namespace kr::game {
             world.groups().get(selection->group)->owner != hand) {
             return std::nullopt;
         }
+        // A click on never-explored ground is refused as a walk there is, whatever stands on it: a
+        // remembered house may reach into the black, as its record follows the view extent, not the tile.
+        if (!world.fog().isExplored(hand, tile)) {
+            return std::nullopt;
+        }
         // ADR-0029 S7: off the visible tiles only a remembered house (a ghost) is a target; the sim's
         // knowledge gate takes the same records.
         if (!world.fog().isVisible(hand, tile)) {

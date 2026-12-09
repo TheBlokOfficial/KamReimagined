@@ -207,7 +207,7 @@ namespace kr::sim {
             return false;
         }
         if (!m_fog.isExplored(group->owner, tile)) {
-            return true;
+            return false;
         }
         if (m_fog.isVisible(group->owner, tile)) {
             return canGroupWalkTo(id, tile);
@@ -475,10 +475,16 @@ namespace kr::sim {
     }
 
     void World::apply(std::uint8_t hand, const OrderGroupWalk& command) {
-        if (mayOrderGroup(hand, command.group)) {
-            static_cast<void>(orderGroupWalk(command.group, command.tile, command.direction,
-                                             orderSourceOf(m_handControllers[hand])));
+        if (!mayOrderGroup(hand, command.group)) {
+            return;
         }
+        const OrderSource source = orderSourceOf(m_handControllers[hand]);
+        // A player may not send a group onto ground its hand has never explored, the same test as a plan,
+        // so a modified client cannot probe or scout the black; the AI reads no fog.
+        if (source == OrderSource::Player && !m_fog.isExplored(hand, command.tile)) {
+            return;
+        }
+        static_cast<void>(orderGroupWalk(command.group, command.tile, command.direction, source));
     }
 
     void World::apply(std::uint8_t hand, const OrderGroupHalt& command) {

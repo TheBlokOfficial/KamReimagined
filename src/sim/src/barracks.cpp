@@ -84,10 +84,10 @@ namespace kr::sim {
             !m_terrain.containsTile(tile.x, tile.y)) {
             return false;
         }
-        // No route check on an unexplored tile, so the answer tells nothing of what the owner has not seen;
-        // a recruit then skips an unreachable point (joinGroupOnExit).
+        // Refused on ground the owner has never explored, whatever lies there, so the answer tells nothing
+        // of what it has not seen.
         if (!m_fog.isExplored(house.owner, tile)) {
-            return true;
+            return false;
         }
         // On a grey tile only what the owner remembers: the live route may differ unseen.
         if (!m_fog.isVisible(house.owner, tile)) {

@@ -1,6 +1,7 @@
 {
   "format": 1,
   "description": "Nine swordsmen march east through a one-tile mountain pass, then on to a second point.",
+  "explored": "all",
   "seed": 1,
   "localHand": 0,
   "terrain": {

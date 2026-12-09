@@ -23,9 +23,9 @@
   "players": [ { "hand": 0 }, { "hand": 1 } ],
   "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [30, 8] } ],
   "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [4, 5], "count": 1, "columns": 1, "facing": "E" } ],
+  "events": [ { "when": { "time": { "op": ">=", "ticks": 200 } }, "do": [ { "walk": { "group": [4, 5], "to": [24, 5], "facing": "E" } } ] } ],
   "orders": [
     { "tick": 5, "group": "scout", "attackHouse": "store" },
-    { "tick": 200, "group": "scout", "walk": [24, 5], "facing": "E" },
     { "tick": 500, "group": "scout", "walk": [4, 5], "facing": "E" },
     { "tick": 900, "group": "scout", "attackHouse": "store" }
   ],

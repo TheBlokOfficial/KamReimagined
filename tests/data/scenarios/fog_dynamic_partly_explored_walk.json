@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "description": "The walk refusal on never-explored ground uses the plan rule (FogState::isExplored): a tile is explored once any of its corners is revealed. Hand 0's militia at (6,4) has sight 9 from vertex (7,5), so tile (16,4) is explored through its west corners while its east corners stay dark (it is drawn half black), and (17,4) is not explored. canOrderWalk accepts (16,4) and refuses (17,4); the player's walk to (16,4) is applied and the group ends there. Ticks are ours (ADR-0017).",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [ { "id": "scout", "type": "militia", "owner": 0, "at": [6, 4], "count": 1, "columns": 1, "facing": "E" } ],
+  "orders": [ { "tick": 5, "group": "scout", "walk": [16, 4], "facing": "E" } ],
+  "expect": [
+    { "at": 4, "tile": [16, 4], "explored": true },
+    { "at": 4, "tile": [17, 4], "explored": false },
+    { "at": 4, "group": "scout", "canOrderWalk": { "tile": [16, 4], "allowed": true } },
+    { "at": 4, "group": "scout", "canOrderWalk": { "tile": [17, 4], "allowed": false } },
+    { "at": 10, "group": "scout", "orderDone": false },
+    { "by": 600, "group": "scout", "inside": [16, 4, 16, 4], "orderDone": true }
+  ]
+}
