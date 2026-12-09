@@ -112,9 +112,10 @@ TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][
     const fs::path second = freshDir("kr_pack_import_b");
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, first).empty());
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, second).empty());
-    for (const char* name : {"defines.krpk", "fonts.krpk", "sounds.krpk", "texts/locales.json",
-                             "texts/game_texts.eng.json", "speech/eng/militia/attack0.wav",
-                             "music/01 - Spirit.mp2", "sounds/Misc/Victory.wav", "manifest.json"}) {
+    for (const char* name :
+         {"defines.krpk", "fonts.krpk", "sounds.krpk", "texts/locales.json", "texts/game_texts.eng.json",
+          "speech/eng/militia/attack0.wav", "speech/pol/militia/attack0.wav", "music/01 - Spirit.mp2",
+          "sounds/Misc/Victory.wav", "manifest.json"}) {
         INFO(name);
         const auto a = kr::data::readTextFile(first / name);
         const auto b = kr::data::readTextFile(second / name);

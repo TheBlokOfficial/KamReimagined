@@ -1,6 +1,7 @@
 #include "shell.hpp"
 
 #include "content_scenario_driver.hpp"
+#include "speech_locale.hpp"
 
 #include <kr/ai/classic_controller.hpp>
 #include <kr/content/controller_set.hpp>
@@ -286,6 +287,20 @@ namespace kr::game {
         }
     }
 
+    void Shell::applySpeech() {
+        // The speech follows the text language as in Remake, but is re-picked on a live language switch.
+        // A missing folder, file or table leaves the units mute (ADR-0028).
+        auto voices = data::readUnitVoices(m_options.dataDir / "sound" / "voices.json");
+        if (!voices.ok()) {
+            std::fprintf(stderr, "warning: %s; no unit voices\n", voices.error.toString().c_str());
+            return;
+        }
+        const std::vector<std::string> english{"eng"};
+        m_soundDirector->setVoices(
+            speechFolder(m_options.dataDir / "packs" / "speech", m_ui ? m_ui->languageChain() : english),
+            std::move(voices.table));
+    }
+
     void Shell::loadClickSounds() {
         const std::filesystem::path packDir = m_options.dataDir / "packs";
         // The original click is sound 9 of the effects bank (TKMSoundEffectOriginal.sfxClick); the stone
@@ -297,13 +312,7 @@ namespace kr::game {
                 m_buttonClick = m_flatClick;
             }
             m_soundDirector.emplace(*m_audio, bank.value);
-            // English speech; a missing file or table leaves the units mute (ADR-0028).
-            auto voices = data::readUnitVoices(m_options.dataDir / "sound" / "voices.json");
-            if (voices.ok()) {
-                m_soundDirector->setVoices(packDir / "speech" / "eng", std::move(voices.table));
-            } else {
-                std::fprintf(stderr, "warning: %s; no unit voices\n", voices.error.toString().c_str());
-            }
+            applySpeech();
             auto houseWork = data::readHouseWorkSounds(m_options.dataDir / "sound" / "house_work.json");
             if (houseWork.ok()) {
                 m_soundDirector->setHouseWork(std::move(houseWork.table), bank.value);
@@ -551,6 +560,9 @@ namespace kr::game {
         if (auto language = loadUiLanguage(m_options.dataDir / "packs", m_options.dataDir, code,
                                            m_settings.display.loadFullFonts || m_ui->fontsFull())) {
             m_ui->setLanguage(std::move(*language));
+        }
+        if (m_soundDirector) {
+            applySpeech();
         }
         // What the player set on the old menu goes to the new one through the settings.
         m_settings.menu = m_menu->memory();
