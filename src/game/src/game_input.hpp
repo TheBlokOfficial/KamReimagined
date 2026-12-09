@@ -135,7 +135,7 @@ namespace kr::game {
         void setMinimapFrameSettings(const data::MinimapSettings& settings) { m_frameSettings = settings; }
         // Classic minimap: the frame is the whole map. A change starts the frame anew at the next update.
         void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
-        // The frame the minimap shows and the camera is bound to, as of the last update(): the local hand's
+        // The frame the minimap shows, as of the last update(): the local hand's
         // explored area (nextFrame), or the whole map in classic mode, for a spectator and before the first
         // update. Display state, not saved: after a load the first update derives it from the fog.
         [[nodiscard]] MinimapFrame minimapFrame() const noexcept {
@@ -252,8 +252,8 @@ namespace kr::game {
         bool m_minimapClassic = false;
         bool m_frameWhole = false; // the rule m_frame grew under
         std::optional<MinimapFrame> m_frame;
-        // The camera's bound (reachFrame): grows with m_frame and with the view, reset with it.
-        std::optional<CameraFrame> m_reach;
+        // The camera area (cameraArea): grows with the explored tiles and the window, reset with m_frame.
+        std::optional<CameraFrame> m_area;
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;

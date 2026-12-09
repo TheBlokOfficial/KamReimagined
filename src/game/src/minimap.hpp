@@ -46,7 +46,7 @@ namespace kr::game {
     // plus the margin, at least the minimum size, and `current` (so it never shrinks), centred on that area
     // and shifted into the map, so an explored tile past the margin moves that edge out by the tile. The
     // whole map when `wholeMap` is set. With nothing explored: `current`, or the minimum frame centred on
-    // the map. The camera's bound grows from it (reachFrame) but is never clamped to it alone.
+    // the map.
     [[nodiscard]] MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
                                          std::int32_t mapWidth, std::int32_t mapHeight,
                                          const data::MinimapSettings& settings, bool wholeMap);
