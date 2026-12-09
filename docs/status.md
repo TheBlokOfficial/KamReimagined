@@ -51,7 +51,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json`; ustawienie klasycznej minimapy zostaje; po C1b | 250/60 | | | |
 | P10b | Menu | Podgląd: strona menu i wgranie obrazu (poluzowany warunek rozmiaru w `GameUi::setMinimapImage`) | 900/140 | | | |
 | P10c | Menu | Podgląd: znaczniki lokacji jako piksele obrazu z opisem Outline, wybór kliknięciem przy kilku lokacjach ludzkich | 600/160 | | | |
-| K1 | Kod | Tylko gołe odsyłacze w komentarzach (7 miejsc, bez powodu słowami): odtworzyć powód albo usunąć; lista w [mapie](recon/comment-cleanup-recon/k1-map.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | 100/9 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
