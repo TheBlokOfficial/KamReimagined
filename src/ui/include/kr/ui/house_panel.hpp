@@ -114,7 +114,7 @@ namespace kr::ui {
         std::int32_t to = -1;
         std::int32_t fromIcon = 0; // GUI sprites of the chosen wares; 0: none
         std::int32_t toIcon = 0;
-        std::string fromCounter;
+        std::string fromCounter; // the slot's full In + Out count, "-" when no ware is chosen
         std::string toCounter;
         std::string fromRatio;  // "From xN"
         std::string toRatio;    // "To xN"
@@ -307,6 +307,8 @@ namespace kr::ui {
         Cell m_marketToSlot;
         ControlId m_marketFromFrame = kNoControl;
         ControlId m_marketToFrame = kNoControl;
+        ControlId m_marketFromSlotFrame = kNoControl; // permanent outlines over the two slots
+        ControlId m_marketToSlotFrame = kNoControl;
         ControlId m_marketFromRatio = kNoControl;
         ControlId m_marketToRatio = kNoControl;
         ControlId m_marketFromAmount = kNoControl;

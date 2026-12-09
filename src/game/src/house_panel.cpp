@@ -198,12 +198,19 @@ namespace kr::game {
         if (hasFrom) {
             page.from = house.marketFrom;
             page.fromIcon = wares.types[house.marketFrom].icon;
-            page.fromCounter = page.cells[house.marketFrom].counter;
+            page.fromCounter = std::to_string(total(house.marketFrom));
         }
         if (hasTo) {
             page.to = house.marketTo;
             page.toIcon = wares.types[house.marketTo].icon;
-            page.toCounter = page.cells[house.marketTo].counter;
+            page.toCounter = std::to_string(total(house.marketTo));
+        }
+        // The slots show the full number (no K form), and '-' while no ware is chosen.
+        if (!hasFrom) {
+            page.fromCounter = "-";
+        }
+        if (!hasTo) {
+            page.toCounter = "-";
         }
         page.canAmount = hasFrom && hasTo;
         page.locked = house.marketAmount > 0;

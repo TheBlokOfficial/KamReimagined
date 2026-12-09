@@ -159,8 +159,11 @@ namespace kr::ui {
         constexpr int kMarketButtonSize = 20;
         constexpr int kMarketAmountWidth = 50;
         constexpr int kMarketAmountCentres[2] = {53, 127};
-        constexpr std::uint32_t kMarketFromFrameColor = 0xFF00FF00U; // ABGR: green
-        constexpr std::uint32_t kMarketToFrameColor = 0xFFFF8000U;   // blue
+        constexpr int kMarketIconY = -5; // the cell's texture offset 1 less the caption's rise of 6
+        constexpr int kMarketFrameWidth = 2;
+        constexpr std::int32_t kMarketNoWareIcon = 41; // a slot without a chosen ware: GUI.rxx question mark
+        constexpr std::uint32_t kMarketFromFrameColor = 0xFF00B000U; // ABGR: dark green
+        constexpr std::uint32_t kMarketToFrameColor = 0xFF0000B0U;   // dark red
         constexpr std::uint32_t kMarketFromHintText = 364;
         constexpr std::uint32_t kMarketToHintText = 365;
         constexpr std::uint32_t kMarketPlusHintText = 603;
@@ -240,7 +243,7 @@ namespace kr::ui {
             tree.control(cell.panel).visible = false;
             cell.bevel = tree.addFlatButton({0, 0, box.width, box.height}, render::kNoUiSprite, cell.panel);
             cell.image = addIcon(tree, {iconX, iconY, box.width, box.height}, cell.panel);
-            cell.label = tree.addLabel({0, box.height - 14, box.width, 14}, {}, FontId::Game, cell.panel,
+            cell.label = tree.addLabel({0, box.height / 2 + 4, box.width, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
             if (refused.width > 0) {
                 // No hint, so clicks pass to the cell as through Remake's non-hitable image.
@@ -296,7 +299,7 @@ namespace kr::ui {
             m_cells[i] = addCell(gridBox(kCellGrid, i), 0, -kCellIconLift, kRefusedBox);
         }
         // The market page. Remake's frames are TKMShape outlines; the toolkit has no sprite for them.
-        const auto addMarketCell = [&addCell](const Box& box) { return addCell(box, 0, -kCellIconLift, {}); };
+        const auto addMarketCell = [&addCell](const Box& box) { return addCell(box, 0, kMarketIconY, {}); };
         for (std::size_t i = 0; i < m_marketWares.size(); ++i) {
             const int column = static_cast<int>(i) % kMarketPerRow;
             const int row = static_cast<int>(i) / kMarketPerRow;
@@ -306,9 +309,11 @@ namespace kr::ui {
         }
         m_marketFromFrame = tree.addFrame({0, 0, kMarketCellWidth, kMarketFrameHeight}, m_page);
         tree.control(m_marketFromFrame).frameColor = kMarketFromFrameColor;
+        tree.control(m_marketFromFrame).frameWidth = kMarketFrameWidth;
         tree.control(m_marketFromFrame).visible = false;
         m_marketToFrame = tree.addFrame({0, 0, kMarketCellWidth, kMarketFrameHeight}, m_page);
         tree.control(m_marketToFrame).frameColor = kMarketToFrameColor;
+        tree.control(m_marketToFrame).frameWidth = kMarketFrameWidth;
         tree.control(m_marketToFrame).visible = false;
         m_marketFromRatio =
             tree.addLabel({0, kMarketRatioY, kPageWidth / 2, 15}, {}, FontId::Grey, m_page, TextAlign::Left);
@@ -317,10 +322,19 @@ namespace kr::ui {
         m_marketFromSlot = addMarketCell({0, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight});
         m_marketToSlot =
             addMarketCell({kMarketSlotRightX, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight});
+        const auto addSlotFrame = [&tree, this](int x, std::uint32_t color) {
+            const ControlId frame =
+                tree.addFrame({x, kMarketSlotY, kMarketSlotWidth, kMarketSlotHeight}, m_page);
+            tree.control(frame).frameColor = color;
+            tree.control(frame).frameWidth = kMarketFrameWidth;
+            tree.control(frame).visible = false;
+            return frame;
+        };
+        m_marketFromSlotFrame = addSlotFrame(0, kMarketFromFrameColor);
+        m_marketToSlotFrame = addSlotFrame(kMarketSlotRightX, kMarketToFrameColor);
         const auto addAmount = [&tree, this](int centre) {
-            return tree.addLabel(
-                {centre - kMarketAmountWidth / 2, kMarketButtonY + 3, kMarketAmountWidth, 15}, {},
-                FontId::Grey, m_page, TextAlign::Center);
+            return tree.addLabel({centre - kMarketAmountWidth / 2, kMarketButtonY, kMarketAmountWidth, 15},
+                                 {}, FontId::Grey, m_page, TextAlign::Center);
         };
         m_marketFromAmount = addAmount(kMarketAmountCentres[0]);
         m_marketToAmount = addAmount(kMarketAmountCentres[1]);
@@ -516,9 +530,11 @@ namespace kr::ui {
                                    std::uint32_t hintText) {
             tree.control(slot.panel).visible = market;
             tree.control(slot.bevel).hint = texts.text(hintText);
-            tree.control(slot.image).sprite = iconOf(tree, icon);
+            tree.control(slot.image).sprite = iconOf(tree, icon > 0 ? icon : kMarketNoWareIcon);
             tree.control(slot.label).text = counter;
         };
+        tree.control(m_marketFromSlotFrame).visible = market;
+        tree.control(m_marketToSlotFrame).visible = market;
         applyFrame(m_marketFromFrame, market ? model->market->from : -1);
         applyFrame(m_marketToFrame, market ? model->market->to : -1);
         applySlot(m_marketFromSlot, market ? model->market->fromIcon : 0,
