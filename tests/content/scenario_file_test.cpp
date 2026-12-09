@@ -118,9 +118,10 @@ namespace {
         return replaced(kExample, R"("orders": [)", R"(
   "slow": true,
   "knownBug": "the group stalls at the pass",
-  "checks": { "stallTicks": 300 },
+  "checks": { "stallTicks": 300, "maxStalls": { "ticks": 30, "count": 2 } },
   "expect": [
-    { "at": 5, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [0, 0, 5, 5] },
+    { "at": 5, "group": "west", "alive": 9, "orderDone": true, "onSlots": true, "inside": [0, 0, 5, 5],
+      "pushbacksMax": 7 },
     { "by": 50, "group": "west", "aliveMin": 1, "aliveMax": 8,
       "distance": { "house": "barracks", "min100": 100, "max100": 800 } },
     { "during": [10, 20], "unit": "serf1", "alive": true, "onTile": [2, 2], "position": [250, 300] },
@@ -161,9 +162,13 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
     CHECK(s.knownBug == "the group stalls at the pass");
     CHECK(s.checks.stallTicks == 300);
     CHECK(s.checks.stall);
+    REQUIRE(s.checks.maxStalls);
+    CHECK(s.checks.maxStalls->ticks == 30);
+    CHECK(s.checks.maxStalls->count == 2);
 
     REQUIRE(s.expect.size() == 14);
     const auto& at = s.expect[0];
+    CHECK(at.group.pushbacksMax == 7);
     CHECK(at.time == ScenarioTimeKind::At);
     CHECK(at.tick == 5);
     CHECK(at.lastTick == 5);
@@ -579,6 +584,11 @@ TEST_CASE("scenario file: expectation errors name the JSON path", "[data][scenar
         expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 0)", "checks.stallTicks");
         expectExpectError(R"("stallTicks": 300)", R"("stallTicks": 300, "stall": false)",
                           "checks.stallTicks: has no effect");
+        expectExpectError(R"("ticks": 30,)", R"("ticks": 0,)", "checks.maxStalls.ticks");
+        expectExpectError(R"("ticks": 30, "count": 2)", R"("ticks": 30)",
+                          "checks.maxStalls.count: is required");
+        expectExpectError(R"("ticks": 30, "count": 2)", R"("ticks": 30, "count": 2, "extra": 1)", "extra");
+        expectExpectError(R"("pushbacksMax": 7)", R"("pushbacksMax": 70000)", "expect[0].pushbacksMax");
         expectExpectError(R"("knownBug": "the group stalls at the pass")", R"("knownBug": "")",
                           "knownBug must be a non-empty string");
         expectExpectError(R"("slow": true)", R"("slow": 1)", "slow");

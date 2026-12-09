@@ -162,6 +162,9 @@ namespace {
         for (const std::string& text : watch.occupancyFailures()) {
             fail(text);
         }
+        for (const std::string& text : watch.stallCountFailures()) {
+            fail(text);
+        }
 
         // replay (ADR-0030): the start snapshot plus the first run's command log, with no controllers and only
         // the scenario's scripted kills re-applied, gives the same hash at every sample.

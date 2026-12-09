@@ -296,6 +296,7 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `canOrderWalk` | `{ "tile": [x, y], "allowed": true/false }` | `World::canOrderWalk(oddział, kafel)` równa się `allowed`: test marszu w UI według tego, co wie właściciel (ADR-0029; kafel nieodkryty jest zabroniony, zapamiętany jako przejezdny dozwolony, zapamiętany jako zablokowany nie) |
 | `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
 | `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
+| `pushbacksMax` | liczba 0–65535 | licznik korekt szyku obecnego rozkazu (`Group::pushbackCount`) jest co najwyżej taki; licznik nasyca się i zeruje z każdym rozkazem, więc czytaj go w ustalonym ticku (`at`) |
 | `unitsPerRow` | liczba 1–255 | szerokość szyku oddziału (liczba członków w rzędzie) równa się tej wartości |
 | `attacking` | id jednostki, oddziału lub domu | oddział ma rozkaz ataku na jednostkę (`GroupOrder::AttackUnit`), którego celem jest ta jednostka (`targetUnit`) albo członek tego oddziału (`targetGroup`), albo rozkaz ataku na ten dom (`GroupOrder::AttackHouse`, `targetHouse`); sprawdza cel rozkazu, nie walkę, w którą członek wszedł sam |
 | `foodRequested` | `true` / `false` | flaga `foodRequested` każdego żywego członka (rozkaz `feed` poprosił o jedzenie, jeszcze nic nie oddano) ma tę wartość |
@@ -416,12 +417,13 @@ Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w 
 
 ## `checks`, `slow`, `knownBug`
 
-**`checks`** nadpisuje wspólne kontrole (następna sekcja); oba pola opcjonalne.
+**`checks`** nadpisuje wspólne kontrole (następna sekcja) i dodaje granicę liczby postojów; pola opcjonalne.
 
 | Pole | Wartość | Znaczenie |
 |---|---|---|
 | `stallTicks` | liczba ≥ 1 | próg postoju w tickach zamiast domyślnego |
 | `stall` | `false` | wyłącza kontrolę postoju (postój zamierzony); nie łączy się z `stallTicks` |
+| `maxStalls` | `{ "ticks": n, "count": m }`, `n` ≥ 1, `m` ≥ 0, oba wymagane | w całym biegu co najwyżej `m` epizodów postoju trwających co najmniej `n` ticków, liczonych po wszystkich jednostkach z akcją marszu. Epizod to ciąg ticków, w których jednostka nie zmienia kafla, kafla docelowego kroku ani postępu kroku; liczy się raz, gdy osiągnie `n`. Działa też przy `stall: false`. Pułap, nie dolna granica: poprawa ruchu nie czerwieni testu, więc po niej obniża się wartość ręcznie |
 
 **`slow: true`** wskazuje scenariusz dłuższy niż ok. 1 s. Każdy taki plik jest osobnym przypadkiem testowym (`slow scenario <nazwa pliku>`) z tagiem
 `[slow]`, który szybki zestaw (`ctest -LE "slow|gpu"`) pomija.

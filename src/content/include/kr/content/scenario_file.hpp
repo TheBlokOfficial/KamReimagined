@@ -301,6 +301,9 @@ namespace kr::content {
         std::optional<std::uint16_t> aliveMax;
         std::optional<bool> orderDone; // the group has no order running
         std::optional<bool> onSlots;   // every member stands on its formation slot and is idle
+        // Group::pushbackCount (formation corrections of the current order, saturating, reset by each order)
+        // is at most this.
+        std::optional<std::uint16_t> pushbacksMax;
         std::optional<ScenarioRect> inside;
         std::optional<ScenarioDistance> distance;
         // Every living member has changed tile at least once since this tick (tracked from it on; at most
@@ -555,10 +558,20 @@ namespace kr::content {
         ScenarioHandExpect hand;   // subject Hand
     };
 
+    // A bound on stand episodes: a walker that keeps its tile, next tile and step for `ticks` ticks in a
+    // row has one episode, counted once when it reaches `ticks`. `ticks` >= 1, `count` >= 0.
+    struct ScenarioMaxStalls {
+        std::uint32_t ticks = 0;
+        std::uint32_t count = 0;
+    };
+
     // Overrides for the checks every scenario passes (E8); the defaults belong to the evaluator.
     struct ScenarioChecks {
         std::optional<std::uint32_t> stallTicks; // > 0; none: the evaluator's default
         bool stall = true;                       // false: the stall check is off (excludes stallTicks)
+        // At most `count` stand episodes of at least `ticks` ticks in the whole run, over all walkers; it is
+        // independent of the stall check and works with it off.
+        std::optional<ScenarioMaxStalls> maxStalls;
     };
 
     // A field placed at setup, before tick 1, with its look derived from `age`; a tile that cannot hold the

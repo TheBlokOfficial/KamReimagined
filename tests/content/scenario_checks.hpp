@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -37,7 +38,8 @@ namespace kr::content::testing {
     class UnitWatch {
     public:
         explicit UnitWatch(const ScenarioChecks& checks)
-            : m_stallOn(checks.stall), m_stallTicks(checks.stallTicks.value_or(kDefaultStallTicks)) {}
+            : m_stallOn(checks.stall), m_stallTicks(checks.stallTicks.value_or(kDefaultStallTicks)),
+              m_maxStalls(checks.maxStalls) {}
 
         [[nodiscard]] bool stallOn() const noexcept { return m_stallOn; }
         [[nodiscard]] std::uint32_t stallTicks() const noexcept { return m_stallTicks; }
@@ -54,7 +56,7 @@ namespace kr::content::testing {
                     return;
                 }
                 checkTerrain(world, tick, id, unit);
-                if (m_stallOn) {
+                if (m_stallOn || m_maxStalls) {
                     checkStall(world, tick, id, unit);
                 }
             });
@@ -65,6 +67,16 @@ namespace kr::content::testing {
         [[nodiscard]] const std::vector<std::string>& stallFailures() const noexcept { return m_stall; }
         [[nodiscard]] const std::vector<std::string>& occupancyFailures() const noexcept {
             return m_occupancy;
+        }
+
+        // The `maxStalls` bound, once the run is over: one line when more episodes were counted than allowed.
+        [[nodiscard]] std::vector<std::string> stallCountFailures() const {
+            if (!m_maxStalls || m_episodes <= m_maxStalls->count) {
+                return {};
+            }
+            return {"stall count: " + std::to_string(m_episodes) + " stand episodes of at least " +
+                    std::to_string(m_maxStalls->ticks) + " ticks, at most " +
+                    std::to_string(m_maxStalls->count) + " allowed"};
         }
 
     private:
@@ -141,8 +153,11 @@ namespace kr::content::testing {
             if (state.id == id && state.tile == unit.tile && state.next == unit.next &&
                 state.step == unit.step) {
                 ++state.ticks;
+                if (m_maxStalls && state.ticks == m_maxStalls->ticks) {
+                    ++m_episodes;
+                }
                 // Reported once, when the threshold is first passed.
-                if (state.ticks == m_stallTicks + 1) {
+                if (m_stallOn && state.ticks == m_stallTicks + 1) {
                     report(m_stall, "stall at tick " + std::to_string(tick) + ": " +
                                         unitText(world, id, unit) + " has not stepped for " +
                                         std::to_string(state.ticks) + " ticks (limit " +
@@ -176,6 +191,8 @@ namespace kr::content::testing {
         bool m_stallOn = true;
         bool m_occupancyReported = false;
         std::uint32_t m_stallTicks = kDefaultStallTicks;
+        std::optional<ScenarioMaxStalls> m_maxStalls;
+        std::uint32_t m_episodes = 0;
         std::vector<WalkState> m_walk;       // by unit slot
         std::vector<bool> m_terrainReported; // by unit slot
         std::vector<std::string> m_terrain;

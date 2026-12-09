@@ -944,6 +944,12 @@ namespace kr::content {
                       c.group == nullptr || c.group->order == sim::GroupOrder::None);
              }},
             {"onSlots", kGroup, parseBool<g, &GE::onSlots>, groupOnSlots},
+            {"pushbacksMax", kGroup, parseInt<g, &GE::pushbacksMax>,
+             [](C& c) {
+                 if (c.group != nullptr) {
+                     bound(c, "pushbacks", c.group->pushbackCount, c.entry.group.pushbacksMax, false);
+                 }
+             }},
             {"inside", kGroup, parseRect<g, &GE::inside>,
              [](C& c) {
                  const auto& rect = c.entry.group.inside;
