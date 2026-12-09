@@ -1,6 +1,6 @@
 # ADR-0038: The camera area is the minimap frame
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR-0039](0039-classic-minimap-only.md) (the dynamic view is removed)
 - **Date:** 2026-12-09
 - **Supersedes in part:** [ADR-0037](0037-dynamic-view.md): the camera area having no aspect of its own and being
   separate from the minimap frame. The rest of ADR-0037 (match rule, edge rule, zoom, read-only view rectangle)
