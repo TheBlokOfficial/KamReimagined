@@ -165,6 +165,13 @@ namespace kr::ui {
         constexpr std::uint32_t kMarketToHintText = 365;
         constexpr std::uint32_t kMarketPlusHintText = 603;
         constexpr std::uint32_t kMarketMinusHintText = 604;
+        constexpr std::uint32_t kOrderMinusHintText = 145;
+        constexpr std::uint32_t kOrderPlusHintText = 146;
+
+        // Remake's IntToKStr(n, 1000): from a thousand on, whole thousands and a "k".
+        std::string orderCountText(std::int32_t count) {
+            return count < 1000 ? std::to_string(count) : std::to_string(count / 1000) + "k";
+        }
 
         render::UiSpriteId iconOf(const UiTree& tree, std::int32_t number) {
             return number > 0 ? tree.gui(number) : render::kNoUiSprite;
@@ -277,10 +284,9 @@ namespace kr::ui {
         for (CostRow& row : m_costs) {
             row.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(row.panel).visible = false;
-            row.bevel = tree.addBevel({0, 0, kPageWidth, kRowHeight}, row.panel);
-            row.label = tree.addLabel({0, kCostNameTop, kPageWidth - kCostIconWidth, 15}, {}, FontId::Game,
+            row.label = tree.addLabel({0, kCostNameTop, kPageWidth - kCostIconWidth, 15}, {}, FontId::Grey,
                                       row.panel, TextAlign::Left);
-            tree.control(row.label).textColor = kRowNameColor;
+            tree.control(row.label).textColor = kWhite;
             for (std::size_t i = 0; i < row.icons.size(); ++i) {
                 const int x = kPageWidth - static_cast<int>(row.icons.size() - i) * kCostIconWidth;
                 row.icons[i] = addIcon(tree, {x, 0, kCostIconWidth, kRowHeight}, row.panel);
@@ -575,7 +581,9 @@ namespace kr::ui {
             if (used) {
                 tree.control(row.panel).box.y =
                     kCommonTop + kLineBase + static_cast<int>(model->orderLine + shown++) * kLineHeight;
-                tree.control(row.number).text = std::to_string(data.order);
+                tree.control(row.number).text = orderCountText(data.order);
+                tree.control(row.minus).hint = texts.text(kOrderMinusHintText);
+                tree.control(row.plus).hint = texts.text(kOrderPlusHintText);
                 fillRow(tree, row.ware, data.title, data.icon, data.count);
             }
         }
@@ -614,7 +622,6 @@ namespace kr::ui {
                     kCommonTop + kLineBase +
                     static_cast<int>(model->orderLine + shown + 1 + slot) * kLineHeight -
                     2 * static_cast<int>(slot + 1) - kCostRowLift;
-                tree.control(row.bevel).hint = data.title;
                 tree.control(row.label).text = data.title;
                 for (std::size_t i = 0; i < row.icons.size(); ++i) {
                     Control& icon = tree.control(row.icons[i]);
@@ -702,7 +709,7 @@ namespace kr::ui {
             }
         }
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
-            if (m_lineWares[i] >= 0 && click.control == m_lines[i].bevel) {
+            if (m_lineWares[i] >= 0 && click.control == m_lines[i].toggle) {
                 return HousePanelAction{HouseAction::InputWare, static_cast<std::uint8_t>(m_lineWares[i])};
             }
         }
@@ -722,6 +729,8 @@ namespace kr::ui {
         line.panel = tree.addPanel(box, parent);
         tree.control(line.panel).visible = false;
         line.bevel = tree.addBevel({0, 0, box.width, box.height}, line.panel);
+        line.toggle = tree.addFlatButton({0, 0, box.width, box.height}, render::kNoUiSprite, line.panel);
+        tree.control(line.toggle).visible = false;
         line.label = tree.addLabel({}, {}, FontId::Grey, line.panel);
         // Controls draw in creation order, so the leftmost copy is created first and the rightmost lands
         // on top.
@@ -729,7 +738,7 @@ namespace kr::ui {
             const int x = box.width - kIconRight - static_cast<int>(i) * kIconSize;
             line.icons[i] = addIcon(tree, {x, 3, kIconSize, kIconSize}, line.panel);
         }
-        line.refused = tree.addImage({box.width - kRefusedSize, 2, kRefusedSize, kRefusedSize},
+        line.refused = tree.addImage({box.width - kRefusedSize, 0, kRefusedSize, kRefusedSize},
                                      iconOf(tree, kRefusedIcon), line.panel);
         tree.control(line.refused).visible = false;
         return line;
@@ -756,10 +765,16 @@ namespace kr::ui {
         tree.control(line.panel).box.y = kCommonTop + kLineBase + index * kLineHeight;
         if (!data.caption) {
             fillRow(tree, line, data.text, data.icon, data.count);
-            tree.control(line.refused).visible = data.ware >= 0 && data.refused;
+            // A row the player clicks is a flat button: its veil shows under the pointer.
+            const bool clickable = data.ware >= 0;
+            tree.control(line.bevel).visible = !clickable;
+            tree.control(line.toggle).visible = clickable;
+            tree.control(line.toggle).hint = data.text;
+            tree.control(line.refused).visible = clickable && data.refused;
             return;
         }
         tree.control(line.refused).visible = false;
+        tree.control(line.toggle).visible = false;
         tree.control(line.bevel).visible = false;
         tree.control(line.bevel).hint.clear();
         Control& label = tree.control(line.label);

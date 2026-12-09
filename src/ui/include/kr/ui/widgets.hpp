@@ -462,6 +462,9 @@ namespace kr::ui {
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
         void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
+        // Whether (x, y) is on an item of a radio group: its row, up to the end of its caption.
+        [[nodiscard]] bool radioContains(const Control& c, const RadioState& state, Box abs, int x,
+                                         int y) const;
         void drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const;
         // One bevel square with its caption, the look radio items and checkboxes share.
         void drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, int width, bool checked,

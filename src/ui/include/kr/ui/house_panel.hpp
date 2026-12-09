@@ -260,6 +260,7 @@ namespace kr::ui {
         struct Line {
             ControlId panel = kNoControl;
             ControlId bevel = kNoControl;
+            ControlId toggle = kNoControl; // a flat button over the bevel of a row the player clicks
             ControlId label = kNoControl;
             std::array<ControlId, kHouseLineMaxCount> icons{};
             ControlId refused = kNoControl; // the red triangle of a refused input
@@ -287,7 +288,6 @@ namespace kr::ui {
         };
         struct CostRow {
             ControlId panel = kNoControl;
-            ControlId bevel = kNoControl;
             ControlId label = kNoControl;
             std::array<ControlId, 2> icons{};
         };
