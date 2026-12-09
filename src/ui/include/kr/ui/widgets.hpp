@@ -277,22 +277,47 @@ namespace kr::ui {
         int selected = 0;
     };
 
-    // One line of a chart: `values` are the samples, evenly spread over the chart's width; those before
-    // `first` are not drawn (the flat start of a series).
+    // One line of a chart: `values` are the samples, evenly spread over the chart's width.
     struct ChartLine {
         std::uint32_t color = kWhite; // ABGR, as Control::textColor
         std::string name;             // its legend entry
         std::vector<std::uint32_t> values;
-        std::size_t first = 0;
     };
 
-    // The state of a chart (TKMChart): the lines, the time the x axis ends at, and the two texts it can show.
+    // The state of a chart (TKMChart): the lines, the time span the x axis covers, and the texts it can show.
+    // `hidden` (by line index, a missing entry means shown) is the legend's toggles: the owner of the state
+    // keeps it when it refills `lines`. `hoverLine` is the legend row under the pointer, -1 for none; the
+    // tree sets it on every update.
     struct ChartState {
         std::vector<ChartLine> lines;
+        std::uint32_t minSeconds = 0;
         std::uint32_t maxSeconds = 0;
+        std::uint32_t peaceSeconds = 0; // the end of peacetime marked on the axis, 0 for none
         std::string yTitle;
-        std::string noData; // shown instead of the plot when there is no line
+        std::string noData;    // shown instead of the plot when there is no line
+        std::string peaceText; // the label next to the peacetime marker
+        std::vector<bool> hidden;
+        int hoverLine = -1;
+
+        [[nodiscard]] bool isHidden(std::size_t line) const { return line < hidden.size() && hidden[line]; }
     };
+
+    // The chart's inset of the plot from its left edge, the legend column's width, the legend's row height
+    // and the plot's distance from the bottom edge, as in Remake's TKMChart.
+    inline constexpr int kChartPlotLeft = 40;
+    inline constexpr int kChartLegendWidth = 150;
+    inline constexpr int kChartLegendRow = 20;
+    inline constexpr int kChartPlotBottom = 20;
+
+    // Cuts the flat start of every line off, as Remake's TKMChart does: finds the earliest sample at which
+    // any line first differs from its own first value, keeps 5 % of the remaining length (at least one
+    // sample) before it, drops the earlier samples from all lines and moves `minSeconds` to match. Nothing is
+    // cut when no line varies or the variation starts at the second sample. `maxSeconds` must already be set.
+    void trimChartToFirstVariation(ChartState& chart);
+
+    // The legend row at the point (x, y) of a chart whose box is `abs`, or -1 when the point is outside the
+    // legend column or between rows.
+    [[nodiscard]] int chartLegendRowAt(const ChartState& chart, Box abs, int x, int y);
 
     class UiTree {
     public:

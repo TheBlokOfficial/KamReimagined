@@ -200,6 +200,7 @@ kr_add_tests(ui
         ui/dropdown_test.cpp
         ui/modal_test.cpp
         ui/widgets_test.cpp
+        ui/chart_test.cpp
         ui/widgets_spec_test.cpp
         ui/army_panel_test.cpp
         ui/army_panel_spec_test.cpp
