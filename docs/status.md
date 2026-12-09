@@ -48,6 +48,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | F4 | Sim/Render | Jednostka zabita w trakcie kroku umiera w miejscu: animacja śmierci (szkielet) nie może sunąć z kafla na kafel; najpierw ustalić przyczynę (stan kroku w `sim` po śmierci czy przesunięcie kroku/interpolacja w renderze) i przekazać ją właścicielowi; zachowanie Remake jako wzór | ? | | | |
+| A1 | Sim | Model aktora krok 2: zestaw akcji per rodzaj jednostki (cywil, żołnierz, zwierzę) ([porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
+| A2 | Sim | Model aktora krok 3: jedno miejsce startu każdej akcji, przerwania zadeklarowane przy akcji | ? | | | |
+| A3 | Sim | Model aktora krok 4: zadania decydują tylko po końcu akcji (zmiana zapisu) | ? | | | |
+| A4 | Sim | Model aktora krok 5: chodzenie jako pojedyncze kroki-akcje (zmiana zapisu, największe ryzyko) | ? | | | |
 | F2 | Render | Jednostki na granicy widoczności: część sprite'a nad szarą mgłą płynnie wymazywana (alfa z przejścia mgły) zamiast wyszarzana; budynki i obiekty dalej wyszarzane | ? | | | |
 | HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
 | P2c | UI | Linie wykresu wyników gładkie przy skali niecałkowitej (np. x1,5 na 4K): dziś schodkowe, bo rysowane bez wygładzania krawędzi, a przy skali niecałkowitej być może też w teksturze pikseli logicznych (deviations #16; do potwierdzenia); rysować je w pikselach fizycznych z wygładzaniem | ? | | | |
