@@ -75,7 +75,7 @@ namespace kr::game {
 
         // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each and
         // `afterTick` (if set) after each. True when one of them changed the terrain's heights. `speed` is
-        // the game speed multiplier (x1, x3, ...).
+        // the game speed in tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance).
         [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick,
                                    const AfterTick& afterTick = {});
 

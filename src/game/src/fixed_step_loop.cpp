@@ -20,25 +20,27 @@ namespace kr::game {
         assert(maxTicksPerFrame > 0);
     }
 
-    FrameSteps FixedStepLoop::advance(std::int64_t elapsedNs, int speed) noexcept {
-        speed = std::max(speed, 1);
+    FrameSteps FixedStepLoop::advance(std::int64_t elapsedNs, int speedTenths) noexcept {
+        speedTenths = std::max(speedTenths, 1);
+        const std::int64_t tick = m_tickNs * kSpeedScale; // in 1/10 ns
         // Clamped before scaling so that an absurd elapsed time cannot overflow.
-        elapsedNs =
-            std::clamp<std::int64_t>(elapsedNs, 0, std::numeric_limits<std::int64_t>::max() / speed) * speed;
+        const std::int64_t elapsed =
+            std::clamp<std::int64_t>(elapsedNs, 0, std::numeric_limits<std::int64_t>::max() / speedTenths) *
+            speedTenths;
 
-        // Split before adding so that even an absurd elapsed time cannot overflow: m_accumulatedNs <
-        // m_tickNs.
-        const std::int64_t remainder = m_accumulatedNs + elapsedNs % m_tickNs; // < 2 * m_tickNs
-        const std::int64_t dueTicks = elapsedNs / m_tickNs + remainder / m_tickNs;
-        m_accumulatedNs = remainder % m_tickNs;
+        // Split before adding so that even an absurd elapsed time cannot overflow: m_accumulatedTenthNs <
+        // tick.
+        const std::int64_t remainder = m_accumulatedTenthNs + elapsed % tick; // < 2 * tick
+        const std::int64_t dueTicks = elapsed / tick + remainder / tick;
+        m_accumulatedTenthNs = remainder % tick;
 
         FrameSteps steps;
-        steps.ticks =
-            static_cast<int>(std::min<std::int64_t>(dueTicks, std::int64_t{m_maxTicksPerFrame} * speed));
-        steps.alpha =
-            std::min(static_cast<float>(static_cast<double>(m_accumulatedNs) / static_cast<double>(m_tickNs)),
-                     kMaxAlpha);
+        const std::int64_t cap =
+            std::max<std::int64_t>(1, std::int64_t{m_maxTicksPerFrame} * speedTenths / kSpeedScale);
+        steps.ticks = static_cast<int>(std::min<std::int64_t>(dueTicks, cap));
+        steps.alpha = std::min(
+            static_cast<float>(static_cast<double>(m_accumulatedTenthNs) / static_cast<double>(tick)),
+            kMaxAlpha);
         return steps;
     }
-
 }

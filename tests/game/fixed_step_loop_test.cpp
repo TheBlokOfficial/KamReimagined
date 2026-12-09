@@ -35,11 +35,28 @@ TEST_CASE("FixedStepLoop scales time and the per-frame cap by the game speed", "
     FixedStepLoop loop;
 
     // x3: 100 ms of real time are 3 ticks of game time.
-    CHECK(loop.advance(100 * kMs, 3).ticks == 3);
+    CHECK(loop.advance(100 * kMs, 30).ticks == 3);
     // The limit is 5 ticks x speed = 15; the rest of a 2 s stall is dropped, not owed.
-    CHECK(loop.advance(2000 * kMs, 3).ticks == 15);
+    CHECK(loop.advance(2000 * kMs, 30).ticks == 15);
     CHECK(loop.accumulatedNs() == 0);
-    CHECK(loop.advance(0, 3).ticks == 0);
+    CHECK(loop.advance(0, 30).ticks == 0);
+}
+
+TEST_CASE("FixedStepLoop at x1.5 runs whole ticks and loses no game time", "[game][loop]") {
+    FixedStepLoop loop;
+    // 100 ms at x1.5 is 1.5 ticks: one now, the half carried to the next frame.
+    CHECK(loop.advance(100 * kMs, 15).ticks == 1);
+    CHECK(loop.accumulatedNs() == 50 * kMs);
+    CHECK(loop.advance(100 * kMs, 15).ticks == 2);
+    CHECK(loop.accumulatedNs() == 0);
+    // Odd frame times: 60 frames of 16.666667 ms, just over 1 s, are exactly 15 ticks.
+    int ticks = 0;
+    for (int frame = 0; frame < 60; ++frame) {
+        ticks += loop.advance(16'666'667, 15).ticks;
+    }
+    CHECK(ticks == 15);
+    // The cap is 5 ticks x 1.5, rounded down.
+    CHECK(loop.advance(2000 * kMs, 15).ticks == 7);
 }
 
 TEST_CASE("FixedStepLoop runs a tick each time a full tick length has accumulated", "[game][loop]") {
