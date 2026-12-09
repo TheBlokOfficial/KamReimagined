@@ -1,5 +1,5 @@
-// Dropdown (main-menu slice M8-2): a press opens the list, a press or drag over a row selects it and reports,
-// the release closes it, a press elsewhere closes without a change, a disabled box does not open.
+// Dropdown: a press opens the list, a press or drag over rows only highlights, the release over a row chooses
+// once, reports and closes it, a press elsewhere closes without a change, a disabled box does not open.
 
 #include <kr/platform/input.hpp>
 #include <kr/ui/widgets.hpp>
@@ -37,7 +37,7 @@ namespace {
 
 }
 
-TEST_CASE("a press on the box opens the list and a row press selects, reports and closes on release",
+TEST_CASE("a press on the box opens the list and the release over a row chooses, reports and closes",
           "[ui][dropdown]") {
     UiTree tree{kr::ui::UiAssets{}};
     Input input;
@@ -48,16 +48,71 @@ TEST_CASE("a press on the box opens the list and a row press selects, reports an
     static_cast<void>(release(tree, input));
     CHECK(tree.dropdownOpen(id));
 
-    const UiUpdate picked = press(tree, input, 110, 70 + 2 * 20 + 5);
+    const UiUpdate pressed = press(tree, input, 110, 70 + 2 * 20 + 5);
+    CHECK(pressed.dropChanges.empty());
+    CHECK(pressed.captured);
+    CHECK(tree.dropdownSelected(id) == 0);
+    CHECK(tree.dropdownOpen(id));
+
+    const UiUpdate picked = release(tree, input);
     REQUIRE(picked.dropChanges.size() == 1);
     CHECK(picked.dropChanges[0].control == id);
     CHECK(picked.dropChanges[0].index == 2);
-    CHECK(picked.captured);
     CHECK(tree.dropdownSelected(id) == 2);
-    CHECK(tree.dropdownOpen(id));
-
-    CHECK(release(tree, input).dropChanges.empty());
     CHECK_FALSE(tree.dropdownOpen(id));
+}
+
+// The UI-scale drop-down: a choice grows the layout, so the rows move under a held pointer.
+TEST_CASE("one press-drag-release makes exactly one choice even when the rows move", "[ui][dropdown]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    Input input;
+    const ControlId id = makeDropdown(tree);
+    static_cast<void>(press(tree, input, 110, 60));
+    static_cast<void>(release(tree, input));
+    REQUIRE(tree.dropdownOpen(id));
+
+    std::size_t changes = press(tree, input, 110, 70 + 5).dropChanges.size();
+    for (int frame = 0; frame < 3; ++frame) {
+        input.beginFrame();
+        input.onPointerMoved({110, 70.0F + 5 + 20 * static_cast<float>(frame % 3)});
+        changes += tree.update(input).dropChanges.size();
+        tree.control(id).box.y += 20; // the layout grows under the held pointer
+    }
+    CHECK(changes == 0);
+    CHECK(tree.dropdownSelected(id) == 0);
+
+    input.beginFrame();
+    input.onPointerMoved({110, 70.0F + 3 * 20 + 2 * 20 + 5}); // row 2 of the moved list
+    changes += tree.update(input).dropChanges.size();
+    const UiUpdate released = release(tree, input);
+    changes += released.dropChanges.size();
+    CHECK(changes == 1);
+    CHECK_FALSE(tree.dropdownOpen(id));
+    const int chosen = tree.dropdownSelected(id);
+
+    // Closed, nothing more can select: a held button over the old rows or a later press changes nothing.
+    tree.control(id).box.y += 20;
+    for (int frame = 0; frame < 3; ++frame) {
+        input.beginFrame();
+        input.onPointerMoved({110, 70.0F + 5 + 20 * static_cast<float>(frame)});
+        CHECK(tree.update(input).dropChanges.empty());
+    }
+    CHECK(release(tree, input).dropChanges.empty());
+    CHECK(tree.dropdownSelected(id) == chosen);
+}
+
+TEST_CASE("a release outside the rows chooses nothing", "[ui][dropdown]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    Input input;
+    const ControlId id = makeDropdown(tree);
+    static_cast<void>(press(tree, input, 110, 60));
+    static_cast<void>(release(tree, input));
+    static_cast<void>(press(tree, input, 110, 70 + 2 * 20 + 5));
+    input.beginFrame();
+    input.onPointerMoved({400, 300});
+    input.onMouseButton(MouseButton::Left, false);
+    CHECK(tree.update(input).dropChanges.empty());
+    CHECK(tree.dropdownSelected(id) == 0);
 }
 
 TEST_CASE("a press outside closes the list without a change and the setter reports nothing",
@@ -91,26 +146,29 @@ TEST_CASE("an unselectable row bounces down to the next row and up to the previo
     static_cast<void>(release(tree, input));
     REQUIRE(tree.dropdownOpen(id));
 
-    const UiUpdate down = press(tree, input, 110, separatorY);
+    const auto chooseAt = [&](float fromY, float y) {
+        static_cast<void>(press(tree, input, 110, fromY));
+        input.beginFrame();
+        input.onPointerMoved({110, y});
+        static_cast<void>(tree.update(input));
+        return release(tree, input);
+    };
+
+    // Entering the separator from above (row 0) passes to the row below.
+    const UiUpdate down = chooseAt(70 + 5, separatorY);
     REQUIRE(down.dropChanges.size() == 1);
     CHECK(down.dropChanges[0].index == 2);
-    // Staying over the separator does not flip the selection back and forth.
-    input.beginFrame();
-    CHECK(tree.update(input).dropChanges.empty());
-    CHECK(tree.dropdownSelected(id) == 2);
+    CHECK_FALSE(tree.dropdownOpen(id));
 
-    input.beginFrame();
-    input.onPointerMoved({110, 70 + 3 * 20 + 5});
-    static_cast<void>(tree.update(input));
-    CHECK(tree.dropdownSelected(id) == 3);
-    input.beginFrame();
-    input.onPointerMoved({110, separatorY});
-    const UiUpdate up = tree.update(input);
+    // From below (row 3) it passes to the row above.
+    static_cast<void>(press(tree, input, 110, 60));
+    static_cast<void>(release(tree, input));
+    REQUIRE(tree.dropdownOpen(id));
+    const UiUpdate up = chooseAt(70 + 3 * 20 + 5, separatorY);
     REQUIRE(up.dropChanges.size() == 1);
     CHECK(up.dropChanges[0].index == 0);
     CHECK(tree.dropdownSelected(id) == 0);
 }
-
 TEST_CASE("a disabled dropdown does not open", "[ui][dropdown]") {
     UiTree tree{kr::ui::UiAssets{}};
     Input input;
