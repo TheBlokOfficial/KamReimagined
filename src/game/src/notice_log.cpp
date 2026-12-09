@@ -5,8 +5,16 @@
 
 namespace kr::game {
 
-    void NoticeLog::add(sim::EntityId<sim::Group> group, sim::TilePos tile) {
-        m_entries.push_back({group, tile, false});
+    void NoticeLog::add(sim::EntityId<sim::Group> group, sim::TilePos tile, std::uint32_t text) {
+        push({.group = group, .house = {}, .tile = tile, .text = text, .read = false});
+    }
+
+    void NoticeLog::add(sim::EntityId<sim::House> house, sim::TilePos tile, std::uint32_t text) {
+        push({.group = {}, .house = house, .tile = tile, .text = text, .read = false});
+    }
+
+    void NoticeLog::push(const Entry& entry) {
+        m_entries.push_back(entry);
         if (m_entries.size() > kCapacity) {
             m_entries.erase(m_entries.begin());
         }

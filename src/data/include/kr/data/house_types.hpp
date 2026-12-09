@@ -62,6 +62,8 @@ namespace kr::data {
     // `sight` (optional, top level next to `houses`, 0..255) is the sight radius in tiles of every house
     // type, in place of houses.dat's per-record radius (owner decision: a house sees as its cells plus a
     // ring); absent: houses.dat's radius, market.json's for the marketplace.
+    // `unoccupiedText` (optional, 1..65535) is the game text id of the message log's "this house is not
+    // occupied" row of the type (KaM Remake's 966..988); absent: the type posts no such row.
 
     inline constexpr std::size_t kHousePlanSize = 4;
     // The house position is the plan tile at [kHousePlanPositionRow][kHousePlanPositionColumn]; plan tile
@@ -111,6 +113,7 @@ namespace kr::data {
         std::uint8_t scriptId = 0; // 0-based id in KaM mission scripts and houses.dat
         std::uint16_t guiIcon =
             0; // GUI sprite of the house's logo in its panel; 0: none (optional in the file)
+        std::uint16_t unoccupiedText = 0; // game text id of the "not occupied" message; 0: none
         HousePlan plan{};
         MineKind mine = MineKind::None;
         std::uint32_t hiddenActions = 0;                   // bit 1 << HouseAction

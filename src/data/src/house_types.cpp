@@ -383,15 +383,16 @@ namespace kr::data {
                       JsonError& error) {
             std::string_view key;
             if (!expectObject(entry, "a house type", error) ||
-                !checkKeys(entry,
-                           {"id",           "key",           "scriptId",       "guiIcon",     "plan",
-                            "mine",         "hiddenActions", "woodCost",       "stoneCost",   "inputs",
-                            "outputs",      "orders",        "outputSumLimit", "worker",      "workerPost",
-                            "accepts",      "overrides",     "maxBuilders",    "releasedBy",  "trains",
-                            "trainPhases",  "equips",        "eaterSlots",     "mealTicks",   "mealsPerVisit",
-                            "eaterFacing",  "market",        "maxGold",        "inputToggle", "scarceOffer",
-                            "beastAnimSet", "statsSlot",     "viewRowsAbove"},
-                           error) ||
+                !checkKeys(
+                    entry,
+                    {"id",           "key",           "scriptId",       "guiIcon",       "plan",
+                     "mine",         "hiddenActions", "woodCost",       "stoneCost",     "inputs",
+                     "outputs",      "orders",        "outputSumLimit", "worker",        "workerPost",
+                     "accepts",      "overrides",     "maxBuilders",    "releasedBy",    "trains",
+                     "trainPhases",  "equips",        "eaterSlots",     "mealTicks",     "mealsPerVisit",
+                     "eaterFacing",  "market",        "maxGold",        "inputToggle",   "scarceOffer",
+                     "beastAnimSet", "statsSlot",     "viewRowsAbove",  "unoccupiedText"},
+                    error) ||
                 (entry.find("viewRowsAbove").valid() &&
                  !readIntegerMember(entry, "viewRowsAbove", type.viewRowsAbove, error, std::uint8_t{0},
                                     std::uint8_t{8})) ||
@@ -402,6 +403,8 @@ namespace kr::data {
                                    static_cast<std::uint8_t>(kHouseScriptIdCount - 1)) ||
                 (entry.find("guiIcon").valid() &&
                  !readIntegerMember(entry, "guiIcon", type.guiIcon, error, std::uint16_t{1})) ||
+                (entry.find("unoccupiedText").valid() &&
+                 !readIntegerMember(entry, "unoccupiedText", type.unoccupiedText, error, std::uint16_t{1})) ||
                 !readPlan(entry, type.plan, error) || !readMine(entry, type.mine, error) ||
                 !readHiddenActions(entry, type.hiddenActions, error) || !readCost(entry, type.cost, error) ||
                 !readWareKeys(entry, "inputs", type.inputs, error) ||

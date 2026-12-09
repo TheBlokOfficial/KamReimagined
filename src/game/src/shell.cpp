@@ -599,7 +599,11 @@ namespace kr::game {
         save.controllers = session.savedControllers();
         save.session.deletedMessages = session.deletedMessages();
         for (const NoticeLog::Entry& entry : session.notices().entries()) {
-            save.session.notices.push_back({.group = entry.group, .tile = entry.tile, .read = entry.read});
+            save.session.notices.push_back({.group = entry.group,
+                                            .house = entry.house,
+                                            .tile = entry.tile,
+                                            .text = entry.text,
+                                            .read = entry.read});
         }
         save.session.noticesUnseen = session.notices().hasUnseen();
         return save;
@@ -752,7 +756,11 @@ namespace kr::game {
         content::SaveFile& save = *loaded.save;
         std::vector<NoticeLog::Entry> noticeEntries;
         for (const content::SavedNotice& notice : save.session.notices) {
-            noticeEntries.push_back({.group = notice.group, .tile = notice.tile, .read = notice.read});
+            noticeEntries.push_back({.group = notice.group,
+                                     .house = notice.house,
+                                     .tile = notice.tile,
+                                     .text = notice.text,
+                                     .read = notice.read});
         }
         NoticeLog notices;
         notices.restore(std::move(noticeEntries), save.session.noticesUnseen);

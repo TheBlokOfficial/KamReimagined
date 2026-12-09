@@ -3,28 +3,34 @@
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/group.hpp>
+#include <kr/sim/house.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
 namespace kr::game {
 
-    // The local hand's hungry-group notices behind the message log panel (B-039b, Remake's KM_MessageLog).
-    // View state outside the world and its hash; the save keeps it in the session block (B-039c).
+    // The local hand's group and house notices behind the message log panel (Remake's KM_MessageLog).
+    // View state outside the world and its hash; the save keeps it in the session block.
     class NoticeLog {
     public:
+        // Names a house when `house` is set, else a group.
         struct Entry {
             sim::EntityId<sim::Group> group;
-            sim::TilePos tile; // where the group stood when the notice was posted
+            sim::EntityId<sim::House> house;
+            sim::TilePos tile;      // where the group stood or the house's entrance when it was posted
+            std::uint32_t text = 0; // game text id of the row
             bool read = false;
         };
 
         // Most entries the panel lists, the newest ones.
         static constexpr std::size_t kCapacity = 8;
 
-        // Appends an unread entry, dropping the oldest beyond kCapacity.
-        void add(sim::EntityId<sim::Group> group, sim::TilePos tile);
+        // Appends an unread entry naming a group or a house, dropping the oldest beyond kCapacity.
+        void add(sim::EntityId<sim::Group> group, sim::TilePos tile, std::uint32_t text);
+        void add(sim::EntityId<sim::House> house, sim::TilePos tile, std::uint32_t text);
 
         // Replaces the log with a loaded one, keeping its newest kCapacity entries.
         void restore(std::vector<Entry> entries, bool unseen);
@@ -43,6 +49,8 @@ namespace kr::game {
         void markSeen() noexcept { m_unseen = false; }
 
     private:
+        void push(const Entry& entry);
+
         std::vector<Entry> m_entries;
         bool m_unseen = false;
     };

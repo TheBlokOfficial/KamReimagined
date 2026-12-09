@@ -391,26 +391,28 @@ namespace kr::game {
         }
     }
 
-    void PanelUi::showNoticeLog(std::span<const bool> read, bool open, bool flash, std::int32_t height) {
+    void PanelUi::showNoticeLog(std::span<const NoticeRow> rows, bool open, bool flash, std::int32_t height) {
         ui::Control& icon = m_tree.control(m_noticeIcon);
         icon.box = {kPanelWidth, height - kMessageIconHeight, kMessageIconWidth, kMessageIconHeight};
-        icon.visible = !read.empty(); // hidden until the first entry
+        icon.visible = !rows.empty(); // hidden until the first entry
         icon.lightness = flash ? kMessageOpenLift : 0.0F;
         ui::Control& root = m_tree.control(m_noticeRoot);
         root.box = {kPanelWidth, height - kNoticeWindowHeight, kMessageWindowWidth, kNoticeWindowHeight};
         root.visible = open;
-        const std::string& text = m_texts.text(kNoticeHungryText);
         for (std::size_t i = 0; i < m_noticeRowIcons.size(); ++i) {
-            const bool used = i < read.size();
-            m_tree.control(m_noticeRowIcons[i]).visible = used;
+            const bool used = i < rows.size();
+            ui::Control& rowIcon = m_tree.control(m_noticeRowIcons[i]);
+            rowIcon.visible = used;
             ui::Control& label = m_tree.control(m_noticeRowTexts[i]);
             label.visible = used;
             if (!used) {
                 continue;
             }
+            rowIcon.sprite = m_tree.gui(rows[i].group ? kNoticeRowSprite : kNoticeHouseRowSprite);
+            const std::string& text = m_texts.text(rows[i].text);
             // A read entry does not react to the pointer (deviation from Remake).
-            const bool hover = !read[i] && m_tree.hovered() == m_noticeRowIcons[i];
-            if (read[i]) {
+            const bool hover = !rows[i].read && m_tree.hovered() == m_noticeRowIcons[i];
+            if (rows[i].read) {
                 label.textColor = kNoticeReadColor;
             } else {
                 label.textColor = hover ? kNoticeUnreadHoverColor : kNoticeUnreadColor;

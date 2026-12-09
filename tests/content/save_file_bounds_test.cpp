@@ -52,8 +52,11 @@ namespace {
         save.session.look.looks.resize(2);
         save.session.look.kindSnapshot = {1, 2, 3};
         save.session.deletedMessages = {0x1111'1111U, 0x2222'2222U};
-        save.session.notices = {
-            {.group = {.slot = 0x3333'3333U, .generation = 1}, .tile = {4, 5}, .read = false}};
+        save.session.notices = {{.group = {.slot = 0x3333'3333U, .generation = 1},
+                                 .house = {},
+                                 .tile = {4, 5},
+                                 .text = 180,
+                                 .read = false}};
         save.startSnapshot = {std::byte{1}, std::byte{2}};
         save.commandLog = logAt(3);
         save.world = {std::byte{3}, std::byte{4}, std::byte{5}};
