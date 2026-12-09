@@ -49,7 +49,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | C1c | UI | Klasyczna minimapa jako reguła meczu: checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (jak mgła), znika z ustawień gry; domyślnie przycięta; po C1b ([mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md)) | 330/80 | | | |
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json`; ustawienie klasycznej minimapy zostaje; po C1b | 250/60 | | | |
-| P10a | Treść | Podgląd mapy w menu jednej misji jak w Remake (rysowany z `.map` i `.dat` przy wyborze, 191x191 sepia, tylko kafle odkryte dla lokacji): generator w `content` z testem ([badanie](recon/menu-preview-recon/research.md)) | 450/330 | | | |
 | P10b | Menu | Podgląd: strona menu i wgranie obrazu (poluzowany warunek rozmiaru w `GameUi::setMinimapImage`) | 900/140 | | | |
 | P10c | Menu | Podgląd: znaczniki lokacji jako piksele obrazu z opisem Outline, wybór kliknięciem przy kilku lokacjach ludzkich | 600/160 | | | |
 | K1 | Kod | Tylko gołe odsyłacze w komentarzach (7 miejsc, bez powodu słowami): odtworzyć powód albo usunąć; lista w [mapie](recon/comment-cleanup-recon/k1-map.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | 100/9 | | | |
