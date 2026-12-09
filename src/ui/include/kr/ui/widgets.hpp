@@ -154,8 +154,10 @@ namespace kr::ui {
         float edgeAlpha = 0.75F;
         float backAlpha = 0.4F;
 
-        // Frame: a one pixel outline, as an ABGR colour like `textColor`; never takes the pointer.
+        // Frame: an outline `frameWidth` pixels thick (inside the box), as an ABGR colour like `textColor`;
+        // never takes the pointer.
         std::uint32_t frameColor = kWhite;
+        int frameWidth = 1;
 
         float percent = 0.0F; // PercentBar, 0..1; its `text` is the caption over the bar, none when empty
 

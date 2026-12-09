@@ -32,7 +32,7 @@ namespace {
         kr::data::UnitDatFile dat;
         dat.records.resize(kr::data::kUnitDatRecordCount);
         kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(types.table, dat, {});
-        definitions.houseMaxHealth = {400, 400, 400, 400};
+        definitions.houseMaxHealth = {400, 400, 400, 400, 400};
         kr::data::HouseTypeTable houses;
         kr::data::HousePlan plan{};
         plan[3][2] = kr::data::HousePlanTile::House;
@@ -47,7 +47,8 @@ namespace {
                                 .plan = plan,
                                 .accepts = kr::data::HouseAccepts::Arms,
                                 .equips = {"militia"}});
-        std::vector<kr::data::HouseEconomy> economy(4);
+        houses.types.push_back({.id = 4, .key = "marketplace", .scriptId = 0, .plan = plan, .market = true});
+        std::vector<kr::data::HouseEconomy> economy(5);
         economy[3].resident = 13; // the recruit: the barracks has no worker post
         economy[2].resProduction = 1;
         economy[2].outputs = {kTrunk, kTimber};
@@ -240,6 +241,25 @@ TEST_CASE("housePanelModel: a store shows 28 counters", "[game][house]") {
     CHECK(model->store[27].counter == "65k");
     CHECK(model->lines.empty());
 }
+
+TEST_CASE("housePanelModel: the market's cells use the K form, its slots the full number", "[game][house]") {
+    kr::sim::World world = makeWorld();
+    const auto house = world.insertBuiltHouse(4, 0, 8, 8);
+    REQUIRE_FALSE(house.empty());
+    kr::sim::House& market = mutableHouse(world, house);
+    market.stock[1] = 1200;
+    market.marketFrom = 1;
+    const kr::data::LocalizedTexts texts(
+        std::vector<kr::data::TextLibrary>{kr::data::parseLibx("31:Stone\n")});
+
+    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    REQUIRE(model->market.has_value());
+    CHECK(model->market->cells[1].counter == "1k");
+    CHECK(model->market->fromCounter == "1200");
+    CHECK(model->market->toCounter == "-"); // no ware chosen
+}
+
 TEST_CASE("siteDelivered: wood phase, stone phase and a fenced site", "[game][house]") {
     using kr::sim::BuildState;
     const kr::data::HouseBuildCost cost{.wood = 3, .stone = 2};

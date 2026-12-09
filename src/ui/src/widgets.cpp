@@ -1413,10 +1413,11 @@ namespace kr::ui {
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
-            list.fillRect({abs.x, abs.y, abs.width, 1, color});
-            list.fillRect({abs.x, abs.y + abs.height - 1, abs.width, 1, color});
-            list.fillRect({abs.x, abs.y + 1, 1, abs.height - 2, color});
-            list.fillRect({abs.x + abs.width - 1, abs.y + 1, 1, abs.height - 2, color});
+            const int w = c.frameWidth;
+            list.fillRect({abs.x, abs.y, abs.width, w, color});
+            list.fillRect({abs.x, abs.y + abs.height - w, abs.width, w, color});
+            list.fillRect({abs.x, abs.y + w, w, abs.height - 2 * w, color});
+            list.fillRect({abs.x + abs.width - w, abs.y + w, w, abs.height - 2 * w, color});
             break;
         }
         }
