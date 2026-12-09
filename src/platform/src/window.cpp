@@ -219,6 +219,26 @@ namespace kr::platform {
                 static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_EXSTYLE)),
                 transitionsDisabled != FALSE ? 1 : 0, static_cast<unsigned long>(result));
         }
+
+        // Switches DWM window transitions (the zoom animations of maximise, restore and style changes) off
+        // for its lifetime. The destructor waits for DWM to compose once so the switch is not animated after
+        // the fact, then restores the transitions to enabled.
+        class TransitionsOff {
+        public:
+            explicit TransitionsOff(HWND hwnd) noexcept : m_hwnd(hwnd) { set(TRUE); }
+            ~TransitionsOff() {
+                DwmFlush();
+                set(FALSE);
+            }
+            TransitionsOff(const TransitionsOff&) = delete;
+            TransitionsOff& operator=(const TransitionsOff&) = delete;
+
+        private:
+            void set(BOOL disabled) const noexcept {
+                DwmSetWindowAttribute(m_hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &disabled, sizeof(disabled));
+            }
+            HWND m_hwnd;
+        };
 #endif
 
         // Counts the changes of the monitor setup. GLFW's monitor callback is global and has no user pointer;
@@ -639,13 +659,20 @@ namespace kr::platform {
         impl.input.onPointerLeft(); // the pointer position is stale until the next move event
 #ifdef _WIN32
         const HWND native = glfwGetWin32Window(handle);
+        const TransitionsOff transitionsOff(native);
         if (!enabled) {
-            glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_TRUE);
-            // The placement carries the maximised state and the restored rectangle; the frame comes back
-            // first so the rectangle is the one of a framed window.
+            // Frame style first and the whole placement (restored rectangle, maximised state) in one call, so
+            // the title bar never shows on the monitor-sized window and a maximised window does not pass
+            // through its small restored size.
+            SetWindowLongPtrW(native, GWL_STYLE,
+                              (GetWindowLongPtrW(native, GWL_STYLE) & ~static_cast<LONG_PTR>(WS_POPUP)) |
+                                  WS_OVERLAPPEDWINDOW);
             SetWindowPlacement(native, &impl.savedPlacement);
             SetWindowPos(native, nullptr, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            // Only brings GLFW's own decorated flag in line (it sizes later requests by it); the style
+            // and rectangle are already final, so it changes nothing visible.
+            glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_TRUE);
             return;
         }
         MONITORINFO monitorInfo{};
@@ -659,14 +686,14 @@ namespace kr::platform {
         impl.windowedRect = {saved.info.x, saved.info.y, saved.info.x + saved.info.width,
                              saved.info.y + saved.info.height};
         impl.windowedMaximized = saved.info.maximized;
-        if (IsWindowVisible(native) == FALSE) {
-            // ShowWindow would show it; only the state bits go (the placement is saved above).
-            SetWindowLongPtrW(native, GWL_STYLE,
-                              GetWindowLongPtrW(native, GWL_STYLE) &
-                                  ~static_cast<LONG_PTR>(WS_MAXIMIZE | WS_MINIMIZE));
-        } else if (IsZoomed(native) != FALSE || IsIconic(native) != FALSE) {
-            ShowWindow(native, SW_SHOWNORMAL); // the frame must not change under a maximised window
+        if (IsWindowVisible(native) != FALSE && IsIconic(native) != FALSE) {
+            ShowWindow(native, SW_SHOWNORMAL); // a minimised window needs a real restore (taskbar state)
         }
+        // The maximised state goes by style bit, not by a restore, which would animate the window down
+        // first; the single SetWindowPos below moves it. The placement is saved above.
+        SetWindowLongPtrW(native, GWL_STYLE,
+                          GetWindowLongPtrW(native, GWL_STYLE) &
+                              ~static_cast<LONG_PTR>(WS_MAXIMIZE | WS_MINIMIZE));
         const int left = monitorInfo.rcMonitor.left;
         const int top = monitorInfo.rcMonitor.top;
         const int width = monitorInfo.rcMonitor.right - left;
@@ -726,11 +753,17 @@ namespace kr::platform {
         const int height = mode->height;
 #endif
         glfwSetWindowAttrib(handle, GLFW_DECORATED, GLFW_FALSE);
-        glfwSetWindowPos(handle, left, top);
         // One row taller than the monitor on purpose: a window that exactly covers a monitor is promoted by
         // the driver/DWM to exclusive fullscreen (black flash on entering, blanking on Alt-Tab). The extra
         // row lies off-screen.
+#ifdef _WIN32
+        // One native call: position and size together, so there is no intermediate rectangle to compose.
+        SetWindowPos(native, HWND_TOP, left, top, width, height + 1,
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+#else
+        glfwSetWindowPos(handle, left, top);
         glfwSetWindowSize(handle, width, height + 1);
+#endif
     }
     CursorHandle Window::createCursor(const CursorImage& image) {
         const auto expectedBytes = static_cast<std::size_t>(std::max(image.width, 0)) *
