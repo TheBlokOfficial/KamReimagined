@@ -39,7 +39,8 @@ has no entry yet; no entry means "as live".
 `seenTiles` entry or live on a grey tile, empty ground with live heights on an unexplored tile. Placement, marks and
 command validation read it, so preview and apply agree and nothing leaks. A plan with a tile that turned visible for
 the owner is rechecked at 10a and removed if it conflicts; the worker's walk check reads through the view. Grey
-walk and rally targets check only believed passability. Orders under fog follow the table in the note.
+walk and rally targets check only believed passability. Walk orders and rally points on black-fog tiles (all vertices
+unexplored) are refused; the full rule and the other orders under fog are in the table in the note.
 
 **Queries and gates.** `isExplored(hand, tile)` and `isVisible(hand, tile)` read the hand's own state and replace the
 `fullyRevealed` stub; enemy search, the ranged check, attack on a known house and world sounds use them (attack on a
