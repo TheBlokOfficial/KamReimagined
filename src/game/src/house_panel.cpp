@@ -64,6 +64,19 @@ namespace kr::game {
             return units;
         }
 
+        // The unit type the page shows for the house's people: its worker, or for a house without a worker post
+        // (the barracks) the residents that live there.
+        std::optional<std::uint8_t> panelWorker(const data::HouseEconomy& plan) {
+            return plan.worker ? plan.worker : plan.resident;
+        }
+
+        // The localized name of unit type id `type`; empty for an id outside the table.
+        std::string unitName(const sim::World& world, const data::LocalizedTexts& texts, std::uint8_t type) {
+            const auto& unitTypes = world.unitDefinitions().types.types;
+            return type < unitTypes.size() ? texts.text(kUnitNameFirstText + unitTypes[type].datRecord)
+                                           : std::string();
+        }
+
         void addWareLines(ui::HousePanelModel& model, const std::vector<std::uint8_t>& wares,
                           std::span<const std::uint16_t> counts, const data::WareTable& table,
                           const data::LocalizedTexts& texts, const sim::House* toggle = nullptr) {
@@ -249,8 +262,9 @@ namespace kr::game {
             data::HouseBuildCost cost;
             if (placed->type < siteEconomy.size()) {
                 cost = siteEconomy[placed->type].cost;
-                if (siteEconomy[placed->type].worker) {
-                    model.workerIcon = kCitizenIconBase + *siteEconomy[placed->type].worker;
+                if (const auto siteWorker = panelWorker(siteEconomy[placed->type])) {
+                    model.workerIcon = kCitizenIconBase + *siteWorker;
+                    model.workerName = unitName(world, texts, *siteWorker);
                     model.hasWorker = !placed->worker.empty();
                 }
             }
@@ -303,13 +317,15 @@ namespace kr::game {
                 model.woodcutter = ui::WoodcutterPage{static_cast<std::uint8_t>(placed->woodcutterMode)};
             }
         }
-        if (plan.worker) {
-            model.workerIcon = kCitizenIconBase + *plan.worker;
+        const std::optional<std::uint8_t> worker = panelWorker(plan);
+        if (worker) {
+            model.workerIcon = kCitizenIconBase + *worker;
+            model.workerName = unitName(world, texts, *worker);
             model.hasWorker = !placed->worker.empty();
             // D1 (P9): a hungry worker, inside or away, shows the inn's icon in a disabled button.
-            if (const sim::Unit* worker =
+            if (const sim::Unit* inside =
                     placed->worker.empty() ? nullptr : world.units().get(placed->worker);
-                worker != nullptr && worker->condition < world.unitDefinitions().types.rules.hungryBelow) {
+                inside != nullptr && inside->condition < world.unitDefinitions().types.rules.hungryBelow) {
                 const auto inn = std::ranges::find_if(
                     types, [](const data::HouseTypeDefinition& type) { return type.inn.has_value(); });
                 if (inn != types.end()) {
@@ -319,12 +335,12 @@ namespace kr::game {
             // D9: the owner may close the house for its worker; the barracks has no such button.
             const auto& unitTypes = world.unitDefinitions().types.types;
             if (placed->owner == localHand && types[placed->type].accepts != data::HouseAccepts::Arms &&
-                *plan.worker < unitTypes.size()) {
+                *worker < unitTypes.size()) {
                 model.closedForWorker = placed->closedForWorker;
                 model.workerHint = texts.text(kClosedForWorkerHintText);
                 if (const std::size_t at = model.workerHint.find("%s"); at != std::string::npos) {
                     model.workerHint.replace(
-                        at, 2, texts.text(kUnitNameFirstText + unitTypes[*plan.worker].datRecord));
+                        at, 2, texts.text(kUnitNameFirstText + unitTypes[*worker].datRecord));
                 }
             }
         }
@@ -370,14 +386,14 @@ namespace kr::game {
                 }
                 page.chooser.canAct = affordable;
                 page.recruitRefused = placed->notAcceptRecruit;
-                if (plan.worker) {
+                if (worker) {
                     const auto recruits = static_cast<std::uint32_t>(placed->recruits.size());
-                    page.recruitIcon = kCitizenIconBase + *plan.worker;
+                    page.recruitIcon = kCitizenIconBase + *worker;
                     page.recruitCounter = storeCounter(recruits);
                     page.recruitHint =
                         std::to_string(recruits) + " " +
                         texts.text(kUnitNameFirstText +
-                                   static_cast<std::uint32_t>(unitTypes[*plan.worker].datRecord));
+                                   static_cast<std::uint32_t>(unitTypes[*worker].datRecord));
                 }
                 model.barracks = std::move(page);
                 return model;

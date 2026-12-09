@@ -133,7 +133,9 @@ namespace kr::ui {
         constexpr int kBarracksWarePerRow = 6;
         constexpr int kBarracksWareWidth = 28;
         constexpr int kBarracksWareHeight = 38;
-        constexpr int kBarracksIconOffset = 1;
+        constexpr int kBarracksIconX = 1;
+        constexpr int kBarracksIconY = 1 - kCellIconLift; // the icon rises over the counter
+        constexpr int kBarracksCounterY = 25;             // H/2 + 4 + the caption offset 2 of the cell
         constexpr Box kBarracksRecruitBox{155, kBarracksTop + 50, kBarracksWareWidth, kBarracksWareHeight};
         constexpr Box kBarracksRefusedBox{16, 0, 12, 12}; // the red triangle of a refused cell (D8)
         constexpr Box kBarracksNameBox{0, kBarracksTop + 96, kPageWidth, 30};
@@ -251,10 +253,12 @@ namespace kr::ui {
             const int row = static_cast<int>(i) / kBarracksWarePerRow;
             m_barracksWares[i] = addCell({column * kBarracksWareX, kBarracksWareY + row * kBarracksWareStepY,
                                           kBarracksWareWidth, kBarracksWareHeight},
-                                         kBarracksIconOffset, kBarracksIconOffset, kBarracksRefusedBox);
+                                         kBarracksIconX, kBarracksIconY, kBarracksRefusedBox);
+            tree.control(m_barracksWares[i].label).box.y = kBarracksCounterY;
         }
         m_barracksRecruitCell =
-            addCell(kBarracksRecruitBox, kBarracksIconOffset, kBarracksIconOffset, kBarracksRefusedBox);
+            addCell(kBarracksRecruitBox, kBarracksIconX, kBarracksIconY, kBarracksRefusedBox);
+        tree.control(m_barracksRecruitCell.label).box.y = kBarracksCounterY;
         tree.control(m_barracksRecruitCell.bevel).down = true;
         addChooser(m_choosers[kBarracksChooser], kBarracksNameBox, kBarracksScrollY, kBarracksButtonY);
         for (Line& line : m_lines) {
@@ -537,7 +541,9 @@ namespace kr::ui {
         worker.visible = (model->site || !store) && model->workerIcon > 0 && !closeButton;
         const std::int32_t shownIcon = model->hungryIcon > 0 ? model->hungryIcon : model->workerIcon;
         worker.sprite = iconOf(tree, shownIcon);
-        worker.enabled = model->hasWorker && model->hungryIcon == 0;
+        worker.teamColor = model->teamColor;
+        worker.hint = model->workerName;
+        worker.enabled = true; // the image is never greyed: a barracks shows its recruit with no worker inside
         Control& closeWorker = tree.control(m_closeWorker);
         closeWorker.visible = closeButton;
         tree.control(m_closedMark).visible = closeButton && *model->closedForWorker;

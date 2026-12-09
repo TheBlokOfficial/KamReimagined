@@ -1,4 +1,4 @@
-﻿// The house page's model (docs/research/kam-remake/combat-ui-hp-owner.md 2-3): the name by script id, the
+// The house page's model (docs/research/kam-remake/combat-ui-hp-owner.md 2-3): the name by script id, the
 // owner's name and the health left as a fraction and as "cur/max".
 
 #include <kr/data/house_types.hpp>
@@ -32,7 +32,7 @@ namespace {
         kr::data::UnitDatFile dat;
         dat.records.resize(kr::data::kUnitDatRecordCount);
         kr::sim::UnitDefinitions definitions = kr::sim::makeUnitDefinitions(types.table, dat, {});
-        definitions.houseMaxHealth = {400, 400, 400};
+        definitions.houseMaxHealth = {400, 400, 400, 400};
         kr::data::HouseTypeTable houses;
         kr::data::HousePlan plan{};
         plan[3][2] = kr::data::HousePlanTile::House;
@@ -41,7 +41,14 @@ namespace {
             {.id = 1, .key = "store", .scriptId = 11, .plan = plan, .accepts = kr::data::HouseAccepts::Any});
         houses.types.push_back(
             {.id = 2, .key = "smithy", .scriptId = 0, .plan = plan, .orders = true}); // outputs in slots 0, 1
-        std::vector<kr::data::HouseEconomy> economy(3);
+        houses.types.push_back({.id = 3,
+                                .key = "barracks",
+                                .scriptId = 0,
+                                .plan = plan,
+                                .accepts = kr::data::HouseAccepts::Arms,
+                                .equips = {"militia"}});
+        std::vector<kr::data::HouseEconomy> economy(4);
+        economy[3].resident = 13; // the recruit: the barracks has no worker post
         economy[2].resProduction = 1;
         economy[2].outputs = {kTrunk, kTimber};
         economy[2].recipes = {{{kTimber, 2}}, {{3, 1}, {4, 1}}};
@@ -119,6 +126,22 @@ TEST_CASE("housePanelModel: a sawmill's worker and ware rows", "[game][house]") 
     sawmill.worker = kr::sim::EntityId<kr::sim::Unit>{1, 1};
     model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
     CHECK(model->hasWorker);
+}
+
+TEST_CASE("housePanelModel: a barracks shows its recruit in the top slot and on the recruit cell",
+          "[game][house]") {
+    kr::sim::World world = makeWorld();
+    const auto house = world.insertBuiltHouse(3, 0, 8, 8);
+    REQUIRE_FALSE(house.empty());
+    const kr::data::LocalizedTexts texts(std::vector<kr::data::TextLibrary>{kr::data::parseLibx("")});
+
+    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    REQUIRE(model);
+    CHECK(model->workerIcon == 141 + 13);
+    CHECK_FALSE(model->closedForWorker);
+    REQUIRE(model->barracks);
+    CHECK(model->barracks->recruitIcon == 141 + 13);
+    CHECK(model->barracks->recruitCounter == "-");
 }
 
 TEST_CASE("housePanelModel: the exhaustion label follows the house's reason", "[game][house]") {
