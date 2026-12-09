@@ -47,7 +47,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| F4 | Sim | Jednostka zabita w trakcie kroku umiera w miejscu: przyczyna w `sim` — po zabiciu krok dalej biegnie, więc ciało sunie; śmierć ma zatrzymać krok w połowie jak w Remake (pierwszy krok modelu aktora, [mapa](recon/unit-actor-recon/f4-map.md)); zabicie przy step==stepTotal najpierw kończy krok; nowy klucz scenariusza `position` w setnych kafla; opus | 450/145 | | | |
 | M1a | Sim | Czekanie przy drzwiach jak w Remake (pusty wiersz `waitDoorway`, wykrywany bez zmiany zapisu) + scenariusz drzwi; najpierw sprawdzić długość GoInOut w Remake ([mapa](recon/unit-actor-recon/m1-map.md)); opus | ~300/100 | | | |
 | M1b | Sim | Scenariusze mierzące czas rozładowania kolumny (`march_column_pass.json`, B-002) i zatoru oddziału, bez kodu `sim`; potem właściciel decyduje o progach w `movement.json` | ~210/50 | | | |
 | F2 | Render | Jednostki na granicy widoczności: część sprite'a nad szarą mgłą płynnie wymazywana (alfa z przejścia mgły) zamiast wyszarzana; budynki i obiekty dalej wyszarzane; [mapa](recon/f2-recon/f2-map.md); sonnet | 260/65 | | | |
