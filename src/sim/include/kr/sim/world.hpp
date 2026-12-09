@@ -316,8 +316,8 @@ namespace kr::sim {
         // The living house whose plan covers `tile`; empty for any other tile, including one off the map.
         [[nodiscard]] EntityId<House> houseAt(TilePos tile) const noexcept;
         // Whether SetRallyPoint{house, tile} would pass the route check, whoever issues it: a complete
-        // barracks and a walkable tile on the map that the door, or the tile beside it, reaches; a tile the
-        // owner has not explored skips the route check (ADR-0029 S7). The input asks it too.
+        // barracks and a walkable tile on the map that the door, or the tile beside it, reaches; never a tile
+        // the owner has not explored (FogState::isExplored, the plan rule). The input asks it too.
         [[nodiscard]] bool canSetRallyPoint(EntityId<House> house, TilePos tile) const noexcept;
         // The house-panel commands as a rule on a House value (command-feedback recon CF2, in git history),
         // so a caller folding pendingCommands() into a copy holds no rules of its own: World::apply runs
@@ -593,11 +593,11 @@ namespace kr::sim {
         // Units never block, whoever stands on `tile`. True implies orderGroupWalk() takes
         // `tile`.
         [[nodiscard]] bool canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept;
-        // ADR-0029 S11, the UI's test before a walk order, by what the group's owner knows: any tile of the
-        // map it has not explored, canGroupWalkTo() on a visible tile, and on a grey one whether the owner
-        // believes it passable for the leader's type (no route check, the remembered ground may be stale;
-        // orderGroupWalk() then picks the nearest reachable tile). Classic fog: canGroupWalkTo() when
-        // explored.
+        // ADR-0029 S11, the UI's test before a walk order, by what the group's owner knows: never a tile it
+        // has not explored (FogState::isExplored, the plan rule; a player's walk command there is dropped
+        // too), canGroupWalkTo() on a visible tile, and on a grey one whether the owner believes it passable
+        // for the leader's type (no route check, the remembered ground may be stale; orderGroupWalk() then
+        // picks the nearest reachable tile). Classic fog: canGroupWalkTo() when explored.
         [[nodiscard]] bool canOrderWalk(EntityId<Group> id, TilePos tile) const noexcept;
         // KaM Remake OrderHalt: a walk to the leader's next tile while the group walks, else to the last
         // order tile, in the current direction. False for a group that is not alive.

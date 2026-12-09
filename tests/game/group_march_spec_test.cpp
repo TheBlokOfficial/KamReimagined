@@ -1,3 +1,5 @@
+#include "fog_setup.hpp"
+
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -148,9 +150,14 @@ namespace {
                               kr::sim::PassabilityRules(kinds.table, objects));
     }
 
+    // Walks onto never-explored ground are refused, so the march tests not about fog see the whole map.
+    kr::sim::World makeExploredWorld() {
+        return withMapExplored(makeWorld());
+    }
+
     // A world with two groups of hand 0 and an enemy serf; frames of one input are driven by hand.
     struct Scene {
-        kr::sim::World world = makeWorld();
+        kr::sim::World world = makeExploredWorld();
         GroupSelection selection;
         GroupSelection other;
         kr::sim::EntityId<kr::sim::Unit> enemy;
@@ -311,4 +318,30 @@ TEST_CASE("GroupMarch: it does not start where no walk can follow", "[game][ui][
         noStart(scene.selection, scene.press({}, {20, 3}));
         noStart(scene.selection, scene.press({}, {-1, 3}));
     }
+}
+
+// Remake's forbidden-tile refusal (reject sound, no direction choice), which our deviation extends to
+// never-explored ground. The disc of radius 9 around vertex (3, 3) explores up to x = 12 on row 2.
+TEST_CASE("GroupMarch: a press on never-explored ground is refused and starts nothing", "[game][ui][spec]") {
+    Scene scene;
+    scene.world = makeWorld();
+    const std::vector<kr::sim::World::MemberPlacement> members{
+        {.type = kMilitia, .tile = {2, 2}, .condition = 100}};
+    const auto group = scene.world.insertGroup(0, Direction::N, 1, members);
+    REQUIRE_FALSE(group.empty());
+    const GroupSelection selected{group, scene.world.groups().get(group)->members[0]};
+    scene.world.startFog(kr::sim::FogMode::Classic);
+    scene.world.exploreFog(0, {3, 3}, 9);
+    REQUIRE(scene.world.fog().isExplored(0, {12, 2}));
+    REQUIRE_FALSE(scene.world.fog().isExplored(0, {13, 2}));
+
+    CHECK(GroupMarch::refusesWalk(scene.world, 0, selected, scene.press({}, {13, 2})));
+    CHECK_FALSE(GroupMarch::refusesWalk(scene.world, 0, selected, scene.press({}, {12, 2})));
+    CHECK_FALSE(GroupMarch::refusesWalk(scene.world, 0, std::nullopt, scene.press({}, {13, 2})));
+    CHECK_FALSE(GroupMarch::walkOrder(scene.world, 0, selected, {13, 2}).has_value());
+    CHECK(GroupMarch::walkOrder(scene.world, 0, selected, {12, 2}).has_value());
+
+    CHECK_FALSE(scene.frame(kOrigin, Scene::rightDown, selected, scene.press({}, {13, 2})).has_value());
+    CHECK_FALSE(scene.march.active());
+    CHECK_FALSE(scene.frame(kOrigin, Scene::rightUp, selected).has_value());
 }

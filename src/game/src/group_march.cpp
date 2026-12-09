@@ -17,6 +17,17 @@ namespace kr::game {
             return (value % divisor != 0 && (value < 0)) ? quotient - 1 : quotient;
         }
 
+        // Whether a house's plan covers `target` as the hand knows the ground (ADR-0029 player view): a
+        // site's Fenced or Digged lock as well as a house's, so a press on an enemy site attacks it as on a
+        // finished house. A target off the map has no lock; canOrderWalk rejects it.
+        bool onHouse(const sim::World& world, std::uint8_t hand, sim::TilePos target) noexcept {
+            if (!world.terrain().containsTile(target.x, target.y)) {
+                return false;
+            }
+            const sim::TileLock lock = world.playerTile(hand, target).lock;
+            return lock == sim::TileLock::House || lock == sim::TileLock::Fenced || lock == sim::TileLock::Digged;
+        }
+
     }
 
     std::optional<sim::Direction> marchDirection(float dx, float dy) noexcept {
@@ -99,16 +110,28 @@ namespace kr::game {
         if (world.groups().get(selection->group)->owner != hand) {
             return std::nullopt;
         }
-        // A target off the map has no lock; canOrderWalk rejects it below. The lock is the one the hand
-        // knows (ADR-0029 player view).
-        if (world.terrain().containsTile(target.x, target.y) &&
-            world.playerTile(hand, target).lock == sim::TileLock::House) {
-            return std::nullopt;
-        }
-        if (!world.canOrderWalk(selection->group, target)) {
+        if (onHouse(world, hand, target) || !world.canOrderWalk(selection->group, target)) {
             return std::nullopt;
         }
         return sim::OrderGroupWalk{selection->group, target, std::nullopt};
+    }
+
+    bool GroupMarch::refusesWalk(const sim::World& world, std::uint8_t hand,
+                                 const std::optional<GroupSelection>& selection, const MarchPress& press) {
+        if (!selection || !selectionHolds(world, *selection) ||
+            world.groups().get(selection->group)->owner != hand) {
+            return false;
+        }
+        // Never-explored ground is refused whatever stands on it, so the press tells nothing of it.
+        if (!world.fog().isExplored(hand, press.target)) {
+            return true;
+        }
+        // A house or an enemy takes the press for the attack on release, as in Remake.
+        if (onHouse(world, hand, press.target) ||
+            (isPickableUnit(world, press.unit) && world.units().get(press.unit)->owner != hand)) {
+            return false;
+        }
+        return !world.canOrderWalk(selection->group, press.target);
     }
 
     // The sim rejects what the hand may not order (acceptsGroupOrder), as Remake does; the UI only keeps the

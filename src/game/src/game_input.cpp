@@ -1083,6 +1083,9 @@ namespace kr::game {
             } else {
                 press = MarchPress{tile, m_hover, session.unitAt(*at)};
                 m_rightDownInMap = true;
+                if (GroupMarch::refusesWalk(session.world(), m_options.localHand, m_selection, *press)) {
+                    raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
+                }
             }
         }
         if (const auto order =

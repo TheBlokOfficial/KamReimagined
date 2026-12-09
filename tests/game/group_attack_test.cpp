@@ -47,6 +47,7 @@ namespace {
         dat.records.resize(kr::data::kUnitDatRecordCount);
         for (kr::data::UnitDatRecord& record : dat.records) {
             record.stats.hitPoints = 5;
+            record.stats.sight = 1; // the fog cases need a disc that covers a neighbouring tile
         }
         const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
         return withMapExplored(kr::sim::World(kr::sim::Terrain(16, 16), 1, wallType(),
@@ -126,6 +127,40 @@ TEST_CASE("attackTargetAt: an ally is no target", "[game][ui]") {
     scene.world.setAlliance(0, 1, kr::sim::Alliance::Ally);
     CHECK_FALSE(scene.at(scene.enemyUnit, {6, 6}).has_value());
     CHECK_FALSE(scene.at({}, kHouseTile).has_value());
+}
+
+// The owner's deviation from Remake: a click on never-explored ground orders nothing, an enemy there
+// included, as a walk there is refused.
+TEST_CASE("attackTargetAt: nothing on a tile the hand has not explored", "[game][ui]") {
+    Scene scene;
+    scene.world.startFog(kr::sim::FogMode::Classic);
+    REQUIRE_FALSE(scene.world.fog().isExplored(0, kHouseTile));
+    REQUIRE_FALSE(scene.world.fog().isExplored(0, {6, 6}));
+    CHECK_FALSE(scene.at({}, kHouseTile).has_value());
+    CHECK_FALSE(scene.at(scene.enemyUnit, {6, 6}).has_value());
+}
+
+// A grey enemy house (explored, out of sight, remembered) takes the click as an attack on its record,
+// never as a walk to it. Hand 0 sees it only through hand 2's warrior; once hand 2 stops sharing, the
+// tile is grey and the record stays.
+TEST_CASE("attackTargetAt: an enemy house in grey is attacked through its record", "[game][ui]") {
+    Scene scene;
+    const std::vector<kr::sim::World::MemberPlacement> members{
+        {.type = kMilitia, .tile = {7, 8}, .condition = 100}};
+    REQUIRE_FALSE(scene.world.insertGroup(2, Direction::N, 1, members).empty());
+    scene.world.setAlliance(2, 0, kr::sim::Alliance::Ally);
+    scene.world.startFog(kr::sim::FogMode::Dynamic);
+    REQUIRE(scene.world.fog().isVisible(0, kHouseTile));
+    scene.world.setAlliance(2, 0, kr::sim::Alliance::Enemy);
+    REQUIRE(scene.world.fog().isExplored(0, kHouseTile));
+    REQUIRE_FALSE(scene.world.fog().isVisible(0, kHouseTile));
+    REQUIRE(scene.world.fog().seenHouseAt(0, kHouseTile, scene.world.houseTypes()) != nullptr);
+
+    const auto command = scene.at({}, kHouseTile);
+    REQUIRE(command.has_value());
+    const auto* attack = std::get_if<kr::sim::OrderGroupAttackHouse>(&*command);
+    REQUIRE(attack != nullptr);
+    CHECK(attack->house == scene.enemyHouse);
 }
 
 TEST_CASE("attackTargetAt: nothing without a selected group of the hand", "[game][ui]") {

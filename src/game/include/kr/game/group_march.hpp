@@ -80,6 +80,14 @@ namespace kr::game {
         walkOrder(const sim::World& world, std::uint8_t hand, const std::optional<GroupSelection>& selection,
                   sim::TilePos target);
 
+        // Whether a right press in the map is a walk the selected own group may not take, which Remake
+        // answers with the reject sound and no direction choice: a tile `hand` has not explored, whatever
+        // stands there, or one without a house (any owner, as the hand knows the ground) or another hand's
+        // unit that canOrderWalk refuses. False without a selected living group of `hand`.
+        [[nodiscard]] static bool refusesWalk(const sim::World& world, std::uint8_t hand,
+                                              const std::optional<GroupSelection>& selection,
+                                              const MarchPress& press);
+
         // Hides or shows the system cursor and warps it as the choice asks. `hideCursor` is false when
         // there is no UI to draw the image.
         void syncCursor(platform::Window& window, bool hideCursor);
