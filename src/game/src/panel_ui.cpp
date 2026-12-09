@@ -948,6 +948,11 @@ namespace kr::game {
                 }
             }
         }
+        for (const ui::UiRadioChange& change : update.radioChanges) {
+            if (const auto action = m_house.radioActionOf(change)) {
+                result.house.push_back({.action = action->action, .slot = action->slot});
+            }
+        }
         if (m_ratiosShown != nullptr) {
             for (const ui::UiChange& change : update.changes) {
                 if (const auto ratio = m_ratios.changeOf(change, *m_ratiosShown)) {
