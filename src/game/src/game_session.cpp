@@ -271,7 +271,9 @@ namespace kr::game {
                             m_sprites->archiveBase(render::WorldArchive::Units)},
                            unitAlpha(frameAlpha(), m_smoothUnits), filter, m_drawList, flag);
         m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
-        m_sprites->beginFrame(terrain, camera, view, tick);
+        // Map objects come from the hand's memory: under grey fog a tree keeps its last seen stage and a
+        // felled forest stays standing until the tile is seen again.
+        m_sprites->beginFrame(m_seenView.view(m_world), camera, view, tick);
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
         // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.
