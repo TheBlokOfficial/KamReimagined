@@ -51,8 +51,9 @@ namespace kr::menu {
         // The "Dynamic fog" checkbox (ADR-0029); reset to the map type's default when a map is selected.
         [[nodiscard]] bool selectedDynamicFog() const noexcept { return m_fogDynamic; }
 
-        // The map preview (one pixel per tile, as renderMapPreview gives it) drawn since the last call, once;
-        // empty while it is unchanged. It is hidden, not replaced, when no map or location is chosen.
+        // The map preview (one pixel per tile, as renderMapPreview gives it, plus the location markers when
+        // the map has several human locations) drawn since the last call, once; empty while it is unchanged.
+        // It is hidden, not replaced, when no map or location is chosen.
         [[nodiscard]] std::optional<content::MapPreviewImage> takePreview() noexcept {
             return std::exchange(m_pendingPreview, std::nullopt);
         }
@@ -61,6 +62,8 @@ namespace kr::menu {
         // Renders the preview of the selected map for the chosen location and colour, or hides it. The
         // parsed .map is kept per path, so a location or colour change re-reads only the small .dat.
         void showPreview(ui::UiTree& tree);
+        // Makes dropdown row `index` the chosen location and refreshes what depends on it.
+        void chooseLocation(ui::UiTree& tree, int index);
         // Fills the Color dropdown for the chosen location and keeps its row.
         void showColors(ui::UiTree& tree);
         // Fills the Start location dropdown for the selected map (or empties it) and sets Start.
@@ -87,6 +90,7 @@ namespace kr::menu {
         std::filesystem::path m_previewMapPath; // the .map held in m_previewMap
         std::optional<data::MapFile> m_previewMap;
         std::optional<content::MapPreviewImage> m_pendingPreview;
+        content::MapPreviewImage m_hitImage; // size and markers of the shown preview, no pixels; for clicks
         std::array<std::vector<ui::ControlId>, 2> m_flags; // allies, enemies
         std::vector<content::MapEntry> m_entries;          // by catalogue index, the row key
         std::string m_authorLabel;                         // T1148 and T1427, for the description

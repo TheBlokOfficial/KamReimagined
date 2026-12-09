@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/color.hpp>
+#include <kr/data/fntx_file.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/mission_script.hpp>
@@ -46,11 +47,21 @@ namespace kr::content {
         friend bool operator==(const MapPreviewTile&, const MapPreviewTile&) = default;
     };
 
+    // A location's marker on the preview: a disc in the flag colour with the location's number over it.
+    struct MapPreviewMarker {
+        MapPreviewTile tile; // where the location starts
+        data::Rgb8 color;    // the disc
+        int location = 0;    // 0-based; the label is location + 1
+    };
+
     // An RGBA8 image, rows from the top, 4 bytes per pixel in R, G, B, A order.
     struct MapPreviewImage {
         int width = 0;
         int height = 0;
         std::vector<std::uint8_t> rgba; // width * height * 4
+        // The location markers to draw over the image once it is fitted (drawMapPreviewMarkers) and to hit
+        // test clicks against (markerAt); renderMapPreview leaves it empty and the caller fills it.
+        std::vector<MapPreviewMarker> markers;
     };
 
     struct MapPreview {
@@ -75,5 +86,23 @@ namespace kr::content {
     // it, the shorter is centred, each pixel samples the nearest source pixel; the margins are transparent
     // (alpha 0). An empty image or a side below 1 gives an empty image.
     [[nodiscard]] MapPreviewImage fitMapPreview(const MapPreviewImage& image, int side);
+
+    // Marker radius in logical pixels, KaM Remake's fLocRad; a view scaled by an integer factor uses the
+    // radius times the factor.
+    inline constexpr int kMapPreviewMarkerRadius = 8;
+
+    // Draws `source.markers` over `fitted` (what fitMapPreview(source, fitted.width) gave): all the discs
+    // first, then all the numbers so a close disc never covers a number, as Remake's minimap view. `font` is
+    // the Outline font, drawn as it is (texel colour) and replicated `factor` times per texel; `factor` >= 1
+    // is the raster factor the preview is shown at (radius and offsets scale with it). A marker's centre is
+    // kept a radius inside the picture. A no-op for an empty `fitted`.
+    void drawMapPreviewMarkers(MapPreviewImage& fitted, const MapPreviewImage& source,
+                               const data::FntxFont& font, data::FntxAtlasSet atlasSet, int factor);
+
+    // The location of the first marker of `image` whose disc holds the pixel (`x`, `y`) of the preview shown
+    // at `side` pixels with the given marker `radius` (same units as `side`), counted from the preview's top
+    // left; nullopt when none. The test is Remake's: the distance to the centre is below the radius.
+    [[nodiscard]] std::optional<int> markerAt(const MapPreviewImage& image, int side, int radius, int x,
+                                              int y);
 
 }

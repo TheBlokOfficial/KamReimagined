@@ -465,7 +465,7 @@ namespace kr::ui {
         return c.enabled && shown(id) &&
                (c.kind == ControlKind::Button || c.kind == ControlKind::Radio ||
                 c.kind == ControlKind::Checkbox || c.kind == ControlKind::Chart ||
-                (c.kind == ControlKind::Image && c.interactive));
+                ((c.kind == ControlKind::Image || c.kind == ControlKind::Minimap) && c.interactive));
     }
 
     // A control takes the pointer when it is enabled and is a button, an interactive image or has a hint;
@@ -669,7 +669,8 @@ namespace kr::ui {
                             !chart.hidden[static_cast<std::size_t>(row)];
                     }
                 } else if (m_hovered == m_pressed && clickable(m_pressed)) {
-                    result.clicks.push_back({m_pressed, button, input.modifiersAtRelease(button)});
+                    result.clicks.push_back(
+                        {m_pressed, button, input.modifiersAtRelease(button), pointerX, pointerY});
                     if (const Control& clicked = m_controls[m_pressed]; clicked.kind == ControlKind::Button) {
                         result.clickSound = clicked.flat || result.clickSound == ClickSound::Flat
                                                 ? ClickSound::Flat
