@@ -29,28 +29,36 @@ namespace kr::game {
             start = clampTo((low + high + 1 - length) / 2, 0, mapSize - length);
         }
 
-        MinimapFrame frameAround(const ExploredBox& box, std::int32_t mapWidth, std::int32_t mapHeight,
-                                 const data::MinimapSettings& settings) noexcept {
-            MinimapFrame frame;
-            frame.width =
-                std::min(std::max(box.x1 - box.x0 + 1 + 2 * settings.margin, settings.minimumSize), mapWidth);
-            frame.height = std::min(std::max(box.y1 - box.y0 + 1 + 2 * settings.margin, settings.minimumSize),
-                                    mapHeight);
-            centreAxis(box.x0, box.x1, frame.width, mapWidth, frame.x);
-            centreAxis(box.y0, box.y1, frame.height, mapHeight, frame.y);
-            return frame;
+        std::int32_t ceilDiv(std::int64_t numerator, std::int64_t denominator) noexcept {
+            return static_cast<std::int32_t>((numerator + denominator - 1) / denominator);
         }
 
+        // The smallest frame of the map's aspect (rounded up to whole tiles) that is at least `width` x
+        // `height`, never larger than the map.
+        void matchAspect(std::int32_t width, std::int32_t height, std::int32_t mapWidth,
+                         std::int32_t mapHeight, std::int32_t& outWidth, std::int32_t& outHeight) noexcept {
+            width = std::clamp(width, 1, mapWidth);
+            height = std::clamp(height, 1, mapHeight);
+            if (static_cast<std::int64_t>(width) * mapHeight >=
+                static_cast<std::int64_t>(height) * mapWidth) {
+                outWidth = width;
+                outHeight =
+                    std::min(mapHeight, ceilDiv(static_cast<std::int64_t>(width) * mapHeight, mapWidth));
+            } else {
+                outHeight = height;
+                outWidth =
+                    std::min(mapWidth, ceilDiv(static_cast<std::int64_t>(height) * mapWidth, mapHeight));
+            }
+        }
+
+        // The length of [low, high] on one axis, at least the minimum size.
+        std::int32_t extent(std::int32_t low, std::int32_t high,
+                            const data::MinimapSettings& settings) noexcept {
+            return std::max(high - low + 1, settings.minimumSize);
+        }
         bool contains(const MinimapFrame& frame, const ExploredBox& box) noexcept {
             return box.x0 >= frame.x && box.y0 >= frame.y && box.x1 < frame.x + frame.width &&
                    box.y1 < frame.y + frame.height;
-        }
-
-        MinimapFrame join(const MinimapFrame& a, const MinimapFrame& b) noexcept {
-            const std::int32_t x0 = std::min(a.x, b.x);
-            const std::int32_t y0 = std::min(a.y, b.y);
-            return {x0, y0, std::max(a.x + a.width, b.x + b.width) - x0,
-                    std::max(a.y + a.height, b.y + b.height) - y0};
         }
 
     }
@@ -100,24 +108,44 @@ namespace kr::game {
             if (current) {
                 return *current;
             }
-            const std::int32_t width = std::min(settings.minimumSize, mapWidth);
-            const std::int32_t height = std::min(settings.minimumSize, mapHeight);
-            return {(mapWidth - width) / 2, (mapHeight - height) / 2, width, height};
+            MinimapFrame frame;
+            matchAspect(settings.minimumSize, settings.minimumSize, mapWidth, mapHeight, frame.width,
+                        frame.height);
+            frame.x = (mapWidth - frame.width) / 2;
+            frame.y = (mapHeight - frame.height) / 2;
+            return frame;
         }
         if (current && contains(*current, box)) {
             return *current;
         }
-        const MinimapFrame grown = frameAround(box, mapWidth, mapHeight, settings);
-        return current ? join(*current, grown) : grown;
+        // The area to show: the box with its margin and, once there is a frame, that frame too. The new
+        // frame is the smallest one of the map's aspect that covers it, so it contains `current`.
+        std::int32_t x0 = box.x0 - settings.margin;
+        std::int32_t x1 = box.x1 + settings.margin;
+        std::int32_t y0 = box.y0 - settings.margin;
+        std::int32_t y1 = box.y1 + settings.margin;
+        if (current) {
+            x0 = std::min(x0, current->x);
+            x1 = std::max(x1, current->x + current->width - 1);
+            y0 = std::min(y0, current->y);
+            y1 = std::max(y1, current->y + current->height - 1);
+        }
+        MinimapFrame frame;
+        matchAspect(extent(x0, x1, settings), extent(y0, y1, settings), mapWidth, mapHeight, frame.width,
+                    frame.height);
+        centreAxis(x0, x1, frame.width, mapWidth, frame.x);
+        centreAxis(y0, y1, frame.height, mapHeight, frame.y);
+        return frame;
     }
 
-    MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize) {
+    MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize, std::int32_t mapWidth,
+                        std::int32_t mapHeight) {
         MinimapFit fit;
         fit.frame = frame;
         fit.imageSize = imageSize;
-        const std::int32_t side = std::max({frame.width, frame.height, 1});
-        fit.drawWidth = std::max(1, imageSize * frame.width / side);
-        fit.drawHeight = std::max(1, imageSize * frame.height / side);
+        const std::int32_t side = std::max({mapWidth, mapHeight, 1});
+        fit.drawWidth = std::max(1, imageSize * mapWidth / side);
+        fit.drawHeight = std::max(1, imageSize * mapHeight / side);
         fit.offsetX = (imageSize - fit.drawWidth) / 2;
         fit.offsetY = (imageSize - fit.drawHeight) / 2;
         return fit;
@@ -556,7 +584,7 @@ namespace kr::game {
             wholeFrame ? ExploredBox{}
                        : exploredBox(world.fog().exploredBits(key.hand), seen.width, seen.height);
         m_frame = nextFrame(m_frame, box, seen.width, seen.height, m_settings, wholeFrame);
-        m_fit = fitFrame(*m_frame, key.imageSize);
+        m_fit = fitFrame(*m_frame, key.imageSize, seen.width, seen.height);
         // The target levels, not the main view's animated ones; an unfiltered image has no fog.
         FogBuffers fog;
         if (!unfiltered) {
@@ -567,9 +595,7 @@ namespace kr::game {
             fogLevels[i] = fog.vertices[i * 2];
         }
         m_image = renderMinimap(seen, looks, m_colours, {m_kindWater, fogLevels}, m_fit);
-        if (key.classic) {
-            clearBands(m_image, m_fit);
-        }
+        clearBands(m_image, m_fit);
         paintObjects(m_image, {world, seen, m_settings, m_fit, key.hand, unfiltered, playerColors}, m_layers);
         m_key = key;
     }

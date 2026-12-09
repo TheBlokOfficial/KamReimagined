@@ -11,14 +11,17 @@ menu is out of scope. Everything here is presentation in `game`, `ui` and `rende
 or hashed.
 
 **Frame.** The minimap shows a frame of tiles, not always the whole map. In the default mode the frame is the
-bounding rectangle of the hand's explored tiles plus a margin, at least a minimum size, centred on the explored box
-and clamped to the map. When the whole map is explored the frame is exactly the map. The frame changes only when the
-explored box leaves it, grows in one step and never shrinks, so it does not rescale on every explored tile (players
+bounding rectangle of the hand's explored tiles plus a margin, at least a minimum size, widened to the whole map's
+aspect (rounded up to whole tiles), centred on the explored box and shifted into the map. When the whole map is
+explored the frame is exactly the map. The frame changes only when the explored box leaves it, grows in one step to
+the smallest aspect-correct frame covering the box and the old frame, and never shrinks, so it does not rescale on every explored tile (players
 disliked Civilization's constant rescaling). The margin (start: 4 tiles) and minimum (start: 32×32) are values in a
 data file, tuned by the owner in game; no shipped game documents a rule to copy. The minimum also caps the zoom at
-176/32 = 5.5 px per tile. The frame is fitted with its aspect kept: the longer side fills 176 px, the shorter one is
-centred and the bands are black. In classic mode the frame is the whole map and the bands are transparent, showing the
-panel graphic, as in Remake. A spectator or a hand ≥ `kMaxPlayers` gets the whole map.
+176/32 = 5.5 px per tile. The drawn area has the whole map's aspect, fixed from the first frame: the longer map side
+fills 176 px, the shorter one is centred, and the frame is stretched to it (under 3 % scale error per axis from the
+rounding). So a square map has no bands, a non-square one has the bands of the whole map and they never change. The
+bands are always transparent, showing the panel graphic, as in Remake. In classic mode the frame is the whole map. A
+spectator or a hand ≥ `kMaxPlayers` gets the whole map.
 
 **Explored box.** Rescanned from the explored plane at each image rebuild, through a read-only span accessor on
 `FogState`, with an early exit per empty row: about 128 KB of bits every 10 ticks on a 1024×1024 map. An incremental
@@ -60,7 +63,7 @@ by squad markers (#66), drawn as sprites in the per-frame overlay like the view 
 wine fields are not drawn. Houses and units are walked with `forEachAlive` in slot order.
 
 **View rectangle.** A white 1 px axis-aligned rectangle of the camera's visible tiles, mapped into the frame; an edge
-outside the frame is not drawn. It is an overlay drawn every frame, not part of the 10-tick image, so it follows the
+outside the frame is not drawn, so it never enters a band. It is an overlay drawn every frame, not part of the 10-tick image, so it follows the
 camera at once and while paused.
 
 **Input.** Left press or drag over the image centres the camera on that tile, clamped to the map; a press on a band
@@ -70,7 +73,7 @@ walk to the tile; with a Barracks, Town Hall or Woodcutters selected it sets the
 existing commands. No right click in replay or spectate.
 
 **Classic mode.** A `minimapClassic` flag in the gameplay settings, editable in the in-match settings form. It changes
-the frame to the whole map with transparent bands. It is independent of the fog mode and is not saved in the match.
+the frame to the whole map. It is independent of the fog mode and is not saved in the match.
 
 **Not in this stage** (backlog): alerts and beacons, the own/ally/enemy colour mode, squad markers instead of unit
 dots (#66 prototype idea, after the simple version is judged).
@@ -87,7 +90,7 @@ dots (#66 prototype idea, after the simple version is judged).
 | M6 | Right click: army walk, rally and cutting points; none in replay or spectate | `panel_ui.cpp`, `match_screen.cpp` | ~80 |
 | M7 | Classic mode setting with transparent bands; spectator whole map | settings, `minimap.cpp` | ~60 |
 | M2b | Sharp pixels: each tile a flat square in the mean colour of its seen tile sprite (transition tiles give the transitions), replacing the bilinear vertex colours; light kept; check that remembered terrain keeps the tile look | `minimap.cpp`, tileset colours | ~80 |
-| M8 | Camera bound to the frame: camera centre (not the whole view) clamped to the frame itself, bands excluded, so the limit never shrinks as the frame grows and agrees with a band click, which clamps to the frame; off-map area drawn black like unexplored (owner's test: it already is); zoom unchanged; whole map in classic mode and for a spectator (#66) | `camera.cpp`, `match_screen.cpp`, terrain render | ~80 |
+| M8 | Camera bound to the frame: KaM Remake's zbFull applied to the frame instead of the map. The zoom-out stops where the frame fills the view on one axis; the view's edges (not its centre) stay inside the frame, with the top pad where the frame touches row 0; on an axis where the view is still larger than the frame the camera is centred on it and cannot move. The limit never shrinks as the frame grows; whole map in classic mode and for a spectator (#66) | `camera.cpp`, `match_screen.cpp`, terrain render | ~80 |
 
 **Done in session 150:** M1-M6. Animals have a layer that is off by default (owner). M6 sets rally points for Barracks
 only (the main view does not for Town Hall); the Woodcutters cutting point has no sim command and is in the backlog.
@@ -96,8 +99,8 @@ Session 150 replaced the planned bilinear raster with M2b (owner found it blurry
 **Done in session 151:** M2b, M7, M8. A tile's colour is its base-tile mean with the transition layers mixed over it
 by mask coverage. Its light is the mean of its four corners, and its fog is the brightest corner, as in Remake, so the
 seen edge has no grey band. The classic-mode checkbox took the place of the options page's unused disabled placeholder
-row, and it applies at once, also in a match. The camera centre is clamped to the frame with its edges included, and
-the top pad no longer applies to that clamp.
+row, and it applies at once, also in a match. Superseded: the camera's view edges, not its centre, are bound to the
+frame (M8 row).
 
 **Tests.** Critical tests in `tests/game/`: the frame rule (growth only when the box leaves the frame, margin, minimum,
 clamping, whole map), the fit and the pixel-to-tile round trip, the main-colour averaging, and the C++ light function

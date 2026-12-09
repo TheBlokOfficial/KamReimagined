@@ -40,10 +40,11 @@ namespace kr::game {
     [[nodiscard]] ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width,
                                           std::int32_t height);
 
-    // The frame after the explored box changed. Kept while the box lies inside `current`; otherwise the box
-    // plus the margin, at least the minimum size, centred on the box and clamped to the map, joined with
-    // `current` so the frame never shrinks. The whole map when `wholeMap` is set. With nothing explored:
-    // `current`, or the minimum frame centred on the map.
+    // The frame after the explored box changed. A frame always has the whole map's aspect, rounded up to
+    // whole tiles (so within a tile of it), and stays inside the map. Kept while the box lies inside
+    // `current`; otherwise the smallest such frame that covers the box plus the margin, at least the minimum
+    // size, and `current` (so it never shrinks), centred on that area and shifted into the map. The whole
+    // map when `wholeMap` is set. With nothing explored: `current`, or the minimum frame centred on the map.
     [[nodiscard]] MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
                                          std::int32_t mapWidth, std::int32_t mapHeight,
                                          const data::MinimapSettings& settings, bool wholeMap);
@@ -58,7 +59,10 @@ namespace kr::game {
         return (static_cast<std::int64_t>(pixel) << kMinimapFractionBits) + (1 << (kMinimapFractionBits - 1));
     }
 
-    // The frame fitted into a square image: aspect kept, the longer side fills it, the shorter is centred.
+    // The frame fitted into a square image. The drawn area has the whole map's aspect, whatever the frame
+    // (the frame is stretched to it, within a few percent): the longer map side fills the image, the shorter
+    // is centred, so the bands are those of the whole map and never change as the frame grows. None on a
+    // square map.
     struct MinimapFit {
         MinimapFrame frame;
         std::int32_t imageSize = 0;
@@ -67,7 +71,8 @@ namespace kr::game {
         std::int32_t drawWidth = 0;
         std::int32_t drawHeight = 0;
     };
-    [[nodiscard]] MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize);
+    [[nodiscard]] MinimapFit fitFrame(const MinimapFrame& frame, std::int32_t imageSize,
+                                      std::int32_t mapWidth, std::int32_t mapHeight);
 
     // Pixel position (continuous, 1/65536 pixel) to tile position, and back. Not clamped: a point on a band
     // maps outside the frame; the caller clamps.
@@ -135,7 +140,9 @@ namespace kr::game {
     [[nodiscard]] data::Rgb8 lightColour(data::Rgb8 colour, float light) noexcept;
 
     // Opaque RGBA, imageSize x imageSize, row-major: every tile a flat square of its look's colour (`looks`
-    // by tile, row-major), lit and fogged by the mean of its four corners; bands black.
+    // by tile, row-major), lit and fogged by the mean of its four corners; the bands are opaque black until
+
+    // // clearBands clears them.
     [[nodiscard]] std::vector<std::uint8_t>
     renderMinimap(const sim::TerrainView& terrain, std::span<const data::TileLook> looks,
                   const MinimapColours& colours, const MinimapShading& shading, const MinimapFit& fit);
@@ -177,7 +184,7 @@ namespace kr::game {
         std::int32_t windowWidth = 0;
         std::int32_t windowHeight = 0;
         std::int32_t imageSize = 0;
-        bool classic = false; // whole-map frame with transparent bands; fog and filters stay
+        bool classic = false; // whole-map frame; fog and filters stay
         friend bool operator==(const MinimapRebuildKey&, const MinimapRebuildKey&) = default;
     };
 
