@@ -1,29 +1,30 @@
-# Session 175 handover: stabilisation fixes, camera and minimap
+# Session 176 handover: P slices done, fog and camera fixes
 
-**Traps.** The owner's minimap model (deviations #66): default mode crops BOTH the minimap and the camera bounds to the
-explored box; classic mode shows and binds the whole map. Exploring never changes zoom or moves the camera; it only
-widens the pan area. Do not replace this model when fixing bugs in it (session 175 did, and had to restore it in C1b).
-Implementation notes for C3: `docs/recon/minimap-camera-recon/c1-details.md` and `c1b-details.md` (C1's "classic does
-nothing" statements are superseded by C1b).
+**Traps.**
+- Minimap and camera (deviations #66, `docs/recon/minimap-camera-recon/c1d-details.md`): the explored frame is the
+  explored box plus an 8-tile margin tracked tile by tile; the camera bound only grows and always holds the view, so
+  exploring never moves or zooms the camera. Do not reintroduce "centre on the bound when the view is larger"; that
+  was the cause of the jumps fixed three times before.
+- Black fog (deviations #12, `docs/design/fog-of-war.md`): a tile is black only when all its vertices are unexplored
+  (same rule as road and house plans). Player walk and rally orders onto it are refused in `sim` with the reject sound;
+  AI and mission scripts are exempt. Scenarios that need a first walk into the unknown use a mission walk event.
+- F3 is a render-only change (`game_session.cpp` passes the live terrain view to `beginFrame`); the sim already keeps
+  the per-hand memory, so no save or hash change.
 
 **Open decisions.**
-- Camera bound growth is invisible: the pan area widens silently as fog clears, and the bound feels like a wall.
-  Recommendation: the frame is the explored box plus a margin of a few black tiles (`minimap.json` already has a
-  margin field), so the bound reads as fog and grows out of sight; optionally a subtle darkening at the bound.
 - P7 (b): imported editor terrain types disagree with the tiles on 36 % of tiles across all 414 r16397 maps.
   Recommendation: take the types from the tiles at import (ADR-0004); queue it on a yes.
-- K1: `options_page.cpp:101` comment "(1600)" names nothing found. Recommendation: delete it.
 - C2 centres the start camera on the middle of the `!CENTER_SCREEN` tile (+0.5, `src/game/src/shell.cpp`); Remake's
   point is 1-based. Recommendation: check Remake and align in C1c if it differs.
+- Package build (`tools/package.ps1`, -O3 player config) is not reachable through `tools/check.ps1`; the -Werror fix in
+  `house_panel.cpp` was verified at -O2 only. The owner reruns the package build and sends the full log if it fails.
 
-**Not checked in game yet** (owner): P0 settings scroll and minimap widget, P1 woodcutter hut, P2 chart, memo and inn
-eaters, P3 barracks and common buttons with the logo click, P4 house messages, P5 UI scale, P7 stone edges, P8
-fullscreen transitions (`docs/recon/fullscreen-recon/` stays until checked), P9, B-063, B-064, B-075; plus: render flip fix (scales 100-200,
-Auto with resize and maximise, fullscreen), P3 woodcutter/workshops/market pages, drop-down (hold and release over a
-row, one change), C1/C1b minimap and camera (non-square map, 1080p and 4K, explore without jumps, classic), start
-camera at the player's start, tile outline (3x3 house plan and road on steep terrain, zoomed in). Unaudited scope:
-everything from `35e12fc3` to `main`.
+**Not checked in game yet** (owner): everything listed in session 175 (P0–P9, B-063, B-064, B-075, render flip,
+drop-down, start camera, tile outline; `docs/recon/fullscreen-recon/` stays until checked), plus this session: P6
+speech in 9 languages with live switch (watch for mute units where a locale has fewer voice variants), P2b results
+chart, P10b/P10c map preview with location markers, F1 fog order refusal and reject sound on mountain/water, C1d camera
+and minimap, F5–F8 speeds x1/x1.5/x3/x10. Unaudited scope: everything from `35e12fc3` to `main`.
 
-**Start with.** C1c (opus), then C3.
+**Start with.** F3 (small, `game`), then F2, then map HD1 and P2c before they head the queue.
 
-Resume phrase: `stabilizacja`
+Resume phrase: `mgła i kamera`

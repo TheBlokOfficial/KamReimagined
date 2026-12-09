@@ -47,13 +47,12 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| F1 | Mgła | Rozkazy gracza (marsz, punkt zbiórki) na czarną mgłę odrzucane z dźwiękiem odmowy, także odmowa na zakazanym terenie z dźwiękiem; atak na budynek w szarej mgle ([badanie](recon/fog-orders-recon/research.md)) | — | w toku | 176 | |
 | F3 | Render | Obiekty mapy (drzewa, pnie, sadzonki, zboże, wino, kamień) w szarej mgle rysowane z pamięci gracza (`m_seenView`), nie z żywego świata; etap zamrożony, animacja zostaje, ścięty las stoi do ponownego zobaczenia ([badanie](recon/fog-memory-recon/trees-research.md), przekazanie w [c1d-details](recon/minimap-camera-recon/c1d-details.md)) | ~100/10 | | | |
 | F2 | Render | Jednostki na granicy widoczności: część sprite'a nad szarą mgłą płynnie wymazywana (alfa z przejścia mgły) zamiast wyszarzana; budynki i obiekty dalej wyszarzane | ? | | | |
 | HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
 | P2c | UI | Linie wykresu wyników gładkie przy skali niecałkowitej (np. x1,5 na 4K): dziś schodkowe, bo rysowane bez wygładzania krawędzi, a przy skali niecałkowitej być może też w teksturze pikseli logicznych (deviations #16; do potwierdzenia); rysować je w pikselach fizycznych z wygładzaniem | ? | | | |
 | C1c | UI | Klasyczna minimapa jako reguła meczu: checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (jak mgła), znika z ustawień gry; domyślnie przycięta; po C1b ([mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md)) | 330/80 | | | |
-| C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json`; ustawienie klasycznej minimapy zostaje; po C1b | 250/60 | | | |
+| C3 | Dokumentacja | Minimapa: ADR-0032 do stanu po C1d (ramka = odkryty prostokąt + margines 8 kafli śledzony na bieżąco, granica kamery tylko rośnie); sprawdzić zgodność minimap.md i deviations #66 (C1d je poprawił); ustawienie klasycznej minimapy zostaje; po C1c | 250/60 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
