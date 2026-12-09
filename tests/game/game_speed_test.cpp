@@ -6,7 +6,7 @@ using kr::game::kNormalSpeed;
 using kr::game::nextSpeed;
 using kr::platform::Key;
 
-// Specification: docs/design/scenario-tests.md, E5.
+// The F5..F8 speed keys and their scaling, as the scenario-tests spec E5 sets them.
 TEST_CASE("nextSpeed selects the speed of F5..F8", "[game][speed]") {
     CHECK(nextSpeed(kNormalSpeed, Key::F6) == 3);
     CHECK(nextSpeed(kNormalSpeed, Key::F7) == 6);
@@ -23,7 +23,7 @@ TEST_CASE("nextSpeed ignores other keys", "[game][speed]") {
     CHECK(nextSpeed(6, Key::F4) == 6);
 }
 
-// Specification: docs/design/scenario-tests.md, E6; docs/research/kam-remake/game-speed.md, section 4.
+// The time text of the speed indicator: HH:mm:ss from 10 ticks a second, as scenario-tests E6 sets it.
 TEST_CASE("formatGameTime writes HH:mm:ss from 10 ticks a second", "[game][speed]") {
     CHECK(kr::game::formatGameTime(0) == "00:00:00");
     CHECK(kr::game::formatGameTime(9) == "00:00:00");

@@ -365,7 +365,7 @@ TEST_CASE("checkWorkPlanReferences finds an unknown house or ware", "[data][hous
 }
 
 TEST_CASE("work_plans.json gives the mines their ore areas and steps", "[data][houses]") {
-    // economy-g3-deposits.md DP:18-29
+    // The mines' ore areas and steps as Remake's deposit table gives them (economy-g3-deposits.md DP:18-29).
     const auto plans = kr::data::readWorkPlans(KR_HOUSES_ASSETS_DIR "/work_plans.json");
     REQUIRE(plans.ok());
     struct Expected {

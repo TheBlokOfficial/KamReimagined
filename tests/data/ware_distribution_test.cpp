@@ -19,7 +19,7 @@ namespace {
     const std::string kSlot = R"({"house": "mill", "default": 4})";
 }
 
-// economy-g5-market-panel.md R1, research economy-g5-distribution.md section 1.
+// The rationed ware pairs and their defaults, as Remake's distribution sets them (economy-g5-market-panel.md R1).
 TEST_CASE("ware_distribution.json holds Remake's rationed pairs and defaults", "[data][distribution]") {
     const auto wares = kr::data::readWares(KR_WARES_ASSETS_DIR "/wares.json");
     const auto houses = kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json");
