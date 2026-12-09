@@ -54,6 +54,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
 | P7 | Symulacja | Przejścia terenu przy wydobyciu kamienia: śnieg i ostre krawędzie ([diagnoza](recon/stone-mining-recon/diagnosis.md)) | 350/165 | | | |
 | P9 | UI | Wycinek minimapy w proporcjach całej mapy (mapa kwadratowa: kwadrat bez pasów; prostokątna: pasy od początku takie jak przy całej mapie, nigdy się nie zmieniają), pasy zawsze przezroczyste z deskami panelu jak w Remake; krawędzie widoku kamery (nie środek) trzymają się wycinka, a widok większy od wycinka centruje się na nim (decyzja właściciela 09.12; [diagnoza](recon/minimap-margins-recon/diagnosis.md)). Po scaleniu P0; mapowanie: [p9-mapping](recon/minimap-margins-recon/p9-mapping.md) | 1100/300 | | | |
+| P10a | Treść | Podgląd mapy w menu jednej misji jak w Remake (rysowany z `.map` i `.dat` przy wyborze, 191x191 sepia, tylko kafle odkryte dla lokacji): generator w `content` z testem ([badanie](recon/menu-preview-recon/research.md)) | 450/330 | | | |
+| P10b | Menu | Podgląd: strona menu i wgranie obrazu (poluzowany warunek rozmiaru w `GameUi::setMinimapImage`) | 900/140 | | | |
+| P10c | Menu | Podgląd: znaczniki lokacji jako piksele obrazu z opisem Outline, wybór kliknięciem przy kilku lokacjach ludzkich | 600/160 | | | |
 | K1 | Kod | Tylko gołe odsyłacze w komentarzach (~50–80, bez powodu słowami): odtworzyć powód albo usunąć; lista w [przeglądzie](recon/comment-cleanup-recon/survey.md). Reszta znika przy okazji zmian (CLAUDE.md, Comments) | ? | | | |
 | D7 | Dokumentacja | UI, menu, dźwięk; odłożony, aż praca nad UI go wymusi | — | | | |
 | D4 | Dokumentacja | Mgła i minimapa, krótko; odłożony, aż praca nad mgłą go wymusi | — | | | |
