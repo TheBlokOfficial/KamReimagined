@@ -113,6 +113,8 @@ namespace kr::content {
                                     .look = std::move(map->look),
                                     .playerColors = map->playerColors,
                                     .localHand = localHand,
+                                    .startTile = localHand < kMaxPlayers ? map->centerScreens[localHand]
+                                                                         : std::nullopt,
                                     .mapName = request.mapPath.stem().string(),
                                     .mapPath = request.mapPath.string(),
                                     .mode = map->fightMode ? MissionMode::Fight : MissionMode::Build,

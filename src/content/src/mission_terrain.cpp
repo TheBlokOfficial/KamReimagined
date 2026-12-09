@@ -207,6 +207,14 @@ namespace kr::content::detail {
                     addAlliance(command);
                     return;
                 }
+                if (name == "CENTER_SCREEN") {
+                    const auto x = command.param(0);
+                    const auto y = command.param(1);
+                    if (x && y && isPointInMap(*x, *y)) {
+                        m_result.centerScreens[static_cast<std::size_t>(*m_hand)] = sim::TilePos{*x, *y};
+                    }
+                    return;
+                }
                 if (name == "CLEAR_UP") { // before the shared map filter: x = 255 is not on the map
                     addClearUp(command);
                     return;
@@ -359,8 +367,7 @@ namespace kr::content::detail {
                     });
                 };
                 if (lists(type.inputs)) {
-                    const std::int32_t cap =
-                        type.market || type.maxGold ? kMaxWare : kSlotWares;
+                    const std::int32_t cap = type.market || type.maxGold ? kMaxWare : kSlotWares;
                     std::uint16_t& input = house.input[id];
                     input = static_cast<std::uint16_t>(std::min(input + count, cap));
                 } else if (lists(type.outputs) && house.output[id] < kSlotWares) {

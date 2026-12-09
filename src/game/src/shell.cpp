@@ -728,7 +728,8 @@ namespace kr::game {
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
-                   content::makeControllers(aiSetups, m_assets.sim.aiTactics));
+                   content::makeControllers(aiSetups, m_assets.sim.aiTactics),
+                   setup ? setup->startTile : std::nullopt);
         m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
             m_match->setRestart(std::move(*restart));
@@ -801,7 +802,8 @@ namespace kr::game {
                            const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                            std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                            const std::string& description, std::optional<RestoredStart> restored,
-                           const std::string& missionPath, std::vector<ai::Assignment> controllers) {
+                           const std::string& missionPath, std::vector<ai::Assignment> controllers,
+                           std::optional<sim::TilePos> startTile) {
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
@@ -818,6 +820,11 @@ namespace kr::game {
                                         .wares = m_assets.sim.wares,
                                         .buildMenu = buildMenuHouses(m_assets.sim),
                                         .startCamera = std::nullopt};
+        if (startTile) {
+            // The centre of the tile the script names; zoom stays the default.
+            inputOptions.startCamera = Camera{.centreX = static_cast<float>(startTile->x) + 0.5F,
+                                              .centreY = static_cast<float>(startTile->y) + 0.5F};
+        }
         if (restored) {
             session.restoreHistory(std::move(restored->snapshot), std::move(restored->log));
             session.setDeletedMessages(std::move(restored->deletedMessages));

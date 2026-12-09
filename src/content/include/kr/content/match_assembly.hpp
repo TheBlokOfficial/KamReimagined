@@ -23,6 +23,8 @@ namespace kr::content {
         data::SavedTerrainLook look;
         std::array<data::Rgb8, kMaxPlayers> playerColors{};
         std::uint8_t localHand = 0;
+        // The tile the local hand's camera opens on (its mission's CENTER_SCREEN); empty = the map centre.
+        std::optional<sim::TilePos> startTile;
         std::string mapName; // the map file's name without extension; empty for a generated world
         std::string
             mapPath; // the map file as requested (the mission's texts sit beside it); empty when generated

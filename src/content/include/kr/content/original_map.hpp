@@ -180,8 +180,12 @@ namespace kr::content {
         // The rules of the campaign missions' unlock file (loadMapFile), in file order; its start locks
         // replace its hands' houseLocks (ADR-0026). Rules whose house script id names no type are dropped.
         std::vector<MissionUnlockRule> unlockRules = {};
-        std::vector<MissionGoal> goals = {};            // ADD_GOAL and ADD_LOST_GOAL, in mission order
-        std::vector<MissionClearUp> clearUps = {};      // in mission order
+        std::vector<MissionGoal> goals = {};       // ADD_GOAL and ADD_LOST_GOAL, in mission order
+        std::vector<MissionClearUp> clearUps = {}; // in mission order
+        // CENTER_SCREEN per hand: the tile the hand's camera opens on (KaM Remake's CenterScreen, the script
+        // point as a 0-based tile); empty without the command or with a point off the map. The last command
+        // of a hand wins.
+        std::array<std::optional<sim::TilePos>, kMaxPlayers> centerScreens = {};
         DefaultGoals defaultGoals = DefaultGoals::None; // set by assembleMatch from the map's flags
         // A fighting mission (the request's flag or SET_TACTIC, set by assembleMatch): the charts sample
         // every 30 ticks instead of 150 (ADR-0025 G6).
@@ -319,11 +323,12 @@ namespace kr::content {
 
     // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their stock
     // (World::addStoreWares), input and output wares (addInputWares, addOutputWares) and recruits
-    // (placeRecruit; one the barracks cannot hold counts in PopulateFailures::units), skipping one with a plan tile off the map or already locked, then its fields
-    // (World::insertMissionField), then its units and groups interleaved in mission order, so unit slots
-    // follow the order KaM Remake creates them in. Then gives the SEND_GROUP orders in mission order
-    // (World::orderGroupWalk, OrderSource::Mission) as KaM Remake's PostLoadMission does: before the first
-    // tick, so the members start marching in tick 1. `ids`, if given, is overwritten with what was inserted.
+    // (placeRecruit; one the barracks cannot hold counts in PopulateFailures::units), skipping one with a
+    // plan tile off the map or already locked, then its fields (World::insertMissionField), then its units
+    // and groups interleaved in mission order, so unit slots follow the order KaM Remake creates them in.
+    // Then gives the SEND_GROUP orders in mission order (World::orderGroupWalk, OrderSource::Mission) as KaM
+    // Remake's PostLoadMission does: before the first tick, so the members start marching in tick 1. `ids`,
+    // if given, is overwritten with what was inserted.
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids = nullptr);
 
     // The map file at `mapPath` with its mission, as the game starts it (--map): the mission script is the
