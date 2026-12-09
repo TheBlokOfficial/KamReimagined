@@ -40,17 +40,13 @@ namespace kr::game {
     [[nodiscard]] ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width,
                                           std::int32_t height);
 
-    // The frame after the explored box changed. A frame always has the whole map's aspect, rounded up to
-    // whole tiles (so within a tile of it), and stays inside the map. Kept while the box plus the margin
-    // (cut at the map's edges) lies inside `current`; otherwise the smallest such frame that covers the box
-    // plus the margin, at least the minimum size, and `current` (so it never shrinks), centred on that area
-    // and shifted into the map, so an explored tile past the margin moves that edge out by the tile. The
-    // whole map when `wholeMap` is set. With nothing explored: `current`, or the minimum frame centred on
-    // the map.
-    [[nodiscard]] MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
-                                         std::int32_t mapWidth, std::int32_t mapHeight,
-                                         const data::MinimapSettings& settings, bool wholeMap);
-
+    // The minimap frame for a camera area (the camera's bounds, as tiles): the area joined with previous,
+    // the frame of the last update, widened to the whole map's aspect (rounded up to whole tiles, so within a
+    // tile of it), centred and shifted into the map. So it contains the area and previous, stays in the map
+    // and never shrinks. A zero-size area (dynamic view off, spectator) gives the whole map.
+    [[nodiscard]] MinimapFrame minimapFrameOfArea(const MinimapFrame& area,
+                                                  const std::optional<MinimapFrame>& previous,
+                                                  std::int32_t mapWidth, std::int32_t mapHeight);
     // Positions in tiles or pixels in 1/65536 units; a pixel's centre is its index + 0.5.
     inline constexpr std::int32_t kMinimapFractionBits = 16;
     struct MinimapPoint {

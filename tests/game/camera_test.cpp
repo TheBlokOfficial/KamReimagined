@@ -295,6 +295,24 @@ TEST_CASE("an area smaller than the view keeps the camera; the player's zoom-out
     updateCamera(camera, input, 0.0F, map, kFullHd);
     CHECK(camera.zoom == Approx(0.4 * 1.0615457));
 }
+TEST_CASE("zooming out goes on past one axis covering the area and stops when both do", "[game][camera]") {
+    // A wide, short area: the view is higher than it from zoom 0.675 on, but not yet as wide as it until
+    // 0.24.
+    const CameraMap map{200, 120, 0.75F, {0, 40, 200, 40}};
+    const float coversHeight = 1080.0F / (40.0F * 40.0F);
+    const float coversWidth = 1920.0F / (40.0F * 200.0F);
+    Camera camera{100.0F, 60.0F, 1.0F};
+    Input input;
+    input.onPointerMoved({960.0F, 540.0F});
+    for (int notch = 0; notch < 60; ++notch) {
+        input.beginFrame();
+        input.onScroll({0.0F, -1.0F});
+        updateCamera(camera, input, 0.0F, map, kFullHd);
+    }
+    CHECK(camera.zoom < coversHeight);
+    CHECK(camera.zoom == Approx(coversWidth));
+    CHECK(camera.zoom == Approx(minZoom(map, kFullHd)));
+}
 TEST_CASE("each wheel notch multiplies the zoom, zooming out is not the inverse", "[game][camera]") {
     CHECK(wheelZoomFactor(1.0F) == Approx(1.0615457)); // 1 + sqrt(6 / 11) / 12
     CHECK(wheelZoomFactor(-1.0F) == Approx(0.9384543));

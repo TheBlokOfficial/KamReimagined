@@ -23,12 +23,6 @@ namespace kr::game {
             return {0, 0, mapWidth, mapHeight};
         }
 
-        // `length` tiles along one axis around [low, high], clamped into [0, mapSize).
-        void centreAxis(std::int32_t low, std::int32_t high, std::int32_t length, std::int32_t mapSize,
-                        std::int32_t& start) noexcept {
-            start = clampTo((low + high + 1 - length) / 2, 0, mapSize - length);
-        }
-
         std::int32_t ceilDiv(std::int64_t numerator, std::int64_t denominator) noexcept {
             return static_cast<std::int32_t>((numerator + denominator - 1) / denominator);
         }
@@ -49,20 +43,6 @@ namespace kr::game {
                 outWidth =
                     std::min(mapWidth, ceilDiv(static_cast<std::int64_t>(height) * mapWidth, mapHeight));
             }
-        }
-
-        // The length of [low, high] on one axis, at least the minimum size.
-        std::int32_t extent(std::int32_t low, std::int32_t high,
-                            const data::MinimapSettings& settings) noexcept {
-            return std::max(high - low + 1, settings.minimumSize);
-        }
-
-        // Whether `frame` holds the box with its margin, as far as the map reaches.
-        bool containsWithMargin(const MinimapFrame& frame, const ExploredBox& box, std::int32_t margin,
-                                std::int32_t mapWidth, std::int32_t mapHeight) noexcept {
-            return std::max(box.x0 - margin, 0) >= frame.x && std::max(box.y0 - margin, 0) >= frame.y &&
-                   std::min(box.x1 + margin, mapWidth - 1) < frame.x + frame.width &&
-                   std::min(box.y1 + margin, mapHeight - 1) < frame.y + frame.height;
         }
 
     }
@@ -103,49 +83,30 @@ namespace kr::game {
         return box;
     }
 
-    MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
-                           std::int32_t mapWidth, std::int32_t mapHeight,
-                           const data::MinimapSettings& settings, bool wholeMap) {
-        if (wholeMap) {
+    MinimapFrame minimapFrameOfArea(const MinimapFrame& area, const std::optional<MinimapFrame>& previous,
+                                    std::int32_t mapWidth, std::int32_t mapHeight) {
+        if (area.width <= 0 || area.height <= 0) {
             return wholeMapFrame(mapWidth, mapHeight);
         }
-        if (box.empty) {
-            if (current) {
-                return *current;
-            }
-            MinimapFrame frame;
-            matchAspect(settings.minimumSize, settings.minimumSize, mapWidth, mapHeight, frame.width,
-                        frame.height);
-            frame.x = (mapWidth - frame.width) / 2;
-            frame.y = (mapHeight - frame.height) / 2;
-            return frame;
-        }
-        // The margin is kept whole on every explored tile, not only once the box leaves the frame: the
-        // frame grows tile by tile and its black border stays the same width (the owner's choice over
-        // fewer rescales).
-        if (current && containsWithMargin(*current, box, settings.margin, mapWidth, mapHeight)) {
-            return *current;
-        }
-        // The area to show: the box with its margin and, once there is a frame, that frame too. The new
-        // frame is the smallest one of the map's aspect that covers it, so it contains `current`.
-        std::int32_t x0 = box.x0 - settings.margin;
-        std::int32_t x1 = box.x1 + settings.margin;
-        std::int32_t y0 = box.y0 - settings.margin;
-        std::int32_t y1 = box.y1 + settings.margin;
-        if (current) {
-            x0 = std::min(x0, current->x);
-            x1 = std::max(x1, current->x + current->width - 1);
-            y0 = std::min(y0, current->y);
-            y1 = std::max(y1, current->y + current->height - 1);
+        // Centring on the area alone could move an edge in when the area grows on one side only.
+        std::int32_t x0 = area.x;
+        std::int32_t y0 = area.y;
+        std::int32_t x1 = area.x + area.width;
+        std::int32_t y1 = area.y + area.height;
+        if (previous) {
+            x0 = std::min(x0, previous->x);
+            y0 = std::min(y0, previous->y);
+            x1 = std::max(x1, previous->x + previous->width);
+            y1 = std::max(y1, previous->y + previous->height);
         }
         MinimapFrame frame;
-        matchAspect(extent(x0, x1, settings), extent(y0, y1, settings), mapWidth, mapHeight, frame.width,
-                    frame.height);
-        centreAxis(x0, x1, frame.width, mapWidth, frame.x);
-        centreAxis(y0, y1, frame.height, mapHeight, frame.y);
+        matchAspect(x1 - x0, y1 - y0, mapWidth, mapHeight, frame.width, frame.height);
+        // The union lies in the map and the frame is at least as large, so the shift into the map keeps it
+        // around the union.
+        frame.x = std::clamp(x0 + (x1 - x0 - frame.width) / 2, 0, mapWidth - frame.width);
+        frame.y = std::clamp(y0 + (y1 - y0 - frame.height) / 2, 0, mapHeight - frame.height);
         return frame;
     }
-
     std::int64_t toMinimapFixed(float value) noexcept {
         return static_cast<std::int64_t>(std::llround(value * static_cast<float>(1 << kMinimapFractionBits)));
     }

@@ -131,13 +131,14 @@ namespace kr::game {
         // The minimap's fit, as of its last rebuild, for turning a press on the image into a tile; it must
         // outlive the input. Null: the image does not act.
         void setMinimapFit(const MinimapFit* fit) noexcept { m_minimapFit = fit; }
-        // The explored frame's margin and minimum size.
+        // The camera area's margin.
         void setMinimapFrameSettings(const data::MinimapSettings& settings) { m_frameSettings = settings; }
-        // Classic minimap: the frame is the whole map. A change starts the frame anew at the next update.
+        // Classic minimap: the camera area and the frame are the whole map. A change starts the area anew at
+        // the next update.
         void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
-        // The frame the minimap shows, as of the last update(): the local hand's
-        // explored area (nextFrame), or the whole map in classic mode, for a spectator and before the first
-        // update. Display state, not saved: after a load the first update derives it from the fog.
+        // The frame the minimap shows, as of the last update(): the camera area widened to the map's aspect
+        // (minimapFrameOfArea), the whole map in classic mode, for a spectator and before the first update.
+        // Display state, not saved: after a load the first update derives it from the fog.
         [[nodiscard]] MinimapFrame minimapFrame() const noexcept {
             return m_frame.value_or(MinimapFrame{0, 0, m_cameraMap.width, m_cameraMap.height});
         }
@@ -250,10 +251,11 @@ namespace kr::game {
         CameraMap m_cameraMap;
         data::MinimapSettings m_frameSettings;
         bool m_minimapClassic = false;
-        bool m_frameWhole = false; // the rule m_frame grew under
-        std::optional<MinimapFrame> m_frame;
-        // The camera area (cameraArea): grows with the explored tiles and the window, reset with m_frame.
+        bool m_frameWhole = false; // the rule m_area grew under
+        // The camera area (cameraArea): grows with the explored tiles and the window; the minimap frame and
+        // the camera's bounds both come from it.
         std::optional<CameraFrame> m_area;
+        std::optional<MinimapFrame> m_frame; // minimapFrameOfArea of m_area, joined with itself
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;

@@ -166,15 +166,14 @@ namespace kr::game {
         const std::uint8_t hand = m_options.localHand;
         const bool whole = m_minimapClassic || hand >= sim::kMaxPlayers;
         if (whole != m_frameWhole) {
-            m_frame.reset(); // a whole-map frame would otherwise never shrink back
-            m_area.reset();
+            m_area.reset(); // a whole-map area or frame would otherwise never shrink back
+            m_frame.reset();
             m_frameWhole = whole;
         }
         const std::int32_t width = m_cameraMap.width;
         const std::int32_t height = m_cameraMap.height;
         const ExploredBox box =
             whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(hand), width, height);
-        m_frame = nextFrame(m_frame, box, width, height, m_frameSettings, whole);
         if (whole) {
             m_area = CameraFrame{0, 0, width, height};
         } else {
@@ -185,6 +184,8 @@ namespace kr::game {
             m_area = cameraArea(m_area, explored, m_frameSettings.margin, m_cameraMap, view);
         }
         m_cameraMap.area = *m_area;
+        m_frame =
+            minimapFrameOfArea({m_area->x, m_area->y, m_area->width, m_area->height}, m_frame, width, height);
     }
 
     void GameInput::validateSelection(const sim::World& world) {
