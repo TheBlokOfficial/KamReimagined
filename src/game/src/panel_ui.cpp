@@ -445,6 +445,8 @@ namespace kr::game {
             {-kSettingsDimExtent, -kSettingsDimExtent, 2 * kSettingsDimExtent, 2 * kSettingsDimExtent},
             m_settingsRoot);
         m_settingsForm = m_tree.addImage({}, m_tree.guiMain(kSettingsFormSprite), m_settingsRoot);
+        // The parchment is 1071x822; all four anchors stretch it over the form box, as Remake does.
+        m_tree.control(m_settingsForm).anchors = {true, true, true, true};
         m_settingsItems = m_tree.addPanel({}, m_settingsRoot);
         m_options.emplace(m_tree, m_settingsItems, m_texts, settings);
         static_cast<void>(m_tree.addLabel({0, kSettingsTitleY, menu::GameOptionsPage::kContentWidth, 20},

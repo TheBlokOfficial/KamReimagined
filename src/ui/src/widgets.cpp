@@ -222,7 +222,7 @@ namespace kr::ui {
     ControlId UiTree::addTrackBar(Box box, int maxValue, ControlId parent) {
         const ControlId id = add(ControlKind::TrackBar, box, parent);
         m_controls[id].maxValue = std::max(maxValue, 1);
-        m_controls[id].font = FontId::Grey;
+        m_controls[id].font = FontId::Metal;
         return id;
     }
 
