@@ -50,7 +50,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | C1 | UI | Kamera i minimapa: ramka całej mapy stała od startu, granice kamery tylko z terenu, prostokąt kamery przycięty do mapy i domknięty u góry, jeden pomocnik stałoprzecinkowy, testy ([przegląd](recon/minimap-camera-recon/review.md), R1–R3, R5–R7) | 1350/200 | | | |
 | C2 | UI | Kamera na starcie misji z `!CENTER_SCREEN` gracza jak w Remake (R4), test parsera; po C1 | 450/80 | | | |
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json` (i ustawienia klasycznej minimapy, jeśli właściciel się zgodzi); po C1 | 250/60 | | | |
-| L1 | UI | Lista rozwijana: jedno kliknięcie to jedna zmiana, lista znika przy wyborze, przesunięcie interfejsu nie wybiera innej opcji (skala UI skakała); wybór przy puszczeniu nad wierszem jak w Remake (przeciąganie tylko podświetla), bez odstępstwa ([mapa](recon/dropdown-recon/l1-map.md)) | 130/205 | | | |
 | G1a | Render | Obwódka zaznaczenia kafli: czysta geometria (pierścienie z narożnikami po dwusiecznej, limit ostrza 4h z fazowaniem, krawędzie wewnętrzne wielokaflowych kształtów raz, jak siatka w Remake) i test, bez podpięcia ([mapa](recon/tile-outline-recon/g1-map.md)) | 80/360 | | | |
 | G1b | Render | Obwódka: podpięcie geometrii G1a w shaderze i VBO terenu; po G1a | 350/170 | | | |
 | P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
