@@ -314,6 +314,7 @@ Porównanie jest dokładne, na kwadratach (jak `houseGoalReached` w `sim`): `100
 |---|---|---|
 | `alive` | `true` / `false` | żyje (`false`: martwa, umierająca albo usunięta) |
 | `onTile` | `[x, y]` | stoi na kaflu `tile` (ostatni przetworzony węzeł, nie kafel docelowy kroku) |
+| `position` | `[x100, y100]`, 0–65535 | rysowana pozycja na kroku (`unitPositionX/Y`) w setnych częściach kafla, zaokrąglona do najbliższej, dokładnie; czytana także z ciała umierającej jednostki (zwłoki leżą tam, gdzie zastała je śmierć); usunięta jednostka jest błędem |
 | `inside` | `[x0, y0, x1, y1]` | kafel w prostokącie, brzegi włącznie |
 | `insideHouse` | `true` / `false` | jednostka jest w domu (weszła i nie wyszła) |
 | `hasHome` | `true` / `false` | jednostka ma przypisany dom (`Unit::home`) |

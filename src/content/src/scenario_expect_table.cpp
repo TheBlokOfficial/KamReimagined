@@ -1,5 +1,6 @@
 #include "scenario_expect_table.hpp"
 
+#include <kr/core/fixed.hpp>
 #include <kr/sim/fog.hpp>
 #include <kr/sim/house_cells.hpp>
 #include <kr/sim/placement.hpp>
@@ -250,6 +251,37 @@ namespace kr::content {
         bool parseOnTile(Parser& p, const JsonValue& object, const ExpectCondition& row,
                          const std::string& path, E& entry) {
             return p.point(object.find(row.key), memberPath(path, row.key), entry.unit.onTile.emplace());
+        }
+
+        bool parsePosition(Parser& p, const JsonValue& object, const ExpectCondition& row,
+                           const std::string& path, E& entry) {
+            return p.point(object.find(row.key), memberPath(path, row.key), entry.unit.position.emplace());
+        }
+
+        // A Fixed raw position (never negative on the map) to hundredths of a tile, half up.
+        std::int64_t hundredths(std::int32_t raw) {
+            constexpr std::int64_t kOne = core::Fixed::kOneRaw;
+            return (std::int64_t{raw} * 100 + kOne / 2) / kOne;
+        }
+
+        // The body is read whether alive or dying: a corpse lies where its death found it.
+        void unitPosition(C& c) {
+            const auto& want = c.entry.unit.position;
+            if (!want) {
+                return;
+            }
+            const sim::Unit* body = c.world.units().get(c.unitId);
+            if (body == nullptr) {
+                c.add(c.subject + "is gone, so it has no position");
+                return;
+            }
+            const std::int64_t x = hundredths(sim::unitPositionX(*body));
+            const std::int64_t y = hundredths(sim::unitPositionY(*body));
+            if (x != want->x || y != want->y) {
+                c.add(c.subject + "position [" + std::to_string(x) + ", " + std::to_string(y) +
+                      "], expected [" + std::to_string(want->x) + ", " + std::to_string(want->y) +
+                      "] (x100)");
+            }
         }
 
         bool parseEatingIn(Parser& p, const JsonValue& object, const ExpectCondition& row,
@@ -981,6 +1013,7 @@ namespace kr::content {
                            tileText({tile->x, tile->y}));
                  }
              }},
+            {"position", kUnit, parsePosition, unitPosition},
             {"inside", kUnit, parseRect<u, &UE::inside>,
              [](C& c) {
                  const auto& rect = c.entry.unit.inside;

@@ -1331,6 +1331,52 @@ TEST_CASE("A unit stepping out of a house passes one stepping in, each holding i
     CHECK(world.units().get(leaver)->tile == below);
 }
 
+// A step out of a house started outside the unit's update waits at step 0 without its vertex; a corpse
+// there must neither move nor take the vertex, which vanish would never give back.
+TEST_CASE("A unit killed at step 0 of a diagonal step out lies still and leaks no vertex", "[sim]") {
+    using kr::sim::House;
+    using kr::sim::Unit;
+    kr::sim::UnitDefinitions definitions = unitDefinitions();
+    definitions.combatTraits.resize(2);
+    definitions.combatTraits[0].dieCount.fill(4);
+    World world(Terrain(16, 16), kSeed, houseTypes(), definitions, passabilityRules(), treeRules());
+    const EntityId<House> house = world.insertBuiltHouse(0, 0, 14, 14);
+    REQUIRE_FALSE(house.empty());
+    const TilePos entrance{14 + world.houseTypes().types[0].entranceOffsetX(), 14};
+    const TilePos below{entrance.x, 15};
+    const EntityId<Unit> leaver = world.insertUnit(kSoldier, 0, below, Direction::S, kFedCondition);
+    REQUIRE_FALSE(leaver.empty());
+    REQUIRE(world.enterHouse(leaver, house));
+    for (int i = 0; i < 50 && !world.units().get(leaver)->insideHouse; ++i) {
+        world.tick();
+    }
+    REQUIRE(world.units().get(leaver)->insideHouse);
+    // The tile below the door is taken, so the step out goes to a side, diagonally.
+    REQUIRE_FALSE(world.insertUnit(kSoldier, 0, below, Direction::N, kFedCondition).empty());
+    REQUIRE(world.leaveHouse(leaver));
+    const Unit before = *world.units().get(leaver);
+    REQUIRE(before.step == 0);
+    REQUIRE((before.next.x != before.tile.x && before.next.y != before.tile.y));
+    world.kill(leaver, kr::sim::kNoHand);
+
+    const auto verticesMatch = [&] {
+        kr::sim::VertexOccupancy rebuilt(world.terrain().width(), world.terrain().height());
+        return rebuilt.rebuild(world.units()) && rebuilt == world.vertexOccupancy();
+    };
+    for (int i = 0; i < 10 && world.units().get(leaver) != nullptr; ++i) {
+        world.tick();
+        if (const Unit* corpse = world.units().get(leaver); corpse != nullptr) {
+            CHECK(corpse->tile == before.tile);
+            CHECK(corpse->next == before.next);
+            CHECK(corpse->step == 0);
+        }
+        CHECK(verticesMatch());
+    }
+    CHECK(world.units().get(leaver) == nullptr);
+    CHECK(world.vertexOccupancy().canCross(before.tile, before.next));
+    CHECK(verticesMatch());
+}
+
 TEST_CASE("loadWorld rejects a corrupt save and leaves the world unchanged", "[sim][save]") {
     using Bytes = std::vector<std::byte>;
     const Bytes good = kr::sim::saveWorld(fixtureWorld());

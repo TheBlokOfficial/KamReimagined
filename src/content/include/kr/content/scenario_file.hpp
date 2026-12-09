@@ -334,6 +334,9 @@ namespace kr::content {
         std::optional<std::int32_t> conditionMin;
         std::optional<std::int32_t> conditionMax;
         std::optional<ScenarioPoint> onTile;
+        // The drawn position along the step in hundredths of a tile, rounded to the nearest (sim
+        // unitPositionX/Y), exact; read from a corpse too, so a dying unit's body can be followed.
+        std::optional<ScenarioPoint> position;
         std::optional<ScenarioRect> inside;
         std::optional<bool> insideHouse;       // the unit is inside a house (it has gone in and not come out)
         std::optional<bool> hasHome;           // the unit has a home house assigned

@@ -93,6 +93,11 @@ namespace kr::sim {
         // Closed by the task, not by the stay's count. The Die loop starts at its first frame and advances
         // from the next tick (ADR-0011 pkt 10).
         releaseFightVertex(unit);
+        // The corpse no longer moves (updateUnit), so a step already at its end is ended here: the body lies
+        // on the tile it reached, standing, rather than on a finished step nothing would close.
+        if (unit.stepTotal > 0 && unit.step == unit.stepTotal) {
+            completeStep(unit);
+        }
         unit.action =
             StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Die, .animate = true};
         unit.task = DieTask{.phase = DiePhase::Animating, .startTick = m_tick};
