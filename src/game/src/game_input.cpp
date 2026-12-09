@@ -435,6 +435,14 @@ namespace kr::game {
             // state.
             const std::optional<sim::House> pending = pendingHouse(session.world(), m_house);
             const sim::House* house = pending ? &*pending : nullptr;
+            if (house != nullptr && click.action == ui::HouseAction::CentreHouse &&
+                click.button == platform::MouseButton::Left) {
+                // The entrance tile's centre, of any hand's house.
+                const sim::World& world = session.world();
+                const int entranceX = house->x + world.houseTypes().types[house->type].entranceOffsetX();
+                centreCamera(static_cast<float>(entranceX) + 0.5F, static_cast<float>(house->y) + 0.5F, map);
+                continue;
+            }
             if (house == nullptr || house->owner != m_options.localHand) {
                 continue;
             }

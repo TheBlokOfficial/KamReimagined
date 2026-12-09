@@ -156,12 +156,15 @@ namespace kr::ui {
         std::optional<MarketPage> market;         // set: the page is the market's, lines unused
         std::optional<WoodcutterPage> woodcutter; // set: the mode controls sit above the output lines
         std::optional<bool> repair;               // the repair button's state; none: no button (a site)
+        bool repairEnabled = false;               // false: shown dimmed and without a click (a foreign house)
         // The delivery button's pending mode (sim::DeliveryMode: 0 Delivery, 1 Closed, 2 TakeOut); none: no
         // button.
         std::optional<std::uint8_t> delivery;
+        bool deliveryEnabled = false; // false: shown dimmed (a foreign house, one that accepts no wares)
         // economy-g5-market-panel.md D9: whether the house is closed for its worker; set: the worker icon is
-        // a button with `workerHint` (the owner's complete house whose type has a worker, not the barracks).
+        // a button with `workerHint` (a complete house whose type has a worker, not the barracks).
         std::optional<bool> closedForWorker;
+        bool workerButtonEnabled = false; // false: shown dimmed (a foreign house, a hungry worker)
         std::string workerHint;
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
@@ -186,6 +189,7 @@ namespace kr::ui {
         InputWare,       // an input row of a house with the per-ware toggle (slot: the ware id)
         BarracksRecruit, // the recruit cell
         ToggleClosed,    // the worker button (D9)
+        CentreHouse,     // the house's logo: the camera goes to the house
         CycleWoodcutter, // the woodcutter's mode button; the mouse button says the direction
         WoodcutterMode   // a mode entry (slot: the mode)
     };

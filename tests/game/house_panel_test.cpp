@@ -92,6 +92,11 @@ TEST_CASE("housePanelModel: name, owner and the health left of the maximum", "[g
     CHECK(model->name == "Sawmill");
     CHECK(model->ownerName == "Classic AI 2");
     CHECK(model->healthCaption == "300/400");
+    // A foreign complete house keeps its buttons, dimmed.
+    CHECK(model->repair);
+    CHECK_FALSE(model->repairEnabled);
+    CHECK(model->delivery);
+    CHECK_FALSE(model->deliveryEnabled);
     CHECK_THAT(model->health, Catch::Matchers::WithinAbs(0.75, 1e-6));
 
     world.destroyHouse(house, 0);

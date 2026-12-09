@@ -64,8 +64,8 @@ namespace kr::game {
             return units;
         }
 
-        // The unit type the page shows for the house's people: its worker, or for a house without a worker post
-        // (the barracks) the residents that live there.
+        // The unit type the page shows for the house's people: its worker, or for a house without a worker
+        // post (the barracks) the residents that live there.
         std::optional<std::uint8_t> panelWorker(const data::HouseEconomy& plan) {
             return plan.worker ? plan.worker : plan.resident;
         }
@@ -275,12 +275,13 @@ namespace kr::game {
                              .stone = std::to_string(delivered.stone) + "/" + std::to_string(cost.stone)};
             return model;
         }
-        if (placed->owner == localHand) {
-            model.repair = placed->repair;
-            if (types[placed->type].acceptsWares()) {
-                model.delivery = static_cast<std::uint8_t>(placed->pendingMode);
-            }
-        }
+        // Every complete house shows the repair and delivery buttons; they click only for the owner, and the
+        // delivery button only on a house that accepts wares.
+        const bool mine = placed->owner == localHand;
+        model.repair = placed->repair;
+        model.repairEnabled = mine;
+        model.delivery = static_cast<std::uint8_t>(placed->pendingMode);
+        model.deliveryEnabled = mine && types[placed->type].acceptsWares();
         if (const std::uint32_t reason = exhaustedTextId(placed->exhausted); reason != 0) {
             model.exhaustedText = texts.text(reason);
         }
@@ -332,15 +333,16 @@ namespace kr::game {
                     model.hungryIcon = inn->guiIcon;
                 }
             }
-            // D9: the owner may close the house for its worker; the barracks has no such button.
+            // D9: every house with a worker shows the button that closes it for its worker, disabled for a
+            // foreign viewer and while the worker is hungry; the barracks has none.
             const auto& unitTypes = world.unitDefinitions().types.types;
-            if (placed->owner == localHand && types[placed->type].accepts != data::HouseAccepts::Arms &&
-                *worker < unitTypes.size()) {
+            if (types[placed->type].accepts != data::HouseAccepts::Arms && *worker < unitTypes.size()) {
                 model.closedForWorker = placed->closedForWorker;
+                model.workerButtonEnabled = mine && model.hungryIcon == 0;
                 model.workerHint = texts.text(kClosedForWorkerHintText);
                 if (const std::size_t at = model.workerHint.find("%s"); at != std::string::npos) {
-                    model.workerHint.replace(
-                        at, 2, texts.text(kUnitNameFirstText + unitTypes[*worker].datRecord));
+                    model.workerHint.replace(at, 2,
+                                             texts.text(kUnitNameFirstText + unitTypes[*worker].datRecord));
                 }
             }
         }
@@ -390,10 +392,9 @@ namespace kr::game {
                     const auto recruits = static_cast<std::uint32_t>(placed->recruits.size());
                     page.recruitIcon = kCitizenIconBase + *worker;
                     page.recruitCounter = storeCounter(recruits);
-                    page.recruitHint =
-                        std::to_string(recruits) + " " +
-                        texts.text(kUnitNameFirstText +
-                                   static_cast<std::uint32_t>(unitTypes[*worker].datRecord));
+                    page.recruitHint = std::to_string(recruits) + " " +
+                                       texts.text(kUnitNameFirstText +
+                                                  static_cast<std::uint32_t>(unitTypes[*worker].datRecord));
                 }
                 model.barracks = std::move(page);
                 return model;

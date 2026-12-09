@@ -19,6 +19,7 @@ namespace kr::ui {
         // economy-house-panel-layout.md 1-2; y below is that of Panel_House_Common (76) plus the offset.
         constexpr Box kWorkerBox{60, 41, 32, 32};
         constexpr Box kLogoBox{90, 41, 32, 32};
+        constexpr std::uint32_t kLogoHintText = 1185; // "Go to selected house"
         constexpr int kCommonTop = 76;
         constexpr int kLineBase = 2;
         constexpr int kLineHeight = 25;
@@ -178,6 +179,7 @@ namespace kr::ui {
         tree.control(m_flag).interactive = true; // the hint needs the pointer
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_logo = addIcon(tree, kLogoBox, m_page); // before the bar: the bar overlaps it by 2 px, drawn on top
+        tree.control(m_logo).interactive = true;  // hover lift and the click that centres the camera
         m_bar = tree.addPercentBar(kHealthBarBox, m_page);
         m_worker = addIcon(tree, kWorkerBox, m_page);
         m_siteLabel = tree.addLabel(kSiteLabelBox, {}, FontId::Grey, m_page, TextAlign::Center);
@@ -353,7 +355,9 @@ namespace kr::ui {
         Control& bar = tree.control(m_bar);
         bar.percent = model->health;
         bar.text = model->healthCaption;
-        tree.control(m_logo).sprite = iconOf(tree, model->logoIcon);
+        Control& logo = tree.control(m_logo);
+        logo.sprite = iconOf(tree, model->logoIcon);
+        logo.hint = texts.text(kLogoHintText);
         const bool confirm = model->confirmDemolish;
         const bool site = model->site.has_value() && !confirm;
         for (const ControlId id : {m_siteLabel, m_woodIcon, m_stoneIcon, m_woodCount, m_stoneCount}) {
@@ -373,10 +377,12 @@ namespace kr::ui {
         if (model->repair) {
             repair.sprite = iconOf(tree, *model->repair ? kRepairOnIcon : kRepairOffIcon);
             repair.hint = texts.text(kRepairHintText);
+            repair.enabled = model->repairEnabled;
         }
         Control& delivery = tree.control(m_delivery);
         delivery.visible = model->delivery.has_value() && !confirm;
         if (model->delivery) {
+            delivery.enabled = model->deliveryEnabled;
             delivery.sprite = iconOf(tree, kDeliveryIcons[std::min<std::size_t>(*model->delivery, 2)]);
             delivery.hint = texts.text(kDeliveryHintText);
         }
@@ -540,18 +546,21 @@ namespace kr::ui {
         const bool closeButton = model->closedForWorker.has_value() && !confirm && !model->site;
         worker.visible = (model->site || !store) && model->workerIcon > 0 && !closeButton;
         const std::int32_t shownIcon = model->hungryIcon > 0 ? model->hungryIcon : model->workerIcon;
-        worker.sprite = iconOf(tree, shownIcon);
+        worker.sprite = iconOf(tree, model->workerIcon); // only the button takes the hungry worker's inn icon
         worker.teamColor = model->teamColor;
         worker.hint = model->workerName;
-        worker.enabled = true; // the image is never greyed: a barracks shows its recruit with no worker inside
+        worker.enabled =
+            true; // the image is never greyed: a barracks shows its recruit with no worker inside
         Control& closeWorker = tree.control(m_closeWorker);
         closeWorker.visible = closeButton;
         tree.control(m_closedMark).visible = closeButton && *model->closedForWorker;
         if (closeButton) {
             closeWorker.sprite = iconOf(tree, shownIcon);
             closeWorker.teamColor = model->teamColor;
-            // D9: grey while closed and while open without a worker; hungry greys it too (the click stays).
-            closeWorker.imageEnabled = !*model->closedForWorker && model->hasWorker && model->hungryIcon == 0;
+            // D9: the icon is grey while closed and while open without a worker; a hungry worker only
+            // disables the button, which dims it under the overlay at full brightness.
+            closeWorker.imageEnabled = !*model->closedForWorker && model->hasWorker;
+            closeWorker.enabled = model->workerButtonEnabled;
             closeWorker.hint = model->workerHint;
         }
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
@@ -644,6 +653,9 @@ namespace kr::ui {
         }
         if (click.control == m_closeWorker) {
             return HousePanelAction{HouseAction::ToggleClosed};
+        }
+        if (click.control == m_logo) {
+            return HousePanelAction{HouseAction::CentreHouse};
         }
         if (click.control == m_woodcutterMode) {
             return HousePanelAction{HouseAction::CycleWoodcutter};
