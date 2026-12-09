@@ -130,7 +130,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d11"></a>
 - **#11 Edytor map:** niedestrukcyjny stos generatorów z ręcznym wykończeniem, własny format mapy.
 <a id="d42"></a>
-- **#42 Grunt pod kamieniem:** nowe mapy pamiętają teren pod złożem kamienia, wykopanie odsłania zaprojektowaną równinę.
+- **#42 Teren wielowarstwowy:** na własnych mapach teren ma warstwy: warstwa bazowa (np. trawa) pod warstwą wierzchnią (np. kamień), która kurczy się przy wydobyciu. Czeka na własny format map i edytor (faza 9); mapy oryginalne nie mają warstw.
 <a id="d43"></a>
 - **#43 Miękkie reguły rozgrywki:** każda jako wymienna funkcja lub parametr danych.
 <a id="d44"></a>
