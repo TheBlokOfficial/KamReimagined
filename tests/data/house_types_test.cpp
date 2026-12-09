@@ -129,6 +129,24 @@ TEST_CASE("parseHouseTypes reads a type", "[data][houses]") {
     CHECK(read.table.typeOfScriptId(5) == std::optional<std::size_t>{0});
 }
 
+TEST_CASE("parseHouseTypes reads the optional unoccupied text", "[data][houses]") {
+    const auto withText = [](const std::string& value) {
+        return parseHouseTypes(houseJson(
+            R"({"id": 0, "key": "a", "scriptId": 0, "maxBuilders": 1, "plan": ["0000", "0000", "0000", "0002"], "unoccupiedText": )" +
+            value + "}"));
+    };
+    const auto read = withText("988");
+    INFO(read.error.toString());
+    REQUIRE(read.ok());
+    CHECK(read.table.types[0].unoccupiedText == 988);
+    const auto none = parseHouseTypes(withPlan(R"(["0000", "0000", "0000", "0002"])"));
+    REQUIRE(none.ok());
+    CHECK(none.table.types[0].unoccupiedText == 0);
+    CHECK_FALSE(withText("0").ok());
+    CHECK_FALSE(withText("65536").ok());
+    CHECK_FALSE(withText(R"("966")").ok());
+}
+
 TEST_CASE("parseHouseTypes rejects bad plans", "[data][houses]") {
     CHECK(parseHouseTypes(withPlan(R"(["0000", "0000", "0000", "0002"])")).ok());
     CHECK_FALSE(parseHouseTypes(withPlan(R"(["0000", "0000", "0000", "0000"])")).ok()); // no entrance
