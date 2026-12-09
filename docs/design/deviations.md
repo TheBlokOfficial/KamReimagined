@@ -116,6 +116,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#8 Cieniowanie per teksel:** światło i zaciemnienie kwantyzowane per teksel kafla, niezależnie od zoomu; rogi mapy zaciemnione jednakowo ([ADR-0006](../decisions/0006-terrain-appearance.md)).
 <a id="d32"></a>
 - **#32 Nadrabianie po przycięciu:** najwyżej 0,5 s czasu gry na klatkę, reszta przepada ([ADR-0016](../decisions/0016-scenario-tests-game-speed.md)).
+<a id="d78"></a>
+- **#78 Grunt po wydobytym kamieniu:** odsłonięty grunt ma rodzaj kafla pod spodem także wtedy, gdy to losowa odmiana piasku, ziemi lub śniegu; Remake rozpoznaje tylko kafle podstawowe i w pozostałych przypadkach daje trawę. Decyzja właściciela (09.12): grunt pasuje do otoczenia. Rozwiązanie doraźne dla map z Remake'a; własne mapy dostaną teren wielowarstwowy (#42).
 
 ## Zachowane jak w r16397, bez numeru odstępstwa
 

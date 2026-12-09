@@ -76,7 +76,7 @@ TEST_CASE("The last stone dig leaves no deposit and the stand tile's ground on a
     for (const auto [x, y] : std::array<std::array<std::int32_t, 2>, 4>{{{3, 3}, {4, 3}, {3, 4}, {4, 4}}}) {
         terrain.setVertexKind(x, y, TerrainKind::Stone);
     }
-    // Stand tile (3, 4): bottom-left is Stone, so bottom-right decides.
+    // Stand tile (3, 4): only Stone and Dirt corners, so Dirt is its ground.
     terrain.setVertexKind(3, 5, TerrainKind::Stone);
     terrain.setVertexKind(4, 5, TerrainKind::Dirt);
     setStone(terrain, 3, 3, 1);
@@ -90,6 +90,21 @@ TEST_CASE("The last stone dig leaves no deposit and the stand tile's ground on a
     CHECK(terrain.kindAt(3, 5) == TerrainKind::Stone);
     CHECK(dirty.mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Kind));
     CHECK(dirty.rect == kr::sim::VertexRect{3, 3, 5, 5});
+}
+
+// Scenario terrain cannot give a vertex a kind other than its tile's, as drifted map-editor kinds do.
+TEST_CASE("The last stone dig turns a corner shared with remaining stone into Stone whatever its kind",
+          "[sim][stone]") {
+    Terrain terrain(8, 8);
+    setStone(terrain, 3, 3, 1);
+    setStone(terrain, 4, 2, 5); // shares only vertex (4, 3) with (3, 3)
+    terrain.setVertexKind(4, 3, TerrainKind::DeepSnow);
+    TerrainDirty dirty;
+    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    CHECK(terrain.kindAt(4, 3) == TerrainKind::Stone);
+    CHECK(terrain.kindAt(3, 3) == TerrainKind::Grass);
+    CHECK(terrain.kindAt(3, 4) == TerrainKind::Grass);
+    CHECK(terrain.kindAt(4, 4) == TerrainKind::Grass);
 }
 
 TEST_CASE("A stone dig on a tile without stone gives nothing and changes nothing", "[sim][stone]") {

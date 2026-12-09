@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "A stonemason digs the last stage of tile (9,4) (tile 128, stage 1) whose stand tile (9,5) has grass corners above and one snow corner below (tile 46 at (9,6)): a stand tile of mixed ground gives grass, as Remake reads only a plain ground tile below as that ground, so the snow does not climb the mined column. Ticks are ours (ADR-0017), deadline as in quarry_dig_last.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "S": { "tile": 128 }, "W": { "tile": 46 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".........S..........",
+      "....................",
+      ".........W..........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "at": 0, "tile": [9, 4], "deposit": "stone:1", "kind": "tkStone" },
+    { "at": 0, "tile": [9, 6], "kind": "tkSnow" },
+    { "at": 0, "tile": [9, 5], "kind": "tkGrass" },
+    { "by": 245, "tile": [9, 4], "deposit": "none", "kind": "tkGrass" }
+  ]
+}

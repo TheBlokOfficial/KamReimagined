@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "A stonemason digs the last stage of tile (9,4) (tile 128, stage 1) while the full stone tile above it (tile 132, stage 5) remains: the corner the two tiles share stays stone, so the spent tile blends into the remaining stone instead of showing plain grass against it (Remake gives it a stone transition tile there). Ticks are ours (ADR-0017), deadline as in quarry_dig_last.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "S": { "tile": 128 }, "T": { "tile": 132 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      ".........T..........",
+      ".........S..........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "expect": [
+    { "at": 0, "tile": [9, 4], "deposit": "stone:1", "kind": "tkStone" },
+    { "by": 245, "tile": [9, 4], "deposit": "none", "kind": "tkStone" },
+    { "by": 245, "tile": [9, 5], "kind": "tkGrass" }
+  ]
+}
