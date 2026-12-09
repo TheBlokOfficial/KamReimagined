@@ -2,6 +2,7 @@
 
 #include "minimap.hpp"
 
+#include <kr/content/map_preview.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/house_dat.hpp>
@@ -37,6 +38,8 @@ namespace kr::game {
         MinimapColours minimapColours;
         // Per terrain kind, non-zero for water: the minimap's light lifts water.
         std::vector<std::uint8_t> kindWater;
+        // What the menu's map preview needs to read a mission script, with the tileset's mean colours.
+        content::MapPreviewRules mapPreviewRules;
         // Road and dig stage pictures; none = overlays are not drawn.
         std::optional<data::TileOverlayRules> overlays;
         // Map object sprites and definitions; empty trees = objects are not drawn.

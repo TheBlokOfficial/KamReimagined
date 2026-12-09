@@ -16,6 +16,8 @@ namespace kr::game {
 
     namespace {
 
+        constexpr std::int32_t kMenuPreviewSize = 191; // the single map page's preview square, logical px
+
         constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{"outline", "grey", "metal",
                                                                               "game",    "mini", "antiqua"};
 
@@ -260,6 +262,12 @@ namespace kr::game {
         }
         m_renderer.setDynamicImage(side, side, rgba);
         m_minimapSide = side;
+        m_menuPreviewSide = 0;
+    }
+
+    void GameUi::setMenuPreview(content::MapPreviewImage image) {
+        m_menuPreview = std::move(image);
+        m_menuPreviewSide = 0;
     }
 
     int GameUi::frameScale(platform::FramebufferSize framebuffer) {
@@ -304,6 +312,14 @@ namespace kr::game {
     }
 
     void GameUi::drawMenu(const menu::Menu& menu, render::Viewport framebuffer) {
+        const std::int32_t previewSide = kMenuPreviewSize * render::UiRenderer::rasterFactor(m_scale);
+        if (!m_menuPreview.rgba.empty() && m_menuPreviewSide != previewSide) {
+            const content::MapPreviewImage fitted = content::fitMapPreview(m_menuPreview, previewSide);
+            if (!fitted.rgba.empty()) {
+                m_renderer.setDynamicImage(previewSide, previewSide, fitted.rgba);
+            }
+            m_menuPreviewSide = previewSide;
+        }
         m_list.clear();
         menu.draw(m_list, framebuffer.height * 100 / m_scale);
         m_renderer.draw(m_list, framebuffer, m_scale);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/content/map_preview.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::menu {
@@ -23,9 +25,10 @@ namespace kr::menu {
     // the single player page.
     class SingleMapPage {
     public:
+        // `previewRules` are what the map preview needs to read a .dat (copied).
         SingleMapPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                       const content::MapCatalog& catalog, const content::ImportData& importData,
-                      const data::MenuMemory& memory);
+                      const content::MapPreviewRules& previewRules, const data::MenuMemory& memory);
 
         // The radio and the map remembered per radio, for the shell to store.
         [[nodiscard]] const data::MenuMemory& memory() const noexcept { return m_memory; }
@@ -48,7 +51,16 @@ namespace kr::menu {
         // The "Dynamic fog" checkbox (ADR-0029); reset to the map type's default when a map is selected.
         [[nodiscard]] bool selectedDynamicFog() const noexcept { return m_fogDynamic; }
 
+        // The map preview (one pixel per tile, as renderMapPreview gives it) drawn since the last call, once;
+        // empty while it is unchanged. It is hidden, not replaced, when no map or location is chosen.
+        [[nodiscard]] std::optional<content::MapPreviewImage> takePreview() noexcept {
+            return std::exchange(m_pendingPreview, std::nullopt);
+        }
+
     private:
+        // Renders the preview of the selected map for the chosen location and colour, or hides it. The
+        // parsed .map is kept per path, so a location or colour change re-reads only the small .dat.
+        void showPreview(ui::UiTree& tree);
         // Fills the Color dropdown for the chosen location and keeps its row.
         void showColors(ui::UiTree& tree);
         // Fills the Start location dropdown for the selected map (or empties it) and sets Start.
@@ -70,6 +82,11 @@ namespace kr::menu {
         std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
         std::optional<data::Palette> m_palette;
         data::MenuMemory m_memory;
+        content::MapPreviewRules m_previewRules;
+        ui::ControlId m_previewView = ui::kNoControl;
+        std::filesystem::path m_previewMapPath; // the .map held in m_previewMap
+        std::optional<data::MapFile> m_previewMap;
+        std::optional<content::MapPreviewImage> m_pendingPreview;
         std::array<std::vector<ui::ControlId>, 2> m_flags; // allies, enemies
         std::vector<content::MapEntry> m_entries;          // by catalogue index, the row key
         std::string m_authorLabel;                         // T1148 and T1427, for the description

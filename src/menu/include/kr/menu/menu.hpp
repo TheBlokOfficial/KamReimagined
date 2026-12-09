@@ -37,18 +37,19 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        // `maps` are listed on the single map page; `importData` gives the location flag colours; `memory` is
+        // `maps` are listed on the single map page; `importData` gives the location flag colours and
+        // `previewRules` the ids of the .dat scripts for the map preview; `memory` is
         // what the single map page reopens on; `settings` are the shell's, which the options page shows and
         // edits in place (they must outlive the menu); languages are its language rows. `campaigns` are
         // listed on the Campaigns page with the map images of `campaignImageFolders` (the UI atlas's order);
         // `unlockCampaigns` counts every mission as unlocked; `access` greys out the areas the maturity mode
         // keeps closed (ADR-0033); `developerMode` is the mode in force, shown by the Options page.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-             const content::ImportData& importData, const data::MenuMemory& memory, data::Settings& settings,
-             const LanguageList& languages, std::filesystem::path savesDir,
-             std::optional<std::uint64_t> fingerprint, content::CampaignCatalog campaigns,
-             std::vector<std::string> campaignImageFolders, bool unlockCampaigns,
-             const data::AreaAccess& access, bool developerMode);
+             const content::ImportData& importData, const content::MapPreviewRules& previewRules,
+             const data::MenuMemory& memory, data::Settings& settings, const LanguageList& languages,
+             std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
+             content::CampaignCatalog campaigns, std::vector<std::string> campaignImageFolders,
+             bool unlockCampaigns, const data::AreaAccess& access, bool developerMode);
 
         // The pages' memory as the player left it; the shell stores it, the menu never touches a file.
         [[nodiscard]] data::MenuMemory memory() const {
@@ -73,6 +74,12 @@ namespace kr::menu {
         // Only the placement of update(): a menu rebuilt and drawn in the same frame needs it, or its pages
         // show for one frame at their unplaced origin.
         void place(platform::FramebufferSize framebuffer);
+
+        // The single map page's preview image (one pixel per tile) drawn since the last call, once; the shell
+        // uploads it. Empty while unchanged.
+        [[nodiscard]] std::optional<content::MapPreviewImage> takeMapPreview() noexcept {
+            return m_singleMap.takePreview();
+        }
 
         // The click sound of the buttons pressed in the last frames, once; the shell plays it.
         [[nodiscard]] ui::ClickSound takeClickSound() noexcept {
