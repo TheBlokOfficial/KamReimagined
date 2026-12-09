@@ -25,6 +25,7 @@ speech in 9 languages with live switch (watch for mute units where a locale has 
 chart, P10b/P10c map preview with location markers, F1 fog order refusal and reject sound on mountain/water, C1d camera
 and minimap, F5–F8 speeds x1/x1.5/x3/x10. Unaudited scope: everything from `35e12fc3` to `main`.
 
-**Start with.** F3 (small, `game`), then F2, then map HD1 and P2c before they head the queue.
+**Start with.** F3 (small, `game`), then F4 (owner wants the cause of the sliding death explained in plain words),
+then F2, then map HD1 and P2c before they head the queue.
 
 Resume phrase: `mgła i kamera`
