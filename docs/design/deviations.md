@@ -29,7 +29,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d59"></a>
 - **#59 Aktywna pauza:** kamera, panele i rozkazy działają, rozkazy czekają w kolejce do wznowienia i są widoczne jako „duchy”.
 <a id="d66"></a>
-- **#66 Minimapa:** przycięta do odkrytego obszaru gracza w proporcjach całej mapy (pasy przezroczyste jak w Remake, stałe od pierwszej klatki), drogi w neutralnym kolorze, cywile pominięci, krawędzie widoku kamery trzymają się wycinka (zbFull Remake względem wycinka), więc kamera nie zdradza krawędzi mapy ([ADR-0032](../decisions/0032-minimap.md)).
+- **#66 Minimapa:** przycięta do odkrytego obszaru gracza w proporcjach całej mapy (pasy przezroczyste jak w Remake, stałe od pierwszej klatki), drogi w neutralnym kolorze, cywile pominięci, wycinek śledzi odkryty obszar ze stałym marginesem czarnych pól, krawędzie widoku kamery trzymają się obszaru, który rośnie z wycinkiem, nigdy nie maleje i zawsze mieści widok (zbFull Remake względem tego obszaru), więc odkrywanie nie przesuwa kamery ani nie zmienia przybliżenia, a kamera nie zdradza krawędzi mapy ([ADR-0032](../decisions/0032-minimap.md)).
 <a id="d67"></a>
 - **#67 Serwer multiplayer:** serwer lokalny z gry jak w Remake'u oraz osobny build serwera dedykowanego (kierunek, realizacja z multiplayerem).
 

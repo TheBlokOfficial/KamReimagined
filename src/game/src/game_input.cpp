@@ -101,7 +101,7 @@ namespace kr::game {
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                            const MapRect& map, GameSession& session, PanelUi* panel,
                            const std::optional<ScreenPointer>& screen, bool worldInput) {
-        syncCameraFrame(session.world());
+        syncCameraFrame(session.world(), map.size);
         if (!worldInput) {
             updateFrozen(input, seconds, map, panel);
             return;
@@ -155,17 +155,20 @@ namespace kr::game {
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
         const CameraFrame frame = m_cameraMap.frame;
+        const CameraFrame bound = m_cameraMap.bound;
         m_cameraMap = cameraMap(terrain);
         m_cameraMap.frame = frame;
+        m_cameraMap.bound = bound;
     }
 
-    void GameInput::syncCameraFrame(const sim::World& world) {
+    void GameInput::syncCameraFrame(const sim::World& world, render::Viewport view) {
         // From the fog of this update, before the camera moves, so the bounds are never a frame late and
         // need no minimap image.
         const std::uint8_t hand = m_options.localHand;
         const bool whole = m_minimapClassic || hand >= sim::kMaxPlayers;
         if (whole != m_frameWhole) {
             m_frame.reset(); // a whole-map frame would otherwise never shrink back
+            m_reach.reset();
             m_frameWhole = whole;
         }
         const std::int32_t width = m_cameraMap.width;
@@ -174,6 +177,10 @@ namespace kr::game {
             whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(hand), width, height);
         m_frame = nextFrame(m_frame, box, width, height, m_frameSettings, whole);
         m_cameraMap.frame = {m_frame->x, m_frame->y, m_frame->width, m_frame->height};
+        // The camera is bound to a frame that only grows and holds its view, not to the shown frame: the
+        // shown frame grows and re-centres while exploring, and clamping to it would move the camera.
+        m_reach = reachFrame(m_reach, m_camera, m_cameraMap, view);
+        m_cameraMap.bound = *m_reach;
     }
 
     void GameInput::validateSelection(const sim::World& world) {
@@ -1112,8 +1119,12 @@ namespace kr::game {
                                      bool mouseCaptured, const std::optional<ScreenPointer>& screen,
                                      bool wheelAtCentre) {
         const CameraPlacement placement{map.x, mouseCaptured, screen, wheelAtCentre};
-        updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
-                     placement, m_options.scrollSpeed);
+        moveCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
+                   placement, m_options.scrollSpeed);
+        // Widened to a zoom-out before the clamp, so the clamp never centres a view larger than the bound.
+        m_reach = reachFrame(m_reach, m_camera, m_cameraMap, map.size);
+        m_cameraMap.bound = *m_reach;
+        clampCamera(m_camera, m_cameraMap, map.size);
     }
 
     std::optional<render::ScreenPoint> GameInput::mapPoint(platform::PointerPosition pointer,

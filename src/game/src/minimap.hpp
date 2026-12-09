@@ -41,11 +41,12 @@ namespace kr::game {
                                           std::int32_t height);
 
     // The frame after the explored box changed. A frame always has the whole map's aspect, rounded up to
-    // whole tiles (so within a tile of it), and stays inside the map. Kept while the box lies inside
-    // `current`; otherwise the smallest such frame that covers the box plus the margin, at least the minimum
-    // size, and `current` (so it never shrinks), centred on that area and shifted into the map. The whole
-    // map when `wholeMap` is set. With nothing explored: `current`, or the minimum frame centred on the map.
-    // Display only: the camera's bounds never depend on it.
+    // whole tiles (so within a tile of it), and stays inside the map. Kept while the box plus the margin
+    // (cut at the map's edges) lies inside `current`; otherwise the smallest such frame that covers the box
+    // plus the margin, at least the minimum size, and `current` (so it never shrinks), centred on that area
+    // and shifted into the map, so an explored tile past the margin moves that edge out by the tile. The
+    // whole map when `wholeMap` is set. With nothing explored: `current`, or the minimum frame centred on
+    // the map. The camera's bound grows from it (reachFrame) but is never clamped to it alone.
     [[nodiscard]] MinimapFrame nextFrame(const std::optional<MinimapFrame>& current, const ExploredBox& box,
                                          std::int32_t mapWidth, std::int32_t mapHeight,
                                          const data::MinimapSettings& settings, bool wholeMap);

@@ -57,8 +57,39 @@ namespace kr::game {
                 low + half > high - half ? (low + high) * 0.5F : std::clamp(centre, low + half, high - half);
         }
 
+        // The frame the view's edges are clamped to: the reachable frame, else the work frame.
+        CameraFrame boundFrame(const CameraMap& map) noexcept {
+            if (map.bound.width > 0 && map.bound.height > 0) {
+                return map.bound;
+            }
+            return workFrame(map);
+        }
+
+        // Widens [low, high] in whole tiles within [0, size] until clampAxis no longer centres a view of
+        // `half` around `centre` on it, preferring the side the view sticks out of. The test is clampAxis's
+        // own float comparison, so a widened axis is one clampAxis clamps by the edges.
+        void widenAxis(std::int32_t& low, std::int32_t& high, float centre, float half, float pad,
+                       std::int32_t size) noexcept {
+            const auto fits = [&] {
+                const float lowEdge = static_cast<float>(low) - (low == 0 ? pad : 0.0F);
+                return lowEdge + half <= static_cast<float>(high) - half;
+            };
+            if (fits()) {
+                return;
+            }
+            low = std::max(0, std::min(low, static_cast<std::int32_t>(std::floor(centre - half))));
+            high = std::min(size, std::max(high, static_cast<std::int32_t>(std::ceil(centre + half))));
+            while (!fits() && (low > 0 || high < size)) {
+                if (low > 0 && (high == size || centre - half < static_cast<float>(low))) {
+                    --low;
+                } else {
+                    ++high;
+                }
+            }
+        }
+
         void clampCentre(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
-            const CameraFrame frame = workFrame(map);
+            const CameraFrame frame = boundFrame(map);
             const float pixels = camera.pixelsPerTile();
             clampAxis(camera.centreX, static_cast<float>(view.width) * 0.5F / pixels,
                       static_cast<float>(frame.x), static_cast<float>(frame.x + frame.width));
@@ -241,8 +272,31 @@ namespace kr::game {
         return {edgeAxis(x, width), edgeAxis(y, height)};
     }
 
-    void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
-                      render::Viewport view, const CameraPlacement& placement, float scrollSpeed) noexcept {
+    CameraFrame reachFrame(const std::optional<CameraFrame>& previous, const Camera& camera,
+                           const CameraMap& map, render::Viewport view) noexcept {
+        const CameraFrame shown = workFrame(map);
+        std::int32_t x0 = shown.x;
+        std::int32_t y0 = shown.y;
+        std::int32_t x1 = shown.x + shown.width;
+        std::int32_t y1 = shown.y + shown.height;
+        if (previous) {
+            x0 = std::min(x0, previous->x);
+            y0 = std::min(y0, previous->y);
+            x1 = std::max(x1, previous->x + previous->width);
+            y1 = std::max(y1, previous->y + previous->height);
+        }
+        if (map.width > 0 && map.height > 0 && view.width > 0 && view.height > 0) {
+            const float pixels = camera.pixelsPerTile();
+            widenAxis(x0, x1, camera.centreX, static_cast<float>(view.width) * 0.5F / pixels, 0.0F,
+                      map.width);
+            widenAxis(y0, y1, camera.centreY, static_cast<float>(view.height) * 0.5F / pixels, map.topPad,
+                      map.height);
+        }
+        return {x0, y0, x1 - x0, y1 - y0};
+    }
+
+    void moveCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                    render::Viewport view, const CameraPlacement& placement, float scrollSpeed) noexcept {
         if (input.wasPressed(Key::Backspace)) {
             camera.zoom = playerZoom(kDefaultZoom, camera.zoom, map, view);
         }
@@ -250,6 +304,11 @@ namespace kr::game {
         applyKeyZoom(camera, input, seconds, map, view, scrollSpeed);
         applyDrag(camera, input, view, placement);
         applyScroll(camera, input, seconds, placement, scrollSpeed);
+    }
+
+    void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                      render::Viewport view, const CameraPlacement& placement, float scrollSpeed) noexcept {
+        moveCamera(camera, input, seconds, map, view, placement, scrollSpeed);
         clampCamera(camera, map, view);
     }
 

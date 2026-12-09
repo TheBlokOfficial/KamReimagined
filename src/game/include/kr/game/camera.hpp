@@ -51,17 +51,20 @@ namespace kr::game {
         std::int32_t y = 0;
         std::int32_t width = 0;
         std::int32_t height = 0;
+        friend bool operator==(const CameraFrame&, const CameraFrame&) = default;
     };
 
     // The camera's bounds: the frame (the explored area the minimap shows) or, with a zero-size frame, the
     // whole map [0, width] in tiles; the top may show the pad above row 0 where the bounds reach it. The
     // frame is set by the input each update from the fog, never read back from a drawn image, so the bounds
-    // exist without a UI.
+    // exist without a UI. `bound`, when set, replaces the frame as the area the view's edges are clamped
+    // to (reachFrame); the frame still sets the zoom floor.
     struct CameraMap {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
         float topPad = kTopPadExtra; // tiles above row 0 that may be shown (cameraTopPad)
         CameraFrame frame = {};      // zero size: the whole map
+        CameraFrame bound = {};      // zero size: the frame
     };
 
     // How far the highest vertex is lifted above the map's top edge, in tiles (0 when nothing is), plus
@@ -77,10 +80,21 @@ namespace kr::game {
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
     // Clamps the zoom to the whole map's minZoom (the frame ignored)..kMaxZoom, then the centre so the
-    // view's edges stay inside the bounds. A frame change therefore never changes the zoom: on an axis where
-    // the view is larger than the bounds the centre is their middle and cannot move. An empty view or map
-    // leaves the camera unchanged (a minimised or collapsed window does not wipe the zoom). Idempotent.
+    // view's edges stay inside the bounds (`bound`, else the frame, else the whole map). A frame change
+    // therefore never changes the zoom: on an axis where the view is larger than the bounds the centre is
+    // their middle and cannot move. An empty view or map leaves the camera unchanged (a minimised or
+    // collapsed window does not wipe the zoom). Idempotent.
     void clampCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
+
+    // The camera's reachable frame after an update: `previous` (none at the start or after a change of
+    // frame rule) joined with the frame (the whole map for a zero-size frame), then widened in whole tiles,
+    // inside the map, on each axis where the view at the camera's current zoom is longer than it, so it
+    // holds the view there. It never shrinks and, once applied as `CameraMap::bound`, holds the camera's
+    // view, so a frame that grows while exploring never moves the camera (clampCamera is then the
+    // identity) and only a zoom-out or a larger window widens it. An empty view or map only joins the
+    // frames.
+    [[nodiscard]] CameraFrame reachFrame(const std::optional<CameraFrame>& previous, const Camera& camera,
+                                         const CameraMap& map, render::Viewport view) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into
     // view are not counted.
@@ -128,6 +142,12 @@ namespace kr::game {
         // the pointer is inside it or the UI holds the mouse.
         bool wheelAtCentre = false;
     };
+
+    // One frame of input without clampCamera, so the caller can widen the bounds to the new zoom
+    // (reachFrame) before clamping. The input is that of updateCamera.
+    void moveCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
+                    render::Viewport view, const CameraPlacement& placement,
+                    float scrollSpeed = kScrollSpeed) noexcept;
 
     // One frame of input, then clampCamera. Wheel notches zoom around the map point under the pointer
     // (flat projection); PageDown / PageUp zoom in / out continuously around the view centre; Backspace

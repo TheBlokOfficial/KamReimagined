@@ -203,18 +203,27 @@ TEST_CASE("an explored frame bounds the centre; without one the whole map does",
     CHECK(whole.centreY == Approx(6.0));
 }
 
-TEST_CASE("a growing frame leaves the zoom and the centre alone", "[game][camera]") {
+TEST_CASE("a growing frame leaves the zoom and the centre alone through the reachable frame",
+          "[game][camera]") {
     CameraMap map{200, 120, 0.75F, {60, 40, 40, 24}};
-    // The view (48 x 27 tiles) is larger than the frame: centred on it, the zoom kept.
-    Camera camera = clamped(10.0F, 10.0F, 1.0F, map, kFullHd);
+    // The view (48 x 27 tiles) is larger than the frame: the reachable frame widens to hold it.
+    Camera camera{10.0F, 10.0F, 1.0F};
+    std::optional<kr::game::CameraFrame> reach;
+    const auto bindAndClamp = [&] {
+        reach = kr::game::reachFrame(reach, camera, map, kFullHd);
+        map.bound = *reach;
+        clampCamera(camera, map, kFullHd);
+    };
+    bindAndClamp();
     CHECK(camera.zoom == 1.0F);
-    CHECK(camera.centreX == Approx(80.0));
-    CHECK(camera.centreY == Approx(52.0));
+    CHECK(reach->width >= 48);
+    // Frames that grow off-centre while still smaller than the view, then past it.
     for (const kr::game::CameraFrame grown :
-         {kr::game::CameraFrame{40, 30, 100, 60}, kr::game::CameraFrame{0, 0, 200, 120}}) {
+         {kr::game::CameraFrame{60, 40, 43, 26}, kr::game::CameraFrame{57, 38, 46, 28},
+          kr::game::CameraFrame{40, 30, 100, 60}, kr::game::CameraFrame{0, 0, 200, 120}}) {
         const Camera before = camera;
         map.frame = grown;
-        clampCamera(camera, map, kFullHd);
+        bindAndClamp();
         CHECK(camera.zoom == before.zoom);
         CHECK(camera.centreX == before.centreX);
         CHECK(camera.centreY == before.centreY);
