@@ -10,20 +10,13 @@ over it falls through to map zoom (the panel captures x < 224 today, so M1 check
 menu is out of scope. Everything here is presentation in `game`, `ui` and `render`: nothing is added to `sim`, saved
 or hashed.
 
-**Frame.** The minimap shows a frame of tiles, not always the whole map. In the default mode the frame is the
-bounding rectangle of the hand's explored tiles plus a margin, at least a minimum size, widened to the whole map's
-aspect (rounded up to whole tiles), centred on the explored box and shifted into the map. When the whole map is
-explored the frame is exactly the map. The frame tracks the explored box with its margin: an explored tile past the
-margin moves that edge out by the tile, so the black margin stays the same width; it grows to the smallest
-aspect-correct frame covering the box with its margin and the old frame, and never shrinks (the owner chose this over
-growing in larger, rarer steps). The camera's bound grows from the frame but only ever widens and always holds the
-view, so exploring never moves the camera or changes its zoom. The margin (start: 8 tiles) and minimum (start: 32×32) are values in a
-data file, tuned by the owner in game; no shipped game documents a rule to copy. The minimum also caps the zoom at
-176/32 = 5.5 px per tile. The drawn area has the whole map's aspect, fixed from the first frame: the longer map side
-fills 176 px, the shorter one is centred, and the frame is stretched to it (under 3 % scale error per axis from the
-rounding). So a square map has no bands, a non-square one has the bands of the whole map and they never change. The
-bands are always transparent, showing the panel graphic, as in Remake. In classic mode the frame is the whole map. A
-spectator or a hand ≥ `kMaxPlayers` gets the whole map.
+**Frame.** The minimap shows a frame of tiles, not always the whole map. The rules (camera area, margin, edges, zoom,
+the frame as the area widened to the map aspect, the "dynamic view" match rule, whole map when it is off or for a
+spectator) are in [ADR-0037](../decisions/0037-dynamic-view.md) and are not repeated here. What this note adds: the margin (8 tiles) is a value
+in a data file, tuned by the owner in game; no shipped game documents a rule to copy. The drawn area has the whole
+map's aspect: the longer side fills 176 px, the shorter one is centred, and the frame is stretched to it (under 3 %
+scale error per axis from the rounding). A square map has no bands; in a non-square one the bands show the panel
+background.
 
 **Explored box.** Rescanned from the explored plane at each image rebuild, through a read-only span accessor on
 `FogState`, with an early exit per empty row: about 128 KB of bits every 10 ticks on a 1024×1024 map. An incremental
@@ -64,18 +57,18 @@ is a separate layer pass over the image, switchable on its own, so the unit dots
 by squad markers (#66), drawn as sprites in the per-frame overlay like the view rectangle rather than as pixels. Corn and
 wine fields are not drawn. Houses and units are walked with `forEachAlive` in slot order.
 
-**View rectangle.** A white 1 px axis-aligned rectangle of the camera's visible tiles, mapped into the frame; an edge
-outside the frame is not drawn, so it never enters a band. It is an overlay drawn every frame, not part of the 10-tick image, so it follows the
+**View rectangle.** A white 1 px axis-aligned rectangle of the camera's visible tiles, mapped into the frame, read-only and
+clipped to the drawn area, so it never enters a band. It is an overlay drawn every frame, not part of the 10-tick image, so it follows the
 camera at once and while paused.
 
-**Input.** Left press or drag over the image centres the camera on that tile, clamped to the map; a press on a band
-clamps to the frame first. Drag needs held-pointer state in the panel, modelled on its scroll handling. Click and
+**Input.** Left press or drag over the image centres the camera on that tile, placed by the edge rule of
+[ADR-0037](../decisions/0037-dynamic-view.md); a press on a band clamps to the frame first. Drag needs held-pointer state in the panel, modelled on its scroll handling. Click and
 rectangle use one pixel-to-tile mapping. Right click works as in Remake: with an own army group selected it orders a
 walk to the tile; with a Barracks, Town Hall or Woodcutters selected it sets the rally or cutting point. Both use the
 existing commands. No right click in replay or spectate.
 
-**Classic mode.** A `minimapClassic` flag in the gameplay settings, editable in the in-match settings form. It changes
-the frame to the whole map. It is independent of the fog mode and is not saved in the match.
+**Classic mode.** Superseded: the per-player `minimapClassic` setting becomes the "dynamic view" match rule
+([ADR-0037](../decisions/0037-dynamic-view.md)).
 
 **Not in this stage** (backlog): alerts and beacons, the own/ally/enemy colour mode, squad markers instead of unit
 dots (#66 prototype idea, after the simple version is judged).
@@ -102,8 +95,8 @@ Session 150 replaced the planned bilinear raster with M2b (owner found it blurry
 by mask coverage. Its light is the mean of its four corners, and its fog is the brightest corner, as in Remake, so the
 seen edge has no grey band. The classic-mode checkbox took the place of the options page's unused disabled placeholder
 row, and it applies at once, also in a match. Superseded: the camera's view edges, not its centre, are bound to the
-frame (M8 row).
+frame (M8 row); the M8 camera bound itself is superseded by the camera area and edge rule of ADR-0037.
 
-**Tests.** Critical tests in `tests/game/`: the frame rule (growth only when the box with its margin leaves the frame, margin, minimum,
-clamping, whole map), the fit and the pixel-to-tile round trip, the main-colour averaging, and the C++ light function
+**Tests.** Critical tests in `tests/game/`: the camera area, edge and zoom rules and the minimap frame of
+[ADR-0037](../decisions/0037-dynamic-view.md), the fit and the pixel-to-tile round trip, the main-colour averaging, and the C++ light function
 against the shader's numbers (edge, water). No pixel tests before the owner accepts the look.

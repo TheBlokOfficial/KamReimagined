@@ -1,6 +1,6 @@
 # ADR-0032: Minimap
 
-- **Status:** Accepted
+- **Status:** Superseded in part by [ADR-0037](0037-dynamic-view.md) (camera bound, minimap frame, classic option)
 - **Date:** 2026-12-04
 - **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after the
   design review (session 149); the cropped frame, neutral roads and fog behaviour are the owner's decision in
