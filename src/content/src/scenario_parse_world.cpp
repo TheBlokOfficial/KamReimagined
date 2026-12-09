@@ -421,11 +421,29 @@ namespace kr::content::scenario_parse {
         const std::string path = "checks";
         ScenarioChecks& checks = m_file.checks;
         std::optional<bool> stall;
-        if (!isObject(value, path) || !keys(value, path, {"stallTicks", "stall"}) ||
+        if (!isObject(value, path) || !keys(value, path, {"stallTicks", "stall", "maxStalls"}) ||
             !optionalInteger(value, "stallTicks", path, checks.stallTicks, std::uint32_t{1},
                              std::numeric_limits<std::uint32_t>::max()) ||
             !optionalBool(value, "stall", path, stall)) {
             return false;
+        }
+        if (const JsonValue limit = value.find("maxStalls"); limit.valid()) {
+            const std::string where = memberPath(path, "maxStalls");
+            ScenarioMaxStalls& maxStalls = checks.maxStalls.emplace();
+            if (!isObject(limit, where) || !keys(limit, where, {"ticks", "count"})) {
+                return false;
+            }
+            for (const char* key : {"ticks", "count"}) {
+                if (!limit.find(key).valid()) {
+                    return fail(limit, memberPath(where, key), "is required");
+                }
+            }
+            if (!integer(limit.find("ticks"), memberPath(where, "ticks"), maxStalls.ticks, std::uint32_t{1},
+                         std::numeric_limits<std::uint32_t>::max()) ||
+                !integer(limit.find("count"), memberPath(where, "count"), maxStalls.count, std::uint32_t{0},
+                         std::numeric_limits<std::uint32_t>::max())) {
+                return false;
+            }
         }
         checks.stall = stall.value_or(true);
         if (!checks.stall && checks.stallTicks) {
