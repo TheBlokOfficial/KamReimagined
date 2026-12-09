@@ -48,7 +48,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | MV0 | Sim | ADR ruchu z [badania](recon/group-movement-recon/research.md) (właściciel 10.12: przydział miejsc „najgłębsze wolne”, potem V1 „pasy”, pomiar, V2 „okna” tylko jeśli dalej się zatyka; zamiana celów odłożona) + wpis w deviations zastępujący #44/#50, przegląd projektu | – | | | |
-| M1b1 | Content | Pomiar startowy ruchu, część 1: słownik scenariuszy `checks.maxStalls`, warunek grupy `pushbacksMax` i ukryty test zrzutu metryk ruchu; [mapa](recon/group-movement-recon/m1b-map.md); sonnet | 450/300 | | | |
 | M1b2 | Content | Część 2 (po M1b1): scenariusze squad_corner, squad_detour, squad_gap2, squad_gap1, squad_crowd, squad_reform90 z pułapami (bez dolnych granic) i tabela `m1b-baseline.md`; zwykłe scenariusze, nie `knownBug`; sonnet | 100/320 | | | |
 | M1b3 | Content | Część 3: squad_head_on i squad_reform180 z pułapami, dopisane do tabeli; sonnet | 80/120 | | | |
 | MV1 | Sim | Przydział miejsc w szyku „najgłębsze wolne” (lokalny, od najbliższego celowi), bez zmiany zapisu; opus | ? | | | |
