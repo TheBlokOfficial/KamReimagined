@@ -57,7 +57,6 @@ namespace kr::data {
 
     struct GameplaySettings {
         bool autosave = true;        // Remake's default; interval and count are kr::game constants for now
-        bool minimapClassic = false; // minimap frame = whole map, transparent bands (docs/design/minimap.md)
 
         bool operator==(const GameplaySettings&) const = default;
     };

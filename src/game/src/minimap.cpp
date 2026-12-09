@@ -544,12 +544,9 @@ namespace kr::game {
     void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen,
                           std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
                           std::span<const data::Rgb8> playerColors) {
-        // A spectator sees everything; classic mode only widens the frame and keeps fog and object filters.
+        // A spectator sees everything; a player's image keeps the fog and object filters.
         const bool unfiltered = key.hand >= sim::kMaxPlayers;
-        const MinimapFrame frame = key.frame.width > 0 && key.frame.height > 0
-                                       ? key.frame
-                                       : MinimapFrame{0, 0, seen.width, seen.height};
-        m_fit = fitFrame(frame, key.imageSize, seen.width, seen.height);
+        m_fit = fitFrame({0, 0, seen.width, seen.height}, key.imageSize, seen.width, seen.height);
         // The target levels, not the main view's animated ones; an unfiltered image has no fog.
         FogBuffers fog;
         if (!unfiltered) {

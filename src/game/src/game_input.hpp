@@ -131,17 +131,6 @@ namespace kr::game {
         // The minimap's fit, as of its last rebuild, for turning a press on the image into a tile; it must
         // outlive the input. Null: the image does not act.
         void setMinimapFit(const MinimapFit* fit) noexcept { m_minimapFit = fit; }
-        // The camera area's margin.
-        void setMinimapFrameSettings(const data::MinimapSettings& settings) { m_frameSettings = settings; }
-        // Classic minimap: the camera area and the frame are the whole map. A change starts the area anew at
-        // the next update.
-        void setMinimapClassic(bool classic) noexcept { m_minimapClassic = classic; }
-        // The frame the minimap shows, as of the last update(): the camera area widened to the map's aspect
-        // (minimapFrameOfArea), the whole map in classic mode, for a spectator and before the first update.
-        // Display state, not saved: after a load the first update derives it from the fog.
-        [[nodiscard]] MinimapFrame minimapFrame() const noexcept {
-            return m_frame.value_or(MinimapFrame{0, 0, m_cameraMap.width, m_cameraMap.height});
-        }
         [[nodiscard]] const TerrainEditor& editor() const noexcept { return m_editor; }
         [[nodiscard]] const std::optional<render::TerrainPick>& hover() const noexcept { return m_hover; }
         // The group the player selected (a left click on one of its warriors) and the warrior clicked; empty
@@ -219,7 +208,6 @@ namespace kr::game {
         void visitDragTile(sim::TilePos tile, bool first, GameSession& session);
         void updateWorld(const platform::Input& input, const sim::TerrainView& terrain, const MapRect& map,
                          bool mouseCaptured, GameSession& session);
-        void syncCameraFrame(const sim::World& world, render::Viewport view);
         void updateCameraStep(const platform::Input& input, float seconds, const MapRect& map,
                               bool mouseCaptured, const std::optional<ScreenPointer>& screen,
                               bool wheelAtCentre = false);
@@ -249,13 +237,6 @@ namespace kr::game {
         Options m_options;
         Camera m_camera;
         CameraMap m_cameraMap;
-        data::MinimapSettings m_frameSettings;
-        bool m_minimapClassic = false;
-        bool m_frameWhole = false; // the rule m_area grew under
-        // The camera area (cameraArea): grows with the explored tiles and the window; the minimap frame and
-        // the camera's bounds both come from it.
-        std::optional<CameraFrame> m_area;
-        std::optional<MinimapFrame> m_frame; // minimapFrameOfArea of m_area, joined with itself
         TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;

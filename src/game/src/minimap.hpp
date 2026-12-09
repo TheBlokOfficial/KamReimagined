@@ -190,8 +190,6 @@ namespace kr::game {
         std::int32_t windowWidth = 0;
         std::int32_t windowHeight = 0;
         std::int32_t imageSize = 0;
-        // The tiles to show (GameInput::minimapFrame, the camera's bounds too); a zero size is the whole map.
-        MinimapFrame frame;
         friend bool operator==(const MinimapRebuildKey&, const MinimapRebuildKey&) = default;
     };
 

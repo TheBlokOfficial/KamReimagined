@@ -94,8 +94,6 @@ namespace kr::game {
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).
         [[nodiscard]] const data::LocalizedTexts& missionTexts() const noexcept { return m_missionTexts; }
-        // Classic minimap (whole-map frame instead of the explored area), set live from the settings.
-        void setMinimapClassic(bool classic) noexcept { m_input.setMinimapClassic(classic); }
 
     private:
         // What one frame reads from the clock and the window; valid for that frame only.

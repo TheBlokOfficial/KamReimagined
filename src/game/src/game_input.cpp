@@ -102,7 +102,6 @@ namespace kr::game {
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                            const MapRect& map, GameSession& session, PanelUi* panel,
                            const std::optional<ScreenPointer>& screen, bool worldInput) {
-        syncCameraFrame(session.world(), map.size);
         if (!worldInput) {
             updateFrozen(input, seconds, map, panel);
             return;
@@ -155,40 +154,7 @@ namespace kr::game {
     }
 
     void GameInput::onTerrainHeightChanged(const sim::TerrainView& terrain) noexcept {
-        const CameraFrame area = m_cameraMap.area;
         m_cameraMap = cameraMap(terrain);
-        m_cameraMap.area = area;
-    }
-
-    void GameInput::syncCameraFrame(const sim::World& world, render::Viewport view) {
-        // From the fog of this update, before the camera moves, so the bounds are never a frame late and
-        // need no minimap image.
-        const std::uint8_t hand = m_options.localHand;
-        const bool whole = m_minimapClassic || hand >= sim::kMaxPlayers;
-        if (whole != m_frameWhole) {
-            m_area.reset(); // a whole-map area or frame would otherwise never shrink back
-            m_frame.reset();
-            m_frameWhole = whole;
-        }
-        const std::int32_t width = m_cameraMap.width;
-        const std::int32_t height = m_cameraMap.height;
-        const ExploredBox box =
-            whole ? ExploredBox{} : exploredBox(world.fog().exploredBits(hand), width, height);
-        if (whole) {
-            m_area = CameraFrame{0, 0, width, height};
-        } else {
-            // The box's x1 and y1 are the last explored tiles, inclusive.
-            const CameraFrame explored =
-                box.empty ? CameraFrame{}
-                          : CameraFrame{box.x0, box.y0, box.x1 - box.x0 + 1, box.y1 - box.y0 + 1};
-            m_area = cameraArea(m_area, explored, m_frameSettings.margin, m_cameraMap, view);
-        }
-        m_frame =
-            minimapFrameOfArea({m_area->x, m_area->y, m_area->width, m_area->height}, m_frame, width, height);
-        // The camera works in the frame the minimap draws, not in the bare area: the area's minimum is the
-        // view at default zoom, so bounding by it would leave no zoom-out at the start, and the frame's
-        // widening to the map's aspect would be drawn but never reachable.
-        m_cameraMap.area = {m_frame->x, m_frame->y, m_frame->width, m_frame->height};
     }
 
     void GameInput::validateSelection(const sim::World& world) {
