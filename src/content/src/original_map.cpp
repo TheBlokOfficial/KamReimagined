@@ -297,6 +297,7 @@ namespace kr::content {
         result.map->houseLocks = std::move(applied.houseLocks);
         result.map->goals = std::move(applied.goals);
         result.map->clearUps = std::move(applied.clearUps);
+        result.map->centerScreens = applied.centerScreens;
         result.map->fields = std::move(applied.fields);
         result.map->aiSetups = readAiSetups(mission.commands, terrain);
         // After the mission: its fields replace base tiles.

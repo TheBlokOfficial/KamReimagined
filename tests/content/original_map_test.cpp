@@ -486,6 +486,21 @@ TEST_CASE("SET_ALLIANCE sets one side of the current player's relation", "[game]
     CHECK(world.alliance(1, 2) == Alliance::Enemy); // the later command wins
 }
 
+// KaM Remake CENTER_SCREEN: the current player's camera start, the script point as a 0-based tile; the last
+// command of a hand wins, a point off the map or a command before SET_CURR_PLAYER is skipped, and a hand
+// without the command has none (the game opens on the map centre).
+TEST_CASE("CENTER_SCREEN sets the hand's start tile", "[game][mission]") {
+    const auto result = loadMission(flatMap(), "!CENTER_SCREEN 1 1 !SET_CURR_PLAYER 0 !CENTER_SCREEN 2 3 "
+                                               "!CENTER_SCREEN 4 2 !SET_CURR_PLAYER 1 !CENTER_SCREEN 40 1 "
+                                               "!SET_CURR_PLAYER 2 !CENTER_SCREEN 5 5");
+    using kr::sim::TilePos;
+    REQUIRE(result.ok());
+    CHECK(result.map->centerScreens[0] == TilePos{4, 2});
+    CHECK_FALSE(result.map->centerScreens[1].has_value());
+    CHECK(result.map->centerScreens[2] == TilePos{5, 5}); // the vertex row past the last tile is on the map
+    CHECK_FALSE(result.map->centerScreens[3].has_value());
+}
+
 // fog-of-war.md "Mission data": CLEAR_UP x y r explores for the current player a disc around vertex
 // (x + 1, y + 1), or the whole map for x = 255 (not a point on the map); a centre off the map and a command
 // before SET_CURR_PLAYER are skipped. The explored tiles reach the hands the player sees as Ally.
