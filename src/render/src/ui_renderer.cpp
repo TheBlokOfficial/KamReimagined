@@ -47,7 +47,10 @@ void main() {
     vec2 f = p - base;
     vec2 toPrevious = clamp(f * uScale - 0.5, -0.5, 0.0);
     vec2 toNext = clamp((f - 1.0) * uScale + 0.5, 0.0, 0.5);
-    oColour = texture(uImage, (base + 0.5 + toPrevious + toNext) / size);
+    vec2 uv = (base + 0.5 + toPrevious + toNext) / size;
+    // The texture was drawn with the UI pass's own projection, so its row 0 holds the interface's bottom
+    // while `p` counts rows from the top.
+    oColour = texture(uImage, vec2(uv.x, 1.0 - uv.y));
 }
 )glsl";
 
@@ -591,6 +594,9 @@ void main() {
         // Direct drawing is anchored at the framebuffer's top left (GL's origin is the bottom left).
         const std::int32_t targetBottom = offscreen ? 0 : framebuffer.height - targetHeight;
         glDisable(GL_SCISSOR_TEST);
+        // The composite goes back onto whatever framebuffer the caller had bound, not always the window's.
+        GLint callerFramebuffer = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &callerFramebuffer);
         if (offscreen) {
             if (impl.offscreenWidth != targetWidth || impl.offscreenHeight != targetHeight) {
                 GLuint name = 0;
@@ -652,7 +658,7 @@ void main() {
         }
         glDisable(GL_SCISSOR_TEST);
         if (offscreen) {
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(callerFramebuffer));
             glViewport(0, 0, framebuffer.width, framebuffer.height);
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // the texture holds premultiplied colour
             glUseProgram(impl.compositeProgram.get());
