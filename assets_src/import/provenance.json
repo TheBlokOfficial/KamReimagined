@@ -79,7 +79,47 @@
       "basis": "asset-provenance.md:7: data/sfx/sounds.dat in the original install"
     },
     {
+      "source": "data/sfx/speech.cze/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
       "source": "data/sfx/speech.eng/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.fre/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.ger/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.hun/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.ita/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.pol/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.rus/",
+      "provenance": "remake",
+      "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
+    },
+    {
+      "source": "data/sfx/speech.spa/",
       "provenance": "remake",
       "basis": "unverified: the original has speech/<unit>/*.snd, the WAV conversion is unverified (asset-provenance.md:7)"
     },

@@ -427,19 +427,38 @@ namespace kr::asset_import {
             std::string_view source; // relative to the install; a trailing '/' marks a folder
             std::string_view path;   // relative to outDir
         };
-        constexpr std::array<CopiedSource, 6> kCopiedSources{{
-            {"data/sfx/speech.eng/", "speech/eng/"},
-            {"Sounds/UI/ButtonClick.wav", "sounds/UI/ButtonClick.wav"},
-            {"Sounds/Misc/Victory.wav", "sounds/Misc/Victory.wav"},
-            {"Sounds/Misc/Defeat.wav", "sounds/Misc/Defeat.wav"},
-            {"Sounds/Buildings/MarketPlace/Trade.wav", "sounds/Buildings/MarketPlace/Trade.wav"},
-            {"Music/", "music/"},
-        }};
-        for (const CopiedSource& copied : kCopiedSources) {
-            if (!copyReplacing(kamDir / copied.source, outDir / copied.path)) {
-                return "cannot copy " + std::string(copied.source);
+        // Every speech folder of the install, in name order so that the manifest does not depend on the
+        // directory iteration order. The language chosen at run time picks one of them.
+        std::vector<std::string> speechLocales;
+        std::error_code scanError;
+        for (const auto& entry : std::filesystem::directory_iterator(kamDir / "data" / "sfx", scanError)) {
+            const std::string name = entry.path().filename().string();
+            if (entry.is_directory() && name.starts_with("speech.") && name.size() > 7) {
+                speechLocales.push_back(name.substr(7));
             }
-            items.push_back({std::string(copied.path), "", std::string(copied.source), {}});
+        }
+        if (scanError || speechLocales.empty()) {
+            return "no speech folders in data/sfx";
+        }
+        std::ranges::sort(speechLocales);
+        std::vector<std::pair<std::string, std::string>> copiedSources; // install source, path in outDir
+        for (const std::string& locale : speechLocales) {
+            copiedSources.emplace_back("data/sfx/speech." + locale + "/", "speech/" + locale + "/");
+        }
+        for (const CopiedSource& copied : std::array<CopiedSource, 5>{{
+                 {"Sounds/UI/ButtonClick.wav", "sounds/UI/ButtonClick.wav"},
+                 {"Sounds/Misc/Victory.wav", "sounds/Misc/Victory.wav"},
+                 {"Sounds/Misc/Defeat.wav", "sounds/Misc/Defeat.wav"},
+                 {"Sounds/Buildings/MarketPlace/Trade.wav", "sounds/Buildings/MarketPlace/Trade.wav"},
+                 {"Music/", "music/"},
+             }}) {
+            copiedSources.emplace_back(copied.source, copied.path);
+        }
+        for (const auto& [source, path] : copiedSources) {
+            if (!copyReplacing(kamDir / source, outDir / path)) {
+                return "cannot copy " + source;
+            }
+            items.push_back({path, "", source, {}});
         }
         // Rows only: maps and campaigns are still copied from the install by the build (ADR-0035 point 6).
         for (const std::string_view folder : {"Maps/", "Campaigns/"}) {

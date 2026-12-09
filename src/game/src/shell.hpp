@@ -96,6 +96,9 @@ namespace kr::game {
         // Registers the click sounds on m_audio from the Remake install; a missing file leaves that click
         // mute.
         void loadClickSounds();
+        // Points the unit voices at the speech folder of the current text language; also called on a live
+        // language switch.
+        void applySpeech();
         // Plays the click of the buttons the menu or the panel pressed this frame.
         void playClicks();
         // The track buttons of the match's menu page, the playlist clock and the title shown on the page.
