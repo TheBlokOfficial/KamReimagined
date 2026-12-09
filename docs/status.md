@@ -47,8 +47,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C5a | UI | Tylko klasyczna minimapa (właściciel, 09.12), część 1: obszar kamery i ramka minimapy = cała mapa (okablowanie), usunięte ustawienie `minimapClassic` i checkbox w opcjach (stary klucz w pliku ustawień ignorowany), `key.frame`; reguła krawędzi i limit oddalenia zostają; [mapa](recon/c5-recon/c5-map.md); sonnet | 300/230 | | | |
-| C5b | UI | Część 2: martwy kod obszaru z odkrytego terenu, `margin` z `minimap.json` i parsera, testy; zostają `Fog::exploredBits` i ogólne `fitFrame`; sonnet | 400/500 | | | |
+| C5b | UI | Tylko klasyczna minimapa ([ADR-0039](decisions/0039-classic-minimap-only.md)), część 2 po C5a: martwy kod obszaru z odkrytego terenu, `margin` z `minimap.json` i parsera, testy; zostają `Fog::exploredBits` i ogólne `fitFrame`; sonnet | 400/500 | | | |
 | F4 | Sim | Jednostka zabita w trakcie kroku umiera w miejscu: przyczyna w `sim` — po zabiciu krok dalej biegnie, więc ciało sunie; śmierć ma zatrzymać krok w połowie jak w Remake (pierwszy krok modelu aktora, [mapa](recon/unit-actor-recon/f4-map.md)); zabicie przy step==stepTotal najpierw kończy krok; nowy klucz scenariusza `position` w setnych kafla; opus | 450/145 | | | |
 | M1a | Sim | Czekanie przy drzwiach jak w Remake (pusty wiersz `waitDoorway`, wykrywany bez zmiany zapisu) + scenariusz drzwi; najpierw sprawdzić długość GoInOut w Remake ([mapa](recon/unit-actor-recon/m1-map.md)); opus | ~300/100 | | | |
 | M1b | Sim | Scenariusze mierzące czas rozładowania kolumny (`march_column_pass.json`, B-002) i zatoru oddziału, bez kodu `sim`; potem właściciel decyduje o progach w `movement.json` | ~210/50 | | | |
