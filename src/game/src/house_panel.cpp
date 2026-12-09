@@ -468,13 +468,20 @@ namespace kr::game {
                     }
                     ui::HouseCostRow& row = model.costs[slot];
                     row = {.visible = true, .title = model.orders[slot].title};
-                    std::size_t next = 0;
+                    // Remake's fixed (left, right) pair: the ingredients in ware order (coal before iron),
+                    // a single one in the right place.
+                    std::array<std::size_t, 2> needed{};
+                    std::size_t count = 0;
                     for (const data::WareAmount& need : plan.recipes[slot]) {
-                        for (std::uint8_t i = 0; i < need.count && next < row.icons.size(); ++i) {
+                        for (std::uint8_t i = 0; i < need.count && count < needed.size(); ++i) {
                             if (need.ware < wares.types.size()) {
-                                row.icons[next++] = wares.types[need.ware].icon;
+                                needed[count++] = need.ware;
                             }
                         }
+                    }
+                    std::sort(needed.begin(), needed.begin() + static_cast<std::ptrdiff_t>(count));
+                    for (std::size_t i = 0; i < count; ++i) {
+                        row.icons[row.icons.size() - count + i] = wares.types[needed[i]].icon;
                     }
                 }
             } else {

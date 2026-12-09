@@ -482,9 +482,17 @@ namespace kr::ui {
                               c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
                               c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap ||
                               c.interactive || !c.hint.empty());
-            if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
-                return id;
+            if (!takes || !shown(id)) {
+                continue;
             }
+            const Box abs = absoluteBox(id);
+            if (!abs.contains(x, y)) {
+                continue;
+            }
+            if (c.kind == ControlKind::Radio && !radioContains(c, m_radios.at(id), abs, x, y)) {
+                continue;
+            }
+            return id;
         }
         return kNoControl;
     }
@@ -894,6 +902,21 @@ namespace kr::ui {
             drawCheckItem(list, c, abs.x, abs.y + i * (abs.height / count), abs.width, i == state.selected,
                           state.items[static_cast<std::size_t>(i)]);
         }
+    }
+
+    // Remake's TKMRadioGroup hits only the text: an item reaches from the box's left edge to the end of its
+    // caption (the check square included). Without a font the whole row counts.
+    bool UiTree::radioContains(const Control& c, const RadioState& state, Box abs, int x, int y) const {
+        const int count = static_cast<int>(state.items.size());
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (count <= 0 || abs.height < count || source.font == nullptr) {
+            return true;
+        }
+        const int index = std::min((y - abs.y) / (abs.height / count), count - 1);
+        const int checkSize = measureText(*source.font, source.atlasSet, "x").height + 1;
+        const int textWidth =
+            measureText(*source.font, source.atlasSet, state.items[static_cast<std::size_t>(index)]).width;
+        return x < abs.x + std::min(checkSize + textWidth, abs.width);
     }
 
     void UiTree::drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const {
