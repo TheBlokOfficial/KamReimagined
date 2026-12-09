@@ -207,6 +207,12 @@ namespace kr::ui {
         return id;
     }
 
+    ControlId UiTree::addMinimap(Box box, ControlId parent) {
+        const ControlId id = add(ControlKind::Minimap, box, parent);
+        m_minimapEdges[id];
+        return id;
+    }
+
     ControlId UiTree::addLabel(Box box, std::string text, FontId font, ControlId parent, TextAlign align) {
         const ControlId id = add(ControlKind::Label, box, parent);
         m_controls[id].text = std::move(text);
@@ -474,7 +480,7 @@ namespace kr::ui {
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
                               c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
-                              c.kind == ControlKind::Memo || c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap || c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }
@@ -1334,6 +1340,12 @@ namespace kr::ui {
             break;
         case ControlKind::Memo:
             drawMemo(list, id, abs);
+            break;
+        case ControlKind::Minimap:
+            list.image({abs.x, abs.y, abs.width, abs.height});
+            for (const Box& edge : m_minimapEdges.at(id)) {
+                list.fillRect({abs.x + edge.x, abs.y + edge.y, edge.width, edge.height, UiColor{}});
+            }
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);

@@ -20,6 +20,7 @@ namespace kr::game {
         ui::Control& bottom = m_tree.control(m_bottom);
         bottom.tileY = true;
         bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
+        m_minimap = m_tree.addMinimap({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
         // One parent for the four tabs. Like every side panel root it windows the stone by screen position
         // as Remake does: windowed from its own top the tabs took the light top rows of 402, not the
         // darker middle Remake shows at y 372.
@@ -813,15 +814,13 @@ namespace kr::game {
         {
             const auto factor = static_cast<float>(m_scale) / 100.0F;
             const platform::PointerPosition pointer = input.pointer();
-            result.overMinimap = input.pointerInside() &&
-                                 pointer.x >= static_cast<float>(kMinimapX) * factor &&
-                                 pointer.x < static_cast<float>(kMinimapX + kMinimapSize) * factor &&
-                                 pointer.y >= static_cast<float>(kMinimapY) * factor &&
-                                 pointer.y < static_cast<float>(kMinimapY + kMinimapSize) * factor;
+            // The tree's hit test decides, so a modal above the minimap blocks it. The aim itself keeps the
+            // pointer's fractional position, which the minimap's own pixel mapping uses.
+            result.overMinimap = m_tree.hovered() == m_minimap;
             // Like the track bar: the press starts the drag, the held button continues it, release or a lost
             // focus ends it. A tap shorter than a frame still aims once.
             const bool pressed = input.wasPressed(platform::MouseButton::Left);
-            if (input.focusLost() || (!pressed && !input.isDown(platform::MouseButton::Left))) {
+            if (input.focusLost() || m_tree.modalActive() || (!pressed && !input.isDown(platform::MouseButton::Left))) {
                 m_minimapDrag = false;
             } else if (pressed && result.overMinimap) {
                 m_minimapDrag = true;

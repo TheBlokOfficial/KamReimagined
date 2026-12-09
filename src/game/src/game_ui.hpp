@@ -105,7 +105,7 @@ namespace kr::game {
         void setMinimapImage(std::int32_t side, std::span<const std::uint8_t> rgba);
         // The view rectangle's edges in image pixels (minimapViewEdges), drawn over the image by draw() every
         // frame until the next call.
-        void setMinimapView(const MinimapViewEdges& edges) noexcept { m_minimapView = edges; }
+        void setMinimapView(const MinimapViewEdges& edges);
 
         // The main menu over the whole framebuffer, with this UI's renderer and fonts; the menu is built from
         // assets() and texts().
@@ -165,7 +165,6 @@ namespace kr::game {
         bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
         int m_chosenScale = data::kUiScaleAuto; // the setting
-        MinimapViewEdges m_minimapView;
         std::int32_t m_minimapSide = 0; // side of the image in the renderer, 0: none
         int m_scale = 100;              // in force for the last frameScale(); draw and the cursors use it
     };

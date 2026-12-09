@@ -491,14 +491,10 @@ namespace kr::game {
             m_tree.draw(list, windowHeight);
         }
 
-        // Whether the page in view shows the minimap: not the full-window Options and results pages, which
-        // cover the sidebar (as in Remake, where they hide the game panel). As of the last show* calls.
-        [[nodiscard]] bool showsMinimap() const noexcept {
-            const auto open = [this](ui::ControlId root) {
-                return root != ui::kNoControl && m_tree.control(root).visible;
-            };
-            return !open(m_settingsRoot) && !open(m_resultsRoot);
-        }
+        // The minimap view rectangle's edge rectangles in logical pixels relative to the minimap's corner,
+        // drawn over its image until the next call. The minimap is a widget created after the sidebar images,
+        // so the settings dim and the results wall, created later, draw over it and a modal blocks its input.
+        void setMinimapEdges(std::vector<ui::Box> edges) { m_tree.setMinimapEdges(m_minimap, std::move(edges)); }
 
         [[nodiscard]] const ui::UiTree& tree() const noexcept { return m_tree; }
 
@@ -618,6 +614,7 @@ namespace kr::game {
         std::int32_t m_flagFrame = 0;
         ui::ControlId m_swords = ui::kNoControl;
         ui::ControlId m_bottom = ui::kNoControl;
+        ui::ControlId m_minimap = ui::kNoControl;
         ui::ControlId m_speedClock = ui::kNoControl;
         ui::ControlId m_speedLabel = ui::kNoControl;
         ui::ControlId m_timeLabel = ui::kNoControl;
