@@ -475,7 +475,7 @@ namespace kr::game {
         }
         const platform::FramebufferSize size = m_window.framebufferSize();
         // before the cursor: a change rebuilds it
-        const int scale = m_ui->frameScale(size, m_window.contentScale());
+        const int scale = m_ui->frameScale(size);
         m_ui->showCursor(m_window, CursorKind::Default);
         const menu::MenuRequest request =
             m_menu->update(m_window.input(), {size.width * 100 / scale, size.height * 100 / scale}, scale);

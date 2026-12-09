@@ -262,9 +262,8 @@ namespace kr::game {
         m_minimapSide = side;
     }
 
-    int GameUi::frameScale(platform::FramebufferSize framebuffer, float contentScale) {
-        const int scale =
-            ui::effectiveUiScale(m_chosenScale, contentScale, framebuffer.width, framebuffer.height);
+    int GameUi::frameScale(platform::FramebufferSize framebuffer) {
+        const int scale = ui::effectiveUiScale(m_chosenScale, framebuffer.width, framebuffer.height);
         if (scale != m_scale) {
             m_scale = scale;
             m_cursorsBuilt = false; // rebuilt at this size by the next showCursor

@@ -215,7 +215,7 @@ namespace kr::game {
             glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
             glClear(GL_COLOR_BUFFER_BIT);
             if (ui && screen && size.width > 0 && size.height > 0) {
-                (void)ui->frameScale(size, window.contentScale());
+                (void)ui->frameScale(size);
                 ui->showCursor(window, CursorKind::Default);
                 ui->drawLoading(*screen, {size.width, size.height});
             }

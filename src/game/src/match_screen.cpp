@@ -150,8 +150,7 @@ namespace kr::game {
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
           m_mapName(host.mapName), m_missionTexts(host.missionTexts), m_options(host.options),
           m_session(std::move(session)), m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
-          m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize(), m_window.contentScale())
-                                    : 100),
+          m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize()) : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
@@ -673,7 +672,7 @@ namespace kr::game {
             return; // minimised: keep the map view
         }
         if (m_ui) {
-            m_uiScale = m_ui->frameScale(framebuffer, m_window.contentScale());
+            m_uiScale = m_ui->frameScale(framebuffer);
             m_ui->panel().setScale(m_uiScale);
             m_ui->panel().relayout(framebuffer.height * 100 / m_uiScale);
         }

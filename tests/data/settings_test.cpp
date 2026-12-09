@@ -85,19 +85,21 @@ TEST_CASE("settings: the developer mode is unset unless the file says so and rou
     CHECK_FALSE(readSettings(file).developerMode.has_value());
 }
 
-TEST_CASE("settings: the UI scale reads 100 and 150, old values map, the rest is Auto", "[data][settings]") {
+TEST_CASE("settings: the UI scale reads 100 to 200 in 25 steps, old values map, the rest is Auto",
+          "[data][settings]") {
     TempDir dir("kr_settings_test_uiscale");
     const auto file = dir.path / "settings.json";
     const auto read = [&](const char* value) {
         writeFile(file, std::string("{\"display\":{\"uiScale\":") + value + "}}");
         return readSettings(file).display.uiScale;
     };
-    CHECK(read("150") == 150);
-    CHECK(read("100") == 100);
+    for (const char* good : {"100", "125", "150", "175", "200"}) {
+        CHECK(read(good) == std::stoi(good));
+    }
     CHECK(read("1") == 100); // the first version's x1
     CHECK(read("2") == 0);   // its x2 and x3 asked for "bigger": Auto
     CHECK(read("3") == 0);
-    for (const char* bad : {"0", "4", "-2", "125", "\"x2\""}) {
+    for (const char* bad : {"0", "4", "-2", "130", "225", "\"x2\""}) {
         CHECK(read(bad) == 0);
     }
 }

@@ -9,7 +9,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d12"></a>
 - **#12 Mgła wojny:** tryb meczu klasyczny (jak w Remake'u) albo dynamiczny (dwie warstwy, widzenie budynków tylko z robotnikiem w środku, promień 6, pamięć terenu); kampania domyślnie klasyczna ([fog-of-war.md](fog-of-war.md), [ADR-0029](../decisions/0029-fog-of-war.md)).
 <a id="d16"></a>
-- **#16 Skala UI w opcjach:** ×1 albo ×1,5, domyślnie Auto według skali Windows.
+- **#16 Skala UI w opcjach:** ×1, ×1,25, ×1,5, ×1,75 albo ×2, domyślnie Auto = wysokość okna / 1440 zaokrąglona do 0,25 (co najmniej ×1, najwyżej ×2; 4K daje ×1,5), niezależnie od skali Windows. Skala, przy której interfejs miałby mniej niż 1024×768 pikseli logicznych, jest obniżana co 0,25. Całe ×1 i ×2 rysują się wprost, a pozostałe do tekstury w pikselach logicznych skalowanej ostrym filtrem dwuliniowym (brzegi pikseli mają około 1 piksel miękkiego przejścia). Kursor myszy rośnie tylko o całe wielokrotności (×1 do ×1,75, ×2 przy ×2), a obraz minimapy ma przy skalach niecałkowitych 176 px.
 <a id="d27"></a>
 - **#27 Szturm:** przycisk i klawisz szturmu wyszarzone na czas najdłuższego możliwego biegu.
 <a id="d34"></a>

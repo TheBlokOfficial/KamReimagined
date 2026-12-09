@@ -70,10 +70,13 @@ namespace kr::data {
         readBool(display, "vsync", settings.display.vsync);
         // An unknown scale is a damaged file, not a wish to clamp: back to the default. The first version
         // saved 1, 2 or 3 (whole factors): 1 is x1, the larger ones asked for "bigger", which is Auto now.
+        // Percent values (0, 100, 150 of the second version, and the 25-steps up to 200) are read as they
+        // are.
         if (const auto scale = display.find("uiScale").asInt64()) {
-            settings.display.uiScale = *scale == kUiScale100 || *scale == 1 ? kUiScale100
-                                       : *scale == kUiScale150              ? kUiScale150
-                                                                            : kUiScaleAuto;
+            const bool percent = *scale >= kUiScale100 && *scale <= kUiScaleMax && *scale % kUiScaleStep == 0;
+            settings.display.uiScale = percent       ? static_cast<int>(*scale)
+                                       : *scale == 1 ? kUiScale100
+                                                     : kUiScaleAuto;
         }
         readBool(display, "loadFullFonts", settings.display.loadFullFonts);
 

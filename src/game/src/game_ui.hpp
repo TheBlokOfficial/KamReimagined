@@ -86,10 +86,9 @@ namespace kr::game {
 
         // The UI scale the player chose (DisplaySettings::uiScale); takes effect at the next frameScale().
         void setChosenScale(int scale) noexcept { m_chosenScale = scale; }
-        // The scale in force, in percent, for a framebuffer and the window's system display scale
-        // (ui_scale.hpp), the one draw, drawMenu and the cursors use until the next call. Call it once per
-        // frame, after the window events.
-        [[nodiscard]] int frameScale(platform::FramebufferSize framebuffer, float contentScale);
+        // The scale in force, in percent, for a framebuffer (ui_scale.hpp), the one draw, drawMenu and the
+        // cursors use until the next call. Call it once per frame, after the window events.
+        [[nodiscard]] int frameScale(platform::FramebufferSize framebuffer);
 
         // Draws the UI over the whole framebuffer after the world; sets its own viewport. `march` is the
         // direction image of a group march, drawn last.

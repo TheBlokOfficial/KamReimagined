@@ -23,9 +23,10 @@ namespace kr::menu {
         constexpr int kBackHeight = 30;
         constexpr int kSliderRange = 20; // Remake's OPT_SLIDER_MAX, for the placeholder sliders
 
-        // The dropdown's items in order: Auto, x1, x1.5.
-        constexpr std::array<int, 3> kUiScaleChoices{data::kUiScaleAuto, data::kUiScale100,
-                                                     data::kUiScale150};
+        // The dropdown's items in order: Auto, x1, x1.25, x1.5, x1.75, x2 (the labels are in the
+        // constructor).
+        constexpr std::array<int, 6> kUiScaleChoices{data::kUiScaleAuto, 100, 125, 150, 175,
+                                                     data::kUiScaleMax};
 
         [[nodiscard]] int uiScaleIndex(int uiScale) {
             const auto found = std::ranges::find(kUiScaleChoices, uiScale);
@@ -72,9 +73,9 @@ namespace kr::menu {
         graphics.checkbox(texts.text(1526), false);
         m_vsync = graphics.checkbox(texts.text(307), true, display.vsync);
         graphics.checkbox(texts.text(311), false);
-        m_uiScale =
-            graphics.dropdown(texts.text(data::kTextUiScale), {texts.text(data::kTextAuto), "x1", "x1.5"},
-                              uiScaleIndex(display.uiScale));
+        m_uiScale = graphics.dropdown(texts.text(data::kTextUiScale),
+                                      {texts.text(data::kTextAuto), "x1", "x1.25", "x1.5", "x1.75", "x2"},
+                                      uiScaleIndex(display.uiScale));
         graphics.slider(texts.text(306), kSliderRange, 1, false);
         const ui::Box graphicsBox = graphics.end();
 
@@ -201,7 +202,8 @@ namespace kr::menu {
         }
         for (const ui::UiDropChange& change : update.dropChanges) {
             if (change.control == m_uiScale) {
-                settings.display.uiScale = kUiScaleChoices[std::clamp(change.index, 0, 2)];
+                settings.display.uiScale = kUiScaleChoices[static_cast<std::size_t>(
+                    std::clamp(change.index, 0, static_cast<int>(kUiScaleChoices.size()) - 1))];
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {
