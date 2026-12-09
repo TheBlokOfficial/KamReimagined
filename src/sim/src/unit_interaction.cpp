@@ -291,10 +291,16 @@ namespace kr::sim {
         return isAnimal(*context.opponent) ? InteractionResult::Wait : InteractionResult::Pass;
     }
 
-    // 0d, without counting: KaM Remake waits for a unit going in or out of a house. No such action exists
-    // before the houses' entrance ADR, which fills this row.
-    World::InteractionResult World::waitDoorway(InteractionContext& /*context*/) {
-        return InteractionResult::Pass;
+    // 0d, without counting: KaM Remake waits for a unit going in or out of a house until its doorway step
+    // ends. The step is an AbandonWalkAction that ends on arrival, as KaM Remake's GoInOut does; the same
+    // action also ends a stopped walk, so the doorway is told apart by the house: a unit stepping in already
+    // has insideOf set, and a unit stepping out still stands on the entrance tile, which the house covers.
+    World::InteractionResult World::waitDoorway(InteractionContext& context) {
+        const Unit& opponent = *context.opponent;
+        const bool inDoorway = std::holds_alternative<AbandonWalkAction>(opponent.action) &&
+                               opponent.isStepping() &&
+                               (!opponent.insideOf.empty() || !houseAt(opponent.tile).empty());
+        return inDoorway ? InteractionResult::Wait : InteractionResult::Pass;
     }
 
     // 1: a pusher waits, uncounted, while the unit it pushed walks aside. Anyone else on the tile (the

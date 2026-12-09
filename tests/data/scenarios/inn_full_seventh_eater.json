@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Seven hungry serfs and an inn with 7 fish and six seats: the seventh to arrive (s4) finds every seat taken and leaves without eating, so the seventh fish stays untouched while six eat (deviation #37; Remake lets it eat fish without a seat, so the stock would reach 0). Measured ticks (slice 30b): six seated from tick 120, s4 untouched (condition only falls). It sits down later when a seat frees.",
+  "description": "Seven hungry serfs and an inn with 7 fish and six seats: the seventh to arrive (s6, the farthest) finds every seat taken and leaves without eating, so the seventh fish stays untouched while six eat (deviation #37; Remake lets it eat fish without a seat, so the stock would reach 0). Measured ticks (slice 30b): six seated from tick 120, s6 untouched (condition only falls); serfs at the door wait, uncounted, while another steps in, as in KaM Remake. It sits down later when a seat frees.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -44,8 +44,8 @@
   "expect": [
     { "at": 120, "house": "inn", "eaters": 6 },
     { "during": [120, 140], "house": "inn", "inputMin": { "fish": 1 }, "inputMax": { "fish": 1 } },
-    { "at": 120, "unit": "s4", "condition": 293 },
-    { "at": 130, "unit": "s4", "condition": 292 },
-    { "at": 140, "unit": "s4", "condition": 291 }
+    { "at": 120, "unit": "s6", "condition": 293 },
+    { "at": 130, "unit": "s6", "condition": 292 },
+    { "at": 140, "unit": "s6", "condition": 291 }
   ]
 }

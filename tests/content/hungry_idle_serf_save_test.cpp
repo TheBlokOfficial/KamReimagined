@@ -85,7 +85,7 @@ TEST_CASE(
     ScenarioRun run(scenario);
     ScenarioRun everyTickRun(everyTick);
     const auto innId = std::get<kr::sim::EntityId<kr::sim::House>>(scenario.ids.at("inn"));
-    const auto waiterId = std::get<kr::sim::EntityId<kr::sim::Unit>>(scenario.ids.at("s4"));
+    const auto waiterId = std::get<kr::sim::EntityId<kr::sim::Unit>>(scenario.ids.at("s6"));
     const std::int32_t hungryBelow = scenario.world.unitDefinitions().types.rules.hungryBelow;
     const auto seated = [innId](const kr::sim::World& world) {
         const auto& eaters = world.houses().get(innId)->eaters;
