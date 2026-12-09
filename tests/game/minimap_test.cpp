@@ -528,8 +528,8 @@ TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
 
 namespace {
 
-    // GameInput's per-update order without input: the minimap frame and the camera area from the explored
-    // box, then the camera's update.
+    // GameInput's per-update order without input: the camera area from the explored box, its minimap frame
+    // as the camera's bounds, then the camera's update.
     struct ExploreRun {
         CameraMap map;
         kr::render::Viewport view{1696, 1080};
@@ -545,8 +545,8 @@ namespace {
                                       {explored.x0, explored.y0, explored.x1 - explored.x0 + 1,
                                        explored.y1 - explored.y0 + 1},
                                       settings.margin, map, view);
-            map.area = *area;
             frame = frameOf(*area, map.width, map.height, frame);
+            map.area = {frame->x, frame->y, frame->width, frame->height};
             const Input none;
             updateCamera(camera, none, 0.0F, map, view);
         }
@@ -651,4 +651,35 @@ TEST_CASE("classic mode binds the camera to the whole map whatever is explored",
     CHECK(run.camera.centreY == 10.0F);
     run.explore(box(5, 5, 60, 40));
     CHECK(*run.area == CameraFrame{0, 0, 160, 96});
+}
+
+TEST_CASE("the camera reaches every tile of the minimap frame by zoom-out and by panning",
+          "[game][minimap][camera]") {
+    // A small explored blob at the mission start makes the camera area the view at default zoom; the
+    // frame widens it to the square map's aspect. Near the top the widening lies wholly below the area.
+    for (const ExploredBox start : {box(60, 60, 67, 67), box(30, 0, 79, 9)}) {
+        ExploreRun zoomed = startRun(128, 128, start);
+        const MinimapFrame frame = *zoomed.frame;
+        Input input;
+        const CameraPlacement atCentre{0, false, std::nullopt, true};
+        for (int notch = 0; notch < 60; ++notch) {
+            input.beginFrame();
+            input.onScroll({0.0F, -1.0F});
+            updateCamera(zoomed.camera, input, 0.0F, zoomed.map, zoomed.view, atCentre);
+        }
+        CHECK(zoomed.camera.zoom < kDefaultZoom);
+        const VisibleTiles all = visibleTiles(zoomed.camera, zoomed.view);
+        CHECK(all.x0 <= static_cast<float>(frame.x));
+        CHECK(all.y0 <= static_cast<float>(frame.y));
+        CHECK(all.x1 >= static_cast<float>(frame.x + frame.width));
+        CHECK(all.y1 >= static_cast<float>(frame.y + frame.height));
+
+        ExploreRun panned = startRun(128, 128, start);
+        Input down;
+        down.onKey(kr::platform::Key::Down, true);
+        for (int step = 0; step < 100; ++step) {
+            updateCamera(panned.camera, down, 0.1F, panned.map, panned.view);
+        }
+        CHECK(visibleTiles(panned.camera, panned.view).y1 == Approx(frame.y + frame.height));
+    }
 }

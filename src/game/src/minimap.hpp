@@ -40,7 +40,8 @@ namespace kr::game {
     [[nodiscard]] ExploredBox exploredBox(std::span<const std::uint8_t> bits, std::int32_t width,
                                           std::int32_t height);
 
-    // The minimap frame for a camera area (the camera's bounds, as tiles): the area joined with previous,
+    // The minimap frame for a camera area (cameraArea, as tiles), which is also the camera's bounds: the area
+    // joined with previous,
     // the frame of the last update, widened to the whole map's aspect (rounded up to whole tiles, so within a
     // tile of it), centred and shifted into the map. So it contains the area and previous, stays in the map
     // and never shrinks. A zero-size area (dynamic view off, spectator) gives the whole map.

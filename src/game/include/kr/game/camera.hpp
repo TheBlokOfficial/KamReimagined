@@ -54,9 +54,10 @@ namespace kr::game {
         friend bool operator==(const CameraFrame&, const CameraFrame&) = default;
     };
 
-    // The camera's bounds: the area (cameraArea) or, with a zero-size area, the whole map [0, width] in
-    // tiles; the top may show the pad above row 0 where the area reaches it. The area is set by the input
-    // each update from the fog, never read back from a drawn image, so the bounds exist without a UI.
+    // The camera's bounds: `area` (with dynamic view on, the minimap frame of cameraArea, so the camera
+    // reaches every tile the minimap draws) or, with a zero-size area, the whole map [0, width] in tiles; the
+    // top may show the pad above row 0 where the area reaches it. The area is set by the input each update
+    // from the fog, never read back from a drawn image, so the bounds exist without a UI.
     struct CameraMap {
         std::int32_t width = 0; // tiles
         std::int32_t height = 0;
@@ -81,7 +82,8 @@ namespace kr::game {
 
     // zbFull: the zoom at which the bounds (the area, or the whole map) with the top pad where they reach
     // row 0 just fit the view in both axes, min(view.width / (40 width), view.height / (40 (height + pad))),
-    // within kMinZoomFloor..kMaxZoom. The floor the player's zoom-out stops at. `view` is the map view, i.e.
+    // within kMinZoomFloor..kMaxZoom. The floor the player's zoom-out stops at while the view lies inside
+    // the bounds; a view partly outside them may zoom out further. `view` is the map view, i.e.
     // the window without side bars; kMinZoomFloor for an empty view or map.
     [[nodiscard]] float minZoom(const CameraMap& map, render::Viewport view) noexcept;
 
@@ -149,8 +151,9 @@ namespace kr::game {
 
     // One frame of input, then clampCamera from the camera before it. Wheel notches zoom around the map
     // point under the pointer (flat projection); PageDown / PageUp zoom in / out continuously around the
-    // view centre; Backspace resets the zoom. A zoom the player makes stops at minZoom when zooming out, but
-    // a zoom already below it (the window grew) is not raised; arrows and the screen edge pan; the middle
+    // view centre; Backspace resets the zoom. A zoom-out the player makes stops once the view covers the
+    // bounds together with any part of the view already outside them (minZoom for a view inside), but a zoom
+    // already below that (the window grew) is not raised; arrows and the screen edge pan; the middle
     // mouse button drags (and stops edge panning). The wheel and a drag start only with the pointer over the
     // map view and not captured.
     void updateCamera(Camera& camera, const platform::Input& input, float seconds, const CameraMap& map,
