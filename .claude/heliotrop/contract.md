@@ -54,7 +54,8 @@ Review after a few sessions by how many slices still return `partial`; revert if
 **Knowledge documents (trial from 2026-12-08).** Subsystem trees (D1–D9) are written only when work in the area
 needs them, not ahead. Over the next code slices, note per slice whether the agent read a tree, its context use and
 whether it returned `partial`; if the trees do not cut reading or `partial` returns, trim them to invariants,
-deviations, gaps and tests.
+deviations, gaps and tests. 2026-12-09, owner: no gain seen; the remaining trees (D3, D4, D7) left the queue
+(backlog B-082) and no new tree is written ahead of a slice that needs it.
 
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together (owner, 2026-12-08: the fixed ~88k plus ~40k

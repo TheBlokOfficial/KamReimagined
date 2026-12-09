@@ -117,6 +117,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Scenario vocabulary `saveAt`/reload would turn the C++ fog-memory cases in `tests/content/fog_hunger_save_test.cpp` into scenario files; the generic runner already saves mid-run.
 - **B-067** (2026-12-07) Agent builds dominate session time: every worktree builds from scratch and `check.ps1` serialises them. Owner approved ccache (a new tool) on 2026-12-07.
   - First measure one agent run: cold build, quick suite and queue wait. Then add ccache to the build (MinGW, `base_dir` so worktree paths share hits) and measure again.
+- **B-082** (2026-12-09) Subsystem knowledge trees D3 (enemy AI), D4 (fog and minimap), D7 (UI, menu, sound) taken off the queue: the owner saw no gain from the trees so far. Write one only if a concrete slice shows it would cut reading.
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
 
 ## Campaigns and events
