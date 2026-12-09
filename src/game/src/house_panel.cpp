@@ -486,7 +486,9 @@ namespace kr::game {
                             }
                         }
                     }
-                    std::sort(needed.begin(), needed.begin() + static_cast<std::ptrdiff_t>(count));
+                    if (count == 2 && needed[1] < needed[0]) {
+                        std::swap(needed[0], needed[1]);
+                    }
                     for (std::size_t i = 0; i < count; ++i) {
                         row.icons[row.icons.size() - count + i] = wares.types[needed[i]].icon;
                     }
