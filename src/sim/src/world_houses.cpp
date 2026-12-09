@@ -244,7 +244,7 @@ namespace kr::sim {
 
     bool World::leaveHouse(EntityId<Unit> id) {
         Unit* unit = m_units.get(id);
-        const House* house = unit == nullptr ? nullptr : m_houses.get(unit->insideOf);
+        House* house = unit == nullptr ? nullptr : m_houses.get(unit->insideOf);
         if (house == nullptr || !m_units.isAlive(id) || !unit->insideHouse) {
             return false;
         }
@@ -279,6 +279,12 @@ namespace kr::sim {
         // WalkOut: a unit stepping in from that tile keeps the entrance it holds, and the two pass in the
         // doorway. startStep frees the tile it starts from, so the entrance's holder is put back.
         const std::uint32_t entranceHolder = m_occupancy.occupantAt(entrance);
+        // The house shows its worker inside only while the worker is in it, as in KaM Remake. Every way out
+        // (field work, the inn, the hungry walk, starving) passes here, so the picture goes in the tick the
+        // worker steps out.
+        if (house->worker == id) {
+            house->workState = HouseWorkState::Empty;
+        }
         dropRecruit(unit->insideOf, id);
         unit->insideHouse = false;
         unit->insideOf = {};

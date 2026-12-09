@@ -975,7 +975,6 @@ namespace kr::sim {
         case FieldStep::Leave:
             // Waits inside while the tile below the entrance and both its sides are taken.
             if (leaveHouse(id)) {
-                house.workState = HouseWorkState::Empty;
                 task.step = static_cast<std::uint8_t>(FieldStep::GoOut);
             }
             return;
