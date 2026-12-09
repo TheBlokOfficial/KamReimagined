@@ -98,3 +98,132 @@ Owner decision: classic/whole map is a match rule (set in the single-game setup,
 
 - Pre-C1 `fitFrame` integer division is replaced by C1's rounding (kept; F11).
 - `minimapAimTile` keeps `mapWidth/mapHeight` parameters (C1 deviation kept).
+
+## C1c map
+
+Mapped by the C1c mapper from the Scope addition above. Every excerpt below was read by this mapper; the save path
+(fog, world save, container) was read in this pass, so the earlier "not verified" items are now verified.
+
+### Verified facts on the save path
+
+- Dynamic fog is sim state. `FogState::m_mode` (`src/sim/include/kr/sim/fog.hpp:275`), set by `startFog` from the
+  match request through `buildWorld` (`src/content/src/match_assembly.cpp:106-107`). It is written and read in
+  `FogState::visit` (`src/sim/src/fog.cpp:813-816`: `ar.value(self.m_mode)`, `ar.check(self.m_mode <= FogMode::Dynamic)`),
+  which `World::visit` calls (`src/sim/src/world_save.cpp:461`, `FogState::visit(ar, self.m_fog)`). The same template is
+  instantiated for `HashArchive` (`src/sim/src/fog.cpp:848`), so the mode is part of the state hash.
+- Consequence: dynamic fog needs no session field. A loaded world carries its own fog mode; the menu flag is needed only
+  to build the world.
+- World save version: `kWorldSaveVersion = 91` (`src/sim/include/kr/sim/world_save.hpp:20`); a mismatch is
+  `UnsupportedVersion`, with no migration before the first release (`world_save.hpp:27-28`).
+- Container (the file the player sees): `kSaveContainerVersion = 7` (`src/content/include/kr/content/save_file.hpp:25`).
+  `readPreamble` rejects any other version as `Incompatible` (`src/content/src/save_file.cpp:326-327`). The session block
+  is encoded in `encodeSession` (`save_file.cpp:133-179`) and decoded in `decodeSession` (`save_file.cpp:181-`), field by
+  field in a fixed order. The layout is pinned by `kContainerVersions` (`tests/content/save_file_test.cpp:77-80`),
+  append-only, one row per version; `CHECK(kContainerVersions.back().fingerprint == fingerprint)` at
+  `save_file_test.cpp:152-153`.
+- The session block already holds match-level values that are not sim state: `seed`, `localHand`, `mode`, `campaignId`,
+  `campaignMission`, `camera`, `notices` (`save_file.hpp:60-75`). Save writes them from the menu setup at
+  `src/game/src/shell.cpp:684-700`; load reads them back at `shell.cpp:773-786` and passes `localHand` to `enterMatch`.
+
+### Spec rows
+
+| # | Row | Source |
+|---|-----|--------|
+| S1 | Setup panel: checkbox "Classic minimap" (`data::kTextClassicMinimap`, existing own text) beside "Dynamic fog", Metal font, unchecked by default (cropped), reset to unchecked with the page reset, getter `selectedClassicMinimap()` | `single_map_page.cpp:126-129`, `:317`, `:423-425`; `single_map_page.hpp:49`, `:91`; `own_texts.hpp:27` |
+| S2 | `MatchRequest::classicMinimap` (default false) set from the setup in `menu.cpp` next to `dynamicFog` | `menu.cpp:176`; `match_request.hpp:31-32` |
+| S3 | `MatchSetup::classicMinimap` copied from the request in `assembleMatch` (the flag does not go into `buildWorld`) | `match_assembly.hpp:21-33`; `match_assembly.cpp:112-121` |
+| S4 | Save: `SaveSession::classicMinimap = false`, appended after `noticesUnseen`; written in `encodeSession` after `noticesUnseen`, read in `decodeSession`; set into the save template from the setup | `save_file.hpp:74`; `save_file.cpp:177`, `:223-`; `shell.cpp:684-700` |
+| S5 | Load: `enterMatch` gets the flag from `save.session` and passes it to the match screen | `shell.cpp:773-786`; `shell.hpp:78-82`; `shell.cpp:800-` |
+| S6 | Match screen: `MatchScreen::setMinimapClassic` is replaced by a value set at match start from the setup/save (no live change, so no rebuild key entry) | `match_screen.hpp:97-99`, `:168`; `shell.cpp:242` (removed) |
+| S7 | Settings: remove `GameplaySettings::minimapClassic`, its `readBool` and its `writer.addBool`; the options checkbox, its control id, its change handler and its forwarding go | `settings.hpp:60`; `settings.cpp:86`, `:144`; `options_page.cpp:100-103`, `:177-178`; `options_page.hpp:54`; `shell.cpp:242` |
+| S8 | Obsolete key: the loader reads each key by name and has no unknown-key check, so a file that still has `"minimapClassic"` loads; the key is dropped on the next write | `settings.cpp:60-90` (only named keys read; grep finds no unknown/strict check in `settings.cpp`) |
+| S9 | Container version 7 to 8 (new session field); a new row with the new fingerprint is appended to `kContainerVersions` | `save_file.hpp:25`; `save_file_test.cpp:76-80` |
+| S10 | World version unchanged (91): the flag is not sim state and is not in `World::visit` | `world_save.hpp:20` |
+| S11 | Dynamic fog path unchanged (request, world, save, hash) | `fog.cpp:815-816`, `:848`; `world_save.cpp:461` |
+
+### Where the minimap display rule lives, and why
+
+The classic/whole-map choice is a presentation rule: it changes only how the minimap frame is drawn and which
+rectangle the minimap click maps to (C1b). The sim never reads it, and CLAUDE.md keeps the sim free of renderer and UI
+state. So it does not go into the world save: putting it there would bump `kWorldSaveVersion` (91) and change the world
+hash for a flag that changes no tick. It goes into the save's session block, beside `seed`, `localHand`, `mode` and
+`campaignId`, which already hold the match-level values the menu chose and the shell restores on load. The
+`MatchRequest`/`MatchSetup` carry it from the setup panel (the same route as `dynamicFog` and `localHand`).
+
+### Critical tests
+
+- **T1 save round trip of the flag** (`tests/content/save_file_test.cpp`, the sample save at `:88-123` where session fields
+  are set): set `session.classicMinimap = true` in the sample, write, read, `CHECK` the value; also the default false. Add
+  the new `kContainerVersions` row (8, the new fingerprint) and set `kContainerVersion` expectation. This is the only
+  place the flag is persisted, so the round trip is the test that matters.
+- **T2 settings file with the obsolete key** (`tests/data/settings_test.cpp`): a file holding
+  `{"gameplay": {"minimapClassic": true, "autosave": false}}` loads without error and `autosave` is read as false; the
+  saved file afterwards has no `minimapClassic`. Replace the round trip at `:46` (it sets `minimapClassic = true`) and
+  delete the test at `:60-67` (its subject is removed).
+- Not needed: a sim hash test (no sim change); the default-cropped rule (a constant, not tested per CLAUDE.md).
+
+### Lines to read beyond the excerpts (for the implementer)
+
+| File | Range | Why |
+|------|-------|-----|
+| `src/menu/include/kr/menu/single_map_page.hpp` | 40-95 | getter, member, control-id block |
+| `src/menu/src/single_map_page.cpp` | 300-330 | page reset (`:317` pattern) |
+| `src/menu/src/options_page.cpp` | 92-108, 170-182 | section layout (comment at `:100-101` about the full section), handler |
+| `src/menu/include/kr/menu/options_page.hpp` | 48-58 | control id |
+| `src/game/src/shell.cpp` | 575-612, 800-830 | save session writes; `enterMatch` body |
+| `src/game/src/match_screen.cpp` | MatchScreen constructor (search `MatchScreen::MatchScreen`) | where the flag is set |
+| `src/content/src/save_file.cpp` | 214-240 | `decodeSession` tail |
+| `src/content/include/kr/content/save_file.hpp` | 60-75 (read), 120-125 | `SaveFile` |
+| `tests/content/save_file_test.cpp` | 40-123 | sample builder and round trip |
+| `tests/data/settings_test.cpp` | 1-70 | round trip and the test to delete |
+
+Total to read beyond excerpts: **about 330 lines**. Total to write: **about 80 lines** (headers 2-6 lines each; `.cpp` edits
+of 2-15 lines; the new test cases about 25 lines; the removed settings lines about 8).
+
+### Files to write
+
+- `src/menu/include/kr/menu/single_map_page.hpp` (+3: getter already exists, member, control id)
+- `src/menu/src/single_map_page.cpp` (+10: checkbox, reset, handler, text id)
+- `src/menu/src/menu.cpp` (+1, `request.match.classicMinimap`)
+- `src/menu/include/kr/menu/options_page.hpp` (-1)
+- `src/menu/src/options_page.cpp` (-6, checkbox and handler, plus the `:100-101` comment)
+- `src/content/include/kr/content/match_request.hpp` (+2)
+- `src/content/include/kr/content/match_assembly.hpp` (+2)
+- `src/content/src/match_assembly.cpp` (+1)
+- `src/content/include/kr/content/save_file.hpp` (+4: field, version 8)
+- `src/content/src/save_file.cpp` (+3: encode and decode)
+- `src/data/include/kr/data/settings.hpp` (-1)
+- `src/data/src/settings.cpp` (-2)
+- `src/game/src/shell.cpp` and `shell.hpp` (+5, -1 at `:242`; `enterMatch` parameter)
+- `src/game/src/match_screen.hpp` (+1, -2; setter replaced by a value set at start) and `match_screen.cpp` (+2, if the flag is kept as a member)
+- `tests/content/save_file_test.cpp` (+8: row, field in sample, round-trip check)
+- `tests/data/settings_test.cpp` (+10 new test, -10 deleted tests)
+- `docs/status.md` row C1c (size filled, this mapping only)
+
+### Versions
+
+- Container: **bump needed**, 7 to 8 (`save_file.hpp:25`), plus one appended `kContainerVersions` row. Any other save
+  layout change made in the same slice (for example the C1b frame, see Questions) shares this bump.
+- World: **no bump** (91 stays).
+- Settings file: no version field; the obsolete key is ignored (S8).
+
+### Questions
+
+1. Should the C1b question 1 (save the frame on load) go into this same container bump? It costs no extra bump, so the
+   recommendation is yes if the owner wants it; otherwise keep the pre-C1 behaviour.
+2. The new checkbox position: recommended directly under "Dynamic fog" (`kFogY = 405`, `single_map_page.cpp:33`), at about
+   `kFogY + 24`; the owner checks it by eye. No new graphics.
+3. Command line: no classic-minimap option exists (`command_line.cpp:194` has only the fog flag). Recommended: none,
+   so command-line and scenario matches stay cropped.
+4. Scenario saves: `shell.cpp:684` builds the session template only for a menu match (`fromMenu`), and a scenario has no
+   setup, so its flag is the default (cropped). How a scenario save writes its session is not verified in this pass.
+
+### Deviations
+
+- The C1c mapper did not run the build or tests (mapping only).
+- Row size in `docs/status.md` for C1c filled as `330/80`.
+
+### Fit
+
+Slice size per the agent budget: about 330 lines read and 80 written, plus the fixed ~88k and build ~40k at 150k.
+Headroom is ~20k, so **it fits in one opus agent without a split**. The slice is a save slice, so `opus` (per contract).

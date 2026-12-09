@@ -48,11 +48,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | C1b | UI | Przywrócić przycinanie minimapy do odkrytego obszaru (tryb nowy; klasyczny = cała mapa), usunięte w C1 (`7605b71c`): ramka rośnie z mgłą w proporcjach mapy, przezroczyste pasy; granice kamery zostają tylko z terenu; prostokąt kamery przycięty do pokazanego obszaru i domknięty; klik na minimapie mapuje na pokazany obszar; ramka nie trafia do zapisu, po wczytaniu liczona z odkrytych kafli; po C2 ([mapa](recon/minimap-camera-recon/c1b-map.md)) | 750/430 | | | |
-| C1c | UI | Klasyczna minimapa jako reguła meczu: checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (jak mgła), znika z ustawień gry; domyślnie przycięta; po C1b ([mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md)) | ? | | | |
-| C2 | UI | Kamera na starcie misji z `!CENTER_SCREEN` gracza jak w Remake (R4), test parsera; po C1 | 450/80 | | | |
+| C1c | UI | Klasyczna minimapa jako reguła meczu: checkbox w panelu jednej gry obok dynamicznej mgły, przez parametry startu do zapisu (jak mgła), znika z ustawień gry; domyślnie przycięta; po C1b ([mapa, sekcja Scope addition](recon/minimap-camera-recon/c1b-map.md)) | 330/80 | | | |
 | C3 | Dokumentacja | Minimapa: minimap.md, ADR-0032, deviations #66, usunięcie marginesu z `minimap.json`; ustawienie klasycznej minimapy zostaje; po C1b | 250/60 | | | |
-| G1a | Render | Obwódka zaznaczenia kafli: czysta geometria (pierścienie z narożnikami po dwusiecznej, limit ostrza 4h z fazowaniem, krawędzie wewnętrzne wielokaflowych kształtów raz, jak siatka w Remake) i test, bez podpięcia ([mapa](recon/tile-outline-recon/g1-map.md)) | 80/360 | | | |
-| G1b | Render | Obwódka: podpięcie geometrii G1a w shaderze i VBO terenu; po G1a | 350/170 | | | |
+| G1b | Render | Obwódka zaznaczenia kafli: podpięcie `buildTileOutline` (G1a, `render/tile_outline.hpp`) w shaderze i VBO terenu ([mapa](recon/tile-outline-recon/g1-map.md)) | 350/170 | | | |
 | P6 | Audio | Wszystkie 9 języków mowy w paczce, język za tekstem (jak Remake), zmiana na żywo bez restartu jako odstępstwo ([badanie](recon/speech-locales-recon/research.md)) | 210/140 | | | |
 | P10a | Treść | Podgląd mapy w menu jednej misji jak w Remake (rysowany z `.map` i `.dat` przy wyborze, 191x191 sepia, tylko kafle odkryte dla lokacji): generator w `content` z testem ([badanie](recon/menu-preview-recon/research.md)) | 450/330 | | | |
 | P10b | Menu | Podgląd: strona menu i wgranie obrazu (poluzowany warunek rozmiaru w `GameUi::setMinimapImage`) | 900/140 | | | |
