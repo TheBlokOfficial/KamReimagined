@@ -12,7 +12,8 @@ construction).
 ## Mechanisms
 
 - **Stone** (`digStone`, from `fieldEffect`): lowers the stage by one and flattens the tile (elevation rule ignored); at
-  the last stage the deposit goes and the corners take `stoneGroundKind`. No stone: the cycle is lost.
+  the last stage the deposit goes, each corner shared with remaining stone becomes Stone and the others take
+  `stoneGroundKind` (the stand tile's single ground kind, else Grass). No stone: the cycle is lost.
 - **Ore**: a mine picks its tile at cycle start (`oreCandidates`: its ore in the `oreArea` rect, richest stage class only,
   poor stages only away from the rim, row-major), keeps it in `WorkTask::target`, digs at the end (`digOre`). The ware
   appears only if the tile still holds that ore unexhausted, so of two miners on the last stage the second gets nothing.

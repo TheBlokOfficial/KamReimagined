@@ -17,16 +17,40 @@ namespace kr::sim {
                    kind == TerrainKind::Dirt || kind == TerrainKind::Snow || kind == TerrainKind::SnowOnDirt;
         }
 
+        [[nodiscard]] bool holdsStone(const Terrain& terrain, std::int32_t x, std::int32_t y) noexcept {
+            if (!terrain.containsTile(x, y)) {
+                return false;
+            }
+            const std::optional<data::Deposit> deposit = decodeDeposit(terrain.depositAt(x, y));
+            return deposit && deposit->resource == data::DepositResource::Stone;
+        }
+
+        // A vertex is stone while any of the up to four tiles around it still holds a stone deposit: the
+        // spent tile then blends into the remaining stone along that edge or corner, as Remake's transition
+        // tiles do, instead of showing plain ground against a full stone tile.
+        [[nodiscard]] bool vertexUnderStone(const Terrain& terrain, std::int32_t x, std::int32_t y) noexcept {
+            return holdsStone(terrain, x - 1, y - 1) || holdsStone(terrain, x, y - 1) ||
+                   holdsStone(terrain, x - 1, y) || holdsStone(terrain, x, y);
+        }
+
     }
 
     TerrainKind stoneGroundOfCorners(TerrainKind bottomLeft, TerrainKind bottomRight, TerrainKind topLeft,
                                      TerrainKind topRight) noexcept {
+        // Remake reads the ground from the tile below and knows it only when that tile is one plain ground
+        // or that ground's stone transition; any mix falls back to grass. A mixed edge tile (grass above,
+        // snow below) must not leak its second kind up the mined column.
+        std::optional<TerrainKind> ground;
         for (const TerrainKind kind : {bottomLeft, bottomRight, topLeft, topRight}) {
-            if (isStoneGround(kind)) {
-                return kind;
+            if (kind == TerrainKind::Stone) {
+                continue;
             }
+            if (!isStoneGround(kind) || (ground && *ground != kind)) {
+                return TerrainKind::Grass;
+            }
+            ground = kind;
         }
-        return TerrainKind::Grass;
+        return ground.value_or(TerrainKind::Grass);
     }
 
     TerrainKind stoneGroundKind(const Terrain& terrain, TilePos stone) noexcept {
@@ -54,8 +78,11 @@ namespace kr::sim {
             for (const TilePos corner : kCorners) {
                 const std::int32_t x = stone.x + corner.x;
                 const std::int32_t y = stone.y + corner.y;
-                if (terrain.kindAt(x, y) != ground) {
-                    terrain.setVertexKind(x, y, ground);
+                // Written as Stone rather than kept: maps imported from KaM Remake can store another kind at
+                // a stone deposit's corner (editor kinds drift from the tiles), which would show there.
+                const TerrainKind kind = vertexUnderStone(terrain, x, y) ? TerrainKind::Stone : ground;
+                if (terrain.kindAt(x, y) != kind) {
+                    terrain.setVertexKind(x, y, kind);
                     dirty.include(x, y, TerrainDirtyMask::Kind);
                 }
             }
