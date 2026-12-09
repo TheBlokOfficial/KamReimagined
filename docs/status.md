@@ -47,8 +47,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| MV0 | Sim | Badanie i notatka projektowa ruchu (właściciel, 09.12): jeden mechanizm ruchu dla wszystkich jednostek bez przypadków specjalnych (bez kolumn w przesmykach); rezerwacja kafli z wyprzedzeniem (cooperative pathfinding) i przydział miejsc w szyku bez krzyżowania tras; przyczyny zatorów w naszym kodzie, koszt na dużej mapie, 2–3 warianty do wyboru właściciela; przed A1–A4 | – | | | |
+| MV0 | Sim | ADR ruchu z [badania](recon/group-movement-recon/research.md) (właściciel 10.12: przydział miejsc „najgłębsze wolne”, potem V1 „pasy”, pomiar, V2 „okna” tylko jeśli dalej się zatyka; zamiana celów odłożona) + wpis w deviations zastępujący #44/#50, przegląd projektu | – | | | |
 | M1b | Sim | Pomiar startowy ruchu (po M1a, przed zmianą ruchu z MV0): scenariusze mierzące czas rozładowania kolumny (`march_column_pass.json`, B-002) i oddziału 4×5 na zakręcie i w tłoku (czas przejścia, postoje), bez kodu `sim`; co dokładnie mierzyć, poda badanie MV0 | ? | | | |
+| MV1 | Sim | Przydział miejsc w szyku „najgłębsze wolne” (lokalny, od najbliższego celowi), bez zmiany zapisu; opus | ? | | | |
+| MV2 | Sim | V1 „pasy”: warstwa zajętości z tras idących jednostek w koszcie ścieżki, opóźnienie startu 0–3 ticki z RNG; wspólne dla wszystkich jednostek; potem pomiar M1b; opus | ? | | | |
 | HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
 | P2c | UI | Linie wykresu wyników gładkie przy skali niecałkowitej (np. x1,5 na 4K): dziś schodkowe, bo rysowane bez wygładzania krawędzi, a przy skali niecałkowitej być może też w teksturze pikseli logicznych (deviations #16; do potwierdzenia); rysować je w pikselach fizycznych z wygładzaniem | ? | | | |
 | A1 | Sim | Model aktora: zestaw akcji per rodzaj jednostki (cywil, żołnierz, zwierzę); A1–A4 przed fazą 10 ([porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
