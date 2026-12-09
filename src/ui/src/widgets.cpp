@@ -1184,15 +1184,14 @@ namespace kr::ui {
         }
     }
 
-    // TKMChart: the plot has dashed grid lines (kGridSteps each way), the quantity labels on the left, the
-    // time strings below and a legend in the last kChartLegendWidth pixels.
+    // TKMChart: a white outlined plot with dashed grid lines at round quantity and time steps (labels on the
+    // left and below, ticks under the plot) and a legend box in the last kLegendWidth pixels.
     void UiTree::drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const {
-        constexpr int kGridSteps = 5;
         constexpr int kLegendWidth = 150;
         constexpr int kLeft = 50;
         constexpr int kTop = 28;
         constexpr int kBottom = 24;
-        constexpr int kRowHeight = 18;
+        constexpr int kRowHeight = 20;
         drawBevel(list, abs, 0.75F, 0.4F);
         const auto text = [&](FontId font, const std::string& line, int x, int y, TextAlign align,
                               int width) {
@@ -1205,65 +1204,106 @@ namespace kr::ui {
             text(FontId::Grey, state.noData, abs.x, abs.y + abs.height / 2 - 6, TextAlign::Center, abs.width);
             return;
         }
-        text(FontId::Grey, state.yTitle, abs.x + 6, abs.y + 6, TextAlign::Left, abs.width - kLegendWidth);
         const int left = abs.x + kLeft;
         const int top = abs.y + kTop;
         const int width = abs.width - kLegendWidth - kLeft - 10;
         const int height = abs.height - kTop - kBottom;
-        std::uint32_t peak = 1;
+        text(FontId::Outline, state.yTitle, left + 5, top + 5, TextAlign::Left, width);
+        std::uint64_t peak = 1;
         std::size_t samples = 0;
         for (const ChartLine& line : state.lines) {
-            peak = std::max(peak, *std::ranges::max_element(line.values));
+            peak = std::max<std::uint64_t>(peak, *std::ranges::max_element(line.values));
             samples = std::max(samples, line.values.size());
         }
-        const UiColor grid{0.5F, 0.5F, 0.5F, 0.6F};
-        const auto dashes = [&](int x0, int y0, int length, bool horizontal) {
-            for (int at = 0; at < length; at += 6) {
-                const int dash = std::min(3, length - at);
-                list.fillRect(horizontal ? render::UiRect{x0 + at, y0, dash, 1, grid}
-                                         : render::UiRect{x0, y0 + at, 1, dash, grid});
-            }
-        };
-        // The time labels are thinned out to every n-th step so that neighbours never touch.
-        const UiFont& timeFont = m_assets.fonts[static_cast<std::size_t>(FontId::Grey)];
-        const int timeWidth =
-            timeFont.font != nullptr ? measureText(*timeFont.font, timeFont.atlasSet, "0:00:00").width : 60;
-        const int stepWidth = std::max(width / kGridSteps, 1);
-        const int timeStride = std::min((timeWidth + 12 + stepWidth - 1) / stepWidth, kGridSteps);
-        for (int step = 0; step <= kGridSteps; ++step) {
-            const int y = top + height - height * step / kGridSteps;
-            dashes(left, y, width, true);
-            text(FontId::Grey,
-                 std::to_string(static_cast<std::uint64_t>(peak) * static_cast<std::uint64_t>(step) /
-                                kGridSteps),
-                 abs.x, y - 6, TextAlign::Right, kLeft - 4);
-            const int x = left + width * step / kGridSteps;
-            dashes(x, top, height, false);
-            const std::uint32_t seconds = state.maxSeconds * static_cast<std::uint32_t>(step) / kGridSteps;
-            char time[16];
-            std::snprintf(time, sizeof time, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60, seconds % 60);
-            if (step % timeStride == 0) {
-                text(FontId::Grey, time, x - 30, top + height + 6, TextAlign::Center, 60);
+        // The scale tops out 10 % above the peak, at least one unit above it.
+        const std::uint64_t scaleTop = std::max((peak * 11 + 5) / 10, peak + 1);
+        // Round steps 1, 5, 10, 50, 100, ... up to the first that gives fewer than 10 of them.
+        std::uint64_t valueStep = 1;
+        for (bool five = true; scaleTop / valueStep >= 10; five = !five) {
+            valueStep *= five ? 5 : 2;
+        }
+        // Time steps 30 s, 1, 5, 10, 15, 30 min, 1 h, then doubling, up to the first that gives fewer than 7.
+        constexpr std::uint32_t kTimeSteps[] = {30, 60, 300, 600, 900, 1800, 3600};
+        std::uint32_t timeStep = kTimeSteps[std::size(kTimeSteps) - 1];
+        bool found = false;
+        for (const std::uint32_t candidate : kTimeSteps) {
+            if (state.maxSeconds / candidate < 7) {
+                timeStep = candidate;
+                found = true;
+                break;
             }
         }
-        int legendY = abs.y + kTop;
+        while (!found && state.maxSeconds / timeStep >= 7) {
+            timeStep *= 2;
+        }
+        const UiColor white = colorOf(kWhite);
+        const UiColor gridH{0.376F, 0.376F, 0.376F, 1.0F};
+        const UiColor gridV{0.376F, 0.376F, 0.376F, 0.376F};
+        // glLineStipple(2, 0xCCCC): 4 pixels on, 4 off.
+        const auto dashes = [&](int x0, int y0, int length, bool horizontal, const UiColor& color) {
+            for (int at = 0; at < length; at += 8) {
+                const int dash = std::min(4, length - at);
+                list.fillRect(horizontal ? render::UiRect{x0 + at, y0, dash, 1, color}
+                                         : render::UiRect{x0, y0 + at, 1, dash, color});
+            }
+        };
+        for (std::uint64_t value = 0; value <= scaleTop; value += valueStep) {
+            const int y = top + height - static_cast<int>(height * value / scaleTop);
+            dashes(left, y, width, true, gridH);
+            text(FontId::Grey, std::to_string(value), abs.x, y - 6, TextAlign::Right, kLeft - 4);
+        }
+        for (std::uint32_t seconds = 0; seconds <= state.maxSeconds; seconds += timeStep) {
+            const int x = left + static_cast<int>(static_cast<std::uint64_t>(width) * seconds /
+                                                  std::max<std::uint32_t>(state.maxSeconds, 1));
+            dashes(x, top, height, false, gridV);
+            list.fillRect({x, top + height, 2, 5, white});
+            char time[16];
+            std::snprintf(time, sizeof time, "%u:%02u:%02u", seconds / 3600, seconds / 60 % 60, seconds % 60);
+            text(FontId::Grey, time, x - 30, top + height + 6, TextAlign::Center, 60);
+        }
+        list.fillRect({left, top, width, 1, white});
+        list.fillRect({left, top + height, width + 1, 1, white});
+        list.fillRect({left, top, 1, height, white});
+        list.fillRect({left + width, top, 1, height, white});
+        const int legendX = abs.x + abs.width - kLegendWidth + 5;
+        const int legendHeight = static_cast<int>(state.lines.size()) * kRowHeight + 4;
+        const UiColor legendBack{0.188F, 0.188F, 0.188F, 0.125F};
+        const UiColor legendEdge{0.5F, 0.5F, 0.5F, 1.0F};
+        list.fillRect({legendX, top, kLegendWidth - 10, legendHeight, legendBack});
+        list.fillRect({legendX, top, kLegendWidth - 10, 1, legendEdge});
+        list.fillRect({legendX, top + legendHeight - 1, kLegendWidth - 10, 1, legendEdge});
+        list.fillRect({legendX, top, 1, legendHeight, legendEdge});
+        list.fillRect({legendX + kLegendWidth - 11, top, 1, legendHeight, legendEdge});
+        int legendY = top + 2;
         for (const ChartLine& line : state.lines) {
-            const UiColor color = colorOf(line.color);
+            UiColor color = colorOf(line.color);
+            // A line is never darker than brightness 0.3 (HSB value), so it stays readable on the plot.
+            const float brightest = std::max({color.r, color.g, color.b});
+            if (brightest < 0.3F) {
+                const float lift = brightest > 0.0F ? 0.3F / brightest : 0.0F;
+                color.r = brightest > 0.0F ? color.r * lift : 0.3F;
+                color.g = brightest > 0.0F ? color.g * lift : 0.3F;
+                color.b = brightest > 0.0F ? color.b * lift : 0.3F;
+            }
             const auto at = [&](std::size_t index) {
                 const std::size_t span = std::max<std::size_t>(samples, 2) - 1;
                 return render::UiPoint{
                     left + static_cast<int>(width * index / span),
                     top + height -
-                        static_cast<int>(height * static_cast<std::uint64_t>(line.values[index]) / peak)};
+                        static_cast<int>(height * static_cast<std::uint64_t>(line.values[index]) / scaleTop)};
             };
+            // A GL wide line is 2 px thick across its minor axis: a steep segment is 2 px wide, not 2 px tall
+            // (and so about 1 px thick), and the segments join without gaps.
             for (std::size_t i = line.first + 1; i < line.values.size(); ++i) {
                 const render::UiPoint from = at(i - 1);
                 const render::UiPoint to = at(i);
-                list.quad({{from, to, {to.x, to.y + 2}, {from.x, from.y + 2}}, color});
+                const bool flat = std::abs(to.x - from.x) >= std::abs(to.y - from.y);
+                const int dx = flat ? 0 : 2;
+                const int dy = flat ? 2 : 0;
+                list.quad({{from, to, {to.x + dx, to.y + dy}, {from.x + dx, from.y + dy}}, color});
             }
-            const int swatchX = abs.x + abs.width - kLegendWidth + 6;
-            list.fillRect({swatchX, legendY + 3, 10, 10, color});
-            text(FontId::Grey, line.name, swatchX + 16, legendY, TextAlign::Left, kLegendWidth - 28);
+            list.fillRect({legendX + 6, legendY + 4, 10, 10, color});
+            text(FontId::Game, line.name, legendX + 22, legendY + 2, TextAlign::Left, kLegendWidth - 34);
             legendY += kRowHeight;
         }
     }

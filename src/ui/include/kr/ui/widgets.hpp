@@ -390,10 +390,12 @@ namespace kr::ui {
 
         // A memo (TKMMemo without its selection and caret, deviation #69): the text wrapped at
         // the box width less the scroll bar and 8 px, one line per row of the list state's rowHeight
-        // (kMemoRowHeight unless the owner changes it) over a bevel (edge 1, back 0.5). With more lines than
-        // fit, a scroll bar on the right and the wheel scroll it as a column list's; a press selects nothing.
-        static constexpr int kMemoRowHeight = 16;
-        ControlId addMemo(Box box, FontId font, ControlId parent = kNoControl);
+        // (rowHeight, TKMMemo's default 20 unless the page sets another, as the campaigns page does with 16)
+        // over a bevel (edge 1, back 0.5). With more lines than fit, a scroll bar on the right and the wheel
+        // scroll it as a column list's; a press selects nothing.
+        static constexpr int kMemoRowHeight = 20;
+        ControlId addMemo(Box box, FontId font, ControlId parent = kNoControl,
+                          int rowHeight = kMemoRowHeight);
         // Sets the text and scrolls to its top; the lines are counted here, so set the text only through it.
         void setMemoText(ControlId id, std::string text);
 

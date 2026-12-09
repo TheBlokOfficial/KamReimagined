@@ -6,12 +6,12 @@ namespace kr::ui {
 
     // The memo keeps one empty row per text line in a column list state, so it scrolls, wheels and draws its
     // bar with the list's own code.
-    ControlId UiTree::addMemo(Box box, FontId font, ControlId parent) {
+    ControlId UiTree::addMemo(Box box, FontId font, ControlId parent, int rowHeight) {
         const ControlId id = add(ControlKind::Memo, box, parent);
         m_controls[id].font = font;
         ColumnListState& state = m_lists.emplace(id, ColumnListState{}).first->second;
         state.showHeader = false;
-        state.rowHeight = kMemoRowHeight;
+        state.rowHeight = rowHeight;
         return id;
     }
 

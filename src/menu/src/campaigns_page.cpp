@@ -50,8 +50,8 @@ namespace kr::menu {
         // Both opposite anchors stretch the image over the box.
         tree.control(m_image).anchors = {true, true, true, true};
         tree.control(m_image).visible = false;
-        m_description =
-            tree.addMemo({kOriginX + kPreviewX, kOriginY + 294, kPreviewWidth, 276}, ui::FontId::Game, page);
+        m_description = tree.addMemo({kOriginX + kPreviewX, kOriginY + 294, kPreviewWidth, 276},
+                                     ui::FontId::Game, page, 16);
         const ui::ControlId hint =
             tree.addLabel({kOriginX, kOriginY + 585, kPanelWidth, 40}, texts.text(kHintText),
                           ui::FontId::Grey, page, ui::TextAlign::Center);
