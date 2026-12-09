@@ -52,7 +52,8 @@ namespace {
 
 }
 
-// Values: combat.md §5 and ADR-0011 pkt 17.
+// The fight constants of combat.json as Remake r16397 has them, with the deliberate changes of ADR-0011 point 17
+// (table in combat.md section 5).
 TEST_CASE("combat.json holds the r16397 fight constants with the ADR-0011 changes", "[data][combat]") {
     const auto units = shippedUnits();
     const auto read = kr::data::readCombatRules(KR_UNITS_ASSETS_DIR "/combat.json", units);

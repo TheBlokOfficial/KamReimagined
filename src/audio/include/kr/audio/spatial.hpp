@@ -22,7 +22,7 @@ namespace kr::audio {
     // A world sound this far or farther from the listener (2D) is never started.
     inline constexpr float kCutDistance = 32.0F;
 
-    // Remake's sound slots (docs/research/kam-remake/sound.md section 2).
+    // Remake's 32 sound slots in total, with no stealing: the count the original plays under.
     inline constexpr std::size_t kSlotCount = 32;
 
     [[nodiscard]] inline float distance2d(float ax, float ay, float bx, float by) noexcept {

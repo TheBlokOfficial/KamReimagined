@@ -97,8 +97,7 @@ namespace kr::menu {
         m_autosave = gameplaySection.checkbox(texts.text(123), true, gameplay.autosave);
         gameplaySection.checkbox(texts.text(1221), false);
         gameplaySection.checkbox(texts.text(1429), false);
-        // The section is full at 768 px: the classic minimap takes the place of the last unused Remake row
-        // (1600).
+        // The section is full at 768 px: the classic minimap takes the place of the last unused Remake row.
         m_minimapClassic =
             gameplaySection.checkbox(texts.text(data::kTextClassicMinimap), true, gameplay.minimapClassic);
         const ui::Box gameplayBox = gameplaySection.end();
