@@ -48,7 +48,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | MV0 | Sim | ADR ruchu z [badania](recon/group-movement-recon/research.md) (właściciel 10.12: przydział miejsc „najgłębsze wolne”, potem V1 „pasy”, pomiar, V2 „okna” tylko jeśli dalej się zatyka; zamiana celów odłożona) + wpis w deviations zastępujący #44/#50, przegląd projektu | – | | | |
-| M1b | Sim | Pomiar startowy ruchu (po M1a, przed zmianą ruchu z MV0): scenariusze mierzące czas rozładowania kolumny (`march_column_pass.json`, B-002) i oddziału 4×5 na zakręcie i w tłoku (czas przejścia, postoje), bez kodu `sim`; co dokładnie mierzyć, poda badanie MV0 | ? | | | |
+| M1b1 | Content | Pomiar startowy ruchu, część 1: słownik scenariuszy `checks.maxStalls`, warunek grupy `pushbacksMax` i ukryty test zrzutu metryk ruchu; [mapa](recon/group-movement-recon/m1b-map.md); sonnet | 450/300 | | | |
+| M1b2 | Content | Część 2 (po M1b1): scenariusze squad_corner, squad_detour, squad_gap2, squad_gap1, squad_crowd, squad_reform90 z pułapami (bez dolnych granic) i tabela `m1b-baseline.md`; zwykłe scenariusze, nie `knownBug`; sonnet | 100/320 | | | |
+| M1b3 | Content | Część 3: squad_head_on i squad_reform180 z pułapami, dopisane do tabeli; sonnet | 80/120 | | | |
 | MV1 | Sim | Przydział miejsc w szyku „najgłębsze wolne” (lokalny, od najbliższego celowi), bez zmiany zapisu; opus | ? | | | |
 | MV2 | Sim | V1 „pasy”: warstwa zajętości z tras idących jednostek w koszcie ścieżki, opóźnienie startu 0–3 ticki z RNG; wspólne dla wszystkich jednostek; potem pomiar M1b; opus | ? | | | |
 | HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
