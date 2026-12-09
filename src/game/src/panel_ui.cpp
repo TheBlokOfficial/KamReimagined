@@ -820,7 +820,8 @@ namespace kr::game {
             // Like the track bar: the press starts the drag, the held button continues it, release or a lost
             // focus ends it. A tap shorter than a frame still aims once.
             const bool pressed = input.wasPressed(platform::MouseButton::Left);
-            if (input.focusLost() || m_tree.modalActive() || (!pressed && !input.isDown(platform::MouseButton::Left))) {
+            if (input.focusLost() || m_tree.modalActive() ||
+                (!pressed && !input.isDown(platform::MouseButton::Left))) {
                 m_minimapDrag = false;
             } else if (pressed && result.overMinimap) {
                 m_minimapDrag = true;

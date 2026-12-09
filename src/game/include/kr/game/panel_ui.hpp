@@ -494,7 +494,9 @@ namespace kr::game {
         // The minimap view rectangle's edge rectangles in logical pixels relative to the minimap's corner,
         // drawn over its image until the next call. The minimap is a widget created after the sidebar images,
         // so the settings dim and the results wall, created later, draw over it and a modal blocks its input.
-        void setMinimapEdges(std::vector<ui::Box> edges) { m_tree.setMinimapEdges(m_minimap, std::move(edges)); }
+        void setMinimapEdges(std::vector<ui::Box> edges) {
+            m_tree.setMinimapEdges(m_minimap, std::move(edges));
+        }
 
         [[nodiscard]] const ui::UiTree& tree() const noexcept { return m_tree; }
 

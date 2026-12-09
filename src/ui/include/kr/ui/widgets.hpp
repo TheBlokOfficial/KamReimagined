@@ -379,12 +379,14 @@ namespace kr::ui {
         [[nodiscard]] ChartState& chart(ControlId id) { return m_charts.at(id); }
 
         // A minimap (TKMMinimapView): draws the renderer's dynamic image stretched over the box, then the
-        // view rectangle's edges, and takes the pointer, so a modal above it blocks it by tree order and by the
-        // modal rule. The image itself is the renderer's; the tree holds only the edges.
+        // view rectangle's edges, and takes the pointer, so a modal above it blocks it by tree order and by
+        // the modal rule. The image itself is the renderer's; the tree holds only the edges.
         ControlId addMinimap(Box box, ControlId parent = kNoControl);
-        // The view rectangle's edge rectangles in logical pixels relative to the box, drawn in white until the
-        // next call.
-        void setMinimapEdges(ControlId id, std::vector<Box> edges) { m_minimapEdges.at(id) = std::move(edges); }
+        // The view rectangle's edge rectangles in logical pixels relative to the box, drawn in white until
+        // the next call.
+        void setMinimapEdges(ControlId id, std::vector<Box> edges) {
+            m_minimapEdges.at(id) = std::move(edges);
+        }
 
         // A memo (TKMMemo without its selection and caret, deviation #69): the text wrapped at
         // the box width less the scroll bar and 8 px, one line per row of the list state's rowHeight

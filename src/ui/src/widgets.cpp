@@ -480,7 +480,8 @@ namespace kr::ui {
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
                               c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
-                              c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap || c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap ||
+                              c.interactive || !c.hint.empty());
             if (takes && shown(id) && absoluteBox(id).contains(x, y)) {
                 return id;
             }

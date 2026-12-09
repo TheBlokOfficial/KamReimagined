@@ -246,7 +246,8 @@ namespace kr::game {
         std::vector<ui::Box> boxes;
         for (const std::optional<MinimapSegment>& edge : edges) {
             if (edge) {
-                boxes.push_back({edge->x0 / factor, edge->y0 / factor, edge->x1 / factor - edge->x0 / factor + 1,
+                boxes.push_back({edge->x0 / factor, edge->y0 / factor,
+                                 edge->x1 / factor - edge->x0 / factor + 1,
                                  edge->y1 / factor - edge->y0 / factor + 1});
             }
         }

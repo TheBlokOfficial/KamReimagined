@@ -165,8 +165,8 @@ namespace kr::game {
         bool m_cursorsBuilt = false;
         std::optional<CursorKind> m_shownCursor;
         int m_chosenScale = data::kUiScaleAuto; // the setting
-        std::int32_t m_minimapSide = 0; // side of the image in the renderer, 0: none
-        int m_scale = 100;              // in force for the last frameScale(); draw and the cursors use it
+        std::int32_t m_minimapSide = 0;         // side of the image in the renderer, 0: none
+        int m_scale = 100; // in force for the last frameScale(); draw and the cursors use it
     };
 
 }
