@@ -143,6 +143,8 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 - **#68 Czat głosowy:** dźwięk przygotowany pod niego, osobny zawodny kanał, razem z multiplayerem.
 <a id="d6"></a>
 - **#6 Szum na krawędziach masek:** odłożony do edytora map.
+<a id="d77"></a>
+- **#77 Podgląd mapy w menu:** dziś jak w Remake'u (rysowany z danych mapy po wybraniu). Na własnych mapach (własny format i edytor, faza 9) mapa niesie miniaturę o stałym rozmiarze i proporcjach: generowaną automatycznie (np. przy zapisie w edytorze) albo podmienioną przez autora na dowolny obraz (nie tylko z gry). Przy dynamicznej mgle wojny podgląd może ukrywać punkt startu gracza.
 
 ## Propozycje jeszcze nierozstrzygnięte
 
