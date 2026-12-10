@@ -545,6 +545,15 @@ namespace kr::content {
                 });
         }
 
+        void groupPendingOrders(C& c) {
+            std::size_t pending = 0;
+            for (const auto& [slot, unit] : c.living) {
+                const auto* order = std::get_if<sim::MemberOrderTask>(&unit->task);
+                pending += order != nullptr && order->pending != sim::PendingOrder::None ? 1 : 0;
+            }
+            number(c, "pendingOrders", pending, c.entry.group.pendingOrders);
+        }
+
         void groupOnSlots(C& c) {
             const auto& want = c.entry.group.onSlots;
             if (!want || c.group == nullptr) {
@@ -961,6 +970,7 @@ namespace kr::content {
              }},
             {"distance", kGroup, parseDistance, groupDistance},
             {"movedSince", kGroup, parseMovedSince, groupMovedSince},
+            {"pendingOrders", kGroup, parseInt<g, &GE::pendingOrders>, groupPendingOrders},
             {"conditionMin", kGroup, parseInt<g, &GE::conditionMin>, groupCondition},
             {"conditionMax", kGroup, parseMax<g, &GE::conditionMax, &GE::conditionMin>, nullptr, "conditionMin"},
             {"foodRequested", kGroup, parseBool<g, &GE::foodRequested>,

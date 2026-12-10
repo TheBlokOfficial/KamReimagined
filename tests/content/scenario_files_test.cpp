@@ -97,6 +97,14 @@ namespace {
         std::uint64_t last = 0;             // at the end tick
     };
 
+    // A world saved at `tick`, with the hash it had and its controllers' saved parts.
+    struct SavePoint {
+        std::uint32_t tick;
+        std::vector<std::byte> bytes;
+        std::vector<SavedController> controllers;
+        std::uint64_t hash;
+    };
+
     // The failures of one file, one line each, empty when it meets everything.
     std::string checkFile(Scenario& scenario, const fs::path& path) {
         const std::string name = path.filename().string();
@@ -119,12 +127,20 @@ namespace {
         }
         // Mid-run and before the last order, so the loaded run still has an order to issue; a scenario
         // whose orders all come at tick 0 is saved halfway.
-        const std::uint32_t saveTick = lastOrderTick > 0 ? lastOrderTick / 2 : end / 2;
+        const std::uint32_t defaultTick = lastOrderTick > 0 ? lastOrderTick / 2 : end / 2;
+
+        // The default tick and the file's `saveAt`, each saved, loaded and run on.
+        std::vector<SavePoint> points{{defaultTick, {}, {}, 0}};
+        for (const std::uint32_t tick : scenario.saveAt) {
+            if (tick > end) {
+                fail("saveAt " + std::to_string(tick) + " is after the last tick of the run, " +
+                     std::to_string(end));
+            } else if (tick != defaultTick) {
+                points.push_back({tick, {}, {}, 0});
+            }
+        }
 
         HashSeries first;
-        std::vector<std::byte> saved;
-        std::vector<SavedController> savedControllers;
-        std::uint64_t hashAtSave = 0;
         const ControllerSet controllers = freshControllers(scenario);
         const std::vector<std::byte> startSnapshot = saveToMemory(scenario.world); // before the first tick
         std::vector<CommandLogEntry> log;
@@ -139,10 +155,12 @@ namespace {
                 }
             },
             [&](const kr::sim::World& world) {
-                if (world.tickCount() == saveTick) {
-                    saved = saveToMemory(world);
-                    savedControllers = saveControllers(*controllers);
-                    hashAtSave = stateHash(world);
+                for (SavePoint& point : points) {
+                    if (world.tickCount() == point.tick) {
+                        point.bytes = saveToMemory(world);
+                        point.controllers = saveControllers(*controllers);
+                        point.hash = stateHash(world);
+                    }
                 }
             });
         first.last = stateHash(scenario.world);
@@ -191,21 +209,22 @@ namespace {
         }
 
         // save/load: the world saved mid-run, loaded into a new scenario and run on, ends as the first run.
-        {
+        for (const SavePoint& point : points) {
+            const std::uint32_t saveTick = point.tick;
             Scenario resumed = loadScenarioFile(path);
-            loadFromMemory(saved, resumed);
+            loadFromMemory(point.bytes, resumed);
             if (resumed.world.tickCount() != saveTick) {
                 fail("save/load: loaded world is at tick " + std::to_string(resumed.world.tickCount()) +
                      ", saved at " + std::to_string(saveTick));
-            } else if (stateHash(resumed.world) != hashAtSave) {
+            } else if (stateHash(resumed.world) != point.hash) {
                 fail("save/load at tick " + std::to_string(saveTick) + ": hash after loading " +
                      std::to_string(stateHash(resumed.world)) + " differs from the saved world's " +
-                     std::to_string(hashAtSave));
-            } else if (saveToMemory(resumed.world) != saved) {
+                     std::to_string(point.hash));
+            } else if (saveToMemory(resumed.world) != point.bytes) {
                 // Covers the saved but unhashed state, such as the older chart samples.
                 fail("save/load at tick " + std::to_string(saveTick) + ": re-saved bytes differ");
             } else {
-                ScenarioRun run(resumed, controllerSource(restoredControllers(savedControllers,
+                ScenarioRun run(resumed, controllerSource(restoredControllers(point.controllers,
                                                                               resumed.world))); // no start()
                 run.advance(end - saveTick);
                 const std::uint64_t hash = stateHash(resumed.world);

@@ -311,6 +311,9 @@ namespace kr::content {
         std::optional<std::uint32_t> movedSince;
         // At least n projectiles shot by members of the group (living or dead) are in flight.
         std::optional<std::uint16_t> projectilesMin;
+        // Exactly n living members have an order they have not started yet (MemberOrderTask::pending is not
+        // None); the others have started it, or have none.
+        std::optional<std::uint16_t> pendingOrders;
         // Every living member's condition lies within the bounds (min <= max).
         std::optional<std::int32_t> conditionMin;
         std::optional<std::int32_t> conditionMax;
@@ -604,6 +607,9 @@ namespace kr::content {
         ScenarioChecks checks;
         bool slow = false;    // runs longer than about a second: the evaluator tags it [slow]
         std::string knownBug; // non-empty: the scenario reproduces this open bug
+        // Ticks (strictly increasing, each at least 1) at which the test saves the world, loads it and checks
+        // that the loaded run ends as the continuous one.
+        std::vector<std::uint32_t> saveAt;
     };
 
     struct ScenarioResult {

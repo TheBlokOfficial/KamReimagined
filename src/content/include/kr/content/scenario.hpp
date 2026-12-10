@@ -44,6 +44,7 @@ namespace kr::content {
         ScenarioChecks checks;
         bool slow = false;
         std::string knownBug;
+        std::vector<std::uint32_t> saveAt; // ticks the file test saves and reloads at, besides its own
         // The computer hands (`players[].ai`), each HandController::Ai in `world`; makeControllers() runs
         // them. Scenario data, not world state: a load keeps the file's.
         MissionAiSetups aiSetups{};

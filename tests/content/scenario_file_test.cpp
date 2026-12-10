@@ -1299,3 +1299,40 @@ TEST_CASE("scenario file: malformed AI blocks name their path", "[data][scenario
           "players[0].ai.attacks[0]");
     fails(R"({ "attacks": [ { "type": "twice", "target": "unit" } ] })", "players[0].ai.attacks[0].type");
 }
+
+TEST_CASE("scenario file: saveAt and the pendingOrders group condition", "[data][scenario]") {
+    const auto file = [](const std::string& top, const std::string& expect) {
+        return R"({ "format": 1, "description": "x", "seed": 1, "localHand": 0,
+  "terrain": { "legend": { ".": "grass" }, "rows": [ "...." ] }, "players": [ { "hand": 0 } ],
+  "groups": [ { "id": "g", "type": "militia", "owner": 0, "at": [2, 2], "count": 3, "columns": 1,
+    "facing": "N" } ], )" +
+               top + R"("expect": [)" + expect + "] }";
+    };
+    const std::string pending = R"({ "at": 3, "group": "g", "pendingOrders": 2 })";
+
+    const auto result = parseScenario(file(R"("saveAt": [2, 5, 9], )", pending));
+    INFO(result.error.toString());
+    REQUIRE(result.ok());
+    CHECK(result.scenario.saveAt == std::vector<std::uint32_t>{2, 5, 9});
+    CHECK(result.scenario.expect[0].group.pendingOrders == 2);
+
+    const auto absent = parseScenario(file("", R"({ "at": 3, "group": "g", "alive": 3 })"));
+    REQUIRE(absent.ok());
+    CHECK(absent.scenario.saveAt.empty());
+    CHECK_FALSE(absent.scenario.expect[0].group.pendingOrders);
+
+    const auto rejects = [&](const std::string& top, const std::string& expect, const std::string& expected) {
+        const auto bad = parseScenario(file(top, expect));
+        REQUIRE_FALSE(bad.ok());
+        INFO(bad.error.toString());
+        CHECK(bad.error.message.find(expected) != std::string::npos);
+    };
+    rejects(R"("saveAt": [0], )", pending, "saveAt[0]");
+    rejects(R"("saveAt": [4, 4], )", pending, "saveAt[1]: must be above the tick before it");
+    rejects(R"("saveAt": [6, 3], )", pending, "saveAt[1]");
+    rejects(R"("saveAt": 5, )", pending, "saveAt");
+    rejects(R"("saveAt": ["a"], )", pending, "saveAt[0]");
+    rejects("", R"({ "at": 3, "group": "g", "pendingOrders": -1 })", "pendingOrders");
+    rejects("", R"({ "at": 3, "group": "g", "pendingOrders": true })", "pendingOrders");
+    rejects("", R"({ "at": 3, "units": "militia", "pendingOrders": 1, "min": 0 })", "pendingOrders");
+}

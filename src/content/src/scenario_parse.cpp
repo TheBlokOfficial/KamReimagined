@@ -149,7 +149,7 @@ namespace kr::content::scenario_parse {
             !keys(root, "",
                   {"format",  "description", "seed",   "localHand", "defaultGoals", "fog",     "explored",
                    "terrain", "roads",       "fields", "players",   "houses",       "units",   "groups",
-                   "events",  "orders",      "expect", "checks",    "slow",         "knownBug"}) ||
+                   "events",  "orders",      "expect", "checks",    "slow",         "knownBug", "saveAt"}) ||
             !integerMember(root, "format", "", format)) {
             return false;
         }
@@ -213,6 +213,19 @@ namespace kr::content::scenario_parse {
                 return false;
             }
             m_file.knownBug = std::string(text);
+        }
+        if (!each(root, "saveAt", [&](const JsonValue& v, const std::string& p) {
+                std::uint32_t tick = 0;
+                if (!integer(v, p, tick, std::uint32_t{1}, std::numeric_limits<std::uint32_t>::max())) {
+                    return false;
+                }
+                if (!m_file.saveAt.empty() && tick <= m_file.saveAt.back()) {
+                    return fail(v, p, "must be above the tick before it");
+                }
+                m_file.saveAt.push_back(tick);
+                return true;
+            })) {
+            return false;
         }
         if (const JsonValue checks = root.find("checks"); checks.valid() && !readChecks(checks)) {
             return false;
