@@ -26,6 +26,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - A1 (Sim): action set per unit kind (civilian, soldier, animal). A2: one start place for every action, interrupts declared at the action.
   - A3: tasks decide only after an action ends (save change). A4: walking as single step actions (save change, the biggest risk).
   - A3 and A4 change the save format: done after phase 8 they would invalidate replays, so decide before phase 8.
+- **B-088** (2026-12-10) Peacetime left out of phase 7 by the owner: Remake's version (no troop training, armies frozen) is unpleasant. Later, after our own map format and editor: a barrier from the map metadata that no unit can cross until peacetime ends, units move freely meanwhile (like "The Walls" minigames). [match-lobby.md](research/kam-remake/match-lobby.md)
 
 ## Look and UI
 
