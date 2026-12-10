@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "description": "Dynamic fog: the only own unit is killed at the start of tick 5. Its tile stays visible while the death animation plays, so the death is seen and heard; once the corpse is gone the area is explored but no longer visible.",
+  "seed": 1,
+  "fog": "dynamic",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "units": [ { "id": "doomed", "type": "serf", "owner": 0, "at": [5, 5] } ],
+  "orders": [ { "tick": 5, "kill": "doomed" } ],
+  "checks": { "stall": false },
+  "expect": [
+    { "at": 4, "tile": [5, 9], "visible": true },
+    { "during": [6, 10], "unit": "doomed", "alive": false },
+    { "at": 8, "tile": [5, 9], "explored": true, "visible": true },
+    { "at": 600, "tile": [5, 9], "explored": true, "visible": false }
+  ]
+}
