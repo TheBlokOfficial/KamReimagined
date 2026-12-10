@@ -1,436 +1,436 @@
-# MV2 map: lanes (congestion layer, stagger, tie-break)
+# MV2b map: rank-ordered start, tie-break, UnitRoute RNG
 
-Mapping of ADR-0040 point 2 (`docs/decisions/0040-group-movement-slot-claim-and-lanes.md:35-58`) plus Consequences
-(`:76-86`). Nothing was built or run. Paths relative to `D:\Projekty\KamReimagined`. Spec rows:
+Mapping of ADR-0040 point 2 as it stands after the lanes were withdrawn
+(`docs/decisions/0040-group-movement-slot-claim-and-lanes.md:40-56`), point 3 (`:57-60`) and Consequences (`:83-92`),
+against `main` at `bee52e10`. Nothing was built or run. No congestion layer exists on `main` (no `congestion`,
+`lanes` or `RngDomain::UnitRoute` anywhere in `src/`). Paths are relative to `D:\Projekty\KamReimagined`.
 
-- L1 content: per alive non-dying unit with a `WalkAction`, tiles of `route[routeIndex .. routeIndex+horizon)` walked
-  from `unit.next`; a unit ignores its own marks when planning (`:36-38`)
-- L2 layer rebuilt at the start of every tick; within the tick a route planned/changed by an earlier unit applies at
-  once (pool-slot order); `uint16_t` per tile, unsaturated, cap applied on read; no save change (`:38-41`)
-- L3 cost `perMark * min(marks, cap)` added to `unitPenalty`, never on the target tile; only `planRoute` (own walk,
-  re-routes, `takeNewGoal`); `routeLength100` and distance queries ignore it via `RouteQuery::congestion` (default off)
-  (`:42-45`)
-- L4 data `lanes.horizon/perMark/cap` in `movement.json`, parser test in `movement_rules_test.cpp`; starts: horizon =
-  whole route, cap 4, perMark ~10 (`:46-50`)
-- L5 start stagger: only on a group order; `World::takeMemberOrder` only in a tick with `(tick + phase) % 4 == 0`; pure
-  function of saved state (`:51-53`)
-- L6 tie-break: `kNeighbourOrder` rotated 0..7 through a `RouteQuery` field; 0 = Remake order (`:54-55`)
-- L7 RNG: `RngDomain::UnitRoute = 15`, salts `StartPhase = 0` (subject = unit slot, nonce 0), `TieBreak = 1` (subject =
-  unit slot, nonce = tick); never `moveRandom` (`:56-58`)
-- L8 tests: runner check "live layer equals rebuilt layer every tick"; scenario saving at order tick + 1 and mid-walk
-  with the same hash as the uninterrupted run; `lanes.*` parser test; test churn in route shapes and first-step ticks;
-  must not change: `interaction_test.cpp`, `push_test.cpp` ladder thresholds, determinism and save/load tests,
-  economy scenarios (`:78-86`)
+## Spec rows
 
-## 1. Path search
+- **S1 start stagger, scope.** Only when a unit takes a group order, never on every walk start, so the economy keeps
+  Remake timing (ADR `:46-47`).
+- **S2 delay.** A member taking a group order starts after `rank × 1` tick, front row first, counted from one common
+  start; rank = the member's projection rank by position (MV1 projection `p_i·v`), not its list index; no modulo gate
+  (ADR `:47-49`; status row MV2b: "wg rzędu od czoła, nie losowa").
+- **S3 save.** If the delay must be stored per member, the save format changes; `MemberOrderTask::stormDelay` may be
+  generalised (ADR `:50-51`). Answered below: a field is needed, the existing one suffices, no version bump.
+- **S4 tie-break.** Rotate `kNeighbourOrder` by 0..7 through a `RouteQuery` field, for every unit with a route; default
+  0 keeps Remake's order, so pathfinder tests are unchanged (ADR `:52-53`).
+- **S5 RNG.** New keyed domain `RngDomain::UnitRoute = 15` (append-only), salt `TieBreak = 1`, subject = unit slot,
+  nonce = tick; never `moveRandom` (ADR `:54-56`).
+- **S6 measure.** After stagger and tie-break, M1b squad scenarios: `squad_corner`, `squad_detour` clear ≤ 1.3x the
+  unobstructed walk, no stall over 30 ticks; `knownBug` cleared on the anchor scenarios; peak members starting a step
+  in one tick ≤ ⌈n/4⌉ (ADR `:57-60`, "to be confirmed by the owner"). Status row: re-dump metrics and tighten the pins.
+- **S7 tests.** A scenario saving at order tick + 1 and mid-walk with the same hash as the uninterrupted run; must not
+  change: ladder thresholds in `interaction_test.cpp`, `push_test.cpp`, every determinism and save/load test; expected
+  churn: route shapes and first-step ticks of tests that plan routes (ADR `:85-91`).
+- **S8 out of scope.** Storm (ADR point 5) is ST1; V2 windows (point 4) only if a target fails.
 
-`src/sim/include/kr/sim/pathfinder.hpp:80-105` (L3, L6; add `congestion` and a rotation field to `RouteQuery`, and a
-layer pointer to `PathView`; `pathfinder_test.cpp:88,503` build `PathView` by designated initialisers, so new members
-need defaults):
+## Excerpts against main
 
+### E1. The saved delay field that exists today (`src/sim/include/kr/sim/unit.hpp`)
+
+`:317-319`
 ```
-80    struct RouteQuery {
-81        TilePos from;
-82        RouteGoal goal;
-83        Passability passability = Passability::Walk;
+    // An order the member has not taken yet: a walk to orderTile, a fight with attackingUnit, an attack on
+    // targetHouse or a storm run after stormDelay. Saved, so values are only ever appended.
+    enum class PendingOrder : std::uint8_t { None, Walk, Fight, AttackHouse, Storm };
+```
+`:350-351` and `:388` (inside `visit`, so saved and hashed)
+```
+        // ADR-0011 pkt 14 (combat.md E15): the ticks a pending Storm waits for the member's row.
+        std::uint8_t stormDelay = 0;
 ...
-86        bool avoidLocked = false;
+            ar.value(self.stormDelay);
+```
+`src/core/include/kr/core/archive.hpp:199-201` (the save fingerprint has widths, not names, so a rename is free)
+```
+    // Fingerprints the stream layout a visit() produces, never its values: the kind and width of every
+    // value, the name of every marker and the place of every byte array and count. A save format version
+    // must change exactly when the layout does; a simulation behaviour change alters values only, so it
+```
+`src/sim/include/kr/sim/world_save.hpp:18-20`
+```
+    // Bumped whenever the layout World::visit writes changes (worldSchemaFingerprint() differs); the version
+    // test in tests/sim/world_save_test.cpp keeps the history.
+    inline constexpr std::uint32_t kWorldSaveVersion = 91;
+```
+Other `stormDelay` sites: `group_order.cpp:389,428,631,687,954`; tests `group_order_test.cpp`, `storm_state_test.cpp`,
+`world_save_test.cpp` (1 each); docs `architecture/combat/groups/storm-and-abandon.md`, `design/combat.md` (2 each).
+
+### E2. Where every group walk order is issued (`src/sim/src/group_order.cpp`)
+
+`:574-583` (issueGroupWalk; the only place all members are ordered together)
+```
+        if (positioned) {
+            return;
+        }
+        group.order = GroupOrder::WalkTo;
+        group.pushbackCount = 0;
+        assignGroupSlots(group, afterDeath);
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            orderMember(group, i, forced);
+        }
+    }
+```
+`:592-604` (positions read before the reorder; dead slots give `TilePos{}`)
+```
+        for (std::size_t i = 0; i < group.members.size(); ++i) {
+            const Unit* unit = m_units.get(group.members[i]);
+            positions.push_back(unit == nullptr ? TilePos{} : unit->logicalTile());
+            slots.push_back(slotOf(group, i));
+        }
+        const std::vector<std::int32_t> assigned =
+            assignMembersToSlots(positions, slots, group.orderTile, group.direction, afterDeath);
+        std::vector<EntityId<Unit>> reordered;
+        reordered.reserve(group.members.size());
+        for (const std::int32_t member : assigned) {
+            reordered.push_back(group.members[static_cast<std::size_t>(member)]);
+        }
+        group.members = std::move(reordered);
+```
+`:610-633` (orderMember; also called alone by `checkOrderDone` `:995` and `barracks.cpp:250`, where no delay applies)
+```
+    void World::orderMember(const Group& group, std::size_t index, bool forced) {
+        Unit* unit = m_units.get(group.members[index]);
+        if (unit == nullptr) {
+            return;
+        }
 ...
-89        bool offRoadCosts = false;
+        unit->task = MemberOrderTask{.pending = PendingOrder::Walk,
+                                     .orderTile = slot,
 ...
-93        AreaId toRoadArea = kNoArea;
+                                     .stormDelay = 0,
+                                     .faceAny = !group.orderFacing};
+    }
+```
+Callers of `issueGroupWalk`: `group_order.cpp:141` (walk), `:228` (halt), `:250` (formation), `:300` (attack walk),
+`:813,816` (`orderRepeat`, reached from `barracks.cpp:246`, `group_combat.cpp:119,170`, `group_link.cpp:47`,
+`group_split.cpp:83,148`, `unit_death.cpp:198` with `afterDeath`).
+
+### E3. Taking the order, where the countdown goes (`src/sim/src/group_order.cpp`)
+
+`:639-643`
+```
+    void World::takeMemberOrder(EntityId<Unit> id, Unit& unit, core::RandomStream& combat) {
+        auto* order = std::get_if<MemberOrderTask>(&unit.task);
+        if (order == nullptr || order->pending == PendingOrder::None) {
+            return;
+        }
+```
+`:692-700` (the Walk branch: a standing member starts, a walking one is redirected)
+```
+        auto* walk = std::get_if<WalkAction>(&unit.action);
+        const bool walking = walk != nullptr && (walk->flags & WalkAction::kDoExchange) == 0;
+        const bool onNode = walking && !unit.isStepping() && walk->status != InteractionStatus::Pushed;
+        const bool fight = order->pending == PendingOrder::Fight;
+        if (walk != nullptr ? !walking || (fight && !onNode)
+                            : !canInterruptAction(*this, unit, order->forced)) {
+            return;
+        }
+        order->pending = PendingOrder::None;
+```
+`:798-802` (called every tick for every live member of every live group, in `updateGroups`)
+```
+            for (const EntityId<Unit> member : group.members) {
+                if (Unit* unit = m_units.get(member); unit != nullptr && m_units.isAlive(member)) {
+                    takeMemberOrder(member, *unit, combat);
+                }
+            }
+```
+`:67-82` (a pending member is neither idle nor done, so the order check neither re-sends nor finishes it while it
+waits)
+```
+        [[nodiscard]] bool isIdleMember(const Unit& unit) noexcept {
+            const auto* stay = std::get_if<StayAction>(&unit.action);
+            const auto* order = std::get_if<MemberOrderTask>(&unit.task);
+            return stay != nullptr && !stay->locked &&
+                   (std::holds_alternative<NoTask>(unit.task) ||
+                    (order != nullptr && order->pending == PendingOrder::None));
+        }
 ...
-96        const TileMask* extraWalk = nullptr;
-97    };
-98
-99    // Everything a route depends on. Costs are movement.json `pathCost`.
-100    struct PathView {
-101        const PassabilityCache& passability;
-102        const UnitOccupancy& occupancy;
-103        const Pool<Unit>& units;
-104        const data::PathCostRules& costs;
-105    };
+            return order == nullptr ||
+                   (order->pending == PendingOrder::None && (!order->exact || unit.tile == order->orderTile));
+```
+`src/sim/src/world.cpp:991-994` (groups before units, commands last: an order applied in tick T is taken from T+1)
+```
+        // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), projectiles after the units
+        // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
+        updateGroups();
+        updateUnits();
 ```
 
-`src/sim/src/pathfinder.cpp:19-22` (L6) and `:53-72` (L3: the congestion term goes next to the unit penalty):
+### E4. Trap: a pending Walk set on an old task keeps its old delay (`src/sim/src/group_combat.cpp:159-166`)
 
 ```
-19        // KaM Remake's loop order (y outer, x inner).
-20        constexpr std::array<Direction, kDirectionCount> kNeighbourOrder{
-21            Direction::NW, Direction::N,  Direction::NE, Direction::W,
-22            Direction::E,  Direction::SW, Direction::S,  Direction::SE};
+            auto& order = std::get<MemberOrderTask>(unit->task);
+            order.pending = ranged ? PendingOrder::Fight : PendingOrder::Walk;
+            order.attackingUnit = offender;
+            if (!ranged) {
+                order.orderTile = m_units.get(offender)->next;
+                order.exact = false;
+                order.forced = true;
+            }
+```
+After a storm the task still holds the row's `stormDelay`; if the field becomes the walk delay, this site must zero it.
+
+### E5. The projection to rank by (`src/sim/src/formation_assignment.cpp`)
+
+`:28-44` (claimVector, in the anonymous namespace; the rank function belongs in this file to reuse it)
+```
+        Vector64 claimVector(std::span<const TilePos> members, TilePos orderTile, Direction facing,
+                             bool afterDeath) noexcept {
+            Vector64 v;
+            // A reform on the spot keeps the leader on the order tile; its sum would point along the old
+            // facing, so the new one decides.
+            if (!afterDeath && members.front() != orderTile) {
+                for (std::size_t i = 1; i < members.size(); ++i) {
+                    v.x += std::int64_t{orderTile.x} - members[i].x;
+                    v.y += std::int64_t{orderTile.y} - members[i].y;
+                }
+            }
+            if (v.x == 0 && v.y == 0) {
+                const TilePos step = neighbour({}, facing);
+                v = {step.x, step.y};
+            }
+            return v;
+        }
+```
+`:100-103` (claim order: largest projection first)
+```
+        std::ranges::sort(pending, [&](std::size_t a, std::size_t b) {
+            return std::tuple{-dot(members[a], v), cross(members[a], v), a} <
+                   std::tuple{-dot(members[b], v), cross(members[b], v), b};
+        });
+```
+Public API: `src/sim/include/kr/sim/formation_assignment.hpp:25-28` returns only the permutation.
+
+### E6. Tie-break site (`src/sim/src/pathfinder.cpp`, `src/sim/include/kr/sim/pathfinder.hpp`)
+
+`pathfinder.cpp:19-22`, `:213`, `:236-241` (a tie keeps the first parent, so the loop order decides the shape)
+```
+        // KaM Remake's loop order (y outer, x inner).
+        constexpr std::array<Direction, kDirectionCount> kNeighbourOrder{
+            Direction::NW, Direction::N,  Direction::NE, Direction::W,
+            Direction::E,  Direction::SW, Direction::S,  Direction::SE};
 ...
-57        [[nodiscard]] std::int64_t unitPenalty(const PathView& view, TilePos tile, bool avoidLocked,
-58                                               bool avoidWalking) noexcept {
-59            const std::uint32_t occupant = view.occupancy.occupantAt(tile);
-60            if (occupant == 0) {
-61                return 0;
-62            }
+            for (const Direction direction : kNeighbourOrder) {
 ...
-67            const auto* order = std::get_if<MemberOrderTask>(&unit->task);
-68            const bool moving = std::holds_alternative<WalkAction>(unit->action) ||
-69                                (order != nullptr && order->pending != PendingOrder::None);
-70            const std::int64_t standing = moving && !avoidWalking ? 0 : view.costs.unit;
-71            return standing + (avoidLocked && unit->isBusy() ? view.costs.locked : 0);
-72        }
+                if (!known) {
+                    open(index, g, estimateOf(next), static_cast<std::uint8_t>(direction));
+                } else if (g < m_cost[index]) { // a tie keeps the first parent found
+                    m_cost[index] = g;
+                    m_step[index] = static_cast<std::uint8_t>(direction);
+                }
 ```
-
-The expansion loop that must change, `pathfinder.cpp:209-247` (neighbour order at 213, entry cost at 226-235):
-
+`pathfinder.hpp:94-97` (end of `RouteQuery`; a new member needs a default, tests build it by designated initialisers)
 ```
-213            for (const Direction direction : kNeighbourOrder) {
-214                const TilePos next = neighbour(tile, direction);
-...
-226                // Entering a tile costs its penalty; the target itself has none.
-227                const std::int64_t entry =
-228                    next == target
-229                        ? 0
-230                        : unitPenalty(view, next, query.avoidLocked, roadRoute) +
-231                              (query.offRoadCosts && !map.passable(next.x, next.y, Passability::WalkRoad)
-232                                   ? view.costs.offRoad
-233                                   : 0);
-234                const std::int64_t g = m_cost[node] + entry +
-235                                       (isDiagonal(direction) ? view.costs.diagonal : view.costs.straight);
+        // Tiles walkable on top of `passability`: a digging builder's own Digged tiles (S6). Their areas
+        // are unknown to WalkConnect, so a query with them skips the WalkConnect test.
+        const TileMask* extraWalk = nullptr;
+    };
 ```
+`pathfinder.hpp:125-126` (doc comment to update): "Ties: the search runs from the start / with KaM Remake's neighbour
+order and heap (pathfinding.md L1b), so the shape depends on the start."
 
-Notes: `unitPenalty` returns early at an unoccupied tile (line 60-62), so the congestion term must be added outside it
-(in `entry` at 230). The heuristic `estimate()` (`:47-51`) stays admissible since marks only add cost. The `next ==
-target` rule (L3 "never on the target tile") is already in the ternary. "A unit ignores its own marks": the search has
-no unit id; either add `ownSlot`/`ownMarks` to `RouteQuery`, or take the own route off the layer before the call
-(see A2). Pathfinder doc comment `pathfinder.hpp:118-126` states the penalties; update it.
+### E7. planRoute has no unit id (`src/sim/src/unit_walk.cpp`, `world.hpp`)
 
-## 2. Planning entry points (L3 flag on/off, L1 own-mark handling, layer refresh)
-
-`src/sim/src/unit_walk.cpp:135-208` (planRoute, pathView, routeLength100; planRoute builds `RouteQuery` at 142-143
-and calls `findRoute` at 166 (lead-in) and 176; `routeLength100` builds its own query at 195 and must leave
-`congestion` false):
-
+`unit_walk.cpp:135-143`
 ```
-135    std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
-136                                                              bool avoidLocked, RouteMode mode) {
-137        std::vector<std::uint8_t> codes;
-138        if (walkGoalReached(from, goal)) {
-139            return codes;
-140        }
-141        const PathView view = pathView();
-142        RouteQuery query{
-143            .from = from, .goal = goal, .passability = passabilityOf(unit.type), .avoidLocked = avoidLocked};
-...
-187    PathView World::pathView() const noexcept {
-188        return PathView{.passability = m_passability,
-189                        .occupancy = m_occupancy,
-190                        .units = m_units,
-191                        .costs = m_unitDefinitions.pathCost};
-192    }
-193
-194    std::optional<std::int32_t> World::routeLength100(TilePos from, TilePos to, RouteMode mode) {
-195        const RouteQuery query{.from = from,
-196                               .goal = RouteGoal{.target = to},
-197                               .passability =
-198                                   mode == RouteMode::Free ? Passability::Walk : Passability::WalkRoad};
+    std::optional<std::vector<std::uint8_t>> World::planRoute(const Unit& unit, TilePos from, RouteGoal goal,
+                                                              bool avoidLocked, RouteMode mode) {
+        std::vector<std::uint8_t> codes;
+        if (walkGoalReached(from, goal)) {
+            return codes;
+        }
+        const PathView view = pathView();
+        RouteQuery query{
+            .from = from, .goal = goal, .passability = passabilityOf(unit.type), .avoidLocked = avoidLocked};
 ```
+The lead-in query copies `query` (`:163`), so a rotation set at `:142-143` reaches both `findRoute` calls (`:166`,
+`:176`). `routeLength100` (`:194-199`) builds its own query and keeps rotation 0 (distance only).
 
-`planRoute` takes `const Unit&` (no `EntityId`), so the unit slot (needed for own-marks, RNG subject, L7) must be
-derived or added as a parameter. All callers of `planRoute` (the only "own walk" planners, L3):
+Callers and whether the id is at hand:
 
-| site | role |
-|---|---|
-| `unit_walk.cpp:121` | `startWalkTo` (all `walkUnitTo`, economy, group walks) |
-| `unit_walk.cpp:216` | `takeNewGoal` |
-| `unit_interaction.cpp:481` | interaction row 6 re-route around a busy unit (`avoidLocked = true`) |
-| `unit_interaction.cpp:582` | `checkForObstacle` re-route |
-| `group_ranged.cpp:25` | ranged leader station probe (`planRoute(*leader, leader->next, ...)`, route only read for its end; see A9) |
-| `build_assign.cpp:120` | comment only |
-
-`routeLength100` callers (must not see congestion, L3): `delivery_target.cpp:55,182,270`, `logistics.cpp:34`, all via
-`routeLength100`; no other `findRoute` caller exists (grep `findRoute`: `unit_walk.cpp:166,176,199`).
-
-Places the layer must be refreshed within the tick (L2 "applies at once"), where a unit's route is assigned:
-
-```
-unit_walk.cpp:82       unit->action = std::move(walk);                 // walkUnit (test/API; routes handed in)
-unit_walk.cpp:126-131  unit->action = WalkAction{.route = std::move(*route), ...   // startWalkTo
-unit_walk.cpp:220-221  walk.route = std::move(*route);  walk.routeIndex = 0;       // takeNewGoal
-unit_interaction.cpp:495-496  walk.route = std::move(*route); walk.routeIndex = 0; // re-route row 6
-unit_interaction.cpp:587-591  walk = WalkAction{.route = std::move(*route), ...}; // obstacle re-route
-unit_interaction.cpp:787,806  unit.action = walkAside(...) / WalkAction{.route = {one step}, ...}
-unit_interaction.cpp:99,101,159,174  walk.route.insert / erase                     // side-step edits
-unit_interaction.cpp:401      walk.routeIndex = walk.route.size();                 // walk ended
-```
-
-Plus the steps themselves: `WalkAction::stepTaken()` (called `unit_walk.cpp:513`) advances `routeIndex` at the step
-start, so while stepping `route[routeIndex..]` starts at `unit.next` (this is why L1 says "walked from unit.next").
-Roughly 100 other `unit.action = ...` assignments replace walks with Stay/Fight/etc (grep: `unit.action =` in 25 files).
-Maintaining the layer exactly at all of them is not feasible; see A1/A2.
-
-## 3. WalkAction
-
-`src/sim/include/kr/sim/unit.hpp:135-180` (fields the layer reads: `route`, `routeIndex`; `Unit::next` at `:831`):
-
-```
-158        // Direction codes (Direction values) of the steps, 1 byte each, so a walking unit costs little in
-159        // the save and the per-tick hash.
-160        std::vector<std::uint8_t> route;
-161        std::uint16_t routeIndex = 0; // the next step to take; route.size() once the last one is taken
-...
-164        TilePos target;
-165        std::int32_t distance100 = kNoGoal;
-...
-830        TilePos tile;           // the node last processed
-831        TilePos next;           // the reserved tile: what UnitOccupancy holds
-```
-
-Marks for unit U = start at `U.next`, then for `k = routeIndex ..` apply `neighbour(tile, route[k])`, the visited tiles
-(excluding `U.next` itself, which U already holds: A3). Dying/dead units: `isDeadOrDying(unit)` (used in
-`scenario_checks.hpp:55`), animals have no `WalkAction` route (SteerAction), so no extra case.
-
-## 4. takeMemberOrder and the stagger (L5)
-
-`src/sim/src/group_order.cpp:787-791` (the single call site, inside `updateGroups`, phase "before the units"):
-
-```
-787            for (const EntityId<Unit> member : group.members) {
-788                if (Unit* unit = m_units.get(member); unit != nullptr && m_units.isAlive(member)) {
-789                    takeMemberOrder(member, *unit, combat);
-790                }
-791            }
-```
-
-`group_order.cpp:628-639` (declaration `world.hpp:1144`): `takeMemberOrder` handles `Walk`, `Fight`, `AttackHouse`,
-`Storm` pendings. The ADR's gate says "takes its pending order"; gating all kinds also delays fights and storms (A4).
-The gate belongs at the call site (line 789) or at the top of `takeMemberOrder` for `PendingOrder::Walk` only.
-`PendingOrder::Walk` is set in `orderMember` (`group_order.cpp:610-621`) and counted as "moving" for the pathfinder
-penalty (`pathfinder.cpp:67-69`), i.e. a delayed order keeps the member's tile cheap for others: fine.
-
-Group-order check cadence: `age % orderDoneEvery(7) == 0` (`group_order.cpp:778`); a delay of up to 3 ticks is below
-that, and `checkOrderDone` must still see the pending order as "not done" (it reads the unit task; verify before
-coding, A4).
-
-## 5. Tick loop (L2)
-
-`src/sim/src/world.cpp:972-994` (the rebuild goes at the start of the tick, before `updateGroups()` at 993; the tick
-number is incremented at 973 before it, so the layer is stamped with the new `m_tick`):
-
-```
-972    void World::tick() {
-973        ++m_tick;
-974        m_events.clear();
-...
-993        updateGroups();
-994        updateUnits();
-```
-
-`updateUnits` (`unit_walk.cpp:254-264`) iterates people then animals by slot, which is the "pool-slot order" of L2.
-Caches rebuilt on load live in `World::rebuildCaches` (`world.cpp:156-174`, occupancy at 163-167): the layer is a
-derived member next to `m_occupancy` (`world.hpp:1550-1553`, comment "Derived from the state above, never saved or
-hashed."), reset there. Existing debug check pattern, `world.cpp:1046-1050` plus `world_check.cpp:182-187`:
-
-```
-182    bool World::occupancyMatchesUnits() const {
-183        UnitOccupancy rebuilt(m_terrain.width(), m_terrain.height());
-184        VertexOccupancy rebuiltVertices(m_terrain.width(), m_terrain.height());
-185        return rebuilt.rebuild(m_units) && rebuilt == m_occupancy && rebuiltVertices.rebuild(m_units) &&
-186               rebuiltVertices == m_vertexOccupancy;
-187    }
-```
-
-Occupancy is maintained incrementally, so "live equals rebuilt" is meaningful for it. The lane layer as specified is
-rebuilt wholesale each tick, so the same check is not (A1).
-
-## 6. Data and parser (L4)
-
-`src/data/include/kr/data/movement_rules.hpp:70-73,97-106` (add `LanesRules` and a `lanes` member):
-
-```
-70    struct WalkRules {
-71        std::uint16_t attackHouseRetry = 0; // 1..10000 ticks between re-paths of a warrior attacking a house
-72        std::uint16_t closestTileDepth = 0; // 1..4096 spiral tiles searched for the closest walkable tile
-73    };
-...
-97    struct MovementRules {
-98        SpeedRules speed;
-...
-104        GroupRules group;
-105        AnimalRules animal;
-106    };
-```
-
-`src/data/src/movement_rules.cpp:98-105` (reader pattern) and `:186-189` (the allowed top-level keys, which must gain
-`"lanes"`, plus the `readLanes` call next to `readWalk` at ~193):
-
-```
-98        bool readWalk(const JsonValue& root, WalkRules& rules, JsonError& error) {
-99            JsonValue s;
-100           return readSection(root, "walk", {"attackHouseRetry", "closestTileDepth"}, s, error) &&
-101                  readIntegerMember(s, "attackHouseRetry", rules.attackHouseRetry, error, std::uint16_t{1},
-102                                    kMaxTicks) &&
-103                  readIntegerMember(s, "closestTileDepth", rules.closestTileDepth, error, std::uint16_t{1},
-104                                    std::uint16_t{4096});
-105       }
-...
-186        if (!expectObject(root, "the file", error) ||
-187            !checkKeys(root,
-188                       {"speed", "pathCost", "interaction", "outOfTheWay", "jam", "walk", "group", "animal"},
-189                       error) ||
-```
-
-`assets_src/units/movement.json:15`: `"walk": {"attackHouseRetry": 40, "closestTileDepth": 256},` (add a `"lanes"` line;
-a key missing from the file is an error, so every consumer file must carry it). Consumers of the rules: units reach
-the sim through `sim::UnitDefinitions` (`src/sim/include/kr/sim/unit.hpp:44-60`, one field per section, zero default =
-"no data"), filled in `src/content/src/world_assembly.cpp:206-212` (`units.walk = rules.walk;` etc.) and defaulted in
-`src/sim/src/unit.cpp:12-18` (designated list `.animal = {}, .walk = {}, .group = {}, ... .jam = {}`). All unit tests
-build `UnitDefinitions` without lanes: zero defaults must mean "layer off" (perMark 0) so existing tests keep route
-shapes; scenarios use the shipped data and so get lanes.
-
-`tests/data/movement_rules_test.cpp:48-76` (shipped-values test; add `lanes` checks) and `:78-104` (error cases via
-`errorOf(from, to)`; add range cases for the new keys, e.g. cap 0 or horizon over the route bound):
-
-```
-69        CHECK(rules.walk.closestTileDepth == 256);
-...
-85        CHECK(errorOf(R"("offRoad": 25)", R"("offRoad": 25, "extra": 1)") == "unknown key 'extra'");
-```
-
-## 7. RNG (L7)
-
-`src/sim/include/kr/sim/rng_domain.hpp:10-39` (append `UnitRoute = 15` after `Ai = 14`; salts go in a new
-`UnitRouteSalt` enum like `WorkSalt` at `:42-53`):
-
-```
-36        // enemy-ai.md "Randomness": an AI controller's draws through PlayerView::aiRandom; subject = barracks
-37        // house slot (type pick) or the hand (town building), salt = the pick, nonce = tick.
-38        Ai = 14,
-39    };
-```
-
-Keyed stream pattern (`src/sim/src/unit_interaction.cpp:188-194`; `moveRandom` is what L7 forbids):
-
-```
-188    core::RandomStream World::moveRandom(EntityId<Unit> id) const noexcept {
-189        return core::RandomStream(core::RngKey{.seed = m_seed,
-190                                               .domain = static_cast<std::uint16_t>(RngDomain::UnitMove),
-191                                               .salt = 0,
-192                                               .subject = id.slot,
-193                                               .nonce = m_tick});
-194        }
-```
-
-`RandomStream::below(max)` (`src/core/include/kr/core/random.hpp:69`) consumes exactly one u32 and is the draw for both
-the phase (`below(4)`) and the rotation (`below(8)`). `kr::core::RngKey` is `{seed, domain, salt, subject, nonce}`
-(`random.hpp:46-52`). The phase draw has nonce 0 and is stateless, so it can be computed at every gate check (no
-stored phase), as the ADR intends.
-
-## 8. Scenario runner and save/load (L8)
-
-`tests/content/scenario_checks.hpp:36-64` (UnitWatch, `observe()` called at tick 0 and after every tick; where the
-layer check would hook in next to `checkOccupancy`, `:174-189`):
-
-```
-174        void checkOccupancy(const sim::World& world, std::uint32_t tick) {
-175            if (m_occupancyReported) {
-176                return;
-177            }
-...
-182            const bool valid = tiles.rebuild(world.units()) && vertices.rebuild(world.units());
-183            if (!valid || tiles != world.occupancy() || vertices != world.vertexOccupancy()) {
-```
-
-`tests/content/scenario_files_test.cpp:100-250` (`checkFile`): the replay hash check (`:169-191`), the mid-run
-save/load at `saveTick = lastOrderTick > 0 ? lastOrderTick / 2 : end / 2` (`:122`, compare `:193-218`), and the mid-tick
-save/load at the first order tick (`:220-250`):
-
-```
-122        const std::uint32_t saveTick = lastOrderTick > 0 ? lastOrderTick / 2 : end / 2;
-...
-222        if (!scenario.orders.empty() && scenario.orders.front().tick < end) {
-223            const std::uint32_t queueTick = scenario.orders.front().tick;
-```
-
-So every scenario already saves mid-run and mid-tick; neither is "order tick + 1" or "mid-walk" in general. The runner
-vocabulary has no `saveAt` key (`grep saveAt` in `tests/content`: none). A save at order tick + 1 needs either a new
-scenario check key (vocabulary first, per CLAUDE.md "missing scenario vocabulary is added first") or a C++ test with
-`saveToMemory`/`loadFromMemory` + `ScenarioRun` (`tests/data/scenarios/README.md:565`). The baseline scenarios to tune
-against exist: `tests/data/scenarios/squad_corner.json`, `squad_detour`, `squad_gap1`, `squad_gap2`, `squad_crowd`,
-`squad_reform90`; `knownBug` is set in `march_column_pass.json` and `march_mountain_detour.json` (remove when they
-pass, ADR `:80`). Metrics dump command: `tools/README.md` (hidden dump, M1b).
-
-## 9. Size
-
-| piece | read beyond excerpts | write |
+| site | function | id |
 |---|---|---|
-| Layer type (`congestion_layer.hpp/.cpp`, rebuild, per-unit mark list, `==`, add to `src/sim/CMakeLists.txt`) | ~60 (`occupancy.hpp/.cpp` as pattern) | ~110 |
-| Data (`LanesRules`, parser, json, `UnitDefinitions`, `unit.cpp`, `world_assembly`) | ~30 | ~55 |
-| Cost in `findRoute`, `RouteQuery::congestion`, own-mark ignore, `planRoute` flag, `routeLength100` off | ~80 (`pathfinder_test.cpp` 80-115, `unit_walk.cpp` 1-60) | ~45 |
-| World wiring: tick rebuild, load reset, refresh at the 6 assignment sites, audit accessor | ~120 (`unit_interaction.cpp` 85-175, 395-405, 780-810; `group_ranged.cpp` 15-40; `world.hpp` ~1550) | ~60 |
-| Runner check (`scenario_checks.hpp`) | ~20 | ~30 |
-| Tests (parser rows, pathfinder cost cases, layer rebuild/save test, fixes of shifted tests) | ~150 (`pathfinder_test.cpp` 145-190, `group_order_test.cpp` helpers) | ~110 + unknown fixes |
-| Docs (`docs/architecture/movement/*` pathfinding and group docs, `tools/README.md` if the dump changes) | ~60 | ~40 |
-| Stagger + `UnitRoute` domain + salts + gate | ~40 | ~35 |
-| Tie-break rotation field + draw in `planRoute` | ~20 | ~25 |
-| Stagger/tie-break tests, save-at-order+1 test or scenario | ~80 | ~110 |
+| `unit_walk.cpp:121` | `startWalkTo(EntityId<Unit> id, ...)` | yes |
+| `unit_walk.cpp:216` | `takeNewGoal(const Unit&, WalkAction&)` (`world.hpp:1357`), called `unit_walk.cpp:471` inside `updateWalk(id, ...)` | add param |
+| `unit_interaction.cpp:481` | `tryAvoid(InteractionContext&)`; `context.id` (`unit_interaction.cpp:29-30`) | yes |
+| `unit_interaction.cpp:582` | `checkForObstacle(Unit&, WalkAction&, RandomStream&)` (`world.hpp:1380`), called `unit_walk.cpp:486` in `updateWalk` | add param |
+| `group_ranged.cpp:25` | leader station probe `planRoute(*leader, leader->next, ...)`; route read only for its end | leader id from `group.members[0]` |
 
-Full MV2: read ~650, write ~620 plus an unknown number of expectation fixes in route-shape tests (budget ~22k tokens
-for lines): it does not fit one agent. Split MV2a / MV2b below.
+`world.hpp:1348-1351` (declaration to extend)
+```
+        [[nodiscard]] std::optional<std::vector<std::uint8_t>> planRoute(const Unit& unit, TilePos from,
+                                                                         RouteGoal goal,
+                                                                         bool avoidLocked = false,
+                                                                         RouteMode mode = RouteMode::Free);
+```
 
-## 10. Proposed split (each leaves `main` green)
+### E8. RNG (`src/sim/include/kr/sim/rng_domain.hpp:36-39`, `src/sim/src/unit_interaction.cpp:188-194`)
 
-- **MV2a: layer + cost + flag + data.** Layer type, rebuild at tick start (and after load), `lanes.*` keys, parser
-  test, `RouteQuery::congestion` + `PathView` layer, cost in `findRoute`, `planRoute` enables it, runner check,
-  doc. Read ~400, write ~330. Route shapes change only where marks exist; fix the shifted tests here. The stagger and
-  rotation do not exist yet, so `takeMemberOrder` timing and neighbour order are untouched.
-- **MV2b: stagger + tie-break + RNG.** `RngDomain::UnitRoute` + salts, gate at `group_order.cpp:789`, rotation field
-  and draw, tests, the save-at-order+1 / mid-walk scenario or C++ test, `knownBug` removal when the scenarios pass,
-  tuning with the squad scenarios. Read ~250, write ~210. First-step ticks of order receivers change here.
+```
+        // enemy-ai.md "Randomness": an AI controller's draws through PlayerView::aiRandom; subject = barracks
+        // house slot (type pick) or the hand (town building), salt = the pick, nonce = tick.
+        Ai = 14,
+    };
+```
+```
+    core::RandomStream World::moveRandom(EntityId<Unit> id) const noexcept {
+        return core::RandomStream(core::RngKey{.seed = m_seed,
+                                               .domain = static_cast<std::uint16_t>(RngDomain::UnitMove),
+                                               .salt = 0,
+                                               .subject = id.slot,
+                                               .nonce = m_tick});
+    }
+```
+Salt enums follow `WorkSalt` (`rng_domain.hpp:41-53`). `RandomStream::below(max)` is at
+`src/core/include/kr/core/random.hpp:69`. No test enumerates the domains.
 
-Order a before b: the tie-break rotation is useful only once marks create ties, and the stagger only matters once
-lanes exist; MV2b needs `planRoute`'s unit slot (decided in MV2a, see A2).
+### E9. Scenario runner save points (`tests/content/scenario_files_test.cpp`)
 
-## 11. Ambiguities and conflicts
+`:120-122`
+```
+        // Mid-run and before the last order, so the loaded run still has an order to issue; a scenario
+        // whose orders all come at tick 0 is saved halfway.
+        const std::uint32_t saveTick = lastOrderTick > 0 ? lastOrderTick / 2 : end / 2;
+```
+`:193-218` checks, for that one tick: loaded tick count, `stateHash` equal to the saved world's, re-saved bytes equal,
+and the resumed run's hash at `end` equal to the continuous run's. `:220-229` adds a save right after the first
+orders are queued, before `World::tick()` applies them:
+```
+        // mid-tick save/load: saved right after the first orders are queued and before World::tick() applies
+        // them, so the queue is in the save (ADR-0024); the loaded run ends as the first run.
+        if (!scenario.orders.empty() && scenario.orders.front().tick < end) {
+```
+Neither point falls inside the start window. Scenario time (`tests/data/scenarios/README.md:269-271`): "Rozkaz z
+`tick: t` jest kolejkowany właśnie w tym stanie, a działa w ticku `t+1`, więc `at: t` widzi jeszcze świat sprzed jego
+skutku." So for an order with `tick: t`: state `t+1` = order applied, every member pending with its delay; state `t+2`
+= rank 0 has taken it and stepped, the others still pending.
 
-- **A1, "live layer equals rebuilt layer every tick" is not well defined.** ADR `:38-41` says the layer is rebuilt at
-  the start of every tick; `:83-84` asks a runner check that live equals rebuilt every tick. Within a tick, units
-  step (`routeIndex` advances at the step start, `unit_walk.cpp:513`), die or change actions (about 100 sites), so
-  after the tick the live layer (rebuild + plan patches) differs from a rebuild of the end state; right after the
-  rebuild they are equal trivially. A meaningful check exists only if the layer is maintained incrementally (as
-  `UnitOccupancy`, check `scenario_checks.hpp:174`). Recommendation: keep the layer wholesale-rebuilt (cheap: marks are
-  O(sum of route lengths), but with horizon = whole route and 200 members x ~100 tiles that is 20k writes per tick) and
-  define the check as: at the start of tick T+1, after the rebuild, the layer equals a second rebuild of the loaded
-  world, i.e. do the equality in the save/load test rather than per tick. The per-tick runner hook then reduces to the
-  existing save/load hash equality (L8 scenario). Needs the owner's wording.
-- **A2, `planRoute` has no unit id.** `planRoute(const Unit&, ...)` (`unit_walk.cpp:135`, `world.hpp:1342`): "own
-  marks ignored" (L1), L7's subject (unit slot) and the layer refresh all need `EntityId<Unit>`. Callers have it
-  (`updateWalk(id, unit, ...)`, `startWalkTo(id, ...)`, `takeNewGoal` takes `const Unit&` only: needs the id added,
-  `unit_walk.cpp:212`, called `unit_interaction.cpp:471`). Own marks are not constant either: the layer holds the unit's
-  marks as of its last patch, which may predate this tick's step. Recommendation: the layer stores, per unit slot, the
-  tile list it marked (`std::vector<std::vector<uint32_t>>`, derived, unsaved); planning subtracts exactly those, and
-  assignment sites call `refresh(slot)`.
-- **A3, the first marked tile.** L1: "tiles of route[routeIndex..] walked from unit.next": whether `unit.next` itself
-  is marked is not said. The unit already holds it in `UnitOccupancy`, so marking it is double counting for everyone
-  planning through it (they pay `unitPenalty` if the unit stands). Recommendation: mark only the tiles after `next`.
-- **A4, the stagger gates all pending kinds.** `takeMemberOrder` (`group_order.cpp:628`) also takes `Fight`,
-  `AttackHouse`, `Storm` pendings; the ADR names "its pending order". A 0-3 tick delay on a fight or a storm (storm
-  delay is itself tuned, `group_order_test.cpp:1265-1297`) breaks pinned tests. Recommendation: gate only
-  `PendingOrder::Walk`, and the rule not at all when `lanes` is off.
-- **A5, test worlds and the stagger/tie-break need a switch.** Unit tests build `UnitDefinitions` with zero rules, no
-  json; the ADR makes the gate a constant 4 and the rotation unconditional. With them always on, every
-  `group_order_test.cpp` timing changes, not only the "expected" shapes. Recommendation: both active only when
-  `lanes.perMark != 0` (a zero `lanes` section is "off"), or add `lanes.stagger` (0 = off); the owner decides whether
-  this extra key is accepted.
-- **A6, tie-break scope vs "economy scenarios must not change".** ADR `:80-81` forbids changes to economy scenarios,
-  but the neighbour rotation by a per-unit-per-tick draw (`:54-58`) and the lane cost both apply to every `planRoute`
-  (`:42-45`: "a unit's own walk"), including serfs and workers. Serfs on one road see marks of other serfs; the
-  rotation changes route shapes on open ground. Recommendation: rotation only for units of a group (soldiers) and
-  lane cost for all, then run the economy scenario subset first; if timing shifts, restrict the lane cost to group
-  members too. Whichever, the deviation text needs the scope.
-- **A7, between-tick API calls.** `walkUnitTo` and `planRoute` are public/test entry points called between ticks
-  (`pathfinder_test.cpp:324-440`). The layer is current as of the last tick's rebuild plus patches; after a load it is
-  whatever `rebuildCaches` built. To keep live and loaded runs equal, `rebuildCaches` must rebuild the layer, and a
-  tick must rebuild first (the ADR's rule); both are cheap. Alternatively stamp the layer with `m_tick` and rebuild on
-  first use.
-- **A8, `Unit::next` for a unit not stepping.** Standing walkers have `next == tile`; `route[routeIndex]` then starts
-  one step from `tile`, consistent with L1.
-- **A9, `group_ranged.cpp:24-33` is a probe.** It plans the leader's route only to read where it ends (the station)
-  and never starts a walk. Planning is the only thing the ADR says the flag changes, so a congested probe could move
-  the station by marks of units that are gone next tick. Recommendation: the probe passes `congestion = false` (needs
-  a parameter on `planRoute`, which A2 already extends); the owner may prefer the congested route since the leader
-  will walk it.
+Top-level keys (`src/content/src/scenario_parse.cpp:150-152`; a new key such as `saveAt` goes here and in
+`ScenarioFile`, `scenario_file.hpp:606` area):
+```
+                  {"format",  "description", "seed",   "localHand", "defaultGoals", "fog",     "explored",
+                   "terrain", "roads",       "fields", "players",   "houses",       "units",   "groups",
+                   "events",  "orders",      "expect", "checks",    "slow",         "knownBug"}) ||
+```
+Group conditions are one table row each (`src/content/src/scenario_expect_table.cpp:962-966`), e.g.
+```
+            {"movedSince", kGroup, parseMovedSince, groupMovedSince},
+            {"conditionMin", kGroup, parseInt<g, &GE::conditionMin>, groupCondition},
+```
+
+### E10. Pins to re-measure and tighten (`tests/data/scenarios/*.json`)
+
+| file | checks | start / end expects |
+|---|---|---|
+| `squad_corner.json:49-53` | stallTicks 57, maxStalls 10/114 | movedSince by 53; done by 601; pushbacksMax 2 |
+| `squad_crowd.json:40-45` | 55, 10/35 | by 14; by 424; 6 |
+| `squad_detour.json:49-53` | 38, 10/58 | by 44; by 463; 7 |
+| `squad_gap1.json:39-43` | 143, 10/61 | by 14; by 501; 9 |
+| `squad_gap2.json:39-43` | 105, 10/41 | by 14; by 439; 10 |
+| `squad_head_on.json:41-48` | 68, 10/115 | by 14 (x2); by 447 / 439; 2 / 1 |
+| `squad_reform180.json:35-38` | 25, 10/8 | by 93; 2 |
+| `squad_reform90.json:35-38` | 24, 10/3 | by 54; 1 |
+| `march_column_pass.json:30-34` | 30 | by 260; `knownBug` |
+| `march_mountain_detour.json:33-39` | 30 | by 600; `knownBug` |
+
+All squads are 20 members in 5 columns (4 rows); march files 12/2 and 9/3. `scenario_files_test.cpp:261-266` fails a
+`knownBug` scenario that passes ("passes now: remove knownBug"), so whichever slice makes one pass removes the key.
+Metrics: `tests/content/scenario_metrics_test.cpp:76` (`[.metrics]`, env `KR_METRICS`, prints clear, first step,
+spread, longest stand, stalls, pushbacks, peak starts).
+
+## Saved field for the rank-ordered start
+
+**Yes, a saved per-member value is needed.** The rank is a function of member positions at the moment the order is
+issued (E2, E5). From the tick after the order the front ranks step (E3: rank 0 takes in the first `updateGroups`),
+so at any later save the positions no longer give the original ranks; the list index is excluded by the ADR (`:48`).
+Nothing derived (no cache rebuilt on load) can recover it, so it must be state, saved and hashed.
+
+**The existing field is enough; no save version bump.** Generalise `MemberOrderTask::stormDelay` (E1) into the start
+delay of any pending order: rename it (for example `startDelay`; the fingerprint has widths, not names, E1), set it in
+`orderMember` from the rank for members ordered by `issueGroupWalk`, and count it down at the top of
+`takeMemberOrder` while `pending == Walk` (decrement and return; take when 0). `uint8_t` caps the rank at 255, above any
+real group's rank count. Storm keeps its current use until ST1. A new `uint32_t` absolute start tick would also work
+but changes the layout (version 92 plus a row in `world_save_test.cpp`) for no gain.
+
+Rules the implementer must keep:
+- Rank 0 has delay 0, so a front member starts in the same tick as today; rank r starts r ticks later, counted from the
+  issue (the countdown runs even while the action cannot be interrupted).
+- Zero the delay wherever a pending Walk is set without `orderMember`: `group_combat.cpp:160` (E4); `orderMember`'s
+  single-member calls (`group_order.cpp:995`, `barracks.cpp:250`) pass 0.
+- A member already in a `WalkAction` at issue time is redirected at once (delay 0): the stagger is about starting, and
+  delaying a redirect would keep it on its old route.
+- Ranks are computed after the reorder (indices of the new `group.members`), from the positions `assignGroupSlots`
+  read; a missing member (`TilePos{}`) gets delay 0.
+
+## Save test at order tick + 1
+
+What the test must show is that the delay survives a save/load inside the start window. For an order with scenario
+`tick: t`, the tick to save is **state `t+2`** (the order applied in `t+1`, rank 0 took it and is mid-step, ranks ≥ 1
+still pending with their remaining delays); add **state `t+1`** too if cheap (all delays live, nobody started). Checks:
+1. The loaded world is at the save tick, its `stateHash` equals the saved world's and re-saving gives the same bytes
+   (as `scenario_files_test.cpp:197-206`).
+2. The loaded run continued to the end has the same final hash as the uninterrupted run (`:208-216`). This is the
+   check that fails if the delay were kept in unsaved or derived state; check 1 alone would not.
+3. The save point is not vacuous: at the save tick some members of the group have started and some still have a
+   pending order. Today's vocabulary cannot say "pending"; add a group condition (for example `pendingOrders: k`, the
+   number of live members whose `MemberOrderTask::pending != None`) and expect, for a 5x4 squad ordered straight
+   ahead, `{"at": t+2, "pendingOrders": 15}` and `{"at": t+3, "pendingOrders": 10}` (one row per tick).
+4. Mid-walk: a second save point a few ticks later, while every rank walks, with the same checks 1-2.
+
+Vehicle: a top-level `saveAt: [ticks]` key that repeats the existing save/load block (`:193-218`) at each listed tick,
+used by one new scenario (a 5x4 squad on open ground, one walk order). Cheaper and in line with CLAUDE.md's
+"vocabulary first" than adding two more save points to all 255 scenarios (each resume re-runs the rest of the file).
+
+## Lines to read and write; size
+
+Read = lines beyond the excerpts above; write = new or changed lines.
+
+| piece | read | write |
+|---|---|---|
+| **Vocabulary:** `saveAt` (parse `scenario_parse.cpp` ~140-220, `scenario_file.hpp`, `scenario.hpp`, `scenario_build.cpp` ~470-490), runner loop over save ticks, `pendingOrders` row (`scenario_expect_table.cpp` pattern ~60), `scenario_file_test.cpp` cases, README rows | ~340 | ~125 |
+| **Rank function** in `formation_assignment.cpp/.hpp` + tests in `formation_assignment_test.cpp` (translation, facing E/NE, ties = same rank) | ~80 | ~90 |
+| **Delay wiring:** rename field (22 sites incl. docs), `issueGroupWalk`/`orderMember` delay, countdown in `takeMemberOrder`, zero at `group_combat.cpp:160`; read `group_order.cpp` 359-432, `world.hpp` 1140-1152 | ~90 | ~60 |
+| **Stagger tests and churn:** new scenario with `saveAt` + `pendingOrders`; fix first-step ticks in `group_order_test.cpp` (49 cases), combat anchor tests if fights start later | ~350 | ~110 |
+| **Stagger docs:** `orders-and-member-task.md` 10-80, `formations.md`, deviation #80 sentence "Zapis może się zmienić" | ~120 | ~30 |
+| **Tie-break:** `UnitRoute` domain + salt, `RouteQuery` field + loop index, id through `planRoute`/`takeNewGoal`/`checkForObstacle` (read `unit_walk.cpp` 440-520, `unit_interaction.cpp` 464-510, 566-595, `group_ranged.cpp` 15-35, `world.hpp` decls) | ~205 | ~45 |
+| **Tie-break tests and churn:** default-0 unchanged, a rotation changes the shape on open ground (`pathfinder_test.cpp`); fix route-shape tests (19 `walkUnitTo` uses in 5 files) and any economy scenario that shifts; `astar.md` | ~280 | ~95 |
+| **Measure:** `[.metrics]` dump on the 10 files in E10, tighten pins, remove `knownBug` where it passes | ~110 | ~25 |
+
+Whole MV2b: **read ~1575 / write ~580**, plus an unknown number of expectation fixes (the tie-break draws on every
+`planRoute`, the economy included).
+
+## Fit and split
+
+One opus agent at 150k does not fit: fixed ~88k plus ~40k build and test leaves ~22k for lines; ~1575 read (~19k
+tokens with the excerpts) plus ~580 written (edits carry old and new text, ~12k) is ~31k before any churn, and the
+measuring step needs repeated scenario runs on top. Split along topic seams, each leaving `main` green, in this order:
+
+| slice | content | size | agent |
+|---|---|---|---|
+| **MV2b1** (Content/tests) | `saveAt` key and `pendingOrders` group condition, runner loop, parser tests, README. No sim change. | 340/125 | sonnet |
+| **MV2b2** (Sim) | Rank-ordered start: rank function + tests, field generalised (no version bump), countdown, trap at `group_combat.cpp:160`, new save scenario (`saveAt` at `t+1`, `t+2`, mid-walk; `pendingOrders` at `t+2`, `t+3`), fixes of shifted group tests, docs, deviation #80 wording; remove a `knownBug` only if it starts passing | 640/290 | opus |
+| **MV2b3** (Sim) | Tie-break: `UnitRoute`/`TieBreak`, `RouteQuery` rotation, id through `planRoute`, pathfinder tests, route-shape fixes, `astar.md`; then the ADR point 3 measurement, pin tightening, `knownBug` removal | 595/165 + churn | opus |
+
+MV2b3 measures last because the ADR targets are judged after both stagger and tie-break. If MV2b3's churn proves large
+(economy scenarios shifting), cut the measurement into its own slice (`~110/25`).
+
+## Open points for the orchestrator
+
+- **Q1, what "rank" is.** The MV1 projection `p·v` uses the raw approach vector, which is rarely axis-aligned (for
+  `v = (40, 3)` the members of one row differ by 3), so a dense rank of the exact projection gives almost every member
+  its own rank: a 20-member squad would start over ~20 ticks, the back member ~19 ticks late, and the pins `movedSince
+  by 14` (E10) would break. Recommendation: rank by the projection on `v` quantised to the nearest of the 8 directions
+  (integer comparison), equal projections share a rank, ranks dense; a row then starts together, one tick per row.
+  Needs the owner's word since the ADR says "projection `p_i·v`".
+- **Q2, the peak target.** With a row starting together, "peak starts ≤ ⌈n/4⌉" holds only for formations of 4 rows or
+  more (5x4: 5 ≤ 5; a 9x3 group: 9 > 7). The owner should restate the target per row, or accept it failing for
+  shallow formations.
+- **Q3, tie-break scope.** The ADR applies it to every unit with a route; it changes serf and worker route shapes on
+  ties (rarely their timing, since equal-cost routes mostly have the same step mix). Recommendation: keep the ADR's
+  scope and let MV2b3 report the economy scenarios it shifts; restrict to group members only if the churn is large.
+- **Q4, walking members.** Recommendation above: a member already walking takes a group order at once (no delay). The
+  ADR says "a member taking a group order starts after a delay"; this reads "starts" literally.
