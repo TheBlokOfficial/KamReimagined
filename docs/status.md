@@ -47,11 +47,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| MV0 | Sim | ADR ruchu z [badania](recon/group-movement-recon/research.md) (właściciel 10.12: przydział miejsc „najgłębsze wolne”, potem V1 „pasy”, pomiar, V2 „okna” tylko jeśli dalej się zatyka; zamiana celów odłożona) + wpis w deviations zastępujący #44/#50, przegląd projektu | – | | | |
 | M1b2 | Content | Część 2 (po M1b1): scenariusze squad_corner, squad_detour, squad_gap2, squad_gap1, squad_crowd, squad_reform90 z pułapami (bez dolnych granic) i tabela `m1b-baseline.md`; zwykłe scenariusze, nie `knownBug`; sonnet | 100/320 | | | |
 | M1b3 | Content | Część 3: squad_head_on i squad_reform180 z pułapami, dopisane do tabeli; sonnet | 80/120 | | | |
-| MV1 | Sim | Przydział miejsc w szyku „najgłębsze wolne” (lokalny, od najbliższego celowi), bez zmiany zapisu; opus | ? | | | |
-| MV2 | Sim | V1 „pasy”: warstwa zajętości z tras idących jednostek w koszcie ścieżki, opóźnienie startu 0–3 ticki z RNG; wspólne dla wszystkich jednostek; potem pomiar M1b; opus | ? | | | |
+| MV1 | Sim | Przydział miejsc w szyku wg rzutu na oś marszu ([ADR-0040](decisions/0040-group-movement-slot-claim-and-lanes.md) pkt 1), bez zmiany zapisu; opus | ? | | | |
+| MV2 | Sim | V1 „pasy” ([ADR-0040](decisions/0040-group-movement-slot-claim-and-lanes.md) pkt 2): warstwa zajętości w koszcie własnej trasy (logistyka bez zmian), faza startu 0–3 ticki tylko przy rozkazie grupowym, rozstrzygacz remisów; potem pomiar M1b, ponowny zrzut metryk i zaostrzenie pułapów; opus | ? | | | |
 | HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
 | P2c | UI | Linie wykresu wyników gładkie przy skali niecałkowitej (np. x1,5 na 4K): dziś schodkowe, bo rysowane bez wygładzania krawędzi, a przy skali niecałkowitej być może też w teksturze pikseli logicznych (deviations #16; do potwierdzenia); rysować je w pikselach fizycznych z wygładzaniem | ? | | | |
 | A1 | Sim | Model aktora: zestaw akcji per rodzaj jednostki (cywil, żołnierz, zwierzę); A1–A4 przed fazą 10 ([porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |

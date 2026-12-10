@@ -6,6 +6,7 @@
   [#44](../design/deviations.md#d44) and [#50](../design/deviations.md#d50)
 - **Research:** [research.md](../recon/group-movement-recon/research.md) (causes in section 1, slot assignment in 4.5,
   variants in 5, order in 6, measurements in 7)
+- **Review:** [adr0040-review.md](../recon/group-movement-recon/adr0040-review.md) (findings behind the rules below)
 
 ## Context
 Squads jam at corners and gaps: routes ignore moving units, slots are assigned without regard to arrival order, and
@@ -13,20 +14,54 @@ arrived members are pushed and sent back (research section 1, causes C1-C3). The
 slot assignment were ported from Remake r16397 row for row, so the jams are faithful but unwanted.
 
 ## Decision
-One movement mechanism for every unit (civilians, soldiers, animals). There is no column or chokepoint logic, no
+One movement mechanism for every unit with a route (civilians, soldiers). There is no column or chokepoint logic, no
 lock-step and no separate squad movement mode, for the reason given in [ADR-0012](0012-alternative-movement-mode.md).
-Units stay local agents with a shared goal; the result must not look like a hive mind or a robot.
+Units stay local agents with a shared goal; the result must not look like a hive mind or a robot. Animals (`SteerAction`)
+have no route: they neither mark nor plan, and need no special case.
 
-1. **MV1, slot claim by depth.** The Hungarian min-sum-of-squares assignment is replaced by a claim in turn. Members
-   claim in order of their own distance to the order tile, nearest first, ties by slot index. Each takes the deepest
-   free slot (depth is the projection on the approach vector, research 4.5), ties by the smallest lateral offset. The
-   leader keeps slot 0. No save change.
-2. **MV2, lanes (V1).** A derived congestion layer marks the next K tiles of every walking unit's route and is added
-   to the path cost, so later routes run beside earlier ones. It is rebuilt on load from `route` and `routeIndex`, so
-   there is no save change. To avoid a synchronised look: a per-unit start stagger of 0-3 ticks and a per-unit
-   tie-break in the path search, both from the simulation RNG.
-3. **Then measure** with the M1b baseline scenarios (research section 7).
-4. **V2 "windows"** (space-time reservation, save version bump) only if stalls remain, and only after A1 and A2.
+1. **MV1, slot claim by projection.** The Hungarian min-sum-of-squares assignment is replaced by a claim in turn. All
+   arithmetic is int64; `p_i` is the member's `logicalTile()`.
+   - Approach vector `v = Σ(orderTile − p_i)` over the members except the leader. When `v` is zero, or the claim runs
+     as a re-assignment after a death, `v` is the facing vector of `group.direction`.
+   - Members claim in order of their projection `p_i·v`, largest first; ties by smaller lateral key `p_i×v`, then by
+     member index. Projection (not straight-line distance) keeps rows intact: a pure translation maps every member to
+     its own slot for any width and facing.
+   - Each takes the free slot with the largest `s·v`; ties by smallest `|(s − p_i)×v|`, then by lower slot index. The
+     leader keeps slot 0. Slots clamped at the map edge may share a tile and stay distinct slots, as today.
+   - Cost O(n²), n up to the largest real group (about 200).
+   - Remove the Hungarian and greedy solvers, the keys `exactAssignmentMax` and `greedySwapPasses` in
+     `assets_src/units/movement.json` with their parser rows and tests; rewrite `formation_assignment_test.cpp` for the
+     claim; update `docs/architecture/movement/groups/formations.md`. No save change.
+2. **MV2, lanes (V1).** A derived congestion layer is added to the path cost, so later routes run beside earlier ones.
+   - **Content.** For every alive, non-dying unit with a `WalkAction`, the tiles of `route[routeIndex ..
+     routeIndex+lanes.horizon)` walked from `unit.next`. A unit ignores its own marks when it plans. The layer is
+     rebuilt from this definition at the start of every tick; within the tick a route planned or changed by a unit
+     updated earlier applies at once (pool-slot order). Saves happen between ticks, so the rebuild on load equals the
+     live layer by construction; there is no save change. Counts are stored unsaturated (`uint16_t` per tile); the cap
+     applies when read.
+   - **Cost.** A tile costs `lanes.perMark × min(marks, lanes.cap)`, added to `unitPenalty`, never on the target tile.
+     It applies only to `planRoute` (a unit's own walk, re-routes and `takeNewGoal`). `routeLength100` and every
+     distance query ignore it (a `RouteQuery::congestion` flag, off by default), so logistics and the economy keep
+     Remake behaviour.
+   - **Data.** `lanes.horizon`, `lanes.perMark` and `lanes.cap` live in `assets_src/units/movement.json`, with a parser
+     test in `tests/data/movement_rules_test.cpp`. Starting values: horizon = whole route, cap 4 (so a one-tile gap
+     queues instead of sending later members around the wall), perMark of the order of one straight step (10 path
+     units; tuning will confirm). They are tuned with the M1b baseline scenarios (dump command in
+     [tools/README.md](../../tools/README.md)).
+   - **Start stagger.** Only when a unit takes a group order, not on every walk start, so the economy keeps Remake
+     timing. A stateless gate: a member takes its pending order (`World::takeMemberOrder`) only in a tick where
+     `(tick + phase) % 4 == 0`. A pure function of saved state; nothing is saved.
+   - **Tie-break.** Rotate the neighbour order (`kNeighbourOrder`) by 0..7 through a `RouteQuery` field; the default 0
+     keeps Remake's order, so pathfinder tests are unchanged.
+   - **RNG.** Both draws use a new keyed domain `RngDomain::UnitRoute = 15` (append-only): salt `StartPhase = 0` (subject
+     = unit slot, nonce 0, so the phase is fixed per slot) and `TieBreak = 1` (subject = unit slot, nonce = tick). They
+     never use `moveRandom`, so ladder draws and pinned ladder tests do not shift.
+3. **Then measure** with the M1b baseline scenarios (research section 7). Targets, to be confirmed by the owner:
+   - `squad_corner` and `squad_detour`: clear time at most 1.3x the unobstructed walk, no stall over 30 ticks;
+   - `knownBug` cleared on the anchor scenarios;
+   - peak members starting a step in one tick at most ⌈n/4⌉.
+4. **V2 "windows"** (space-time reservation, save version bump) only if a target fails after tuning, and only after A1
+   and A2.
 5. **Goal swap** is deferred. It returns only as a rare, rate-limited complement if measurements show shoving.
 
 ## Alternatives considered
@@ -35,9 +70,17 @@ Units stay local agents with a shared goal; the result must not look like a hive
 - V2 windows directly → 4-6 slices and a save bump; C1 and C2 cause the open-ground jams, and V1 removes them with
   derived state only.
 - Keep the global optimum (Hungarian) → ignores arrival order; its advantage is invisible in the common case.
+- Start stagger on every walk start → rejected: slows every civilian walk by 0-3 ticks and makes movement two
+  mechanisms.
 
 ## Consequences
-- A visible deviation from Remake r16397 in slot choice, path shapes and start timing.
-- Tests pinned to Remake timing change on purpose: `tests/sim/interaction_test.cpp`, `push_test.cpp`, the mission
-  determinism hashes and the two `knownBug` scenarios.
-- Determinism holds: integer state only, tie-breaks from the simulation RNG, ordering by slot and tick.
+- A visible deviation from Remake r16397 in slot choice, path shapes and the first-step tick of order receivers.
+- Expected test changes: route shapes and first-step ticks in tests that plan routes (`walkUnitTo`, group orders);
+  `formation_assignment_test.cpp`; the hidden `[.hash-dump]` output; `knownBug` removed from `march_column_pass` and
+  `march_mountain_detour` when they pass. Must not change: the ladder thresholds in `interaction_test.cpp` and
+  `push_test.cpp`, every determinism and save/load test, and the economy scenarios.
+- Tests to add: translation identity (widths 1, 5, 9; facings E, NE), leader on slot 0, death re-assignment with the
+  facing fallback (a survivor fills a front hole, no member moves over 2 tiles), slot tiles independent of member
+  order; a runner check that the live layer equals the rebuilt layer every tick; a scenario saving at order tick + 1
+  and mid-walk with the same hash as the uninterrupted run; the `lanes.*` parser test.
+- Determinism holds: integer state only, keyed RNG streams, ordering by slot and tick.
