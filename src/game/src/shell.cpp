@@ -161,12 +161,13 @@ namespace kr::game {
         audio.setMusicEnabled(settings.musicEnabled);
     }
 
-    Shell::Shell(const ApplicationOptions& options, data::Settings settings, audio::Audio* audio,
-                 platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
+    Shell::Shell(const ApplicationOptions& options, data::Settings settings, core::Logger& logger,
+                 audio::Audio* audio, platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
                  render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites)
-        : m_options(options), m_audio(audio), m_appliedAudio(settings.audio), m_settings(std::move(settings)),
-          m_window(std::move(window)), m_title(engineTitle()), m_assets(std::move(assets)),
-          m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)), m_sprites(std::move(sprites)) {
+        : m_options(options), m_log(logger), m_audio(audio), m_appliedAudio(settings.audio),
+          m_settings(std::move(settings)), m_window(std::move(window)), m_title(engineTitle()),
+          m_assets(std::move(assets)), m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)),
+          m_sprites(std::move(sprites)) {
         if (shouldPersistSettings(m_options)) {
             m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, m_options.dataDir / "packs");
         }
@@ -227,7 +228,7 @@ namespace kr::game {
             m_settings.display.windowMaximized = placement.maximized;
         }
         if (!data::writeSettings(m_options.settingsPath, m_settings)) {
-            std::fprintf(stderr, "warning: cannot write %s\n", m_options.settingsPath.string().c_str());
+            m_log.log(core::LogLevel::Warning, "cannot write {}", m_options.settingsPath.string());
         }
     }
 
@@ -282,7 +283,7 @@ namespace kr::game {
         if (clip->empty()) {
             m_audio->stopOtherFile();
         } else if (const std::string error = m_audio->pauseMusicToPlayFile(*clip); !error.empty()) {
-            std::fprintf(stderr, "warning: %s\n", error.c_str());
+            m_log.log(core::LogLevel::Warning, "{}", error);
         }
     }
 
@@ -291,7 +292,7 @@ namespace kr::game {
         // A missing folder, file or table leaves the units mute (ADR-0028).
         auto voices = data::readUnitVoices(m_options.dataDir / "sound" / "voices.json");
         if (!voices.ok()) {
-            std::fprintf(stderr, "warning: %s; no unit voices\n", voices.error.toString().c_str());
+            m_log.log(core::LogLevel::Warning, "{}; no unit voices", voices.error.toString());
             return;
         }
         const std::vector<std::string> english{"eng"};
@@ -316,18 +317,16 @@ namespace kr::game {
             if (houseWork.ok()) {
                 m_soundDirector->setHouseWork(std::move(houseWork.table), bank.value);
             } else {
-                std::fprintf(stderr, "warning: %s; no house work sounds\n",
-                             houseWork.error.toString().c_str());
+                m_log.log(core::LogLevel::Warning, "{}; no house work sounds", houseWork.error.toString());
             }
             auto workerSteps = data::readWorkerStepSounds(m_options.dataDir / "sound" / "worker_steps.json");
             if (workerSteps.ok()) {
                 m_soundDirector->setWorkerSteps(std::move(workerSteps.table), bank.value);
             } else {
-                std::fprintf(stderr, "warning: %s; no worker step sounds\n",
-                             workerSteps.error.toString().c_str());
+                m_log.log(core::LogLevel::Warning, "{}; no worker step sounds", workerSteps.error.toString());
             }
         } else {
-            std::fprintf(stderr, "warning: %s; no click sounds\n", bank.message.c_str());
+            m_log.log(core::LogLevel::Warning, "{}; no click sounds", bank.message);
         }
         const auto wav = data::readWavFile(packDir / "sounds" / "UI" / "ButtonClick.wav");
         if (wav.clip) {
@@ -413,8 +412,8 @@ namespace kr::game {
                 // Only a win changes the progress; Quit and Lost leave it as it was.
                 closeMatch();
                 if (transition.result == MatchResult::Won && !m_menu->recordCampaignWin(*campaign)) {
-                    std::fprintf(stderr, "warning: cannot write the progress of campaign %s\n",
-                                 campaign->id.c_str());
+                    m_log.log(core::LogLevel::Warning, "cannot write the progress of campaign {}",
+                              campaign->id);
                 }
                 if (transition.toCampaign) {
                     m_menu->showCampaignMap(campaign->id); // reopens it, so the newly opened flag shows
@@ -438,7 +437,7 @@ namespace kr::game {
                 break;
             case Transition::Kind::ShowError:
                 if (!m_menu) {
-                    std::fprintf(stderr, "error: %s\n", transition.text.c_str());
+                    m_log.log(core::LogLevel::Error, "{}", transition.text);
                     return 1;
                 }
                 endMatch();
@@ -579,7 +578,7 @@ namespace kr::game {
         content::SaveFile save = currentSave(session, camera);
         save.session.lastSaveName = name;
         if (!writeNamedSave(m_options.savesDir, name, save)) {
-            std::fprintf(stderr, "warning: cannot write the save %s\n", name.c_str());
+            m_log.log(core::LogLevel::Warning, "cannot write the save {}", name);
             return false;
         }
         if (m_menu) {
@@ -593,8 +592,7 @@ namespace kr::game {
             return; // read at call time: the settings form can switch it during the match
         }
         if (!writeAutosave(m_options.savesDir, currentSave(session, camera))) {
-            std::fprintf(stderr, "warning: cannot write an autosave to %s\n",
-                         m_options.savesDir.string().c_str());
+            m_log.log(core::LogLevel::Warning, "cannot write an autosave to {}", m_options.savesDir.string());
         }
     }
 
@@ -682,7 +680,7 @@ namespace kr::game {
             }
         }
         if (!scenario && !setup) {
-            std::fprintf(stderr, "error: %s\n", error.c_str());
+            m_log.log(core::LogLevel::Error, "{}", error);
             if (pageText.empty()) {
                 pageText = std::move(error);
             }
@@ -738,7 +736,16 @@ namespace kr::game {
             world.setHandController(localHand, sim::HandController::Human);
         }
         for (const std::string& note : notes) {
-            std::fprintf(stderr, "%s\n", note.c_str());
+            // The notes carry their own "warning: " prefix; the logger adds the level.
+            constexpr std::string_view kPrefixes[] = {"warning: ", "mission warning: "};
+            std::string_view text = note;
+            for (const std::string_view prefix : kPrefixes) {
+                if (text.starts_with(prefix)) {
+                    text.remove_prefix(prefix.size());
+                    break;
+                }
+            }
+            m_log.log(core::LogLevel::Warning, "{}", text);
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
@@ -765,7 +772,7 @@ namespace kr::game {
         }
         if (!controllers) {
             pageText = "cannot load " + path.string();
-            std::fprintf(stderr, "error: %s\n", pageText.c_str());
+            m_log.log(core::LogLevel::Error, "{}", pageText);
             return false;
         }
         content::SaveFile& save = *loaded.save;

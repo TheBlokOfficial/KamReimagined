@@ -9,6 +9,7 @@
 #include <kr/audio/audio.hpp>
 #include <kr/content/match_request.hpp>
 #include <kr/content/save_file.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
 #include <kr/menu/menu.hpp>
@@ -40,8 +41,8 @@ namespace kr::game {
         // Needs the GL context of `window` for the renderers it is given, which is why they are built by the
         // caller; the members below are declared so that the window outlives them.
         // `audio` (may be null: silent run) outlives the shell; the Options page's sound rows drive it.
-        Shell(const ApplicationOptions& options, data::Settings settings, audio::Audio* audio,
-              platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
+        Shell(const ApplicationOptions& options, data::Settings settings, core::Logger& logger,
+              audio::Audio* audio, platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
               render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites);
 
         // The process exit code.
@@ -110,6 +111,7 @@ namespace kr::game {
         void switchLanguage(const std::string& code);
 
         ApplicationOptions m_options;
+        core::Logger& m_log;                         // not owned; outlives the shell
         audio::Audio* m_audio;                       // not owned; null without sound
         data::AudioSettings m_appliedAudio;          // what m_audio has been given
         std::optional<audio::SoundId> m_flatClick;   // the original click (flat buttons)
