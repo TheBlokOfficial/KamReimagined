@@ -20,12 +20,12 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - MV2b2 (Sim, opus, 640/290): a group order starts by row from the front, one tick per row, not random ([ADR-0040](decisions/0040-group-movement-slot-claim-and-lanes.md) pt 2, owner 10.12). The row comes from the position at the order, the march direction rounded to 8 directions, one formation row is one start row (owner 10.12; add to ADR-0040 pt 2). The start peak is counted per row: the delay is saved (renamed `stormDelay`, save layout unchanged), with a save scenario at order tick +1, +2 and during the march; a unit already walking changes target at once.
   - MV2b3 (Sim, opus, 595/165): tie-breaker for all units with `RngDomain::UnitRoute`, a measurement, tighter ceilings of the squad_* scenarios, drop `knownBug`. Re-measure after A4 (B-085) if A4 happens: it was planned together with the withdrawn lanes.
   - M1b4 (Content): flat-terrain scenarios, squads 3x5, 5x5 and a few other sizes, infantry march and charge straight and diagonal; expected: everyone arrives, all stand evenly on their formation slots, no stops. Missing vocabulary first (step count, "each on its slot", charge order; gaps in the [charge diagnosis](recon/group-movement-recon/ch1-charge-start.md)); the charge part after ST1.
+  - ST1 (Sim, opus, 560/345; split ST1a/ST1b): charge without the jam in the current unit model (ADR-0040 pt 5, deviation #81), deferred by the owner on 2026-12-10. Map with spec rows, split and owner questions Q1-Q5 (unanswered): [st1-map.md](recon/group-movement-recon/st1-map.md).
   - Related known bug: B-002.
 - **B-085** (2026-12-10) Actor model A1-A4 deferred by the owner. [comparison](recon/unit-actor-recon/actor-model-comparison.md)
   - A1 (Sim): action set per unit kind (civilian, soldier, animal). A2: one start place for every action, interrupts declared at the action.
   - A3: tasks decide only after an action ends (save change). A4: walking as single step actions (save change, the biggest risk).
   - A3 and A4 change the save format: done after phase 8 they would invalidate replays, so decide before phase 8.
-  - ST1 (charge jam) is not here: it stays in the status.md queue and is done in the current model.
 
 ## Look and UI
 
