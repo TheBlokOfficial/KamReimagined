@@ -9,8 +9,7 @@
 - MP menu research in `recon/mp-menu-recon/` has open items at the ends of `controls.md` (colour-markup parser, for
   7.1b-8) and `lobby-rules.md` section 9 (server-side kick/ban, host election, chat modes).
 
-**Open decisions.** The owner's yes on the first six MP maps in `assets_src/maps_mp.json` (recommended). Carried from
-session 178: P7 (b) terrain types from tiles at import; the start-camera centre check; the builder tower-range rule in
+**Open decisions.** Carried from session 178: P7 (b) terrain types from tiles at import; the start-camera centre check; the builder tower-range rule in
 `GetOutOfTheWay`; the M1a doorway gap; the package build log.
 
 **Start with.** 7.1a-2, then 7.1b-1.
