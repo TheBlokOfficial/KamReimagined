@@ -271,6 +271,10 @@ namespace kr::content {
         std::filesystem::path eventsDir = {};
         // wares.json: which wares are arms, for ADD_WEAPON and a barracks' ADD_WARE_TO_LAST; null = none are.
         const data::WareTable* wares = nullptr;
+        // The hands the match plays (a lobby start, KaM Remake's playerEnabled); none = every hand. A
+        // SET_CURR_PLAYER of a disabled hand makes no player current, so its block places nothing but
+        // animals, and a SET_ALLIANCE, ADD_GOAL or ADD_LOST_GOAL naming one is dropped.
+        std::optional<std::array<bool, kMaxPlayers>> enabledHands = {};
     };
 
     // The same, then what `mission` (the map's .dat) lays on the terrain at mission start, as KaM Remake does

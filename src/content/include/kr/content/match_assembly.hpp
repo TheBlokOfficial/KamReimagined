@@ -53,6 +53,13 @@ namespace kr::content {
 
     // The world, look, colours and local hand of `request`: the map file with its mission, or a generated
     // world. The same request always gives the same world. Problems the world build finds go to `log`.
+    // With slots (a lobby start, KaM Remake's multiplayer rules): only the Human slots' locations and the
+    // locations only a computer can take play; the others are laid without their mission block (animals
+    // stay). Only those computer-only hands are Ai. Unless the map's .txt blocks team selection (or is coop),
+    // the slot teams replace the script's alliances between Human slots, both ways. Default goals follow for
+    // every map neither special nor coop, on troops for a fight map. The local hand is `hand` if it is a
+    // Human slot, else the first Human slot. A slot off the map's locations, on one a human cannot take, a
+    // location in two slots, no Human slot or no map is an error.
     [[nodiscard]] AssembleResult assembleMatch(const MatchRequest& request, const SimData& sim,
                                                const ImportData& importData, core::Logger& log);
 

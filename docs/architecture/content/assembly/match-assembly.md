@@ -8,7 +8,9 @@ Part of the [content architecture](../README.md). Code: `match_request.hpp`, `ma
 
 - `MatchRequest`: plain data with no simulation types. `mapPath` (empty = generated world), generated edges and terrain
   seed, the match `seed` (required; the menu leaves 0 and the shell fills it), optional `hand`, optional flag `color`,
-  `fightMode`, `dynamicFog`. Defaults for a plain start are `kDefaultGeneratedEdge` and `kDefaultGeneratedSeed`.
+  `fightMode`, `dynamicFog`, and `slots`, the lobby rows (`MatchSlot`: `SlotKind` Human / Open / Closed, `location`,
+  `team` 0 = none). Empty `slots` = a mission, single map or campaign start. Defaults for a plain start are
+  `kDefaultGeneratedEdge` and `kDefaultGeneratedSeed`.
 - `MatchSetup` (inside `AssembleResult`): the `World`, `SavedTerrainLook`, per-hand colours, `localHand`, `mapName`,
   `mapPath`, `MissionMode` (Build or Fight), the AI setups still to turn into controllers, and `notes`, the lines the
   caller prints to stderr.
@@ -25,12 +27,33 @@ Part of the [content architecture](../README.md). Code: `match_request.hpp`, `ma
    the map starts without its mission.
 3. Fight mode is one flag: the request's, or any `SET_TACTIC` in the `.dat`. The same flag drives default goals, the
    chart period and `MissionMode`, so they cannot disagree.
-4. Default goals are enabled only for a map whose `.txt` says playable as single player, not special, not coop
-   (Remake's `CanAddDefaultGoals`); mode is Fight or Build by the flag.
-5. A requested hand that the mission gave to the AI is made human (its AI setup is dropped, a note says so). Only the
-   local hand is human ([ADR-0030](../../../decisions/0030-enemy-ai.md)).
+4. Without slots, default goals are enabled only for a map whose `.txt` says playable as single player, not special,
+   not coop (Remake's single-player `CanAddDefaultGoals`); mode is Fight or Build by the flag.
+5. Without slots, a requested hand that the mission gave to the AI is made human (its AI setup is dropped, a note says
+   so). Only the local hand is human ([ADR-0030](../../../decisions/0030-enemy-ai.md)).
 6. `buildWorld` with `Dynamic` or `Classic` fog, then `chooseLocalHand`, then the requested flag colour is written to
    the colour array. The colour is presentation only and never reaches the world.
+
+**Lobby start** (non-empty `slots`, Remake's `TKMGame.Start` and `MultiplayerRig`), in this order:
+1. Before the load, the `.dat`'s `SET_MAX_PLAYER` and `readMapLocations` check the slots: a location off the map, one a
+   human cannot take, a location in two slots, no Human slot or no `mapPath` is an error result
+   (`cannot start map ...`). Enabled hands: each Human slot's location plus every computer-only location (AI-capable,
+   not human-capable: a fixed AI). Open, Closed and slot-less locations are disabled.
+2. `loadMapFile` with `MissionTerrainRules::enabledHands`: `SET_CURR_PLAYER` of a disabled hand makes no player current,
+   so its block lays nothing but animals; `SET_ALLIANCE`, `ADD_GOAL`, `ADD_LOST_GOAL` naming a disabled hand are dropped.
+3. `SET_USER_PLAYER` / `SET_AI_PLAYER` / `SET_ADVANCED_AI_PLAYER` are capabilities: every AI setup is dropped except
+   the fixed AIs', which stay `HandController::Ai`.
+4. Unless the `.txt` says `BlockTeamSelection` (or `SetCoop`, which implies it), the slot teams are appended to
+   `map.alliances` for every ordered pair of Human slots: Ally for the same team other than 0, else Enemy. They
+   overwrite the script's value between slot hands only; pairs with a fixed AI keep the script's.
+5. Default goals for every map neither special nor coop (no `PlayableAsSP` needed; a missing `.txt` counts as neither),
+   Fight on a `SET_TACTIC` map, else Build. They are added on top of the map's own goals, which are not reconciled with
+   the teams. `buildWorld` lays alliances, then goals, then fog, so allies get no Victory goal on each other.
+6. Local hand: `hand` when it is a Human slot, else the first Human slot (a note when `hand` was refused).
+
+The multiplayer maps that ship are listed in `assets_src/maps_mp.json` and copied by `kr_copy_mp_maps`
+(`cmake/KrMaps.cmake`) from the install's `MapsMP/` into `<build>/MapsMP/` at configure time; the package installs
+that folder too.
 
 **`chooseLocalHand(world, requested, notes)`**: the requested hand if a human controls it, else the first human hand,
 else 0; a refused request adds a note.
@@ -75,7 +98,10 @@ entries of earlier ticks and returns false when an entry does not decode.
 - The `.dat` and `.txt` of the map are read a second time here (the loader reads them too).
 - `match_assembly.hpp` cites ADR-0010 point 5 for `chooseLocalHand`; that point does not describe it (documentation
   fix owed in the header).
-- Net play and replay assembly: `MatchRequest` has no player list, so only one local human hand exists.
+- Net play and replay assembly: the slots name several human hands, but only the local one is played here; no AI slot
+  kind yet (ADR-0041 point 5). The game reads no `MapsMP/` folder yet (no `mapsMpDir`, no `mapsmp:` save prefix).
+- Remake's `DisableUnusedHandsGoals` has no counterpart: a human-capable location without a Human slot is disabled
+  rather than enabled with its goals switched off.
 
 ## Tests
 

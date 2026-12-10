@@ -103,6 +103,7 @@ add_dependencies(kam_reimagined kam_reimagined_data)
 # The shipped maps, copied from the KaM Remake installation at configure time (see ApplicationOptions::mapsDir).
 include(KrMaps)
 kr_copy_maps("${CMAKE_CURRENT_BINARY_DIR}")
+kr_copy_mp_maps("${CMAKE_CURRENT_BINARY_DIR}")
 kr_copy_campaigns("${CMAKE_CURRENT_BINARY_DIR}")
 
 # Ship the MinGW thread runtime next to the executable so the game runs outside CLion.

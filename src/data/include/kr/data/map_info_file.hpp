@@ -21,6 +21,9 @@ namespace kr::data {
         bool special = false;
         bool coop = false;                // SetCoop: a cooperative map, which gets no default goals
         bool blockColorSelection = false; // the flag colour of the map's author cannot be changed
+        // BlockTeamSelection, or SetCoop which implies it as in Remake: the lobby offers no teams and the
+        // map's own alliances stand.
+        bool blockTeamSelection = false;
     };
 
     [[nodiscard]] MapInfoFile parseMapInfo(std::string_view utf8);

@@ -37,13 +37,11 @@ namespace kr::content {
         const auto inRange = [locCount](std::int32_t index) { return index >= 0 && index < locCount; };
         int current = -1; // SET_CURR_PLAYER; per-player commands before it have no target
 
-        // The location a command names; -1 stands for the current one, in range or not.
+        // The location a command names; -1 stands for the current one, in range or not, and so does a missing
+        // parameter, which Remake's parser reads as -1 (MP maps write a bare SET_USER_PLAYER).
         const auto target = [&](const data::MissionCommand& command) -> int {
-            const auto value = command.param(0);
-            if (!value) {
-                return -1;
-            }
-            const int index = *value == -1 ? current : *value;
+            const std::int32_t value = command.param(0).value_or(-1);
+            const int index = value == -1 ? current : value;
             return inRange(index) ? index : -1;
         };
 
