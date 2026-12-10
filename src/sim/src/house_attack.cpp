@@ -37,6 +37,14 @@ namespace kr::sim {
             return 10000 * distance2 < static_cast<std::int64_t>(range100) * range100;
         }
 
+        // A march is due until one has started (the start tick is 0 from the order on) and again after each
+        // retry. The tick of phase 0's first run is not known when the order is taken: the unit may still be
+        // in a timed stay.
+        [[nodiscard]] bool marchDue(std::uint32_t now, std::uint32_t startTick,
+                                    std::uint32_t retry) noexcept {
+            return startTick == 0 || now - startTick >= retry;
+        }
+
         [[nodiscard]] PositionF centreOf(TilePos tile) noexcept {
             return {.x = core::Fixed::fromInt(tile.x), .y = core::Fixed::fromInt(tile.y)};
         }
@@ -81,9 +89,8 @@ namespace kr::sim {
         switch (order->houseAttackPhase) {
         case 0:
             if (!within(distance2, rules.meleeReach100)) {
-                // The march starts in the tick of the order and again after each retry; a march over that
-                // fell short ends the attack in the reach check below.
-                if ((m_tick == order->houseAttackTick || m_tick - order->houseAttackTick >= retry) &&
+                // A march over that fell short ends the attack in the reach check below.
+                if (marchDue(m_tick, order->houseAttackTick, retry) &&
                     walkUnitTo(id, order->targetHouse, rules.meleeReach100)) {
                     order->houseAttackTick = m_tick;
                     return;
@@ -148,8 +155,7 @@ namespace kr::sim {
         const data::HouseTypeDefinition& type = m_houseTypes.types[house.type];
         const std::int64_t distance2 =
             nearestCellDistance2(unit.tile, houseCells(type.plan, {house.x, house.y}));
-        const bool due = m_tick == order.houseAttackTick ||
-                         m_tick - order.houseAttackTick >= m_unitDefinitions.walk.attackHouseRetry;
+        const bool due = marchDue(m_tick, order.houseAttackTick, m_unitDefinitions.walk.attackHouseRetry);
         switch (order.houseAttackPhase) {
         case 0:
             if (closer(distance2, band.minRange100)) {

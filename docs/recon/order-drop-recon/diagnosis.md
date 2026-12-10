@@ -67,9 +67,11 @@ Clear the offenders when a walk or halt **command** is applied, as for the attac
 the order), `group.offenders.clear()` (the walk already resets `pushbackCount` in `issueGroupWalk`; halt goes through
 the same). Not in `orderGroupWalk`/`issueGroupWalk` themselves, because `orderRepeat`, `followTarget` and the
 post-prune repeat must keep the list (ADR-0011 pkt 12, Remake passes `False` there: `KM_UnitGroup.pas:1503-1509`).
-Open point for the orchestrator: Remake's `OrderFormation` (turn / row change) and `OrderLinkTo` take `aClearOffenders`
-too (`KM_UnitGroup.pas:1518-1519`); check `KM_GameInputProcess.pas` around `:1000-1015` for which pass `True` before
-deciding whether `OrderGroupFormation` and link clear as well.
+Open point (answered): Remake's `OrderFormation` and `OrderLinkTo` take `aClearOffenders`
+too (`KM_UnitGroup.pas:1518-1519`); the input handler passes `True` for both, and for feed, storm and every attack
+(`KM_GameInputProcess.pas:1003-1012`). So formation and link clear as well (done in FX1). The split commands
+(`OrderSplit`, `:1638-1639`) clear the list too whenever the group can take player orders, whoever issues them; ours
+already clears in `orderGroupSplit`. B1 candidates 2 and 3 stay as stated: no retry, no change (owner's decision).
 
 - Module: `sim` only. Files: `src/sim/src/group_order.cpp` (2 apply overloads, ~6 lines), comment in
   `src/sim/include/kr/sim/world.hpp` if the apply contract is documented there; docs `docs/decisions/0011-combat.md`

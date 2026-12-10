@@ -30,6 +30,10 @@ group records what the current or last order came from.
   source. See [storm-and-abandon.md](../../combat/groups/storm-and-abandon.md).
 - **Late order** (#13). In multiplayer a command can reach a group that entered a fight meanwhile. The gate is checked when
   the command executes, and a late order is refused in whole (no member takes part of it).
+- **Offenders.** A player's walk, halt, formation, link, split, feed, attack-unit, attack-house and storm commands clear
+  the group's offenders list; otherwise the fight check (every 5 ticks) would hand members back to an old offender and
+  overwrite the new order. An AI's walk, halt, formation, link and feed keep the list, as its group may be following an
+  attacker; a split clears it for every hand, as in KaM Remake.
 - **Feed.** `OrderGroupFeed` is not a movement order: it asks food for hungry members
   ([warrior-feeding.md](../../economy/people/warrior-feeding.md)); a player's order clears the offenders and the pushback
   count, an AI's does not.

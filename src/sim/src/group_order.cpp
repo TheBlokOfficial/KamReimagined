@@ -662,7 +662,7 @@ namespace kr::sim {
             order->pending = PendingOrder::None;
             order->current = MemberOrder::AttackHouse;
             order->houseAttackPhase = 0;
-            order->houseAttackTick = m_tick;
+            order->houseAttackTick = 0;
             order->orderTile = unit.tile;
             return;
         }
