@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_packs.hpp"
+#include "test_logger.hpp"
 
 #include <kr/content/command_loop.hpp>
 #include <kr/content/scenario.hpp>
@@ -55,7 +56,7 @@ namespace kr::content::testing {
         if (loaded == nullptr) {
             SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
         }
-        auto result = loadScenario(path, loaded->sim, loaded->import, loaded->palette);
+        auto result = loadScenario(path, loaded->sim, loaded->import, loaded->palette, testLogger());
         INFO(result.error);
         REQUIRE(result.ok());
         return std::move(*result.scenario);

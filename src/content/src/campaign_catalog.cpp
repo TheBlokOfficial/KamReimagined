@@ -86,7 +86,7 @@ namespace kr::content {
     }
 
     CampaignCatalog CampaignCatalog::scan(const std::filesystem::path& campaignsDir,
-                                          std::span<const std::string> languageChain) {
+                                          std::span<const std::string> languageChain, core::Logger& log) {
         CampaignCatalog catalog;
         std::error_code error;
         std::filesystem::directory_iterator it(campaignsDir, error);
@@ -114,8 +114,9 @@ namespace kr::content {
             const bool taken = std::ranges::any_of(
                 unique, [&entry](const CampaignEntry& other) { return other.id == entry.id; });
             if (taken) {
-                std::fprintf(stderr, "campaign %s: id %s already used by an earlier folder, skipped\n",
-                             entry.folder.filename().string().c_str(), entry.id.c_str());
+                log.log(core::LogLevel::Warning,
+                        "campaign {}: id {} already used by an earlier folder, skipped",
+                        entry.folder.filename().string(), entry.id);
                 continue;
             }
             unique.push_back(std::move(entry));

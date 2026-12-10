@@ -1,6 +1,8 @@
 // Real KaM Remake campaigns. Runs only when KR_KAM_REMAKE_DIR points at a KaM Remake installation; otherwise
 // the test is skipped. info.cmp layout: docs/research/kam-remake/campaign-data.md.
 
+#include "test_logger.hpp"
+
 #include <kr/content/campaign_catalog.hpp>
 #include <kr/data/campaign_info.hpp>
 
@@ -24,7 +26,8 @@ TEST_CASE("KaM Remake TSK and TPR campaigns parse with their mission counts",
           14);
 
     const std::vector<std::string> chain = {"eng"};
-    const auto catalog = kr::content::CampaignCatalog::scan(campaigns, chain);
+    const auto catalog =
+        kr::content::CampaignCatalog::scan(campaigns, chain, kr::content::testing::testLogger());
     int found = 0;
     for (const auto& entry : catalog.campaigns()) {
         if (entry.id == "TSK" || entry.id == "TPR") {

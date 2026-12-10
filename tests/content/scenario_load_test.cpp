@@ -1,4 +1,5 @@
 #include "game_packs.hpp"
+#include "test_logger.hpp"
 
 #include <kr/content/scenario.hpp>
 #include <kr/content/scenario_file.hpp>
@@ -82,7 +83,7 @@ namespace {
         INFO(parsed.error.toString());
         REQUIRE(parsed.ok());
         return kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
-                                          loaded->palette);
+                                          loaded->palette, kr::content::testing::testLogger());
     }
 
     std::string replaced(std::string text, const std::string& from, const std::string& to) {
@@ -141,8 +142,8 @@ TEST_CASE("a palette tile the installation does not define is an error naming th
     trimmed.tileDefinitions.clear();
     const auto parsed = kr::content::parseScenario(kScenario);
     REQUIRE(parsed.ok());
-    const auto result =
-        kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, trimmed, loaded->palette);
+    const auto result = kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, trimmed,
+                                                   loaded->palette, kr::content::testing::testLogger());
     REQUIRE_FALSE(result.ok());
     CHECK(result.error.find("terrain.legend.") != std::string::npos);
     CHECK(result.error.find("is not defined") != std::string::npos);

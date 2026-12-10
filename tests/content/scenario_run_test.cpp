@@ -1,4 +1,5 @@
 #include "scenario_support.hpp"
+#include "test_logger.hpp"
 
 #include <kr/content/command_loop.hpp>
 #include <kr/content/scenario.hpp>
@@ -83,7 +84,7 @@ namespace {
         INFO(parsed.error.toString());
         REQUIRE(parsed.ok());
         auto result = kr::content::buildScenario(parsed.scenario, "test.json", loaded->sim, loaded->import,
-                                                 loaded->palette);
+                                                 loaded->palette, kr::content::testing::testLogger());
         INFO(result.error);
         REQUIRE(result.ok());
         return std::move(*result.scenario);

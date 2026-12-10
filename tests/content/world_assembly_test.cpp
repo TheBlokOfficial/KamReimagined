@@ -1,4 +1,5 @@
 #include "game_packs.hpp"
+#include "test_logger.hpp"
 
 #include <kr/content/original_map.hpp>
 #include <kr/content/world_assembly.hpp>
@@ -131,7 +132,8 @@ TEST_CASE("a world assembled from sim data holds the map's entities", "[game][wo
     INFO(result.error);
     REQUIRE(result.ok());
     kr::content::OriginalMap map = smallMap();
-    const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+    const kr::sim::World world =
+        kr::content::buildWorld(map, *result.data, kSeed, kr::content::testing::testLogger());
     CHECK(world.houses().size() == 1);
     CHECK(world.units().size() == 3); // the serf and the two militia
     CHECK(world.groups().size() == 1);
@@ -152,13 +154,15 @@ TEST_CASE("default goals give each placed hand a survive goal and a victory goal
     using kr::content::DefaultGoals;
     SECTION("no flags, no goals") {
         kr::content::OriginalMap map = smallMap();
-        const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+        const kr::sim::World world =
+            kr::content::buildWorld(map, *result.data, kSeed, kr::content::testing::testLogger());
         CHECK(world.goals(0).empty());
     }
     SECTION("building mission") {
         kr::content::OriginalMap map = smallMap();
         map.defaultGoals = DefaultGoals::Build;
-        const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+        const kr::sim::World world =
+            kr::content::buildWorld(map, *result.data, kSeed, kr::content::testing::testLogger());
         REQUIRE(world.goals(0).size() == 2);
         CHECK(world.goals(0)[0].kind == kr::sim::GoalKind::Survive);
         CHECK(world.goals(0)[1].kind == kr::sim::GoalKind::Victory);
@@ -171,7 +175,8 @@ TEST_CASE("default goals give each placed hand a survive goal and a victory goal
         kr::content::OriginalMap map = smallMap();
         map.defaultGoals = DefaultGoals::Fight;
         map.alliances.push_back({.hand = 0, .other = 1, .alliance = kr::sim::Alliance::Ally});
-        const kr::sim::World world = kr::content::buildWorld(map, *result.data, kSeed);
+        const kr::sim::World world =
+            kr::content::buildWorld(map, *result.data, kSeed, kr::content::testing::testLogger());
         REQUIRE(world.goals(0).size() == 1); // allies are never listed
         CHECK(world.goals(0)[0].nodes[0].houses == 0);
         CHECK(world.goals(0)[0].nodes[0].units != 0);

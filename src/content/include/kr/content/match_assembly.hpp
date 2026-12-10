@@ -3,6 +3,7 @@
 #include <kr/content/match_request.hpp>
 #include <kr/content/original_map.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/sim/world.hpp>
@@ -51,8 +52,8 @@ namespace kr::content {
                                                std::vector<std::string>& notes);
 
     // The world, look, colours and local hand of `request`: the map file with its mission, or a generated
-    // world. The same request always gives the same world.
+    // world. The same request always gives the same world. Problems the world build finds go to `log`.
     [[nodiscard]] AssembleResult assembleMatch(const MatchRequest& request, const SimData& sim,
-                                               const ImportData& importData);
+                                               const ImportData& importData, core::Logger& log);
 
 }

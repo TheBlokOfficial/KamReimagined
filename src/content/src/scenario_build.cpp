@@ -393,7 +393,7 @@ namespace kr::content {
 
     ScenarioLoadResult buildScenario(const ScenarioFile& file, const std::string& source,
                                      const content::SimData& sim, const content::ImportData& importData,
-                                     const data::ScenarioPalette& palette) {
+                                     const data::ScenarioPalette& palette, core::Logger& log) {
         ScenarioLoadResult result;
         data::MapFile mapFile;
         data::MissionScript script;
@@ -448,7 +448,7 @@ namespace kr::content {
             }
         }
         content::PopulatedIds placed;
-        sim::World world = buildWorld(*imported.map, sim, file.seed, &placed, file.fog);
+        sim::World world = buildWorld(*imported.map, sim, file.seed, log, &placed, file.fog);
         const auto missing = [](const auto& list) {
             return std::ranges::any_of(list, [](const auto& id) { return id.empty(); });
         };
@@ -502,7 +502,8 @@ namespace kr::content {
 
     ScenarioLoadResult loadScenario(const std::filesystem::path& path, const content::SimData& sim,
                                     const content::ImportData& importData,
-                                    const data::ScenarioPalette& palette, std::optional<std::uint64_t> seed) {
+                                    const data::ScenarioPalette& palette, core::Logger& log,
+                                    std::optional<std::uint64_t> seed) {
         ScenarioResult parsed = readScenario(path);
         if (!parsed.ok()) {
             ScenarioLoadResult result;
@@ -512,7 +513,7 @@ namespace kr::content {
         if (seed) {
             parsed.scenario.seed = *seed;
         }
-        return buildScenario(parsed.scenario, path.string(), sim, importData, palette);
+        return buildScenario(parsed.scenario, path.string(), sim, importData, palette, log);
     }
 
 }

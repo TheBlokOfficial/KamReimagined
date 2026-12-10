@@ -6,6 +6,7 @@
 // Without commands the player's hand would mostly idle, so a fixed script of plans and orders is issued at
 // fixed ticks through World::enqueue, the path a click takes.
 #include "scenario_support.hpp"
+#include "test_logger.hpp"
 
 #include <kr/ai/classic_controller.hpp>
 #include <kr/content/command_loop.hpp>
@@ -79,7 +80,7 @@ namespace {
         INFO(note);
         REQUIRE(result.ok());
         REQUIRE(note.empty());
-        return kr::content::buildWorld(*result.map, data->sim, kSeed);
+        return kr::content::buildWorld(*result.map, data->sim, kSeed, kr::content::testing::testLogger());
     }
 
     // Plans and orders from the initial world only, so every run issues the same script.
@@ -352,7 +353,8 @@ namespace {
                           kLongMission / (std::string(kLongMission) + ".map");
         request.seed = kSeed;
         request.dynamicFog = dynamicFog;
-        auto assembled = kr::content::assembleMatch(request, gameData().sim, gameData().import);
+        auto assembled = kr::content::assembleMatch(request, gameData().sim, gameData().import,
+                                                    kr::content::testing::testLogger());
         INFO(assembled.error);
         REQUIRE(assembled.ok());
         return std::move(*assembled.setup);
