@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 0/11 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 1/11 | w toku |
 
 ## Plasterki
 
@@ -55,8 +55,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1a | Faza 7 | Składanie meczu ze slotów (człowiek/otwarty/zamknięty, lokacja, drużyna), sojusze przed celami i mgłą, domyślne cele Remake'a, pierwsze mapy MP z instalacji ([mapa](recon/match-loop-recon/7.1-map.md); przed kodem sprawdzić w Remake'u sojusze i domyślne cele map MP) | 450/280 | | | |
 | 7.1b-R | Faza 7 | Research: bezstratne tabele widgetów całego menu multiplayer Remake'a (lista serwerów, okna tworzenia i dołączania, lobby ze wszystkimi panelami, czat), potem przemapowanie 7.1b na plasterki UI 1:1 po ekranie lub panelu (właściciel 10.12; [projekt](design/multiplayer.md) wiersz 7.1b) | ? | | | |
-| 7.2a | Faza 7 | Logger w `core` z wyjściami, podpięty w `main`, aplikacji i powłoce; ostrzeżenia `shell.cpp` na nim ([mapa](recon/match-loop-recon/7.2-map.md)) | 480/275 | w toku | 181 | |
-| 7.2b | Faza 7 | Pozostałe ostrzeżenia na loggerze: `application`, `startup_assets`, `game_ui`, `content` (parametr `Logger&`), `menu`, `platform`, `main` | 495/180 | | | |
+| 7.2b | Faza 7 | Pozostałe ostrzeżenia na loggerze: `application`, `startup_assets`, `game_ui`, `content` (parametr `Logger&`), `menu`, `platform`, `main` ([mapa](recon/match-loop-recon/7.2-map.md)); notatki misji w logu znów oznaczone jako misyjne (7.2a zdjęło prefiks „mission warning:”) | 495/180 | | | |
 | 7.3 | Faza 7 | `net` (wiadomości, loopback) i harmonogram `host`; intencje zamiast bezpośredniego `enqueue`, lista intencji w drodze; D = 1 | ? | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
 | 7.5 | Faza 7 | Wspólna pauza, prędkość i wstrzymanie po wyniku jako żądania do hosta | ? | | | |
