@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 3/21 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 4/22 | w toku |
 
 ## Plasterki
 
@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.1a-2 | Faza 7 | Reszta 7.1a: gra czyta `MapsMP` (`mapsMpDir`), prefiks `mapsmp:` w zapisie, wiersz pochodzenia `MapsMP/` ([handover](recon/match-loop-recon/7.1a-handover.md)) | ? | | | |
 | 7.1b-1 | Faza 7 | Menu MP 1:1 z Remake'iem (właściciel 10.12), research w [mp-menu-recon](recon/mp-menu-recon/): pole edycji (UI-A w `server-list-and-windows.md`; [mapa](recon/mp-menu-recon/7.1b-1-map.md)) | 950/330 | | | |
 | 7.1b-2a | Faza 7 | Lista kolumnowa: kolor i blokada komórki, sprawdzenie ikony; menu podręczne `PopUpMenu` (UI-B; L1 w `lobby.md`; [mapa](recon/mp-menu-recon/7.1b-2-map.md)) | 1050/420 | | | |
 | 7.1b-2b | Faza 7 | `DropColumns` (po 7.1b-2a: kolor i blokada komórki; [mapa](recon/mp-menu-recon/7.1b-2-map.md)) | 1050/480 | | | |
