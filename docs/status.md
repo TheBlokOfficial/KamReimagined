@@ -14,8 +14,8 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | 4: Pętla gry | Menu główne, start misji z menu, cele misji, ekran zwycięstwa i porażki, menu pauzy z zapisem i wczytaniem, odblokowania budynków, dźwięk | ✓ | |
 | 5: Przeciwnik | AI ([#10](design/deviations.md#d10)), zdarzenia misji w deklaratywnym formacie, mgła wojny ([#12](design/deviations.md#d12)); AI i zdarzenia wstrzymane do fazy 12 | ✓ | |
 | 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, dokumentacja wiedzy, importer zasobów etap 1 | ✓ | 0.2 |
-| 7: Pętla meczu | Lobby, presety startu, zwycięstwo, wyniki, rewanż | | 0.3 |
-| 8: Multiplayer | Lockstep na LAN/IP, wykrywanie rozjazdu, powtórki | | 0.4 |
+| 7: Pętla meczu | Host w procesie gry, lobby, zwycięstwo, wyniki, rewanż (bez sieci) | w toku | 0.3 |
+| 8: Multiplayer | Lockstep na LAN/IP przez ENet, serwer dedykowany z logami, wykrywanie rozjazdu, powrót do gry, powtórki | | 0.4 |
 | 9: Edytor | Własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
 | 10: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI | | 0.6 |
 | 11: Generator | Generator map v1, przeplatany z AI | | 0.7 |
@@ -40,6 +40,12 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 |---|---|:---:|:---:|
 | Dokumentacja stanu podsystemów | | 5/7 | ✓ (D3, D4, D7 w backlogu, B-082) |
 
+## Faza 7: etapy
+
+| Etap | ADR | Plasterki | Status |
+|---|---|:---:|:---:|
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 0/11 | w toku |
+
 ## Plasterki
 
 Kolejka: sesja bierze pierwszy niezrobiony. Zrobiony plasterek od razu wychodzi z tabeli (historia w gicie,
@@ -47,7 +53,17 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| P7-R | Faza 7 | Pętla meczu: research zachowania Remake (lobby, presety startu, zwycięstwo, wyniki, rewanż) i notka projektowa wg [ADR-0034](decisions/0034-roadmap-to-1-0.md), potem przegląd i ADR; plasterki dopiero po ADR | ? | | | |
+| 7.1a | Faza 7 | Składanie meczu ze slotów (człowiek/otwarty/zamknięty, lokacja, drużyna), sojusze przed celami i mgłą, domyślne cele Remake'a, pierwsze mapy MP z instalacji | ? | | | |
+| 7.1b | Faza 7 | Minimalna strona lobby (mapa, rodzaj slotu) startuje mecz; wyniki wracają do lobby | ? | | | |
+| 7.2 | Faza 7 | Logger w `core` z wyjściami; ostrzeżenia powłoki na nim | ? | | | |
+| 7.3 | Faza 7 | `net` (wiadomości, loopback) i harmonogram `host`; intencje zamiast bezpośredniego `enqueue`, lista intencji w drodze; D = 1 | ? | | | |
+| 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
+| 7.5 | Faza 7 | Wspólna pauza, prędkość i wstrzymanie po wyniku jako żądania do hosta | ? | | | |
+| 7.6 | Faza 7 | Drużyny, kolory, losowe lokacje, gotowość w stanie lobby | ? | | | |
+| 7.7 | Faza 7 | `Viewpoint` zamiast `localHand`; oglądanie po porażce | ? | | | |
+| 7.8 | Faza 7 | Sprawdzanie celów czeka, aż każda ręka postawi pierwszy magazyn (Remake); scenariusz | ? | | | |
+| 7.9 | Faza 7 | Koniec meczu w formie MP; powrót do lobby zachowuje sloty z nowym seedem | ? | | | |
+| 7.10 | Faza 7 | Host bez grafiki (`server` bez sieci): długi bieg determinizmu, logi, hasz co 10 ticków | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.

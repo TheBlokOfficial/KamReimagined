@@ -1,6 +1,7 @@
 # ADR-0002: Fundamenty symulacji
 
 - **Status:** Accepted (2026-10-18, rewizja 2)
+- **Changed by:** ADR-0041
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
 - **Przegląd:** przegląd w historii gita (`simulation-core.md`)

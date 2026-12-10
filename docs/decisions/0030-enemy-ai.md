@@ -1,6 +1,7 @@
 # ADR-0030: Enemy AI
 
 - **Status:** Accepted
+- **Changed by:** ADR-0041
 - **Date:** 2026-12-04
 - **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after
   design reviews (session 141; [0030-ai-as-player-review.md](../design/reviews/0030-ai-as-player-review.md)); the

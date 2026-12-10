@@ -1,6 +1,7 @@
 # ADR-0034: Roadmap to 1.0
 
 - **Status:** Accepted (2026-12-07)
+- **Changed by:** ADR-0041
 - **Date:** 2026-12-07
 - **Decided by:** user (owner, session 166)
 

@@ -1,6 +1,7 @@
 # ADR-0001: Stos technologiczny
 
 - **Status:** Accepted (2026-10-18, rewizja 2 po uwagach użytkownika)
+- **Changed by:** ADR-0041
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
 

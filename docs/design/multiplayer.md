@@ -1,6 +1,6 @@
 # Multiplayer and match loop (phases 7 and 8)
 
-Design note for review, then owner decisions. Scope: phase 7 "Match loop" and phase 8 "Lockstep multiplayer" of
+Design note; decisions are recorded in [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md). Scope: phase 7 "Match loop" and phase 8 "Lockstep multiplayer" of
 [ADR-0034](../decisions/0034-roadmap-to-1-0.md) (`:21-22`), designed as one whole. Fact base, cited rather than repeated:
 recon [current-state.md](../recon/match-loop-recon/current-state.md), [ai-player.md](../recon/match-loop-recon/ai-player.md),
 [sim-core.md](../recon/match-loop-recon/sim-core.md) (which corrects ai-player.md: commands apply mid-tick N+1),
@@ -85,6 +85,10 @@ Clients run the sim and render; they never run AI.
 stamped with its hand (ADR-0030 `:31-34`, `:43-44`; option A of recon ai-player). In phases 7-8 the controller set holds
 only mission controllers (`ClassicController` from a mission's `AiSetup`). Phase 10 adds an `AI` slot kind whose
 controller is our own AI; it plugs into the same set and scheduler, so nothing in the host changes.
+
+The phase-10 AI plans from what it observes in `PlayerView`, not from what it sent. A sent command is an intent with a
+deadline; an intent not visible in the view after the deadline expires and is re-planned. Nothing is rejected by the
+host: a house site taken first by another player simply fails in the sim.
 
 **Room owner.** On a dedicated server the host is not a player, so lobby rights (map, slot kinds, kick, start, the
 drop button) belong to a room owner: the first human, passed on when they leave, as Remake (match-network.md:52-53).
@@ -265,8 +269,9 @@ target and, as Remake's `AI.Defeat(False)`, shows no defeat line (m4).
 Phase 8. The host keeps the dropped slot for the match (Q10). A reconnecting peer first assembles the match from
 `MatchStart`, because loading needs a world with the same rules (`world_save.cpp:532-534`); then it loads the host's
 snapshot of key k with `World::visit(LoadArchive)` (`world_save.cpp:529-550`), receives every sealed bundle with key ≥ k
-(M10) and catches up at the catch-up cap. Host migration (Remake: first client becomes host; ADR-0030 checkpoint
-`:102-107`) matters only for a host inside a game client (Q11).
+(M10) and catches up at the catch-up cap. There is no host migration (Q11; Remake passes the host to the first
+client, ADR-0030 checkpoint `:102-107`). When the host inside a game client leaves, every client writes an automatic
+save of the match at a drained point (as the MP save above); the match resumes by loading it under a new host.
 
 ## Linux server and determinism gate
 
@@ -316,54 +321,10 @@ waiting overlay and drop after 15 s, drop → defeat, hash compare and desync ha
 
 M5 (passive AI on most MP maps) and the skirmish parts of m6 are moot: lobby matches have no AI slot before phase 10.
 
-## Open questions for the owner
+## Decisions
 
-1. **Temporary classic AI in skirmish:** put `ClassicController` into AI slots on fight maps from phase 7, so solo has
-   an opponent before phase 10? Recommendation: no. Most MP maps lack `SET_AI_*` lines, so it would sit passive; it
-   needs throwaway rules (which maps, fog, slot flags) that phase 10 replaces; the host already takes phase 10's AI
-   without rework.
-2. **AI input delay:** in network play controllers' commands carry the match's input delay, 2-32 ticks (Remake: none,
-   the AI acts inside the tick). Recommendation: accept and list as a deviation; the alternative, AI on every peer, is
-   rejected by ADR-0030 `:143-144` (same call boundary and AI determinism everywhere). Solo keeps one tick.
-3. **Dedicated server in phase 8** vs ADR-0034 `:22` "Relay server later": recommendation: build the dedicated server
-   in phase 8 (the same host code in a headless target, the owner's decision for a server with logs); a relay stays
-   later; amend ADR-0034 in the modules ADR.
-4. **ENet:** upstream 1.3.18 or the `zpl-c` fork 2.7.3? Recommendation: the fork, pinned by tag and hash (tech note §7).
-5. **Modules:** rework `net`, add `host` and a `server` app target (one ADR)? Recommendation: yes.
-6. **Which MP maps ship:** recommendation: fight and build maps without `.script` (#48) and without coop or AI-only
-   locations, with licence files checked and a `MapsMP/` provenance row next to ADR-0035 `:32-34`'s `Maps/` row.
-7. **Hash cadence:** every 10 ticks first, per tick after a benchmark? Recommendation: yes.
-8. **Shared world in solo** vs two worlds? Recommendation: shared, stepped by the session.
-9. **MP save:** at a drained point or a new "sealed bundles" container block? Recommendation: drained point.
-10. **Reconnect:** restore control, or keep Remake's defeat on drop with reconnect as spectator only? Recommendation:
-    restore control while the host has not yet confirmed the drop.
-11. **Host migration:** none in phase 8? Recommendation: none.
-12. **Map download in the lobby** (Remake has it)? Recommendation: later; phase 8 requires the same map files.
-
-## Player-visible deviations to add to deviations.md
-
-- Solo skirmish uses the same lobby as multiplayer (Remake: a single-map list with no slots).
-- Until phase 10 the lobby has no AI slots (Remake: Classic and Advanced AI); from phase 10 one `AI` kind runs our AI,
-  with no Classic/Advanced choice (extends #10).
-- AI commands in network play carry the input delay (if Q2 is accepted).
-- A desync stops the match with a message and diagnostic saves instead of a crash report.
-- "Back to lobby" after results keeps the slots for a rematch with a new seed (Remake: vote save or leave).
-- No host migration; no map download (if Q11 and Q12 go as recommended).
-- Reconnect restores control (if Q10 goes as recommended).
-
-## Documentation inconsistencies for the ADR
-
-- ADR-0030 `:49-51` says `content` does not link `ai`; it does (`src/content/CMakeLists.txt:2`, `controller_set.cpp:1`,
-  `:36`); `overview.md:40`, `:52` already record it.
-- ADR-0002 `:122` lists `ai` in the world hash; ADR-0030 `:71-75` and `save_file.hpp:111-125` keep controller state outside it.
-- ADR-0002 `:36` says commands of tick N run in tick N; the code applies them mid-tick N+1 (`world.cpp:1001-1015`).
-- ADR-0002 `:125` plans a per-tick MP hash; no production hash call exists (recon sim-core §4).
-- `world.hpp:726-728` says queued commands are not state and a load drops them; they are saved and hashed (`world_save.cpp:510-526`).
-- ADR-0030 `:81` "its own seeded RNG"; the AI uses the sim's stateless `RngDomain::Ai` (`player_view.cpp:153-159`).
-- ADR-0030 `:61` lists equipping and a 108-tick mayor; the controller has neither (`classic_controller.hpp:57-86`).
-- `overview.md:44` lists logging in `core`; none exists (`src/core/CMakeLists.txt:1-6`); ADR-0001 `:31` (spdlog, to be
-  confirmed) closes in favour of an own logger.
-- `overview.md:51` (`net` responsibilities) and `:55` (`game` "bez `net`") change with the modules ADR.
-- ADR-0034 `:21` and `docs/status.md:17` list start presets (dropped by the owner); ADR-0034 `:21` puts AI slots in
-  phase 7, which move to phase 10.
-- ADR-0034 `:22` "Relay server later" vs the phase 8 dedicated server (Q3).
+The owner accepted every recommendation of the open questions (2026-12-10); the decisions and the documentation
+corrections are in [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md), the player-visible deviations in
+[deviations.md](deviations.md) (#82-#89). The "Q" numbers in the text above are the questions of the review round
+(Q1 AI slots, Q2 AI delay, Q3 dedicated server, Q4 ENet fork, Q5 modules, Q6 MP maps, Q7 hash cadence, Q8 shared world,
+Q9 drained-point save, Q10 reconnect, Q11 host migration, Q12 map download).

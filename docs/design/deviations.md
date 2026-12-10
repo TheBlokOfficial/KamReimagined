@@ -32,6 +32,22 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#66 Minimapa:** drogi w neutralnym kolorze, cywile pominięci ([ADR-0032](../decisions/0032-minimap.md)). Dynamiczny widok (minimapa i kamera przycięte do odkrytego obszaru) wycofany 09.12.2026 ([ADR-0039](../decisions/0039-classic-minimap-only.md)): obszar kamery i kadr minimapy to cała mapa jak w Remake'u; krawędzie widoku są blokowane na granicy mapy, nigdy popychane, a oddalanie kończy się, gdy obie osie oprą się o granicę.
 <a id="d67"></a>
 - **#67 Serwer multiplayer:** serwer lokalny z gry jak w Remake'u oraz osobny build serwera dedykowanego (kierunek, realizacja z multiplayerem).
+<a id="d82"></a>
+- **#82 Opóźnienie komend AI w sieci:** komendy kontrolerów AI w grze sieciowej mają takie samo opóźnienie wejścia jak zamiary graczy (2–32 ticków); w Remake'u AI działa wewnątrz ticka bez opóźnienia. Solo: jeden tick. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d83"></a>
+- **#83 Potyczka solo w tym samym lobby co multiplayer:** jedna strona lobby ze slotami (człowiek, otwarty, zamknięty); w Remake'u potyczka solo to lista map bez slotów. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d84"></a>
+- **#84 Sloty AI dopiero w fazie 10:** do fazy 10 lobby nie ma slotów AI (potyczka solo nie ma przeciwnika); od fazy 10 jeden rodzaj slotu `AI` uruchamia nasze AI, bez wyboru Classic/Advanced z Remake'a (rozszerza #10). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d85"></a>
+- **#85 Rozjazd stanu (desync):** mecz zatrzymuje się z komunikatem i diagnostycznymi zapisami zamiast raportu awarii jak w Remake'u. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d86"></a>
+- **#86 Powrót do lobby po wynikach:** zachowuje sloty do rewanżu z nowym ziarnem (Remake: głosowanie nad zapisem albo wyjście). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d87"></a>
+- **#87 Brak migracji hosta i pobierania map:** gdy host wyjdzie z gry, każdy klient dostaje automatyczny zapis meczu w uzgodnionym punkcie, z którego mecz można wznowić wczytaniem pod nowym hostem (Remake przekazuje hosta pierwszemu klientowi; nowy host za NAT bywa nieosiągalny z internetu). Mapy muszą być te same u wszystkich; pobieranie mapy od hosta (jest w Remake'u) później, poza fazami 7–8. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d88"></a>
+- **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+<a id="d89"></a>
+- **#89 Bez czasu pokoju:** czasu pokoju z multiplayera Remake'a nie ma; start wyznacza mapa (bez presetów startu). Poza zakresem, backlog B-088. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 
 ## Interfejs i menu
 

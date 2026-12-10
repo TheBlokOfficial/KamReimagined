@@ -1,6 +1,7 @@
 # ADR-0035: Runtime packs and the provenance manifest
 
 - **Status:** Accepted (2026-12-08)
+- **Changed by:** ADR-0041
 - **Date:** 2026-12-08
 - **Decided by:** user (owner; Q1–Q6 and review finding 10 of the A1 design)
 
