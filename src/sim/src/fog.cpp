@@ -370,7 +370,13 @@ namespace kr::sim {
         diff(m_unitSources, units, false, houseTypes,
              [&](EntityId<Unit> id, const Unit& unit) -> std::optional<FogSource> {
                  const auto type = static_cast<std::size_t>(unit.type);
-                 if (unit.owner >= kMaxPlayers || isDeadOrDying(unit) || type >= definitions.stats.size()) {
+                 if (unit.owner >= kMaxPlayers || type >= definitions.stats.size()) {
+                     return std::nullopt;
+                 }
+                 // A dying unit keeps its sight until its corpse is gone, so the death animation and sound
+                 // are seen; one dying inside a house has no animation, and a vanishing one is gone.
+                 if (isDeadOrDying(unit) &&
+                     (!std::holds_alternative<DieTask>(unit.task) || unit.insideHouse)) {
                      return std::nullopt;
                  }
                  const TilePos tile = unit.logicalTile();
