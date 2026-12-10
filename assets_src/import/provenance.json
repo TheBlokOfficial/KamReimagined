@@ -154,6 +154,11 @@
       "basis": "asset-provenance.md:26: Remake's Maps folder (ADR-0035 point 6: rows only)"
     },
     {
+      "source": "MapsMP/",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's MapsMP folder (ADR-0035 point 6: rows only)"
+    },
+    {
       "source": "Campaigns/",
       "provenance": "remake",
       "basis": "asset-provenance.md:26: Remake's Campaigns folder (ADR-0035 point 6: rows only)"

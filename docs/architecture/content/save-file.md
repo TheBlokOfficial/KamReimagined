@@ -50,7 +50,7 @@ next save). Controller `kind` and `version` values are not validated: an unknown
 that tick, so a replay reproduces the hand and the order of the original issue.
 
 **Map path.** `header.mapPath` is the map file; the mission's text files lie beside it, and an empty path means no
-mission texts. The shell stores it relative to the maps or campaigns folder (`maps:<rel>`, `campaigns:<rel>`, see
+mission texts. The shell stores it relative to the maps, multiplayer maps or campaigns folder (`maps:<rel>`, `mapsmp:<rel>`, `campaigns:<rel>`, see
 `relativeToRoots` in `src/game/src/shell.cpp`), so a save survives the game folder moving; the container keeps the
 string as given.
 
