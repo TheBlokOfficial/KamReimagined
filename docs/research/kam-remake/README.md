@@ -111,6 +111,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [match-lobby.md](match-lobby.md) | Menu | Multiplayer lobby, slot types, start validation, start presets, peacetime (phase 7, lobby half) |
 | [menu-single-map.md](menu-single-map.md) | Menu | Single-player map list screen |
 | [match-end.md](match-end.md) | Match | Match end: victory and defeat in skirmish and MP, results screens, return to lobby, disconnect (P7-R(b)) |
+| [match-network.md](match-network.md) | Match | In-match MP features: chat, pause and speed, ping, desync, disconnect and reconnect, host migration, replays, spectators, server (P7-R(c), partial) |
 | [map-file.md](map-file.md) | Map | `.map` file read byte by byte |
 | [map-objects-render.md](map-objects-render.md) | Map | Drawing map objects: trees, stones, bushes, corn, vines |
 | [tile-overlays.md](tile-overlays.md) | Map | Tile overlays: roads, digging stages, fields |
