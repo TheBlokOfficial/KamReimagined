@@ -4,7 +4,6 @@
 #include <kr/platform/recycle.hpp>
 
 #include <algorithm>
-#include <cstdio>
 #include <ctime>
 #include <limits>
 #include <tuple>
@@ -50,9 +49,9 @@ namespace kr::menu {
 
     LoadPage::LoadPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                        std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
-                       std::string lastSave)
-        : m_savesDir(std::move(savesDir)), m_fingerprint(fingerprint), m_lastSave(std::move(lastSave)),
-          m_incompatibleText(texts.text(data::kTextSaveIncompatible)),
+                       std::string lastSave, core::Logger& log)
+        : m_log(log), m_savesDir(std::move(savesDir)), m_fingerprint(fingerprint),
+          m_lastSave(std::move(lastSave)), m_incompatibleText(texts.text(data::kTextSaveIncompatible)),
           m_unreadableText(texts.text(data::kTextSaveUnreadable)) {
         tree.addLabel({kPageWidth / 2 - 200, 50, 400, 20}, texts.text(317), ui::FontId::Outline, page,
                       ui::TextAlign::Center);
@@ -250,8 +249,8 @@ namespace kr::menu {
         const std::filesystem::path path = selectedPath();
         const std::size_t index = static_cast<std::size_t>(m_selected);
         if (!path.empty() && !platform::moveToRecycleBin(path)) {
-            std::fprintf(stderr, "warning: could not move %s to the recycle bin; the save is kept\n",
-                         path.string().c_str());
+            m_log.log(core::LogLevel::Warning, "could not move {} to the recycle bin; the save is kept",
+                      path.string());
         }
         scan(tree); // also closes the popup, keeps the order; forgets the last save when it is gone
         if (!m_entries.empty()) {

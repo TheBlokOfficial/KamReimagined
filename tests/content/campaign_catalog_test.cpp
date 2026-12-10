@@ -1,5 +1,7 @@
 // CampaignCatalog::scan over a temporary Campaigns folder: malformed info.cmp, missing mission files and
 // duplicate ids.
+#include "test_logger.hpp"
+
 #include <kr/content/campaign_catalog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -52,7 +54,8 @@ TEST_CASE("CampaignCatalog skips malformed, incomplete and duplicate-id campaign
     addMission(root / "E_evil", "../x");
 
     const std::vector<std::string> chain{"eng"};
-    const kr::content::CampaignCatalog catalog = kr::content::CampaignCatalog::scan(root, chain);
+    const kr::content::CampaignCatalog catalog =
+        kr::content::CampaignCatalog::scan(root, chain, kr::content::testing::testLogger());
     REQUIRE(catalog.campaigns().size() == 1);
     CHECK(catalog.campaigns()[0].id == "AAA");
     CHECK(catalog.campaigns()[0].folder.filename() == "A_good");

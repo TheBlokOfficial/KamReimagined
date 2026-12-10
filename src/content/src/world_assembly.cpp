@@ -76,7 +76,7 @@ namespace kr::content {
         // outcome(t, lost)], a survive goal count(t, set, >=, 1). A goal whose set is missing or names a
         // type past the masks is dropped with a warning.
         void setMissionGoals(sim::World& world, const std::vector<MissionGoal>& goals,
-                             const data::GoalSets& sets) {
+                             const data::GoalSets& sets, core::Logger& log) {
             std::array<std::vector<sim::Goal>, kMaxPlayers> byHand;
             for (const MissionGoal& goal : goals) {
                 if (goal.hand >= kMaxPlayers || goal.target >= kMaxPlayers || !handPlaced(world, goal.hand) ||
@@ -96,9 +96,9 @@ namespace kr::content {
                 }
                 if (set == nullptr || std::popcount(count.houses) != std::ssize(set->houses) ||
                     std::popcount(count.units) != std::ssize(set->unitTypes)) {
-                    std::fprintf(stderr,
-                                 "warning: goal condition %u of player %u is not supported, dropped\n",
-                                 unsigned{goal.condition}, unsigned{goal.hand});
+                    log.log(core::LogLevel::Warning,
+                            "goal condition {} of player {} is not supported, dropped",
+                            unsigned{goal.condition}, unsigned{goal.hand});
                     continue;
                 }
                 if (goal.kind == MissionGoalKind::Survive) {
@@ -116,7 +116,7 @@ namespace kr::content {
             }
             for (std::uint8_t hand = 0; hand < kMaxPlayers; ++hand) {
                 if (!byHand[hand].empty() && !world.setGoals(hand, std::move(byHand[hand]))) {
-                    std::fprintf(stderr, "warning: the goals of player %u were rejected\n", unsigned{hand});
+                    log.log(core::LogLevel::Warning, "the goals of player {} were rejected", unsigned{hand});
                 }
             }
         }
@@ -499,8 +499,8 @@ namespace kr::content {
         return makeWorld(sim::Terrain(1, 1), data, seed);
     }
 
-    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, PopulatedIds* ids,
-                          sim::FogMode fog) {
+    sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed, core::Logger& log,
+                          PopulatedIds* ids, sim::FogMode fog) {
         sim::World world = makeWorld(std::move(map.terrain), data, matchSeed);
         // ADR-0030: a SET_AI_PLAYER hand is Ai, so its group orders carry OrderSource::Ai; the rest stay
         // Human.
@@ -515,11 +515,11 @@ namespace kr::content {
         // After populating: which hands the mission gave anything decides which goals count.
         std::vector<MissionGoal> goals = map.goals;
         addDefaultGoals(world, map.defaultGoals, goals);
-        setMissionGoals(world, goals, data.goalSets);
+        setMissionGoals(world, goals, data.goalSets, log);
         // The events' groups are taken once, at start (ADR-0031): by the ids just placed.
         if (!world.setMissionEvents(toSimEvents(map.events, map.groups, placed.groups, data.houseTypes,
                                                 data.unitDefinitions.types))) {
-            std::fprintf(stderr, "warning: the mission's events are invalid, dropped\n");
+            log.log(core::LogLevel::Warning, "the mission's events are invalid, dropped");
         }
         world.setChartPeriod(map.fightMode ? kFightChartPeriod : kBuildChartPeriod);
         world.startFog(fog);
@@ -541,11 +541,10 @@ namespace kr::content {
         }
         // The mission's start actions (ADR-0031 E6) go here.
         if (failures != PopulateFailures{}) {
-            std::fprintf(stderr,
-                         "warning: %zu houses, %zu fields, %zu units and %zu groups were not inserted, %zu "
-                         "group orders not given\n",
-                         failures.houses, failures.fields, failures.units, failures.groups,
-                         failures.groupOrders);
+            log.log(core::LogLevel::Warning,
+                    "{} houses, {} fields, {} units and {} groups were not inserted, {} "
+                    "group orders not given",
+                    failures.houses, failures.fields, failures.units, failures.groups, failures.groupOrders);
         }
         return world;
     }

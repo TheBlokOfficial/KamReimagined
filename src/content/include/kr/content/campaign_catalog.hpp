@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/core/logger.hpp>
 #include <kr/data/campaign_info.hpp>
 
 #include <filesystem>
@@ -31,11 +32,13 @@ namespace kr::content {
     // The campaigns in a Campaigns directory: one folder per campaign with a readable info.cmp whose mission
     // folders hold their .dat. Others are skipped; a missing directory gives an empty catalogue. Sorted by
     // folder name. `languageChain` is the language codes in lookup order, as for MapCatalog; a text comes
-    // from the first text.<code>.libx (campaign) or <ID><nn>.<code>.libx (mission) that has it.
+    // from the first text.<code>.libx (campaign) or <ID><nn>.<code>.libx (mission) that has it. A folder
+    // whose id an earlier folder already uses is skipped with a warning on `log`.
     class CampaignCatalog {
     public:
         [[nodiscard]] static CampaignCatalog scan(const std::filesystem::path& campaignsDir,
-                                                  std::span<const std::string> languageChain);
+                                                  std::span<const std::string> languageChain,
+                                                  core::Logger& log);
 
         [[nodiscard]] const std::vector<CampaignEntry>& campaigns() const noexcept { return m_campaigns; }
 

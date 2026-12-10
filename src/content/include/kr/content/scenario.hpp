@@ -3,6 +3,7 @@
 #include <kr/content/command_loop.hpp>
 #include <kr/content/scenario_file.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/scenario_palette.hpp>
 #include <kr/sim/world.hpp>
@@ -58,18 +59,19 @@ namespace kr::content {
     };
 
     // Translates a parsed scenario; `source` names it in errors. A name the palette or the data files do
-    // not know, a place outside the map and anything the import rejects or warns about is an error.
+    // not know, a place outside the map and anything the import rejects or warns about is an error. The
+    // world build's own warnings go to `log`.
     [[nodiscard]] ScenarioLoadResult buildScenario(const ScenarioFile& file, const std::string& source,
                                                    const content::SimData& sim,
                                                    const content::ImportData& importData,
-                                                   const data::ScenarioPalette& palette);
+                                                   const data::ScenarioPalette& palette, core::Logger& log);
 
     // Reads and parses `path`, then buildScenario(). `seed`, if given, replaces the file's seed (the game's
     // --seed); the seed is world state, so it has to be known when the world is built.
     [[nodiscard]] ScenarioLoadResult loadScenario(const std::filesystem::path& path,
                                                   const content::SimData& sim,
                                                   const content::ImportData& importData,
-                                                  const data::ScenarioPalette& palette,
+                                                  const data::ScenarioPalette& palette, core::Logger& log,
                                                   std::optional<std::uint64_t> seed = std::nullopt);
 
     // Queues every order from `cursor` on whose tick is the world's tickCount(), in file order, each as

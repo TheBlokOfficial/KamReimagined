@@ -2,13 +2,13 @@
 
 #include "minimap.hpp"
 
+#include <kr/core/logger.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/tile_look_conversion.hpp>
 #include <kr/game/data_file_policy.hpp>
 
-#include <cstdio>
 #include <string>
 
 namespace kr::game {
@@ -18,10 +18,11 @@ namespace kr::game {
         // The trees pack comes from Trees_a.rxx, Trees.rxx with soft shadows (map-objects-render.md §4).
         // Objects are optional here although a missing pack means a broken build (ADR-0035): without their
         // sprites the game still runs, only without them. mapelem is part of the simulation data.
-        void loadMapObjectAssets(const std::filesystem::path& packDir, StartupAssets& assets) {
+        void loadMapObjectAssets(const std::filesystem::path& packDir, StartupAssets& assets,
+                                 core::Logger& log) {
             auto trees = data::readSpritePack(packDir / "sprites" / "trees.krpk");
             if (!trees.ok()) {
-                std::fprintf(stderr, "warning: %s; map objects are not drawn\n", trees.message.c_str());
+                log.log(core::LogLevel::Warning, "{}; map objects are not drawn", trees.message);
                 return;
             }
             assets.trees = std::move(trees.value);
@@ -29,10 +30,10 @@ namespace kr::game {
 
         // The units pack comes from Units_a.rxx, Units.rxx with soft shadows, like the trees and houses; its
         // sprites carry the body bounds. Optional: without it the units stay in the world but are not drawn.
-        void loadUnitSprites(const std::filesystem::path& packDir, StartupAssets& assets) {
+        void loadUnitSprites(const std::filesystem::path& packDir, StartupAssets& assets, core::Logger& log) {
             auto units = data::readSpritePack(packDir / "sprites" / "units.krpk");
             if (!units.ok()) {
-                std::fprintf(stderr, "warning: %s; units are not drawn\n", units.message.c_str());
+                log.log(core::LogLevel::Warning, "{}; units are not drawn", units.message);
                 return;
             }
             assets.units = std::move(units.value);
@@ -41,10 +42,10 @@ namespace kr::game {
         // The gui pack (from GUI_a.rxx) again for the world layer (cursor marks, plan markup, fences,
         // tablets); the UI reads its own copy. Its plan, fence and tablet sprites have soft shadows where
         // GUI.rxx has a dither (sprite-soft-shadows.md). Optional.
-        void loadGuiSprites(const std::filesystem::path& packDir, StartupAssets& assets) {
+        void loadGuiSprites(const std::filesystem::path& packDir, StartupAssets& assets, core::Logger& log) {
             auto gui = data::readSpritePack(packDir / "sprites" / "gui.krpk");
             if (!gui.ok()) {
-                std::fprintf(stderr, "warning: %s; cursor marks are not drawn\n", gui.message.c_str());
+                log.log(core::LogLevel::Warning, "{}; cursor marks are not drawn", gui.message);
                 return;
             }
             assets.gui = std::move(gui.value);
@@ -56,12 +57,12 @@ namespace kr::game {
         // the caller uses the result only when it is ok().
         template <typename Result>
         bool acceptDataFile(const std::filesystem::path& path, const Result& result, const char* consequence,
-                            std::string& error) {
+                            std::string& error, core::Logger& log) {
             switch (classifyDataFile(path, result.ok())) {
             case DataFileState::Loaded:
                 return true;
             case DataFileState::Missing:
-                std::fprintf(stderr, "warning: %s; %s\n", result.error.toString().c_str(), consequence);
+                log.log(core::LogLevel::Warning, "{}; {}", result.error.toString(), consequence);
                 return true;
             case DataFileState::Invalid:
                 break;
@@ -73,10 +74,10 @@ namespace kr::game {
         // Our own data files the game can run without: their absence only leaves roads out. A file that is
         // there but broken stops the game.
         bool loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets,
-                                  std::string& error) {
+                                  std::string& error, core::Logger& log) {
             const auto overlaysPath = options.dataDir / "terrain" / "overlays.json";
             auto overlays = data::readTileOverlayRules(overlaysPath);
-            if (!acceptDataFile(overlaysPath, overlays, "roads and dig stages are not drawn", error)) {
+            if (!acceptDataFile(overlaysPath, overlays, "roads and dig stages are not drawn", error, log)) {
                 return false;
             }
             if (overlays.ok()) {
@@ -84,7 +85,7 @@ namespace kr::game {
             }
             const auto minimapPath = options.dataDir / "ui" / "minimap.json";
             const auto minimap = data::readMinimapSettings(minimapPath);
-            if (!acceptDataFile(minimapPath, minimap, "the minimap uses its default colours", error)) {
+            if (!acceptDataFile(minimapPath, minimap, "the minimap uses its default colours", error, log)) {
                 return false;
             }
             if (minimap.ok()) {
@@ -92,8 +93,8 @@ namespace kr::game {
             }
             const auto maturityPath = options.dataDir / "ui" / "maturity.json";
             const auto maturity = data::readMaturity(maturityPath);
-            if (!acceptDataFile(maturityPath, maturity, "every game area is greyed out in player mode",
-                                error)) {
+            if (!acceptDataFile(maturityPath, maturity, "every game area is greyed out in player mode", error,
+                                log)) {
                 return false;
             }
             if (maturity.ok()) {
@@ -104,10 +105,10 @@ namespace kr::game {
 
     }
 
-    std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir) {
+    std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir, core::Logger& log) {
         auto houses = data::readSpritePack(packDir / "sprites" / "houses.krpk");
         if (!houses.ok()) {
-            std::fprintf(stderr, "warning: %s; houses are not drawn\n", houses.message.c_str());
+            log.log(core::LogLevel::Warning, "{}; houses are not drawn", houses.message);
             return {};
         }
         return std::move(houses.value);
@@ -122,7 +123,7 @@ namespace kr::game {
     }
 
     std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options, std::string& error,
-                                                   const LoadStepCallback& onStep) {
+                                                   core::Logger& log, const LoadStepCallback& onStep) {
         const auto step = [&onStep, &error](std::string_view caption) {
             if (onStep && !onStep(caption)) {
                 error = "loading stopped";
@@ -140,7 +141,7 @@ namespace kr::game {
             return std::nullopt;
         }
         for (const std::string& warning : simData.warnings) {
-            std::fprintf(stderr, "warning: unit.dat: %s\n", warning.c_str());
+            log.log(core::LogLevel::Warning, "unit.dat: {}", warning);
         }
         auto importData = content::loadImportData(options.dataDir, packDir, *simData.data);
         if (!importData.ok()) {
@@ -148,7 +149,7 @@ namespace kr::game {
             return std::nullopt;
         }
         for (const std::string& warning : importData.warnings) {
-            std::fprintf(stderr, "warning: %s\n", warning.c_str());
+            log.log(core::LogLevel::Warning, "{}", warning);
         }
         auto maskTiles = data::maskImageTiles(importData.data->transitions);
         if (!maskTiles.ok()) {
@@ -195,16 +196,16 @@ namespace kr::game {
         if (!step("Reading tree sprites ...")) {
             return std::nullopt;
         }
-        loadMapObjectAssets(packDir, assets);
+        loadMapObjectAssets(packDir, assets, log);
         if (!step("Reading unit sprites ...")) {
             return std::nullopt;
         }
-        loadUnitSprites(packDir, assets);
+        loadUnitSprites(packDir, assets, log);
         if (!step("Reading GUI sprites ...")) {
             return std::nullopt;
         }
-        loadGuiSprites(packDir, assets);
-        if (!loadOptionalGameData(options, assets, error)) {
+        loadGuiSprites(packDir, assets, log);
+        if (!loadOptionalGameData(options, assets, error, log)) {
             return std::nullopt;
         }
         return assets;

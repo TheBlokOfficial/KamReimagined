@@ -3,6 +3,7 @@
 #include "minimap.hpp"
 
 #include <kr/content/map_preview.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/rxx_file.hpp>
@@ -67,23 +68,25 @@ namespace kr::game {
 
     // The language list, the texts of the language chain and the fonts from the packs of `packDir` (all font
     // atlases for a locale that needsFullFonts or when `fullFonts` is set), plus our own texts from
-    // `<ownDataDir>/texts/ui_texts.json` behind them (a broken file only warns). Warns on stderr and returns
+    // `<ownDataDir>/texts/ui_texts.json` behind them (a broken file only warns). Warns on `log` and returns
     // nullopt when a file is missing or broken.
     [[nodiscard]] std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& packDir,
                                                            const std::filesystem::path& ownDataDir,
-                                                           std::string_view language, bool fullFonts);
+                                                           std::string_view language, bool fullFonts,
+                                                           core::Logger& log);
 
     // The gui and guimain sprite packs of `packDir` plus loadUiLanguage(). Same failure rule.
     [[nodiscard]] std::optional<UiFiles> loadUiAssets(const std::filesystem::path& packDir,
                                                       const std::filesystem::path& ownDataDir,
-                                                      std::string_view language, bool fullFonts);
+                                                      std::string_view language, bool fullFonts,
+                                                      core::Logger& log);
 
     class GameUi {
     public:
         // Needs the GL context. `houses` is Houses_a.rxx, for the flags of the UI atlas (may be empty).
         // Warns and returns nullopt when the renderer cannot be built.
-        [[nodiscard]] static std::optional<GameUi> create(UiFiles assets,
-                                                          std::span<const data::RxxSprite> houses);
+        [[nodiscard]] static std::optional<GameUi>
+        create(UiFiles assets, std::span<const data::RxxSprite> houses, core::Logger& log);
 
         // The UI scale the player chose (DisplaySettings::uiScale); takes effect at the next frameScale().
         void setChosenScale(int scale) noexcept { m_chosenScale = scale; }

@@ -2,6 +2,7 @@
 // reveals iff alliance(X, Y) is Ally, directed and not transitive. Some missions hold one-sided or chained
 // alliances (OFL05, TCK05, VAS03), which a symmetric grouping would get wrong. Needs KR_KAM_REMAKE_DIR.
 #include "scenario_support.hpp"
+#include "test_logger.hpp"
 
 #include <kr/content/original_map.hpp>
 #include <kr/content/world_assembly.hpp>
@@ -80,7 +81,8 @@ TEST_CASE("Campaign missions: each hand's fog adds the reveals of the hands that
             alliance.alliance = kr::sim::Alliance::Enemy;
         }
         kr::sim::World world =
-            kr::content::buildWorld(*result.map, data->sim, 1, nullptr, kr::sim::FogMode::Dynamic);
+            kr::content::buildWorld(*result.map, data->sim, 1, kr::content::testing::testLogger(), nullptr,
+                                    kr::sim::FogMode::Dynamic);
         // Hands past the last one that owns a unit or takes part in an alliance neither see nor receive.
         std::uint8_t hands = 0;
         world.units().forEachAlive([&hands](kr::sim::EntityId<kr::sim::Unit>, const kr::sim::Unit& unit) {
@@ -111,8 +113,8 @@ TEST_CASE("Campaign missions: each hand's fog adds the reveals of the hands that
                                 : 0;
             }
         }
-        const kr::sim::World unallied =
-            kr::content::buildWorld(alone, data->sim, 1, nullptr, kr::sim::FogMode::Dynamic);
+        const kr::sim::World unallied = kr::content::buildWorld(
+            alone, data->sim, 1, kr::content::testing::testLogger(), nullptr, kr::sim::FogMode::Dynamic);
         const FogMasks own = readFog(unallied, hands);
 
         for (std::uint8_t y = 0; y < hands; ++y) {

@@ -41,7 +41,7 @@ namespace kr::content {
     }
 
     AssembleResult assembleMatch(const MatchRequest& request, const SimData& sim,
-                                 const ImportData& importData) {
+                                 const ImportData& importData, core::Logger& log) {
         std::vector<std::string> notes;
         std::optional<OriginalMap> map;
         if (request.mapPath.empty()) {
@@ -103,7 +103,7 @@ namespace kr::content {
                             " is a computer player in the mission; a human plays it instead");
             map->aiSetups[*request.hand].reset();
         }
-        sim::World world = buildWorld(*map, sim, request.seed, nullptr,
+        sim::World world = buildWorld(*map, sim, request.seed, log, nullptr,
                                       request.dynamicFog ? sim::FogMode::Dynamic : sim::FogMode::Classic);
         const std::uint8_t localHand = chooseLocalHand(world, request.hand, notes);
         if (request.color) {

@@ -8,6 +8,7 @@
 // `fc base.txt cut.txt`. Any difference is a behaviour change.
 #include "scenario_checks.hpp"
 #include "scenario_support.hpp"
+#include "test_logger.hpp"
 
 #include <kr/content/original_map.hpp>
 #include <kr/content/scenario_expect.hpp>
@@ -90,7 +91,7 @@ namespace {
         auto result = kr::content::loadMapFile(path, data->import.transitions, &rules, note);
         INFO(result.error);
         REQUIRE(result.ok());
-        return kr::content::buildWorld(*result.map, data->sim, kSeed);
+        return kr::content::buildWorld(*result.map, data->sim, kSeed, kr::content::testing::testLogger());
     }
 
     // Kept in step with makeScript in mission_determinism_test.cpp; the dump is only useful when both runs

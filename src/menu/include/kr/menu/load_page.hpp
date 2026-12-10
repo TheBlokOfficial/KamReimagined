@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/save_file.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/menu/save_catalog.hpp>
 #include <kr/ui/popup.hpp>
@@ -23,10 +24,11 @@ namespace kr::menu {
     class LoadPage {
     public:
         // `fingerprint` is the running game's content::rulesFingerprint(), empty in a silent run, where no
-        // save is loadable. `lastSave` is the name selected when the page opens, if listed.
+        // save is loadable. `lastSave` is the name selected when the page opens, if listed. `log` (which must
+        // outlive the page) receives the warning when a save cannot be deleted.
         LoadPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                  std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
-                 std::string lastSave);
+                 std::string lastSave, core::Logger& log);
 
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
@@ -57,6 +59,7 @@ namespace kr::menu {
         void select(ui::UiTree& tree, int key);
         void deleteSelected(ui::UiTree& tree);
 
+        core::Logger& m_log;
         std::filesystem::path m_savesDir;
         std::optional<std::uint64_t> m_fingerprint;
         std::string m_lastSave;

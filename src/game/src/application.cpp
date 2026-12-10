@@ -3,6 +3,7 @@
 #include "startup_assets.hpp"
 
 #include <kr/audio/audio.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/settings.hpp>
@@ -18,7 +19,6 @@
 #include <array>
 #include <cctype>
 #include <chrono>
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -40,7 +40,8 @@ namespace kr::game {
         // Map objects, houses and units in one layer (ADR-0007 point 4, ADR-0008 point 5); an archive whose
         // files are missing is empty. Needs the GL context; a failure only leaves all three out, like
         // missing files.
-        std::optional<render::WorldSpriteLayer> createWorldSpriteLayer(const StartupAssets& assets) {
+        std::optional<render::WorldSpriteLayer> createWorldSpriteLayer(const StartupAssets& assets,
+                                                                       core::Logger& log) {
             if (assets.trees.empty() && assets.houses.empty() && assets.units.empty()) {
                 return std::nullopt;
             }
@@ -48,8 +49,8 @@ namespace kr::game {
                 assets.trees, assets.houses, assets.units, assets.gui};
             auto sprites = render::SpriteRenderer::create(archives);
             if (!sprites.ok()) {
-                std::fprintf(stderr, "warning: %s; map objects, houses and units are not drawn\n",
-                             sprites.error.c_str());
+                log.log(core::LogLevel::Warning, "{}; map objects, houses and units are not drawn",
+                        sprites.error);
                 return std::nullopt;
             }
             return render::WorldSpriteLayer(
@@ -72,7 +73,7 @@ namespace kr::game {
         // into the match, and the rest follow it. Without the folder or a sound device the game runs silent.
         // Silent runs (--frames, --scenario) stay silent.
         std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options,
-                                                 const data::AudioSettings& settings) {
+                                                 const data::AudioSettings& settings, core::Logger& log) {
             if (!shouldPersistSettings(options)) {
                 return nullptr;
             }
@@ -86,56 +87,57 @@ namespace kr::game {
             }
             std::ranges::sort(tracks, {}, [](const std::filesystem::path& file) { return file.filename(); });
             if (tracks.empty()) {
-                std::fprintf(stderr, "warning: no music found in the packs' music folder; no music\n");
+                log.log(core::LogLevel::Warning, "no music found in the packs' music folder; no music");
                 return nullptr;
             }
             auto created = audio::Audio::create({});
             if (!created.ok()) {
-                std::fprintf(stderr, "warning: %s; no sound\n", created.error.c_str());
+                log.log(core::LogLevel::Warning, "{}; no sound", created.error);
                 return nullptr;
             }
             applyAudioSettings(*created.audio, settings); // before the track, so it starts at its volume
             if (const std::string playError = created.audio->startPlaylist(std::move(tracks));
                 !playError.empty()) {
-                std::fprintf(stderr, "warning: %s; no music\n", playError.c_str());
+                log.log(core::LogLevel::Warning, "{}; no music", playError);
                 return nullptr;
             }
             return std::move(created.audio);
         }
 
-        // Prints how long each start-up phase took to stderr, per thread ("lane"), so the GPU upload's
+        // Logs how long each start-up phase took, per thread ("lane"), so the GPU upload's
         // chunking (B-057b) is sized from measurements.
         class StartupClock {
         public:
-            StartupClock() : StartupClock("main", Clock::now()) {}
+            explicit StartupClock(core::Logger& log) : StartupClock(log, "main", Clock::now()) {}
 
             // A clock for another thread, counting the total from the same start.
-            [[nodiscard]] StartupClock lane(const char* name) const { return {name, m_start}; }
+            [[nodiscard]] StartupClock lane(const char* name) const { return {*m_log, name, m_start}; }
 
             // The time since the previous mark (or the lane's creation) as `phase`.
             void mark(std::string_view phase) {
                 const Clock::time_point now = Clock::now();
-                std::fprintf(stderr, "startup: %s: %.*s: %s ms\n", m_lane, static_cast<int>(phase.size()),
-                             phase.data(), milliseconds(now - m_last).c_str());
+                m_log->log(core::LogLevel::Info, "startup: {}: {}: {} ms", m_lane, phase,
+                           milliseconds(now - m_last));
                 m_last = now;
             }
 
             void total() const {
-                std::fprintf(stderr, "startup: menu ready after %s ms\n",
-                             milliseconds(Clock::now() - m_start).c_str());
+                m_log->log(core::LogLevel::Info, "startup: menu ready after {} ms",
+                           milliseconds(Clock::now() - m_start));
             }
 
         private:
             using Clock = std::chrono::steady_clock;
 
-            StartupClock(const char* lane, Clock::time_point start)
-                : m_lane(lane), m_start(start), m_last(Clock::now()) {}
+            StartupClock(core::Logger& log, const char* lane, Clock::time_point start)
+                : m_log(&log), m_lane(lane), m_start(start), m_last(Clock::now()) {}
 
             static std::string milliseconds(Clock::duration duration) {
                 return std::to_string(
                     std::chrono::duration_cast<std::chrono::milliseconds>(duration).count());
             }
 
+            core::Logger* m_log;
             const char* m_lane;
             Clock::time_point m_start;
             Clock::time_point m_last;
@@ -172,7 +174,8 @@ namespace kr::game {
         // sprites), so the loading page can be drawn while the rest loads. Touches no GL, so it may run on a
         // worker thread; `stop` ends it between steps, leaving `assets` empty.
         void loadStartupFiles(const ApplicationOptions& options, const UiRequest& request, LoadedFiles& files,
-                              LoadProgress& progress, const std::stop_token& stop, StartupClock clock) {
+                              LoadProgress& progress, const std::stop_token& stop, StartupClock clock,
+                              core::Logger& log) {
             std::string current;
             const auto step = [&](std::string_view caption) {
                 if (!current.empty()) {
@@ -186,20 +189,20 @@ namespace kr::game {
             };
             if (step("Reading interface ...")) {
                 files.ui = loadUiAssets(options.dataDir / "packs", options.dataDir, request.language,
-                                        request.fullFonts);
+                                        request.fullFonts, log);
             }
             if (files.ui && step("Reading campaigns ...")) {
                 loadCampaignImages(options.campaignsDir, *files.ui);
             }
             if (step("Reading Houses_a.rxx ...")) {
-                files.houses = loadHouseSprites(options.dataDir / "packs");
+                files.houses = loadHouseSprites(options.dataDir / "packs", log);
             }
             {
                 const std::scoped_lock lock(progress.mutex);
                 progress.uiReady = true;
             }
             if (!stop.stop_requested()) {
-                files.assets = loadStartupAssets(options, files.error, step);
+                files.assets = loadStartupAssets(options, files.error, log, step);
             }
             if (!current.empty()) {
                 clock.mark(current);
@@ -228,7 +231,7 @@ namespace kr::game {
         std::optional<int> runLoadingScreen(platform::Window& window, const ApplicationOptions& options,
                                             const UiRequest& request, const data::Settings& settings,
                                             LoadedFiles& files, std::optional<GameUi>& ui,
-                                            StartupClock& clock) {
+                                            StartupClock& clock, core::Logger& log) {
             LoadProgress progress;
             std::optional<menu::LoadingScreen> screen;
             bool uiTaken = false;
@@ -236,7 +239,7 @@ namespace kr::game {
                 uiTaken = true;
                 clock.mark("waiting for the UI files");
                 if (files.ui) {
-                    ui = GameUi::create(std::move(*files.ui), files.houses);
+                    ui = GameUi::create(std::move(*files.ui), files.houses, log);
                     files.ui.reset();
                 }
                 if (ui) {
@@ -245,9 +248,9 @@ namespace kr::game {
                 }
                 clock.mark("UI renderer (pack + upload)");
             };
-            std::jthread loader([&options, &request, &files, &progress,
+            std::jthread loader([&options, &request, &files, &progress, &log,
                                  lane = clock.lane("loader")](const std::stop_token& stop) {
-                loadStartupFiles(options, request, files, progress, stop, lane);
+                loadStartupFiles(options, request, files, progress, stop, lane, log);
             });
             const auto frame = [&] {
                 window.pollEvents();
@@ -305,15 +308,15 @@ namespace kr::game {
     }
 
     int runApplication(const ApplicationOptions& options, core::Logger& logger) {
-        StartupClock clock;
+        StartupClock clock(logger);
         // Read once here: the window opens at the remembered size, and the shell keeps the value.
         data::Settings settings;
         if (shouldPersistSettings(options)) {
             data::JsonError settingsError;
             settings = data::readSettings(options.settingsPath, &settingsError);
             if (!settingsError.empty()) {
-                std::fprintf(stderr, "warning: settings file ignored, defaults used: %s\n",
-                             settingsError.toString().c_str());
+                logger.log(core::LogLevel::Warning, "settings file ignored, defaults used: {}",
+                           settingsError.toString());
             }
         }
         // An explicit --lang beats the stored language, which beats the default.
@@ -321,9 +324,9 @@ namespace kr::game {
             options.languageGiven || settings.language.empty() ? options.language : settings.language;
         const UiRequest uiRequest{language, settings.display.loadFullFonts};
         auto created = platform::Window::create(settings.display.windowWidth, settings.display.windowHeight,
-                                                std::string(core::engineName()));
+                                                std::string(core::engineName()), logger);
         if (!created.ok()) {
-            std::fprintf(stderr, "error: %s\n", created.error.c_str());
+            logger.log(core::LogLevel::Error, "{}", created.error);
             return 1;
         }
         platform::Window& window = *created.window;
@@ -342,21 +345,22 @@ namespace kr::game {
             window.show();
             clock.mark("window shown");
             std::optional<int> exitCode =
-                runLoadingScreen(window, options, uiRequest, settings, files, ui, clock);
+                runLoadingScreen(window, options, uiRequest, settings, files, ui, clock, logger);
             if (exitCode) {
                 return *exitCode;
             }
         } else {
             // Silent runs (--frames, --scenario) load in place, with no loading page and no extra frame.
             LoadProgress unread;
-            loadStartupFiles(options, uiRequest, files, unread, std::stop_token{}, clock.lane("loader"));
+            loadStartupFiles(options, uiRequest, files, unread, std::stop_token{}, clock.lane("loader"),
+                             logger);
             if (files.ui) {
-                ui = GameUi::create(std::move(*files.ui), files.houses);
+                ui = GameUi::create(std::move(*files.ui), files.houses, logger);
             }
             window.show();
         }
         if (!files.assets) {
-            std::fprintf(stderr, "error: %s\n", files.error.c_str());
+            logger.log(core::LogLevel::Error, "{}", files.error);
             return 1;
         }
         std::optional<StartupAssets>& assets = files.assets;
@@ -369,11 +373,11 @@ namespace kr::game {
                                       .tiles = assets->importData.tileDefinitions,
                                       .overlays = assets->overlays ? &*assets->overlays : nullptr});
         if (!terrainRenderer.ok()) {
-            std::fprintf(stderr, "error: %s\n", terrainRenderer.error.c_str());
+            logger.log(core::LogLevel::Error, "{}", terrainRenderer.error);
             return 1;
         }
         clock.mark("terrain renderer (pack + upload)");
-        auto sprites = createWorldSpriteLayer(*assets);
+        auto sprites = createWorldSpriteLayer(*assets, logger);
         clock.mark("world sprites (pack + upload)");
         // The sprites now live on the GPU; the game data (sim, importData) stays for the whole run.
         assets->tileset = {};
@@ -385,7 +389,7 @@ namespace kr::game {
         assets->units = {};
         assets->gui = {};
         // Declared before the shell, so the music outlives it and keeps playing into a match.
-        const auto music = startMusic(options, settings.audio);
+        const auto music = startMusic(options, settings.audio, logger);
         clock.mark("music");
         // The shell owns the window, so the renderers built above are destroyed before it.
         Shell shell(options, settings, logger, music.get(), std::move(*created.window), std::move(*assets),

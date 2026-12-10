@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/core/logger.hpp>
 #include <kr/platform/input.hpp>
 
 #include <cstdint>
@@ -50,13 +51,15 @@ namespace kr::platform {
     struct WindowCreateResult;
 
     // A resizable OS window with a current OpenGL 4.6 core context (vsync on; debug context with a
-    // GL_KHR_debug callback printing to stderr in Debug builds) and the GL functions loaded.
+    // GL_KHR_debug callback logging to `logger` in Debug builds) and the GL functions loaded.
     //
     // The window owns the GLFW library lifetime, which is process-wide: create at most one Window at a time,
-    // and use it only from the thread that created it.
+    // and use it only from the thread that created it. `logger` receives the window style and the GL debug
+    // messages; it is kept by the GL context and must outlive the window.
     class Window {
     public:
-        [[nodiscard]] static WindowCreateResult create(int width, int height, std::string_view title);
+        [[nodiscard]] static WindowCreateResult create(int width, int height, std::string_view title,
+                                                       core::Logger& logger);
 
         Window(Window&& other) noexcept;
         Window& operator=(Window&& other) noexcept;

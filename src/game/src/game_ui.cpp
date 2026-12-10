@@ -1,5 +1,6 @@
 #include "game_ui.hpp"
 
+#include <kr/core/logger.hpp>
 #include <kr/data/locales_json.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
@@ -7,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -21,14 +21,14 @@ namespace kr::game {
         constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{"outline", "grey", "metal",
                                                                               "game",    "mini", "antiqua"};
 
-        void warnNoUi(const std::filesystem::path& path, const std::string& reason) {
-            std::fprintf(stderr, "warning: cannot load '%s': %s; the game starts without UI\n",
-                         path.string().c_str(), reason.c_str());
+        void warnNoUi(core::Logger& log, const std::filesystem::path& path, const std::string& reason) {
+            log.log(core::LogLevel::Warning, "cannot load '{}': {}; the game starts without UI",
+                    path.string(), reason);
         }
 
         // A pack error already names its file.
-        void warnNoUi(const std::string& message) {
-            std::fprintf(stderr, "warning: %s; the game starts without UI\n", message.c_str());
+        void warnNoUi(core::Logger& log, const std::string& message) {
+            log.log(core::LogLevel::Warning, "{}; the game starts without UI", message);
         }
 
         // The cursor image of `sprite` with binary alpha like the Remake's cursors (a pixel is either
@@ -53,13 +53,13 @@ namespace kr::game {
 
     std::optional<UiFiles> loadUiAssets(const std::filesystem::path& packDir,
                                         const std::filesystem::path& ownDataDir, std::string_view language,
-                                        bool fullFonts) {
+                                        bool fullFonts, core::Logger& log) {
         UiFiles assets;
         // The gui pack is GUI_a.rxx, as Remake loads it with soft shadows on; it differs from GUI.rxx only in
         // the shadows of the world-markup ids (sprite-soft-shadows.md).
         auto gui = data::readSpritePack(packDir / "sprites" / "gui.krpk");
         if (!gui.ok()) {
-            warnNoUi(gui.message);
+            warnNoUi(log, gui.message);
             return std::nullopt;
         }
         assets.gui = std::move(gui.value);
@@ -67,12 +67,12 @@ namespace kr::game {
         // The main menu's sprites.
         auto guiMain = data::readSpritePack(packDir / "sprites" / "guimain.krpk");
         if (!guiMain.ok()) {
-            warnNoUi(guiMain.message);
+            warnNoUi(log, guiMain.message);
             return std::nullopt;
         }
         assets.guiMain = std::move(guiMain.value);
 
-        auto text = loadUiLanguage(packDir, ownDataDir, language, fullFonts);
+        auto text = loadUiLanguage(packDir, ownDataDir, language, fullFonts, log);
         if (!text) {
             return std::nullopt;
         }
@@ -100,25 +100,25 @@ namespace kr::game {
 
     std::optional<UiLanguage> loadUiLanguage(const std::filesystem::path& packDir,
                                              const std::filesystem::path& ownDataDir,
-                                             std::string_view language, bool fullFonts) {
+                                             std::string_view language, bool fullFonts, core::Logger& log) {
         const std::filesystem::path textsDir = packDir / "texts";
         UiLanguage assets;
         const std::filesystem::path localesPath = textsDir / "locales.json";
         const auto locales = data::readLocalesJson(localesPath);
         if (!locales.ok()) {
-            warnNoUi(locales.error.toString());
+            warnNoUi(log, locales.error.toString());
             return std::nullopt;
         }
         assets.language = std::string(language);
         const data::LocaleInfo* locale = locales.list.find(assets.language);
         if (locale == nullptr) {
-            std::fprintf(stderr, "warning: unknown language '%s' (see %s); using eng\n",
-                         assets.language.c_str(), localesPath.string().c_str());
+            log.log(core::LogLevel::Warning, "unknown language '{}' (see {}); using eng", assets.language,
+                    localesPath.string());
             assets.language = "eng";
             locale = locales.list.find(assets.language);
         }
         if (locale == nullptr) {
-            warnNoUi(localesPath, "no eng locale");
+            warnNoUi(log, localesPath, "no eng locale");
             return std::nullopt;
         }
 
@@ -131,7 +131,7 @@ namespace kr::game {
             if (text.ok()) {
                 libraries.push_back(std::move(text.libraries.front()));
             } else if (libraries.empty()) {
-                warnNoUi(text.error.toString());
+                warnNoUi(log, text.error.toString());
                 return std::nullopt;
             }
         }
@@ -143,7 +143,7 @@ namespace kr::game {
                 assets.texts.append(std::move(library));
             }
         } else {
-            std::fprintf(stderr, "warning: own texts ignored: %s\n", own.error.toString().c_str());
+            log.log(core::LogLevel::Warning, "own texts ignored: {}", own.error.toString());
         }
         for (const data::LocaleInfo& info : locales.list.locales) {
             if (std::filesystem::exists(textsDir / ("game_texts." + info.code + ".json"))) {
@@ -155,13 +155,13 @@ namespace kr::game {
             locale->needsFullFonts || fullFonts ? data::FntxAtlasSet::All : data::FntxAtlasSet::FirstOnly;
         const auto fonts = data::readPack(packDir / "fonts.krpk");
         if (!fonts.ok()) {
-            warnNoUi(fonts.message);
+            warnNoUi(log, fonts.message);
             return std::nullopt;
         }
         for (std::size_t i = 0; i < ui::kFontCount; ++i) {
             auto font = data::readFontFromPack(fonts.pack, kFontFileNames[i], atlasSet);
             if (!font.ok()) {
-                warnNoUi(font.message);
+                warnNoUi(log, font.message);
                 return std::nullopt;
             }
             assets.fonts[i] = std::move(font.value);
@@ -214,10 +214,11 @@ namespace kr::game {
         }
     }
 
-    std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses) {
+    std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses,
+                                         core::Logger& log) {
         auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain, assets.campaigns);
         if (!renderer.ok()) {
-            std::fprintf(stderr, "warning: %s; the game starts without UI\n", renderer.error.c_str());
+            log.log(core::LogLevel::Warning, "{}; the game starts without UI", renderer.error);
             return std::nullopt;
         }
         return GameUi(std::move(*renderer.renderer), std::move(assets), houses);

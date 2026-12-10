@@ -1,5 +1,6 @@
 // assembleMatch: the one way the command line, the menu and the tests turn a request into a match.
 #include "scenario_support.hpp"
+#include "test_logger.hpp"
 
 #include <kr/ai/classic_controller.hpp>
 #include <kr/content/controller_set.hpp>
@@ -44,8 +45,10 @@ TEST_CASE("the same request and seed give the same world", "[content][match]") {
                                .seed = kSeed,
                                .hand = std::nullopt,
                                .color = std::nullopt};
-    const auto first = kr::content::assembleMatch(request, data->sim, data->import);
-    const auto second = kr::content::assembleMatch(request, data->sim, data->import);
+    const auto first =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
+    const auto second =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
     INFO(first.error);
     REQUIRE(first.ok());
     REQUIRE(second.ok());
@@ -66,7 +69,8 @@ TEST_CASE("a mission request builds the world the mission loader builds", "[cont
                                .seed = kSeed,
                                .hand = std::nullopt,
                                .color = std::nullopt};
-    const auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
+    const auto assembled =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
     INFO(assembled.error);
     REQUIRE(assembled.ok());
 
@@ -76,7 +80,8 @@ TEST_CASE("a mission request builds the world the mission loader builds", "[cont
     auto loaded = kr::content::loadMapFile(tsk04Path(), data->import.transitions, &rules, note);
     REQUIRE(loaded.ok());
     REQUIRE(note.empty());
-    const kr::sim::World expected = kr::content::buildWorld(*loaded.map, data->sim, kSeed);
+    const kr::sim::World expected =
+        kr::content::buildWorld(*loaded.map, data->sim, kSeed, kr::content::testing::testLogger());
 
     CHECK(stateHash(assembled.setup->world) == stateHash(expected));
     CHECK(assembled.setup->localHand == 0);
@@ -95,7 +100,8 @@ TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[c
     request.mapPath = fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "Campaigns" / "The Shattered Kingdom" /
                       "TSK01" / "TSK01.map";
     request.seed = kSeed;
-    const auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
+    const auto assembled =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
     INFO(assembled.error);
     REQUIRE(assembled.ok());
     const kr::content::MatchSetup& setup = *assembled.setup;
@@ -123,7 +129,8 @@ TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[c
 
     // The local choice wins: --hand on a computer hand makes it human, with a warning.
     request.hand = 2;
-    const auto chosen = kr::content::assembleMatch(request, data->sim, data->import);
+    const auto chosen =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
     REQUIRE(chosen.ok());
     CHECK(chosen.setup->localHand == 2);
     CHECK_FALSE(chosen.setup->aiSetups[2].has_value());
@@ -146,7 +153,8 @@ TEST_CASE("a campaign mission's AI hands walk idle groups to their defence posit
                       "TSK19" / "TSK19.map";
     request.seed = kSeed;
     const auto run = [&](kr::content::ControllerSet& controllers) {
-        auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
+        auto assembled =
+            kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
         INFO(assembled.error);
         REQUIRE(assembled.ok());
         controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
@@ -194,7 +202,8 @@ TEST_CASE("a map path that cannot be read is an error naming it", "[content][mat
     }
     MatchRequest request;
     request.mapPath = fs::path("no_such_dir") / "missing.map";
-    const auto assembled = kr::content::assembleMatch(request, data->sim, data->import);
+    const auto assembled =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
     CHECK_FALSE(assembled.ok());
     CHECK(assembled.error.find("missing.map") != std::string::npos);
 }
@@ -246,7 +255,8 @@ TEST_CASE("a campaign mission's events file reaches its world and fires in tick 
     fs::remove_all(eventsDir);
     REQUIRE(loaded.ok());
     REQUIRE(loaded.map->events.events.size() == 1);
-    kr::sim::World world = kr::content::buildWorld(*loaded.map, data->sim, kSeed);
+    kr::sim::World world =
+        kr::content::buildWorld(*loaded.map, data->sim, kSeed, kr::content::testing::testLogger());
     for (int tick = 0; tick < 9; ++tick) {
         world.tick();
     }

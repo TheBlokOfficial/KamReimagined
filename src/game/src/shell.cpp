@@ -103,8 +103,8 @@ namespace kr::game {
         // The --scenario file as a world, with the palette that sits next to the game's other data files. The
         // error names the file and the JSON path, as content::loadScenario() reports it.
         std::optional<content::Scenario> loadStartingScenario(const ApplicationOptions& options,
-                                                              const StartupAssets& assets,
-                                                              std::string& error) {
+                                                              const StartupAssets& assets, std::string& error,
+                                                              core::Logger& log) {
             const std::filesystem::path palettePath = options.dataDir / "scenarios" / "palette.json";
             const data::ScenarioPaletteResult palette = data::readScenarioPalette(palettePath);
             if (!palette.ok()) {
@@ -112,7 +112,7 @@ namespace kr::game {
                 return std::nullopt;
             }
             content::ScenarioLoadResult loaded = content::loadScenario(
-                options.scenarioPath, assets.sim, assets.importData, palette.palette, options.matchSeed);
+                options.scenarioPath, assets.sim, assets.importData, palette.palette, log, options.matchSeed);
             if (!loaded.ok()) {
                 error = "cannot load scenario: " + loaded.error;
                 return std::nullopt;
@@ -539,9 +539,9 @@ namespace kr::game {
                        m_assets.importData, m_assets.mapPreviewRules, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint,
-                       content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain()),
+                       content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain(), m_log),
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
-                       data::areaAccess(m_assets.maturity, playerMode()), !playerMode());
+                       data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_log);
     }
 
     // Precedence: the command-line flag, then the Options setting, then the build default.
@@ -559,7 +559,7 @@ namespace kr::game {
         // The old texts and fonts stay when the files cannot be read (a warning is printed). Fonts already
         // full stay full until the next start.
         if (auto language = loadUiLanguage(m_options.dataDir / "packs", m_options.dataDir, code,
-                                           m_settings.display.loadFullFonts || m_ui->fontsFull())) {
+                                           m_settings.display.loadFullFonts || m_ui->fontsFull(), m_log)) {
             m_ui->setLanguage(std::move(*language));
         }
         if (m_soundDirector) {
@@ -648,7 +648,7 @@ namespace kr::game {
         bool fromMenu = false; // only menu matches are saved, never --map or --scenario (m13-map D6)
         std::optional<Transition> restart; // what the results screen's Restart does; none: no button
         if (!m_options.scenarioPath.empty()) {
-            scenario = loadStartingScenario(m_options, m_assets, error);
+            scenario = loadStartingScenario(m_options, m_assets, error, m_log);
             if (scenario) {
                 // The scenario's world is built with its seed already (--seed replaced the file's in
                 // loadScenario).
@@ -668,7 +668,7 @@ namespace kr::game {
             }
             matchSeed = request.seed;
             content::AssembleResult assembled =
-                content::assembleMatch(request, m_assets.sim, m_assets.importData);
+                content::assembleMatch(request, m_assets.sim, m_assets.importData, m_log);
             if (assembled.ok()) {
                 setup = std::move(assembled.setup);
             } else {
@@ -736,14 +736,12 @@ namespace kr::game {
             world.setHandController(localHand, sim::HandController::Human);
         }
         for (const std::string& note : notes) {
-            // The notes carry their own "warning: " prefix; the logger adds the level.
-            constexpr std::string_view kPrefixes[] = {"warning: ", "mission warning: "};
+            // The notes carry their own prefix; the logger adds the level. A warning of the mission script
+            // keeps its "mission warning: " text, so it is told apart from the shell's own warnings.
+            constexpr std::string_view kWarning = "warning: ";
             std::string_view text = note;
-            for (const std::string_view prefix : kPrefixes) {
-                if (text.starts_with(prefix)) {
-                    text.remove_prefix(prefix.size());
-                    break;
-                }
+            if (text.starts_with(kWarning)) {
+                text.remove_prefix(kWarning.size());
             }
             m_log.log(core::LogLevel::Warning, "{}", text);
         }

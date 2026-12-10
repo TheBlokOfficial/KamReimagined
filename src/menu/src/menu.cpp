@@ -24,7 +24,7 @@ namespace kr::menu {
                const data::MenuMemory& memory, data::Settings& settings, const LanguageList& languages,
                std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
                content::CampaignCatalog campaigns, std::vector<std::string> campaignImageFolders,
-               bool unlockCampaigns, const data::AreaAccess& access, bool developerMode)
+               bool unlockCampaigns, const data::AreaAccess& access, bool developerMode, core::Logger& log)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
@@ -40,7 +40,7 @@ namespace kr::menu {
           m_campaignMap(m_tree, m_pages[static_cast<std::size_t>(Page::CampaignMap)], texts,
                         std::move(campaignImageFolders), savesDir, unlockCampaigns),
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
-                 fingerprint, memory.lastSave) {
+                 fingerprint, memory.lastSave, log) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;

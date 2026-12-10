@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/original_map.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/ai_tactics.hpp>
 #include <kr/data/build_menu.hpp>
 #include <kr/data/deposit_table.hpp>
@@ -107,11 +108,12 @@ namespace kr::content {
     [[nodiscard]] sim::World makeRulesWorld(const SimData& data, std::uint64_t seed = 0);
 
     // Houses first, then units and groups in mission order (ADR-0008 point 4). The mission import already
-    // checked every place, so anything populateWorld() cannot insert is a bug and is reported on stderr.
-    // Takes the map's terrain. `ids`, if given, receives the entities as populateWorld() reports them.
-    // Ends with sim::World::startFog(`fog`), so fog sharing follows the mission's alliances.
+    // checked every place, so anything populateWorld() cannot insert is a bug and is reported on `log`, as
+    // are goals and events the world rejects. Takes the map's terrain. `ids`, if given, receives the entities
+    // as populateWorld() reports them. Ends with sim::World::startFog(`fog`), so fog sharing follows the
+    // mission's alliances.
     [[nodiscard]] sim::World buildWorld(OriginalMap& map, const SimData& data, std::uint64_t matchSeed,
-                                        PopulatedIds* ids = nullptr,
+                                        core::Logger& log, PopulatedIds* ids = nullptr,
                                         sim::FogMode fog = sim::FogMode::Classic);
 
 }
