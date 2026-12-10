@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 2/11 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 2/20 | w toku |
 
 ## Plasterki
 
@@ -54,7 +54,15 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1a | Faza 7 | Składanie meczu ze slotów (człowiek/otwarty/zamknięty, lokacja, drużyna), sojusze przed celami i mgłą, domyślne cele Remake'a, pierwsze mapy MP z instalacji ([mapa](recon/match-loop-recon/7.1-map.md), poprawiona przez [research sojuszy i celów](recon/match-loop-recon/7.1a-alliances-goals.md)) | 450/280 | | | |
-| 7.1b-R | Faza 7 | Research: bezstratne tabele widgetów całego menu multiplayer Remake'a (lista serwerów, okna tworzenia i dołączania, lobby ze wszystkimi panelami, czat), potem przemapowanie 7.1b na plasterki UI 1:1 po ekranie lub panelu (właściciel 10.12; [projekt](design/multiplayer.md) wiersz 7.1b) | ? | | | |
+| 7.1b-1 | Faza 7 | Menu MP 1:1 z Remake'iem (właściciel 10.12), research w [mp-menu-recon](recon/mp-menu-recon/): pole edycji (UI-A w `server-list-and-windows.md`) | ? | | | |
+| 7.1b-2 | Faza 7 | Lista kolumnowa i `DropColumns`, menu podręczne `PopUpMenu` (UI-B; L1 w `lobby.md`) | ? | | | |
+| 7.1b-3 | Faza 7 | Strona listy serwerów z panelem szczegółów; serwer główny jako tekst zastępczy offline, port chroniony przed pustą wartością (UI-C, UI-D) | ? | | | |
+| 7.1b-4 | Faza 7 | Okna tworzenia serwera, dołączania po IP i hasła (UI-E) | ? | | | |
+| 7.1b-5 | Faza 7 | Szkielet strony lobby i okno ustawień pokoju (L2) | ? | | | |
+| 7.1b-6 | Faza 7 | Panel graczy (L3; reguły w `lobby-rules.md`, stan z 7.6) | ? | | | |
+| 7.1b-7 | Faza 7 | Panel ustawień meczu: mapy, podgląd, opcje (L4) | ? | | | |
+| 7.1b-8 | Faza 7 | Czat (L5; parser znaczników kolorów niezbadany, `controls.md` sekcja 6) | ? | | | |
+| 7.1b-9 | Faza 7 | Menu gracza, pobieranie map, panel losowej mapy (L6, `lobby-rmg.md`) | ? | | | |
 | 7.3 | Faza 7 | `net` (wiadomości, loopback) i harmonogram `host`; intencje zamiast bezpośredniego `enqueue`, lista intencji w drodze; D = 1 | ? | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
 | 7.5 | Faza 7 | Wspólna pauza, prędkość i wstrzymanie po wyniku jako żądania do hosta | ? | | | |

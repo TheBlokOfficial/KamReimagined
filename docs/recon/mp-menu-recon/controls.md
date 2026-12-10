@@ -74,8 +74,39 @@ Observable: bevel (default alphas) over the whole control; text at x+4, y+3, wid
 
 ## 6. Remaining (not read)
 
-- Memo.Add markup rules and ScrollPanel visibility rules (coordinator's addition): not read.
+- Memo.Add and ScrollPanel: read, see section 7 below. Still open from it: the `[$RRGGBB]`/`[]` colour markup parser is
+  not in `KM_ControlsMemo.pas` (Memo only stores text); it lives in the font code (`gRes.Fonts[...].WordWrap` and the
+  text renderer), not read.
 - Sprite pixel sizes (rxGuiMain 15/73/74/75/77/79/86, rxGui 59/60/590/591/132): the RXX files are binary; sizes need the project's importer.
-- `TKMShape` default colours; `TKMNumericEdit` (used by the RMG seed field); `KM_ControlsMemo` Add markup; `TKMMemo` scroll behaviour beyond `campaign-ui-widgets.md:42`.
+- `TKMShape` default colours; `TKMNumericEdit` (used by the RMG seed field).
 - Comparison with the project's `widgets.hpp`/`edit_box.hpp`/`popup.hpp` behaviour.
 - No changelog entry after r16397 checked for these controls (the gui-widgets note covers the 17-21 entries: none touch UI).
+
+## 7. `TKMMemo.Add` and `TKMScrollPanel` rules (`KM_ControlsMemo.pas`, `KM_ControlsScroll.pas`)
+
+Memo (all Observable):
+- `Add(item)` appends `'|'` (only when the text is not empty) and then the item to the stored text, so `|` is the
+  line break in KaM text; it then re-runs `SetText` and `UpdateScrollBar` and fires `OnChange` (Memo:460-472).
+- `SetText` stores the text and reformats: with word wrap, the font wraps to `Width - scrollbarWidth - 8` (the
+  `True` argument and `IndentAfterNL` are passed to the font's `WordWrap`); every `|` is then replaced by a newline
+  and the result becomes the row list (Memo:209-221). Colour markup is not handled here (open, see section 6).
+- Scroll bar: page size = `Height div itemHeight`; max = rows - visible rows; visible only when the memo is visible
+  and max differs from min (Memo:231-238).
+- Auto-scroll (`fScrollDown` memos, i.e. chat): after an add the view jumps to the bottom only if the thumb was within
+  2 positions of the old maximum; otherwise it stays (Memo:240-244). Other memos keep their position (:246).
+- `Clear` empties text and rows, resets selection, updates the scroll bar, fires `OnChange` (Memo:475-484).
+  `ScrollToBottom` sets top index to the row count, which clamps to the bottom (:487-490).
+
+ScrollPanel:
+- Children added to it go to an inner child panel; each child's height, width, position, visibility and enable
+  changes re-trigger the scroll update; the panel never reacts while it is itself not visible (Scroll:449-464, 524-533).
+- Vertical bar is shown (`fScrollBarV.Visible`) only when the children's bounding height plus top and bottom padding
+  exceeds the clip height; its max = children height - clip height + paddings, page size = clip height. When it
+  fits, position resets to 0 and the panel returns to the clip top (Scroll:598-621).
+- When the bar appears or disappears the child panel width changes by 20 px (bar width) (Scroll:624-628).
+- The bar's own height = panel height minus its top and bottom pads (Scroll:623).
+- Wheel: scrolls vertically if vertical scrolling is enabled and its bar is visible, else horizontally likewise, else
+  default (Scroll:490-498). The horizontal bar follows the same rules (`UpdateScrollH`, Scroll:542-581, not read in
+  detail).
+- When shown with left or top padding > 0 the bars are set to the padding position (Scroll:469-487).
+

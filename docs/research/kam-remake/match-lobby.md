@@ -72,7 +72,11 @@ built that way. (Observable, by absence in `KM_GUIMenuLobby.pas`.) Any such pres
 deviation, owner's decision.
 
 **Peacetime (Observable).**
-- Setting: minutes, 0 to 300, step 5 (`KM_GUIMenuLobby.pas:635-638`, :1165). Default 0 (:1102).
+- Setting: minutes, 0 to 120, step 5 (`TKMTrackBar.Create(..., 0, 120)`, `KM_GUIMenuLobby.pas:635-638`; the track bar
+  clamps its position and any range to its own min..max, `KM_ControlsTrackBar.pas:130-142`). The `EnsureRange(...,
+  0, 300)` at `KM_GUIMenuLobby.pas:1165` is only a defensive clamp the UI can never reach. For a new game the room
+  filter may narrow the range further (`:1663-1664`); for a saved game the range is reset to 0..120 (`:1666`). Default
+  0 (:1102).
 - Speed during peacetime (`SpeedPT`) and after (`SpeedAfterPT`): only enabled when peacetime > 0 (:1204, :2605).
 - Disabled when the map sets `BlockPeacetime` (:2602-2604), and coop forces it to 0 (:2661-2663).
 - Peacetime ends at `Peacetime * 600` ticks (10 ticks per second, 600 per minute) (`KM_Game.pas:1788-1792`).
@@ -127,7 +131,7 @@ Source: widget creation `KM_GUIMenuLobby.pas:399-668`. Coordinates are in the 10
    games use the same lobby with one human?
 3. **Team rule.** Remake has no "all teams same" or min-player rule beyond one active slot. Do we add one?
 4. **AI types.** Remake offers classic and advanced AI in the slot list. Do we keep both?
-5. **Peacetime.** Remake default 0, range 0-300 step 5, speeds shown only when peacetime > 0. Keep as-is (Remake match)?
+5. **Peacetime.** Remake default 0, range 0-120 step 5, speeds shown only when peacetime > 0. Keep as-is (Remake match)?
 
 ## Not verified
 

@@ -195,12 +195,12 @@ The UI slices can land with a fake lobby state; wiring to the network follows in
   open: Memo.Add markup, ScrollPanel rules, sprite pixel sizes, TKMNumericEdit (see controls.md section 6).
 - `TKMMapEdRMG` panel layout: DONE in `lobby-rmg.md` (MP variant; English strings and column-1 y values open).
   Correction to section 7 row "RMG settings": the panel is 830x560 centred, not a map-editor popup size.
-- Net rules (`KM_Networking`, `KM_NetRoom`: who may change what, host vs guest, can-start): NOT READ in this pass.
+- Net rules (`KM_Networking`, `KM_NetRoom`: who may change what, host vs guest, can-start): see `lobby-rules.md`.
 - Server-side behaviour (`KM_Networking`, `KM_NetRoom`): can-start rules (`CanStart`), `CanTakeLocation`, colour
   assignment, and chat modes (`KM_Console.pas`): needed by 7.3. Start validation is already in
   `docs/research/kam-remake/match-lobby.md:43-52`.
-- Peacetime range conflict: row `TrackBar_LobbyPeacetime` above says 0..120, `match-lobby.md:75` says 0 to 300
-  (L:635-638). Not re-checked; read L:635-639 before the L4 slice.
+- Peacetime range conflict: RESOLVED. 0..120 is right (L:635, trackbar clamps to its min..max,
+  `KM_ControlsTrackBar.pas:137-142`); the 300 at L:1165 is an unreachable defensive clamp. `match-lobby.md` fixed.
 - Row "RMG settings (TKMMapEdRMG)" in section 7: now see `lobby-rmg.md`.
 - Corrections to check: the map list "shown when closed" flags `[False,True,True,True]` mean the favourite column is
   hidden in the closed box (L:2021); the first mention in the DropCol_Maps row above is garbled and should be read
