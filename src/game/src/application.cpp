@@ -304,7 +304,7 @@ namespace kr::game {
 
     }
 
-    int runApplication(const ApplicationOptions& options) {
+    int runApplication(const ApplicationOptions& options, core::Logger& logger) {
         StartupClock clock;
         // Read once here: the window opens at the remembered size, and the shell keeps the value.
         data::Settings settings;
@@ -388,7 +388,7 @@ namespace kr::game {
         const auto music = startMusic(options, settings.audio);
         clock.mark("music");
         // The shell owns the window, so the renderers built above are destroyed before it.
-        Shell shell(options, settings, music.get(), std::move(*created.window), std::move(*assets),
+        Shell shell(options, settings, logger, music.get(), std::move(*created.window), std::move(*assets),
                     std::move(ui), std::move(*terrainRenderer.renderer), std::move(sprites));
         clock.mark("shell");
         clock.total();

@@ -1,3 +1,4 @@
+#include <kr/core/logger.hpp>
 #include <kr/game/application.hpp>
 #include <kr/platform/crash_handler.hpp>
 #include <kr/platform/install_dir.hpp>
@@ -6,6 +7,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -48,10 +50,15 @@ int main(int argc, char** argv) {
         }
     }
 #endif
+    // The windowed build's stderr is log.txt, so stderr is the only sink: a second writer would corrupt the
+    // file.
+    std::vector<std::unique_ptr<kr::core::LogSink>> sinks;
+    sinks.push_back(kr::core::consoleSink(stderr));
+    kr::core::Logger logger(kr::core::LogLevel::Info, std::move(sinks));
     auto commandLine = kr::game::parseCommandLine(args);
     if (!commandLine.ok()) {
         const std::string usage(kr::game::kCommandLineUsage);
-        std::fprintf(stderr, "error: %s\n%s\n", commandLine.error.c_str(), usage.c_str());
+        logger.log(kr::core::LogLevel::Error, "{}\n{}", commandLine.error, usage);
         return 2;
     }
     // The release package is a player build; --dev / --player and the Options setting override it.
@@ -65,5 +72,5 @@ int main(int argc, char** argv) {
         commandLine.options.settingsPath = installDir / "settings.json";
         commandLine.options.savesDir = installDir / "Saves";
     }
-    return kr::game::runApplication(commandLine.options);
+    return kr::game::runApplication(commandLine.options, logger);
 }

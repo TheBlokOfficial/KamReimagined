@@ -10,7 +10,8 @@ kr_add_tests(core
         core/state_hasher_test.cpp
         core/binary_stream_test.cpp
         core/archive_test.cpp
-        core/isqrt_test.cpp)
+        core/isqrt_test.cpp
+        core/logger_test.cpp)
 
 kr_add_tests(audio
     SOURCES

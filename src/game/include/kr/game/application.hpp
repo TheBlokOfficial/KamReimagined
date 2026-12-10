@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/match_request.hpp>
+#include <kr/core/logger.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -129,6 +130,7 @@ namespace kr::game {
 
     // Opens the game window and runs the main loop: fixed 10 Hz simulation ticks, rendering every frame.
     // Returns the process exit code (0 = closed normally or frame limit reached, 1 = startup failed).
-    [[nodiscard]] int runApplication(const ApplicationOptions& options);
+    // `logger` receives the game shell's diagnostics and outlives the call.
+    [[nodiscard]] int runApplication(const ApplicationOptions& options, core::Logger& logger);
 
 }
