@@ -55,7 +55,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1a | Faza 7 | Składanie meczu ze slotów (człowiek/otwarty/zamknięty, lokacja, drużyna), sojusze przed celami i mgłą, domyślne cele Remake'a, pierwsze mapy MP z instalacji | ? | | | |
 | 7.1b | Faza 7 | Minimalna strona lobby (mapa, rodzaj slotu) startuje mecz; wyniki wracają do lobby | ? | | | |
-| 7.2 | Faza 7 | Logger w `core` z wyjściami; ostrzeżenia powłoki na nim | ? | | | |
+| 7.2a | Faza 7 | Logger w `core` z wyjściami, podpięty w `main`, aplikacji i powłoce; ostrzeżenia `shell.cpp` na nim ([mapa](recon/match-loop-recon/7.2-map.md)) | 480/275 | w toku | 181 | |
+| 7.2b | Faza 7 | Pozostałe ostrzeżenia na loggerze: `application`, `startup_assets`, `game_ui`, `content` (parametr `Logger&`), `menu`, `platform`, `main` | 495/180 | | | |
 | 7.3 | Faza 7 | `net` (wiadomości, loopback) i harmonogram `host`; intencje zamiast bezpośredniego `enqueue`, lista intencji w drodze; D = 1 | ? | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
 | 7.5 | Faza 7 | Wspólna pauza, prędkość i wstrzymanie po wyniku jako żądania do hosta | ? | | | |
