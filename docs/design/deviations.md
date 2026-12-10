@@ -47,7 +47,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d88"></a>
 - **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d89"></a>
-- **#89 Bez czasu pokoju:** czasu pokoju z multiplayera Remake'a nie ma; start wyznacza mapa (bez presetów startu). Poza zakresem, backlog B-088. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+- **#89 Bez czasu pokoju:** czasu pokoju z multiplayera Remake'a nie ma; start wyznacza mapa (bez presetów startu). Poza zakresem, backlog B-088; zamiennik na mapach ze strefami proponuje [#90](#d90). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 
 ## Interfejs i menu
 
@@ -178,4 +178,10 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 - **#47 Zwalnianie z Remake'a (dismiss):** kandydat, decyzja później.
 <a id="d65"></a>
 - **#65 Cykl dnia i nocy:** opcja meczu, w nocy mniejszy zasięg widzenia; tylko do omówienia.
+<a id="d90"></a>
+- **#90 Bariera zamiast czasu pokoju (propozycja):** kierunek zatwierdzony przez właściciela (10.12), do sprawdzenia w fazach 10–11 (turnieje AI, generator). Zamiast czasu pokoju z Remake'a (brak szkolenia w koszarach, istniejący żołnierze zamrożeni) między strefami drużyn stoi nieprzekraczalna bariera na linii środkowej, przez długość czasu pokoju ustawioną w lobby; wojsko można szkolić i przemieszczać od startu, w obrębie własnej strefy. Przy 2 drużynach to linia, przy 3–4 mapa podzielona na strefy drużyn. Tylko dla map z określonymi strefami (generator, edytor); mapy MP z Remake'a nie mają czasu pokoju ([#89](#d89)), a suwak czasu pokoju z lobby 1:1 steruje barierą.
+  - **Po co:** klasyczny czas pokoju robi z gry grę binarną: ok. 2 godziny gospodarki, potem jedna bitwa, a zwycięzca w ok. 15 minut rozbiera przegranego. Bez czasu pokoju najlepszą grą jest rush. Dynamiczna mgła wojny ([#12](#d12)) już sama utrudnia all-in: ukryta kawaleria przeciw łucznikom, pikinierzy przeciw kawalerii, nieznana liczebność wroga.
+  - **Reguły generatora do sprawdzenia:** (a) liczba przejść różna od liczby graczy (np. 3 albo 5–6 mostów przy 4v4), żeby „każdy trzyma swój most” nie działało; (b) za przejściem rozgałęzione sieci dróg sięgające 2–3 baz, nie korytarz; (c) nieregularne rozmieszczenie, przejścia nie zdradzają, kto stoi za nimi ani dokąd prowadzą; (d) mgła ukrywa, czy przejście jest obsadzone.
+  - **Odrzucone w dyskusji:** otwarty sporny środek z surowcami (gospodarka KaM jest scentralizowana w jednej wiosce, nikt nie buduje ani nie wozi towarów daleko od startu); obronna asymetria dróg (przejście służy obu stronom).
+  - **Otwarte:** jak pokazać barierę bez nowej grafiki (propozycje: linia na minimapie, przyciemniony pas, kursor „nie można”); czy wzrok przechodzi przez barierę (propozycja: tak, w zasięgu widzenia własnych jednostek); ataki przez barierę (propozycja: brak).
 - **Kandydaci:** multiplayer (reconnect, obserwatorzy), paleta kolorów graczy, wyjście oddziału z wymuszonej walki, powtórki bez osobnej strony (jedna strona zapisów, [ADR-0024](../decisions/0024-main-menu.md)).

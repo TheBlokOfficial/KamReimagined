@@ -9,7 +9,9 @@
 - MP menu research in `recon/mp-menu-recon/` has open items at the ends of `controls.md` (colour-markup parser, for
   7.1b-8) and `lobby-rules.md` section 9 (server-side kick/ban, host election, chat modes).
 
-**Open decisions.** Carried from session 178: P7 (b) terrain types from tiles at import; the start-camera centre check; the builder tower-range rule in
+**Open decisions.** Before 7.1b-7: the lobby's peacetime control on Remake maps, which have no peacetime
+([#89](design/deviations.md#d89); [#90](design/deviations.md#d90) proposes a barrier instead) — recommended: shown
+disabled. The source for the pikemen-vs-cavalry rule in `design/strategy.md`. Carried from session 178: P7 (b) terrain types from tiles at import; the start-camera centre check; the builder tower-range rule in
 `GetOutOfTheWay`; the M1a doorway gap; the package build log.
 
 **Start with.** 7.1b-1.

@@ -1,0 +1,18 @@
+# Strategia: wiedza właściciela o grze
+
+Jak grać, według właściciela: kontry, nawyki, błędy. Każda reguła wskazuje fakt, na którym się opiera. Wejście dla heurystyk AI i oceny map ([enemy-ai.md](enemy-ai.md)).
+
+## Czas pokoju i tempo gry
+
+- **Bez czasu pokoju wygrywa rush.** Opiera się na: wróg bez wojska i bez obrony w pierwszych minutach jest łatwiejszy do zniszczenia niż koszt wczesnej armii.
+- **Z klasycznym czasem pokoju gra rozstrzyga jedna bitwa.** Opiera się na: ok. 2 godzin gospodarki, potem jedna bitwa, po której zwycięzca w ok. 15 minut rozbiera przegranego ([#90](deviations.md#d90), [#89](deviations.md#d89)).
+
+## Dynamiczna mgła wojny
+
+- **Nieznane pozycje wroga wymuszają podział armii na kilka przejść.** Opiera się na: przy mgle gracz nie widzi, które przejście wróg obsadził ani którędy pójdzie ([#12](deviations.md#d12), [#90](deviations.md#d90)).
+- **Małe straże zwiadowcze przy przejściach** pozwalają ocenić czas i wielkość ataku. Opiera się na: widzenie jednostek działa tylko w ich zasięgu, a bez straży atak jest widoczny dopiero na bazie ([#12](deviations.md#d12)).
+
+## Kontry
+
+- **Ukryta kawaleria przeciw łucznikom.** Opiera się na: mgła ukrywa kawalerię do chwili zbliżenia się na zasięg widzenia ([#12](deviations.md#d12)).
+- **Pikinierzy przeciw kawalerii.** Opiera się na: wiedza właściciela z gry; liczby w danych jednostek, TODO: wskazać źródło.
