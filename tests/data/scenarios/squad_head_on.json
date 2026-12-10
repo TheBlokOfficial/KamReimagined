@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "description": "Two squads of 20 militia (5 columns each) walk head on through a 3-wide corridor, each to the other one's start. Baseline of the movement before MV1/MV2 (measured at 050b8c8b): the west squad is on its slots at tick 406 and the east squad at tick 399, the longest stand of a walker is 58 ticks (west) and 55 (east), 52 stands of 10 ticks or more per squad (8 of 30 or more), 1 pushback (west) and 0 (east), every member has changed tile by tick 12, at most 20 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "seed": 107,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "........................................",
+      "........................................",
+      "........................................",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............",
+      "............MMMMMMMMMMMMMMMM............"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "west", "type": "militia", "owner": 0, "at": [7, 10], "count": 20, "columns": 5, "facing": "E" },
+    { "id": "east", "type": "militia", "owner": 0, "at": [32, 10], "count": 20, "columns": 5, "facing": "W" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "west", "walk": [32, 10], "facing": "E" },
+    { "tick": 0, "group": "east", "walk": [7, 10], "facing": "W" }
+  ],
+  "checks": { "stallTicks": 68, "maxStalls": { "ticks": 10, "count": 115 } },
+  "expect": [
+    { "by": 14, "group": "west", "movedSince": 0 },
+    { "by": 14, "group": "east", "movedSince": 0 },
+    { "by": 447, "group": "west", "alive": 20, "orderDone": true, "onSlots": true, "inside": [27, 6, 39, 14] },
+    { "by": 439, "group": "east", "alive": 20, "orderDone": true, "onSlots": true, "inside": [0, 6, 12, 14] },
+    { "at": 447, "group": "west", "pushbacksMax": 2 },
+    { "at": 439, "group": "east", "pushbacksMax": 1 }  ]
+}
+
