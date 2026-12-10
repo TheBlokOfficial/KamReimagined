@@ -48,16 +48,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | MV2b1 | Content | Słownictwo scenariuszy pod MV2b: `saveAt`, `pendingOrders`; bez zmian w `sim`; [mapa](recon/group-movement-recon/mv2-map.md); sonnet | 340/125 | | | |
-| MV2b2 | Sim | Start przy rozkazie grupowym wg rzędu od czoła, jeden tick na rząd, nie losowy (właściciel 10.12; ADR-0040 pkt 2); rząd z pozycji w chwili rozkazu, kierunek marszu zaokrąglony do 8 kierunków, jeden rząd szyku to jeden rząd startu (właściciel 10.12; dopisać do ADR-0040 pkt 2); szczyt startów liczony na rząd: opóźnienie zapisane (przemianowany `stormDelay`, bez zmiany układu zapisu), scenariusz zapisu w ticku rozkazu +1, +2 i w marszu; jednostka już idąca zmienia cel od razu; [mapa](recon/group-movement-recon/mv2-map.md); opus | 640/290 | | | |
-| MV2b3 | Sim | Rozstrzygacz remisów dla wszystkich jednostek z `RngDomain::UnitRoute`, pomiar, zaostrzenie pułapów squad_*, zdjęcie `knownBug`; [mapa](recon/group-movement-recon/mv2-map.md); opus | 595/165 | | | |
-| M1b4 | Content | Scenariusze na płaskim terenie: oddziały 3x5, 5x5 i kilka innych rozmiarów, marsz i szturm piechoty prosto i po skosie; oczekiwanie: każdy dobiegł, wszyscy stoją równo na swoich miejscach w szyku, bez zatrzymań; brakujące słownictwo najpierw (liczba kroków, „każdy na swoim slocie”, rozkaz szturmu; luki w [diagnozie szturmu](recon/group-movement-recon/ch1-charge-start.md)); część szturmowa po ST1 | ? | | | |
-| HD1 | Render | Płynny ruch (jak „HD movements” w Remake): z obecnej interpolacji za `--smooth-units` zrobić ustawienie z checkboxem, domyślnie wyłączone; kierunek i krok z bieżącego ticka; potem pociski, wyjście z domu i krawędź mgły jako HD2–HD3; podział i rozmiary w [badaniu](recon/smooth-anim-recon/research.md) (razem ~850/200); animacje w B-083 | ? | | | |
-| P2c | UI | Linie wykresu wyników gładkie przy skali niecałkowitej (np. x1,5 na 4K): dziś schodkowe, bo rysowane bez wygładzania krawędzi, a przy skali niecałkowitej być może też w teksturze pikseli logicznych (deviations #16; do potwierdzenia); rysować je w pikselach fizycznych z wygładzaniem | ? | | | |
-| A1 | Sim | Model aktora: zestaw akcji per rodzaj jednostki (cywil, żołnierz, zwierzę); A1–A4 przed fazą 7 (właściciel 10.12) ([porównanie](recon/unit-actor-recon/actor-model-comparison.md)) | ? | | | |
-| A2 | Sim | Model aktora: jedno miejsce startu każdej akcji, przerwania zadeklarowane przy akcji | ? | | | |
-| ST1 | Sim | Szturm bez zatoru, już w modelu akcji po A2 (właściciel 10.12; [diagnoza](recon/group-movement-recon/ch1-charge-start.md), ADR-0040 pkt 5, deviations #81): rząd liczony z pozycji, opóźnienia od wspólnego startu; bieg czeka na kolegę z oddziału, który jeszcze rusza, zamiast się kończyć; krok po skosie zablokowany drzewem na wierzchołku nadal kończy bieg jak w Remake'u; możliwa zmiana zapisu | ? | | | |
-| A3 | Sim | Model aktora: zadania decydują tylko po końcu akcji (zmiana zapisu) | ? | | | |
-| A4 | Sim | Model aktora: chodzenie jako pojedyncze kroki-akcje (zmiana zapisu, największe ryzyko) | ? | | | |
+| ST1 | Sim | Szturm bez zatoru, robiony teraz w obecnym modelu jednostek, nie po A2 (właściciel 10.12; [diagnoza](recon/group-movement-recon/ch1-charge-start.md), ADR-0040 pkt 5, deviations #81): rząd liczony z pozycji, opóźnienia od wspólnego startu; bieg czeka na kolegę z oddziału, który jeszcze rusza, zamiast się kończyć; krok po skosie zablokowany drzewem na wierzchołku nadal kończy bieg jak w Remake'u; możliwa zmiana zapisu | ? | | | |
+| ST1 | Sim | Szturm bez zatoru, teraz w obecnym modelu jednostek, nie po A2 (właściciel 10.12; [diagnoza](recon/group-movement-recon/ch1-charge-start.md), ADR-0040 pkt 5, [#81](design/deviations.md#d81)): rząd liczony z pozycji, opóźnienia od wspólnego startu; bieg czeka na kolegę z oddziału, który jeszcze rusza, zamiast się kończyć; krok po skosie zablokowany drzewem na wierzchołku nadal kończy bieg jak w Remake'u; możliwa zmiana zapisu; mapowanie w toku | ? | | | |
+| P7-R | Faza 7 | Pętla meczu: research zachowania Remake (lobby, presety startu, zwycięstwo, wyniki, rewanż) i notka projektowa wg [ADR-0034](decisions/0034-roadmap-to-1-0.md), potem przegląd i ADR; plasterki dopiero po ADR | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
@@ -68,4 +61,4 @@ Ostatni audyt ryzyk: `35e12fc3` (07.12, AU, sesja 167; raporty w historii gita, 
 Pokrył od `627dc3c`: stan `sim` w zapisie i haszu, zagrożenia determinizmu w `sim`, `ai`, `content` i `data`, parsery
 danych, długi bieg misji z AI, zdarzeniami i mgłą dynamiczną z zapisem w połowie. Poza zakresem z założenia: render,
 menu i UI. Przegląd determinizmu nie przeczytał dokładnie plików bez trafień wyszukiwania. Nieaudytowane: wszystko od
-markera do `main`.
+markera do `main`. Przed fazą 8 (lockstep) audyt ryzyk od markera (właściciel zgodził się 10.12).
