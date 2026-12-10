@@ -228,17 +228,22 @@ namespace kr::game {
         const std::int32_t height = framebuffer.height * 100 / m_scale; // logical, the UI's pixels
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
+        m_renderer.draw(m_list, framebuffer, m_scale);
         if (march) {
+            // A second pass at the cursor factor, so the image is sized like the OS cursors, not like the UI.
             const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
+            const int factor = cursorScale();
             render::UiSprite image;
             image.sprite = m_renderer.atlas().gui(march->sprite);
-            // `at` is a framebuffer position; the sprite and its pivot are logical pixels.
-            const auto factor = static_cast<float>(m_scale) / 100.0F;
-            image.x = static_cast<std::int32_t>(std::lround(march->at.x / factor)) + pivot[0];
-            image.y = static_cast<std::int32_t>(std::lround(march->at.y / factor)) + pivot[1];
-            m_list.sprite(image);
+            // `at` is a framebuffer position; the sprite and its pivot are in pixels of this pass.
+            image.x =
+                static_cast<std::int32_t>(std::lround(march->at.x / static_cast<float>(factor))) + pivot[0];
+            image.y =
+                static_cast<std::int32_t>(std::lround(march->at.y / static_cast<float>(factor))) + pivot[1];
+            m_cursorList.clear();
+            m_cursorList.sprite(image);
+            m_renderer.draw(m_cursorList, framebuffer, factor * 100);
         }
-        m_renderer.draw(m_list, framebuffer, m_scale);
     }
 
     void GameUi::setMinimapView(const MinimapViewEdges& edges) {
@@ -345,8 +350,7 @@ namespace kr::game {
             if (!sprite.present || sprite.width == 0 || sprite.height == 0) {
                 continue; // a missing sprite leaves the system arrow, like Remake
             }
-            // The whole part of the scale: at 150 the cursor stays 1x, a 2x cursor would be too big.
-            const int cursorScale = m_scale / 100;
+            const int cursorScale = this->cursorScale();
             const auto scale = static_cast<std::size_t>(cursorScale);
             const std::vector<std::uint8_t> pixels = cursorPixels(sprite, scale);
             const CursorSpec& spec = cursorSpec(static_cast<CursorKind>(i));
