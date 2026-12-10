@@ -52,8 +52,11 @@ namespace kr::data {
                 info.special = true;
             } else if (is("SetCoop")) {
                 info.coop = true;
+                info.blockTeamSelection = true;
             } else if (is("BlockColorSelection")) {
                 info.blockColorSelection = true;
+            } else if (is("BlockTeamSelection")) {
+                info.blockTeamSelection = true;
             }
             // The keywords with a value line; the value is the very next line, however empty.
             const bool hasValue = is("SmallDesc") || is("BigDesc") || is("SmallDescLIBX") ||

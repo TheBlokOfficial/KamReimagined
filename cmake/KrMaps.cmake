@@ -1,7 +1,7 @@
 # Copies the maps listed in assets_src/maps.json from the KaM Remake installation into Maps/<name>/ next to the
 # executable, at configure time. The maps are game data of the installation, never committed.
 #
-# kr_copy_maps(<target-dir>) copies into <target-dir>/Maps.
+# kr_copy_maps(<target-dir>) copies into <target-dir>/Maps; kr_copy_mp_maps does the same for the multiplayer maps.
 
 set(KR_KAM_REMAKE_DIR "$ENV{KR_KAM_REMAKE_DIR}" CACHE PATH "KaM Remake installation the shipped maps are copied from")
 # A build directory first configured without the variable keeps an empty cache entry; take the environment on a later
@@ -11,13 +11,25 @@ if (NOT KR_KAM_REMAKE_DIR AND DEFINED ENV{KR_KAM_REMAKE_DIR})
 endif ()
 
 function(kr_copy_maps target_dir)
-    set(maps_json "${PROJECT_SOURCE_DIR}/assets_src/maps.json")
+    kr_copy_map_folder("${target_dir}" maps.json Maps)
+endfunction()
+
+# kr_copy_mp_maps(<target-dir>) copies the multiplayer maps listed in assets_src/maps_mp.json from the installation's
+# MapsMP/ into <target-dir>/MapsMP. A .script is never copied: the shipped MP maps are the ones without one.
+function(kr_copy_mp_maps target_dir)
+    kr_copy_map_folder("${target_dir}" maps_mp.json MapsMP)
+endfunction()
+
+# The map files (.dat .map .txt .libx) of each folder name in the "maps" array of assets_src/<list>, from the
+# installation's <folder>/ into <target-dir>/<folder>/.
+function(kr_copy_map_folder target_dir list folder)
+    set(maps_json "${PROJECT_SOURCE_DIR}/assets_src/${list}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${maps_json}")
-    set(maps_output "${target_dir}/Maps")
+    set(maps_output "${target_dir}/${folder}")
     file(MAKE_DIRECTORY "${maps_output}")
 
-    if (NOT KR_KAM_REMAKE_DIR OR NOT IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Maps")
-        message(WARNING "KR_KAM_REMAKE_DIR is not set to a KaM Remake installation: Maps/ stays empty")
+    if (NOT KR_KAM_REMAKE_DIR OR NOT IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/${folder}")
+        message(WARNING "KR_KAM_REMAKE_DIR is not set to a KaM Remake installation: ${folder}/ stays empty")
         return()
     endif ()
 
@@ -26,9 +38,9 @@ function(kr_copy_maps target_dir)
     math(EXPR last_index "${map_count} - 1")
     foreach (index RANGE ${last_index})
         string(JSON map_name GET "${maps_text}" maps ${index})
-        set(map_source "${KR_KAM_REMAKE_DIR}/Maps/${map_name}")
+        set(map_source "${KR_KAM_REMAKE_DIR}/${folder}/${map_name}")
         if (NOT IS_DIRECTORY "${map_source}")
-            message(WARNING "Map '${map_name}' listed in maps.json is missing from ${KR_KAM_REMAKE_DIR}/Maps")
+            message(WARNING "Map '${map_name}' listed in ${list} is missing from ${KR_KAM_REMAKE_DIR}/${folder}")
             continue()
         endif ()
         file(GLOB map_files "${map_source}/*.dat" "${map_source}/*.map" "${map_source}/*.txt" "${map_source}/*.libx")

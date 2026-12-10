@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace {
@@ -193,6 +194,111 @@ TEST_CASE("a campaign mission's AI hands walk idle groups to their defence posit
 
     kr::content::ControllerSet again;
     CHECK(stateHash(run(again)) == stateHash(world));
+}
+
+namespace {
+
+    fs::path mpMapPath(const std::string& name) {
+        return fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "MapsMP" / name / (name + ".map");
+    }
+
+    // The hands `hand`'s Victory goals ask about (the count node after the root Any).
+    std::vector<std::uint8_t> victoryTargets(const kr::sim::World& world, std::uint8_t hand) {
+        std::vector<std::uint8_t> targets;
+        for (const kr::sim::Goal& goal : world.goals(hand)) {
+            if (goal.kind == kr::sim::GoalKind::Victory && goal.nodes.size() > 1) {
+                targets.push_back(goal.nodes[1].hand);
+            }
+        }
+        std::ranges::sort(targets);
+        return targets;
+    }
+
+    bool placed(const kr::sim::World& world, std::uint8_t hand) {
+        return kr::sim::hasHousesOrUnits(world.handStats(hand));
+    }
+
+}
+
+// Remake's MultiplayerRig on Across the Desert (6 locations, build, no script alliances): Human slots 0 and 2
+// on team 1, 1 on team 2, 3 Open, 4 and 5 without a slot.
+TEST_CASE("a lobby start gives allies no Victory goal on each other and none on a dropped location",
+          "[content][match][lobby]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    using kr::content::SlotKind;
+    MatchRequest request;
+    request.mapPath = mpMapPath("Across the Desert");
+    request.seed = kSeed;
+    request.slots = {{.kind = SlotKind::Human, .location = 0, .team = 1},
+                     {.kind = SlotKind::Human, .location = 1, .team = 2},
+                     {.kind = SlotKind::Human, .location = 2, .team = 1},
+                     {.kind = SlotKind::Open, .location = 3, .team = 0}};
+    const auto assembled =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
+    INFO(assembled.error);
+    REQUIRE(assembled.ok());
+    const kr::sim::World& world = assembled.setup->world;
+    CHECK(assembled.setup->localHand == 0);
+    for (std::uint8_t hand = 0; hand < 6; ++hand) {
+        CHECK(world.handController(hand) == kr::sim::HandController::Human);
+        CHECK_FALSE(assembled.setup->aiSetups[hand].has_value());
+        CHECK(placed(world, hand) == (hand <= 2));
+    }
+    CHECK(world.alliance(0, 2) == kr::sim::Alliance::Ally);
+    CHECK(world.alliance(2, 0) == kr::sim::Alliance::Ally);
+    CHECK(victoryTargets(world, 0) == std::vector<std::uint8_t>{1});
+    CHECK(victoryTargets(world, 2) == std::vector<std::uint8_t>{1});
+    CHECK(victoryTargets(world, 1) == std::vector<std::uint8_t>{0, 2});
+    for (std::uint8_t hand = 3; hand < 6; ++hand) {
+        CHECK(world.goals(hand).empty());
+    }
+
+    // A slot a human cannot take is an error, not a note.
+    request.slots.push_back({.kind = SlotKind::Human, .location = 6, .team = 0});
+    CHECK_FALSE(
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger())
+            .ok());
+}
+
+// Red Valley (fight map, preset teams 0-3 vs 4-7, hand 8 a computer-only location enemy to all): the lobby
+// teams overwrite the pairs between slots, never the fixed AI's, which still plays and is a Victory target.
+TEST_CASE("a lobby start keeps a fixed AI hand as the script set it", "[content][match][lobby]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    using kr::content::SlotKind;
+    MatchRequest request;
+    request.mapPath = mpMapPath("Red Valley");
+    request.seed = kSeed;
+    request.hand = 4;
+    request.slots = {{.kind = SlotKind::Human, .location = 0, .team = 1},
+                     {.kind = SlotKind::Human, .location = 1, .team = 2},
+                     {.kind = SlotKind::Human, .location = 4, .team = 1}};
+    const auto assembled =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
+    INFO(assembled.error);
+    REQUIRE(assembled.ok());
+    const kr::sim::World& world = assembled.setup->world;
+    CHECK(assembled.setup->localHand == 4);
+    CHECK(assembled.setup->mode == kr::content::MissionMode::Fight);
+    CHECK(world.handController(8) == kr::sim::HandController::Ai);
+    CHECK(placed(world, 8));
+    for (const std::uint8_t dropped : std::vector<std::uint8_t>{2, 3, 5, 6, 7}) {
+        CHECK_FALSE(placed(world, dropped));
+    }
+    CHECK(world.alliance(0, 4) == kr::sim::Alliance::Ally);  // the script had them enemies
+    CHECK(world.alliance(0, 1) == kr::sim::Alliance::Enemy); // the script had them allies
+    for (const std::uint8_t hand : std::vector<std::uint8_t>{0, 1, 4}) {
+        CHECK(world.alliance(hand, 8) == kr::sim::Alliance::Enemy);
+        CHECK(world.alliance(8, hand) == kr::sim::Alliance::Enemy);
+    }
+    CHECK(victoryTargets(world, 0) == std::vector<std::uint8_t>{1, 8});
+    CHECK(victoryTargets(world, 4) == std::vector<std::uint8_t>{1, 8});
+    CHECK(victoryTargets(world, 8) == std::vector<std::uint8_t>{0, 1, 4});
 }
 
 TEST_CASE("a map path that cannot be read is an error naming it", "[content][match]") {

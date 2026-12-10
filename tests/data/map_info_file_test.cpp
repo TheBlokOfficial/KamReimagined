@@ -25,6 +25,13 @@ TEST_CASE("parseMapInfo reads LIBX ids and valueless flags; the later descriptio
     CHECK(info.playableAsSp);
     CHECK(info.special);
     CHECK(info.coop);
+    CHECK(info.blockTeamSelection); // SetCoop implies it
+}
+
+TEST_CASE("parseMapInfo reads BlockTeamSelection on its own", "[data][map-info]") {
+    const auto info = parseMapInfo("BlockTeamSelection\r\n");
+    CHECK(info.blockTeamSelection);
+    CHECK_FALSE(info.coop);
 }
 
 TEST_CASE("parseMapInfo of an empty file is empty", "[data][map-info]") {

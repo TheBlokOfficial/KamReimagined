@@ -19,6 +19,17 @@ namespace {
 
 }
 
+// MP maps write the capability commands bare under SET_CURR_PLAYER; Remake reads a missing parameter as -1.
+TEST_CASE("readMapLocations takes a bare capability command for the current location", "[content][maps]") {
+    const std::vector<kr::data::MissionCommand> commands{cmd("SET_CURR_PLAYER", {1}), cmd("SET_USER_PLAYER"),
+                                                         cmd("SET_AI_PLAYER"), cmd("SET_ADVANCED_AI_PLAYER")};
+    const auto result = kr::content::readMapLocations(commands, 2);
+    CHECK_FALSE(result.locations[0].canBeHuman);
+    CHECK(result.locations[1].canBeHuman);
+    CHECK(result.locations[1].canBeClassicAI);
+    CHECK(result.locations[1].canBeAdvancedAI);
+}
+
 TEST_CASE("readMapLocations follows SET_CURR_PLAYER and defaults", "[content][maps]") {
     using Kind = kr::content::LocationColor::Kind;
     const std::vector<kr::data::MissionCommand> commands{

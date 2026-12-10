@@ -161,6 +161,10 @@ namespace kr::content::detail {
                 return m_looks[m_terrain.tileIndex(t.x, t.y)];
             }
 
+            [[nodiscard]] bool handEnabled(std::int32_t hand) const noexcept {
+                return !m_rules.enabledHands || (*m_rules.enabledHands)[static_cast<std::size_t>(hand)];
+            }
+
             // nullptr for a tile id tiles.json does not define.
             [[nodiscard]] const data::TileDefinition* tileDefinition(std::uint16_t id) const noexcept {
                 return id < m_rules.tiles.size() ? &m_rules.tiles[id] : nullptr;
@@ -171,7 +175,9 @@ namespace kr::content::detail {
                 if (name == "SET_CURR_PLAYER") {
                     // KaM Remake ignores a number out of range: the previous player stays current.
                     if (const auto hand = command.param(0); hand && *hand >= 0 && *hand < kMaxHands) {
-                        m_hand = *hand;
+                        // A disabled hand makes no player current, as Remake's HAND_NONE: its block lays
+                        // nothing but animals.
+                        m_hand = handEnabled(*hand) ? std::optional<std::int32_t>(*hand) : std::nullopt;
                         m_lastHouse.reset();
                         m_units.playerChanged();
                     }
@@ -580,12 +586,12 @@ namespace kr::content::detail {
 
             // ADD_GOAL / ADD_LOST_GOAL condition status message player (mission-goals.md P0..P3): the status
             // is ignored; a message id drops an ADD_GOAL but keeps an ADD_LOST_GOAL, as Remake does. A
-            // condition the goals do not support is dropped with a warning, a target out of the hands
-            // silently.
+            // condition the goals do not support is dropped with a warning, a target out of the hands or
+            // disabled silently.
             void addGoal(const data::MissionCommand& command, bool survive) {
                 const auto condition = command.param(0);
                 const auto target = command.param(3);
-                if (!condition || !target || *target < 0 || *target >= kMaxHands) {
+                if (!condition || !target || *target < 0 || *target >= kMaxHands || !handEnabled(*target)) {
                     return;
                 }
                 if (!data::isSupportedGoalCondition(*condition)) {
@@ -604,10 +610,12 @@ namespace kr::content::detail {
                      .target = static_cast<std::uint8_t>(*target)});
             }
 
-            // SET_ALLIANCE: one side of the relation, combat-alliances.md §1. A hand is always its own ally.
+            // SET_ALLIANCE: one side of the relation, combat-alliances.md §1. A hand is always its own ally;
+            // a disabled hand is neither ally nor enemy of anyone, as in Remake.
             void addAlliance(const data::MissionCommand& command) {
                 const auto other = command.param(0);
-                if (!other || *other < 0 || *other >= kMaxHands || *other == *m_hand) {
+                if (!other || *other < 0 || *other >= kMaxHands || *other == *m_hand ||
+                    !handEnabled(*other)) {
                     return;
                 }
                 m_result.alliances.push_back(
