@@ -164,3 +164,117 @@ one step could hit it.
   `src/content/src/scenario_expect_table.cpp:651-684`); a group key such as `membersAttackingHouse` (count of members
   with `current == AttackHouse`, or `idleMax`) would have to be added first. Only useful if the owner asks for a retry.
 - Candidate 3: covered by `group_order_test` gate cases (`order-commands.md:63-68`); no scenario needed.
+
+## B1 follow-up
+
+Owner's new observations (melee only, no archers, no enemy units near): (a) a one-knight group ordered to attack a
+house ignored it at ~1-2 tiles and obeyed after moving away (or the reverse; unsure); (b) a pikemen group far from the
+house: once all ignored the order, once only one member (top/front row) obeyed. Code read at branch
+`feat/sim-mv2a-lanes` (working tree); nothing built or run. Runtime claims not read directly are marked **inference**.
+
+### Path: attack-house command to a member hitting the house (verified reading)
+
+1. UI: a right click on a visible enemy house gives `OrderGroupAttackHouse` (`src/game/src/group_attack.cpp:31-33`).
+2. `orderGroupAttackHouse`: gate (`mayOrderGroup`, not re-read), alive/enemy/known checks, offenders cleared, then
+   `issueGroupAttackHouse` (`src/sim/src/group_order.cpp:345-356`).
+3. `issueGroupAttackHouse` gives **every member** a fresh `MemberOrderTask` with `pending = AttackHouse`,
+   `targetHouse`, `current = Walk` (`group_order.cpp:368-391`). No slot or tile is computed from the leader: each member
+   later measures from its own tile to the nearest house cell. So "only the leader gets the order" and "target from the
+   leader's position" are ruled out.
+4. `takeMemberOrder` (in `updateGroups`, before the units in the same tick, `group_order.cpp:741`, `786-790`): a walk is
+   abandoned (`abandonWalk`, not while pushed/exchanging, `src/sim/src/abandon_walk.cpp:18-24`); then if
+   `canInterruptAction` it sets `current = AttackHouse`, `houseAttackPhase = 0`, **`houseAttackTick = m_tick`**
+   (`group_order.cpp:644-655`). The unit's action is **not** touched. `canInterruptAction` is true for any unlocked
+   stay, whatever its remaining ticks (`src/sim/src/combat_policy.cpp:64-78`, `src/sim/include/kr/sim/unit.hpp:886-895`).
+5. `updateHouseAttack` runs in `updateUnit` after the action (`src/sim/src/unit_walk.cpp:318-349`). A phase runs only
+   on a `StayAction` with `ticksLeft == 0`, unlocked, not stepping (`src/sim/src/house_attack.cpp:70-74`).
+6. Melee phase 0 (`house_attack.cpp:82-95`): out of `meleeReach100` (100, `assets_src/units/combat.json:49`) the march
+   starts **only if `m_tick == houseAttackTick` or `m_tick - houseAttackTick >= attackHouseRetry`** (40,
+   `assets_src/units/movement.json:15`). Otherwise, if out of `meleeCheck100` (142, `combat.json:50`),
+   `endHouseAttack()` (`current = Walk`, `src/sim/include/kr/sim/unit.hpp:359-364`).
+7. `checkHouseAttack` never re-gives an ended attack while the house stands (`group_order.cpp:434-441`); the member just
+   stands. No fight state is involved (no enemies near).
+8. Route to the house: `walkUnitTo(house, reach)` → `houseGoal` / `startWalkTo` / `planRoute` from `unit->next`
+   (`unit_walk.cpp:90-133`). Already within reach → empty route, walk ends next tick; reach test is the same exact
+   squared test everywhere (`src/sim/include/kr/sim/pathfinder.hpp:34-37`, `51-53`; `house_attack.cpp:32-34`), so no
+   off-by-one between route goal, walk end and phase check. Orthogonal neighbour (d² = 1) is in reach; diagonal
+   neighbour (d² = 2) is out of reach but within check 1.42, so it still attacks if no route.
+
+### Causes that fit both (a) and (b), ranked
+
+| # | Cause | Distance dependence | Slot dependence | Same in Remake? |
+|---|---|---|---|---|
+| 1 | First march gated on "the tick the order was taken"; a member in an unlocked timed stay takes the order but runs phase 0 later, so the march is not due and the attack ends | Fails only beyond 1.42 tiles; adjacent (d ≤ 1.42) always works | Only members standing in a 50-tick turn/after-fight stay drop it; members still walking or idle past the stay obey | **No: a defect** |
+| 2 | (Candidate 2 above) march falls short in a crowd and ends the attack | More members fall short the larger the group / the more crowded the house | Part | Yes |
+
+**Cause 1 in plain words.** When a member arrives on its slot and faces the wrong way, the group turns it and makes it
+stand for 50 ticks (5 s) (`group_order.cpp:969-977`, `turnStay: 50`, `movement.json:22`); a fight's end does the same
+(`src/sim/src/combat_fight.cpp:168`, `afterFightStay: 50`, `combat.json:43`). That stay is unlocked, so the attack
+order is taken at once and stamps `houseAttackTick` with the current tick, but phase 0 waits for the stay to end. When
+it ends 2..39 ticks later, the march is neither "in the order tick" nor "a retry", so it does not start; a member
+farther than 1.42 tiles then ends its attack, and the group never repeats it. Window (verified arithmetic): stay with
+`k` ticks left when the order is taken fails for `2 <= k <= 40`, i.e. roughly 1 to 5 s after the member turned.
+Members still walking at the order obey (the abandoned walk becomes a plain stay in the tick it ends, then the order is
+taken with a fresh tick, `unit_walk.cpp:339-344`, `group_order.cpp:644-655`), and so do members idle longer than the
+stay. A walk without a facing keeps the old group direction (`group_order.cpp:548`), so almost every walk that does not
+end heading the group's old way ends in this turn stay. The civilian-fight path already works around the same gate by
+back-dating the tick (`combat_fight.cpp:104-106`), which shows the gate's intent ("march due") was not applied to the
+order itself. Ranged phase 0 has the same `due` gate (`house_attack.cpp:151-166`), so archers would drop it too (their
+phase 1 band check ends it).
+
+Fit, **inference**: (a) the knight at ~2 tiles (beyond 1.42) right after a short repositioning walk sat in his turn
+stay and dropped the order; next to the house (≤ 1.42) it would have worked anyway; after "moving further" the order
+probably came either more than ~5 s after he stopped, within the first second, or after a walk that needed no turn.
+Distance is the visible variable, timing the real one. (b) a group ordered within ~5 s of stopping: every member that
+had turned drops it ("whole group"); a member still walking to its slot, or one that needed no turn, obeys ("only one").
+Which row that is depends on the walk, not on a rule that favours the front row.
+
+**Remake at the same points.**
+- Internal: `TakeNextOrder` for `woAttackHouse` abandons a walk and, when `CanInterruptAction`, creates
+  `TKMTaskAttackHouse` without touching the action (`src/units/KM_UnitWarrior.pas:940-962`); the task runs only after
+  the current action finishes (`src/units/KM_Units.pas:2652-2657`). Same as ours up to here.
+- Observable: phase 0 for melee is an unconditional `SetActionWalkToHouse(fHouse, 1)`; phase 1 ends the task only if
+  the walk ended beyond `GetFightMaxRange` (`src/units/tasks/KM_UnitTaskAttackHouse.pas:98-108`, `143-149`). There is
+  no tick gate, so a late phase 0 still marches.
+- Observable: the 50-tick turn stay exists in Remake too (`src/units/KM_UnitGroup.pas:1014-1022`), and an idle warrior
+  is put in `SetActionStay(50)` whenever it has no action (`KM_UnitWarrior.pas:1126`), so in Remake the march may start
+  up to ~5 s after the order, but it always starts. Not checked whether ours copies the idle 50-tick stay.
+
+**Fix that removes the cause (`sim` only).** Make the first march due whenever phase 0 first runs, not only in the order
+tick: in `takeMemberOrder` (`group_order.cpp:653`) set the tick so the march is due (as `combat_fight.cpp:105-106`
+does) and drop the `m_tick == houseAttackTick` alternative in favour of that in both gates (`house_attack.cpp:86`,
+`151-152`). Constraint: the save check requires `houseAttackTick <= m_tick` (`src/sim/src/world_save.cpp:412`), so no
+sentinel above the tick; back-dating `m_tick - min(m_tick, retry)` leaves an edge for `m_tick < retry` (first 4 s),
+which also hits the civilian path today; covering it cleanly needs either the gate to accept `houseAttackTick == 0` in
+phase 0 or a saved "march due" flag (save format change: orchestrator's call; the back-dating variant changes no
+format). No hash change in meaning beyond values. Doc: `docs/architecture/combat/groups/house-attack.md:36-44`
+(state that the first march starts when phase 0 first runs). About 10 code lines, ~120 lines to read.
+
+**Scenarios (ADR-0017), vocabulary exists.** Trick to put members into the turn stay: at tick 0 order `walk` to the
+group's own tile with a new `facing` (not "positioned" since the direction differs, `group_order.cpp:556-564`; the
+member's walk target is its own tile, so it does not move, and `checkOrderDone` turns it with a 50-tick stay).
+- `house_attack_after_turn_knight_d{1,2,5}.json`: grass ~30x20; enemy house (owner 1, any small type) ; `knight`
+  count 1 columns 1 facing S, placed directly south of the house's bottom cell at nearest-cell distance 1, 2, 5.
+  Orders: tick 0 `walk` to own tile `facing: "N"`; tick 20 `attackHouse`. Expect d=2,5:
+  `{ "by": 60, "group": "k", "movedSince": 20 }` and `{ "by": 400, "house": "target", "damageAtLeast": 1 }`; d=1
+  (control, passes today): `damageAtLeast` only. Today d=2 and d=5 should fail (**inference**).
+- `house_attack_after_turn_pikes.json`: `pikeman` count 9 columns 3 at ~15 tiles from the house, same tick-0 turn,
+  `attackHouse` at tick 20; expect `{ "by": 80, "group": "p", "movedSince": 20 }` (every member starts) and
+  `{ "by": 600, "house": "target", "damageAtLeast": 1 }`. Do not assert all 9 within 1.42 (a small house has too few
+  cells around it; that is candidate 2's territory).
+- Tune: whether the scenario spawn has an initial locked stay (`src/sim/src/world.cpp:211`) and whether orders apply
+  before `updateGroups` in their tick decide if tick 20 is inside the window; measure once. Optional vocabulary: a
+  group key counting members with `current == AttackHouse` (`membersAttackingHouse`), which would assert the drop
+  directly rather than through movement.
+
+### Ruled out (verified reading)
+
+- Only the leader ordered / targets from leader position: every member gets its own task (`group_order.cpp:368-391`).
+- Target tile = own tile or a mate's: no tile is chosen; the route goal is "within reach of any house cell"
+  (`unit_walk.cpp:104-113`).
+- Off-by-one in reach: route, walk end and phase check use the same exact test (step 8 above).
+- Fight left over / group-in-fight gate: no enemies in the owner's cases; `groupInFight` needs a living enemy warrior
+  (candidate 3 above).
+- UI: the house click order (`group_attack.cpp:28-34`) checks an enemy unit first, then the house; with no enemy units
+  near, a click on the house gives the attack. A click hitting the own knight's sprite was not checked (UI picking not
+  read).
