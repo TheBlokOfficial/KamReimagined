@@ -35,7 +35,8 @@ mean no limit.
 
 The march is `walkUnitTo(house, reach)`: a route goal "house", reached when the distance to the nearest plan cell
 (`houseCells`, squared Euclidean, compared as x100) is within the reach. It is planned again every
-`walk.attackHouseRetry` ticks, as a mate may hold the goal cell.
+`walk.attackHouseRetry` ticks, as a mate may hold the goal cell. The first march starts whenever phase 0 first runs,
+however long the member's stay at the order lasted (the start tick is 0 until a march starts).
 
 ### Melee phases
 

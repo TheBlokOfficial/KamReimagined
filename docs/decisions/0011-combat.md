@@ -114,6 +114,8 @@ Notatka jest specyfikacją szczegółów; ten ADR wiąże decyzje i poprawki z p
     i przejmowanie rozkazu przy `canInterruptAction(unit, forced)` jak E12.
 12. **Atak jednostki** (notatka E13, RG E13): jak E13 z poprawkami:
     - `clearOffenders`: komenda ataku czyści napastników; ponowienie ze śledzenia i z `OrderRepeat` nie czyści.
+      Tak samo komendy gracza: marsz, halt, formacja, połączenie, podział i karmienie (u AI marsz, halt, formacja,
+      połączenie i karmienie listy nie czyszczą, bo grupa może gonić napastnika); podział czyści u każdego, jak Remake.
     - Śledzenie: `octile(dowódca.tile, cel.tile)`.
     - `Halt` przy `order ∈ {AttackUnit, AttackHouse, Storm}` albo `orderTileSet == false` → marsz grupy na kafel `next`
       dowódcy.

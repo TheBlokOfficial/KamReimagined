@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "A scout lets hand 0 see the store. Nine pikemen stand about 15 tiles west of an enemy store. They are ordered to turn on the spot, and the attack order comes while the members that turned stand their 50-tick stay. The march to the house starts for every member when its stay ends, so all nine set off and the store takes damage.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "target", "type": "store", "owner": 1, "at": [20, 12] } ],
+  "groups": [ { "id": "p", "type": "pikeman", "owner": 0, "at": [5, 12], "count": 9, "columns": 3, "facing": "E" },
+    { "id": "eye", "type": "scout", "owner": 0, "at": [20, 18], "count": 1, "columns": 1, "facing": "N" } ],
+  "orders": [
+    { "tick": 0, "group": "p", "walk": [5, 12], "facing": "S" },
+    { "tick": 40, "group": "p", "attackHouse": "target" }
+  ],
+  "expect": [
+    { "by": 160, "group": "p", "movedSince": 40 },
+    { "by": 800, "house": "target", "damageAtLeast": 1 }
+  ]
+}

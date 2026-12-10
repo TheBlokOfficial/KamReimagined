@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A lone knight stands 1 tile(s) south of an enemy store. It is ordered to turn on the spot (a 50-tick stay after the turn), and the attack order comes while that stay lasts. The march to the house starts when the stay ends, so the knight reaches the house and strikes it at any distance (distance 1 passed before the fix too).",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      "..............................",
+      ".............................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "target", "type": "store", "owner": 1, "at": [20, 12] } ],
+  "groups": [ { "id": "k", "type": "knight", "owner": 0, "at": [20, 13], "count": 1, "columns": 1, "facing": "S" } ],
+  "orders": [
+    { "tick": 0, "group": "k", "walk": [20, 13], "facing": "N" },
+    { "tick": 20, "group": "k", "attackHouse": "target" }
+  ],
+  "expect": [
+    { "at": 0, "group": "k", "alive": 1, "distance": { "house": "target", "min100": 100, "max100": 100 } },
+    { "by": 600, "house": "target", "damageAtLeast": 1 }
+  ]
+}
