@@ -4,6 +4,7 @@
 
 #include <kr/content/map_preview.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/house_dat.hpp>
 #include <kr/data/maturity.hpp>
@@ -64,13 +65,14 @@ namespace kr::game {
     // Loads every game file the start needs but the house sprites (loadHouseSprites, which the UI atlas
     // needs first); nullopt with `error` filled when a required one fails or `onStep` stopped it.
     [[nodiscard]] std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options,
-                                                                 std::string& error,
+                                                                 std::string& error, core::Logger& log,
                                                                  const LoadStepCallback& onStep = {});
 
     // `<packDir>/sprites/houses.krpk`, from Houses_a.rxx (Houses.rxx with soft shadows like the trees).
     // Optional: empty (with a warning) when it cannot be read, and the houses stay in the world but are not
     // drawn.
-    [[nodiscard]] std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir);
+    [[nodiscard]] std::vector<data::RxxSprite> loadHouseSprites(const std::filesystem::path& packDir,
+                                                                core::Logger& log);
 
     // Hands the house sprites to `assets` with the houses.dat they are drawn with; empty sprites leave both
     // out.
