@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "20 militia (5 columns) walk across a second, idle squad of 20 standing in their way. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 385, the longest stand of a walker is 45 ticks, 31 stands of 10 ticks or more (5 of 30 or more), 5 pushbacks, every member has changed tile by tick 12, at most 20 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "seed": 105,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "mover", "type": "militia", "owner": 0, "at": [8, 10], "count": 20, "columns": 5, "facing": "E" },
+    { "id": "block", "type": "militia", "owner": 0, "at": [20, 10], "count": 20, "columns": 5, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "mover", "walk": [32, 10], "facing": "E" }
+  ],
+  "checks": { "stallTicks": 55, "maxStalls": { "ticks": 10, "count": 35 } },
+  "expect": [
+    { "by": 14, "group": "mover", "movedSince": 0 },
+    { "by": 424, "group": "mover", "alive": 20, "orderDone": true, "onSlots": true, "inside": [27, 6, 39, 14] },
+    { "at": 424, "group": "mover", "pushbacksMax": 6 },
+    { "by": 424, "group": "block", "alive": 20 }
+  ]
+}

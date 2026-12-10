@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "20 militia (5 columns) walk round a 9x13 mountain block in open ground. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 420, the longest stand of a walker is 28 ticks, 52 stands of 10 ticks or more (0 of 30 or more), 6 pushbacks, every member has changed tile by tick 40, at most 16 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "seed": 102,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "................MMMMMMMMM...............",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "squad", "type": "militia", "owner": 0, "at": [9, 14], "count": 20, "columns": 5, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "squad", "walk": [33, 14], "facing": "E" }
+  ],
+  "checks": { "stallTicks": 38, "maxStalls": { "ticks": 10, "count": 58 } },
+  "expect": [
+    { "by": 44, "group": "squad", "movedSince": 0 },
+    { "by": 463, "group": "squad", "alive": 20, "orderDone": true, "onSlots": true, "inside": [28, 10, 39, 18] },
+    { "at": 463, "group": "squad", "pushbacksMax": 7 }
+  ]
+}
