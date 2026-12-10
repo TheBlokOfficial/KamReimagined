@@ -39,7 +39,10 @@ have no route: they neither mark nor plan, and need no special case.
      claim; update `docs/architecture/movement/groups/formations.md`. No save change.
 2. **MV2, lanes (V1).** A derived congestion layer is added to the path cost, so later routes run beside earlier ones.
    - **Content.** For every alive, non-dying unit with a `WalkAction`, the tiles of `route[routeIndex ..
-     routeIndex+lanes.horizon)` walked from `unit.next`. A unit ignores its own marks when it plans. The layer is
+     routeIndex+lanes.horizon)` walked from `unit.next`. When a unit plans, it ignores the marks of the members of its own group, its own included; the marks of every other unit
+     (other groups, civilians, animals with routes) cost as usual. A unit with no group ignores only its own marks.
+     Reason: a squad advancing straight spread out because its members avoided each other's lanes. Fallback if this
+     proves insufficient: count the cost only for standing units. The layer is
      rebuilt from this definition at the start of every tick; within the tick a route planned or changed by a unit
      updated earlier applies at once (pool-slot order). Saves happen between ticks, so the rebuild on load equals the
      live layer by construction; there is no save change. Counts are stored unsaturated (`uint16_t` per tile); the cap
