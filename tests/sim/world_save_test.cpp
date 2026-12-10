@@ -76,9 +76,7 @@ namespace {
                              .fightCheckEvery = 5,
                              .pushbackPerMember100 = 250,
                              .pushbackExponent100 = 107,
-                             .turnStay = 50,
-                             .exactAssignmentMax = 25,
-                             .greedySwapPasses = 4};
+                             .turnStay = 50};
         definitions.animal = {
             .initialStay = 10, .turnRange = 10, .sideWeight = 6, .otherWeight = 1, .stuckTicks = 200};
         return definitions;

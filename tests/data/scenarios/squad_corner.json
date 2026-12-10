@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "20 militia (5 columns) walk round the 90 degree corner of a 7-tile lane the squad nearly fills. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 511, the longest stand of a walker is 114 ticks, 86 stands of 10 ticks or more (7 of 30 or more), 2 pushbacks, every member has changed tile by tick 48, at most 10 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "description": "20 militia (5 columns) walk round the 90 degree corner of a 7-tile lane the squad nearly fills. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 511, the longest stand of a walker is 114 ticks, 86 stands of 10 ticks or more (7 of 30 or more), 2 pushbacks, every member has changed tile by tick 48, at most 10 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately. After MV1 (slot claim by projection) the longest stand is 47 ticks and there is 1 pushback; stallTicks and pushbacksMax follow these.",
   "seed": 101,
   "explored": "all",
   "localHand": 0,
@@ -46,10 +46,10 @@
   "orders": [
     { "tick": 0, "group": "squad", "walk": [30, 3], "facing": "N" }
   ],
-  "checks": { "stallTicks": 124, "maxStalls": { "ticks": 10, "count": 95 } },
+  "checks": { "stallTicks": 57, "maxStalls": { "ticks": 10, "count": 95 } },
   "expect": [
     { "by": 53, "group": "squad", "movedSince": 0 },
     { "by": 563, "group": "squad", "alive": 20, "orderDone": true, "onSlots": true, "inside": [27, 0, 33, 18] },
-    { "at": 563, "group": "squad", "pushbacksMax": 3 }
+    { "at": 563, "group": "squad", "pushbacksMax": 2 }
   ]
 }

@@ -66,9 +66,7 @@ namespace {
                              .fightCheckEvery = 5,
                              .pushbackPerMember100 = 250,
                              .pushbackExponent100 = 107,
-                             .turnStay = 50,
-                             .exactAssignmentMax = 25,
-                             .greedySwapPasses = 4};
+                             .turnStay = 50};
         definitions.combat.hitPoints.restorePace = 10;
         kr::data::UnitCombatTraits traits;
         for (std::uint8_t d = 0; d < traits.dieCount.size(); ++d) {

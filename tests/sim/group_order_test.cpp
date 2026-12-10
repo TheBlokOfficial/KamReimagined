@@ -63,9 +63,7 @@ namespace {
                                                  .fightCheckEvery = 5,
                                                  .pushbackPerMember100 = 250,
                                                  .pushbackExponent100 = 107,
-                                                 .turnStay = 50,
-                                                 .exactAssignmentMax = 25,
-                                                 .greedySwapPasses = 4};
+                                                 .turnStay = 50};
     const kr::sim::PassabilityRules& passabilityRules() {
         static const kr::sim::PassabilityRules rules = [] {
             const auto kinds =

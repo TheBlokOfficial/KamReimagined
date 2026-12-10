@@ -60,9 +60,7 @@ namespace {
                              .fightCheckEvery = 5,
                              .pushbackPerMember100 = 250,
                              .pushbackExponent100 = 107,
-                             .turnStay = 50,
-                             .exactAssignmentMax = 25,
-                             .greedySwapPasses = 4};
+                             .turnStay = 50};
         return definitions;
     }
 

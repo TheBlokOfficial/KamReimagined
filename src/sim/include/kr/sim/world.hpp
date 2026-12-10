@@ -1063,8 +1063,9 @@ namespace kr::sim {
         void checkHunger(EntityId<Group> id, Group& group);
         void checkOrderDone(Group& group);
         // KaM Remake OrderRepeat: the group's current order once more, from where the members stand; a
-        // `forced` one also takes ranged members out of a locked fight.
-        void orderRepeat(Group& group, bool forced);
+        // `forced` one also takes ranged members out of a locked fight. `afterDeath` marks the repeat a
+        // member's death triggers, whose slot claim follows the group's facing (assignGroupSlots).
+        void orderRepeat(Group& group, bool forced, bool afterDeath = false);
         // ADR-0011 pkt 12, every orderDoneEvery ticks outside a fight: an AttackUnit order follows its moving
         // target, turns to the nearest member of the target's group once the target is gone, or ends.
         void followTarget(Group& group);
@@ -1104,7 +1105,7 @@ namespace kr::sim {
         // ADR-0011 pkt 5: the unlocked Stay(afterFightStay) a fight ends with, on the still frame.
         void endFight(Unit& unit) noexcept;
         void issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
-                            GroupOrderKind kind, bool forced = true);
+                            GroupOrderKind kind, bool forced = true, bool afterDeath = false);
         // orderGroupWalk's target for `vertex`: itself when the leader reaches it (or has no area to
         // compare), else the nearest tile it reaches within a fixed radius; none when there is no such tile.
         [[nodiscard]] std::optional<TilePos> reachableWalkTarget(const Group& group,
@@ -1135,9 +1136,11 @@ namespace kr::sim {
         // Whether `target`'s next tile is still within maxRange100 of `station` by either measure a station
         // is chosen with, so a target that did not move never makes the group re-station.
         [[nodiscard]] bool rangedStationReaches(TilePos station, const Unit& target) const noexcept;
-        // Reorders group.members onto the slots of the order and returns the target of each slot, weighing
-        // each member's logicalTile(). The leader keeps slot 0.
-        std::vector<TilePos> assignGroupSlots(Group& group, const data::GroupRules& rules);
+        // Reorders group.members onto the slots of the order by the slot claim (assignMembersToSlots) from
+        // each member's logicalTile() and returns the target of each slot. The leader keeps slot 0. After a
+        // member's death (`afterDeath`) the claim follows group.direction instead of the approach to
+        // group.orderTile, which may be stale or unset then.
+        std::vector<TilePos> assignGroupSlots(Group& group, bool afterDeath);
         // Gives member `index` the walk to its formation slot.
         void orderMember(const Group& group, std::size_t index, bool forced = true);
         // `combat` is the group's GroupCombat stream of the tick, for the victim's answer to a Fight taken.
