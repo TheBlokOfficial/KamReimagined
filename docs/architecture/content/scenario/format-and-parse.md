@@ -23,7 +23,7 @@ tables.
 
 `format` (required, must be `kScenarioFormat` = 1), `description`, `seed` (required), `localHand`, `defaultGoals`
 (`none`, `build`, `fight`), `fog` (`classic`, `dynamic`), `explored` (only `"all"`), `terrain` (required), `roads`,
-`fields`, `players`, `houses`, `units`, `groups`, `events`, `orders`, `expect`, `checks`, `slow`, `knownBug`. Any other
+`fields`, `players`, `houses`, `units`, `groups`, `events`, `orders`, `expect`, `checks`, `slow`, `knownBug`, `saveAt`. Any other
 key is an error. `events` is the mission-events rule list, read by `data::readMissionEventList`
 (see [mission-events.md](../../../design/mission-events.md)).
 
@@ -55,6 +55,8 @@ key is an error. `events` is the mission-events rule list, read by `data::readMi
 - **Coordinates are not checked against the grid.** `point` accepts 0..65535; the build step rejects what lies outside.
 - **`checks`.** `stallTicks` (>= 1) or `stall: false`; both together is an error.
 - **`slow`, `knownBug`.** Flags for the test runner, kept on the `Scenario`.
+- **`saveAt`.** An array of ticks (each >= 1, strictly increasing) where the test runner saves and reloads; kept on the
+  `Scenario`.
 
 ## Errors
 

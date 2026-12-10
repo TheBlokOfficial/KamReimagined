@@ -140,6 +140,7 @@ przekład.
 | `checks` | obiekt | opcjonalne | nadpisania wspólnych kontroli; patrz „Wspólne kontrole” | — |
 | `slow` | `true` / `false` | opcjonalne, `false` | scenariusz dłuższy niż ok. 1 s: biegnie w przypadku z tagiem `[slow]` | — |
 | `knownBug` | tekst | opcjonalne, brak | scenariusz odtwarza otwarty błąd; patrz „`knownBug`” | — |
+| `saveAt` | tablica liczb ≥ 1, ściśle rosnąca | opcjonalne, brak | ticki, w których test pliku zapisuje świat i wczytuje go; patrz „`saveAt`” | — |
 
 Kolejność w przekładzie: sojusze, potem domy, jednostki i oddziały (domy przed jednostkami, jak w `.dat`). Przed każdym
 wpisem idzie `SET_CURR_PLAYER` jego właściciela.
@@ -295,6 +296,7 @@ którym wpis może jeszcze zostać rozstrzygnięty.
 | `distance` | obiekt, patrz niżej | odległość każdego żywego członka od celu leży w przedziale |
 | `canOrderWalk` | `{ "tile": [x, y], "allowed": true/false }` | `World::canOrderWalk(oddział, kafel)` równa się `allowed`: test marszu w UI według tego, co wie właściciel (ADR-0029; kafel nieodkryty jest zabroniony, zapamiętany jako przejezdny dozwolony, zapamiętany jako zablokowany nie) |
 | `movedSince` | liczba ticków `t` | każdy żywy członek zmienił kafel co najmniej raz po ticku `t`; ruch śledzony od ticku `t` (kafel z obserwacji w `t` jest punktem wyjścia, członek, który dołączył później, liczy się od pierwszej obserwacji); `t` nie później niż ostatni tick wpisu; przed tickiem `t` warunek nie zachodzi; oddział bez żywych członków spełnia go trywialnie. Użycie: „każdy żołnierz rusza w ciągu N ticków od rozkazu”, czyli `"by": t+N, "movedSince": t` dla rozkazu z `tick: t` |
+| `pendingOrders` | liczba 0–65535 | dokładnie tylu żywych członków ma rozkaz, którego jeszcze nie zaczęło wykonywać (`MemberOrderTask::pending` różne od `None`); pozostali go zaczęli albo nie mają rozkazu. Rozróżnia „wszyscy już ruszyli” od „ruszył front, reszta czeka” w oknie tuż po rozkazie |
 | `projectilesMin` | liczba 1–65535 | w locie jest co najmniej tyle pocisków wystrzelonych przez członków oddziału, także tych, którzy już nie żyją; członkowie są zapamiętywani od pierwszej obserwacji wpisu, więc pocisk strzelca martwego przed nią się nie liczy |
 | `pushbacksMax` | liczba 0–65535 | licznik korekt szyku obecnego rozkazu (`Group::pushbackCount`) jest co najwyżej taki; licznik nasyca się i zeruje z każdym rozkazem, więc czytaj go w ustalonym ticku (`at`) |
 | `unitsPerRow` | liczba 1–255 | szerokość szyku oddziału (liczba członków w rzędzie) równa się tej wartości |
@@ -415,7 +417,7 @@ warunkiem (np. `inside`, `onSlots`).
 
 Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w tym README.
 
-## `checks`, `slow`, `knownBug`
+## `checks`, `slow`, `knownBug`, `saveAt`
 
 **`checks`** nadpisuje wspólne kontrole (następna sekcja) i dodaje granicę liczby postojów; pola opcjonalne.
 
@@ -432,6 +434,13 @@ Słownik rośnie z potrzebami scenariuszy; każdy nowy warunek dostaje wiersz w 
 przechodzi, test tylko ostrzega: wynik z listą niezaliczonych kontroli trafia do wyjścia, a `ctest` zostaje zielony.
 Gdy scenariusz zacznie przechodzić, test zgłasza błąd („passes now: remove knownBug”). `knownBug` dotyczy wyniku
 całego pliku: `expect` razem ze wspólnymi kontrolami.
+
+**`saveAt: [t1, t2, ...]`** dodaje punkty zapisu do kontroli zapisu i wczytania, którą test pliku wykonuje zawsze w jednym
+własnym ticku (w połowie biegu). W każdym z podanych ticków (stan świata po `t` tickach, jak `at: t`) test zapisuje świat, wczytuje go do
+nowego scenariusza i sprawdza: wczytany świat jest w ticku `t`, jego `stateHash` równa się hashowi zapisanego, ponowny zapis daje te
+same bajty, a bieg wznowiony z wczytanego stanu kończy się tym samym hashem co bieg ciągły (czyli takim, jaki daje przebieg bez
+zapisu). Tick po końcu biegu to błąd. Użycie: zapis w oknie, w którym stan ma żywe liczniki (np. rozkaz z `tick: t` jest
+zastosowany w stanie `t+1`, więc `saveAt: [t+1, t+2]` łapie członków, którzy jeszcze nie ruszyli).
 
 ## Wspólne kontrole
 

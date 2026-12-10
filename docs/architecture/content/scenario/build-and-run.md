@@ -87,7 +87,8 @@ which any entry can be decided; `passed()` needs every entry decided and none fa
 Every file in `tests/data/scenarios/` also passes the checks of `tests/content/scenario_files_test.cpp` and
 `scenario_checks.hpp`: no unit on an impassable tile, no stall beyond `stallTicks` (default 100 ticks, overridable by
 `checks`), no occupancy conflict, a hash-series replay from the start snapshot and the command log, a save and load
-mid-run, and a save with the queued orders before a tick applies them. `knownBug` turns a failure into a warning, and a
+mid-run (and at every tick of the file's `saveAt`, each checked for the loaded hash, identical re-saved bytes and the
+continuous run's end hash), and a save with the queued orders before a tick applies them. `knownBug` turns a failure into a warning, and a
 pass into a failure ("remove knownBug"). `slow` files get the `[slow]` tag and their own case; the quick files are dealt
 into shards. The whole group skips without `KR_KAM_REMAKE_DIR`.
 

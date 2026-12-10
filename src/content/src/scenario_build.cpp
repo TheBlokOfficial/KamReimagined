@@ -480,6 +480,7 @@ namespace kr::content {
                           file.checks,
                           file.slow,
                           file.knownBug,
+                          file.saveAt,
                           imported.map->aiSetups};
         const auto name = [&](const std::string& id, ScenarioEntity entity) {
             if (!id.empty()) {
