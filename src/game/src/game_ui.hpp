@@ -153,9 +153,13 @@ namespace kr::game {
 
         void buildCursors(platform::Window& window);
         void setFontPages();
+        // The size factor of every cursor: the whole part of the UI scale, so a cursor keeps its size at
+        // 100..175 and doubles only from 200. A fractional factor would blur or oversize it.
+        [[nodiscard]] int cursorScale() const noexcept { return m_scale / 100; }
 
         render::UiRenderer m_renderer;
-        render::UiDrawList m_list; // reused every frame
+        render::UiDrawList m_list;       // reused every frame
+        render::UiDrawList m_cursorList; // the direction image, drawn at cursorScale()
         // On the heap: the widget tree points at the fonts, and GameUi is moved after it is built.
         std::unique_ptr<UiFonts> m_fonts;
         PanelUi m_panel; // holds the texts
