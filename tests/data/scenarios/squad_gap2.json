@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "20 militia (5 columns) pass a wall through a 2-tile gap. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 399, the longest stand of a walker is 95 ticks, 37 stands of 10 ticks or more (4 of 30 or more), 9 pushbacks, every member has changed tile by tick 12, at most 20 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "seed": 103,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "........................................",
+      "........................................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM...................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "squad", "type": "militia", "owner": 0, "at": [9, 10], "count": 20, "columns": 5, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "squad", "walk": [30, 10], "facing": "E" }
+  ],
+  "checks": { "stallTicks": 105, "maxStalls": { "ticks": 10, "count": 41 } },
+  "expect": [
+    { "by": 14, "group": "squad", "movedSince": 0 },
+    { "by": 439, "group": "squad", "alive": 20, "orderDone": true, "onSlots": true, "inside": [25, 6, 39, 14] },
+    { "at": 439, "group": "squad", "pushbacksMax": 10 }
+  ]
+}

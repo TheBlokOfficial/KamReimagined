@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "20 militia (5 columns) pass a wall through a 1-tile gap, a real chokepoint where a queue is expected. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 455, the longest stand of a walker is 133 ticks, 55 stands of 10 ticks or more (19 of 30 or more), 8 pushbacks, every member has changed tile by tick 12, at most 20 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately. The stall limit is the longest wait plus 10 because 20 units queue for one tile.",
+  "seed": 104,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "........................................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM....................",
+      "..................MM...................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "squad", "type": "militia", "owner": 0, "at": [9, 10], "count": 20, "columns": 5, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "squad", "walk": [30, 10], "facing": "E" }
+  ],
+  "checks": { "stallTicks": 143, "maxStalls": { "ticks": 10, "count": 61 } },
+  "expect": [
+    { "by": 14, "group": "squad", "movedSince": 0 },
+    { "by": 501, "group": "squad", "alive": 20, "orderDone": true, "onSlots": true, "inside": [25, 6, 39, 14] },
+    { "at": 501, "group": "squad", "pushbacksMax": 9 }
+  ]
+}
