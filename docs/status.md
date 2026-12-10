@@ -54,9 +54,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1a-2 | Faza 7 | Reszta 7.1a: gra czyta `MapsMP` (`mapsMpDir`), prefiks `mapsmp:` w zapisie, wiersz pochodzenia `MapsMP/` ([handover](recon/match-loop-recon/7.1a-handover.md)) | ? | | | |
-| 7.1b-1 | Faza 7 | Menu MP 1:1 z Remake'iem (właściciel 10.12), research w [mp-menu-recon](recon/mp-menu-recon/): pole edycji (UI-A w `server-list-and-windows.md`) | ? | | | |
-| 7.1b-2 | Faza 7 | Lista kolumnowa i `DropColumns`, menu podręczne `PopUpMenu` (UI-B; L1 w `lobby.md`) | ? | | | |
-| 7.1b-3 | Faza 7 | Strona listy serwerów z panelem szczegółów; serwer główny jako tekst zastępczy offline, port chroniony przed pustą wartością (UI-C, UI-D) | ? | | | |
+| 7.1b-1 | Faza 7 | Menu MP 1:1 z Remake'iem (właściciel 10.12), research w [mp-menu-recon](recon/mp-menu-recon/): pole edycji (UI-A w `server-list-and-windows.md`; [mapa](recon/mp-menu-recon/7.1b-1-map.md)) | 950/330 | | | |
+| 7.1b-2a | Faza 7 | Lista kolumnowa: kolor i blokada komórki, sprawdzenie ikony; menu podręczne `PopUpMenu` (UI-B; L1 w `lobby.md`; [mapa](recon/mp-menu-recon/7.1b-2-map.md)) | 1050/420 | | | |
+| 7.1b-2b | Faza 7 | `DropColumns` (po 7.1b-2a: kolor i blokada komórki; [mapa](recon/mp-menu-recon/7.1b-2-map.md)) | 1050/480 | | | |
+| 7.1b-3 | Faza 7 | Strona listy serwerów z panelem szczegółów; serwer główny jako tekst zastępczy offline, port chroniony przed pustą wartością (UI-C, UI-D); przy mapowaniu doczytać rysowanie podpowiedzi Remake'a dla uciętej komórki (pozycja, font, alfa) | ? | | | |
 | 7.1b-4 | Faza 7 | Okna tworzenia serwera, dołączania po IP i hasła (UI-E) | ? | | | |
 | 7.1b-5 | Faza 7 | Szkielet strony lobby i okno ustawień pokoju (L2) | ? | | | |
 | 7.1b-6 | Faza 7 | Panel graczy (L3; reguły w `lobby-rules.md`, stan z 7.6) | ? | | | |
