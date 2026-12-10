@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "Fifteen bowmen shoot at a standing swordsman group across a mountain column (the enemy cannot reach them) with a friendly store right behind the formation, so the rear rows cannot step straight back. The player then orders a walk east past the store. The order clears the group's offenders (KaM Remake OrderWalk with clear-offenders, from the input handler); without that the group's fight check hands a fresh fight to every archer that stands blocked on a node and the walk is lost for good, since the enemy never dies. Expect every archer at the destination and the order done.",
+  "explored": "all",
+  "seed": 3,
+  "localHand": 0,
+  "terrain": {
+    "legend": { "M": "mountain", ".": "grass" },
+    "rows": [
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M...........................",
+      "............M..........................."
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "houses": [ { "id": "store", "type": "store", "owner": 0, "at": [22, 10] } ],
+  "groups": [
+    { "id": "archers", "type": "bowman", "owner": 0, "at": [17, 10], "count": 15, "columns": 5, "facing": "W" },
+    { "id": "enemies", "type": "sword_fighter", "owner": 1, "at": [8, 10], "count": 9, "columns": 3, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 70, "group": "archers", "walk": [33, 10], "facing": "E" }
+  ],
+  "expect": [
+    { "at": 65, "group": "archers", "projectilesMin": 1 },
+    { "by": 400, "group": "archers", "alive": 15, "inside": [28, 0, 39, 19], "orderDone": true }
+  ]
+}

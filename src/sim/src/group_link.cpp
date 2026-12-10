@@ -27,6 +27,7 @@ namespace kr::sim {
             source.members.size() + target.members.size() > Group::kMaxMembers) {
             return;
         }
+        clearPlayerOffenders(hand, command.group);
         const std::vector<EntityId<Unit>> moved = std::move(source.members);
         source.members.clear();
         target.members.reserve(target.members.size() + moved.size());
