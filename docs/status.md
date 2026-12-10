@@ -47,7 +47,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| MV2b1 | Content | Słownictwo scenariuszy pod MV2b: `saveAt`, `pendingOrders`; bez zmian w `sim`; [mapa](recon/group-movement-recon/mv2-map.md); sonnet | 340/125 | | | |
 | ST1 | Sim | Szturm bez zatoru, robiony teraz w obecnym modelu jednostek, nie po A2 (właściciel 10.12; [diagnoza](recon/group-movement-recon/ch1-charge-start.md), ADR-0040 pkt 5, deviations #81): rząd liczony z pozycji, opóźnienia od wspólnego startu; bieg czeka na kolegę z oddziału, który jeszcze rusza, zamiast się kończyć; krok po skosie zablokowany drzewem na wierzchołku nadal kończy bieg jak w Remake'u; możliwa zmiana zapisu | ? | | | |
 | P7-R | Faza 7 | Pętla meczu: research zachowania Remake (lobby, presety startu, zwycięstwo, wyniki, rewanż) i notka projektowa wg [ADR-0034](decisions/0034-roadmap-to-1-0.md), potem przegląd i ADR; plasterki dopiero po ADR | ? | | | |
 
