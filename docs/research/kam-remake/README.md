@@ -108,7 +108,9 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [menu-load-save.md](menu-load-save.md) | Menu | Load game screen, save metadata, in-game save naming |
 | [menu-options.md](menu-options.md) | Menu | Options screen and settings storage |
 | [menu-shell.md](menu-shell.md) | Menu | Menu shell |
+| [match-lobby.md](match-lobby.md) | Menu | Multiplayer lobby, slot types, start validation, start presets, peacetime (phase 7, lobby half) |
 | [menu-single-map.md](menu-single-map.md) | Menu | Single-player map list screen |
+| [match-end.md](match-end.md) | Match | Match end: victory and defeat in skirmish and MP, results screens, return to lobby, disconnect (P7-R(b)) |
 | [map-file.md](map-file.md) | Map | `.map` file read byte by byte |
 | [map-objects-render.md](map-objects-render.md) | Map | Drawing map objects: trees, stones, bushes, corn, vines |
 | [tile-overlays.md](tile-overlays.md) | Map | Tile overlays: roads, digging stages, fields |
