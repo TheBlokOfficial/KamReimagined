@@ -68,6 +68,7 @@ int main(int argc, char** argv) {
     if (!installDir.empty()) {
         commandLine.options.dataDir = installDir / "data";
         commandLine.options.mapsDir = installDir / "Maps";
+        commandLine.options.mapsMpDir = installDir / "MapsMP";
         commandLine.options.campaignsDir = installDir / "Campaigns";
         commandLine.options.settingsPath = installDir / "settings.json";
         commandLine.options.savesDir = installDir / "Saves";

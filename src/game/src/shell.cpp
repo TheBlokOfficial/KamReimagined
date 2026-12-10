@@ -46,10 +46,12 @@ namespace kr::game {
         constexpr std::size_t kClickOrdinal = 9; // sfxClick in sounds.dat
 
         constexpr std::string_view kMapsPrefix = "maps:";
+        constexpr std::string_view kMapsMpPrefix = "mapsmp:";
         constexpr std::string_view kCampaignsPrefix = "campaigns:";
 
-        // The map file as a save stores it: under the maps or campaigns folder as `maps:<rel>` or
-        // `campaigns:<rel>`, so a save survives the game folder moving; elsewhere as given.
+        // The map file as a save stores it: under the maps, multiplayer maps or campaigns folder as
+        // `maps:<rel>`, `mapsmp:<rel>` or `campaigns:<rel>`, so a save survives the game folder moving;
+        // elsewhere as given.
         std::string relativeToRoots(const std::string& mapPath, const ApplicationOptions& options) {
             if (mapPath.empty()) {
                 return mapPath;
@@ -59,8 +61,9 @@ namespace kr::game {
             if (error) {
                 return mapPath;
             }
-            for (const auto& [prefix, root] : {std::pair{kMapsPrefix, options.mapsDir},
-                                               std::pair{kCampaignsPrefix, options.campaignsDir}}) {
+            for (const auto& [prefix, root] :
+                 {std::pair{kMapsPrefix, options.mapsDir}, std::pair{kMapsMpPrefix, options.mapsMpDir},
+                  std::pair{kCampaignsPrefix, options.campaignsDir}}) {
                 const std::filesystem::path base = std::filesystem::absolute(root, error).lexically_normal();
                 if (error) {
                     continue;
@@ -75,8 +78,9 @@ namespace kr::game {
 
         // The map file of a save's mapPath, the inverse of relativeToRoots.
         std::string resolveRoots(const std::string& stored, const ApplicationOptions& options) {
-            for (const auto& [prefix, root] : {std::pair{kMapsPrefix, options.mapsDir},
-                                               std::pair{kCampaignsPrefix, options.campaignsDir}}) {
+            for (const auto& [prefix, root] :
+                 {std::pair{kMapsPrefix, options.mapsDir}, std::pair{kMapsMpPrefix, options.mapsMpDir},
+                  std::pair{kCampaignsPrefix, options.campaignsDir}}) {
                 if (stored.starts_with(prefix)) {
                     return (root / std::filesystem::path(stored.substr(prefix.size()))).string();
                 }

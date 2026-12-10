@@ -82,6 +82,9 @@ namespace kr::game {
         // Directory with the shipped maps (one folder per map). Not a CLI option: app sets it to the "Maps"
         // directory next to the executable.
         std::filesystem::path mapsDir = "Maps";
+        // Directory with the shipped multiplayer maps (one folder per map). Not a CLI option: app sets it to the
+        // "MapsMP" directory next to the executable.
+        std::filesystem::path mapsMpDir = "MapsMP";
         // Directory with the campaigns (one folder per campaign), copied next to the executable at configure
         // time. Not a CLI option: app sets it to the "Campaigns" directory next to the executable.
         std::filesystem::path campaignsDir = "Campaigns";
