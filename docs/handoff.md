@@ -1,41 +1,32 @@
-# Session 178 handover: classic minimap, F2, F4, M1a, scenario kill, group movement designed
+# Session 179 handover: MV1, FX1, FX2 merged; MV2a in flight
 
-**Owner's plan for the next sessions.** Finish group movement (M1b2, M1b3, MV1, MV2, then measure), fix the bugs the
-owner reports from the in-game check list below, then start phase 7 (match loop) per
-[ADR-0034](decisions/0034-roadmap-to-1-0.md). The owner also named multiplayer, map editor, generator and campaign as
-candidate next topics; the recommendation was to keep the roadmap order (phase 7 first), not yet confirmed.
+**Owner's plan.** Finish group movement (MV2a, MV2b, M1b4), then the actor model A1–A4 (owner 2026-12-10: before
+phase 7), then phase 7 per [ADR-0034](decisions/0034-roadmap-to-1-0.md). The storm fix ST1 waits for A2.
+
+**In flight: MV2a** on branch `feat/sim-mv2a-lanes` (not merged; state in `docs/recon/group-movement-recon/mv2a-handover.md`
+on that branch; metrics at perMark 0/3/5/10/20 in `.claude/heliotrop/returns/implementer-mv2a-repin.md`, untracked).
+Lanes are built; scenario pins are not re-pinned, so the quick suite fails on that branch. The new `squad_advance`
+scenario showed a squad advancing straight spreads at every perMark (5x5 NE: 100 steps without lanes, 105–115 with).
+Owner decision: a unit ignores the lane marks of members of its own group. Next: amend ADR-0040 point 2 and
+deviation #80 (brief to doc-writer), implement the rule, re-measure perMark (3 was best under the old rule), re-pin the
+squad_* and the shifted economy scenarios (market_demand_cap, stats_plan_build, result_counters_production,
+unlock_rule_on_completion, ai_leash). Plan B if that is not enough: cost only for standing units, measured on the same
+scenarios. The scenario vocabulary has no step-count key yet.
 
 **Traps.**
-- Camera: only the classic minimap exists ([ADR-0039](decisions/0039-classic-minimap-only.md)); the camera area is
-  the whole map, view edges are blocked at it and never pushed. A stale `minimapClassic` settings key is ignored; a
-  `margin` key in `minimap.json` is rejected.
-- Group movement follows [ADR-0040](decisions/0040-group-movement-slot-claim-and-lanes.md), revised after its
-  [review](recon/group-movement-recon/adr0040-review.md): start stagger only on taking a group order, stateless (from
-  unit id and tick); lane parameters in `movement.json`; slot claim ordered by projection on the travel axis; lanes
-  must not leak into logistics route lengths.
-- M1b baselines pin ceilings only, as plain scenarios (not `knownBug`); MV1 and MV2 briefs must say "re-run the
-  metrics dump and tighten the ceilings". The dump is a hidden test outside ctest (command in
-  [tools/README.md](../tools/README.md)).
-- `kill_diagonal_exit_step0.json` pins the F4 vertex leak, but without the fix it fails as a snapshot load error, not
-  on a named expectation.
+- Two agents in the main checkout switch its branch; run a second building agent with `isolation: worktree` and merge
+  it from its worktree (main is free there while the checkout sits on a feature branch).
+- MV2b must be re-mapped before its brief: ADR-0040 now has a rank-ordered start (front row first, one tick per rank,
+  not random), which may need a saved field.
+- squad_corner ceilings were loosened after MV1 (noted in `m1b-baseline.md`); tighten them after MV2.
 
-**Open decisions.**
-- P7 (b): imported editor terrain types disagree with the tiles on 36 % of tiles across all 414 r16397 maps.
-  Recommendation: take the types from the tiles at import (ADR-0004); queue it on a yes.
-- Start camera centres on the middle of the `!CENTER_SCREEN` tile (+0.5, `src/game/src/shell.cpp`); Remake's point is
-  1-based. C1c, which was to check it, was dropped with the dynamic view; recommendation: a small check slice.
-- Remake's builder tower-range rule in `GetOutOfTheWay` is still absent (M1a left it out); owner decides.
-- Goal swap between groupmates: deferred, only if M1b shows shoving after MV1 (ADR-0040).
-- M1a small gap: a house destroyed while a unit steps out ends the doorway wait for the rest of that step (Remake
-  keeps waiting). Accepted as negligible unless the owner objects.
-- Package build (`tools/package.ps1`) is not reachable through `tools/check.ps1`; the owner reruns it and sends the log
-  if it fails.
+**Open decisions.** Carried from session 178: P7 (b) terrain types from tiles at import; the start-camera centre check;
+the builder tower-range rule in `GetOutOfTheWay`; the M1a doorway gap; the package build log.
 
-**Not checked in game yet** (owner): everything listed in session 176 (P0–P10c, B-063, B-064, B-075, P6 speech, F1,
-C1d, F5–F8, render flip, drop-down, start camera, tile outline; `docs/recon/fullscreen-recon/` stays until checked),
-F3, C4a/C4b, the zoom-out fix, plus this session: C5 (minimap shows the whole map, camera reaches all edges, no
-"Classic minimap" checkbox), F2 (units fade at the grey-fog edge with bubble, flag and shot; houses and trees stay
-grey), F4 (a soldier killed mid-step lies where hit), M1a (walkers wait at a house door while a worker steps in or out).
-Unaudited scope: everything from `35e12fc3` to `main`.
+**Not checked in game yet** (owner): everything listed in session 178's handover (session 176 list, F3, C4a/C4b, zoom-out
+fix, C5, F2, F4, M1a), plus this session: MV1 (a squad turned 90° and 180° in place reforms without sliding sideways; a
+front-row death is filled by a nearby member), FX1 (archers with a building behind obey a retreat or halt and do not
+resume shooting), FX2 (a lone knight or a pikemen group attacks a house when ordered within ~5 s of stopping facing
+away). Unaudited scope: everything from `35e12fc3` to `main`.
 
-Resume phrase: `ruch oddziałów`
+Resume phrase: `pasy oddziałów`
