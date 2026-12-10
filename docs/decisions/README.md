@@ -64,4 +64,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0037](0037-dynamic-view.md) | Dynamiczny widok: obszar kamery i kadr minimapy (zastępuje część 0032) | Accepted (2026-12-09), superseded in part by 0038 i 0039 |
 | [0038](0038-camera-area-is-minimap-frame.md) | Obszar kamery jest kadrem minimapy (zastępuje część 0037) | Accepted (2026-12-09), superseded in part by 0039 |
 | [0039](0039-classic-minimap-only.md) | Tylko klasyczna minimapa: obszar kamery i kadr to cała mapa (zastępuje dynamiczny widok z 0037 i 0038) | Accepted (2026-12-09) |
-| [0040](0040-group-movement-slot-claim-and-lanes.md) | Ruch grupy: przydział slotów wg głębokości, potem pasy (odstępstwo #80 od 0009) | Accepted (2026-12-10) |
+| [0040](0040-group-movement-slot-claim-and-lanes.md) | Ruch grupy: przydział slotów wg głębokości, potem start wg rzędu; pasy wycofane (odstępstwo #80 od 0009) | Accepted (2026-12-10) |
