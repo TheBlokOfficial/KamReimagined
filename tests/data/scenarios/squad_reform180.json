@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "20 militia (5 columns) turn their formation 180 degrees on the spot, no walking. Baseline of the movement before MV1/MV2 (measured at 050b8c8b): the squad is on its slots at tick 84, the longest stand of a walker is 15 ticks, 7 stands of 10 ticks or more (0 of 30 or more), 1 pushback, the leader never moves so no start spread is pinned, at most 16 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "seed": 108,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "M": "mountain" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "squad", "type": "militia", "owner": 0, "at": [12, 8], "count": 20, "columns": 5, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "squad", "formation": { "turn": 4 } }
+  ],
+  "checks": { "stallTicks": 25, "maxStalls": { "ticks": 10, "count": 8 } },
+  "expect": [
+    { "by": 93, "group": "squad", "alive": 20, "orderDone": true, "onSlots": true, "inside": [6, 2, 18, 14] },
+    { "at": 93, "group": "squad", "pushbacksMax": 2 }
+  ]
+}
+
+
