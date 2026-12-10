@@ -195,9 +195,9 @@ namespace kr::sim {
         clampUnitsPerRow(*group);
         if (repeatAfterMemberDied(groupOrderContext(groupId))) {
             // KaM Remake OrderRepeat(False) (S21): both orders reassign the slots.
-            orderRepeat(*group, false);
+            orderRepeat(*group, false, true);
         } else {
-            static_cast<void>(assignGroupSlots(*group, m_unitDefinitions.group));
+            static_cast<void>(assignGroupSlots(*group, true));
         }
     }
 

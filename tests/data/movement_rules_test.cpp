@@ -69,7 +69,6 @@ TEST_CASE("movement.json holds KaM Remake's walking constants", "[data][movement
     CHECK(rules.walk.closestTileDepth == 256);
     CHECK(rules.group.orderDoneEvery == 7);
     CHECK(rules.group.pushbackExponent100 == 107);
-    CHECK(rules.group.exactAssignmentMax == 25);
     CHECK(rules.animal.initialStay == 10);
     CHECK(rules.animal.sideWeight == 6);
     CHECK(rules.animal.stuckTicks == 200);
@@ -91,9 +90,7 @@ TEST_CASE("readMovementRules rejects bad files with a located error", "[data][mo
     CHECK(errorOf(R"("fightCheckEvery": 5)", R"("fightCheckEvery": true)") ==
           "'fightCheckEvery' must be an integer in 1..255");
     CHECK(errorOf(R"("turnStay": 50)", R"("turnStay": 0)") == "'turnStay' must be an integer in 1..10000");
-    CHECK(errorOf(R"("exactAssignmentMax": 25)", R"("exactAssignmentMax": 65)") ==
-          "'exactAssignmentMax' must be an integer in 0..64");
-    CHECK(errorOf(R"("greedySwapPasses": 4)", R"("greedySwapPasses": 4, "extra": true)") ==
+    CHECK(errorOf(R"("hungerRepeat": 2400)", R"("hungerRepeat": 2400, "extra": true)") ==
           "unknown key 'extra'");
 
     const auto missing = kr::data::readMovementRules("no/such/movement.json");

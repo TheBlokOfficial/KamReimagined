@@ -543,7 +543,7 @@ namespace kr::sim {
     }
 
     void World::issueGroupWalk(Group& group, TilePos tile, std::optional<Direction> direction,
-                               GroupOrderKind kind, bool forced) {
+                               GroupOrderKind kind, bool forced, bool afterDeath) {
         group.orderKind = kind;
         group.direction = direction.value_or(group.direction);
         group.orderTile = tile;
@@ -564,16 +564,15 @@ namespace kr::sim {
         }
         group.order = GroupOrder::WalkTo;
         group.pushbackCount = 0;
-        const data::GroupRules& rules = m_unitDefinitions.group;
-        assignGroupSlots(group, rules);
+        assignGroupSlots(group, afterDeath);
         for (std::size_t i = 0; i < group.members.size(); ++i) {
             orderMember(group, i, forced);
         }
     }
 
-    std::vector<TilePos> World::assignGroupSlots(Group& group, const data::GroupRules& rules) {
-        // Members from the tile they count as standing on (KaM Remake's Position, not the route's start) to
-        // the slots nearest them.
+    std::vector<TilePos> World::assignGroupSlots(Group& group, bool afterDeath) {
+        // Members claim from the tile they count as standing on (KaM Remake's Position, not the route's
+        // start).
         std::vector<TilePos> positions;
         std::vector<TilePos> slots;
         positions.reserve(group.members.size());
@@ -583,8 +582,8 @@ namespace kr::sim {
             positions.push_back(unit == nullptr ? TilePos{} : unit->logicalTile());
             slots.push_back(slotOf(group, i));
         }
-        const std::vector<std::int32_t> assigned = assignMembersToSlots(
-            positions, slots, std::int32_t{rules.exactAssignmentMax}, rules.greedySwapPasses);
+        const std::vector<std::int32_t> assigned =
+            assignMembersToSlots(positions, slots, group.orderTile, group.direction, afterDeath);
         std::vector<EntityId<Unit>> reordered;
         reordered.reserve(group.members.size());
         for (const std::int32_t member : assigned) {
@@ -796,13 +795,13 @@ namespace kr::sim {
     // walks there again, an attacking one attacks again while its target lives (without clearing the
     // offenders, ADR-0011 pkt 12) and otherwise waits for followTarget to pick the target's group mate or
     // end the order. A storm is not repeated: its members stand where their run ended (combat.md E15, C73).
-    void World::orderRepeat(Group& group, bool forced) {
+    void World::orderRepeat(Group& group, bool forced, bool afterDeath) {
         switch (group.order) {
         case GroupOrder::None:
-            issueGroupWalk(group, group.orderTile, std::nullopt, GroupOrderKind::Halt, forced);
+            issueGroupWalk(group, group.orderTile, std::nullopt, GroupOrderKind::Halt, forced, afterDeath);
             return;
         case GroupOrder::WalkTo:
-            issueGroupWalk(group, group.orderTile, std::nullopt, group.orderKind, forced);
+            issueGroupWalk(group, group.orderTile, std::nullopt, group.orderKind, forced, afterDeath);
             return;
         case GroupOrder::AttackUnit:
             if (const Unit* victim = m_units.get(group.targetUnit);

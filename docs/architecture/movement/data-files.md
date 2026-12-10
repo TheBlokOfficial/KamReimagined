@@ -20,7 +20,7 @@ point 10. Combat numbers are in [combat data files](../combat/data-files.md).
 | `interaction`, `outOfTheWay` | wait thresholds and tile weights ([obstacles-and-waiting.md](interaction/obstacles-and-waiting.md), [push-exchange-dodge.md](interaction/push-exchange-dodge.md)) |
 | `jam` | [jam-meter.md](interaction/jam-meter.md) |
 | `walk` | follow divisor, house-attack re-path period, closest-tile spiral depth ([route-goals.md](pathfinding/route-goals.md), [unit-placement.md](grid/unit-placement.md)) |
-| `group` | order-check and fight-check periods, pushback factor and exponent, turn stay, exact-solver limit, greedy swap passes, hunger check and repeat ([orders-and-member-task.md](groups/orders-and-member-task.md), [formations.md](groups/formations.md)) |
+| `group` | order-check and fight-check periods, pushback factor and exponent, turn stay, hunger check and repeat ([orders-and-member-task.md](groups/orders-and-member-task.md), [formations.md](groups/formations.md)) |
 | `animal` | [steer.md](animals/steer.md) |
 
 ## Mechanisms

@@ -5,193 +5,199 @@
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
+#include <tuple>
+#include <utility>
 
 namespace kr::sim {
 
     namespace {
 
-        constexpr std::int64_t kInfinity = std::numeric_limits<std::int64_t>::max();
-
-        std::size_t index(std::int32_t value) {
-            return static_cast<std::size_t>(value);
-        }
-
-        // One TSimpleSolver.DoSwaps pass: each row, from the last, takes the column with the cheapest swapped
-        // pair among the swaps that strictly beat the current pair. Columns run downwards and an equal swap
-        // cost replaces the pick, so the lowest such column wins a tie. Returns whether anything changed.
-        bool greedySwapPass(const AssignmentCosts& costs, std::vector<std::int32_t>& solution,
-                            std::vector<std::int32_t>& claimedBy) {
-            bool swapped = false;
-            for (std::int32_t row = costs.size - 1; row >= 0; --row) {
-                std::int64_t best = kInfinity;
-                std::int32_t target = -1;
-                for (std::int32_t column = costs.size - 1; column >= 0; --column) {
-                    const std::int32_t other = claimedBy[index(column)];
-                    if (other == row) {
-                        continue;
-                    }
-                    const std::int64_t costSwap =
-                        costs.at(row, column) + costs.at(other, solution[index(row)]);
-                    if (costSwap > best) {
-                        continue;
-                    }
-                    const std::int64_t costCurrent =
-                        costs.at(row, solution[index(row)]) + costs.at(other, column);
-                    if (costSwap < costCurrent) {
-                        target = column;
-                        best = costSwap;
-                    }
-                }
-                if (target != -1) {
-                    const std::int32_t other = claimedBy[index(target)];
-                    const std::int32_t ownColumn = solution[index(row)];
-                    solution[index(other)] = ownColumn;
-                    claimedBy[index(ownColumn)] = other;
-                    solution[index(row)] = target;
-                    claimedBy[index(target)] = row;
-                    swapped = true;
-                }
-            }
-            return swapped;
-        }
-
-    }
-
-    std::int64_t assignmentCost(TilePos from, TilePos to) noexcept {
-        const std::int64_t dx = std::abs(static_cast<std::int64_t>(from.x) - to.x);
-        const std::int64_t dy = std::abs(static_cast<std::int64_t>(from.y) - to.y);
-        const std::int64_t d100 = 100 * std::max(dx, dy) + 41 * std::min(dx, dy);
-        return (d100 * d100 + 50) / 100;
-    }
-
-    // Hungarian algorithm with row and column potentials, O(n^3): it gives the exact minimum, is short, and
-    // runs on integers only, so it stays deterministic. The identity preference rides on the costs: each
-    // cost becomes cost * (n + 1) + [row != column]; the extra terms sum to at most n, so they only split
-    // assignments of equal original sum.
-    std::vector<std::int32_t> solveAssignmentExact(const AssignmentCosts& costs) {
-        const std::int32_t n = costs.size;
-        assert(costs.cells.size() == index(n) * index(n));
-        const auto scaled = [&](std::int32_t row, std::int32_t column) {
-            return costs.at(row, column) * (n + 1) + (row == column ? 0 : 1);
+        struct Vector64 {
+            std::int64_t x = 0;
+            std::int64_t y = 0;
         };
 
-        // 1-based rows and columns; column 0 is the virtual start of each augmenting path.
-        std::vector<std::int64_t> rowPotential(index(n) + 1, 0);
-        std::vector<std::int64_t> columnPotential(index(n) + 1, 0);
-        std::vector<std::int32_t> rowOfColumn(index(n) + 1, 0);
-        std::vector<std::int32_t> previous(index(n) + 1, 0);
-        for (std::int32_t row = 1; row <= n; ++row) {
-            rowOfColumn[0] = row;
-            std::int32_t column = 0;
-            std::vector<std::int64_t> slack(index(n) + 1, kInfinity);
-            std::vector<bool> used(index(n) + 1, false);
-            do {
-                used[index(column)] = true;
-                const std::int32_t pathRow = rowOfColumn[index(column)];
-                std::int64_t delta = kInfinity;
-                std::int32_t nextColumn = 0;
-                for (std::int32_t j = 1; j <= n; ++j) {
-                    if (used[index(j)]) {
-                        continue;
-                    }
-                    const std::int64_t reduced =
-                        scaled(pathRow - 1, j - 1) - rowPotential[index(pathRow)] - columnPotential[index(j)];
-                    if (reduced < slack[index(j)]) {
-                        slack[index(j)] = reduced;
-                        previous[index(j)] = column;
-                    }
-                    if (slack[index(j)] < delta) {
-                        delta = slack[index(j)];
-                        nextColumn = j;
-                    }
-                }
-                for (std::int32_t j = 0; j <= n; ++j) {
-                    if (used[index(j)]) {
-                        rowPotential[index(rowOfColumn[index(j)])] += delta;
-                        columnPotential[index(j)] -= delta;
-                    } else {
-                        slack[index(j)] -= delta;
-                    }
-                }
-                column = nextColumn;
-            } while (rowOfColumn[index(column)] != 0);
-            do {
-                const std::int32_t back = previous[index(column)];
-                rowOfColumn[index(column)] = rowOfColumn[index(back)];
-                column = back;
-            } while (column != 0);
+        std::int64_t dot(TilePos p, Vector64 v) noexcept {
+            return std::int64_t{p.x} * v.x + std::int64_t{p.y} * v.y;
         }
 
-        std::vector<std::int32_t> solution(index(n), 0);
-        for (std::int32_t column = 1; column <= n; ++column) {
-            solution[index(rowOfColumn[index(column)] - 1)] = column - 1;
+        std::int64_t cross(TilePos p, Vector64 v) noexcept {
+            return std::int64_t{p.x} * v.y - std::int64_t{p.y} * v.x;
         }
-        return solution;
-    }
 
-    std::vector<std::int32_t> solveAssignmentGreedy(const AssignmentCosts& costs, std::int32_t swapPasses) {
-        const std::int32_t n = costs.size;
-        assert(costs.cells.size() == index(n) * index(n));
-        std::vector<std::int32_t> solution(index(n), 0);
-        std::vector<std::int32_t> claimedBy(index(n), -1);
-
-        // Strict < over descending columns: of equally cheap free columns the highest one wins.
-        for (std::int32_t row = n - 1; row >= 0; --row) {
-            std::int64_t best = kInfinity;
-            for (std::int32_t column = n - 1; column >= 0; --column) {
-                if (claimedBy[index(column)] == -1 && costs.at(row, column) < best) {
-                    solution[index(row)] = column;
-                    best = costs.at(row, column);
+        Vector64 claimVector(std::span<const TilePos> members, TilePos orderTile, Direction facing,
+                             bool afterDeath) noexcept {
+            Vector64 v;
+            // A reform on the spot keeps the leader on the order tile; its sum would point along the old
+            // facing, so the new one decides.
+            if (!afterDeath && members.front() != orderTile) {
+                for (std::size_t i = 1; i < members.size(); ++i) {
+                    v.x += std::int64_t{orderTile.x} - members[i].x;
+                    v.y += std::int64_t{orderTile.y} - members[i].y;
                 }
             }
-            claimedBy[index(solution[index(row)])] = row;
+            if (v.x == 0 && v.y == 0) {
+                const TilePos step = neighbour({}, facing);
+                v = {step.x, step.y};
+            }
+            return v;
         }
 
-        for (std::int32_t pass = 0; pass < swapPasses; ++pass) {
-            if (!greedySwapPass(costs, solution, claimedBy)) {
-                break;
+        // Places the sorted keys `items` on distinct entries of the sorted keys `targets` without crossing,
+        // with the least sum of |item - target|; returns the target index of each item. O(items x targets).
+        std::vector<std::size_t> placeInOrder(const std::vector<std::int64_t>& items,
+                                              const std::vector<std::int64_t>& targets) {
+            constexpr std::int64_t kInfinity = std::numeric_limits<std::int64_t>::max();
+            const std::size_t m = items.size();
+            const std::size_t k = targets.size();
+            // best[i * (k + 1) + j]: the first i items on the first j targets.
+            std::vector<std::int64_t> best((m + 1) * (k + 1), kInfinity);
+            const auto at = [&](std::size_t i, std::size_t j) -> std::int64_t& {
+                return best[i * (k + 1) + j];
+            };
+            for (std::size_t j = 0; j <= k; ++j) {
+                at(0, j) = 0;
             }
+            for (std::size_t i = 1; i <= m; ++i) {
+                for (std::size_t j = i; j <= k; ++j) {
+                    const std::int64_t take = at(i - 1, j - 1) + std::abs(items[i - 1] - targets[j - 1]);
+                    at(i, j) = std::min(at(i, j - 1), take);
+                }
+            }
+            std::vector<std::size_t> placed(m, 0);
+            std::size_t j = k;
+            for (std::size_t i = m; i > 0; --i) {
+                while (j > i && at(i, j) == at(i, j - 1)) {
+                    --j;
+                }
+                placed[i - 1] = j - 1;
+                --j;
+            }
+            return placed;
         }
 
-        // The original keeps everyone on their own index when that is no worse: a group moved by one tile
-        // then rearranges neatly.
-        std::int64_t costCurrent = 0;
-        std::int64_t costIdentity = 0;
-        for (std::int32_t row = 0; row < n; ++row) {
-            costCurrent += costs.at(row, solution[index(row)]);
-            costIdentity += costs.at(row, row);
-        }
-        if (costIdentity <= costCurrent) {
-            for (std::int32_t row = 0; row < n; ++row) {
-                solution[index(row)] = row;
-            }
-        }
-        return solution;
     }
 
     std::vector<std::int32_t> assignMembersToSlots(std::span<const TilePos> members,
-                                                   std::span<const TilePos> slots, std::int32_t exactLimit,
-                                                   std::int32_t swapPasses) {
+                                                   std::span<const TilePos> slots, TilePos orderTile,
+                                                   Direction facing, bool afterDeath) {
         assert(members.size() == slots.size());
-        const auto count = static_cast<std::int32_t>(members.size());
-        std::vector<std::int32_t> result(members.size(), 0);
+        const std::size_t count = members.size();
+        std::vector<std::int32_t> result(count, 0);
         if (count <= 1) {
             return result;
         }
+        const Vector64 v = claimVector(members, orderTile, facing, afterDeath);
 
-        // The leader is left out of the matrix: row and column k stand for slot and member k + 1.
-        AssignmentCosts costs{count - 1, {}};
-        costs.cells.reserve(index(costs.size) * index(costs.size));
-        for (std::int32_t slot = 1; slot < count; ++slot) {
-            for (std::int32_t member = 1; member < count; ++member) {
-                costs.cells.push_back(assignmentCost(slots[index(slot)], members[index(member)]));
-            }
+        // Projection, not straight-line distance, orders the claims: the front of the group claims the front
+        // slots, so a pure translation keeps every row intact.
+        std::vector<std::size_t> pending;
+        std::vector<std::size_t> slotOrder;
+        for (std::size_t i = 1; i < count; ++i) {
+            pending.push_back(i);
+            slotOrder.push_back(i);
         }
+        std::ranges::sort(pending, [&](std::size_t a, std::size_t b) {
+            return std::tuple{-dot(members[a], v), cross(members[a], v), a} <
+                   std::tuple{-dot(members[b], v), cross(members[b], v), b};
+        });
+        std::ranges::sort(slotOrder, [&](std::size_t a, std::size_t b) {
+            return std::tuple{-dot(slots[a], v), cross(slots[a], v), a} <
+                   std::tuple{-dot(slots[b], v), cross(slots[b], v), b};
+        });
+        // Members matched to slots in lateral order never cross; equal keys keep the claim order.
+        const auto byLateral = [&](std::vector<std::size_t>& chosen) {
+            std::ranges::stable_sort(chosen, [&](std::size_t a, std::size_t b) {
+                return cross(members[a], v) < cross(members[b], v);
+            });
+        };
 
-        const std::vector<std::int32_t> solution =
-            costs.size <= exactLimit ? solveAssignmentExact(costs) : solveAssignmentGreedy(costs, swapPasses);
-        for (std::int32_t row = 0; row < costs.size; ++row) {
-            result[index(row) + 1] = solution[index(row)] + 1;
+        // One depth of slots at a time: the members with the largest projections fill it.
+        for (std::size_t first = 0; first < slotOrder.size();) {
+            std::size_t end = first;
+            while (end < slotOrder.size() &&
+                   dot(slots[slotOrder[end]], v) == dot(slots[slotOrder[first]], v)) {
+                ++end;
+            }
+            const std::size_t levelSize = end - first;
+            const std::int64_t threshold = dot(members[pending[levelSize - 1]], v);
+            std::size_t strict = 0;
+            while (dot(members[pending[strict]], v) > threshold) {
+                ++strict;
+            }
+            std::size_t tieEnd = strict;
+            while (tieEnd < pending.size() && dot(members[pending[tieEnd]], v) == threshold) {
+                ++tieEnd;
+            }
+
+            std::vector<std::size_t> chosen(pending.begin(),
+                                            pending.begin() + static_cast<std::ptrdiff_t>(strict));
+            std::vector<std::size_t> levelSlots(slotOrder.begin() + static_cast<std::ptrdiff_t>(first),
+                                                slotOrder.begin() + static_cast<std::ptrdiff_t>(end));
+            std::vector<bool> used(pending.size(), false);
+            std::fill_n(used.begin(), strict, true);
+            if (tieEnd == levelSize) {
+                chosen.insert(chosen.end(), pending.begin() + static_cast<std::ptrdiff_t>(strict),
+                              pending.begin() + static_cast<std::ptrdiff_t>(tieEnd));
+                std::fill(used.begin(), used.begin() + static_cast<std::ptrdiff_t>(tieEnd), true);
+                byLateral(chosen);
+                for (std::size_t i = 0; i < levelSize; ++i) {
+                    result[levelSlots[i]] = static_cast<std::int32_t>(chosen[i]);
+                }
+            } else {
+                // More equally deep members than free slots: the deeper ones keep their lateral order with
+                // the least sideways travel, and each slot left over goes to the nearest of the others.
+                byLateral(chosen);
+                std::vector<std::int64_t> chosenKeys;
+                std::vector<std::int64_t> slotKeys;
+                for (const std::size_t member : chosen) {
+                    chosenKeys.push_back(cross(members[member], v));
+                }
+                for (const std::size_t slot : levelSlots) {
+                    slotKeys.push_back(cross(slots[slot], v));
+                }
+                const std::vector<std::size_t> placed = placeInOrder(chosenKeys, slotKeys);
+                std::vector<bool> filled(levelSize, false);
+                for (std::size_t i = 0; i < chosen.size(); ++i) {
+                    filled[placed[i]] = true;
+                    result[levelSlots[placed[i]]] = static_cast<std::int32_t>(chosen[i]);
+                }
+                std::vector<std::size_t> holes;
+                std::vector<std::size_t> fillers;
+                for (std::size_t s = 0; s < levelSize; ++s) {
+                    if (filled[s]) {
+                        continue;
+                    }
+                    holes.push_back(levelSlots[s]);
+                    const TilePos hole = slots[levelSlots[s]];
+                    std::size_t nearest = tieEnd;
+                    std::int64_t nearestDistance = 0;
+                    for (std::size_t c = strict; c < tieEnd; ++c) {
+                        const TilePos p = members[pending[c]];
+                        const std::int64_t dx = std::int64_t{hole.x} - p.x;
+                        const std::int64_t dy = std::int64_t{hole.y} - p.y;
+                        if (!used[c] && (nearest == tieEnd || dx * dx + dy * dy < nearestDistance)) {
+                            nearest = c;
+                            nearestDistance = dx * dx + dy * dy;
+                        }
+                    }
+                    used[nearest] = true;
+                    fillers.push_back(pending[nearest]);
+                }
+                byLateral(fillers);
+                for (std::size_t i = 0; i < holes.size(); ++i) {
+                    result[holes[i]] = static_cast<std::int32_t>(fillers[i]);
+                }
+            }
+
+            std::vector<std::size_t> rest;
+            for (std::size_t c = 0; c < pending.size(); ++c) {
+                if (!used[c]) {
+                    rest.push_back(pending[c]);
+                }
+            }
+            pending = std::move(rest);
+            first = end;
         }
         return result;
     }
