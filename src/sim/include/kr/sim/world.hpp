@@ -876,6 +876,9 @@ namespace kr::sim {
         [[nodiscard]] bool handStatsHold() const;
         // The group is alive, owned by `hand` and the gate takes the order from the hand's controller.
         [[nodiscard]] bool mayOrderGroup(std::uint8_t hand, EntityId<Group> id) const noexcept;
+        // A player's walk, halt, formation or link command forgets the group's offenders (KaM Remake does the
+        // same); an AI hand's command keeps them. The group must be alive.
+        void clearPlayerOffenders(std::uint8_t hand, EntityId<Group> id);
 
         void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, TerrainDirty& dirty) noexcept;
 

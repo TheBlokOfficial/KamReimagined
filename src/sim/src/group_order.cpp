@@ -474,6 +474,15 @@ namespace kr::sim {
                acceptsGroupOrder(groupOrderContext(id), orderSourceOf(m_handControllers[hand]));
     }
 
+    void World::clearPlayerOffenders(std::uint8_t hand, EntityId<Group> id) {
+        // Without this the group's fight check (every few ticks) hands a fresh fight to every member that is
+        // not shooting and has an offender in range, overwriting the new order. KaM Remake's AI orders keep
+        // the list, since its group may be following an attacker.
+        if (orderSourceOf(m_handControllers[hand]) == OrderSource::Player) {
+            m_groups.get(id)->offenders.clear();
+        }
+    }
+
     void World::apply(std::uint8_t hand, const OrderGroupWalk& command) {
         if (!mayOrderGroup(hand, command.group)) {
             return;
@@ -484,17 +493,20 @@ namespace kr::sim {
         if (source == OrderSource::Player && !m_fog.isExplored(hand, command.tile)) {
             return;
         }
+        clearPlayerOffenders(hand, command.group);
         static_cast<void>(orderGroupWalk(command.group, command.tile, command.direction, source));
     }
 
     void World::apply(std::uint8_t hand, const OrderGroupHalt& command) {
         if (mayOrderGroup(hand, command.group)) {
+            clearPlayerOffenders(hand, command.group);
             static_cast<void>(orderGroupHalt(command.group));
         }
     }
 
     void World::apply(std::uint8_t hand, const OrderGroupFormation& command) {
         if (mayOrderGroup(hand, command.group)) {
+            clearPlayerOffenders(hand, command.group);
             static_cast<void>(orderGroupFormation(command.group, command.turnSteps, command.rowDelta));
         }
     }
