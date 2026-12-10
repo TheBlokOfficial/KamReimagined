@@ -293,7 +293,7 @@ phase 10, not here (m6).
 
 ## Phase split
 
-**Phase 7 (no network).** MP maps in the catalogue; assembly from Human/Open/Closed slots; one lobby page for solo;
+**Phase 7 (no network).** MP maps in the catalogue; assembly from Human/Open/Closed slots; the whole multiplayer menu one to one with Remake, solo included;
 host in-process over loopback with intents, bundles and the controller set; shared pause/speed/hold; viewpoint; match
 end with continue watching and back to lobby; logger; headless host runner (determinism soak on missions, logs).
 
@@ -308,7 +308,7 @@ waiting overlay and drop after 15 s, drop → defeat, hash compare and desync ha
 | # | Slice | Area |
 |---|---|---|
 | 7.1a | Assembly from slots: `MatchRequest` gains slots (Human/Open/Closed, location, team); `SET_*_PLAYER` as capabilities; alliances before goals and fog; unfilled locations dropped; Remake default goals; first MP maps copied (Q6); test: two-team map has no Victory goal between allies and none naming a dropped location | content, cmake |
-| 7.1b | Minimal lobby page (map, slot kind per location) starts the match; results lead back to the lobby | menu, game |
+| 7.1b | The whole multiplayer menu one to one with Remake (owner, 2026-12-10): server list, create and join dialogs, lobby with all panels, every widget at Remake's size and position, built against the host's lobby state; controls that need the network (server list, join by IP, other players' chat and ready) are present and filled in phase 8 without UI rework; Multiplayer in the main menu opens the server list as in Remake; results lead back to the lobby. Cut per screen or panel after the widget-table research | menu, game |
 | 7.2 | Logger in `core` with sinks; shell warnings move onto it | core, game |
 | 7.3 | `net` messages + loopback; `host` scheduler with the invariants; shared world stepped by the session with the per-tick presentation hook; intents replace direct enqueue with an in-flight list for the pending views; D = 1. Tests: same hash as the direct path; bundle stream = command log; scheduler stream gap-free and never rewritten (late intent, D shrink, pause); codec round-trip and malformed input for the messages | net, host, game, content |
 | 7.4 | Controller set moves to the host; `content` loses the `ai` link; the controller tests move with it | host, content, tests |
