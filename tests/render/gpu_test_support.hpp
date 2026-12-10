@@ -3,6 +3,7 @@
 // Shared by the GPU tests: a GL 4.6 window (or SKIP when none can be created) and an offscreen target to
 // render the terrain into and read back.
 
+#include <kr/core/logger.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -24,7 +25,9 @@
 namespace gpu_test {
 
     inline std::optional<kr::platform::Window> createWindowOrSkip() {
-        auto created = kr::platform::Window::create(160, 120, "kr_render_gpu_tests");
+        // The GL context keeps the logger for its debug callback, so it lives for the whole process.
+        static kr::core::Logger logger(kr::core::LogLevel::Debug, {});
+        auto created = kr::platform::Window::create(160, 120, "kr_render_gpu_tests", logger);
         if (!created.ok()) {
             SKIP("no GL 4.6 context: " + created.error);
         }

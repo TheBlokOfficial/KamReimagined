@@ -1,6 +1,7 @@
 #ifdef _WIN32
 #define _WIN32_WINNT 0x0A00 // GetDpiForWindow and AdjustWindowRectExForDpi (Windows 10)
 #endif
+#include <kr/core/logger.hpp>
 #include <kr/platform/gl.hpp> // before GLFW, which is built with GLFW_INCLUDE_NONE (see CMakeLists.txt)
 #include <kr/platform/window.hpp>
 
@@ -21,7 +22,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <optional>
@@ -209,15 +209,15 @@ namespace kr::platform {
 #ifdef _WIN32
         // Startup diagnostics for the missing maximise animation: the window style bits and whether DWM has
         // window transitions forced off for it.
-        void logWindowStyle(HWND hwnd) noexcept {
+        void logWindowStyle(HWND hwnd, core::Logger& log) {
             BOOL transitionsDisabled = FALSE;
             const HRESULT result = DwmGetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED,
                                                          &transitionsDisabled, sizeof(transitionsDisabled));
-            std::fprintf(
-                stderr, "window: style=0x%08lx exstyle=0x%08lx dwmTransitionsForceDisabled=%d (hr=0x%08lx)\n",
-                static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_STYLE)),
-                static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_EXSTYLE)),
-                transitionsDisabled != FALSE ? 1 : 0, static_cast<unsigned long>(result));
+            log.log(core::LogLevel::Info,
+                    "window: style=0x{:08x} exstyle=0x{:08x} dwmTransitionsForceDisabled={} (hr=0x{:08x})",
+                    static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_STYLE)),
+                    static_cast<unsigned long>(GetWindowLongW(hwnd, GWL_EXSTYLE)),
+                    transitionsDisabled != FALSE ? 1 : 0, static_cast<unsigned long>(result));
         }
 
         // Switches DWM window transitions (the zoom animations of maximise, restore and style changes) off
@@ -258,18 +258,32 @@ namespace kr::platform {
             }
         }
 
+        core::LogLevel debugSeverityLevel(GLenum severity) noexcept {
+            switch (severity) {
+            case GL_DEBUG_SEVERITY_HIGH:
+                return core::LogLevel::Error;
+            case GL_DEBUG_SEVERITY_MEDIUM:
+                return core::LogLevel::Warning;
+            default:
+                return core::LogLevel::Info;
+            }
+        }
+
         void GLAD_API_PTR onGlDebugMessage(GLenum source, GLenum type, GLuint id, GLenum severity,
-                                           GLsizei length, const GLchar* message, const void* /*userParam*/) {
+                                           GLsizei length, const GLchar* message, const void* userParam) {
             // Notifications are driver chatter (buffer placement and the like), not problems.
             if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) {
                 return;
             }
             const int messageLength = length >= 0 ? length : static_cast<int>(std::strlen(message));
-            std::fprintf(stderr, "[GL %s] source 0x%X, type 0x%X, id %u: %.*s\n", debugSeverityName(severity),
-                         source, type, id, messageLength, message);
+            // userParam is the logger installGlDebugOutput registered.
+            auto& log = *static_cast<core::Logger*>(const_cast<void*>(userParam));
+            log.log(debugSeverityLevel(severity), "[GL {}] source 0x{:X}, type 0x{:X}, id {}: {}",
+                    debugSeverityName(severity), source, type, id,
+                    std::string_view(message, static_cast<std::size_t>(messageLength)));
         }
 
-        void installGlDebugOutput() {
+        void installGlDebugOutput(core::Logger& log) {
             GLint flags = 0;
             glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
             if ((flags & GL_CONTEXT_FLAG_DEBUG_BIT) == 0) {
@@ -279,7 +293,7 @@ namespace kr::platform {
             // Synchronous, so the message is printed inside the GL call that caused it (useful under a
             // debugger).
             glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-            glDebugMessageCallback(onGlDebugMessage, nullptr);
+            glDebugMessageCallback(onGlDebugMessage, &log);
         }
 
     }
@@ -487,7 +501,7 @@ namespace kr::platform {
         }
     };
 
-    WindowCreateResult Window::create(int width, int height, std::string_view title) {
+    WindowCreateResult Window::create(int width, int height, std::string_view title, core::Logger& logger) {
         auto impl = std::make_unique<Impl>();
         if (glfwInit() == GLFW_FALSE) {
             return {std::nullopt, "GLFW initialisation failed: " + lastGlfwError()};
@@ -515,11 +529,11 @@ namespace kr::platform {
         }
         glfwSwapInterval(1); // Window::setVSync changes it later
 #ifdef _WIN32
-        logWindowStyle(glfwGetWin32Window(impl->handle));
+        logWindowStyle(glfwGetWin32Window(impl->handle), logger);
 #endif
         impl->installCallbacks();
         if constexpr (kDebugContext) {
-            installGlDebugOutput();
+            installGlDebugOutput(logger);
         }
 
         WindowCreateResult result;
