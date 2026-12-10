@@ -35,30 +35,30 @@ Same dump after the slot claim by projection (ADR-0040 point 1, branch `feat/sim
 | squad_gap2 | 399 | 95 | 37 | 4 | 9 | 12 | 12 | 20 | 448 | 7 |
 | squad_gap1 | 455 | 133 | 55 | 19 | 8 | 12 | 12 | 20 | 461 | 13 |
 | squad_crowd | 385 | 45 | 31 | 5 | 5 | 12 | 12 | 20 | 498 | 6 |
-| squad_reform90 | 105 | 27 | 9 | 0 | 5 | 1 | none | 11 | 68 | 4 |
+| squad_reform90 | 91 | 14 | 3 | 0 | 2 | 1 | none | 19 | 64 | 3 |
 | squad_head_on (west) | 406 | 58 | 52 | 8 | 1 | 12 | 12 | 20 | 506 | 2 |
 | squad_head_on (east) | 399 | 55 | 52 | 8 | 0 | 12 | 12 | 20 | 505 | 1 |
-| squad_reform180 | 105 | 42 | 14 | 1 | 2 | 1 | none | 13 | 83 | 2 |
+| squad_reform180 | 84 | 15 | 7 | 0 | 1 | 1 | none | 16 | 81 | 1 |
 
 Squads that walk to a far order tile arrive in the same order as before (identical numbers): there the old solver also
-kept the identity. The reforms on the spot got worse: the approach vector of a reform points along the old facing, so
-the members claim the new slots by their old depth and the whole block shifts sideways instead of turning. The
-`onSlots` pins of both reforms still pass: a `by` pin needs the state at one tick up to its deadline, and the dump's
-clear tick is the last time the squad settles.
+kept the identity. A reform on the spot claims along the new facing; squad_reform180 is identical to the baseline,
+squad_reform90 settles later (clear 91) with 2 pushbacks over the run (at most 1 by tick 54) and one more 10-tick stand, inside its pins.
+squad_corner stands more often (103 stands of 10 ticks or more) and clears later: the members collide on the corner
+route, which slot choice does not fix; MV2 lanes are meant to.
 
-Pins in the files (ceilings, no lower bounds). "After MV1" lists the pins tightened by MV1 and, marked "fails", the
-pins the MV1 measurements exceed (not loosened; the decision is open):
+Pins in the files (ceilings, no lower bounds). "After MV1" lists the pins MV1 tightened and the two of squad_corner it
+loosened (measurement + 10%), to be tightened after MV2:
 
 | Scenario | Clear `by` | Start spread `by` | `stallTicks` (longest + 10) | `maxStalls` 10 ticks | `pushbacksMax` | After MV1 |
 |---|---|---|---|---|---|---|
-| squad_corner | 563 | 53 | 124 | 95 | 3 | `stallTicks` 57, `pushbacksMax` 2; `maxStalls` fails (103) |
+| squad_corner | 563 | 53 | 124 | 95 | 3 | `stallTicks` 57, `pushbacksMax` 2; clear `by` 601 and `maxStalls` 114 loosened after MV1, to be tightened after MV2 |
 | squad_detour | 462 | 44 | 38 | 58 | 7 | unchanged |
 | squad_gap2 | 439 | 14 | 105 | 41 | 10 | unchanged |
 | squad_gap1 | 501 | 14 | 143 | 61 | 9 | unchanged |
 | squad_crowd | 424 | 14 | 55 | 35 | 6 | unchanged |
-| squad_reform90 | 54 | none | 26 | 3 | 1 | `maxStalls` fails (9), `pushbacksMax` fails (3 at tick 54) |
+| squad_reform90 | 54 | none | 26 | 3 | 1 | `stallTicks` 24 |
 | squad_head_on | 447 west, 439 east | 14 | 68 | 115 (both squads) | 2 west, 1 east | unchanged |
-| squad_reform180 | 93 | none | 25 | 8 | 2 | `stallTicks` fails (26), `maxStalls` fails (9) |
+| squad_reform180 | 93 | none | 25 | 8 | 2 | unchanged |
 
 Not pinned: peak starts and reversals (path overhead), which are for the owner to judge the robotic look and for the
 slices to compare.

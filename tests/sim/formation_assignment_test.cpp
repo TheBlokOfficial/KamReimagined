@@ -53,14 +53,14 @@ namespace {
 
 }
 
-TEST_CASE("A translated group of full rows keeps every member on its own slot", "[sim][formation]") {
-    // Full rows only: with a partial last row some steps (one tile back, facing E, 14 members in rows of 5)
-    // make the approach square to the facing, and the lateral tie order then shifts each file by one slot.
+TEST_CASE("A translated group keeps every member on its own slot", "[sim][formation]") {
+    // Partial last rows included: one tile back, facing E, 14 members in rows of 5 make the approach square
+    // to the facing, so whole files tie on projection.
     const std::vector<TilePos> steps{{1, 0},   {1, 1},  {0, 1},  {-1, 1}, {-1, 0},
                                      {-1, -1}, {0, -1}, {1, -1}, {3, -2}, {-5, 4}};
     for (const std::int32_t width : {1, 5, 9}) {
         for (const Direction facing : {Direction::E, Direction::NE}) {
-            for (const std::int32_t count : {width, 2 * width, 3 * width}) {
+            for (std::int32_t count = 1; count <= 3 * width + 2; ++count) {
                 for (const TilePos step : steps) {
                     const std::vector<TilePos> members = formation({40, 40}, facing, count, width);
                     const std::vector<TilePos> slots =
@@ -84,10 +84,10 @@ TEST_CASE("The leader keeps slot 0 even when another member is nearer to it", "[
     CHECK(assignMembersToSlots({}, {}, {}, Direction::N, false).empty());
 }
 
-TEST_CASE("Without an approach the claim follows the facing", "[sim][formation]") {
-    // The members surround the order tile, so the approach sums to zero: facing E, the member furthest east
-    // claims first and takes the slot furthest east. Facing N both members are equally deep and the one
-    // with the smaller lateral key x * vy - y * vx, the eastern one, takes the northern slot.
+TEST_CASE("A reform on the spot claims along the new facing", "[sim][formation]") {
+    // The leader stands on the order tile, as in a reform on the spot: facing E, the member furthest east
+    // claims first and takes the slot furthest east. Facing N both members are equally deep and equally near
+    // the northern slot; the one with the smaller lateral key x * vy - y * vx, the eastern one, takes it.
     const std::vector<TilePos> members{{10, 10}, {11, 10}, {9, 10}};
     const std::vector<TilePos> slots{{10, 10}, {10, 9}, {12, 10}};
     CHECK(assignMembersToSlots(members, slots, {10, 10}, Direction::E, false) ==
@@ -109,25 +109,32 @@ TEST_CASE("Slot tiles do not depend on the order of the members", "[sim][formati
 
 TEST_CASE("After a death the claim follows the facing and a survivor fills the front hole",
           "[sim][formation]") {
-    // Ten members on their slots facing S, five per row; the front member at index 3 dies. The order tile
-    // is not consulted after a death, so a far one must not change the result.
+    // Members on their slots facing S, one of the front row (below the width) dies. The order tile is not
+    // consulted after a death, so a far one must not change the result.
     const TilePos origin{30, 30};
-    std::vector<TilePos> members = formation(origin, Direction::S, 10, 5);
-    members.erase(members.begin() + 3);
-    const std::vector<TilePos> slots = formation(origin, Direction::S, 9, 5);
-    const std::vector<std::int32_t> assigned =
-        assignMembersToSlots(members, slots, origin, Direction::S, true);
-    CHECK(assignMembersToSlots(members, slots, {0, 0}, Direction::S, true) == assigned);
+    for (const std::int32_t width : {5, 9}) {
+        for (std::int32_t dead = 1; dead < width; ++dead) {
+            std::vector<TilePos> members = formation(origin, Direction::S, 2 * width, width);
+            members.erase(members.begin() + dead);
+            const std::vector<TilePos> slots = formation(origin, Direction::S, 2 * width - 1, width);
+            const std::vector<std::int32_t> assigned =
+                assignMembersToSlots(members, slots, origin, Direction::S, true);
+            CAPTURE(width, dead);
+            CHECK(assignMembersToSlots(members, slots, {0, 0}, Direction::S, true) == assigned);
 
-    std::vector<std::int32_t> sorted = assigned;
-    std::ranges::sort(sorted);
-    REQUIRE(sorted == identity(members.size()));
-    CHECK(assigned.front() == 0);
-    for (std::size_t slot = 0; slot < slots.size(); ++slot) {
-        const TilePos from = members[static_cast<std::size_t>(assigned[slot])];
-        CAPTURE(slot);
-        CHECK(std::max(std::abs(from.x - slots[slot].x), std::abs(from.y - slots[slot].y)) <= 2);
+            std::vector<std::int32_t> sorted = assigned;
+            std::ranges::sort(sorted);
+            REQUIRE(sorted == identity(members.size()));
+            CHECK(assigned.front() == 0);
+            std::int32_t fromBack = 0;
+            for (std::size_t slot = 0; slot < slots.size(); ++slot) {
+                const TilePos from = members[static_cast<std::size_t>(assigned[slot])];
+                CAPTURE(slot);
+                CHECK(std::max(std::abs(from.x - slots[slot].x), std::abs(from.y - slots[slot].y)) <= 2);
+                fromBack += from.y < slots[slot].y ? 1 : 0;
+            }
+            // Exactly one member of the back row steps forward into the front row.
+            CHECK(fromBack == 1);
+        }
     }
-    // The hole at the front (slot 3) goes to a member of the back row.
-    CHECK(members[static_cast<std::size_t>(assigned[3])].y == origin.y - 1);
 }

@@ -14,11 +14,14 @@ namespace kr::sim {
     // Member standing on each slot after a reorder: result[slot] = index into `members`, a permutation.
     // Index 0 of both is the leader, who holds the flag and is never moved off slot 0. The others claim in
     // turn along the approach vector v = sum(orderTile - member) over the non-leaders, or the facing vector
-    // of `facing` when that sum is zero or `afterDeath` is set: the member with the largest projection
-    // member.v first (ties: the smaller signed cross member x v, then the lower index) takes the free slot
-    // with the largest slot.v (ties: the smallest |(slot - member) x v|, then the lower slot index). Equal
-    // slot tiles stay distinct slots. Integer-only and deterministic, O(n^2). Precondition: members.size()
-    // == slots.size().
+    // of `facing` when that sum is zero, the leader (members[0]) stands on `orderTile` (a reform on the
+    // spot) or `afterDeath` is set. Slots are filled one depth slot.v at a time, deepest first, by the
+    // members with the largest projection member.v. Members and slots of one depth are matched in lateral
+    // order (signed cross x v, then claim order or slot index), so rows never cross. When more equally deep
+    // members compete than slots remain, the deeper ones keep their lateral order with the least sideways
+    // travel and each slot left over goes to the nearest competitor (squared distance, ties by lateral key,
+    // then index). Equal slot tiles stay distinct slots. Integer-only and deterministic, O(n^2).
+    // Precondition: members.size() == slots.size().
     [[nodiscard]] std::vector<std::int32_t> assignMembersToSlots(std::span<const TilePos> members,
                                                                  std::span<const TilePos> slots,
                                                                  TilePos orderTile, Direction facing,

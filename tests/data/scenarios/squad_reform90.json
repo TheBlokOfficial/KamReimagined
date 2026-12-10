@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "20 militia (5 columns) turn their formation 90 degrees clockwise on the spot, no walking. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 49, the longest stand of a walker is 16 ticks, 2 stands of 10 ticks or more (0 of 30 or more), 0 pushbacks, the leader never moves so no start spread is pinned, at most 17 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately.",
+  "description": "20 militia (5 columns) turn their formation 90 degrees clockwise on the spot, no walking. Baseline of the movement before MV1/MV2 (measured at 4b0d133b): the squad is on its slots at tick 49, the longest stand of a walker is 16 ticks, 2 stands of 10 ticks or more (0 of 30 or more), 0 pushbacks, the leader never moves so no start spread is pinned, at most 17 members start a step in one tick. The pins are ceilings 10% above these values; a movement slice lowers them deliberately. After MV1 (slot claim by projection) the longest stand is 14 ticks; stallTicks follows it.",
   "seed": 106,
   "explored": "all",
   "localHand": 0,
@@ -32,7 +32,7 @@
   "orders": [
     { "tick": 0, "group": "squad", "formation": { "turn": 2 } }
   ],
-  "checks": { "stallTicks": 26, "maxStalls": { "ticks": 10, "count": 3 } },
+  "checks": { "stallTicks": 24, "maxStalls": { "ticks": 10, "count": 3 } },
   "expect": [
     { "by": 54, "group": "squad", "alive": 20, "orderDone": true, "onSlots": true, "inside": [6, 2, 18, 14] },
     { "at": 54, "group": "squad", "pushbacksMax": 1 }
