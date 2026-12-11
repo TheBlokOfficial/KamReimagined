@@ -17,5 +17,6 @@ kr_add_module(menu
         src/section_layout.cpp
         src/server_list_page.cpp
         src/server_port.cpp
+        src/server_windows.cpp
         src/single_map_page.cpp
         src/single_player_page.cpp)
