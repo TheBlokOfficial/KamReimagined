@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
@@ -58,6 +59,8 @@ namespace kr::menu {
         [[nodiscard]] const std::string& findPort(const ui::UiTree& tree) const;
         [[nodiscard]] const std::string& findRoom(const ui::UiTree& tree) const;
         [[nodiscard]] const std::string& password(const ui::UiTree& tree) const;
+        // Fills the Create and Find fields from the remembered values; the player name is not one of them.
+        void setFields(ui::UiTree& tree, const data::MenuMemory& memory);
         void setServerPort(ui::UiTree& tree, std::string text);
         void setFindPort(ui::UiTree& tree, std::string text);
 

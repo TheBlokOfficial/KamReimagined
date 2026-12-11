@@ -110,6 +110,17 @@ namespace kr::data {
         if (const auto name = menu.find("lastCampaign").asString()) {
             settings.menu.lastCampaign = std::string(*name);
         }
+        const auto readText = [&](const char* key, std::string& target) {
+            if (const auto value = menu.find(key).asString()) {
+                target = std::string(*value);
+            }
+        };
+        readText("playerName", settings.menu.playerName);
+        readText("serverName", settings.menu.serverName);
+        readText("serverPort", settings.menu.serverPort);
+        readText("findAddress", settings.menu.findAddress);
+        readText("findPort", settings.menu.findPort);
+        readText("findRoom", settings.menu.findRoom);
         return settings;
     }
 
@@ -156,6 +167,12 @@ namespace kr::data {
         writer.endArray();
         writer.addString("lastSave", settings.menu.lastSave);
         writer.addString("lastCampaign", settings.menu.lastCampaign);
+        writer.addString("playerName", settings.menu.playerName);
+        writer.addString("serverName", settings.menu.serverName);
+        writer.addString("serverPort", settings.menu.serverPort);
+        writer.addString("findAddress", settings.menu.findAddress);
+        writer.addString("findPort", settings.menu.findPort);
+        writer.addString("findRoom", settings.menu.findRoom);
         writer.endObject();
         writer.endObject();
         return writeTextFileAtomic(path, writer.finish());

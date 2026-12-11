@@ -1,4 +1,5 @@
 #include <kr/data/own_texts.hpp>
+#include <kr/menu/player_name.hpp>
 #include <kr/menu/server_list_page.hpp>
 #include <kr/menu/server_port.hpp>
 
@@ -24,7 +25,6 @@ namespace kr::menu {
         constexpr int kAnnouncementHeight = 189;
         constexpr int kAnnouncementRow = 16;
         constexpr int kNamePanelHeight = 120;
-        constexpr int kNameMaxLength = 16;
         constexpr int kCreateY = 170;
         constexpr int kFindY = 204;
         constexpr int kListY = 240;
@@ -59,6 +59,13 @@ namespace kr::menu {
         constexpr std::uint32_t kJoinText = 525;
         constexpr std::uint32_t kRefreshingText = 528;
         constexpr std::uint32_t kConnectionFailedText = 351;
+        constexpr std::uint32_t kNameBlankText = 348;
+        constexpr std::uint32_t kNameTooLongText = 349;
+        constexpr std::uint32_t kNameIllegalText = 350;
+        constexpr std::uint32_t kNameReservedText = 1255;
+        constexpr std::uint32_t kOpenSlotText = 536;
+        constexpr std::uint32_t kClassicAiPlayerText = 1219;
+        constexpr std::uint32_t kAdvancedAiPlayerText = 1179;
         constexpr std::uint32_t kBackText = 232;
         constexpr std::uint32_t kNoServersText = 592;
         constexpr std::uint32_t kReadyText = 601;
@@ -256,13 +263,19 @@ namespace kr::menu {
         return order;
     }
 
-    ServerListPage::ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
+    ServerListPage::ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                                   const data::MenuMemory& memory)
         : m_classicAiText(texts.text(kClassicAiText)), m_advancedAiText(texts.text(kAdvancedAiText)),
           m_closedText(texts.text(kClosedText)), m_readyText(texts.text(kReadyText)),
           m_refreshingText(texts.text(kRefreshingText)), m_noServersText(texts.text(kNoServersText)),
           m_notBuiltText(texts.text(data::kTextNetworkUnavailable)),
           m_connectionFailedText(texts.text(kConnectionFailedText, texts.text(data::kTextNoNetwork))),
-          m_windows(tree, page, texts) {
+          m_reservedNames{texts.text(kClosedText), texts.text(kOpenSlotText),
+                          texts.text(kClassicAiPlayerText), texts.text(kAdvancedAiPlayerText)},
+          m_nameBlankText(texts.text(kNameBlankText)), m_nameReservedText(texts.text(kNameReservedText)),
+          m_nameTooLongText(texts.text(kNameTooLongText)), m_nameIllegalText(texts.text(kNameIllegalText)),
+          m_remembered(memory), m_windows(tree, page, texts) {
+        m_windows.setFields(tree, memory);
         m_difficultyTexts.emplace_back();
         for (const std::uint32_t id : kDifficultyTexts) {
             m_difficultyTexts.push_back(texts.text(id));
@@ -281,8 +294,9 @@ namespace kr::menu {
             tree.addPanel({kRightX, kAnnouncementY, kRightWidth, kNamePanelHeight}, page);
         tree.addBevel({0, 0, kRightWidth, kNamePanelHeight}, name);
         tree.addLabel({8, 10, 304, 20}, texts.text(kPlayerNameText), ui::FontId::Outline, name);
-        const ui::ControlId edit = tree.addEdit({8, 30, 140, 20}, name);
-        tree.setEditLimits(edit, kNameMaxLength, ui::AllowedChars::Ansi7);
+        m_playerName = tree.addEdit({8, 30, 140, 20}, name);
+        tree.setEditLimits(m_playerName, kPlayerNameMaxLength, ui::AllowedChars::Ansi7);
+        tree.setEditText(m_playerName, memory.playerName);
         tree.addLabel({8, 60, 304, 20}, texts.text(kStatusText), ui::FontId::Outline, name);
         m_status = tree.addLabel({8, 80, 304, 36}, "", ui::FontId::Grey, name);
         tree.control(m_status).wrap = true;
@@ -440,8 +454,24 @@ namespace kr::menu {
     }
 
     void ServerListPage::open(ui::UiTree& tree) {
+        // The fields start from the remembered values, so what was typed and not kept is gone.
+        tree.setEditText(m_playerName, m_remembered.playerName);
+        m_windows.setFields(tree, m_remembered);
         setStatus(tree, m_readyText, kGreen, false);
         refresh(tree);
+    }
+
+    void ServerListPage::storeFields(const ui::UiTree& tree, data::MenuMemory& memory) const {
+        memory.playerName = tree.editText(m_playerName);
+        memory.serverName = m_windows.serverName(tree);
+        memory.serverPort = m_windows.serverPort(tree);
+        memory.findAddress = m_windows.findAddress(tree);
+        memory.findPort = m_windows.findPort(tree);
+        memory.findRoom = m_windows.findRoom(tree);
+    }
+
+    void ServerListPage::remember(const ui::UiTree& tree) {
+        storeFields(tree, m_remembered);
     }
 
     void ServerListPage::refresh(ui::UiTree& tree) {
@@ -511,6 +541,11 @@ namespace kr::menu {
             // An empty or invalid port field falls back to the default, and the field shows what is used.
             const std::string port = portFieldText(m_windows.serverPort(tree));
             m_windows.setServerPort(tree, port);
+            remember(tree);
+            if (!nameAccepted(tree)) {
+                m_windows.close(tree);
+                return ServerListAction::None;
+            }
             m_hostRequest = {m_windows.serverName(tree), parsePort(port).value_or(kDefaultServerPort),
                              event == WindowEvent::HostInternet};
             m_windows.close(tree);
@@ -532,7 +567,40 @@ namespace kr::menu {
         return ServerListAction::None;
     }
 
+    bool ServerListPage::nameAccepted(ui::UiTree& tree) {
+        const std::string& name = tree.editText(m_playerName);
+        std::string message;
+        switch (validatePlayerName(name, m_reservedNames)) {
+        case NameError::None:
+            return true;
+        case NameError::Blank:
+            message = m_nameBlankText;
+            break;
+        case NameError::Reserved:
+            message = m_nameReservedText;
+            if (const std::size_t at = message.find("%s"); at != std::string::npos) {
+                message.replace(at, 2, name);
+            }
+            break;
+        case NameError::TooLong:
+            message = m_nameTooLongText;
+            if (const std::size_t at = message.find("%d"); at != std::string::npos) {
+                message.replace(at, 2, std::to_string(kPlayerNameMaxLength));
+            }
+            break;
+        case NameError::Illegal:
+            message = m_nameIllegalText;
+            break;
+        }
+        setStatus(tree, message, kYellow, false);
+        return false;
+    }
+
     void ServerListPage::attemptJoin(ui::UiTree& tree) {
+        remember(tree);
+        if (!nameAccepted(tree)) {
+            return;
+        }
         setStatus(tree, m_connectionFailedText, kYellow, false);
     }
 
@@ -600,6 +668,7 @@ namespace kr::menu {
             if (click.control == m_refresh) {
                 refresh(tree);
             } else if (click.control == m_back) {
+                remember(tree);
                 return ServerListAction::Back;
             } else if (click.control == m_create) {
                 m_windows.open(tree, ServerWindow::Create);

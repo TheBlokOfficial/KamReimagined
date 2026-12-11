@@ -41,7 +41,7 @@ namespace kr::menu {
                         std::move(campaignImageFolders), savesDir, unlockCampaigns),
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave, log),
-          m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts) {
+          m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -257,6 +257,7 @@ namespace kr::menu {
             break;
         case Page::ServerList:
             if (input.wasPressed(platform::Key::Escape) && !m_serverList.popupOpen()) {
+                m_serverList.remember(m_tree);
                 show(Page::Main);
                 break;
             }
