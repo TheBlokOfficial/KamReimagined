@@ -68,6 +68,7 @@ TEST_CASE("settings: the server-list fields round-trip and default when absent",
     settings.menu.findAddress = "example.org";
     settings.menu.findPort = "99";
     settings.menu.findRoom = "7";
+    settings.menu.lastPassword = "pa\"ss 1";
     REQUIRE(writeSettings(file, settings));
     CHECK(readSettings(file) == settings);
 
@@ -80,6 +81,7 @@ TEST_CASE("settings: the server-list fields round-trip and default when absent",
     CHECK(older.menu.findAddress == "127.0.0.1");
     CHECK(older.menu.findPort == "56789");
     CHECK(older.menu.findRoom == "0");
+    CHECK(older.menu.lastPassword.empty());
 }
 
 TEST_CASE("settings: a stale minimapClassic key is ignored", "[data][settings]") {

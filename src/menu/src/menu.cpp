@@ -42,7 +42,7 @@ namespace kr::menu {
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave, log),
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
-          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts) {
+          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -288,7 +288,7 @@ namespace kr::menu {
             break;
         case Page::Lobby:
             // No Esc: as in Remake only Back leaves the lobby.
-            if (m_lobby.update(update) == LobbyAction::Back) {
+            if (m_lobby.update(m_tree, update) == LobbyAction::Back) {
                 show(Page::ServerList);
                 m_serverList.showMessage(m_tree, m_lobby.disconnectText());
             }

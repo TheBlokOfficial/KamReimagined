@@ -14,6 +14,7 @@ kr_add_module(menu
         src/menu.cpp
         src/options_page.cpp
         src/player_name.cpp
+        src/room_settings.cpp
         src/save_catalog.cpp
         src/save_name.cpp
         src/section_layout.cpp

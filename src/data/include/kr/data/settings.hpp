@@ -86,6 +86,8 @@ namespace kr::data {
         std::string findAddress = "127.0.0.1";
         std::string findPort = "56789";
         std::string findRoom = "0";
+        // The password last remembered in the lobby's room settings; plain text, as in Remake.
+        std::string lastPassword;
 
         bool operator==(const MenuMemory&) const = default;
     };

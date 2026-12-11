@@ -1,9 +1,12 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
+#include <kr/menu/room_settings.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace kr::menu {
@@ -31,13 +34,23 @@ namespace kr::menu {
     // setupPanel(). The page has no Esc or Enter action; only Back leaves it.
     class LobbyPage {
     public:
-        LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // `memory` supplies the last remembered password.
+        LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                  const data::MenuMemory& memory);
+
+        // The password last remembered in the room settings, for the settings file.
+        [[nodiscard]] const std::string& lastPassword() const noexcept { return m_lastPassword; }
 
         // Enters the lobby as `role` in `room`: sets the title, and for a host the disabled "Start!" button
         // and the visible Room settings button, for a guest the enabled "Ready" button and no Room settings.
         void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room);
 
-        [[nodiscard]] LobbyAction update(const ui::UiUpdate& update) const;
+        // Handles the Back click and the Room settings popup: while the popup is open it gets the input
+        // alone; its OK stores the description and password in the room (and the password as the last
+        // password when "remember" is checked).
+        [[nodiscard]] LobbyAction update(ui::UiTree& tree, const ui::UiUpdate& update);
+
+        [[nodiscard]] bool settingsOpen() const noexcept { return m_settingsPopup->isOpen(); }
 
         [[nodiscard]] LobbyRole role() const noexcept { return m_role; }
         [[nodiscard]] const LobbyRoom& room() const noexcept { return m_room; }
@@ -63,6 +76,8 @@ namespace kr::menu {
         std::string m_startText;
         std::string m_readyText;
         std::string m_disconnectText;
+        std::string m_lastPassword;
+        std::optional<RoomSettings> m_settingsPopup; // built last so that it draws over the page
     };
 
 }

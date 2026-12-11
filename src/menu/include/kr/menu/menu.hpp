@@ -61,6 +61,7 @@ namespace kr::menu {
             memory.lastSave = m_load.lastSave();
             memory.lastCampaign = m_campaigns.lastCampaign();
             m_serverList.storeFields(m_tree, memory);
+            memory.lastPassword = m_lobby.lastPassword();
             return memory;
         }
 

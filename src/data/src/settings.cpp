@@ -121,6 +121,7 @@ namespace kr::data {
         readText("findAddress", settings.menu.findAddress);
         readText("findPort", settings.menu.findPort);
         readText("findRoom", settings.menu.findRoom);
+        readText("lastPassword", settings.menu.lastPassword);
         return settings;
     }
 
@@ -173,6 +174,7 @@ namespace kr::data {
         writer.addString("findAddress", settings.menu.findAddress);
         writer.addString("findPort", settings.menu.findPort);
         writer.addString("findRoom", settings.menu.findRoom);
+        writer.addString("lastPassword", settings.menu.lastPassword);
         writer.endObject();
         writer.endObject();
         return writeTextFileAtomic(path, writer.finish());
