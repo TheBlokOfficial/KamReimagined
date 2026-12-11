@@ -6,5 +6,9 @@
   "10005": { "eng": "Interface scale", "pol": "Skala interfejsu" },
   "10006": { "eng": "Auto", "pol": "Auto" },
   "10007": { "eng": "Dynamic fog", "pol": "Dynamiczna mgła" },
-  "10009": { "eng": "Developer mode", "pol": "Tryb deweloperski" }
+  "10009": { "eng": "Developer mode", "pol": "Tryb deweloperski" },
+  "10010": {
+    "eng": "The master server is not available. Multiplayer over the internet is not built yet.",
+    "pol": "Serwer główny jest niedostępny. Gra wielosobowa przez internet nie jest jeszcze gotowa."
+  }
 }

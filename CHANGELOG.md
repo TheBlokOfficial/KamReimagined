@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The Multiplayer button opens the server list page; there is no network yet, so the list is empty.
 - Trees, saplings, fields, vines and stones under grey fog show their last seen state.
 - The camera stops at the explored area plus 8 tiles and is never moved or zoomed by exploring; zooming out at an edge grows the view toward the open side.
 - The minimap keeps the map's proportions and shows the camera's area, with wood bands at the sides.

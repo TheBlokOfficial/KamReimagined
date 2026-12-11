@@ -43,14 +43,14 @@ namespace kr::menu {
     // Only the helmet on the right, as the options page has it; add it first so the sections draw over it.
     ui::ControlId addHelmetDecor(ui::UiTree& tree, ui::ControlId page);
 
-    enum class MainAction : std::uint8_t { None, SinglePlayer, Options, Quit };
+    enum class MainAction : std::uint8_t { None, SinglePlayer, Multiplayer, Options, Quit };
 
     // The main page (menu-shell.md): logo, decorations and the seven buttons, on a page panel of the tree.
     class MainPage {
     public:
         // Adds the controls under `page`; the version label hangs from the window corner, so it is a root.
         // Positions are relative to the page's top-left corner.
-        // `access` greys out Single Player when no area behind it is open.
+        // `access` greys out Single Player when no area behind it is open and Multiplayer when it is closed.
         MainPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                  const data::AreaAccess& access);
 
@@ -64,6 +64,7 @@ namespace kr::menu {
 
         ui::ControlId m_version = ui::kNoControl;
         ui::ControlId m_single = ui::kNoControl;
+        ui::ControlId m_multiplayer = ui::kNoControl;
         ui::ControlId m_options = ui::kNoControl;
         ui::ControlId m_exit = ui::kNoControl;
     };
