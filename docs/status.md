@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 9/24 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 9/25 | w toku |
 
 ## Plasterki
 
@@ -55,7 +55,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1b-4a | Faza 7 | Okna tworzenia serwera, dołączania po IP i hasła, wynik przycisków bez sieci (UI-E; [mapa](recon/mp-menu-recon/7.1b-4-map.md)) | 740/470 | | | |
 | 7.1b-4b | Faza 7 | Walidacja nazwy gracza, zapamiętanie pól okien w `settings.json` ([mapa](recon/mp-menu-recon/7.1b-4-map.md)) | 860/280 | | | |
-| 7.1b-5 | Faza 7 | Szkielet strony lobby i okno ustawień pokoju (L2) | ? | | | |
+| 7.1b-5a | Faza 7 | Szkielet strony lobby (L2; [mapa](recon/mp-menu-recon/7.1b-5-map.md)) | 540/300 | | | |
+| 7.1b-5b | Faza 7 | Okno ustawień pokoju (L2; [mapa](recon/mp-menu-recon/7.1b-5-map.md)) | 520/290 | | | |
 | 7.1b-6 | Faza 7 | Panel graczy (L3; reguły w `lobby-rules.md`, stan z 7.6) | ? | | | |
 | 7.1b-7 | Faza 7 | Panel ustawień meczu: mapy, podgląd, opcje (L4) | ? | | | |
 | 7.1b-8 | Faza 7 | Czat (L5; parser znaczników kolorów niezbadany, `controls.md` sekcja 6) | ? | | | |
