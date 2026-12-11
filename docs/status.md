@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 13/26 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 13/28 | w toku |
 
 ## Plasterki
 
@@ -55,7 +55,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1b-6a | Faza 7 | Panel graczy jako widok modelu w `menu`, wiersz hosta offline, barwienie ikon listy (L3; [mapa](recon/mp-menu-recon/7.1b-6-map.md)) | 800/470 | | | |
 | 7.1b-6b | Faza 7 | Zdarzenia panelu graczy, kolumna „All”, pola wyboru, lokalny model zamiast sieci (L3; [mapa](recon/mp-menu-recon/7.1b-6-map.md)) | 810/400 | | | |
-| 7.1b-7 | Faza 7 | Panel ustawień meczu: mapy, podgląd, opcje (L4) | ? | | | |
+| 7.1b-7a | Faza 7 | Panel ustawień meczu: wybór rodzaju mapy i lista map MP, sortowanie naturalne A–Z (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 960/380 | | | |
+| 7.1b-7b | Faza 7 | Podgląd mapy w lobby (odkryty dla wszystkich), opis, etykieta gościa (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 790/150 | | | |
+| 7.1b-7c | Faza 7 | Opcje meczu i reguła przycisku Start; czas pokoju czeka na decyzję #89 (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 450/190 | | | |
 | 7.1b-8 | Faza 7 | Czat (L5; parser znaczników kolorów niezbadany, `controls.md` sekcja 6) | ? | | | |
 | 7.1b-9 | Faza 7 | Menu gracza, pobieranie map, panel losowej mapy (L6, `lobby-rmg.md`) | ? | | | |
 | 7.3 | Faza 7 | `net` (wiadomości, loopback) i harmonogram `host`; intencje zamiast bezpośredniego `enqueue`, lista intencji w drodze; D = 1 | ? | | | |
