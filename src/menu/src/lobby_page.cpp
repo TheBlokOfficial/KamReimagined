@@ -12,7 +12,6 @@ namespace kr::menu {
         constexpr int kTitleWidth = 690;
         constexpr int kTitleHeight = 26;
         constexpr int kPlayersY = 61;
-        constexpr int kPlayersHeight = 340;
         constexpr int kSetupX = 725;
         constexpr int kSetupWidth = 270;
         constexpr int kSetupHeight = 723;
@@ -45,9 +44,10 @@ namespace kr::menu {
         tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
         m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);
 
-        // The panels stay empty here; the bevels make the page read as the lobby.
-        m_players = tree.addPanel({kTitleX, kPlayersY, kTitleWidth, kPlayersHeight}, page);
-        tree.addBevel({0, 0, kTitleWidth, kPlayersHeight}, m_players);
+        // The Players panel's height follows its model (spectators); the Setup panel stays empty here.
+        m_players = tree.addPanel({kTitleX, kPlayersY, kTitleWidth, panelHeight(false)}, page);
+        m_playersBevel = tree.addBevel({0, 0, kTitleWidth, panelHeight(false)}, m_players);
+        m_playersView.emplace(tree, m_players, m_playersBevel, texts);
         m_setup = tree.addPanel({kSetupX, kTitleY, kSetupWidth, kSetupHeight}, page);
         tree.addBevel({0, 0, kSetupWidth, kSetupHeight}, m_setup);
 
@@ -59,9 +59,12 @@ namespace kr::menu {
         m_settingsPopup.emplace(tree, page, texts);
     }
 
-    void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room) {
+    void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players) {
         m_role = role;
         m_room = std::move(room);
+        m_playersModel = std::move(players);
+        m_playersModel.passwordSet = !m_room.password.empty();
+        m_playersView->show(tree, m_playersModel, role == LobbyRole::Host);
         tree.control(m_title).text = lobbyTitle(m_room);
         const bool host = role == LobbyRole::Host;
         ui::Control& start = tree.control(m_start);
@@ -70,11 +73,19 @@ namespace kr::menu {
         tree.control(m_settings).visible = host;
     }
 
+    void LobbyPage::setPlayers(ui::UiTree& tree, LobbyPlayers players) {
+        m_playersModel = std::move(players);
+        m_playersModel.passwordSet = !m_room.password.empty();
+        m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+    }
+
     LobbyAction LobbyPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
         if (m_settingsPopup->isOpen()) {
             if (m_settingsPopup->update(tree, update) == RoomSettingsEvent::Saved) {
                 m_room.description = m_settingsPopup->description(tree);
                 m_room.password = m_settingsPopup->password(tree);
+                m_playersModel.passwordSet = !m_room.password.empty();
+                m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
                 if (m_settingsPopup->remember(tree)) {
                     m_lastPassword = m_room.password;
                 }

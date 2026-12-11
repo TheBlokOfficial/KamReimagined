@@ -9,11 +9,13 @@ kr_add_module(menu
         src/ingame_save.cpp
         src/load_page.cpp
         src/lobby_page.cpp
+        src/lobby_players.cpp
         src/loading_screen.cpp
         src/main_page.cpp
         src/menu.cpp
         src/options_page.cpp
         src/player_name.cpp
+        src/players_panel.cpp
         src/room_settings.cpp
         src/save_catalog.cpp
         src/save_name.cpp

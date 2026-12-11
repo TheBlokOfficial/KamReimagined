@@ -1,10 +1,12 @@
 #pragma once
 
+#include <kr/data/color.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/ui/text_layout.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +37,8 @@ namespace kr::ui {
         std::string subText;
         std::vector<std::uint32_t> colors;
         std::vector<bool> enabled;
+        // A tint per icon column like a team flag's (shorter or nullopt = untinted).
+        std::vector<std::optional<data::Rgb8>> iconTints;
 
         [[nodiscard]] std::uint32_t cellColor(std::size_t column) const noexcept {
             return column < colors.size() && colors[column] != 0 ? colors[column] : 0xFFFFFFFFU;
@@ -72,7 +76,7 @@ namespace kr::ui {
         int subTextColumn = -1; // the column whose rows show their subText, -1 none
         void addRow(int key, std::vector<std::string> cells, std::vector<render::UiSpriteId> icons = {},
                     std::string subText = {}, std::vector<std::uint32_t> colors = {},
-                    std::vector<bool> enabled = {});
+                    std::vector<bool> enabled = {}, std::vector<std::optional<data::Rgb8>> iconTints = {});
         [[nodiscard]] const std::vector<ListRow>& rows() const noexcept { return m_rows; }
 
         // The selection is the key, so it survives a clear and a refill in another order; a key that is

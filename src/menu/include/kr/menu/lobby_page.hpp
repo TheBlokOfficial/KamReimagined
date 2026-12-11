@@ -2,6 +2,8 @@
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
+#include <kr/menu/lobby_players.hpp>
+#include <kr/menu/players_panel.hpp>
 #include <kr/menu/room_settings.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -29,9 +31,10 @@ namespace kr::menu {
 
     enum class LobbyAction : std::uint8_t { None, Back };
 
-    // The multiplayer lobby page: the title bar, the empty Players and Setup panels, and the Back, Room
-    // settings and Start buttons. The panels are filled by later slices through playersPanel() and
-    // setupPanel(). The page has no Esc or Enter action; only Back leaves it.
+    // The multiplayer lobby page: the title bar, the Players panel (a view of a LobbyPlayers model), the
+    // empty Setup panel, and the Back, Room settings and Start buttons. The Setup panel is filled by a later
+    // slice through setupPanel(). The page has no Esc or Enter action; only Back leaves it. The controls of
+    // the Players panel open and list their rows but report nothing and change no model.
     class LobbyPage {
     public:
         // `memory` supplies the last remembered password.
@@ -43,7 +46,12 @@ namespace kr::menu {
 
         // Enters the lobby as `role` in `room`: sets the title, and for a host the disabled "Start!" button
         // and the visible Room settings button, for a guest the enabled "Ready" button and no Room settings.
-        void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room);
+        // The Players panel shows `players`, with the password lock when `room` has a password.
+        void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players);
+
+        // The model the Players panel shows; setPlayers() replaces it when the real state changes.
+        [[nodiscard]] const LobbyPlayers& players() const noexcept { return m_playersModel; }
+        void setPlayers(ui::UiTree& tree, LobbyPlayers players);
 
         // Handles the Back click and the Room settings popup: while the popup is open it gets the input
         // alone; its OK stores the description and password in the room (and the password as the last
@@ -67,12 +75,15 @@ namespace kr::menu {
         ui::ControlId m_page;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_players = ui::kNoControl;
+        ui::ControlId m_playersBevel = ui::kNoControl;
         ui::ControlId m_setup = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_settings = ui::kNoControl;
         ui::ControlId m_start = ui::kNoControl;
         LobbyRole m_role = LobbyRole::Host;
         LobbyRoom m_room;
+        LobbyPlayers m_playersModel;
+        std::optional<PlayersPanel> m_playersView;
         std::string m_startText;
         std::string m_readyText;
         std::string m_disconnectText;
