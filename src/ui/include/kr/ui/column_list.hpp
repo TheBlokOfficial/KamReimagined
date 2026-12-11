@@ -57,6 +57,9 @@ namespace kr::ui {
         bool showHeader = true;
         bool showLines = false; // Remake's ShowLines (off by default): grid lines, a 2 px selection outline
         TextAlign headerAlign = TextAlign::Left; // of the header captions (Remake's Header.TextAlign)
+        // Remake's ShowHintWhenShort: after the pointer rests on the list, a cell whose text does not fit
+        // its column is shown whole over it.
+        bool hintWhenShort = false;
         std::vector<ListColumn> columns;
         int topRow = 0;              // first visible row, moved by the scroll bar and the wheel
         float wheelCarry = 0.0F;     // wheel movement not yet worth a whole row

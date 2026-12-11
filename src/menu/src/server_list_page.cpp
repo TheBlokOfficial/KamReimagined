@@ -293,6 +293,7 @@ namespace kr::menu {
         list.rowHeight = kListRowHeight;
         list.headerHeight = kListHeaderHeight;
         list.showLines = false;
+        list.hintWhenShort = true;
         const std::array<std::string, kColumnCount> headers = {"",
                                                                "",
                                                                texts.text(kNameHeaderText),
