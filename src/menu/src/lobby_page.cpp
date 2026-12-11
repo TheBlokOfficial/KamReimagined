@@ -37,9 +37,10 @@ namespace kr::menu {
                std::to_string(room.port);
     }
 
-    LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
+    LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                         const data::MenuMemory& memory)
         : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
-          m_disconnectText(texts.text(kDisconnectText)) {
+          m_disconnectText(texts.text(kDisconnectText)), m_lastPassword(memory.lastPassword) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
         tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
         m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);

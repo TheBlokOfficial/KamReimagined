@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/menu/room_settings.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -33,7 +34,12 @@ namespace kr::menu {
     // setupPanel(). The page has no Esc or Enter action; only Back leaves it.
     class LobbyPage {
     public:
-        LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // `memory` supplies the last remembered password.
+        LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                  const data::MenuMemory& memory);
+
+        // The password last remembered in the room settings, for the settings file.
+        [[nodiscard]] const std::string& lastPassword() const noexcept { return m_lastPassword; }
 
         // Enters the lobby as `role` in `room`: sets the title, and for a host the disabled "Start!" button
         // and the visible Room settings button, for a guest the enabled "Ready" button and no Room settings.

@@ -42,7 +42,7 @@ namespace kr::menu {
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave, log),
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
-          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts) {
+          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
