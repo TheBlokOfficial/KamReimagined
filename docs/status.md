@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 7/23 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 8/23 | w toku |
 
 ## Plasterki
 
@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.1b-2b | Faza 7 | Menu MP 1:1 z Remake'iem (właściciel 10.12), research w [mp-menu-recon](recon/mp-menu-recon/): `DropColumns` ([mapa](recon/mp-menu-recon/7.1b-2-map.md)) | 1050/480 | w toku | 183 | |
 | 7.1b-3b | Faza 7 | Panel szczegółów serwera i podpowiedź uciętej komórki (UI-D; [mapa](recon/mp-menu-recon/7.1b-3-map.md)); ciasno w budżecie, podpowiedź może wyjść do osobnego plasterka | 950/620 | w toku | 183 |
 | 7.1b-4 | Faza 7 | Okna tworzenia serwera, dołączania po IP i hasła (UI-E) | ? | | | |
 | 7.1b-5 | Faza 7 | Szkielet strony lobby i okno ustawień pokoju (L2) | ? | | | |
