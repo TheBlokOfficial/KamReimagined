@@ -260,7 +260,6 @@ namespace kr::menu {
         : m_classicAiText(texts.text(kClassicAiText)), m_advancedAiText(texts.text(kAdvancedAiText)),
           m_closedText(texts.text(kClosedText)), m_readyText(texts.text(kReadyText)),
           m_refreshingText(texts.text(kRefreshingText)), m_noServersText(texts.text(kNoServersText)),
-          m_notBuiltText(texts.text(data::kTextNetworkUnavailable)),
           m_connectionFailedText(texts.text(kConnectionFailedText, texts.text(data::kTextNoNetwork))),
           m_windows(tree, page, texts) {
         m_difficultyTexts.emplace_back();
@@ -514,7 +513,6 @@ namespace kr::menu {
             m_hostRequest = {m_windows.serverName(tree), parsePort(port).value_or(kDefaultServerPort),
                              event == WindowEvent::HostInternet};
             m_windows.close(tree);
-            setStatus(tree, m_notBuiltText, kYellow, false);
             return ServerListAction::Host;
         }
         case WindowEvent::Connect:

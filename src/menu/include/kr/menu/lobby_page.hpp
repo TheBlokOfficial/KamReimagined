@@ -1,0 +1,68 @@
+#pragma once
+
+#include <kr/data/localized_texts.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <cstdint>
+#include <string>
+
+namespace kr::menu {
+
+    enum class LobbyRole : std::uint8_t { Host, Guest };
+
+    // What the lobby page shows of the room and what the host edits. A UI model: the network owns the
+    // real room state.
+    struct LobbyRoom {
+        std::string serverName;
+        int roomIndex = 0; // 0-based, shown +1
+        std::string address;
+        int port = 0;
+        std::string description;
+        std::string password;
+    };
+
+    // The title bar text "<serverName> #<roomIndex + 1>  <address> : <port>" (two spaces before the address).
+    [[nodiscard]] std::string lobbyTitle(const LobbyRoom& room);
+
+    enum class LobbyAction : std::uint8_t { None, Back };
+
+    // The multiplayer lobby page: the title bar, the empty Players and Setup panels, and the Back, Room
+    // settings and Start buttons. The panels are filled by later slices through playersPanel() and
+    // setupPanel(). The page has no Esc or Enter action; only Back leaves it.
+    class LobbyPage {
+    public:
+        LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+
+        // Enters the lobby as `role` in `room`: sets the title, and for a host the disabled "Start!" button
+        // and the visible Room settings button, for a guest the enabled "Ready" button and no Room settings.
+        void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room);
+
+        [[nodiscard]] LobbyAction update(const ui::UiUpdate& update) const;
+
+        [[nodiscard]] LobbyRole role() const noexcept { return m_role; }
+        [[nodiscard]] const LobbyRoom& room() const noexcept { return m_room; }
+
+        // The status text of the server list page after leaving ("You have disconnected").
+        [[nodiscard]] const std::string& disconnectText() const noexcept { return m_disconnectText; }
+
+        [[nodiscard]] ui::ControlId root() const noexcept { return m_page; }
+        [[nodiscard]] ui::ControlId playersPanel() const noexcept { return m_players; }
+        [[nodiscard]] ui::ControlId setupPanel() const noexcept { return m_setup; }
+        [[nodiscard]] ui::ControlId settingsButton() const noexcept { return m_settings; }
+
+    private:
+        ui::ControlId m_page;
+        ui::ControlId m_title = ui::kNoControl;
+        ui::ControlId m_players = ui::kNoControl;
+        ui::ControlId m_setup = ui::kNoControl;
+        ui::ControlId m_back = ui::kNoControl;
+        ui::ControlId m_settings = ui::kNoControl;
+        ui::ControlId m_start = ui::kNoControl;
+        LobbyRole m_role = LobbyRole::Host;
+        LobbyRoom m_room;
+        std::string m_startText;
+        std::string m_readyText;
+        std::string m_disconnectText;
+    };
+
+}

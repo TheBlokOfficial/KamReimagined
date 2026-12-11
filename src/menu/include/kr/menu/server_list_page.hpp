@@ -121,8 +121,7 @@ namespace kr::menu {
         // True while one of the windows is open; Esc then belongs to the page, not to the menu.
         [[nodiscard]] bool popupOpen() const noexcept { return m_windows.isOpen(); }
 
-        // The request of the last Host action. Until the lobby page exists the page answers a Host action
-        // itself with the status "not built yet"; the lobby slice replaces that answer by opening the lobby.
+        // The request of the last Host action.
         [[nodiscard]] const HostRequest& hostRequest() const noexcept { return m_hostRequest; }
 
         // Opens the Password window, as when a joined room asks for one; its Join and Cancel end in the
@@ -198,7 +197,6 @@ namespace kr::menu {
         std::string m_readyText;
         std::string m_refreshingText;
         std::string m_noServersText;
-        std::string m_notBuiltText;
         std::string m_connectionFailedText;
         ServerWindows m_windows;
         HostRequest m_hostRequest;

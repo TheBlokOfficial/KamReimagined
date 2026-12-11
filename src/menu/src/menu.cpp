@@ -28,7 +28,7 @@ namespace kr::menu {
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
-                  addFramedPage(m_tree), addFramedPage(m_tree)},
+                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts, access), m_single(m_tree, m_pages[1], texts, access),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       previewRules, memory),
@@ -41,7 +41,8 @@ namespace kr::menu {
                         std::move(campaignImageFolders), savesDir, unlockCampaigns),
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave, log),
-          m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts) {
+          m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts),
+          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -65,6 +66,11 @@ namespace kr::menu {
         }
         m_campaignMap.open(m_tree, *entry);
         show(Page::CampaignMap);
+    }
+
+    void Menu::showLobby(LobbyRole role, LobbyRoom room) {
+        m_lobby.open(m_tree, role, std::move(room));
+        show(Page::Lobby);
     }
 
     void Menu::show(Page page) {
@@ -264,9 +270,26 @@ namespace kr::menu {
             case ServerListAction::Back:
                 show(Page::Main);
                 break;
-            case ServerListAction::Host: // the lobby page is not built yet; the page shows a status
+            case ServerListAction::Host: {
+                // No network yet: the lobby opens as a host of a loopback room.
+                const HostRequest& request = m_serverList.hostRequest();
+                showLobby(LobbyRole::Host, {.serverName = request.name,
+                                            .roomIndex = 0,
+                                            .address = "127.0.0.1",
+                                            .port = request.port,
+                                            .description = {},
+                                            .password = {}});
+                break;
+            }
             case ServerListAction::None:
                 break;
+            }
+            break;
+        case Page::Lobby:
+            // No Esc: as in Remake only Back leaves the lobby.
+            if (m_lobby.update(update) == LobbyAction::Back) {
+                show(Page::ServerList);
+                m_serverList.showMessage(m_tree, m_lobby.disconnectText());
             }
             break;
         case Page::Error:
