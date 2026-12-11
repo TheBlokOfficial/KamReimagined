@@ -1,0 +1,80 @@
+#include <kr/menu/lobby_page.hpp>
+
+#include <utility>
+
+namespace kr::menu {
+
+    namespace {
+
+        // Remake's layout on the 1024 x 768 menu panel.
+        constexpr int kTitleX = 30;
+        constexpr int kTitleY = 30;
+        constexpr int kTitleWidth = 690;
+        constexpr int kTitleHeight = 26;
+        constexpr int kPlayersY = 61;
+        constexpr int kPlayersHeight = 340;
+        constexpr int kSetupX = 725;
+        constexpr int kSetupWidth = 270;
+        constexpr int kSetupHeight = 723;
+        constexpr int kButtonsY = 723;
+        constexpr int kButtonWidth = 220;
+        constexpr int kButtonHeight = 30;
+        constexpr int kBackX = 30;
+        constexpr int kSettingsX = 265;
+        constexpr int kStartX = 500;
+
+        // Texts of the game's libx.
+        constexpr std::uint32_t kDisconnectText = 352;
+        constexpr std::uint32_t kBackText = 544;
+        constexpr std::uint32_t kReadyText = 545;
+        constexpr std::uint32_t kStartText = 547;
+        constexpr std::uint32_t kSettingsText = 554;
+
+    }
+
+    std::string lobbyTitle(const LobbyRoom& room) {
+        return room.serverName + " #" + std::to_string(room.roomIndex + 1) + "  " + room.address + " : " +
+               std::to_string(room.port);
+    }
+
+    LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
+        : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
+          m_disconnectText(texts.text(kDisconnectText)) {
+        const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
+        tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
+        m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);
+
+        // The panels stay empty here; the bevels make the page read as the lobby.
+        m_players = tree.addPanel({kTitleX, kPlayersY, kTitleWidth, kPlayersHeight}, page);
+        tree.addBevel({0, 0, kTitleWidth, kPlayersHeight}, m_players);
+        m_setup = tree.addPanel({kSetupX, kTitleY, kSetupWidth, kSetupHeight}, page);
+        tree.addBevel({0, 0, kSetupWidth, kSetupHeight}, m_setup);
+
+        m_back =
+            tree.addMenuButton({kBackX, kButtonsY, kButtonWidth, kButtonHeight}, texts.text(kBackText), page);
+        m_settings = tree.addMenuButton({kSettingsX, kButtonsY, kButtonWidth, kButtonHeight},
+                                        texts.text(kSettingsText), page);
+        m_start = tree.addMenuButton({kStartX, kButtonsY, kButtonWidth, kButtonHeight}, m_startText, page);
+    }
+
+    void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room) {
+        m_role = role;
+        m_room = std::move(room);
+        tree.control(m_title).text = lobbyTitle(m_room);
+        const bool host = role == LobbyRole::Host;
+        ui::Control& start = tree.control(m_start);
+        start.text = host ? m_startText : m_readyText;
+        start.enabled = !host;
+        tree.control(m_settings).visible = host;
+    }
+
+    LobbyAction LobbyPage::update(const ui::UiUpdate& update) const {
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.button == platform::MouseButton::Left && click.control == m_back) {
+                return LobbyAction::Back;
+            }
+        }
+        return LobbyAction::None;
+    }
+
+}

@@ -8,6 +8,7 @@
 #include <kr/menu/campaigns_page.hpp>
 #include <kr/menu/error_page.hpp>
 #include <kr/menu/load_page.hpp>
+#include <kr/menu/lobby_page.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/menu/options_page.hpp>
 #include <kr/menu/server_list_page.hpp>
@@ -126,6 +127,9 @@ namespace kr::menu {
             return m_campaignMap.takeAudioRequest();
         }
 
+        // The multiplayer lobby as `role` in `room`; Back returns to the server list.
+        void showLobby(LobbyRole role, LobbyRoom room);
+
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
 
@@ -141,6 +145,7 @@ namespace kr::menu {
             Campaigns,
             CampaignMap,
             ServerList,
+            Lobby,
             Count
         };
 
@@ -162,6 +167,7 @@ namespace kr::menu {
         CampaignMapPage m_campaignMap;
         LoadPage m_load;
         ServerListPage m_serverList;
+        LobbyPage m_lobby;
     };
 
 }
