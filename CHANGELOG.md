@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The lobby's Room settings button opens the host's popup: description, password, "Remember this password", Reset all bans, Use last known password, Ask to press Ready (disabled until a network exists), OK and Cancel; Enter confirms and Esc cancels.
 - Create Server (local or internet) opens the multiplayer lobby page as host: title bar, empty Players and Setup panels, and the Back, Room settings and Start buttons. Back returns to the server list with "You have disconnected"; Esc does nothing in the lobby.
 - The server list's Create Server and Find Server buttons open their windows (name and port, address, port and room); Enter, Esc and F5 work as in Remake. Without a network, Create shows "not built yet" and Connect and Join show "Connection failed".
 - The Multiplayer button opens the server list page; there is no network yet, so the list is empty. Its details panel lists a room's game and players, and a list cell cut short shows whole after the pointer rests on it.

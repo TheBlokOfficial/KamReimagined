@@ -1,9 +1,11 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/menu/room_settings.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace kr::menu {
@@ -37,7 +39,12 @@ namespace kr::menu {
         // and the visible Room settings button, for a guest the enabled "Ready" button and no Room settings.
         void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room);
 
-        [[nodiscard]] LobbyAction update(const ui::UiUpdate& update) const;
+        // Handles the Back click and the Room settings popup: while the popup is open it gets the input
+        // alone; its OK stores the description and password in the room (and the password as the last
+        // password when "remember" is checked).
+        [[nodiscard]] LobbyAction update(ui::UiTree& tree, const ui::UiUpdate& update);
+
+        [[nodiscard]] bool settingsOpen() const noexcept { return m_settingsPopup->isOpen(); }
 
         [[nodiscard]] LobbyRole role() const noexcept { return m_role; }
         [[nodiscard]] const LobbyRoom& room() const noexcept { return m_room; }
@@ -63,6 +70,8 @@ namespace kr::menu {
         std::string m_startText;
         std::string m_readyText;
         std::string m_disconnectText;
+        std::string m_lastPassword;
+        std::optional<RoomSettings> m_settingsPopup; // built last so that it draws over the page
     };
 
 }

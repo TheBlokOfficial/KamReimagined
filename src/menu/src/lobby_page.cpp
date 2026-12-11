@@ -55,6 +55,7 @@ namespace kr::menu {
         m_settings = tree.addMenuButton({kSettingsX, kButtonsY, kButtonWidth, kButtonHeight},
                                         texts.text(kSettingsText), page);
         m_start = tree.addMenuButton({kStartX, kButtonsY, kButtonWidth, kButtonHeight}, m_startText, page);
+        m_settingsPopup.emplace(tree, page, texts);
     }
 
     void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room) {
@@ -68,10 +69,27 @@ namespace kr::menu {
         tree.control(m_settings).visible = host;
     }
 
-    LobbyAction LobbyPage::update(const ui::UiUpdate& update) const {
+    LobbyAction LobbyPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+        if (m_settingsPopup->isOpen()) {
+            if (m_settingsPopup->update(tree, update) == RoomSettingsEvent::Saved) {
+                m_room.description = m_settingsPopup->description(tree);
+                m_room.password = m_settingsPopup->password(tree);
+                if (m_settingsPopup->remember(tree)) {
+                    m_lastPassword = m_room.password;
+                }
+            }
+            return LobbyAction::None;
+        }
         for (const ui::UiClick& click : update.clicks) {
-            if (click.button == platform::MouseButton::Left && click.control == m_back) {
+            if (click.button != platform::MouseButton::Left) {
+                continue;
+            }
+            if (click.control == m_back) {
                 return LobbyAction::Back;
+            }
+            if (click.control == m_settings) {
+                m_settingsPopup->open(tree, m_room.description, m_room.password, m_lastPassword);
+                return LobbyAction::None;
             }
         }
         return LobbyAction::None;
