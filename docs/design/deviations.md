@@ -85,6 +85,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#91 Lista serwerów bez serwera głównego:** w miejscu ogłoszeń stały tekst „Serwer główny jest niedostępny. Gra wielosobowa przez internet nie jest jeszcze gotowa.” zamiast „Loading announcements...” i tekstu z serwera; panel szczegółów serwera to zwykły panel bez przewijania (Remake dodaje pasek tylko w oknie niższym niż 768 px). Przyjęte przez właściciela 11.12.
 <a id="d92"></a>
 - **#92 Pusty lub błędny port:** pusty, nieliczbowy, 0 albo większy niż 65535 port przyjmuje domyślne 56789; Remake w tym miejscu kończy się wyjątkiem.
+<a id="d93"></a>
+- **#93 Menu MP bez sieci:** domyślna nazwa serwera „KaM Reimagined Server”; „Utwórz serwer” otwiera lobby z graczem jako hostem, „Połącz” i „Dołącz” pokazują „Connection failed” z powodem braku sieci (do czasu sieci w fazie 7–8). Przyjęte przez właściciela 11.12.
 
 ## Gospodarka
 
