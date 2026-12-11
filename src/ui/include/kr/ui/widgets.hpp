@@ -154,6 +154,8 @@ namespace kr::ui {
         TextAlign align = TextAlign::Left;
         bool wrap = false;   // Label, and Checkbox: the caption wraps at the box width
         bool middle = false; // Label: the text block vertically centred in the box
+        bool strike = false; // Label: a 3 px bar through the first line, as for a disconnected player
+        int maxLines = 0;    // Label: draw only this many lines, 0 for all
         std::uint32_t textColor = kWhite;
 
         // Bevel (the defaults are TKMBevel's).

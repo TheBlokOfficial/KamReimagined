@@ -86,3 +86,34 @@ TEST_CASE("Rooms sort per column and direction, LAN rooms stay on top", "[menu][
     CHECK(sortedRoomOrder(rooms, 0, true) == Order{2, 0, 3, 1}); // client, dedicated, local
     CHECK(sortedRoomOrder(rooms, 0, false) == Order{2, 1, 0, 3});
 }
+
+TEST_CASE("details text helpers follow Remake's formats", "[menu]") {
+    using namespace kr::menu;
+    CHECK(peaceText(10, 1.5F, 2.0F) == "10pt x1.5 x2");
+    CHECK(peaceText(0, 0.5F, 1.0F) == "0pt x.5 x1");
+    CHECK(gameTimeText(-1).empty());
+    CHECK(gameTimeText(3723) == "01:02:03");
+    CHECK(gameTimeText(72 * 3600 + 5) == "72:00:05");
+    CHECK(mapNameText("Map", Difficulty::None, "") == "Map");
+    CHECK(mapNameText("Map", Difficulty::Hard, "Hard") == "Map [$0099FF]( Hard )[]");
+}
+
+TEST_CASE("details player order is no team, teams ascending, spectators last", "[menu]") {
+    using namespace kr::menu;
+    std::vector<RoomPlayer> players(5);
+    players[0].team = 2;
+    players[1].spectator = true;
+    players[2].team = 0;
+    players[3].team = 1;
+    players[4].team = 2;
+    CHECK(playerListOrder(players) == std::vector<std::size_t>{2, 3, 0, 4, 1});
+}
+
+TEST_CASE("flag text colour is desaturated and lightened, alpha kept", "[menu]") {
+    using kr::menu::flagTextColor;
+    CHECK(flagTextColor(0xFF000000U) == 0xFF333333U); // black rises to the 0.2 floor
+    CHECK(flagTextColor(0xFFFFFFFFU) == 0xFFFFFFFFU); // white stays white
+    CHECK(flagTextColor(0x80000000U) == 0x80333333U);
+    // Pure red keeps its hue with the saturation capped at 0.93.
+    CHECK(flagTextColor(0xFF0000FFU) == 0xFF1212FFU);
+}

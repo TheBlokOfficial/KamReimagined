@@ -34,6 +34,8 @@ namespace kr::ui {
         int boxWidth = 0;  // alignment reference; also the wrap width when `wrap` is set
         bool wrap = false; // break lines wider than boxWidth at spaces and tabs, else inside the word
         std::uint32_t defaultColor = kWhite;
+        // Read by the drawing, not by layoutText: only this many lines are drawn, 0 for all of them.
+        int maxLines = 0;
     };
 
     // One glyph to draw: its atlas rectangle is `glyph->atlas*`, `x`/`y` are the top-left corner of the

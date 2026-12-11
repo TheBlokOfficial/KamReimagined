@@ -764,7 +764,12 @@ namespace kr::ui {
         if (clipWidth > 0) {
             list.pushScissor(x, -kNoClipY, clipWidth, 2 * kNoClipY);
         }
-        for (const PlacedGlyph& placed : layout.glyphs) {
+        std::size_t drawn = layout.glyphs.size();
+        if (options.maxLines > 0 && layout.lines.size() > static_cast<std::size_t>(options.maxLines)) {
+            drawn = layout.lines[static_cast<std::size_t>(options.maxLines)].firstGlyph;
+        }
+        for (std::size_t i = 0; i < drawn; ++i) {
+            const PlacedGlyph& placed = layout.glyphs[i];
             const data::FntxGlyph& g = *placed.glyph;
             list.glyph({source.firstPage + g.atlasIndex, g.atlasX, g.atlasY, g.atlasWidth, g.atlasHeight,
                         x + placed.x, y + placed.y, colorOf(placed.color), source.mode});
@@ -1666,13 +1671,25 @@ namespace kr::ui {
             options.boxWidth = abs.width;
             options.wrap = c.wrap;
             options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            options.maxLines = c.maxLines;
             int y = abs.y;
-            if (const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
-                c.middle && source.font != nullptr) {
+            const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+            if (c.middle && source.font != nullptr) {
                 y += (abs.height - layoutText(*source.font, source.atlasSet, c.text, options).height) / 2;
             }
             drawText(list, c.font, c.text, abs.x, y, options,
                      abs.width); // clipped to the control's width
+            if (c.strike && source.font != nullptr && options.defaultColor != 0) {
+                const TextLayout layout = layoutText(*source.font, source.atlasSet, c.text, options);
+                if (!layout.lines.empty()) {
+                    // TKMLabel's strike: a 3 px bar with a black rim through the middle of the first line.
+                    const int left = abs.x + layout.lines.front().x;
+                    const int top = y + layout.lines.front().y + source.font->lineHeight() / 2 - 2;
+                    list.fillRect({left, top, layout.lines.front().width, 3, colorOf(0xFF000000U)});
+                    list.fillRect({left + 1, top + 1, layout.lines.front().width - 2, 1,
+                                   colorOf(options.defaultColor)});
+                }
+            }
             break;
         }
         case ControlKind::PercentBar:
