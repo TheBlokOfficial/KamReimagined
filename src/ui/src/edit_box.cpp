@@ -1,8 +1,31 @@
 #include <kr/ui/edit_box.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace kr::ui {
+
+    bool isAllowed(AllowedChars set, char c) noexcept {
+        const auto code = static_cast<unsigned char>(c);
+        switch (set) {
+        case AllowedChars::Text:
+            return code >= 32 && code != 127;
+        case AllowedChars::Ansi7:
+            return code >= 32 && code <= 126 && c != '|';
+        case AllowedChars::Digits:
+            return c >= '0' && c <= '9';
+        }
+        return false;
+    }
+
+    void EditBox::setLimits(std::size_t maxLength, AllowedChars allowed) {
+        m_maxLength = maxLength;
+        m_allowed = allowed;
+        if (m_text.size() > m_maxLength) {
+            m_text.resize(m_maxLength);
+        }
+        m_caret = std::min(m_caret, m_text.size());
+    }
 
     void EditBox::setText(std::string text) {
         if (text.size() > m_maxLength) {
@@ -13,7 +36,8 @@ namespace kr::ui {
     }
 
     bool EditBox::insert(char c) {
-        if (m_text.size() >= m_maxLength || m_forbidden.find(c) != std::string::npos) {
+        if (m_text.size() >= m_maxLength || m_forbidden.find(c) != std::string::npos ||
+            !isAllowed(m_allowed, c)) {
             return false;
         }
         m_text.insert(m_caret, 1, c);

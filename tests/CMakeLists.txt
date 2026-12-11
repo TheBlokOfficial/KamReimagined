@@ -199,6 +199,7 @@ kr_add_tests(ui
         ui/edit_box_test.cpp
         ui/radio_test.cpp
         ui/dropdown_test.cpp
+        ui/edit_field_test.cpp
         ui/modal_test.cpp
         ui/widgets_test.cpp
         ui/chart_test.cpp

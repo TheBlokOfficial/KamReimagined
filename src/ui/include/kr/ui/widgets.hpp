@@ -7,6 +7,7 @@
 #include <kr/render/ui_atlas.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/ui/column_list.hpp>
+#include <kr/ui/edit_box.hpp>
 #include <kr/ui/text_layout.hpp>
 
 #include <array>
@@ -92,7 +93,8 @@ namespace kr::ui {
         Checkbox,   // checked = Control::value 1; the caption is Control::text in Control::font
         Chart,      // its state is in UiTree::chart
         Memo,       // its text is Control::text in Control::font, its scrolling in UiTree::columnList
-        Minimap     // the renderer's dynamic image over the box, the view edges in UiTree::m_minimapEdges
+        Minimap,    // the renderer's dynamic image over the box, the view edges in UiTree::m_minimapEdges
+        Edit        // a single-line text field, its state in UiTree::m_edits; the font is Control::font
     };
 
     struct Anchors {
@@ -422,6 +424,28 @@ namespace kr::ui {
             m_minimapEdges.at(id) = std::move(edges);
         }
 
+        // An edit field (TKMEdit): a bevel (edge 1, back 0.5) with the text in Control::font (Grey) at (+4,
+        // +3), clipped to the box width less 8, in Control::textColor, grey while disabled. At most
+        // kEditDefaultMax characters of the Text set until setEditLimits. A left press on an enabled edit
+        // focuses it, a left press anywhere else unfocuses it; only one edit is focused. The focused edit
+        // takes the frame's typed text, Backspace, Delete, Left, Right, Home and End; Enter, Esc, Tab and the
+        // F keys are left to the page or the modal. Focus ends when the edit is hidden or disabled. The caret
+        // is a 3 px bar that blinks every kEditBlinkMs while focused, restarting on focus and on every change
+        // of text or caret. The setters do not report; the box is at least 20 high.
+        static constexpr std::size_t kEditDefaultMax = 256;
+        static constexpr std::int64_t kEditBlinkMs = 500;
+        ControlId addEdit(Box box, ControlId parent = kNoControl);
+        void setEditLimits(ControlId id, std::size_t maxLength, AllowedChars allowed) {
+            m_edits.at(id).setLimits(maxLength, allowed);
+        }
+        // Replaces the text (cut to the maximum) and puts the caret at its end.
+        void setEditText(ControlId id, std::string text) { m_edits.at(id).setText(std::move(text)); }
+        [[nodiscard]] const std::string& editText(ControlId id) const { return m_edits.at(id).text(); }
+        // Focuses the edit if it is shown and enabled, else unfocuses; clearFocus unfocuses.
+        void focusEdit(ControlId id);
+        void clearFocus() noexcept { m_focusEdit = kNoControl; }
+        [[nodiscard]] ControlId focusedEdit() const noexcept { return m_focusEdit; }
+
         // A memo (TKMMemo without its selection and caret, deviation #69): the text wrapped at
         // the box width less the scroll bar and 8 px, one line per row of the list state's rowHeight
         // (rowHeight, TKMMemo's default 20 unless the page sets another, as the campaigns page does with 16)
@@ -511,6 +535,9 @@ namespace kr::ui {
         void drawDropList(render::UiDrawList& list) const;
         [[nodiscard]] Box dropListBox(ControlId id) const;
         void closeStaleDropdown();
+        void updateEdit(const platform::Input& input);
+        void drawEdit(render::UiDrawList& list, const Control& c, const EditBox& edit, bool focused,
+                      Box abs) const;
         void updateDropdown(const platform::Input& input, int x, int y, UiUpdate& result);
         void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
                                bool dragging) const;
@@ -537,6 +564,9 @@ namespace kr::ui {
         std::map<ControlId, DropState> m_drops;
         std::map<ControlId, ChartState> m_charts;
         std::map<ControlId, std::vector<Box>> m_minimapEdges;
+        std::map<ControlId, EditBox> m_edits;
+        ControlId m_focusEdit = kNoControl;
+        std::int64_t m_blinkStartMs = 0;   // the caret is on at the start of every blink cycle
         ControlId m_openDrop = kNoControl; // at most one list is open
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;

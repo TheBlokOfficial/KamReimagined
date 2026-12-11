@@ -325,6 +325,50 @@ namespace kr::ui {
         }
     }
 
+    ControlId UiTree::addEdit(Box box, ControlId parent) {
+        const ControlId id = add(ControlKind::Edit, box, parent);
+        Control& c = m_controls[id];
+        c.font = FontId::Grey;
+        c.edgeAlpha = 1.0F;
+        c.backAlpha = 0.5F;
+        m_edits.emplace(id, EditBox(kEditDefaultMax, AllowedChars::Text));
+        return id;
+    }
+
+    void UiTree::focusEdit(ControlId id) {
+        if (id != kNoControl && m_controls[id].enabled && shown(id)) {
+            if (m_focusEdit != id) {
+                m_blinkStartMs = m_nowMs;
+            }
+            m_focusEdit = id;
+        } else {
+            m_focusEdit = kNoControl;
+        }
+    }
+
+    // A left press focuses the edit under the pointer or, anywhere else, drops the focus; the focused edit
+    // then edits with this frame's keys.
+    void UiTree::updateEdit(const platform::Input& input) {
+        if (m_focusEdit != kNoControl && (!m_controls[m_focusEdit].enabled || !shown(m_focusEdit))) {
+            m_focusEdit = kNoControl;
+        }
+        if (!input.focusLost() && input.wasPressed(platform::MouseButton::Left)) {
+            if (m_hovered != kNoControl && m_controls[m_hovered].kind == ControlKind::Edit) {
+                focusEdit(m_hovered);
+            } else {
+                m_focusEdit = kNoControl;
+            }
+        }
+        if (m_focusEdit == kNoControl) {
+            return;
+        }
+        EditBox& edit = m_edits.at(m_focusEdit);
+        const std::size_t caret = edit.caret();
+        if (edit.update(input) || edit.caret() != caret) {
+            m_blinkStartMs = m_nowMs;
+        }
+    }
+
     // TKMDropList: a left press on the box opens the list; with it open the row under the pointer is only
     // highlighted, a press that began on a row and is released over a row chooses it and closes the list, a
     // press elsewhere or Esc closes it (Remake's full-screen shape swallows that press, so does the pressed
@@ -494,7 +538,8 @@ namespace kr::ui {
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
                               c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
                               c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap ||
-                              c.kind == ControlKind::Chart || c.interactive || !c.hint.empty());
+                              c.kind == ControlKind::Chart || c.kind == ControlKind::Edit || c.interactive ||
+                              !c.hint.empty());
             if (!takes || !shown(id)) {
                 continue;
             }
@@ -619,6 +664,8 @@ namespace kr::ui {
             }
         }
 
+        updateEdit(input);
+
         const bool underModal = modalActive();
         if (underModal) {
             if (input.wasPressed(platform::Key::Enter)) {
@@ -706,6 +753,22 @@ namespace kr::ui {
         if (clipWidth > 0) {
             list.popScissor();
         }
+    }
+
+    void UiTree::drawEdit(render::UiDrawList& list, const Control& c, const EditBox& edit, bool focused,
+                          Box abs) const {
+        drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
+        const std::uint32_t color = c.enabled ? c.textColor : kLabelDisabled;
+        TextOptions options;
+        options.defaultColor = color;
+        drawText(list, c.font, edit.text(), abs.x + 4, abs.y + 3, options, abs.width - 8);
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (!focused || source.font == nullptr || (m_nowMs - m_blinkStartMs) / kEditBlinkMs % 2 != 0) {
+            return;
+        }
+        const int textWidth =
+            measureText(*source.font, source.atlasSet, edit.text().substr(0, edit.caret())).width;
+        list.fillRect({abs.x + 2 + textWidth, abs.y + 2, 3, abs.height - 4, colorOf(color)});
     }
 
     void UiTree::drawImage(render::UiDrawList& list, const Control& c, Box abs, bool hover) const {
@@ -1555,6 +1618,9 @@ namespace kr::ui {
             for (const Box& edge : m_minimapEdges.at(id)) {
                 list.fillRect({abs.x + edge.x, abs.y + edge.y, edge.width, edge.height, UiColor{}});
             }
+            break;
+        case ControlKind::Edit:
+            drawEdit(list, c, m_edits.at(id), m_focusEdit == id, abs);
             break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
