@@ -320,7 +320,12 @@ namespace kr::ui {
     }
 
     void UiTree::closeStaleDropdown() {
-        if (m_openDrop != kNoControl && (!m_controls[m_openDrop].enabled || !shown(m_openDrop))) {
+        if (m_openDrop == kNoControl) {
+            return;
+        }
+        const bool columns = m_controls[m_openDrop].kind == ControlKind::DropColumns;
+        if (!m_controls[m_openDrop].enabled || !shown(m_openDrop) ||
+            (columns && m_dropCols.at(m_openDrop).list.rows().empty())) {
             m_openDrop = kNoControl;
         }
     }
@@ -380,6 +385,19 @@ namespace kr::ui {
             return;
         }
         const bool press = m_pressed == kNoControl && input.wasPressed(MouseButton::Left);
+        const auto isKind = [this](ControlId id, ControlKind kind) {
+            return id != kNoControl && m_controls[id].kind == kind;
+        };
+        // A list that stays open (DropColumns without autoClose) gives way to a dropdown pressed over it.
+        if (press && isKind(m_openDrop, ControlKind::DropColumns) &&
+            isKind(m_hovered, ControlKind::Dropdown) && !m_dropCols.at(m_openDrop).autoClose) {
+            m_openDrop = kNoControl;
+        }
+        if (isKind(m_openDrop, ControlKind::DropColumns) ||
+            (m_openDrop == kNoControl && isKind(m_hovered, ControlKind::DropColumns))) {
+            updateDropColumns(input, x, y, result);
+            return;
+        }
         if (m_openDrop == kNoControl) {
             if (press && m_hovered != kNoControl && m_controls[m_hovered].kind == ControlKind::Dropdown &&
                 !m_drops.at(m_hovered).items.empty()) {
@@ -536,10 +554,10 @@ namespace kr::ui {
             const bool takes =
                 c.enabled && (c.kind == ControlKind::Button || c.kind == ControlKind::TrackBar ||
                               c.kind == ControlKind::ColumnList || c.kind == ControlKind::Radio ||
-                              c.kind == ControlKind::Dropdown || c.kind == ControlKind::Checkbox ||
-                              c.kind == ControlKind::Memo || c.kind == ControlKind::Minimap ||
-                              c.kind == ControlKind::Chart || c.kind == ControlKind::Edit || c.interactive ||
-                              !c.hint.empty());
+                              c.kind == ControlKind::Dropdown || c.kind == ControlKind::DropColumns ||
+                              c.kind == ControlKind::Checkbox || c.kind == ControlKind::Memo ||
+                              c.kind == ControlKind::Minimap || c.kind == ControlKind::Chart ||
+                              c.kind == ControlKind::Edit || c.interactive || !c.hint.empty());
             if (!takes || !shown(id)) {
                 continue;
             }
@@ -1062,12 +1080,7 @@ namespace kr::ui {
     void UiTree::drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state,
                               Box abs) const {
         drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
-        Control arrow;
-        arrow.enabled = c.enabled;
-        arrow.background = m_assets.atlas.guiMain(kMenuBackground);
-        arrow.sprite = gui(590);
-        drawButton(list, arrow, {abs.x + abs.width - abs.height, abs.y, abs.height, abs.height}, false,
-                   false);
+        drawDropArrow(list, c.enabled, gui(590), abs);
         if (state.selected >= 0) {
             const DropItem& item = state.items[static_cast<std::size_t>(state.selected)];
             if (item.swatch) {
@@ -1087,6 +1100,35 @@ namespace kr::ui {
         }
     }
 
+    // The Height x Height arrow button at the right end of a drop box, in the main menu's stone.
+    void UiTree::drawDropArrow(render::UiDrawList& list, bool enabled, render::UiSpriteId sprite,
+                               Box abs) const {
+        Control arrow;
+        arrow.enabled = enabled;
+        arrow.background = m_assets.atlas.guiMain(kMenuBackground);
+        arrow.sprite = sprite;
+        drawButton(list, arrow, {abs.x + abs.width - abs.height, abs.y, abs.height, abs.height}, false,
+                   false);
+    }
+
+    // TKMDropColumns' closed box: a bevel, the selected row's flagged columns painted by the list's row
+    // painter at the box's top left (or the default caption at (4, 4)) and the arrow button. Without
+    // autoClose the arrow turns up (GUI 591) while the list is open.
+    void UiTree::drawDropColumns(render::UiDrawList& list, const Control& c, const DropColumnsState& state,
+                                 bool open, Box abs) const {
+        drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
+        drawDropArrow(list, c.enabled, gui(open && !state.autoClose ? 591 : 590), abs);
+        const int width = abs.width - abs.height;
+        if (const int row = state.list.selectedRow(); row >= 0) {
+            drawListCells(list, state.list, state.listFont, state.list.rows()[static_cast<std::size_t>(row)],
+                          abs.x, abs.y, width, &state.showWhenClosed);
+        } else if (!state.defaultCaption.empty()) {
+            TextOptions options;
+            options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            drawText(list, c.font, state.defaultCaption, abs.x + 4, abs.y + 4, options, width - 8);
+        }
+    }
+
     // The open list, drawn after the tree: a bevel (back alpha 0.85) of up to kDropRows rows, the selected
     // one with TKMListBox's grey fill and white outline.
     void UiTree::drawDropList(render::UiDrawList& list) const {
@@ -1094,6 +1136,12 @@ namespace kr::ui {
             return;
         }
         setDrawOrigin(m_openDrop);
+        if (m_controls[m_openDrop].kind == ControlKind::DropColumns) {
+            const DropColumnsState& columns = m_dropCols.at(m_openDrop);
+            drawColumnList(list, columns.list, columns.listFont, dropColumnsListBox(m_openDrop), true,
+                           m_pressed == m_openDrop && columns.list.onScrollBar, 0.85F);
+            return;
+        }
         const Control& c = m_controls[m_openDrop];
         const DropState& state = m_drops.at(m_openDrop);
         const Box box = dropListBox(m_openDrop);
@@ -1162,15 +1210,9 @@ namespace kr::ui {
     // TKMColumnBox: per column a header bevel with the caption (or glyph) and, on the sorted one, the sort
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
-    void UiTree::drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const {
-        const ColumnListState& state = m_lists.at(id);
+    void UiTree::drawColumnList(render::UiDrawList& list, const ColumnListState& state, FontId font, Box abs,
+                                bool focused, bool dragging, float backAlpha) const {
         const int headerH = state.showHeader ? state.headerHeight : 0;
-        const auto centredY = [this](FontId font, std::string_view text, int top, int height) {
-            const UiFont& source = m_assets.fonts[static_cast<std::size_t>(font)];
-            const int textHeight =
-                source.font != nullptr ? measureText(*source.font, source.atlasSet, text).height : 0;
-            return top + (height - textHeight) / 2;
-        };
         // The scroll bar, when shown, takes the right strip from the columns and the rows.
         const bool bar = state.hasScrollBar(abs.height);
         const int listW = abs.width - (bar ? kScrollBarWidth : 0);
@@ -1196,7 +1238,7 @@ namespace kr::ui {
                     options.align = state.headerAlign;
                     options.boxWidth = width - 8;
                     drawText(list, FontId::Outline, column.header, left + 4,
-                             centredY(FontId::Outline, column.header, abs.y, headerH) + 2, options,
+                             centredTextY(FontId::Outline, column.header, abs.y, headerH) + 2, options,
                              width - 8);
                 }
                 // Remake draws 60 for a descending (down) sort and 59 for an ascending one.
@@ -1215,7 +1257,7 @@ namespace kr::ui {
         }
 
         const int bodyTop = abs.y + headerH;
-        drawBevel(list, {abs.x, bodyTop, listW, abs.height - headerH}, 1.0F, 0.5F);
+        drawBevel(list, {abs.x, bodyTop, listW, abs.height - headerH}, 1.0F, backAlpha);
         const int shown =
             std::min(static_cast<int>(state.rows().size()) - state.topRow, state.visibleRows(abs.height) + 1);
         const UiColor gridColor = colorOf(0xFFBBBBBBU);
@@ -1228,7 +1270,6 @@ namespace kr::ui {
             const int rowY = bodyTop + i * state.rowHeight;
             if (row == selected) {
                 // The keyboard target stands for focus; any other list shows Remake's inactive selection.
-                const bool focused = id == m_keyList;
                 const UiColor edge = colorOf(focused ? kWhite : 0xFFA0A0A0U);
                 list.fillRect(
                     {abs.x, rowY, listW, state.rowHeight, colorOf(focused ? 0x88888888U : 0x66666666U)});
@@ -1238,52 +1279,68 @@ namespace kr::ui {
                 list.fillRect({abs.x, rowY + t, t, state.rowHeight - 2 * t, edge});
                 list.fillRect({abs.x + listW - t, rowY + t, t, state.rowHeight - 2 * t, edge});
             }
-            const ListRow& listRow = state.rows()[static_cast<std::size_t>(row)];
-            const std::vector<std::string>& cells = listRow.cells;
-            for (std::size_t j = 0; j < state.columns.size(); ++j) {
-                // The last column keeps a further 4 px at its right edge, as Remake's paint width does.
-                const int width = state.columnWidth(j, listW) - 4 - (j + 1 == state.columns.size() ? 4 : 0);
-                const int cellX = abs.x + state.columns[j].offset;
-                const bool cellOn = listRow.cellEnabled(j);
-                // A missing atlas sprite has size 0 and draws nothing. Remake centres the picture in a box
-                // of the column's available width and the row's height, one pixel below the row's top.
-                if (j < listRow.icons.size()) {
-                    if (const SpriteSize icon = m_assets.spriteSize(listRow.icons[j]); icon.width > 0) {
-                        render::UiSprite sprite;
-                        sprite.sprite = listRow.icons[j];
-                        sprite.x = cellX + 4 + (width - icon.width) / 2;
-                        sprite.y = rowY + 1 + (state.rowHeight - icon.height) / 2;
-                        sprite.drawWidth = icon.width;
-                        sprite.drawHeight = icon.height;
-                        sprite.enabled = cellOn;
-                        list.sprite(sprite);
-                    }
-                }
-                if (j >= cells.size()) {
-                    continue;
-                }
-                TextOptions options;
-                options.align = state.columns[j].align;
-                options.defaultColor = cellOn ? listRow.cellColor(j) : kLabelDisabled;
-                options.boxWidth = width;
-                const bool sub = static_cast<int>(j) == state.subTextColumn && !listRow.subText.empty();
-                // With a sub-text the two lines share the row: the title on the upper half, the hint below.
-                const FontId cellFont = m_controls[id].font;
-                const int textY = sub ? rowY + 4 : centredY(cellFont, cells[j], rowY, state.rowHeight);
-                drawText(list, cellFont, cells[j], cellX + 4, textY + 2, options, width);
-                if (sub) {
-                    options.defaultColor = 0xFFB0B0B0U;
-                    drawText(list, FontId::Grey, listRow.subText, cellX + 4, rowY + state.rowHeight / 2 + 2,
-                             options, width);
-                }
-            }
+            drawListCells(list, state, font, state.rows()[static_cast<std::size_t>(row)], abs.x, rowY, listW,
+                          nullptr);
         }
         if (bar) {
-            drawListScrollBar(list, state, abs, m_pressed == id && state.onScrollBar);
+            drawListScrollBar(list, state, abs, dragging);
         }
         list.popScissor();
     }
 
+    int UiTree::centredTextY(FontId font, std::string_view text, int top, int height) const {
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(font)];
+        const int textHeight =
+            source.font != nullptr ? measureText(*source.font, source.atlasSet, text).height : 0;
+        return top + (height - textHeight) / 2;
+    }
+
+    // The cells of one row, the icons and the texts, over `width` from `x`. `only` is DropColumns' "shown
+    // when closed" flags; a column past its end is shown.
+    void UiTree::drawListCells(render::UiDrawList& list, const ColumnListState& state, FontId font,
+                               const ListRow& listRow, int x, int rowY, int width,
+                               const std::vector<bool>* only) const {
+        const std::vector<std::string>& cells = listRow.cells;
+        for (std::size_t j = 0; j < state.columns.size(); ++j) {
+            if (only != nullptr && j < only->size() && !(*only)[j]) {
+                continue;
+            }
+            // The last column keeps a further 4 px at its right edge, as Remake's paint width does.
+            const int cellW = state.columnWidth(j, width) - 4 - (j + 1 == state.columns.size() ? 4 : 0);
+            const int cellX = x + state.columns[j].offset;
+            const bool cellOn = listRow.cellEnabled(j);
+            // A missing atlas sprite has size 0 and draws nothing. Remake centres the picture in a box
+            // of the column's available width and the row's height, one pixel below the row's top.
+            if (j < listRow.icons.size()) {
+                if (const SpriteSize icon = m_assets.spriteSize(listRow.icons[j]); icon.width > 0) {
+                    render::UiSprite sprite;
+                    sprite.sprite = listRow.icons[j];
+                    sprite.x = cellX + 4 + (cellW - icon.width) / 2;
+                    sprite.y = rowY + 1 + (state.rowHeight - icon.height) / 2;
+                    sprite.drawWidth = icon.width;
+                    sprite.drawHeight = icon.height;
+                    sprite.enabled = cellOn;
+                    list.sprite(sprite);
+                }
+            }
+            if (j >= cells.size()) {
+                continue;
+            }
+            TextOptions options;
+            options.align = state.columns[j].align;
+            options.defaultColor = cellOn ? listRow.cellColor(j) : kLabelDisabled;
+            options.boxWidth = cellW;
+            const bool sub = static_cast<int>(j) == state.subTextColumn && !listRow.subText.empty();
+            // With a sub-text the two lines share the row: the title on the upper half, the hint below.
+            const int textY = sub ? rowY + 4 : centredTextY(font, cells[j], rowY, state.rowHeight);
+            drawText(list, font, cells[j], cellX + 4, textY + 2, options, cellW);
+            if (sub) {
+                options.defaultColor = 0xFFB0B0B0U;
+                drawText(list, FontId::Grey, listRow.subText, cellX + 4, rowY + state.rowHeight / 2 + 2,
+                         options, cellW);
+            }
+        }
+    }
     // TKMScrollBar: a bevel track between two 20 px arrow buttons (GUI 591 up, 590 down) and a thumb that is
     // a plain 3D button, all in the main menu's stone.
     void UiTree::drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
@@ -1629,7 +1686,8 @@ namespace kr::ui {
             drawTrackBar(list, c, abs);
             break;
         case ControlKind::ColumnList:
-            drawColumnList(list, id, abs);
+            drawColumnList(list, m_lists.at(id), c.font, abs, id == m_keyList,
+                           m_pressed == id && m_lists.at(id).onScrollBar, 0.5F);
             break;
         case ControlKind::Radio:
             drawRadio(list, c, m_radios.at(id), abs);
@@ -1657,6 +1715,9 @@ namespace kr::ui {
             break;
         case ControlKind::PopUpMenu:
             break; // drawn after the tree, while open
+        case ControlKind::DropColumns:
+            drawDropColumns(list, c, m_dropCols.at(id), m_openDrop == id, abs);
+            break;
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
             const int w = c.frameWidth;
