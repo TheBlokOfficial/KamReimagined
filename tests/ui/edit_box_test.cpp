@@ -4,6 +4,7 @@
 
 using kr::platform::Input;
 using kr::platform::Key;
+using kr::ui::AllowedChars;
 using kr::ui::EditBox;
 
 TEST_CASE("EditBox inserts at the caret and backspaces", "[ui][edit]") {
@@ -36,6 +37,35 @@ TEST_CASE("EditBox honours its maximum length and forbidden characters", "[ui][e
     CHECK_FALSE(box.insert('/'));
     CHECK(box.insert('z'));
     CHECK(box.text() == "abz");
+}
+
+TEST_CASE("EditBox refuses characters outside its allowed set", "[ui][edit]") {
+    EditBox ansi(8, AllowedChars::Ansi7);
+    CHECK(ansi.insert(' '));
+    CHECK(ansi.insert('}'));
+    CHECK(ansi.insert('~'));
+    CHECK_FALSE(ansi.insert('|'));
+    CHECK_FALSE(ansi.insert('\n'));
+    CHECK_FALSE(ansi.insert(static_cast<char>(0xE9)));
+
+    EditBox digits(3, AllowedChars::Digits);
+    CHECK_FALSE(digits.insert('a'));
+    CHECK(digits.insert('0'));
+    CHECK(digits.insert('9'));
+    CHECK(digits.insert('5'));
+    CHECK_FALSE(digits.insert('1')); // full
+
+    EditBox text(8, AllowedChars::Text);
+    CHECK(text.insert('|'));
+    CHECK_FALSE(text.insert('\r'));
+    CHECK_FALSE(text.insert('\n'));
+
+    text.setLimits(1, AllowedChars::Digits);
+    CHECK(text.text() == "|");
+    CHECK_FALSE(text.insert('7')); // still full
+    text.setLimits(0, AllowedChars::Digits);
+    CHECK(text.text().empty());
+    CHECK(text.caret() == 0);
 }
 
 TEST_CASE("EditBox applies a frame's typed text and keys", "[ui][edit]") {

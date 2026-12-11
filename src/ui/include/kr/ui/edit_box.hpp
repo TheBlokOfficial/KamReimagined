@@ -3,10 +3,21 @@
 #include <kr/platform/input.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <utility>
 
 namespace kr::ui {
+
+    // The characters an edit field accepts.
+    enum class AllowedChars : std::uint8_t {
+        Text,   // every printable character: anything but an end of line or a control character
+        Ansi7,  // printable ASCII except '|' (codes 32..123 and 125..126)
+        Digits, // '0'..'9'
+    };
+
+    // Whether `c` is in the set.
+    [[nodiscard]] bool isAllowed(AllowedChars set, char c) noexcept;
 
     // The text and caret of a single-line edit field, single-byte characters only. It draws nothing: the
     // owner shows display() in a label over a bevel, so the logic stays free of the widget tree.
@@ -16,6 +27,12 @@ namespace kr::ui {
         // `maxLength` characters at most; characters in `forbidden` are refused.
         explicit EditBox(std::size_t maxLength, std::string forbidden = {})
             : m_maxLength(maxLength), m_forbidden(std::move(forbidden)) {}
+        // `maxLength` characters at most, only characters of `allowed`.
+        EditBox(std::size_t maxLength, AllowedChars allowed) : m_maxLength(maxLength), m_allowed(allowed) {}
+
+        // Changes the limits for later input; the text already there is cut to the maximum (the caret
+        // follows) and otherwise kept.
+        void setLimits(std::size_t maxLength, AllowedChars allowed);
 
         // Replaces the text (cut to the maximum) and puts the caret at its end.
         void setText(std::string text);
@@ -42,6 +59,7 @@ namespace kr::ui {
         std::size_t m_caret = 0;
         std::size_t m_maxLength = 64;
         std::string m_forbidden;
+        AllowedChars m_allowed = AllowedChars::Text;
     };
 
 }
