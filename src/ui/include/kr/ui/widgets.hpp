@@ -154,6 +154,8 @@ namespace kr::ui {
         TextAlign align = TextAlign::Left;
         bool wrap = false;   // Label, and Checkbox: the caption wraps at the box width
         bool middle = false; // Label: the text block vertically centred in the box
+        bool strike = false; // Label: a 3 px bar through the first line, as for a disconnected player
+        int maxLines = 0;    // Label: draw only this many lines, 0 for all
         std::uint32_t textColor = kWhite;
 
         // Bevel (the defaults are TKMBevel's).
@@ -363,6 +365,16 @@ namespace kr::ui {
     // The legend row at the point (x, y) of a chart whose box is `abs`, or -1 when the point is outside the
     // legend column or between rows.
     [[nodiscard]] int chartLegendRowAt(const ChartState& chart, Box abs, int x, int y);
+
+    // The box of the hint for the clipped cell (`row`, `column`) of a list drawn in `list` (its whole box),
+    // whose text is `textWidth` wide: the cell's column from its left edge, from one pixel above the row, the
+    // text plus 4 px each side wide and a row and a pixel high. Empty when the text fits its column (at
+    // most the column's width less 4) or is empty.
+    [[nodiscard]] std::optional<Box> clippedCellHint(const ColumnListState& state, Box list, int row,
+                                                     std::size_t column, int textWidth);
+
+    // How long the pointer rests on a list before its clipped-cell hint shows, in milliseconds.
+    inline constexpr std::int64_t kCellHintDelayMs = 1000;
 
     class UiTree {
     public:
@@ -639,6 +651,8 @@ namespace kr::ui {
         void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
                                bool dragging) const;
 
+        // The clipped-cell hint of the list the pointer rests on, over everything else.
+        void drawCellHint(render::UiDrawList& list) const;
         void drawControl(render::UiDrawList& list, ControlId id) const;
         void setDrawOrigin(ControlId id) const;
         // Top left of the page (root control) being drawn: button textures are anchored to it.
@@ -669,6 +683,9 @@ namespace kr::ui {
         ControlId m_openDrop = kNoControl;  // at most one list is open
         ControlId m_openPopUp = kNoControl; // at most one pop-up menu is open
         ControlId m_hovered = kNoControl;
+        std::int64_t m_hoverSinceMs = 0; // when m_hovered last changed
+        int m_pointerX = 0;              // the pointer in the tree's pixels at the last update
+        int m_pointerY = 0;
         ControlId m_pressed = kNoControl;
         ControlId m_keyList = kNoControl;
         ControlId m_modal = kNoControl;

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <utility>
@@ -58,6 +60,31 @@ namespace kr::menu {
         constexpr std::uint32_t kBackText = 232;
         constexpr std::uint32_t kNoServersText = 592;
         constexpr std::uint32_t kReadyText = 601;
+        constexpr std::uint32_t kDetailsHeaderText = 523;
+        constexpr std::uint32_t kPlayerListText = 524;
+        constexpr std::uint32_t kGameInfoText = 594;
+        constexpr std::uint32_t kMapText = 1102;
+        constexpr std::uint32_t kClosedText = 575;
+        constexpr std::uint32_t kAdvancedAiText = 1180;
+        constexpr std::uint32_t kClassicAiText = 1181;
+        // Very easy to Very hard, by Difficulty from VeryEasy.
+        constexpr std::array<std::uint32_t, 7> kDifficultyTexts = {1359, 1358, 1174, 1175, 1176, 1360, 1361};
+
+        // The details panel: a column of text starting 8 px in, and the player slots from y 170.
+        constexpr int kDetailsX = 8;
+        constexpr int kDetailsWidth = 304;
+        constexpr int kSlotY = 170;
+        constexpr int kSlotHeight = 20;
+        constexpr std::uint32_t kInfoGrey = 0xFFA0A0A0U;
+        // Remake's guiMain sprites of the panel's icons.
+        constexpr int kHostIcon = 77;
+        constexpr int kSpectatorIcon = 86;
+        constexpr int kWonIcon = 8;
+        constexpr int kLostIcon = 87;
+        constexpr int kClassicAiIcon = 62;
+        constexpr int kAdvancedAiIcon = 74;
+        constexpr int kHostX = 241;
+        constexpr int kHostXWithResult = 266; // moved right of the won or lost icon
         // "-", "Lobby", "Loading", "Game", by GameState.
         constexpr std::array<std::uint32_t, 4> kStateTexts = {595, 596, 597, 598};
 
@@ -109,6 +136,93 @@ namespace kr::menu {
 
     }
 
+    std::uint32_t flagTextColor(std::uint32_t colorAbgr) {
+        const double r = static_cast<double>(colorAbgr & 0xFFU) / 255.0;
+        const double g = static_cast<double>((colorAbgr >> 8) & 0xFFU) / 255.0;
+        const double b = static_cast<double>((colorAbgr >> 16) & 0xFFU) / 255.0;
+        const double high = std::max({r, g, b});
+        const double low = std::min({r, g, b});
+        const double delta = high - low;
+        double hue = 0.0; // in sixths of the colour wheel
+        if (delta > 0.0) {
+            if (high == r) {
+                hue = (g - b) / delta;
+            } else if (high == g) {
+                hue = 2.0 + (b - r) / delta;
+            } else {
+                hue = 4.0 + (r - g) / delta;
+            }
+            if (hue < 0.0) {
+                hue += 6.0;
+            }
+        }
+        const double saturation = std::min(high > 0.0 ? delta / high : 0.0, 0.93);
+        const double brightness = std::min(std::max(high + 0.1, 0.2), 1.0);
+        const auto channel = [&](double offset) {
+            double k = std::fmod(offset + hue, 6.0);
+            k = std::min({k, 4.0 - k, 1.0});
+            const double value = brightness * (1.0 - saturation * std::max(k, 0.0));
+            return static_cast<std::uint32_t>(std::lround(value * 255.0));
+        };
+        return (colorAbgr & 0xFF000000U) | channel(5.0) | (channel(3.0) << 8) | (channel(1.0) << 16);
+    }
+
+    namespace {
+
+        // Delphi's FormatFloat('#.#'): one decimal, no trailing zero, no leading zero below one.
+        std::string speedText(float speed) {
+            const long tenths = std::lround(static_cast<double>(speed) * 10.0);
+            std::string text = tenths >= 10 ? std::to_string(tenths / 10) : std::string();
+            if (tenths % 10 != 0) {
+                text += "." + std::to_string(tenths % 10);
+            }
+            return text.empty() ? "0" : text;
+        }
+
+        constexpr std::array<std::uint32_t, 8> kDifficultyColors = {0xFFD0D0D0U, 0xFF00F000U, 0xFF00C000U,
+                                                                    0xFF00FFBBU, 0xFF07FFFFU, 0xFF0099FFU,
+                                                                    0xFF0060FFU, 0xFF0707FFU};
+
+    }
+
+    std::string peaceText(int minutes, float speedPeace, float speedAfter) {
+        return std::to_string(minutes) + "pt x" + speedText(speedPeace) + " x" + speedText(speedAfter);
+    }
+
+    std::string gameTimeText(int seconds) {
+        if (seconds < 0) {
+            return {};
+        }
+        const auto two = [](int value) { return (value < 10 ? "0" : "") + std::to_string(value); };
+        return two(seconds / 3600) + ":" + two(seconds / 60 % 60) + ":" + two(seconds % 60);
+    }
+
+    std::string mapNameText(const std::string& name, Difficulty difficulty,
+                            const std::string& difficultyText) {
+        if (difficulty == Difficulty::None) {
+            return name;
+        }
+        // The text tag takes the colour as BBGGRR.
+        char tag[8];
+        std::snprintf(tag, sizeof tag, "%06X",
+                      kDifficultyColors[static_cast<std::size_t>(difficulty)] & 0xFFFFFFU);
+        return name + " [$" + tag + "]( " + difficultyText + " )[]";
+    }
+
+    std::vector<std::size_t> playerListOrder(const std::vector<RoomPlayer>& players) {
+        std::vector<std::size_t> order(players.size());
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            order[i] = i;
+        }
+        std::ranges::stable_sort(order, [&](std::size_t a, std::size_t b) {
+            if (players[a].spectator != players[b].spectator) {
+                return !players[a].spectator;
+            }
+            return players[a].team < players[b].team;
+        });
+        return order;
+    }
+
     std::string roomNameText(const ServerRoom& room) {
         return room.roomCount > 1 ? room.name + " #" + std::to_string(room.roomId + 1) : room.name;
     }
@@ -141,8 +255,13 @@ namespace kr::menu {
     }
 
     ServerListPage::ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
-        : m_readyText(texts.text(kReadyText)), m_refreshingText(texts.text(kRefreshingText)),
-          m_noServersText(texts.text(kNoServersText)) {
+        : m_classicAiText(texts.text(kClassicAiText)), m_advancedAiText(texts.text(kAdvancedAiText)),
+          m_closedText(texts.text(kClosedText)), m_readyText(texts.text(kReadyText)),
+          m_refreshingText(texts.text(kRefreshingText)), m_noServersText(texts.text(kNoServersText)) {
+        m_difficultyTexts.emplace_back();
+        for (const std::uint32_t id : kDifficultyTexts) {
+            m_difficultyTexts.push_back(texts.text(id));
+        }
         for (const std::uint32_t id : kStateTexts) {
             m_stateTexts.push_back(texts.text(id));
         }
@@ -174,6 +293,7 @@ namespace kr::menu {
         list.rowHeight = kListRowHeight;
         list.headerHeight = kListHeaderHeight;
         list.showLines = false;
+        list.hintWhenShort = true;
         const std::array<std::string, kColumnCount> headers = {"",
                                                                "",
                                                                texts.text(kNameHeaderText),
@@ -188,6 +308,8 @@ namespace kr::menu {
         m_listStatus = tree.addLabel({kListStatusX, kListStatusY, kListStatusWidth, 20}, "", ui::FontId::Grey,
                                      page, ui::TextAlign::Center);
 
+        buildDetails(tree, texts, page);
+
         m_back =
             tree.addMenuButton({kLeftX, kButtonsY, kBackWidth, kButtonHeight}, texts.text(kBackText), page);
         m_refresh = tree.addMenuButton({kRefreshX, kButtonsY, kRefreshWidth, kButtonHeight},
@@ -196,6 +318,120 @@ namespace kr::menu {
             tree.addMenuButton({kRightX, kButtonsY, kRightWidth, kButtonHeight}, texts.text(kJoinText), page);
         setStatus(tree, m_readyText, kGreen, false);
         setRooms(tree, {});
+    }
+
+    void ServerListPage::buildDetails(ui::UiTree& tree, const data::LocalizedTexts& texts,
+                                      ui::ControlId page) {
+        tree.addBevel({kRightX, kListY, kRightWidth, kListHeight}, page);
+        const ui::ControlId panel = tree.addPanel({kRightX, kListY, kRightWidth, kListHeight}, page);
+        const auto label = [&](ui::Box box, std::string text, ui::FontId font, ui::TextAlign align,
+                               std::uint32_t color = ui::kWhite) {
+            const ui::ControlId id = tree.addLabel(box, std::move(text), font, panel, align);
+            tree.control(id).textColor = color;
+            return id;
+        };
+        Details& d = m_details;
+        d.header = label({kDetailsX, 6, kDetailsWidth, 20}, texts.text(kDetailsHeaderText),
+                         ui::FontId::Outline, ui::TextAlign::Center);
+        d.gameInfo = label({kDetailsX, 30, kDetailsWidth, 20}, texts.text(kGameInfoText), ui::FontId::Outline,
+                           ui::TextAlign::Left);
+        d.description = label({kDetailsX, 50, kDetailsWidth, 40}, "", ui::FontId::Metal, ui::TextAlign::Left);
+        tree.control(d.description).wrap = true;
+        tree.control(d.description).maxLines = 2;
+        d.peace =
+            label({kDetailsX, 90, kDetailsWidth, 20}, "", ui::FontId::Metal, ui::TextAlign::Left, kInfoGrey);
+        d.gameTime =
+            label({kDetailsX, 90, kDetailsWidth, 20}, "", ui::FontId::Metal, ui::TextAlign::Right, kInfoGrey);
+        d.mapHeader = label({kDetailsX, 110, kDetailsWidth, 20}, texts.text(kMapText) + ":",
+                            ui::FontId::Outline, ui::TextAlign::Left);
+        d.mapName = label({kDetailsX, 130, kDetailsWidth, 20}, "", ui::FontId::Metal, ui::TextAlign::Left);
+        d.playerHeader = label({kDetailsX, 150, kDetailsWidth, 20}, texts.text(kPlayerListText),
+                               ui::FontId::Outline, ui::TextAlign::Left);
+        d.teamHeader = label({206, 150, 150, 20}, "Team", ui::FontId::Outline, ui::TextAlign::Left);
+        d.host = tree.addImage({kHostX, kSlotY - 1, 14, 15}, tree.guiMain(kHostIcon), panel);
+        for (std::size_t i = 0; i < kSlotCount; ++i) {
+            const int y = kSlotY + kSlotHeight * static_cast<int>(i);
+            DetailSlot& slot = d.slots[i];
+            slot.name = label({30, y, 170, 20}, "", ui::FontId::Metal, ui::TextAlign::Left);
+            slot.team = label({216, y, 20, 20}, "", ui::FontId::Metal, ui::TextAlign::Left);
+            slot.icon = tree.addImage({kDetailsX, y, 16, 11}, render::kNoUiSprite, panel);
+            slot.spectator = tree.addImage({210, y + 1, 16, 11}, render::kNoUiSprite, panel);
+            slot.result = tree.addImage({kHostX, y - 1, 16, 16}, render::kNoUiSprite, panel);
+        }
+        showDetails(tree);
+    }
+
+    void ServerListPage::showDetails(ui::UiTree& tree) {
+        const ServerRoom* room = selectedRoom();
+        const bool shown = room != nullptr && !room->info.players.empty();
+        const GameInfo empty;
+        const GameInfo& info = shown ? room->info : empty;
+        const auto setText = [&](ui::ControlId id, std::string text) {
+            ui::Control& c = tree.control(id);
+            c.text = std::move(text);
+            c.strike = false;
+        };
+        Details& d = m_details;
+        for (const ui::ControlId id : {d.header, d.gameInfo, d.mapHeader, d.playerHeader, d.teamHeader}) {
+            tree.control(id).visible = shown;
+        }
+        setText(d.description, info.description);
+        setText(d.peace, shown ? peaceText(info.peacetimeMinutes, info.speedPeace, info.speedAfter) : "");
+        setText(d.gameTime, gameTimeText(info.gameTimeSeconds));
+        setText(d.mapName, mapNameText(info.mapName, info.difficulty,
+                                       m_difficultyTexts[static_cast<std::size_t>(info.difficulty)]));
+        tree.control(d.host).visible = false;
+        const std::vector<std::size_t> order = playerListOrder(info.players);
+        for (std::size_t i = 0; i < kSlotCount; ++i) {
+            const DetailSlot& slot = d.slots[i];
+            const RoomPlayer* player = i < order.size() ? &info.players[order[i]] : nullptr;
+            std::string name;
+            std::string team;
+            int icon = 0;
+            if (player != nullptr) {
+                switch (player->kind) {
+                case PlayerKind::Human:
+                    name = player->name;
+                    icon = player->flagSprite;
+                    break;
+                case PlayerKind::ClassicAi:
+                    name = m_classicAiText;
+                    icon = kClassicAiIcon;
+                    break;
+                case PlayerKind::AdvancedAi:
+                    name = m_advancedAiText;
+                    icon = kAdvancedAiIcon;
+                    break;
+                case PlayerKind::Closed:
+                    name = m_closedText;
+                    break;
+                }
+                if (player->kind != PlayerKind::Closed && !player->spectator) {
+                    team = player->team == 0 ? "-" : std::to_string(player->team);
+                }
+            }
+            setText(slot.name, std::move(name));
+            setText(slot.team, std::move(team));
+            ui::Control& nameLabel = tree.control(slot.name);
+            nameLabel.textColor = player != nullptr ? flagTextColor(player->colorAbgr) : ui::kWhite;
+            nameLabel.strike = player != nullptr && !player->connected;
+            ui::Control& iconImage = tree.control(slot.icon);
+            iconImage.sprite = icon != 0 ? tree.guiMain(icon) : render::kNoUiSprite;
+            iconImage.enabled = player == nullptr || player->connected; // a dimmed flag
+            const bool human = player != nullptr && player->kind == PlayerKind::Human;
+            tree.control(slot.spectator).sprite =
+                human && player->spectator ? tree.guiMain(kSpectatorIcon) : render::kNoUiSprite;
+            const PlayerResult result = player != nullptr ? player->result : PlayerResult::None;
+            tree.control(slot.result).sprite = result == PlayerResult::Won    ? tree.guiMain(kWonIcon)
+                                               : result == PlayerResult::Lost ? tree.guiMain(kLostIcon)
+                                                                              : render::kNoUiSprite;
+            if (human && player->host) {
+                ui::Control& host = tree.control(d.host);
+                host.visible = true;
+                host.box.x = result == PlayerResult::None ? kHostX : kHostXWithResult;
+                host.box.y = kSlotY + kSlotHeight * static_cast<int>(i) - 1;
+            }
+        }
     }
 
     void ServerListPage::open(ui::UiTree& tree) {
@@ -233,6 +469,7 @@ namespace kr::menu {
         status.text = m_noServersText;
         status.visible = m_rooms.empty();
         updateButtons(tree);
+        showDetails(tree);
     }
 
     void ServerListPage::showMessage(ui::UiTree& tree, const std::string& text) {
@@ -293,6 +530,7 @@ namespace kr::menu {
             if (select.control == m_list) {
                 m_selected = select.key;
                 updateButtons(tree);
+                showDetails(tree);
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {

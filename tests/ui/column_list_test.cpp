@@ -172,3 +172,25 @@ TEST_CASE("a press on a disabled cell neither selects the row nor starts a doubl
     CHECK(tree.update(input).selections.size() == 1);
     CHECK(list.selectedKey() == 5);
 }
+
+TEST_CASE("a clipped cell's hint box starts at its column, one pixel above the row, and only when the text "
+          "overflows",
+          "[ui]") {
+    kr::ui::ColumnListState state;
+    state.rowHeight = 20;
+    state.headerHeight = 24;
+    state.columns.push_back({0, "", kr::render::kNoUiSprite, kr::ui::TextAlign::Left});
+    state.columns.push_back({100, "", kr::render::kNoUiSprite, kr::ui::TextAlign::Left}); // 104 wide in 204
+    for (int i = 0; i < 3; ++i) {
+        state.addRow(i, {"a", "b"});
+    }
+    const kr::ui::Box list{45, 240, 204, 465};
+    CHECK_FALSE(kr::ui::clippedCellHint(state, list, 1, 1, 100).has_value()); // the column less 4
+    CHECK_FALSE(kr::ui::clippedCellHint(state, list, 1, 1, 0).has_value());
+    const auto hint = kr::ui::clippedCellHint(state, list, 1, 1, 101);
+    REQUIRE(hint.has_value());
+    CHECK(hint->x == 145);
+    CHECK(hint->y == 240 + 24 + 20 - 1);
+    CHECK(hint->width == 109);
+    CHECK(hint->height == 21);
+}

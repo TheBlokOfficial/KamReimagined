@@ -57,12 +57,11 @@ namespace kr::ui {
 
         // WriteBevel: a black fill one pixel inside the box, a dark left/top edge and a bright right/bottom
         // edge that brightens what is behind it, all one pixel thick.
-        void drawBevel(render::UiDrawList& list, Box box, float edgeAlpha, float backAlpha) {
+        void drawBevelOn(render::UiDrawList& list, Box box, float edgeAlpha, UiColor back) {
             if (box.width < 0 || box.height < 0) {
                 return;
             }
-            list.fillRect(
-                {box.x + 1, box.y + 1, box.width - 2, box.height - 2, {0.0F, 0.0F, 0.0F, backAlpha}});
+            list.fillRect({box.x + 1, box.y + 1, box.width - 2, box.height - 2, back});
             if (edgeAlpha <= 0.0F) {
                 return;
             }
@@ -75,6 +74,10 @@ namespace kr::ui {
             list.line({box.x, bottom - 1, right, bottom - 1, light, render::UiBlend::Bevel});
             list.line({box.x, box.y, box.x, bottom, dark, render::UiBlend::Alpha});
             list.line({box.x + 1, box.y, right, box.y, dark, render::UiBlend::Alpha});
+        }
+
+        void drawBevel(render::UiDrawList& list, Box box, float edgeAlpha, float backAlpha) {
+            drawBevelOn(list, box, edgeAlpha, {0.0F, 0.0F, 0.0F, backAlpha});
         }
 
         // WritePercentBar without the seam: the frame, the fill at least two pixels wide so that it shows
@@ -626,7 +629,13 @@ namespace kr::ui {
         const platform::PointerPosition pointer = input.pointer();
         const int pointerX = static_cast<int>(std::floor(pointer.x)) * 100 / m_pointerScale;
         const int pointerY = static_cast<int>(std::floor(pointer.y)) * 100 / m_pointerScale;
-        m_hovered = input.pointerInside() ? hitTest(pointerX, pointerY) : kNoControl;
+        const ControlId hovered = input.pointerInside() ? hitTest(pointerX, pointerY) : kNoControl;
+        if (hovered != m_hovered) {
+            m_hoverSinceMs = nowMs;
+        }
+        m_hovered = hovered;
+        m_pointerX = pointerX;
+        m_pointerY = pointerY;
         for (auto& [id, chart] : m_charts) {
             chart.hoverLine =
                 id == m_hovered ? chartLegendRowAt(chart, absoluteBox(id), pointerX, pointerY) : -1;
@@ -764,7 +773,12 @@ namespace kr::ui {
         if (clipWidth > 0) {
             list.pushScissor(x, -kNoClipY, clipWidth, 2 * kNoClipY);
         }
-        for (const PlacedGlyph& placed : layout.glyphs) {
+        std::size_t drawn = layout.glyphs.size();
+        if (options.maxLines > 0 && layout.lines.size() > static_cast<std::size_t>(options.maxLines)) {
+            drawn = layout.lines[static_cast<std::size_t>(options.maxLines)].firstGlyph;
+        }
+        for (std::size_t i = 0; i < drawn; ++i) {
+            const PlacedGlyph& placed = layout.glyphs[i];
             const data::FntxGlyph& g = *placed.glyph;
             list.glyph({source.firstPage + g.atlasIndex, g.atlasX, g.atlasY, g.atlasWidth, g.atlasHeight,
                         x + placed.x, y + placed.y, colorOf(placed.color), source.mode});
@@ -1666,13 +1680,25 @@ namespace kr::ui {
             options.boxWidth = abs.width;
             options.wrap = c.wrap;
             options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+            options.maxLines = c.maxLines;
             int y = abs.y;
-            if (const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
-                c.middle && source.font != nullptr) {
+            const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+            if (c.middle && source.font != nullptr) {
                 y += (abs.height - layoutText(*source.font, source.atlasSet, c.text, options).height) / 2;
             }
             drawText(list, c.font, c.text, abs.x, y, options,
                      abs.width); // clipped to the control's width
+            if (c.strike && source.font != nullptr && options.defaultColor != 0) {
+                const TextLayout layout = layoutText(*source.font, source.atlasSet, c.text, options);
+                if (!layout.lines.empty()) {
+                    // TKMLabel's strike: a 3 px bar with a black rim through the middle of the first line.
+                    const int left = abs.x + layout.lines.front().x;
+                    const int top = y + layout.lines.front().y + source.font->lineHeight() / 2 - 2;
+                    list.fillRect({left, top, layout.lines.front().width, 3, colorOf(0xFF000000U)});
+                    list.fillRect({left + 1, top + 1, layout.lines.front().width - 2, 1,
+                                   colorOf(options.defaultColor)});
+                }
+            }
             break;
         }
         case ControlKind::PercentBar:
@@ -1737,6 +1763,58 @@ namespace kr::ui {
         return m_controls[m_hovered].hint;
     }
 
+    std::optional<Box> clippedCellHint(const ColumnListState& state, Box list, int row, std::size_t column,
+                                       int textWidth) {
+        const int listWidth = list.width - (state.hasScrollBar(list.height) ? kScrollBarWidth : 0);
+        if (textWidth <= 0 || column >= state.columns.size() ||
+            textWidth <= state.columnWidth(column, listWidth) - 4) {
+            return std::nullopt;
+        }
+        const int top =
+            list.y + (state.showHeader ? state.headerHeight : 0) + (row - state.topRow) * state.rowHeight - 1;
+        return Box{list.x + state.columns[column].offset, top, textWidth + 8, state.rowHeight + 1};
+    }
+
+    // Remake's hkTextNotFit: the cell's text drawn whole on a dark-brown bevel, once the pointer has rested
+    // on the list. The text sits where the clipped text of the cell does.
+    void UiTree::drawCellHint(render::UiDrawList& list) const {
+        if (m_hovered == kNoControl || m_controls[m_hovered].kind != ControlKind::ColumnList ||
+            m_nowMs - m_hoverSinceMs < kCellHintDelayMs || !shown(m_hovered) || !m_hintsEnabled) {
+            return;
+        }
+        const ColumnListState& state = m_lists.at(m_hovered);
+        const Control& c = m_controls[m_hovered];
+        const Box abs = absoluteBox(m_hovered);
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (!state.hintWhenShort || source.font == nullptr) {
+            return;
+        }
+        const bool bar = state.hasScrollBar(abs.height);
+        const int row = state.rowAt(m_pointerY - abs.y);
+        const int column = state.columnAt(m_pointerX - abs.x);
+        if (row < 0 || column < 0 || (bar && m_pointerX >= abs.x + abs.width - kScrollBarWidth)) {
+            return;
+        }
+        const ListRow& listRow = state.rows()[static_cast<std::size_t>(row)];
+        const auto col = static_cast<std::size_t>(column);
+        if (col >= listRow.cells.size()) {
+            return;
+        }
+        const std::string& text = listRow.cells[col];
+        const int textWidth = measureText(*source.font, source.atlasSet, text).width;
+        const std::optional<Box> box = clippedCellHint(state, abs, row, col, textWidth);
+        if (!box) {
+            return;
+        }
+        constexpr std::uint32_t kHintBack = 0xFF254857U;
+        drawBevelOn(list, *box, 0.75F, colorOf(kHintBack));
+        TextOptions options;
+        options.defaultColor = listRow.cellEnabled(col) ? listRow.cellColor(col) : kLabelDisabled;
+        const int rowY = box->y + 1;
+        drawText(list, c.font, text, box->x + 4, centredTextY(c.font, text, rowY, state.rowHeight) + 2,
+                 options);
+    }
+
     void UiTree::draw(render::UiDrawList& list, int windowHeight) const {
         const bool underModal = modalActive();
         for (const ControlId id : m_order) {
@@ -1753,6 +1831,7 @@ namespace kr::ui {
         }
         drawDropList(list); // above the whole tree, whatever the creation order
         drawPopUp(list);
+        drawCellHint(list);
         // The hint bar: a static strip near the bottom edge, shown the moment the pointer is over a control
         // that has a hint, drawn above everything.
         const std::string_view hint = hintText();

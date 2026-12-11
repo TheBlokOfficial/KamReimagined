@@ -4,6 +4,7 @@
 #include <kr/platform/input.hpp>
 #include <kr/ui/widgets.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -14,9 +15,42 @@ namespace kr::menu {
     enum class ServerType : std::uint8_t { Client, Dedicated, Local };
     enum class GameState : std::uint8_t { None, Lobby, Loading, Game };
 
+    enum class PlayerKind : std::uint8_t { Human, ClassicAi, AdvancedAi, Closed };
+    enum class PlayerResult : std::uint8_t { None, Won, Lost };
+    // The mission difficulty of a room; None adds nothing to the map name.
+    enum class Difficulty : std::uint8_t { None, VeryEasy, Easier, Easy, Normal, Hard, Harder, VeryHard };
+
+    // One slot of a room as the details panel lists it. `colorAbgr` is the player's flag colour,
+    // `flagSprite` the guiMain sprite of the language flag of a human (0 for none), `team` 0 for no team.
+    struct RoomPlayer {
+        std::string name;
+        PlayerKind kind = PlayerKind::Human;
+        std::uint32_t colorAbgr = 0xFFFFFFFFU;
+        int team = 0;
+        bool spectator = false;
+        bool connected = true;
+        int flagSprite = 0;
+        bool host = false;
+        PlayerResult result = PlayerResult::None;
+    };
+
+    // What a room's game reports to the details panel. A UI model: the speeds are shown to one decimal, the
+    // time is in whole seconds, and a negative `gameTimeSeconds` means the game has not started.
+    struct GameInfo {
+        std::string description;
+        int peacetimeMinutes = 0;
+        float speedPeace = 1.0F;
+        float speedAfter = 1.0F;
+        int gameTimeSeconds = -1;
+        std::string mapName;
+        Difficulty difficulty = Difficulty::None;
+        std::vector<RoomPlayer> players; // at most 14 are shown
+    };
+
     // One game room of a multiplayer server as the list shows it. A UI model, not simulation state: the
     // network layer or a test fills it. `roomId` counts from 0 within the server (`roomCount` rooms);
-    // `ping` is in milliseconds. A room is identified by address, port and roomId.
+    // `ping` is in milliseconds. A room is identified by address, port and roomId. The details panel shows
+    // `info` only when it lists players.
     struct ServerRoom {
         std::string address;
         int port = 0;
@@ -29,7 +63,27 @@ namespace kr::menu {
         int playerCount = 0;
         int ping = 0;
         int revision = 0; // the game revision the server runs; the source filters foreign ones
+        GameInfo info;
     };
+
+    // The text colour (ABGR) of a player's name from the flag colour: saturation capped at 0.93 and
+    // brightness raised by 0.1 to at least 0.2, the alpha kept.
+    [[nodiscard]] std::uint32_t flagTextColor(std::uint32_t colorAbgr);
+
+    // "<minutes>pt x<speed> x<speed after>", the speeds to one decimal without a trailing zero and
+    // without a leading zero below one: ".5".
+    [[nodiscard]] std::string peaceText(int minutes, float speedPeace, float speedAfter);
+
+    // "hh:mm:ss", hours at least two digits; empty for a negative time.
+    [[nodiscard]] std::string gameTimeText(int seconds);
+
+    // The map name, followed by the difficulty in its colour as "( text )" unless it is None.
+    [[nodiscard]] std::string mapNameText(const std::string& name, Difficulty difficulty,
+                                          const std::string& difficultyText);
+
+    // The order the players are listed in, as indices into `players`: no-team players first, then team 1
+    // to 6 ascending, spectators last, each group in source order.
+    [[nodiscard]] std::vector<std::size_t> playerListOrder(const std::vector<RoomPlayer>& players);
 
     // The room's name in the list: ` #<roomId + 1>` is appended when its server has more than one room.
     [[nodiscard]] std::string roomNameText(const ServerRoom& room);
@@ -80,7 +134,39 @@ namespace kr::menu {
         void setStatus(ui::UiTree& tree, const std::string& text, std::uint32_t color, bool busy);
         void updateButtons(ui::UiTree& tree);
         void fillList(ui::UiTree& tree);
+        // Fills the details panel from the selected room, or clears it without a selection or players.
+        void showDetails(ui::UiTree& tree);
+        void buildDetails(ui::UiTree& tree, const data::LocalizedTexts& texts, ui::ControlId page);
 
+        static constexpr std::size_t kSlotCount = 14; // 12 players and 2 spectators
+
+        // One player's line of the details panel.
+        struct DetailSlot {
+            ui::ControlId name = ui::kNoControl;
+            ui::ControlId team = ui::kNoControl;
+            ui::ControlId icon = ui::kNoControl;
+            ui::ControlId spectator = ui::kNoControl;
+            ui::ControlId result = ui::kNoControl;
+        };
+        struct Details {
+            ui::ControlId header = ui::kNoControl;
+            ui::ControlId gameInfo = ui::kNoControl;
+            ui::ControlId description = ui::kNoControl;
+            ui::ControlId peace = ui::kNoControl;
+            ui::ControlId gameTime = ui::kNoControl;
+            ui::ControlId mapHeader = ui::kNoControl;
+            ui::ControlId mapName = ui::kNoControl;
+            ui::ControlId playerHeader = ui::kNoControl;
+            ui::ControlId teamHeader = ui::kNoControl;
+            ui::ControlId host = ui::kNoControl;
+            std::array<DetailSlot, kSlotCount> slots;
+        };
+
+        Details m_details;
+        std::vector<std::string> m_difficultyTexts; // by Difficulty, the first (None) empty
+        std::string m_classicAiText;
+        std::string m_advancedAiText;
+        std::string m_closedText;
         std::vector<ServerRoom> m_rooms;       // in source order; a row's key is its index here
         std::vector<std::string> m_stateTexts; // by GameState
         std::string m_readyText;
