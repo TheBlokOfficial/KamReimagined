@@ -10,6 +10,7 @@
 #include <kr/menu/load_page.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/menu/options_page.hpp>
+#include <kr/menu/server_list_page.hpp>
 #include <kr/menu/single_map_page.hpp>
 #include <kr/menu/single_player_page.hpp>
 #include <kr/platform/input.hpp>
@@ -139,6 +140,7 @@ namespace kr::menu {
             Load,
             Campaigns,
             CampaignMap,
+            ServerList,
             Count
         };
 
@@ -159,6 +161,7 @@ namespace kr::menu {
         CampaignsPage m_campaigns; // before m_load: both read savesDir, which m_load moves
         CampaignMapPage m_campaignMap;
         LoadPage m_load;
+        ServerListPage m_serverList;
     };
 
 }

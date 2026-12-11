@@ -26,9 +26,9 @@ namespace kr::menu {
                content::CampaignCatalog campaigns, std::vector<std::string> campaignImageFolders,
                bool unlockCampaigns, const data::AreaAccess& access, bool developerMode, core::Logger& log)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
-          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
-                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
-                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
+          m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
+                  addFramedPage(m_tree), addFramedPage(m_tree)},
           m_main(m_tree, m_pages[0], texts, access), m_single(m_tree, m_pages[1], texts, access),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       previewRules, memory),
@@ -40,7 +40,8 @@ namespace kr::menu {
           m_campaignMap(m_tree, m_pages[static_cast<std::size_t>(Page::CampaignMap)], texts,
                         std::move(campaignImageFolders), savesDir, unlockCampaigns),
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
-                 fingerprint, memory.lastSave, log) {
+                 fingerprint, memory.lastSave, log),
+          m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts) {
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -80,6 +81,9 @@ namespace kr::menu {
         } else if (page == Page::Campaigns) {
             m_campaigns.open(m_tree); // later progress shows
             keyList = m_campaigns.list();
+        } else if (page == Page::ServerList) {
+            m_serverList.open(m_tree); // each entry polls afresh
+            keyList = m_serverList.list();
         }
         m_tree.setKeyList(keyList);
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
@@ -110,6 +114,9 @@ namespace kr::menu {
             switch (m_main.update(update)) {
             case MainAction::SinglePlayer:
                 show(Page::SinglePlayer);
+                break;
+            case MainAction::Multiplayer:
+                show(Page::ServerList);
                 break;
             case MainAction::Options:
                 show(Page::Options);
@@ -245,6 +252,22 @@ namespace kr::menu {
                         .language = {},
                         .savePath = {}};
             case OptionsAction::None:
+                break;
+            }
+            break;
+        case Page::ServerList:
+            if (input.wasPressed(platform::Key::Escape)) {
+                show(Page::Main);
+                break;
+            }
+            switch (m_serverList.update(m_tree, update, input)) {
+            case ServerListAction::Back:
+                show(Page::Main);
+                break;
+            case ServerListAction::Create: // the popups and the join are not built yet
+            case ServerListAction::Find:
+            case ServerListAction::Join:
+            case ServerListAction::None:
                 break;
             }
             break;

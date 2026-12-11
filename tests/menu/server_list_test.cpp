@@ -1,0 +1,88 @@
+#include <kr/menu/server_list_page.hpp>
+#include <kr/menu/server_port.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
+
+using kr::menu::GameState;
+using kr::menu::ServerRoom;
+using kr::menu::ServerType;
+
+namespace {
+
+    ServerRoom room(std::string name, ServerType type = ServerType::Client, int ping = 0, int players = 0,
+                    GameState state = GameState::Lobby, bool locked = false) {
+        ServerRoom r;
+        r.name = std::move(name);
+        r.type = type;
+        r.ping = ping;
+        r.playerCount = players;
+        r.state = state;
+        r.locked = locked;
+        return r;
+    }
+
+}
+
+TEST_CASE("A port is read from a field, empty or invalid text gives none", "[menu][server]") {
+    using kr::menu::parsePort;
+    CHECK(parsePort("56789") == 56789);
+    CHECK(parsePort(" 80 ") == 80);
+    CHECK(parsePort("65535") == 65535);
+    CHECK(parsePort("1") == 1);
+    CHECK_FALSE(parsePort("").has_value());
+    CHECK_FALSE(parsePort("   ").has_value());
+    CHECK_FALSE(parsePort("0").has_value());
+    CHECK_FALSE(parsePort("65536").has_value());
+    CHECK_FALSE(parsePort("99999999999999999999").has_value());
+    CHECK_FALSE(parsePort("abc").has_value());
+    CHECK_FALSE(parsePort("80a").has_value());
+    CHECK_FALSE(parsePort("-80").has_value());
+    CHECK(parsePort("").value_or(kr::menu::kDefaultServerPort) == 56789);
+}
+
+TEST_CASE("A room's name shows its number only on a server with several rooms", "[menu][server]") {
+    ServerRoom r = room("Arena");
+    CHECK(kr::menu::roomNameText(r) == "Arena");
+    r.roomCount = 3;
+    r.roomId = 1;
+    CHECK(kr::menu::roomNameText(r) == "Arena #2");
+}
+
+TEST_CASE("The ping colour changes at 300, 600 and 1000 ms", "[menu][server]") {
+    using kr::menu::pingColor;
+    CHECK(pingColor(0) == pingColor(299));
+    CHECK(pingColor(299) != pingColor(300));
+    CHECK(pingColor(300) == pingColor(599));
+    CHECK(pingColor(599) != pingColor(600));
+    CHECK(pingColor(600) == pingColor(999));
+    CHECK(pingColor(999) != pingColor(1000));
+    CHECK(pingColor(1000) == pingColor(5000));
+}
+
+TEST_CASE("Rooms sort per column and direction, LAN rooms stay on top", "[menu][server]") {
+    using kr::menu::sortedRoomOrder;
+    const std::vector<ServerRoom> rooms = {
+        room("beta", ServerType::Client, 50, 2, GameState::Game),
+        room("Alpha", ServerType::Dedicated, 400, 5, GameState::None),
+        room("lan", ServerType::Local, 900, 1, GameState::Loading, true),
+        room("gamma", ServerType::Client, 20, 5, GameState::Lobby, true),
+    };
+    using Order = std::vector<std::size_t>;
+
+    CHECK(sortedRoomOrder(rooms, 2, true) == Order{2, 1, 0, 3});  // A-Z, case-insensitive
+    CHECK(sortedRoomOrder(rooms, 2, false) == Order{2, 3, 0, 1}); // Z-A
+    CHECK(sortedRoomOrder(rooms, 5, true) == Order{2, 3, 0, 1});  // lowest ping
+    CHECK(sortedRoomOrder(rooms, 5, false) == Order{2, 1, 0, 3});
+    CHECK(sortedRoomOrder(rooms, 4, true) == Order{2, 1, 3, 0}); // most players, ties in source order
+    CHECK(sortedRoomOrder(rooms, 4, false) == Order{2, 0, 1, 3});
+    CHECK(sortedRoomOrder(rooms, 3, true) == Order{2, 3, 0, 1}); // Lobby, Loading, Game, None
+    CHECK(sortedRoomOrder(rooms, 1, true) == Order{2, 3, 0, 1}); // locked first
+    CHECK(sortedRoomOrder(rooms, 1, false) == Order{2, 0, 1, 3});
+    CHECK(sortedRoomOrder(rooms, 0, true) == Order{2, 0, 3, 1}); // client, dedicated, local
+    CHECK(sortedRoomOrder(rooms, 0, false) == Order{2, 1, 0, 3});
+}

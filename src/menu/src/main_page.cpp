@@ -15,7 +15,7 @@ namespace kr::menu {
             bool enabled;
         };
 
-        // Multiplayer, Map Editor, Replays and Credits are shown disabled.
+        // Map Editor, Replays and Credits are shown disabled.
         constexpr std::array<ButtonSpec, 7> kButtons{{{284, 0, true},
                                                       {234, 40, false},
                                                       {285, 80, false},
@@ -58,11 +58,13 @@ namespace kr::menu {
             const ButtonSpec& spec = kButtons[i];
             const ui::ControlId button = tree.addMenuButton(
                 {kButtonX, kButtonTop + spec.y, kButtonWidth, kButtonHeight}, texts.text(spec.text), page);
-            // Single Player is the door to the areas behind it; Multiplayer has no screen yet, so it stays
-            // disabled whatever its maturity.
-            tree.control(button).enabled = i == 0 ? access.anySinglePlayer() : spec.enabled;
+            // Single Player is the door to the areas behind it, Multiplayer follows its own maturity.
+            tree.control(button).enabled =
+                i == 0 ? access.anySinglePlayer() : (i == 1 ? access.multiplayer : spec.enabled);
             if (i == 0) {
                 m_single = button;
+            } else if (i == 1) {
+                m_multiplayer = button;
             } else if (i == 4) {
                 m_options = button;
             } else if (i == kButtonCount - 1) {
@@ -79,6 +81,9 @@ namespace kr::menu {
             }
             if (click.control == m_single) {
                 return MainAction::SinglePlayer;
+            }
+            if (click.control == m_multiplayer) {
+                return MainAction::Multiplayer;
             }
             if (click.control == m_options) {
                 return MainAction::Options;
