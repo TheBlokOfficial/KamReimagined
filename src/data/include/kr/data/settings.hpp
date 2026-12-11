@@ -56,7 +56,7 @@ namespace kr::data {
     };
 
     struct GameplaySettings {
-        bool autosave = true;        // Remake's default; interval and count are kr::game constants for now
+        bool autosave = true; // Remake's default; interval and count are kr::game constants for now
 
         bool operator==(const GameplaySettings&) const = default;
     };
@@ -79,6 +79,13 @@ namespace kr::data {
         std::array<std::string, kMapRadioCount> mapPerRadio; // empty = nothing remembered
         std::string lastSave;     // name (file stem) of the save last loaded; the Load page selects it
         std::string lastCampaign; // folder name of the campaign selected last on the Campaigns page
+        // The server-list page's fields, with Remake's defaults (a visible default server name of our own).
+        std::string playerName = "NoName";
+        std::string serverName = "KaM Reimagined Server";
+        std::string serverPort = "56789";
+        std::string findAddress = "127.0.0.1";
+        std::string findPort = "56789";
+        std::string findRoom = "0";
 
         bool operator==(const MenuMemory&) const = default;
     };

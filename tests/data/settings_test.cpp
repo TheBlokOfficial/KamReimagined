@@ -57,6 +57,31 @@ TEST_CASE("settings round trip", "[data][settings]") {
     CHECK_FALSE(std::filesystem::exists(dir.path / "settings.json.tmp"));
 }
 
+TEST_CASE("settings: the server-list fields round-trip and default when absent", "[data][settings]") {
+    TempDir dir("kr_settings_test_server_fields");
+    const auto file = dir.path / "settings.json";
+
+    Settings settings;
+    settings.menu.playerName = "Zażółć";
+    settings.menu.serverName = "My \"room\"";
+    settings.menu.serverPort = "1234";
+    settings.menu.findAddress = "example.org";
+    settings.menu.findPort = "99";
+    settings.menu.findRoom = "7";
+    REQUIRE(writeSettings(file, settings));
+    CHECK(readSettings(file) == settings);
+
+    writeFile(file, R"({"menu": {"lastSave": "x"}})");
+    const Settings older = readSettings(file);
+    CHECK(older.menu.lastSave == "x");
+    CHECK(older.menu.playerName == "NoName");
+    CHECK(older.menu.serverName == "KaM Reimagined Server");
+    CHECK(older.menu.serverPort == "56789");
+    CHECK(older.menu.findAddress == "127.0.0.1");
+    CHECK(older.menu.findPort == "56789");
+    CHECK(older.menu.findRoom == "0");
+}
+
 TEST_CASE("settings: a stale minimapClassic key is ignored", "[data][settings]") {
     TempDir dir("kr_settings_test_classic");
     const auto file = dir.path / "settings.json";

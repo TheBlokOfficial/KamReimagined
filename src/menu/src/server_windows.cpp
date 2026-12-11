@@ -212,6 +212,14 @@ namespace kr::menu {
         return tree.editText(m_passwordEdit);
     }
 
+    void ServerWindows::setFields(ui::UiTree& tree, const data::MenuMemory& memory) {
+        tree.setEditText(m_serverName, memory.serverName);
+        tree.setEditText(m_serverPort, memory.serverPort);
+        tree.setEditText(m_findAddress, memory.findAddress);
+        tree.setEditText(m_findPort, memory.findPort);
+        tree.setEditText(m_findRoom, memory.findRoom);
+    }
+
     void ServerWindows::setServerPort(ui::UiTree& tree, std::string text) {
         tree.setEditText(m_serverPort, std::move(text));
     }

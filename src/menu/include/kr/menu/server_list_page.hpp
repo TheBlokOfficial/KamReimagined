@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/menu/server_windows.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/ui/widgets.hpp>
@@ -116,7 +117,9 @@ namespace kr::menu {
     // rooms come from setRooms, a refresh finds none and every join ends in "Connection failed".
     class ServerListPage {
     public:
-        ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // The player name and the Create and Find fields start from memory.
+        ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                       const data::MenuMemory& memory);
 
         // True while one of the windows is open; Esc then belongs to the page, not to the menu.
         [[nodiscard]] bool popupOpen() const noexcept { return m_windows.isOpen(); }
@@ -127,6 +130,13 @@ namespace kr::menu {
         // Opens the Password window, as when a joined room asks for one; its Join and Cancel end in the
         // status line. Nothing opens it yet because no server answers.
         void showPassword(ui::UiTree& tree) { m_windows.open(tree, ServerWindow::Password); }
+
+        // Writes the six remembered fields as the edits show them now into memory; the other fields stay.
+        void storeFields(const ui::UiTree& tree, data::MenuMemory& memory) const;
+
+        // Keeps what the edits show as the values the next entry to the page starts from. The page does it
+        // itself on a host, a join and its Back button; the menu does it when Esc leaves the page.
+        void remember(const ui::UiTree& tree);
 
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
@@ -156,6 +166,8 @@ namespace kr::menu {
         void updateButtons(ui::UiTree& tree);
         // Reads the open window's events: Create, Connect and the Password buttons.
         ServerListAction updateWindows(ui::UiTree& tree, const ui::UiUpdate& update);
+        // Checks the player's name; on a failure shows its message in the status line and returns false.
+        [[nodiscard]] bool nameAccepted(ui::UiTree& tree);
         // Joins the selected room or the typed address: no network, so it fails with a status message.
         void attemptJoin(ui::UiTree& tree);
         void fillList(ui::UiTree& tree);
@@ -198,6 +210,12 @@ namespace kr::menu {
         std::string m_refreshingText;
         std::string m_noServersText;
         std::string m_connectionFailedText;
+        std::vector<std::string> m_reservedNames; // closed, open and AI slots: no player may take them
+        std::string m_nameBlankText;
+        std::string m_nameReservedText; // with a %s
+        std::string m_nameTooLongText;  // with a %d
+        std::string m_nameIllegalText;
+        data::MenuMemory m_remembered;
         ServerWindows m_windows;
         HostRequest m_hostRequest;
         int m_selected = ui::kNoListKey;
@@ -207,6 +225,7 @@ namespace kr::menu {
         ui::ControlId m_list = ui::kNoControl;
         ui::ControlId m_listStatus = ui::kNoControl;
         ui::ControlId m_status = ui::kNoControl;
+        ui::ControlId m_playerName = ui::kNoControl;
         ui::ControlId m_create = ui::kNoControl;
         ui::ControlId m_find = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
