@@ -127,6 +127,11 @@ namespace kr::menu {
         // The request of the last Host action.
         [[nodiscard]] const HostRequest& hostRequest() const noexcept { return m_hostRequest; }
 
+        // The player name as the name edit shows it now.
+        [[nodiscard]] const std::string& playerName(const ui::UiTree& tree) const {
+            return tree.editText(m_playerName);
+        }
+
         // Opens the Password window, as when a joined room asks for one; its Join and Cancel end in the
         // status line. Nothing opens it yet because no server answers.
         void showPassword(ui::UiTree& tree) { m_windows.open(tree, ServerWindow::Password); }

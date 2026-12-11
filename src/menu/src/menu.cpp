@@ -43,6 +43,11 @@ namespace kr::menu {
                  fingerprint, memory.lastSave, log),
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
           m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory) {
+        for (const data::LocaleInfo& locale : languages.locales) {
+            if (locale.code == languages.current) {
+                m_hostFlagSprite = locale.flagSpriteId;
+            }
+        }
         ui::Control& background = m_tree.control(m_background);
         background.tileX = true;
         background.tileY = true;
@@ -68,8 +73,8 @@ namespace kr::menu {
         show(Page::CampaignMap);
     }
 
-    void Menu::showLobby(LobbyRole role, LobbyRoom room) {
-        m_lobby.open(m_tree, role, std::move(room));
+    void Menu::showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players) {
+        m_lobby.open(m_tree, role, std::move(room), std::move(players));
         show(Page::Lobby);
     }
 
@@ -274,12 +279,14 @@ namespace kr::menu {
             case ServerListAction::Host: {
                 // No network yet: the lobby opens as a host of a loopback room.
                 const HostRequest& request = m_serverList.hostRequest();
-                showLobby(LobbyRole::Host, {.serverName = request.name,
-                                            .roomIndex = 0,
-                                            .address = "127.0.0.1",
-                                            .port = request.port,
-                                            .description = {},
-                                            .password = {}});
+                showLobby(LobbyRole::Host,
+                          {.serverName = request.name,
+                           .roomIndex = 0,
+                           .address = "127.0.0.1",
+                           .port = request.port,
+                           .description = {},
+                           .password = {}},
+                          offlineLobby(m_serverList.playerName(m_tree), m_hostFlagSprite));
                 break;
             }
             case ServerListAction::None:

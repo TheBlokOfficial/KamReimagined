@@ -8,9 +8,10 @@ namespace kr::ui {
 
     void ColumnListState::addRow(int key, std::vector<std::string> cells,
                                  std::vector<render::UiSpriteId> icons, std::string subText,
-                                 std::vector<std::uint32_t> colors, std::vector<bool> enabled) {
+                                 std::vector<std::uint32_t> colors, std::vector<bool> enabled,
+                                 std::vector<std::optional<data::Rgb8>> iconTints) {
         m_rows.push_back({key, std::move(cells), std::move(icons), std::move(subText), std::move(colors),
-                          std::move(enabled)});
+                          std::move(enabled), std::move(iconTints)});
     }
 
     int ColumnListState::selectedRow() const {

@@ -129,8 +129,9 @@ namespace kr::menu {
             return m_campaignMap.takeAudioRequest();
         }
 
-        // The multiplayer lobby as `role` in `room`; Back returns to the server list.
-        void showLobby(LobbyRole role, LobbyRoom room);
+        // The multiplayer lobby as `role` in `room` with `players` in the Players panel; Back returns to the
+        // server list.
+        void showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players);
 
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
@@ -159,6 +160,7 @@ namespace kr::menu {
         ui::ControlId m_loadingLabel = ui::kNoControl;
         std::array<ui::ControlId, static_cast<std::size_t>(Page::Count)> m_pages{};
         Page m_current = Page::Main;
+        int m_hostFlagSprite = 0; // guiMain sprite of the language flag of the language in use, 0 none
         std::optional<CampaignRef> m_startedCampaign;
         MainPage m_main;
         SinglePlayerPage m_single;

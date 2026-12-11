@@ -1334,6 +1334,9 @@ namespace kr::ui {
                     sprite.drawWidth = icon.width;
                     sprite.drawHeight = icon.height;
                     sprite.enabled = cellOn;
+                    if (j < listRow.iconTints.size()) {
+                        sprite.teamColor = listRow.iconTints[j];
+                    }
                     list.sprite(sprite);
                 }
             }

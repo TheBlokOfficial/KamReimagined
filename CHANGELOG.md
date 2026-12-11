@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The lobby's Players panel shows 14 rows (flag, name, slot type, start location, team, colour, ready sign, ping), the column titles, the host star and the password lock; a host alone sees himself in row 0 and one open slot. The boxes open and list their rows (colours as tinted swatches) but a pick changes nothing yet.
 - The lobby's Room settings button opens the host's popup: description, password, "Remember this password", Reset all bans, Use last known password, Ask to press Ready (disabled until a network exists), OK and Cancel; Enter confirms and Esc cancels.
 - Create Server (local or internet) opens the multiplayer lobby page as host: title bar, empty Players and Setup panels, and the Back, Room settings and Start buttons. Back returns to the server list with "You have disconnected"; Esc does nothing in the lobby.
 - The server list's Create Server and Find Server buttons open their windows (name and port, address, port and room); Enter, Esc and F5 work as in Remake. Without a network, Create shows "not built yet" and Connect and Join show "Connection failed".
