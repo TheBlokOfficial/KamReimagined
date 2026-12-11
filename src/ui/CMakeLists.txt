@@ -9,6 +9,7 @@ kr_add_module(ui
         src/memo.cpp
         src/pause_overlay.cpp
         src/popup.cpp
+        src/popup_menu.cpp
         src/ratios_panel.cpp
         src/stats_panel.cpp
         src/text_layout.cpp

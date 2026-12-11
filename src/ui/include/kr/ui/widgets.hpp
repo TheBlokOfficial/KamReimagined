@@ -94,7 +94,8 @@ namespace kr::ui {
         Chart,      // its state is in UiTree::chart
         Memo,       // its text is Control::text in Control::font, its scrolling in UiTree::columnList
         Minimap,    // the renderer's dynamic image over the box, the view edges in UiTree::m_minimapEdges
-        Edit        // a single-line text field, its state in UiTree::m_edits; the font is Control::font
+        Edit,       // a single-line text field, its state in UiTree::m_edits; the font is Control::font
+        PopUpMenu   // a context menu, drawn only while open; its state is in UiTree::m_popups
     };
 
     struct Anchors {
@@ -226,6 +227,19 @@ namespace kr::ui {
         int index = 0;
     };
 
+    // A row chosen in a pop-up menu: its index in the items. In the drag mode every row the held pointer
+    // reaches is reported.
+    struct UiMenuChoice {
+        ControlId control = kNoControl;
+        int index = 0;
+    };
+
+    // When a pop-up menu reports (Remake's TKMPopUpMenuMode).
+    enum class PopUpMode : std::uint8_t {
+        ActOnMouseUp,        // the release over a row that a press began on chooses it
+        ActOnMouseDownNMove, // every row under the pointer while the left button is down is reported
+    };
+
     // The key a modal popup answers to this frame: Enter confirms, Esc cancels.
     enum class ModalKey : std::uint8_t { None, Confirm, Cancel };
 
@@ -251,6 +265,16 @@ namespace kr::ui {
         std::vector<UiRadioChange> radioChanges;
         std::vector<UiCheckChange> checkChanges;
         std::vector<UiDropChange> dropChanges;
+        std::vector<UiMenuChoice> menuChoices;
+    };
+
+    // The state of a pop-up menu (TKMPopUpMenu): one text per 20 px row, the row under the pointer (-1 none),
+    // and whether the held left press began inside the menu.
+    struct PopUpState {
+        std::vector<std::string> items;
+        PopUpMode mode = PopUpMode::ActOnMouseUp;
+        int selected = -1;
+        bool pressInside = false;
     };
 
     // One dropdown row. A `swatch` is drawn as the colour sprite (rxGuiMain 30) tinted by it, at the left of
@@ -409,6 +433,24 @@ namespace kr::ui {
         [[nodiscard]] int dropdownSelected(ControlId id) const { return m_drops.at(id).selected; }
         [[nodiscard]] bool dropdownOpen(ControlId id) const noexcept { return m_openDrop == id; }
 
+        // A pop-up menu (TKMPopUpMenu), a short context list: rows of kPopUpRowHeight in Grey over a bevel
+        // (back alpha 0.8), no header or scroll bar. The box is the control's own: set the width and the
+        // texts with setPopUpMenuItems (the height follows, 20 per item), the position with openPopUpMenu
+        // (window pixels of the top-left corner; the parent's offset is taken out). An open menu is drawn
+        // and hit last, above the whole tree and the open dropdown list, and takes the pointer. Opening
+        // clears the selection. The row under the pointer is selected while the left button is down with the
+        // press inside the menu (in the drag mode also when the press began elsewhere, e.g. on the button
+        // that opened it, and the pointer reaching a row reports `menuChoices`). ActOnMouseUp reports the row
+        // under the pointer at the left release of a press that began inside. Any release closes the menu,
+        // and a press outside closes it without a choice; both are swallowed, so no control below is clicked.
+        static constexpr int kPopUpRowHeight = 20;
+        ControlId addPopUpMenu(ControlId parent = kNoControl, PopUpMode mode = PopUpMode::ActOnMouseUp);
+        void setPopUpMenuItems(ControlId id, std::vector<std::string> items, int width);
+        void openPopUpMenu(ControlId id, int x, int y);
+        void closePopUpMenu() noexcept { m_openPopUp = kNoControl; }
+        [[nodiscard]] bool popUpMenuOpen(ControlId id) const noexcept { return m_openPopUp == id; }
+        [[nodiscard]] int popUpMenuSelected(ControlId id) const { return m_popups.at(id).selected; }
+
         // A chart: a bevel with a grid, time and quantity axes, one polyline per line and a legend on the
         // right.
         ControlId addChart(Box box, ControlId parent = kNoControl);
@@ -538,6 +580,8 @@ namespace kr::ui {
         void updateEdit(const platform::Input& input);
         void drawEdit(render::UiDrawList& list, const Control& c, const EditBox& edit, bool focused,
                       Box abs) const;
+        void updatePopUp(const platform::Input& input, int x, int y, UiUpdate& result);
+        void drawPopUp(render::UiDrawList& list) const;
         void updateDropdown(const platform::Input& input, int x, int y, UiUpdate& result);
         void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
                                bool dragging) const;
@@ -566,8 +610,10 @@ namespace kr::ui {
         std::map<ControlId, std::vector<Box>> m_minimapEdges;
         std::map<ControlId, EditBox> m_edits;
         ControlId m_focusEdit = kNoControl;
-        std::int64_t m_blinkStartMs = 0;   // the caret is on at the start of every blink cycle
-        ControlId m_openDrop = kNoControl; // at most one list is open
+        std::int64_t m_blinkStartMs = 0; // the caret is on at the start of every blink cycle
+        std::map<ControlId, PopUpState> m_popups;
+        ControlId m_openDrop = kNoControl;  // at most one list is open
+        ControlId m_openPopUp = kNoControl; // at most one pop-up menu is open
         ControlId m_hovered = kNoControl;
         ControlId m_pressed = kNoControl;
         ControlId m_keyList = kNoControl;

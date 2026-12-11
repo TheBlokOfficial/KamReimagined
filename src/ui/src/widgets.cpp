@@ -616,6 +616,7 @@ namespace kr::ui {
 
         // Track bars: a left press in the bar strip starts a drag, the value follows the pointer while the
         // button is held and the pointer is within the strip's rows, the wheel steps by one.
+        updatePopUp(input, pointerX, pointerY, result);
         updateDropdown(input, pointerX, pointerY, result);
         const auto isTrackBar = [this](ControlId id) {
             return id != kNoControl && m_controls[id].kind == ControlKind::TrackBar;
@@ -1129,6 +1130,35 @@ namespace kr::ui {
         }
     }
 
+    // The open pop-up menu: a bevel (back alpha 0.8) of 20 px rows in Grey, the selected one with the
+    // unfocused column box's grey fill and outline (a pop-up list takes no focus).
+    void UiTree::drawPopUp(render::UiDrawList& list) const {
+        if (m_openPopUp == kNoControl || !shown(m_openPopUp)) {
+            return;
+        }
+        setDrawOrigin(m_openPopUp);
+        const PopUpState& state = m_popups.at(m_openPopUp);
+        const Box box = absoluteBox(m_openPopUp);
+        drawBevel(list, box, 1.0F, 0.8F);
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(FontId::Grey)];
+        const UiColor edge = colorOf(0xFFA0A0A0U);
+        for (std::size_t i = 0; i < state.items.size(); ++i) {
+            const int y = box.y + static_cast<int>(i) * kPopUpRowHeight;
+            if (static_cast<int>(i) == state.selected) {
+                list.fillRect({box.x, y, box.width, kPopUpRowHeight, colorOf(0x66666666U)});
+                list.fillRect({box.x, y, box.width, 1, edge});
+                list.fillRect({box.x, y + kPopUpRowHeight - 1, box.width, 1, edge});
+                list.fillRect({box.x, y + 1, 1, kPopUpRowHeight - 2, edge});
+                list.fillRect({box.x + box.width - 1, y + 1, 1, kPopUpRowHeight - 2, edge});
+            }
+            const int textHeight = source.font != nullptr
+                                       ? measureText(*source.font, source.atlasSet, state.items[i]).height
+                                       : 0;
+            drawText(list, FontId::Grey, state.items[i], box.x + 4,
+                     y + 2 + (kPopUpRowHeight - textHeight) / 2, {}, box.width - 8);
+        }
+    }
+
     // TKMColumnBox: per column a header bevel with the caption (or glyph) and, on the sorted one, the sort
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
@@ -1211,19 +1241,21 @@ namespace kr::ui {
             const ListRow& listRow = state.rows()[static_cast<std::size_t>(row)];
             const std::vector<std::string>& cells = listRow.cells;
             for (std::size_t j = 0; j < state.columns.size(); ++j) {
-                const int width = state.columnWidth(j, listW) - 4;
+                // The last column keeps a further 4 px at its right edge, as Remake's paint width does.
+                const int width = state.columnWidth(j, listW) - 4 - (j + 1 == state.columns.size() ? 4 : 0);
                 const int cellX = abs.x + state.columns[j].offset;
-                // A missing atlas sprite has size 0 and draws nothing.
+                const bool cellOn = listRow.cellEnabled(j);
+                // A missing atlas sprite has size 0 and draws nothing. Remake centres the picture in a box
+                // of the column's available width and the row's height, one pixel below the row's top.
                 if (j < listRow.icons.size()) {
                     if (const SpriteSize icon = m_assets.spriteSize(listRow.icons[j]); icon.width > 0) {
                         render::UiSprite sprite;
                         sprite.sprite = listRow.icons[j];
-                        sprite.x = state.columns[j].align == TextAlign::Left
-                                       ? cellX + 4
-                                       : cellX + (width + 4 - icon.width) / 2;
-                        sprite.y = rowY + (state.rowHeight - icon.height) / 2;
+                        sprite.x = cellX + 4 + (width - icon.width) / 2;
+                        sprite.y = rowY + 1 + (state.rowHeight - icon.height) / 2;
                         sprite.drawWidth = icon.width;
                         sprite.drawHeight = icon.height;
+                        sprite.enabled = cellOn;
                         list.sprite(sprite);
                     }
                 }
@@ -1232,6 +1264,7 @@ namespace kr::ui {
                 }
                 TextOptions options;
                 options.align = state.columns[j].align;
+                options.defaultColor = cellOn ? listRow.cellColor(j) : kLabelDisabled;
                 options.boxWidth = width;
                 const bool sub = static_cast<int>(j) == state.subTextColumn && !listRow.subText.empty();
                 // With a sub-text the two lines share the row: the title on the upper half, the hint below.
@@ -1622,6 +1655,8 @@ namespace kr::ui {
         case ControlKind::Edit:
             drawEdit(list, c, m_edits.at(id), m_focusEdit == id, abs);
             break;
+        case ControlKind::PopUpMenu:
+            break; // drawn after the tree, while open
         case ControlKind::Frame: {
             const UiColor color = colorOf(c.frameColor);
             const int w = c.frameWidth;
@@ -1656,6 +1691,7 @@ namespace kr::ui {
             }
         }
         drawDropList(list); // above the whole tree, whatever the creation order
+        drawPopUp(list);
         // The hint bar: a static strip near the bottom edge, shown the moment the pointer is over a control
         // that has a hint, drawn above everything.
         const std::string_view hint = hintText();

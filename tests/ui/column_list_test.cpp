@@ -151,3 +151,24 @@ TEST_CASE("two presses on the same row within the double-click time activate it,
     CHECK(click(135, 2100).activations.empty());     // 600 ms later
     CHECK(click(95, 2200).activations.empty());      // another row
 }
+
+TEST_CASE("a press on a disabled cell neither selects the row nor starts a double click",
+          "[ui][column_list]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    const ControlId id = tree.addColumnList({100, 50, 300, 200});
+    auto& list = tree.columnList(id);
+    list.showHeader = false;
+    list.rowHeight = 20;
+    list.columns = {{0, "A", kr::render::kNoUiSprite, kr::ui::TextAlign::Left},
+                    {100, "B", kr::render::kNoUiSprite, kr::ui::TextAlign::Left}};
+    list.addRow(5, {"x", "y"}, {}, {}, {}, {true, false});
+
+    Input input;
+    press(tree, input, 250, 60); // column B of row 0: disabled
+    CHECK(tree.update(input).selections.empty());
+    CHECK(list.selectedKey() == kr::ui::kNoListKey);
+
+    press(tree, input, 120, 60); // column A: enabled
+    CHECK(tree.update(input).selections.size() == 1);
+    CHECK(list.selectedKey() == 5);
+}
