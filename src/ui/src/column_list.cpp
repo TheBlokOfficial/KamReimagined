@@ -7,8 +7,10 @@
 namespace kr::ui {
 
     void ColumnListState::addRow(int key, std::vector<std::string> cells,
-                                 std::vector<render::UiSpriteId> icons, std::string subText) {
-        m_rows.push_back({key, std::move(cells), std::move(icons), std::move(subText)});
+                                 std::vector<render::UiSpriteId> icons, std::string subText,
+                                 std::vector<std::uint32_t> colors, std::vector<bool> enabled) {
+        m_rows.push_back({key, std::move(cells), std::move(icons), std::move(subText), std::move(colors),
+                          std::move(enabled)});
     }
 
     int ColumnListState::selectedRow() const {
@@ -145,7 +147,12 @@ namespace kr::ui {
         if (row < 0) {
             return;
         }
-        const int key = list.rows()[static_cast<std::size_t>(row)].key;
+        const ListRow& hit = list.rows()[static_cast<std::size_t>(row)];
+        // Remake ignores a press on a disabled cell: no selection, no double-click.
+        if (const int column = list.columnAt(x - abs.x); column >= 0 && !hit.cellEnabled(column)) {
+            return;
+        }
+        const int key = hit.key;
         if (key != list.selectedKey()) {
             list.setSelectedKey(key);
             result.selections.push_back({id, key});

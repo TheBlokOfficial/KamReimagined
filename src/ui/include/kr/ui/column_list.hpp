@@ -21,14 +21,24 @@ namespace kr::ui {
     };
 
     // A row is its stable user `key` (the owner's id, not the display position) and one string per column.
-    // `icons` holds an optional atlas sprite per column (shorter or kNoUiSprite = none), drawn at the cell's
-    // left or centre by the column's align; `subText` is drawn grey under the text of the list's
-    // subTextColumn. A per-row enabled flag and colour cells are left for the pages that need them.
+    // `icons` holds an optional atlas sprite per column (shorter or kNoUiSprite = none), drawn
+    // centred in its column; `subText` is drawn grey under the text of the list's subTextColumn. `colors` is
+    // the text colour per cell (ABGR, shorter or 0 = white); `enabled` marks cells per column (shorter =
+    // enabled): a disabled cell is drawn grey and a press on it neither selects its row nor reports.
     struct ListRow {
         int key = 0;
         std::vector<std::string> cells;
         std::vector<render::UiSpriteId> icons;
         std::string subText;
+        std::vector<std::uint32_t> colors;
+        std::vector<bool> enabled;
+
+        [[nodiscard]] std::uint32_t cellColor(std::size_t column) const noexcept {
+            return column < colors.size() && colors[column] != 0 ? colors[column] : 0xFFFFFFFFU;
+        }
+        [[nodiscard]] bool cellEnabled(std::size_t column) const noexcept {
+            return column >= enabled.size() || enabled[column];
+        }
     };
 
     inline constexpr int kNoListKey = -1;
@@ -55,7 +65,8 @@ namespace kr::ui {
         void clear() { m_rows.clear(); }
         int subTextColumn = -1; // the column whose rows show their subText, -1 none
         void addRow(int key, std::vector<std::string> cells, std::vector<render::UiSpriteId> icons = {},
-                    std::string subText = {});
+                    std::string subText = {}, std::vector<std::uint32_t> colors = {},
+                    std::vector<bool> enabled = {});
         [[nodiscard]] const std::vector<ListRow>& rows() const noexcept { return m_rows; }
 
         // The selection is the key, so it survives a clear and a refill in another order; a key that is
