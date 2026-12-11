@@ -26,6 +26,8 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextDynamicFog = kOwnTextBase + 7;
     inline constexpr std::uint32_t kTextDeveloperMode = kOwnTextBase + 9;
     inline constexpr std::uint32_t kTextMasterServerOffline = kOwnTextBase + 10;
+    inline constexpr std::uint32_t kTextNetworkUnavailable = kOwnTextBase + 11;
+    inline constexpr std::uint32_t kTextNoNetwork = kOwnTextBase + 12;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

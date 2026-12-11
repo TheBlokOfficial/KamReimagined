@@ -1,5 +1,6 @@
 #include <kr/data/own_texts.hpp>
 #include <kr/menu/server_list_page.hpp>
+#include <kr/menu/server_port.hpp>
 
 #include <algorithm>
 #include <array>
@@ -57,6 +58,7 @@ namespace kr::menu {
         constexpr std::uint32_t kRefreshText = 522;
         constexpr std::uint32_t kJoinText = 525;
         constexpr std::uint32_t kRefreshingText = 528;
+        constexpr std::uint32_t kConnectionFailedText = 351;
         constexpr std::uint32_t kBackText = 232;
         constexpr std::uint32_t kNoServersText = 592;
         constexpr std::uint32_t kReadyText = 601;
@@ -257,7 +259,10 @@ namespace kr::menu {
     ServerListPage::ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
         : m_classicAiText(texts.text(kClassicAiText)), m_advancedAiText(texts.text(kAdvancedAiText)),
           m_closedText(texts.text(kClosedText)), m_readyText(texts.text(kReadyText)),
-          m_refreshingText(texts.text(kRefreshingText)), m_noServersText(texts.text(kNoServersText)) {
+          m_refreshingText(texts.text(kRefreshingText)), m_noServersText(texts.text(kNoServersText)),
+          m_notBuiltText(texts.text(data::kTextNetworkUnavailable)),
+          m_connectionFailedText(texts.text(kConnectionFailedText, texts.text(data::kTextNoNetwork))),
+          m_windows(tree, page, texts) {
         m_difficultyTexts.emplace_back();
         for (const std::uint32_t id : kDifficultyTexts) {
             m_difficultyTexts.push_back(texts.text(id));
@@ -495,6 +500,40 @@ namespace kr::menu {
         tree.control(m_create).enabled = !m_busy;
         tree.control(m_find).enabled = !m_busy;
         tree.control(m_join).enabled = !m_busy && selectedRoom() != nullptr;
+        m_windows.setBusy(tree, m_busy);
+    }
+
+    ServerListAction ServerListPage::updateWindows(ui::UiTree& tree, const ui::UiUpdate& update) {
+        const WindowEvent event = m_windows.update(tree, update);
+        switch (event) {
+        case WindowEvent::HostLocal:
+        case WindowEvent::HostInternet: {
+            // An empty or invalid port field falls back to the default, and the field shows what is used.
+            const std::string port = portFieldText(m_windows.serverPort(tree));
+            m_windows.setServerPort(tree, port);
+            m_hostRequest = {m_windows.serverName(tree), parsePort(port).value_or(kDefaultServerPort),
+                             event == WindowEvent::HostInternet};
+            m_windows.close(tree);
+            setStatus(tree, m_notBuiltText, kYellow, false);
+            return ServerListAction::Host;
+        }
+        case WindowEvent::Connect:
+            m_windows.setFindPort(tree, portFieldText(m_windows.findPort(tree)));
+            attemptJoin(tree);
+            break;
+        case WindowEvent::PasswordCancel:
+            setStatus(tree, m_readyText, kGreen, false);
+            break;
+        case WindowEvent::PasswordOk:
+        case WindowEvent::Closed:
+        case WindowEvent::None:
+            break;
+        }
+        return ServerListAction::None;
+    }
+
+    void ServerListPage::attemptJoin(ui::UiTree& tree) {
+        setStatus(tree, m_connectionFailedText, kYellow, false);
     }
 
     void ServerListPage::fillList(ui::UiTree& tree) {
@@ -526,6 +565,9 @@ namespace kr::menu {
 
     ServerListAction ServerListPage::update(ui::UiTree& tree, const ui::UiUpdate& update,
                                             const platform::Input& input) {
+        if (m_windows.isOpen()) {
+            return updateWindows(tree, update);
+        }
         for (const ui::UiListSelect& select : update.selections) {
             if (select.control == m_list) {
                 m_selected = select.key;
@@ -544,7 +586,8 @@ namespace kr::menu {
         }
         for (const ui::UiListActivate& activate : update.activations) {
             if (activate.control == m_list && tree.control(m_join).enabled) {
-                return ServerListAction::Join;
+                attemptJoin(tree);
+                return ServerListAction::None;
             }
         }
         if (input.wasPressed(platform::Key::F5)) {
@@ -559,11 +602,11 @@ namespace kr::menu {
             } else if (click.control == m_back) {
                 return ServerListAction::Back;
             } else if (click.control == m_create) {
-                return ServerListAction::Create;
+                m_windows.open(tree, ServerWindow::Create);
             } else if (click.control == m_find) {
-                return ServerListAction::Find;
+                m_windows.open(tree, ServerWindow::Find);
             } else if (click.control == m_join) {
-                return ServerListAction::Join;
+                attemptJoin(tree);
             }
         }
         return ServerListAction::None;

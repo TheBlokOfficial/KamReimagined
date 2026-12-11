@@ -10,5 +10,10 @@
   "10010": {
     "eng": "The master server is not available. Multiplayer over the internet is not built yet.",
     "pol": "Serwer główny jest niedostępny. Gra wielosobowa przez internet nie jest jeszcze gotowa."
-  }
+  },
+  "10011": {
+    "eng": "Multiplayer over a network is not built yet.",
+    "pol": "Gra wielosobowa przez sieć nie jest jeszcze gotowa."
+  },
+  "10012": { "eng": "no network connection", "pol": "brak połączenia sieciowego" }
 }

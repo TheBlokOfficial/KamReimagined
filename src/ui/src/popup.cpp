@@ -41,14 +41,32 @@ namespace kr::ui {
         return popup;
     }
 
+    ControlId addFormPopup(UiTree& tree, ControlId page, Box form) {
+        const ControlId root = tree.addPanel(form, page);
+        tree.control(root).visible = false;
+        tree.addBevel({-kDimExtent, -kDimExtent, 2 * kDimExtent, 2 * kDimExtent}, root);
+        const ControlId frame = tree.addImage({-20, -75, 340, 310}, tree.guiMain(15), root);
+        tree.control(frame).anchors = {true, true, true, true};
+        tree.addBevel({0, 0, form.width, form.height}, root);
+        return root;
+    }
+
     void showPopup(UiTree& tree, const Popup& popup) {
-        tree.control(popup.root).visible = true;
-        tree.setModal(popup.root);
+        showPopup(tree, popup.root);
+    }
+
+    void showPopup(UiTree& tree, ControlId root) {
+        tree.control(root).visible = true;
+        tree.setModal(root);
     }
 
     void hidePopup(UiTree& tree, const Popup& popup) {
-        tree.control(popup.root).visible = false;
-        if (tree.modal() == popup.root) {
+        hidePopup(tree, popup.root);
+    }
+
+    void hidePopup(UiTree& tree, ControlId root) {
+        tree.control(root).visible = false;
+        if (tree.modal() == root) {
             tree.clearModal();
         }
     }

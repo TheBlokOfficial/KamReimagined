@@ -27,9 +27,17 @@ namespace kr::ui {
     [[nodiscard]] Popup addPopup(UiTree& tree, ControlId page, int pageWidth, int pageHeight,
                                  const PopupTexts& texts);
 
+    // Builds a hidden form popup in `page` for the caller to fill: a panel at `form` (page coordinates) that
+    // holds a dim bevel over the whole window, the gray frame image at (-20, -75) of 340 x 310 and a bevel of
+    // the form's size. Add the form's widgets as children of the returned panel, positioned relative to it.
+    // Show it with showPopup, which makes it the modal.
+    [[nodiscard]] ControlId addFormPopup(UiTree& tree, ControlId page, Box form);
+
     // Shows the popup and makes it the tree's modal.
     void showPopup(UiTree& tree, const Popup& popup);
+    void showPopup(UiTree& tree, ControlId root);
     // Hides the popup and releases the modal, if it is this one.
     void hidePopup(UiTree& tree, const Popup& popup);
+    void hidePopup(UiTree& tree, ControlId root);
 
 }

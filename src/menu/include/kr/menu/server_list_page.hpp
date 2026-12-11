@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/menu/server_windows.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -98,14 +99,35 @@ namespace kr::menu {
     [[nodiscard]] std::vector<std::size_t> sortedRoomOrder(const std::vector<ServerRoom>& rooms, int column,
                                                            bool down);
 
-    enum class ServerListAction : std::uint8_t { None, Back, Create, Find, Join };
+    // What the player asked for in the Create Server window: a server called `name` listening on `port`,
+    // reachable from the internet when `internet`, else on the local network only.
+    struct HostRequest {
+        std::string name;
+        std::uint16_t port = 0;
+        bool internet = false;
+    };
 
-    // The multiplayer server list page: announcements, the player's name and status, the list of rooms
-    // and its buttons. There is no network yet, so the rooms come from setRooms and a refresh finds none.
-    // Create and Find are inert until their popups exist.
+    // Host: a Create button of the Create Server window was pressed; read hostRequest(). Joining a room
+    // and the Find window's Connect are handled inside the page and report no action.
+    enum class ServerListAction : std::uint8_t { None, Back, Host };
+
+    // The multiplayer server list page: announcements, the player's name and status, the list of rooms,
+    // its buttons and the Create Server, Find Server and Password windows. There is no network yet, so the
+    // rooms come from setRooms, a refresh finds none and every join ends in "Connection failed".
     class ServerListPage {
     public:
         ServerListPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+
+        // True while one of the windows is open; Esc then belongs to the page, not to the menu.
+        [[nodiscard]] bool popupOpen() const noexcept { return m_windows.isOpen(); }
+
+        // The request of the last Host action. Until the lobby page exists the page answers a Host action
+        // itself with the status "not built yet"; the lobby slice replaces that answer by opening the lobby.
+        [[nodiscard]] const HostRequest& hostRequest() const noexcept { return m_hostRequest; }
+
+        // Opens the Password window, as when a joined room asks for one; its Join and Cancel end in the
+        // status line. Nothing opens it yet because no server answers.
+        void showPassword(ui::UiTree& tree) { m_windows.open(tree, ServerWindow::Password); }
 
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
@@ -133,6 +155,10 @@ namespace kr::menu {
         // The status line text and colour; `busy` disables Create, Find and Join.
         void setStatus(ui::UiTree& tree, const std::string& text, std::uint32_t color, bool busy);
         void updateButtons(ui::UiTree& tree);
+        // Reads the open window's events: Create, Connect and the Password buttons.
+        ServerListAction updateWindows(ui::UiTree& tree, const ui::UiUpdate& update);
+        // Joins the selected room or the typed address: no network, so it fails with a status message.
+        void attemptJoin(ui::UiTree& tree);
         void fillList(ui::UiTree& tree);
         // Fills the details panel from the selected room, or clears it without a selection or players.
         void showDetails(ui::UiTree& tree);
@@ -172,6 +198,10 @@ namespace kr::menu {
         std::string m_readyText;
         std::string m_refreshingText;
         std::string m_noServersText;
+        std::string m_notBuiltText;
+        std::string m_connectionFailedText;
+        ServerWindows m_windows;
+        HostRequest m_hostRequest;
         int m_selected = ui::kNoListKey;
         int m_sortColumn = -1; // the column last clicked, -1 before the first click
         bool m_sortDown = true;

@@ -256,7 +256,7 @@ namespace kr::menu {
             }
             break;
         case Page::ServerList:
-            if (input.wasPressed(platform::Key::Escape)) {
+            if (input.wasPressed(platform::Key::Escape) && !m_serverList.popupOpen()) {
                 show(Page::Main);
                 break;
             }
@@ -264,9 +264,7 @@ namespace kr::menu {
             case ServerListAction::Back:
                 show(Page::Main);
                 break;
-            case ServerListAction::Create: // the popups and the join are not built yet
-            case ServerListAction::Find:
-            case ServerListAction::Join:
+            case ServerListAction::Host: // the lobby page is not built yet; the page shows a status
             case ServerListAction::None:
                 break;
             }
