@@ -95,7 +95,9 @@ namespace kr::ui {
         Memo,       // its text is Control::text in Control::font, its scrolling in UiTree::columnList
         Minimap,    // the renderer's dynamic image over the box, the view edges in UiTree::m_minimapEdges
         Edit,       // a single-line text field, its state in UiTree::m_edits; the font is Control::font
-        PopUpMenu   // a context menu, drawn only while open; its state is in UiTree::m_popups
+        PopUpMenu,  // a context menu, drawn only while open; its state is in UiTree::m_popups
+        DropColumns // a dropdown over a column list, its state is in UiTree::m_dropCols; the caption font is
+                    // Control::font
     };
 
     struct Anchors {
@@ -300,6 +302,20 @@ namespace kr::ui {
         int thumbGrab = -1;       // where on the thumb a drag holds it, -1 when not dragging it
     };
 
+    // The state of a DropColumns (TKMDropColumns). `list` holds the columns, rows, header and selection of
+    // the open list (rows 20 px, header 24 px); the owner fills it like a ColumnList.
+    struct DropColumnsState {
+        ColumnListState list;
+        FontId listFont = FontId::Metal; // the cell font of the list and of the selected row in the box
+        int dropCount = 10;              // rows shown at most
+        int dropWidth = 0;               // the list's width, 0 = the box's
+        bool dropUp = false;             // the list opens above the box
+        bool autoClose = true;           // see UiTree::addDropColumns
+        std::string defaultCaption;      // drawn in the box while nothing is selected
+        std::vector<bool>
+            showWhenClosed; // per column, shorter = shown: the columns of the selected row in the box
+    };
+
     // The state of a radio group (TKMRadioGroup): the captions, one row each over the box's height.
     struct RadioState {
         std::vector<std::string> items;
@@ -433,6 +449,28 @@ namespace kr::ui {
         [[nodiscard]] int dropdownSelected(ControlId id) const { return m_drops.at(id).selected; }
         [[nodiscard]] bool dropdownOpen(ControlId id) const noexcept { return m_openDrop == id; }
 
+        // A DropColumns (TKMDropColumns): a dropdown whose list is a column list. The box is a bevel with the
+        // selected row's columns flagged in `showWhenClosed` (or the default caption) and a Height x Height
+        // arrow button; a left press on it opens the list right-aligned under it (above with `dropUp`),
+        // `min(dropCount, rows)` rows and the header high. A press on a row of the list selects it and
+        // reports `dropChanges` (the row index) when the selection changed and the column triggers a change;
+        // a press on a disabled cell selects nothing. The wheel and the scroll bar scroll, a press on the
+        // header reports `headerClicks`. With `autoClose` a press on a row, on the box or elsewhere, and Esc,
+        // close the list, and a press elsewhere is swallowed. Without it the list stays open and the rest of
+        // the tree stays live, only a press on the box closes it (the arrow shows GUI 591 meanwhile), and Esc
+        // does nothing. Shares the one open-list slot with the dropdown: opening one closes the other. An
+        // open list is drawn and hit last, above the whole tree. A disabled or empty one does not open.
+        // The box is 20 high.
+        ControlId addDropColumns(Box box, ControlId parent = kNoControl);
+        [[nodiscard]] DropColumnsState& dropColumns(ControlId id) { return m_dropCols.at(id); }
+        [[nodiscard]] const DropColumnsState& dropColumns(ControlId id) const { return m_dropCols.at(id); }
+        [[nodiscard]] bool dropColumnsOpen(ControlId id) const noexcept { return m_openDrop == id; }
+        void closeDropColumns(ControlId id) noexcept {
+            if (m_openDrop == id) {
+                m_openDrop = kNoControl;
+            }
+        }
+
         // A pop-up menu (TKMPopUpMenu), a short context list: rows of kPopUpRowHeight in Grey over a bevel
         // (back alpha 0.8), no header or scroll bar. The box is the control's own: set the width and the
         // texts with setPopUpMenuItems (the height follows, 20 per item), the position with openPopUpMenu
@@ -559,8 +597,23 @@ namespace kr::ui {
         [[nodiscard]] static Box trackStrip(const Control& c, Box abs);
         void setTrackValue(ControlId id, int value, UiUpdate& result);
         void pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result);
+        // The scroll bar part of a press or a drag on a list in `abs`; true while the held press is on the
+        // bar.
+        static bool pointListBar(ColumnListState& list, Box abs, int x, int y, bool press);
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
-        void drawColumnList(render::UiDrawList& list, ControlId id, Box abs) const;
+        void drawColumnList(render::UiDrawList& list, const ColumnListState& state, FontId font, Box abs,
+                            bool focused, bool dragging, float backAlpha) const;
+        // One row's cells at (x, rowY) over `width`; only the columns `only` flags when it is given.
+        void drawListCells(render::UiDrawList& list, const ColumnListState& state, FontId font,
+                           const ListRow& row, int x, int rowY, int width,
+                           const std::vector<bool>* only) const;
+        [[nodiscard]] int centredTextY(FontId font, std::string_view text, int top, int height) const;
+        void drawDropColumns(render::UiDrawList& list, const Control& c, const DropColumnsState& state,
+                             bool open, Box abs) const;
+        void drawDropArrow(render::UiDrawList& list, bool enabled, render::UiSpriteId sprite, Box abs) const;
+        [[nodiscard]] Box dropColumnsListBox(ControlId id) const;
+        // Opens, scrolls, selects in and closes a DropColumns; called while one is open or hovered.
+        void updateDropColumns(const platform::Input& input, int x, int y, UiUpdate& result);
         void drawRadio(render::UiDrawList& list, const Control& c, const RadioState& state, Box abs) const;
         // Whether (x, y) is on an item of a radio group: its row, up to the end of its caption.
         [[nodiscard]] bool radioContains(const Control& c, const RadioState& state, Box abs, int x,
@@ -606,6 +659,7 @@ namespace kr::ui {
         std::map<ControlId, ColumnListState> m_lists;
         std::map<ControlId, RadioState> m_radios;
         std::map<ControlId, DropState> m_drops;
+        std::map<ControlId, DropColumnsState> m_dropCols;
         std::map<ControlId, ChartState> m_charts;
         std::map<ControlId, std::vector<Box>> m_minimapEdges;
         std::map<ControlId, EditBox> m_edits;

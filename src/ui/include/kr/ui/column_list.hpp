@@ -18,6 +18,9 @@ namespace kr::ui {
         std::string header;
         render::UiSpriteId glyph = render::kNoUiSprite;
         TextAlign align = TextAlign::Left; // of the cells
+        // A DropColumns reports a press that changes the selection only when it lands on a cell of a column
+        // with this set (Remake's TriggerOnChange); the selection changes either way.
+        bool triggersChange = true;
     };
 
     // A row is its stable user `key` (the owner's id, not the display position) and one string per column.

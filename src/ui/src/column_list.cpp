@@ -100,17 +100,12 @@ namespace kr::ui {
         return id;
     }
 
-    // Remake's UpdateItemIndex: the selection follows the pointer on the press and while the button is held;
-    // a point past the last row keeps it. A header press reports a sort request instead. A memo has only the
-    // scroll bar part.
-    void UiTree::pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result) {
-        ColumnListState& list = m_lists.at(id);
-        const Box abs = absoluteBox(id);
+    bool UiTree::pointListBar(ColumnListState& list, Box abs, int x, int y, bool press) {
         const int height = abs.height;
-        const int barX = abs.x + abs.width - kScrollBarWidth;
         const int trackY = abs.y + kScrollBarWidth;
         if (press) {
-            list.onScrollBar = list.hasScrollBar(height) && abs.contains(x, y) && x >= barX;
+            list.onScrollBar =
+                list.hasScrollBar(height) && abs.contains(x, y) && x >= abs.x + abs.width - kScrollBarWidth;
             list.thumbGrab = -1;
             if (list.onScrollBar) {
                 // The arrows step a row; on the track the thumb's centre jumps to the pointer and a drag
@@ -125,10 +120,19 @@ namespace kr::ui {
                 }
             }
         }
-        if (list.onScrollBar) {
-            if (list.thumbGrab >= 0) {
-                list.scrollTo(list.rowAtThumbTop(y - trackY - list.thumbGrab, height), height);
-            }
+        if (list.onScrollBar && list.thumbGrab >= 0) {
+            list.scrollTo(list.rowAtThumbTop(y - trackY - list.thumbGrab, height), height);
+        }
+        return list.onScrollBar;
+    }
+
+    // Remake's UpdateItemIndex: the selection follows the pointer on the press and while the button is held;
+    // a point past the last row keeps it. A header press reports a sort request instead. A memo has only the
+    // scroll bar part.
+    void UiTree::pointColumnList(ControlId id, int x, int y, bool press, UiUpdate& result) {
+        ColumnListState& list = m_lists.at(id);
+        const Box abs = absoluteBox(id);
+        if (pointListBar(list, abs, x, y, press)) {
             return;
         }
         if (m_controls[id].kind == ControlKind::Memo) {
