@@ -60,6 +60,7 @@ namespace kr::menu {
             data::MenuMemory memory = m_singleMap.memory();
             memory.lastSave = m_load.lastSave();
             memory.lastCampaign = m_campaigns.lastCampaign();
+            m_serverList.storeFields(m_tree, memory);
             return memory;
         }
 
