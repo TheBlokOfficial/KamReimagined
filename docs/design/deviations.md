@@ -81,6 +81,10 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#71 Dziennik komunikatów:** przeczytany wpis (szary) nie reaguje na najechanie kursorem; w Remake'u najechanie przyciemnia go jeszcze bardziej. Kliknięcie działa tak samo.
 <a id="d76"></a>
 - **#76 Język głosu:** zmiana języka w opcjach działa od razu, bez restartu (Remake wymaga restartu); głos podąża za językiem tekstu (przyjęte przez właściciela).
+<a id="d91"></a>
+- **#91 Lista serwerów bez serwera głównego:** w miejscu ogłoszeń stały tekst „Serwer główny jest niedostępny. Gra wielosobowa przez internet nie jest jeszcze gotowa.” zamiast „Loading announcements...” i tekstu z serwera; panel szczegółów serwera to zwykły panel bez przewijania (Remake dodaje pasek tylko w oknie niższym niż 768 px). Przyjęte przez właściciela 11.12.
+<a id="d92"></a>
+- **#92 Pusty lub błędny port:** pusty, nieliczbowy, 0 albo większy niż 65535 port przyjmuje domyślne 56789; Remake w tym miejscu kończy się wyjątkiem.
 
 ## Gospodarka
 
