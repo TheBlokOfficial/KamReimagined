@@ -37,7 +37,7 @@
           └──────────────────────────────────────────────────┘
 ```
 
-Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` jest tylko planowany; w `src/` go nie ma.
+Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` (wiadomości i transport; na razie tylko pętla zwrotna w procesie) leży obok `content`, zależy od `core` i `sim`.
 
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
@@ -48,7 +48,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |
 | `audio` | Dźwięki i muzyka (miniaudio), neutralne bufory PCM i własne słownictwo `Cue`/`Music`; nie zna `sim` ani `data`, [ADR-0028](../decisions/0028-sound.md) | core |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
-| `net` | Lobby, transport, lockstep (wymiana komend, sumy kontrolne) | core, sim |
+| `net` | Wiadomości sieciowe (zamiary i paczki komend tury), transport z pętlą zwrotną; później lobby i sumy kontrolne; prawdziwa sieć (ENet) w fazie 8, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, sim |
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md); adapter kontrolerów `ai` do pętli komend i ich zapis (`controller_set`) | core, data, sim, ai |
 | `ai` | Gracze komputerowi: kontrolery czytające tylko `sim::PlayerView` swojej ręki i wydające zwykłe komendy gracza przez przypięty do ręki sink; nie włącza `kr/sim/world.hpp` (test `ai.boundary.no_world_include`), [ADR-0030](../decisions/0030-enemy-ai.md) | core, data, sim |
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
@@ -82,8 +82,7 @@ Decyzje orkiestratora (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w
   `sim::Command`, a `sim` raportuje przez `WorldEvent` i odczyty stanu. Co wymaga zegara, `float`, okna lub dialogu
   plików, leży nad `sim`. Co zmienia wynik meczu (cele, rozkazy AI, mgła jako reguła), musi być deterministyczne,
   zapisane i w haszu, więc jest w `sim` albo wchodzi jako komenda.
-- **Moduły jeszcze nieistniejące.** W `src/` nie ma `net` (lobby i lockstep; wymaga biblioteki sieciowej, czyli zgody
-  na nową zależność), `hud` (panele i wejście zostają w `game`) ani `editor` (edytor map jest w `game`). Wydzielenie
+- **Moduły jeszcze nieistniejące.** W `src/` nie ma `hud` (panele i wejście zostają w `game`) ani `editor` (edytor map jest w `game`). Wydzielenie
   któregokolwiek, jak każdy nowy moduł lub krawędź, wymaga ADR-a.
 - **Format map i misji.** Gra czyta w runtime formaty Remake'a `.map` i `.dat` misji, kopiowane przy konfiguracji
   CMake do `Maps/` i `Campaigns/` gry, jako skrót prototypu; sprite'y, definicje, teksty, czcionki i dźwięk czyta z paczek
