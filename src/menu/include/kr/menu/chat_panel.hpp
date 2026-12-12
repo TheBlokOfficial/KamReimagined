@@ -7,6 +7,7 @@
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,9 +17,17 @@ namespace kr::menu {
     // The chat of the lobby page: the message memo, the recipient button with its pop-up menu, and the edit
     // with its outline, below the players panel. The ChatLog behind it lives as long as the panel, so the
     // text and the mode survive the lobby being left and entered again. A post is shown as the sender's own
-    // line at once (the loopback room: no network yet).
+    // line at once (the loopback room), or, in external mode, handed back to the caller and shown only when
+    // the room relays it (addReceived).
     class ChatPanel {
     public:
+        // A post the player entered in external mode; `target` is the whispered row, -1 for other modes.
+        struct Post {
+            ChatMode mode = ChatMode::All;
+            int target = -1;
+            std::string text;
+        };
+
         // Builds the widgets in `page`; they are laid out by update() from the first frame on.
         ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
 
@@ -28,14 +37,24 @@ namespace kr::menu {
         // Appends a line as given, without a sender prefix.
         void addSystemLine(ui::UiTree& tree, std::string line);
 
+        // External mode: update() returns an accepted post instead of showing it as the sender's own line.
+        void setExternal(bool external) noexcept { m_external = external; }
+
+        // Appends a line the room relayed: sent by the human in row `senderRow` of `players` (a row that is
+        // no human shows an empty name) in `mode`; a whisper is shown as sent to the viewer.
+        void addReceived(ui::UiTree& tree, const LobbyPlayers& players, int senderRow, ChatMode mode,
+                         std::string_view text);
+
         // Lays the panel out for `players` as the viewer sees them: the memo below the players panel (whose
         // height follows the spectators), and the recipient reset to All when it no longer exists (Team
         // without a team, Spectators for a non-spectator, a whisper to a player who left). Then handles this
         // frame's input: Enter in the edit posts it when ChatLog allows (`nowMs`, milliseconds, a monotonic
         // clock), Up and Down browse the sent texts, a click on the button opens the recipient menu and a
-        // menu choice switches the mode.
-        void update(ui::UiTree& tree, const platform::Input& input, const ui::UiUpdate& update,
-                    const LobbyPlayers& players, std::int64_t nowMs);
+        // menu choice switches the mode. In external mode the accepted post is returned (the edit is
+        // cleared).
+        [[nodiscard]] std::optional<Post> update(ui::UiTree& tree, const platform::Input& input,
+                                                 const ui::UiUpdate& update, const LobbyPlayers& players,
+                                                 std::int64_t nowMs);
 
     private:
         // The tags of the recipient menu's rows.
@@ -45,9 +64,11 @@ namespace kr::menu {
 
         void layout(ui::UiTree& tree, const LobbyPlayers& players);
         void openMenu(ui::UiTree& tree, const LobbyPlayers& players);
-        void post(ui::UiTree& tree, const LobbyPlayers& players, std::int64_t nowMs);
+        [[nodiscard]] std::optional<Post> post(ui::UiTree& tree, const LobbyPlayers& players,
+                                               std::int64_t nowMs);
         void appendLine(ui::UiTree& tree, std::string line);
 
+        bool m_external = false;
         ChatLog m_log;
         ChatLabels m_labels;
         std::vector<int> m_menuTags;

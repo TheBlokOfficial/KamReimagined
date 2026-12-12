@@ -24,6 +24,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -131,8 +132,14 @@ namespace kr::menu {
         }
 
         // The multiplayer lobby as `role` in `room` with `players` in the Players panel; Back returns to the
-        // server list.
-        void showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players);
+        // server list. With `external` the room lives outside the menu (LobbyPage::open): update() returns
+        // the player's lobby actions as LobbyRequests and the shell feeds the room's answers back through
+        // setLobbyPlayers() and addLobbyChatLine().
+        void showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players, bool external = false);
+        void setLobbyPlayers(LobbyPlayers players) { m_lobby.setPlayers(m_tree, std::move(players)); }
+        void addLobbyChatLine(int senderRow, ChatMode mode, std::string_view text) {
+            m_lobby.addChatLine(m_tree, senderRow, mode, text);
+        }
 
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
