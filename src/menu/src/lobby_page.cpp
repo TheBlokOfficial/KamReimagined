@@ -37,7 +37,7 @@ namespace kr::menu {
     }
 
     LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                         const data::MenuMemory& memory)
+                         const data::MenuMemory& memory, const content::MapCatalog& mpMaps)
         : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
           m_disconnectText(texts.text(kDisconnectText)), m_lastPassword(memory.lastPassword) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
@@ -50,6 +50,7 @@ namespace kr::menu {
         m_playersView.emplace(tree, m_players, m_playersBevel, texts);
         m_setup = tree.addPanel({kSetupX, kTitleY, kSetupWidth, kSetupHeight}, page);
         tree.addBevel({0, 0, kSetupWidth, kSetupHeight}, m_setup);
+        m_setupPanel.emplace(tree, m_setup, texts, mpMaps);
 
         m_back =
             tree.addMenuButton({kBackX, kButtonsY, kButtonWidth, kButtonHeight}, texts.text(kBackText), page);
@@ -71,6 +72,7 @@ namespace kr::menu {
         start.text = host ? m_startText : m_readyText;
         start.enabled = !host;
         tree.control(m_settings).visible = host;
+        m_setupPanel->setHost(tree, host);
     }
 
     void LobbyPage::setPlayers(ui::UiTree& tree, LobbyPlayers players) {
@@ -93,6 +95,17 @@ namespace kr::menu {
             return LobbyAction::None;
         }
         const bool host = m_role == LobbyRole::Host;
+        if (m_setupPanel->update(tree, update) == SetupEvent::MapChanged) {
+            // A new map clears the locations the players had picked (they were numbers of the old map).
+            const content::MapEntry* map = m_setupPanel->selectedMap();
+            m_playersModel.locationNames = m_setupPanel->setup().locationNames;
+            m_playersModel.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
+            for (LobbySlot& slot : m_playersModel.slots) {
+                slot.location = slot.location > 0 ? 0 : slot.location;
+                slot.hasMap = map != nullptr;
+            }
+            m_playersView->show(tree, m_playersModel, host);
+        }
         if (const PlayersEvent event = m_playersView->update(tree, update);
             event.kind != PlayersEventKind::None) {
             // Shown again even when refused, so the control that moved goes back to the model.

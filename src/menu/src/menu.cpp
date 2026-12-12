@@ -20,11 +20,12 @@ namespace kr::menu {
     }
 
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-               const content::ImportData& importData, const content::MapPreviewRules& previewRules,
-               const data::MenuMemory& memory, data::Settings& settings, const LanguageList& languages,
-               std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
-               content::CampaignCatalog campaigns, std::vector<std::string> campaignImageFolders,
-               bool unlockCampaigns, const data::AreaAccess& access, bool developerMode, core::Logger& log)
+               const content::MapCatalog& mpMaps, const content::ImportData& importData,
+               const content::MapPreviewRules& previewRules, const data::MenuMemory& memory,
+               data::Settings& settings, const LanguageList& languages, std::filesystem::path savesDir,
+               std::optional<std::uint64_t> fingerprint, content::CampaignCatalog campaigns,
+               std::vector<std::string> campaignImageFolders, bool unlockCampaigns,
+               const data::AreaAccess& access, bool developerMode, core::Logger& log)
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
@@ -42,7 +43,7 @@ namespace kr::menu {
           m_load(m_tree, m_pages[static_cast<std::size_t>(Page::Load)], texts, std::move(savesDir),
                  fingerprint, memory.lastSave, log),
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
-          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory) {
+          m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory, mpMaps) {
         for (const data::LocaleInfo& locale : languages.locales) {
             if (locale.code == languages.current) {
                 m_hostFlagSprite = locale.flagSpriteId;

@@ -73,6 +73,9 @@ namespace kr::content {
             texts.playableAsSp = info->playableAsSp;
             texts.special = info->special;
             texts.blockColorSelection = info->blockColorSelection;
+            texts.coop = info->coop;
+            texts.blockTeamSelection = info->blockTeamSelection;
+            texts.blockFullMapPreview = info->blockFullMapPreview;
             return texts;
         }
 

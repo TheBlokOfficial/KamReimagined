@@ -10,6 +10,8 @@ kr_add_module(menu
         src/load_page.cpp
         src/lobby_page.cpp
         src/lobby_players.cpp
+        src/lobby_setup.cpp
+        src/lobby_setup_panel.cpp
         src/loading_screen.cpp
         src/main_page.cpp
         src/menu.cpp

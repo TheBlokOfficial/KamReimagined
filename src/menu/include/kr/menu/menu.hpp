@@ -40,7 +40,7 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        // `maps` are listed on the single map page; `importData` gives the location flag colours and
+        // `maps` are listed on the single map page, `mpMaps` in the lobby's map list; `importData` gives the location flag colours and
         // `previewRules` the ids of the .dat scripts for the map preview; `memory` is
         // what the single map page reopens on; `settings` are the shell's, which the options page shows and
         // edits in place (they must outlive the menu); languages are its language rows. `campaigns` are
@@ -49,7 +49,7 @@ namespace kr::menu {
         // keeps closed (ADR-0033); `developerMode` is the mode in force, shown by the Options page; `log`
         // must outlive the menu.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-             const content::ImportData& importData, const content::MapPreviewRules& previewRules,
+             const content::MapCatalog& mpMaps, const content::ImportData& importData, const content::MapPreviewRules& previewRules,
              const data::MenuMemory& memory, data::Settings& settings, const LanguageList& languages,
              std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
              content::CampaignCatalog campaigns, std::vector<std::string> campaignImageFolders,

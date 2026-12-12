@@ -40,8 +40,10 @@ namespace kr::menu {
         bool hostDoesSetup = false;
         bool randomizeTeamLocations = false;
         bool passwordSet = false;
-        bool mapSelected = false;               // a map that allows teams is chosen: enables the team boxes
-        std::vector<std::string> locationNames; // map locations 1..n, empty without a map
+        bool mapSelected = false; // a map that allows teams is chosen: enables the team boxes
+        // The locations a human can play, each named with its real number; slot.location n is the n-th of
+        // them. Empty without a map.
+        std::vector<std::string> locationNames;
     };
 
     // The lobby of a host alone: the host in row 0 (ready, ping 0), every other slot open.
