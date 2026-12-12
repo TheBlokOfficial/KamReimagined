@@ -95,8 +95,8 @@ TEST_CASE("pendingHouse: the folded queue equals the state the sim reaches", "[g
     world.enqueue(0, sim::SetDeliveryMode{store, sim::DeliveryMode::TakeOut});
     world.enqueue(1, sim::SetRepair{store, true}); // another hand's: dropped
 
-    const sim::House smithyView = *kr::game::pendingHouse(world, smithy);
-    const sim::House storeView = *kr::game::pendingHouse(world, store);
+    const sim::House smithyView = *kr::game::pendingHouse(world, world.pendingCommands(), smithy);
+    const sim::House storeView = *kr::game::pendingHouse(world, world.pendingCommands(), store);
     world.tick();
     const sim::House& smithyAfter = *world.houses().get(smithy);
     const sim::House& storeAfter = *world.houses().get(store);
@@ -125,7 +125,7 @@ TEST_CASE("pendingHouse: a queued rally point shows before the tick, an unreacha
     world.enqueue(0, sim::SetRallyPoint{barracks, tile});
     world.enqueue(0, sim::SetRallyPoint{barracks, sim::TilePos{.x = 40, .y = 40}}); // off the map: dropped
     world.enqueue(1, sim::SetRallyPoint{barracks, sim::TilePos{.x = 9, .y = 12}});  // another hand's: dropped
-    const sim::House view = *kr::game::pendingHouse(world, barracks);
+    const sim::House view = *kr::game::pendingHouse(world, world.pendingCommands(), barracks);
     CHECK(view.rallyPoint == tile);
     CHECK_FALSE(world.houses().get(barracks)->rallyPoint); // the sim has not run it yet
 
@@ -144,9 +144,11 @@ TEST_CASE("pendingUnitChoice: a queued choice shows before the tick, one off the
     world.enqueue(0,
                   sim::SetUnitChoice{.building = sim::UnitChooser::Barracks, .unitType = builder}); // dropped
     world.enqueue(0, sim::SetUnitChoice{.building = sim::UnitChooser::School, .unitType = builder});
-    CHECK(kr::game::pendingUnitChoice(world, 0, sim::UnitChooser::Barracks) == axeFighter);
-    CHECK(kr::game::pendingUnitChoice(world, 0, sim::UnitChooser::School) == builder);
-    CHECK(kr::game::pendingUnitChoice(world, 1, sim::UnitChooser::Barracks) ==
+    CHECK(kr::game::pendingUnitChoice(world, world.pendingCommands(), 0, sim::UnitChooser::Barracks) ==
+          axeFighter);
+    CHECK(kr::game::pendingUnitChoice(world, world.pendingCommands(), 0, sim::UnitChooser::School) ==
+          builder);
+    CHECK(kr::game::pendingUnitChoice(world, world.pendingCommands(), 1, sim::UnitChooser::Barracks) ==
           world.unitChoice(1, sim::UnitChooser::Barracks)); // another hand's queue is not this one's
 
     world.tick();
@@ -164,8 +166,8 @@ TEST_CASE("pendingWareDistribution: the last queued value shows before the tick,
     world.enqueue(0,
                   sim::SetWareDistribution{.ware = 0, .house = 0, .value = 9}); // above the maximum: dropped
     world.enqueue(1, sim::SetWareDistribution{.ware = 0, .house = 0, .value = 0});
-    CHECK(kr::game::pendingWareDistribution(world, 0, 0, 0) == 4);
-    CHECK(kr::game::pendingWareDistribution(world, 1, 0, 0) == 0);
+    CHECK(kr::game::pendingWareDistribution(world, world.pendingCommands(), 0, 0, 0) == 4);
+    CHECK(kr::game::pendingWareDistribution(world, world.pendingCommands(), 1, 0, 0) == 0);
     CHECK(world.wareDistribution(0, 0, 0) == 3); // the sim has not run it yet
 
     world.tick();
@@ -189,7 +191,7 @@ TEST_CASE("housePanelModel: a queued ware block shows before the tick and a seco
     CHECK_FALSE(world.houses().get(store)->notAccept[3]); // the sim has not run it yet
 
     // The click handler flips what the view shows: refused now, so the next command accepts again.
-    const sim::House view = *kr::game::pendingHouse(world, store);
+    const sim::House view = *kr::game::pendingHouse(world, world.pendingCommands(), store);
     world.enqueue(0, sim::SetHouseAccept{.house = store, .ware = 3, .accept = view.notAccept[3]});
     model = kr::game::housePanelModel(world, store, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
@@ -205,10 +207,10 @@ TEST_CASE("PendingPlans: a queued house plan blocks a second plan on its tiles, 
     const auto valid = [&world](const kr::game::PendingPlans& plans) {
         return sim::checkHousePlan(world, plans, 0, kSmithy, 8, 8).valid;
     };
-    REQUIRE(valid(kr::game::PendingPlans(world)));
+    REQUIRE(valid(kr::game::PendingPlans(world, world.pendingCommands())));
 
     world.enqueue(0, place);
-    const kr::game::PendingPlans queued(world);
+    const kr::game::PendingPlans queued(world, world.pendingCommands());
     CHECK_FALSE(valid(queued));
     REQUIRE(queued.addedHouses().size() == 1);
     CHECK(queued.addedHouses()[0].x == 8);
@@ -218,12 +220,12 @@ TEST_CASE("PendingPlans: a queued house plan blocks a second plan on its tiles, 
     // view.
     world.tick();
     REQUIRE(world.housePlans().size() == 1);
-    const kr::game::PendingPlans real(world);
+    const kr::game::PendingPlans real(world, world.pendingCommands());
     CHECK_FALSE(valid(real));
     CHECK(real.addedHouses().empty());
 
     world.enqueue(0, sim::RemoveHousePlan{.tile = {8, 8}});
-    const kr::game::PendingPlans removing(world);
+    const kr::game::PendingPlans removing(world, world.pendingCommands());
     CHECK(valid(removing));
     CHECK(removing.removedHouses().size() == 1);
     CHECK(removing.plansAt({8, 8}).empty());
@@ -235,10 +237,30 @@ TEST_CASE("PendingPlans: a queued place and remove cancel, a plan the sim would 
     world.enqueue(0, sim::PlaceHousePlan{.type = kSmithy, .x = 8, .y = 8});
     world.enqueue(0, sim::PlaceHousePlan{.type = kSmithy, .x = 8, .y = 8}); // refused: the tile is planned
     world.enqueue(1, sim::RemoveHousePlan{.tile = {8, 8}}); // another hand's: nothing to remove
-    CHECK(kr::game::PendingPlans(world).addedHouses().size() == 1);
+    CHECK(kr::game::PendingPlans(world, world.pendingCommands()).addedHouses().size() == 1);
 
     world.enqueue(0, sim::RemoveHousePlan{.tile = {8, 8}});
-    const kr::game::PendingPlans plans(world);
+    const kr::game::PendingPlans plans(world, world.pendingCommands());
     CHECK(plans.addedHouses().empty());
     CHECK(plans.plansAt({8, 8}).empty());
+}
+
+// The views read the span they are given, not the world's queue: a command held outside the world (not yet
+// sealed into a tick) still shows.
+TEST_CASE("pending views: a command only in the extra queue span is folded", "[game][pending]") {
+    sim::World world = makeWorld();
+    const auto store = world.insertBuiltHouse(kStore, 0, 10, 8);
+    REQUIRE_FALSE(store.empty());
+
+    std::vector<sim::IssuedCommand> queue(world.pendingCommands().begin(), world.pendingCommands().end());
+    queue.push_back({.hand = 0, .command = sim::SetHouseAccept{.house = store, .ware = 3, .accept = false}});
+    queue.push_back({.hand = 0, .command = sim::PlaceHousePlan{.type = kSmithy, .x = 8, .y = 8}});
+
+    CHECK(kr::game::pendingHouse(world, queue, store)->notAccept[3]);
+    CHECK_FALSE(kr::game::pendingHouse(world, world.pendingCommands(), store)->notAccept[3]);
+
+    const kr::game::PendingPlans plans(world, queue);
+    CHECK(plans.addedHouses().size() == 1);
+    CHECK(plans.plansAt({8, 8}).size() == 1);
+    CHECK(kr::game::PendingPlans(world, world.pendingCommands()).addedHouses().empty());
 }
