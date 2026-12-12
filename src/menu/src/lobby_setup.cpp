@@ -41,6 +41,32 @@ namespace kr::menu {
         return false;
     }
 
+    std::string lobbySpeedText(int step) {
+        const int tenths = 10 + std::clamp(step, 0, kLobbySpeedSteps);
+        return "x" + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
+    }
+
+    bool canStartMatch(const LobbyPlayers& players, const content::MapEntry* map) {
+        if (map == nullptr) {
+            return false;
+        }
+        bool anyPlayer = false;
+        for (const LobbySlot& slot : players.slots) {
+            if (slot.kind == LobbySlotKind::Human && !(slot.ready && slot.hasMap)) {
+                return false;
+            }
+            anyPlayer = anyPlayer ||
+                        ((slot.kind == LobbySlotKind::Human && !slot.spectator) ||
+                         slot.kind == LobbySlotKind::ClassicAi || slot.kind == LobbySlotKind::AdvancedAi);
+        }
+        if (anyPlayer) {
+            return true;
+        }
+        return std::ranges::any_of(map->locations.locations, [](const content::LocationInfo& location) {
+            return !location.canBeHuman && (location.canBeClassicAI || location.canBeAdvancedAI);
+        });
+    }
+
     int humanLocationCount(const content::MapEntry& entry) {
         int count = 0;
         for (const content::LocationInfo& location : entry.locations.locations) {

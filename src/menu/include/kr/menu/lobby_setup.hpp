@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/menu/lobby_players.hpp>
 
 #include <span>
 #include <string>
@@ -23,7 +24,23 @@ namespace kr::menu {
         // "Location N" for each location of the chosen map a human can play, in location order; empty without
         // a map.
         std::vector<std::string> locationNames;
+
+        // Match options. The speed bars hold 0..kLobbySpeedSteps, the multiplier is 1 + step / 10. The game
+        // has no peacetime, so the peacetime stays 0 and its speed bar is unused.
+        int peacetime = 0;    // minutes
+        int speedPt = 0;      // game speed step during peacetime
+        int speedAfterPt = 0; // game speed step of the match
     };
+
+    inline constexpr int kLobbySpeedSteps = 15;
+
+    // The text of a speed bar's thumb for `step`: "x1.0" for step 0 up to "x2.5".
+    [[nodiscard]] std::string lobbySpeedText(int step);
+
+    // Whether the host's Start button is enabled: a map is chosen, every human (spectators too) is ready and
+    // has the map, and at least one slot is a player or an AI. With only spectators the map must have a
+    // location only an AI can take.
+    [[nodiscard]] bool canStartMatch(const LobbyPlayers& players, const content::MapEntry* map);
 
     // Whether the lobby lists `entry` under `type` (Remake's filter): Building is not fight, not coop and not
     // special; Fighting is fight, not coop, not special; Coop is coop; Special is special. Random and Saved

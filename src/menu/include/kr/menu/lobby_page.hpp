@@ -85,6 +85,9 @@ namespace kr::menu {
         [[nodiscard]] ui::ControlId settingsButton() const noexcept { return m_settings; }
 
     private:
+        // Enables the host's Start button by canStartMatch.
+        void refreshStart(ui::UiTree& tree);
+
         ui::ControlId m_page;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_players = ui::kNoControl;

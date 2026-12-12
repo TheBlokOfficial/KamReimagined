@@ -74,12 +74,20 @@ namespace kr::menu {
         start.enabled = !host;
         tree.control(m_settings).visible = host;
         m_setupPanel->setHost(tree, host);
+        refreshStart(tree);
+    }
+
+    void LobbyPage::refreshStart(ui::UiTree& tree) {
+        if (m_role == LobbyRole::Host) {
+            tree.control(m_start).enabled = canStartMatch(m_playersModel, m_setupPanel->selectedMap());
+        }
     }
 
     void LobbyPage::setPlayers(ui::UiTree& tree, LobbyPlayers players) {
         m_playersModel = std::move(players);
         m_playersModel.passwordSet = !m_room.password.empty();
         m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+        refreshStart(tree);
     }
 
     LobbyAction LobbyPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
@@ -96,7 +104,18 @@ namespace kr::menu {
             return LobbyAction::None;
         }
         const bool host = m_role == LobbyRole::Host;
-        if (m_setupPanel->update(tree, update) == SetupEvent::MapChanged) {
+        const SetupEvent setupEvent = m_setupPanel->update(tree, update);
+        if (setupEvent == SetupEvent::OptionsChanged) {
+            // A changed option takes back the guests' ready state; the host stays ready.
+            for (int row = 0; row < kLobbySlots; ++row) {
+                LobbySlot& slot = m_playersModel.slots[static_cast<std::size_t>(row)];
+                if (slot.kind == LobbySlotKind::Human && !slot.spectator && row != m_playersModel.hostRow) {
+                    slot.ready = false;
+                }
+            }
+            m_playersView->show(tree, m_playersModel, host);
+        }
+        if (setupEvent == SetupEvent::MapChanged) {
             // A new map clears the locations the players had picked (they were numbers of the old map).
             const content::MapEntry* map = m_setupPanel->selectedMap();
             m_playersModel.locationNames = m_setupPanel->setup().locationNames;
@@ -113,6 +132,7 @@ namespace kr::menu {
             static_cast<void>(applyPlayersEvent(m_playersModel, host, event));
             m_playersView->show(tree, m_playersModel, host);
         }
+        refreshStart(tree);
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
