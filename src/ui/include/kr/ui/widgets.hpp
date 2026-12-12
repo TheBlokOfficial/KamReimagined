@@ -42,7 +42,7 @@ namespace kr::ui {
 
     // The fonts a control can name; `game` and `mini` are tinted by the text colour, the rest multiplied
     // (ADR-0010 point 7).
-    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Antiqua, Count };
+    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Antiqua, Arial, Count };
     inline constexpr std::size_t kFontCount = static_cast<std::size_t>(FontId::Count);
 
     struct UiFont {
@@ -598,6 +598,9 @@ namespace kr::ui {
         // overload takes the time in milliseconds so a test can drive it.
         [[nodiscard]] UiUpdate update(const platform::Input& input);
         [[nodiscard]] UiUpdate update(const platform::Input& input, std::int64_t nowMs);
+
+        // The clock of the last update() in milliseconds; 0 before the first.
+        [[nodiscard]] std::int64_t nowMs() const noexcept { return m_nowMs; }
 
         // The list the keyboard drives (Up, Down, PgUp, PgDn, Home, End move the selection, Enter activates
         // it); kNoControl for none. The owner sets it while its page is shown.

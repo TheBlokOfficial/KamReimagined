@@ -1,0 +1,219 @@
+#include <kr/menu/chat_panel.hpp>
+#include <kr/menu/server_list_page.hpp>
+#include <kr/ui/text_layout.hpp>
+
+#include <algorithm>
+#include <utility>
+
+namespace kr::menu {
+
+    namespace {
+
+        // Remake's layout on the 1024 x 768 menu panel.
+        constexpr int kLeft = 30;
+        constexpr int kWidth = 690;
+        constexpr int kPlayersTop = 61; // the players panel the memo sits under
+        constexpr int kMemoGap = 5;
+        constexpr int kPostY = 696;
+        constexpr int kPostHeight = 22;
+        constexpr int kMemoBottom = kPostY - 2;
+        constexpr int kButtonMinWidth = 80;
+        constexpr int kButtonPadding = 10;
+        constexpr int kEditGap = 4;
+        constexpr int kMenuWidth = 140;
+        constexpr int kFrameWidth = 2;
+        constexpr std::uint32_t kTeamOutline = 0xFF66FF66U;
+        constexpr std::uint32_t kWhisperOutline = 0xFF00B9FFU;
+
+        // Texts of the game's libx.
+        constexpr std::uint32_t kAllText = 578;
+        constexpr std::uint32_t kTeamText = 579;
+        constexpr std::uint32_t kWhisperText = 765;
+        constexpr std::uint32_t kSpectatorsText = 794;
+
+        ChatName nameOf(const LobbySlot& slot) {
+            return {slot.name, slot.colorAbgr != 0 ? flagTextColor(slot.colorAbgr) : 0U};
+        }
+
+        bool isHuman(const LobbyPlayers& players, int row) {
+            return row >= 0 && row < kLobbySlots &&
+                   players.slots[static_cast<std::size_t>(row)].kind == LobbySlotKind::Human;
+        }
+
+    }
+
+    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
+        : m_labels{texts.text(kAllText), texts.text(kTeamText), texts.text(kSpectatorsText),
+                   texts.text(kWhisperText)} {
+        m_memo = tree.addMemo({kLeft, 0, kWidth, 0}, ui::FontId::Arial, page);
+        m_button =
+            tree.addFlatButton({kLeft, kPostY, kButtonMinWidth, kPostHeight}, render::kNoUiSprite, page);
+        tree.control(m_button).font = ui::FontId::Grey;
+        m_edit = tree.addEdit(
+            {kLeft + kButtonMinWidth + kEditGap, kPostY, kWidth - kButtonMinWidth - kEditGap, kPostHeight},
+            page);
+        ui::Control& edit = tree.control(m_edit);
+        edit.font = ui::FontId::Arial;
+        edit.markup = ui::MarkupMode::Show;
+        tree.setEditLimits(m_edit, ui::UiTree::kEditDefaultMax, ui::AllowedChars::Chat);
+        m_frame = tree.addFrame(edit.box, page);
+        ui::Control& frame = tree.control(m_frame);
+        frame.frameWidth = kFrameWidth;
+        frame.visible = false;
+        m_menu = tree.addPopUpMenu(page, ui::PopUpMode::ActOnMouseDownNMove);
+    }
+
+    void ChatPanel::showLatest(ui::UiTree& tree) const {
+        tree.scrollMemoDown(m_memo);
+    }
+
+    void ChatPanel::addSystemLine(ui::UiTree& tree, std::string line) {
+        appendLine(tree, std::move(line));
+    }
+
+    void ChatPanel::appendLine(ui::UiTree& tree, std::string line) {
+        if (m_log.addLine(line)) {
+            tree.setMemoText(m_memo, m_log.text());
+            tree.scrollMemoDown(m_memo);
+        } else {
+            tree.appendMemoLine(m_memo, line);
+        }
+    }
+
+    void ChatPanel::layout(ui::UiTree& tree, const LobbyPlayers& players) {
+        const LobbySlot& me =
+            players.slots[static_cast<std::size_t>(std::clamp(players.myRow, 0, kLobbySlots - 1))];
+        const bool lost = (m_log.mode == ChatMode::Team && me.team == 0) ||
+                          (m_log.mode == ChatMode::Spectators && !me.spectator) ||
+                          (m_log.mode == ChatMode::Whisper &&
+                           (!isHuman(players, m_log.whisperTarget) || m_log.whisperTarget == players.myRow));
+        if (lost) {
+            m_log.mode = ChatMode::All;
+            m_log.whisperTarget = -1;
+        }
+
+        std::string caption;
+        std::uint32_t outline = 0;
+        switch (m_log.mode) {
+        case ChatMode::All:
+            caption = m_labels.all;
+            break;
+        case ChatMode::Team:
+            caption = std::string(kChatTeamTag) + m_labels.team;
+            outline = kTeamOutline;
+            break;
+        case ChatMode::Spectators:
+            caption = std::string(kChatTeamTag) + m_labels.spectators;
+            outline = kTeamOutline;
+            break;
+        case ChatMode::Whisper:
+            caption = coloredName(nameOf(players.slots[static_cast<std::size_t>(m_log.whisperTarget)]));
+            outline = kWhisperOutline;
+            break;
+        }
+        if (caption != m_caption) {
+            m_caption = caption;
+            const ui::UiFont& font = tree.assets().fonts[static_cast<std::size_t>(ui::FontId::Grey)];
+            const int textWidth =
+                font.font != nullptr ? ui::measureText(*font.font, font.atlasSet, caption).width : 0;
+            const int buttonWidth = std::max(kButtonMinWidth, textWidth + kButtonPadding);
+            ui::Control& button = tree.control(m_button);
+            button.text = std::move(caption);
+            button.box.width = buttonWidth;
+            ui::Control& edit = tree.control(m_edit);
+            edit.box.x = kLeft + buttonWidth + kEditGap;
+            edit.box.width = kWidth - buttonWidth - kEditGap;
+            ui::Control& frame = tree.control(m_frame);
+            frame.box = edit.box;
+            frame.visible = outline != 0;
+            frame.frameColor = outline;
+        }
+
+        const int memoTop = kPlayersTop + panelHeight(players.spectatorsAllowed) + kMemoGap;
+        ui::Control& memo = tree.control(m_memo);
+        if (memo.box.y != memoTop) {
+            memo.box.y = memoTop;
+            memo.box.height = kMemoBottom - memoTop;
+            tree.setMemoText(m_memo, m_log.text());
+            tree.scrollMemoDown(m_memo);
+        }
+    }
+
+    void ChatPanel::openMenu(ui::UiTree& tree, const LobbyPlayers& players) {
+        const LobbySlot& me =
+            players.slots[static_cast<std::size_t>(std::clamp(players.myRow, 0, kLobbySlots - 1))];
+        std::vector<std::string> items{m_labels.all};
+        m_menuTags = {kMenuAll};
+        if (me.team != 0) {
+            items.push_back(std::string(kChatTeamTag) + m_labels.team);
+            m_menuTags.push_back(kMenuTeam);
+        }
+        if (me.spectator) {
+            items.push_back(std::string(kChatTeamTag) + m_labels.spectators);
+            m_menuTags.push_back(kMenuSpectators);
+        }
+        for (int row = 0; row < kLobbySlots; ++row) {
+            if (row != players.myRow && isHuman(players, row)) {
+                items.push_back(coloredName(nameOf(players.slots[static_cast<std::size_t>(row)])));
+                m_menuTags.push_back(row);
+            }
+        }
+        const int height = static_cast<int>(items.size()) * ui::UiTree::kPopUpRowHeight;
+        tree.setPopUpMenuItems(m_menu, std::move(items), kMenuWidth);
+        const ui::Box button = tree.absoluteBox(m_button);
+        tree.openPopUpMenu(m_menu, button.x, button.y - height);
+    }
+
+    void ChatPanel::post(ui::UiTree& tree, const LobbyPlayers& players, std::int64_t nowMs) {
+        const std::string text = tree.editText(m_edit);
+        if (!m_log.canPost(text, nowMs)) {
+            return;
+        }
+        static_cast<void>(m_log.post(text, nowMs));
+        const LobbySlot& me =
+            players.slots[static_cast<std::size_t>(std::clamp(players.myRow, 0, kLobbySlots - 1))];
+        const ChatName recipient = m_log.mode == ChatMode::Whisper
+                                       ? nameOf(players.slots[static_cast<std::size_t>(m_log.whisperTarget)])
+                                       : ChatName{};
+        appendLine(tree, formatPost(m_log.mode, nameOf(me), recipient, text, m_labels));
+        tree.scrollMemoDown(m_memo);
+        tree.setEditText(m_edit, "");
+    }
+
+    void ChatPanel::update(ui::UiTree& tree, const platform::Input& input, const ui::UiUpdate& update,
+                           const LobbyPlayers& players, std::int64_t nowMs) {
+        for (const ui::UiMenuChoice& choice : update.menuChoices) {
+            if (choice.control != m_menu || choice.index < 0 ||
+                choice.index >= static_cast<int>(m_menuTags.size())) {
+                continue;
+            }
+            const int tag = m_menuTags[static_cast<std::size_t>(choice.index)];
+            m_log.mode = tag == kMenuAll          ? ChatMode::All
+                         : tag == kMenuTeam       ? ChatMode::Team
+                         : tag == kMenuSpectators ? ChatMode::Spectators
+                                                  : ChatMode::Whisper;
+            m_log.whisperTarget = tag >= 0 ? tag : -1;
+        }
+        layout(tree, players);
+
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.control == m_button && click.button == platform::MouseButton::Left) {
+                openMenu(tree, players);
+            }
+        }
+        if (tree.focusedEdit() == m_edit) {
+            if (input.wasPressed(platform::Key::Enter)) {
+                post(tree, players, nowMs);
+            } else if (input.wasPressed(platform::Key::Up)) {
+                if (std::optional<std::string> older = m_log.historyOlder()) {
+                    tree.setEditText(m_edit, std::move(*older));
+                }
+            } else if (input.wasPressed(platform::Key::Down)) {
+                if (std::optional<std::string> newer = m_log.historyNewer()) {
+                    tree.setEditText(m_edit, std::move(*newer));
+                }
+            }
+        }
+    }
+
+}

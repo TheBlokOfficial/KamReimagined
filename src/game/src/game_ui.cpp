@@ -18,8 +18,8 @@ namespace kr::game {
 
         constexpr std::int32_t kMenuPreviewSize = 191; // the single map page's preview square, logical px
 
-        constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{"outline", "grey", "metal",
-                                                                              "game",    "mini", "antiqua"};
+        constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{
+            "outline", "grey", "metal", "game", "mini", "antiqua", "arial"};
 
         void warnNoUi(core::Logger& log, const std::filesystem::path& path, const std::string& reason) {
             log.log(core::LogLevel::Warning, "cannot load '{}': {}; the game starts without UI",

@@ -915,7 +915,8 @@ namespace kr::ui {
     }
 
     // TKMButtonFlat: the bevel, the icon at native size in the middle, a white 0x40 veil one pixel inside
-    // under the pointer and a one pixel white outline while down; nothing shifts.
+    // under the pointer, the caption (colour markup applied) when there is no icon, and a one pixel white
+    // outline while down; nothing shifts.
     void UiTree::drawFlatButton(render::UiDrawList& list, const Control& c, Box abs, bool hover,
                                 bool down) const {
         drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
@@ -929,6 +930,16 @@ namespace kr::ui {
         }
         if (hover) {
             list.fillRect({abs.x + 1, abs.y + 1, abs.width - 2, abs.height - 2, {1.0F, 1.0F, 1.0F, 0.25F}});
+        }
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (!(icon.width > 0 && icon.height > 0) && !c.text.empty() && source.font != nullptr) {
+            TextOptions options;
+            options.align = TextAlign::Center;
+            options.boxWidth = abs.width;
+            options.defaultColor = c.enabled ? c.textColor : kGray;
+            const int textHeight = measureText(*source.font, source.atlasSet, c.text).height;
+            drawText(list, c.font, c.text, abs.x, abs.y + abs.height / 2 - textHeight / 2 + 2, options,
+                     abs.width);
         }
         if (down) {
             const UiColor white{1.0F, 1.0F, 1.0F, 1.0F};
