@@ -119,6 +119,7 @@ namespace kr::menu {
             // A new map clears the locations the players had picked (they were numbers of the old map).
             const content::MapEntry* map = m_setupPanel->selectedMap();
             m_playersModel.locationNames = m_setupPanel->setup().locationNames;
+            m_playersModel.locationNumbers = m_setupPanel->setup().locationNumbers;
             m_playersModel.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
             for (LobbySlot& slot : m_playersModel.slots) {
                 slot.location = slot.location > 0 ? 0 : slot.location;

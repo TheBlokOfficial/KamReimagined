@@ -163,6 +163,7 @@ namespace kr::menu {
     void LobbySetupPanel::chooseMap(int index) {
         m_setup.mapIndex = index;
         m_setup.locationNames.clear();
+        m_setup.locationNumbers.clear();
         if (const content::MapEntry* map = selectedMap(); map != nullptr) {
             for (std::size_t i = 0; i < map->locations.locations.size(); ++i) {
                 if (!map->locations.locations[i].canBeHuman) {
@@ -173,6 +174,7 @@ namespace kr::menu {
                     name.replace(at, 2, std::to_string(i + 1));
                 }
                 m_setup.locationNames.push_back(std::move(name));
+                m_setup.locationNumbers.push_back(static_cast<int>(i) + 1);
             }
         }
     }

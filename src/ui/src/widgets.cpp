@@ -1157,8 +1157,7 @@ namespace kr::ui {
         setDrawOrigin(m_openDrop);
         if (m_controls[m_openDrop].kind == ControlKind::DropColumns) {
             const DropColumnsState& columns = m_dropCols.at(m_openDrop);
-            drawColumnList(list, columns.list, columns.listFont, dropColumnsListBox(m_openDrop), true,
-                           m_pressed == m_openDrop && columns.list.onScrollBar, 0.85F);
+            drawColumnList(list, columns.list, columns.listFont, dropColumnsListBox(m_openDrop), true, 0.85F);
             return;
         }
         const Control& c = m_controls[m_openDrop];
@@ -1173,10 +1172,12 @@ namespace kr::ui {
         for (int i = 0; i < rows; ++i) {
             const int row = state.topRow + i;
             const int y = box.y + i * kDropRowHeight;
-            if (row ==
-                (state.pointerRow >= 0 && state.items[static_cast<std::size_t>(state.pointerRow)].selectable
-                     ? state.pointerRow
-                     : state.selected)) {
+            // Remake's list box marks only its selected item, and the selection follows the pointer only
+            // while the button is held; a pointer that merely passes over the rows highlights nothing.
+            const bool followsPointer = state.rowPressed && state.pointerRow >= 0 &&
+                                        state.pointerRow < static_cast<int>(state.items.size()) &&
+                                        state.items[static_cast<std::size_t>(state.pointerRow)].selectable;
+            if (row == (followsPointer ? state.pointerRow : state.selected)) {
                 list.fillRect({box.x, y, itemWidth, kDropRowHeight, colorOf(0x88888888U)});
                 list.fillRect({box.x, y, itemWidth, 2, white});
                 list.fillRect({box.x, y + kDropRowHeight - 2, itemWidth, 2, white});
@@ -1192,8 +1193,7 @@ namespace kr::ui {
             drawText(list, c.font, item.text, box.x + 4, y + 4, options, itemWidth - 8);
         }
         if (bar) {
-            drawListScrollBar(list, dropScrollModel(state), box,
-                              m_pressed == m_openDrop && state.onScrollBar);
+            drawListScrollBar(list, dropScrollModel(state), box);
         }
     }
 
@@ -1230,7 +1230,7 @@ namespace kr::ui {
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
     void UiTree::drawColumnList(render::UiDrawList& list, const ColumnListState& state, FontId font, Box abs,
-                                bool focused, bool dragging, float backAlpha) const {
+                                bool focused, float backAlpha) const {
         const int headerH = state.showHeader ? state.headerHeight : 0;
         // The scroll bar, when shown, takes the right strip from the columns and the rows.
         const bool bar = state.hasScrollBar(abs.height);
@@ -1302,7 +1302,7 @@ namespace kr::ui {
                           nullptr);
         }
         if (bar) {
-            drawListScrollBar(list, state, abs, dragging);
+            drawListScrollBar(list, state, abs);
         }
         list.popScissor();
     }
@@ -1363,10 +1363,10 @@ namespace kr::ui {
             }
         }
     }
-    // TKMScrollBar: a bevel track between two 20 px arrow buttons (GUI 591 up, 590 down) and a thumb that is
-    // a plain 3D button, all in the main menu's stone.
-    void UiTree::drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
-                                   bool dragging) const {
+    // TKMScrollBar: a bevel track between two 20 px arrow buttons (GUI 591 up, 590 down) and a thumb drawn as
+    // a 3D button that never shows a hover or pressed state (Remake paints it with an empty button state),
+    // all in the main menu's stone.
+    void UiTree::drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs) const {
         const int x = abs.x + abs.width - kScrollBarWidth;
         Control part;
         part.background = m_assets.atlas.guiMain(kMenuBackground);
@@ -1381,7 +1381,7 @@ namespace kr::ui {
         drawButton(list, part,
                    {x, abs.y + kScrollBarWidth + state.thumbTop(abs.height), kScrollBarWidth,
                     state.thumbSize(abs.height)},
-                   false, dragging && state.thumbGrab >= 0);
+                   false, false);
     }
 
     // TKMMemo: the bevel leaves the bar its strip; line i of the view sits at (4, 3 + i * row height) in the
@@ -1409,7 +1409,7 @@ namespace kr::ui {
             }
         }
         if (bar) {
-            drawListScrollBar(list, state, abs, m_pressed == id && state.onScrollBar);
+            drawListScrollBar(list, state, abs);
         }
     }
 
@@ -1720,8 +1720,7 @@ namespace kr::ui {
             drawTrackBar(list, c, abs);
             break;
         case ControlKind::ColumnList:
-            drawColumnList(list, m_lists.at(id), c.font, abs, id == m_keyList,
-                           m_pressed == id && m_lists.at(id).onScrollBar, 0.5F);
+            drawColumnList(list, m_lists.at(id), c.font, abs, id == m_keyList, 0.5F);
             break;
         case ControlKind::Radio:
             drawRadio(list, c, m_radios.at(id), abs);

@@ -21,8 +21,9 @@ namespace kr::menu {
     struct LobbySetup {
         int mapType = 0;   // the radio index, a LobbyMapType
         int mapIndex = -1; // index into the multiplayer catalogue, -1 none
-        // "Location N" for each location of the chosen map a human can play, in location order; empty without
-        // a map.
+        // For each location of the chosen map a human can play, in location order: its 1-based number and its
+        // name "Location N"; empty without a map.
+        std::vector<int> locationNumbers;
         std::vector<std::string> locationNames;
 
         // Match options. The speed bars hold 0..kLobbySpeedSteps, the multiplier is 1 + step / 10. The game

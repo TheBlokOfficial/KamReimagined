@@ -81,9 +81,10 @@ namespace kr::menu {
             return width;
         }
 
-        ui::DropItem dropItem(std::string text) {
+        ui::DropItem dropItem(std::string text, int tag = 0) {
             ui::DropItem item;
             item.text = std::move(text);
+            item.tag = tag;
             return item;
         }
 
@@ -177,7 +178,7 @@ namespace kr::menu {
             row.slot = tree.addDropColumns({kNameX, y, kNameWidth, kRowHeight}, panel);
             tree.control(row.slot).font = FontId::Grey;
             ui::DropColumnsState& slotBox = tree.dropColumns(row.slot);
-            slotBox.listFont = FontId::Outline;
+            slotBox.listFont = FontId::Grey; // the Outline font of SetColumns is the header's only
             slotBox.autoClose = false;
             slotBox.dropWidth = slotTextWidth + 5 + allTextWidth + (allTextWidth > kAllTextMinWidth ? 7 : 0);
             slotBox.list.showHeader = false;
@@ -287,11 +288,11 @@ namespace kr::menu {
                     return {PlayersEventKind::Color, i, change.index};
                 }
                 if (change.control == row.location) {
-                    // The last item is "Spectate" when the list holds a spectator row.
+                    // Each item's tag is its real location number (0 Random, -1 Spectate).
                     const std::vector<ui::DropItem>& items = tree.dropdownItems(row.location);
-                    const bool spectate = !items.empty() && items.back().text == m_spectate &&
-                                          change.index == static_cast<int>(items.size()) - 1;
-                    return {PlayersEventKind::Location, i, spectate ? -1 : change.index};
+                    const bool valid = change.index >= 0 && change.index < static_cast<int>(items.size());
+                    return {PlayersEventKind::Location, i,
+                            valid ? items[static_cast<std::size_t>(change.index)].tag : 0};
                 }
             }
         }
@@ -334,22 +335,24 @@ namespace kr::menu {
         std::vector<ui::DropItem> locations;
         int selected = 0;
         if (unused && row >= kLobbyPlayerSlots) {
-            locations.push_back(dropItem(m_spectate));
+            locations.push_back(dropItem(m_spectate, -1));
         } else {
             locations.push_back(dropItem(m_random));
             if (!unused) {
-                for (const std::string& location : players.locationNames) {
-                    locations.push_back(dropItem(location));
+                for (std::size_t i = 0; i < players.locationNames.size(); ++i) {
+                    locations.push_back(dropItem(players.locationNames[i], players.locationNumbers[i]));
                 }
                 const bool spectate = human && players.spectatorsAllowed;
                 if (spectate) {
-                    locations.push_back(dropItem(m_spectate));
+                    locations.push_back(dropItem(m_spectate, -1));
                 }
                 if (slot.location == -1 && spectate) {
                     selected = static_cast<int>(locations.size()) - 1;
-                } else if (slot.location >= 1 &&
-                           slot.location <= static_cast<int>(players.locationNames.size())) {
-                    selected = slot.location;
+                } else if (slot.location >= 1) {
+                    const auto at = std::ranges::find(players.locationNumbers, slot.location);
+                    if (at != players.locationNumbers.end()) {
+                        selected = static_cast<int>(at - players.locationNumbers.begin()) + 1;
+                    }
                 }
             }
         }
