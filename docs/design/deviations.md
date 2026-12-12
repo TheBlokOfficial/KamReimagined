@@ -47,7 +47,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d88"></a>
 - **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d89"></a>
-- **#89 Bez czasu pokoju:** czasu pokoju z multiplayera Remake'a nie ma; start wyznacza mapa (bez presetów startu). Poza zakresem, backlog B-088; zamiennik na mapach ze strefami proponuje [#90](#d90). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+- **#89 Bez czasu pokoju:** czasu pokoju z multiplayera Remake'a nie ma; start wyznacza mapa (bez presetów startu). Poza zakresem, backlog B-088; zamiennik na mapach ze strefami proponuje [#90](#d90). W lobby kontrolka czasu pokoju jest widoczna, ale wyłączona i ustawiona na 0, a suwak prędkości w czasie pokoju wyłączony razem z nią (12.12). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 
 ## Interfejs i menu
 
