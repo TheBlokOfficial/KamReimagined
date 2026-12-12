@@ -164,12 +164,26 @@ namespace kr::menu {
         tree.openPopUpMenu(m_menu, button.x, button.y - height);
     }
 
-    void ChatPanel::post(ui::UiTree& tree, const LobbyPlayers& players, std::int64_t nowMs) {
+    void ChatPanel::addReceived(ui::UiTree& tree, const LobbyPlayers& players, int senderRow, ChatMode mode,
+                                std::string_view text) {
+        const auto name = [&](int row) {
+            return row >= 0 && row < kLobbySlots ? nameOf(players.slots[static_cast<std::size_t>(row)])
+                                                 : ChatName{};
+        };
+        appendLine(tree, formatPost(mode, name(senderRow), name(players.myRow), text, m_labels));
+    }
+
+    std::optional<ChatPanel::Post> ChatPanel::post(ui::UiTree& tree, const LobbyPlayers& players,
+                                                   std::int64_t nowMs) {
         const std::string text = tree.editText(m_edit);
         if (!m_log.canPost(text, nowMs)) {
-            return;
+            return std::nullopt;
         }
         static_cast<void>(m_log.post(text, nowMs));
+        if (m_external) {
+            tree.setEditText(m_edit, "");
+            return Post{m_log.mode, m_log.mode == ChatMode::Whisper ? m_log.whisperTarget : -1, text};
+        }
         const LobbySlot& me =
             players.slots[static_cast<std::size_t>(std::clamp(players.myRow, 0, kLobbySlots - 1))];
         const ChatName recipient = m_log.mode == ChatMode::Whisper
@@ -178,10 +192,13 @@ namespace kr::menu {
         appendLine(tree, formatPost(m_log.mode, nameOf(me), recipient, text, m_labels));
         tree.scrollMemoDown(m_memo);
         tree.setEditText(m_edit, "");
+        return std::nullopt;
     }
 
-    void ChatPanel::update(ui::UiTree& tree, const platform::Input& input, const ui::UiUpdate& update,
-                           const LobbyPlayers& players, std::int64_t nowMs) {
+    std::optional<ChatPanel::Post> ChatPanel::update(ui::UiTree& tree, const platform::Input& input,
+                                                     const ui::UiUpdate& update, const LobbyPlayers& players,
+                                                     std::int64_t nowMs) {
+        std::optional<Post> posted;
         for (const ui::UiMenuChoice& choice : update.menuChoices) {
             if (choice.control != m_menu || choice.index < 0 ||
                 choice.index >= static_cast<int>(m_menuTags.size())) {
@@ -203,7 +220,7 @@ namespace kr::menu {
         }
         if (tree.focusedEdit() == m_edit) {
             if (input.wasPressed(platform::Key::Enter)) {
-                post(tree, players, nowMs);
+                posted = post(tree, players, nowMs);
             } else if (input.wasPressed(platform::Key::Up)) {
                 if (std::optional<std::string> older = m_log.historyOlder()) {
                     tree.setEditText(m_edit, std::move(*older));
@@ -214,6 +231,7 @@ namespace kr::menu {
                 }
             }
         }
+        return posted;
     }
 
 }

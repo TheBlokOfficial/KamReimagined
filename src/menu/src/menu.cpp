@@ -75,8 +75,8 @@ namespace kr::menu {
         show(Page::CampaignMap);
     }
 
-    void Menu::showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players) {
-        m_lobby.open(m_tree, role, std::move(room), std::move(players));
+    void Menu::showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players, bool external) {
+        m_lobby.open(m_tree, role, std::move(room), std::move(players), external);
         show(Page::Lobby);
     }
 
@@ -300,6 +300,13 @@ namespace kr::menu {
             if (m_lobby.update(m_tree, input, update) == LobbyAction::Back) {
                 show(Page::ServerList);
                 m_serverList.showMessage(m_tree, m_lobby.disconnectText());
+            }
+            if (std::vector<LobbyRequest> requests = m_lobby.takeRequests(); !requests.empty()) {
+                return {.kind = MenuRequest::Kind::LobbyRequests,
+                        .match = {},
+                        .language = {},
+                        .savePath = {},
+                        .lobby = std::move(requests)};
             }
             break;
         case Page::Error:

@@ -5,6 +5,7 @@
 #include <kr/data/settings.hpp>
 #include <kr/menu/chat_panel.hpp>
 #include <kr/menu/lobby_players.hpp>
+#include <kr/menu/lobby_request.hpp>
 #include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/players_panel.hpp>
 #include <kr/menu/room_settings.hpp>
@@ -14,6 +15,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace kr::menu {
 
@@ -53,11 +57,27 @@ namespace kr::menu {
         // Enters the lobby as `role` in `room`: sets the title, and for a host the disabled "Start!" button
         // and the visible Room settings button, for a guest the enabled "Ready" button and no Room settings.
         // The Players panel shows `players`, with the password lock when `room` has a password.
-        void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players);
+        // With `external` the room lives outside the page: the picks of the Players panel, the Setup panel,
+        // the chat edit and the Start or Ready button are not applied to the model but queued as
+        // LobbyRequests (takeRequests), and the model changes only through setPlayers(). Without it the page
+        // is its own loopback room.
+        void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players,
+                  bool external = false);
 
         // The model the Players panel shows; setPlayers() replaces it when the real state changes.
         [[nodiscard]] const LobbyPlayers& players() const noexcept { return m_playersModel; }
         void setPlayers(ui::UiTree& tree, LobbyPlayers players);
+
+        [[nodiscard]] bool external() const noexcept { return m_external; }
+
+        // External mode: a chat line the room relayed, sent by the human in `senderRow` of the current
+        // model (call setPlayers first when the state changed with it).
+        void addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, std::string_view text);
+
+        // The requests queued by update() since the last call, in the order asked; always empty offline.
+        [[nodiscard]] std::vector<LobbyRequest> takeRequests() noexcept {
+            return std::exchange(m_requests, {});
+        }
 
         // Applies the picks of the Players panel to the model and shows it again, feeds the chat, and handles
         // the Back click and the Room settings popup: while the popup is open it gets the input
@@ -101,6 +121,8 @@ namespace kr::menu {
         ui::ControlId m_settings = ui::kNoControl;
         ui::ControlId m_start = ui::kNoControl;
         LobbyRole m_role = LobbyRole::Host;
+        bool m_external = false;
+        std::vector<LobbyRequest> m_requests;
         LobbyRoom m_room;
         LobbyPlayers m_playersModel;
         std::optional<PlayersPanel> m_playersView;

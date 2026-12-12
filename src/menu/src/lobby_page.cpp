@@ -1,5 +1,6 @@
 #include <kr/menu/lobby_page.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace kr::menu {
@@ -64,8 +65,16 @@ namespace kr::menu {
         m_settingsPopup.emplace(tree, page, texts);
     }
 
-    void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players) {
+    void LobbyPage::addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, std::string_view text) {
+        m_chat->addReceived(tree, m_playersModel, senderRow, mode, text);
+    }
+
+    void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players,
+                         bool external) {
         m_role = role;
+        m_external = external;
+        m_requests.clear();
+        m_chat->setExternal(external);
         m_room = std::move(room);
         m_playersModel = std::move(players);
         m_playersModel.passwordSet = !m_room.password.empty();
@@ -110,6 +119,71 @@ namespace kr::menu {
         }
         const bool host = m_role == LobbyRole::Host;
         const SetupEvent setupEvent = m_setupPanel->update(tree, update);
+        if (m_external) {
+            if (setupEvent == SetupEvent::MapChanged) {
+                const content::MapEntry* map = m_setupPanel->selectedMap();
+                m_requests.push_back({.kind = LobbyRequest::Kind::SetMap,
+                                      .players = {},
+                                      .text = map != nullptr ? map->name : std::string{},
+                                      .value = 0,
+                                      .chatMode = ChatMode::All});
+            } else if (setupEvent == SetupEvent::OptionsChanged) {
+                m_requests.push_back({.kind = LobbyRequest::Kind::SetOptions,
+                                      .players = {},
+                                      .text = {},
+                                      .value = m_setupPanel->setup().speedAfterPt,
+                                      .chatMode = ChatMode::All});
+            }
+            if (const PlayersEvent event = m_playersView->update(tree, update);
+                event.kind != PlayersEventKind::None) {
+                // The control that moved goes back to the model until the room's state answers.
+                m_requests.push_back({.kind = LobbyRequest::Kind::Players,
+                                      .players = event,
+                                      .text = {},
+                                      .value = 0,
+                                      .chatMode = ChatMode::All});
+                m_playersView->show(tree, m_playersModel, host);
+            }
+            refreshStart(tree);
+            if (std::optional<ChatPanel::Post> post =
+                    m_chat->update(tree, input, update, m_playersModel, tree.nowMs())) {
+                m_requests.push_back({.kind = LobbyRequest::Kind::Chat,
+                                      .players = {},
+                                      .text = std::move(post->text),
+                                      .value = post->target,
+                                      .chatMode = post->mode});
+            }
+            for (const ui::UiClick& click : update.clicks) {
+                if (click.button != platform::MouseButton::Left) {
+                    continue;
+                }
+                if (click.control == m_back) {
+                    return LobbyAction::Back;
+                }
+                if (click.control == m_settings) {
+                    m_settingsPopup->open(tree, m_room.description, m_room.password, m_lastPassword);
+                    return LobbyAction::None;
+                }
+                if (click.control == m_start && tree.control(m_start).enabled) {
+                    if (host) {
+                        m_requests.push_back({.kind = LobbyRequest::Kind::Start,
+                                              .players = {},
+                                              .text = {},
+                                              .value = 0,
+                                              .chatMode = ChatMode::All});
+                    } else {
+                        const int row = std::clamp(m_playersModel.myRow, 0, kLobbySlots - 1);
+                        m_requests.push_back(
+                            {.kind = LobbyRequest::Kind::SetReady,
+                             .players = {},
+                             .text = {},
+                             .value = m_playersModel.slots[static_cast<std::size_t>(row)].ready ? 0 : 1,
+                             .chatMode = ChatMode::All});
+                    }
+                }
+            }
+            return LobbyAction::None;
+        }
         if (setupEvent == SetupEvent::OptionsChanged) {
             // A changed option takes back the guests' ready state; the host stays ready.
             for (int row = 0; row < kLobbySlots; ++row) {
@@ -143,7 +217,7 @@ namespace kr::menu {
             m_playersView->show(tree, m_playersModel, host);
         }
         refreshStart(tree);
-        m_chat->update(tree, input, update, m_playersModel, tree.nowMs());
+        static_cast<void>(m_chat->update(tree, input, update, m_playersModel, tree.nowMs()));
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;

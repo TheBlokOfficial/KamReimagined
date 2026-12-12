@@ -3,12 +3,14 @@
 #include <kr/content/match_request.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/maturity.hpp>
+#include <kr/menu/lobby_request.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace kr::menu {
 
@@ -17,6 +19,7 @@ namespace kr::menu {
     // LoadSave carries the file of the save to continue.
     struct MenuRequest {
         // DeveloperModeChanged: settings.developerMode changed; the shell rebuilds the menu.
+        // LobbyRequests: the lobby page in external mode asks the room for `lobby`, in the order asked.
         enum class Kind : std::uint8_t {
             None,
             StartMission,
@@ -24,13 +27,15 @@ namespace kr::menu {
             SettingsClosed,
             LanguageChosen,
             LoadSave,
-            DeveloperModeChanged
+            DeveloperModeChanged,
+            LobbyRequests
         };
 
         Kind kind = Kind::None;
         content::MatchRequest match;
         std::string language;           // the code, for LanguageChosen
         std::filesystem::path savePath; // for LoadSave
+        std::vector<LobbyRequest> lobby{}; // for LobbyRequests
     };
 
     inline constexpr int kPageWidth = 1024;

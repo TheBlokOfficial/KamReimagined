@@ -520,6 +520,8 @@ namespace kr::game {
             // The new menu is drawn below without an update(): place it, or its pages flash unplaced.
             m_menu->place({size.width * 100 / scale, size.height * 100 / scale});
             break;
+        case menu::MenuRequest::Kind::LobbyRequests: // only from an external lobby, which the shell opens
+                                                     // later
         case menu::MenuRequest::Kind::None:
             break;
         }
