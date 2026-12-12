@@ -32,6 +32,8 @@ namespace kr::menu {
         constexpr int kColorRows = 13;
         constexpr int kLocationRows = 16; // a map has up to 16 locations plus Random and Spectate
         constexpr std::uint32_t kAllTextColor = 0xFF4AC7FFU;
+        constexpr std::uint32_t kAllHoverColor = 0xFF006797U; // the "All" text under the pointer
+        constexpr std::uint32_t kSlotHoverColor = 0xFF808080U;
         constexpr std::uint32_t kWhite = 0xFFFFFFFFU;
 
         // guiMain sprites.
@@ -183,6 +185,8 @@ namespace kr::menu {
             slotBox.dropWidth = slotTextWidth + 5 + allTextWidth + (allTextWidth > kAllTextMinWidth ? 7 : 0);
             slotBox.list.showHeader = false;
             slotBox.list.columns = {column(0, true), column(slotTextWidth + 5, false)};
+            slotBox.list.columns[0].hoverColor = kSlotHoverColor;
+            slotBox.list.columns[1].hoverColor = kAllHoverColor;
             slotBox.showWhenClosed = {true, false};
             const int slotRows = i < kLobbyPlayerSlots ? 4 : 2; // the spectator seats are only open or closed
             for (int k = 0; k < slotRows; ++k) {

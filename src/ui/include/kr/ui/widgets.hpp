@@ -648,9 +648,11 @@ namespace kr::ui {
         void drawColumnList(render::UiDrawList& list, const ColumnListState& state, FontId font, Box abs,
                             bool focused, float backAlpha) const;
         // One row's cells at (x, rowY) over `width`; only the columns `only` flags when it is given.
+        // `hoverColumn` is the column under the pointer in this row, -1 none: its text takes the column's
+        // hoverColor.
         void drawListCells(render::UiDrawList& list, const ColumnListState& state, FontId font,
-                           const ListRow& row, int x, int rowY, int width,
-                           const std::vector<bool>* only) const;
+                           const ListRow& row, int x, int rowY, int width, const std::vector<bool>* only,
+                           int hoverColumn = -1) const;
         [[nodiscard]] int centredTextY(FontId font, std::string_view text, int top, int height) const;
         void drawDropColumns(render::UiDrawList& list, const Control& c, const DropColumnsState& state,
                              bool open, Box abs) const;

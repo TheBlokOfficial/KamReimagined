@@ -1295,6 +1295,14 @@ namespace kr::ui {
             list.fillRect({abs.x + 1, bodyTop + i * state.rowHeight - 1, listW - 2, 1, gridColor});
         }
         const int selected = state.selectedRow();
+        // The cell under the pointer, found as a press finds it: not on the header or the scroll bar.
+        int hoverRow = -1;
+        int hoverColumn = -1;
+        if (const int localX = m_pointerX - abs.x, localY = m_pointerY - abs.y - headerH;
+            localX >= 0 && localX < listW && localY >= 0 && m_pointerY < abs.y + abs.height) {
+            hoverRow = localY / state.rowHeight;
+            hoverColumn = state.columnAt(localX);
+        }
         for (int i = 0; i < shown; ++i) {
             const int row = state.topRow + i;
             const int rowY = bodyTop + i * state.rowHeight;
@@ -1309,8 +1317,9 @@ namespace kr::ui {
                 list.fillRect({abs.x, rowY + t, t, state.rowHeight - 2 * t, edge});
                 list.fillRect({abs.x + listW - t, rowY + t, t, state.rowHeight - 2 * t, edge});
             }
+            const bool underPointer = i == hoverRow;
             drawListCells(list, state, font, state.rows()[static_cast<std::size_t>(row)], abs.x, rowY, listW,
-                          nullptr);
+                          nullptr, underPointer ? hoverColumn : -1);
         }
         if (bar) {
             drawListScrollBar(list, state, abs);
@@ -1329,7 +1338,7 @@ namespace kr::ui {
     // when closed" flags; a column past its end is shown.
     void UiTree::drawListCells(render::UiDrawList& list, const ColumnListState& state, FontId font,
                                const ListRow& listRow, int x, int rowY, int width,
-                               const std::vector<bool>* only) const {
+                               const std::vector<bool>* only, int hoverColumn) const {
         const std::vector<std::string>& cells = listRow.cells;
         for (std::size_t j = 0; j < state.columns.size(); ++j) {
             if (only != nullptr && j < only->size() && !(*only)[j]) {
@@ -1362,6 +1371,9 @@ namespace kr::ui {
             TextOptions options;
             options.align = state.columns[j].align;
             options.defaultColor = cellOn ? listRow.cellColor(j) : kLabelDisabled;
+            if (cellOn && static_cast<int>(j) == hoverColumn && state.columns[j].hoverColor != 0) {
+                options.defaultColor = state.columns[j].hoverColor;
+            }
             options.boxWidth = cellW;
             const bool sub = static_cast<int>(j) == state.subTextColumn && !listRow.subText.empty();
             // With a sub-text the two lines share the row: the title on the upper half, the hint below.
