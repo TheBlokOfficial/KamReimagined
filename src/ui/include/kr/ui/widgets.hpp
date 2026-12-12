@@ -158,6 +158,7 @@ namespace kr::ui {
         bool strike = false; // Label: a 3 px bar through the first line, as for a disconnected player
         int maxLines = 0;    // Label: draw only this many lines, 0 for all
         std::uint32_t textColor = kWhite;
+        MarkupMode markup = MarkupMode::Apply; // Edit: Show draws colour tags and colours what follows
 
         // Bevel (the defaults are TKMBevel's).
         float edgeAlpha = 0.75F;
@@ -566,7 +567,14 @@ namespace kr::ui {
         ControlId addMemo(Box box, FontId font, ControlId parent = kNoControl,
                           int rowHeight = kMemoRowHeight);
         // Sets the text and scrolls to its top; the lines are counted here, so set the text only through it.
+        // Lines made by a wrap start indented by 3 word spacings, not those after "|".
         void setMemoText(ControlId id, std::string text);
+        // Appends `line` as a new line after "|" (and "[]" first, unless the text ends with one, so a colour
+        // does not run into it). The view jumps to the bottom only when it was within 2 rows of the old end,
+        // as Remake's chat memo does.
+        void appendMemoLine(ControlId id, std::string_view line);
+        // Scrolls the memo to its last rows.
+        void scrollMemoDown(ControlId id);
 
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
@@ -658,6 +666,7 @@ namespace kr::ui {
         void drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const;
         void drawMemo(render::UiDrawList& list, ControlId id, Box abs) const;
         [[nodiscard]] std::optional<TextLayout> memoLayout(const Control& c, Box abs) const;
+        void recountMemoRows(const Control& c, ColumnListState& state) const;
         void drawDropList(render::UiDrawList& list) const;
         [[nodiscard]] Box dropListBox(ControlId id) const;
         void closeStaleDropdown();

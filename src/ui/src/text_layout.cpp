@@ -28,6 +28,7 @@ namespace kr::ui {
         struct Range {
             std::size_t begin;
             std::size_t end;
+            int indent = 0; // pixels before the first character: a line made by a wrap, with indentAfterWrap
         };
 
         // Next code point of UTF-8 `text` at `pos`; malformed input gives U+FFFD (a missing glyph).
@@ -94,27 +95,18 @@ namespace kr::ui {
         }
 
         std::vector<Item> parseItems(const FntxFont& font, FntxAtlasSet atlasSet, std::string_view text,
-                                     std::uint32_t defaultColor) {
+                                     std::uint32_t defaultColor, MarkupMode markup) {
             const int charSpacing = font.charSpacing;
             std::vector<Item> items;
             items.reserve(text.size());
             std::uint32_t color = defaultColor;
-            std::size_t pos = 0;
-            while (pos < text.size()) {
-                if (text[pos] == '[') {
-                    if (const std::size_t tag = parseColorTag(text.substr(pos), defaultColor, color);
-                        tag > 0) {
-                        pos += tag;
-                        continue;
-                    }
-                }
-                const char32_t cp = decodeUtf8(text, pos);
+            const auto push = [&](char32_t cp) {
                 Item item;
                 item.color = color;
                 if (cp == U'|' || cp == U'\n') {
                     item.kind = Kind::LineEnd;
                 } else if (cp == U'\r') {
-                    continue;
+                    return;
                 } else if (cp == U'\t') {
                     item.kind = Kind::Tab;
                 } else if (cp == U' ') {
@@ -129,6 +121,30 @@ namespace kr::ui {
                         std::max(0, (item.glyph != nullptr ? int{item.glyph->width} : 0) + charSpacing);
                 }
                 items.push_back(item);
+            };
+            std::size_t pos = 0;
+            while (pos < text.size()) {
+                if (text[pos] == '[' && markup != MarkupMode::Ignore) {
+                    std::uint32_t tagColor = color;
+                    if (const std::size_t tag = parseColorTag(text.substr(pos), defaultColor, tagColor);
+                        tag > 0) {
+                        if (markup == MarkupMode::Apply) {
+                            color = tagColor;
+                        } else {
+                            // Shown tags keep the old colour, except a reset, which applies at its '['.
+                            if (tag == 2) {
+                                color = tagColor;
+                            }
+                            for (std::size_t i = 0; i < tag; ++i) {
+                                push(static_cast<char32_t>(text[pos + i]));
+                            }
+                            color = tagColor;
+                        }
+                        pos += tag;
+                        continue;
+                    }
+                }
+                push(decodeUtf8(text, pos));
             }
             return items;
         }
@@ -141,41 +157,45 @@ namespace kr::ui {
         // tab (which is dropped), else before the character that does not fit. Like KaM Remake the overflow
         // test counts every character's charSpacing and tabs (KM_ResFonts.pas WordWrap), and it runs after
         // every character: a space or tab that itself sticks out breaks the line at that blank.
-        std::vector<Range> splitLines(const std::vector<Item>& items, int wrapWidth) {
+        std::vector<Range> splitLines(const std::vector<Item>& items, int wrapWidth, int indent) {
             std::vector<Range> lines;
             std::size_t begin = 0;
             std::size_t breakAt = kNone;
+            int lineIndent = 0;
             int x = 0;
             for (std::size_t i = 0; i < items.size(); ++i) {
                 const Item& item = items[i];
                 if (item.kind == Kind::LineEnd) {
-                    lines.push_back({begin, i});
+                    lines.push_back({begin, i, lineIndent});
                     begin = i + 1;
                     breakAt = kNone;
+                    lineIndent = 0;
                     x = 0;
                     continue;
                 }
                 int advance = advanceAt(item, x);
                 if (item.breakable() && wrapWidth > 0 && x + advance > wrapWidth) {
-                    lines.push_back({begin, i});
+                    lines.push_back({begin, i, lineIndent});
                     begin = i + 1;
                     breakAt = kNone;
-                    x = 0;
+                    lineIndent = indent;
+                    x = indent;
                     continue;
                 }
                 while (wrapWidth > 0 && !item.breakable() && x + advance > wrapWidth) {
                     std::size_t next = i;
                     if (breakAt != kNone) {
-                        lines.push_back({begin, breakAt});
+                        lines.push_back({begin, breakAt, lineIndent});
                         next = breakAt + 1;
                     } else if (i > begin) {
-                        lines.push_back({begin, i});
+                        lines.push_back({begin, i, lineIndent});
                     } else {
                         break;
                     }
                     begin = next;
                     breakAt = kNone;
-                    x = 0;
+                    lineIndent = indent;
+                    x = indent;
                     for (std::size_t j = begin; j < i; ++j) {
                         x += advanceAt(items[j], x);
                         if (items[j].breakable()) {
@@ -190,7 +210,7 @@ namespace kr::ui {
                 }
             }
             if (!items.empty()) {
-                lines.push_back({begin, items.size()});
+                lines.push_back({begin, items.size(), lineIndent});
             }
             return lines;
         }
@@ -199,18 +219,20 @@ namespace kr::ui {
 
     TextLayout layoutText(const FntxFont& font, FntxAtlasSet atlasSet, std::string_view text,
                           const TextOptions& options) {
-        const std::vector<Item> items = parseItems(font, atlasSet, text, options.defaultColor);
+        const std::vector<Item> items =
+            parseItems(font, atlasSet, text, options.defaultColor, options.markup);
         const int wrapWidth = options.wrap ? options.boxWidth : 0;
         const int lineHeight = font.lineHeight();
 
         TextLayout layout;
-        for (const Range& range : splitLines(items, wrapWidth)) {
+        for (const Range& range :
+             splitLines(items, wrapWidth, options.indentAfterWrap ? 3 * font.wordSpacing : 0)) {
             TextLine line;
             line.firstGlyph = layout.glyphs.size();
             line.y = static_cast<int>(layout.lines.size()) * lineHeight;
 
             // Place left-aligned first, then shift by the alignment once the width is known.
-            int x = 0;
+            int x = range.indent;
             int tabAdvance = 0; // advance of the last character, used only when it is a tab
             for (std::size_t i = range.begin; i < range.end; ++i) {
                 const Item& item = items[i];
@@ -242,8 +264,9 @@ namespace kr::ui {
         return layout;
     }
 
-    TextSize measureText(const FntxFont& font, FntxAtlasSet atlasSet, std::string_view text) {
-        const TextLayout layout = layoutText(font, atlasSet, text);
+    TextSize measureText(const FntxFont& font, FntxAtlasSet atlasSet, std::string_view text,
+                         const TextOptions& options) {
+        const TextLayout layout = layoutText(font, atlasSet, text, options);
         return {layout.width, layout.height};
     }
 

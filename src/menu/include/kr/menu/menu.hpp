@@ -40,20 +40,21 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        // `maps` are listed on the single map page, `mpMaps` in the lobby's map list; `importData` gives the location flag colours and
-        // `previewRules` the ids of the .dat scripts for the map preview; `memory` is
-        // what the single map page reopens on; `settings` are the shell's, which the options page shows and
-        // edits in place (they must outlive the menu); languages are its language rows. `campaigns` are
+        // `maps` are listed on the single map page, `mpMaps` in the lobby's map list; `importData` gives the
+        // location flag colours and `previewRules` the ids of the .dat scripts for the map preview; `memory`
+        // is what the single map page reopens on; `settings` are the shell's, which the options page shows
+        // and edits in place (they must outlive the menu); languages are its language rows. `campaigns` are
         // listed on the Campaigns page with the map images of `campaignImageFolders` (the UI atlas's order);
         // `unlockCampaigns` counts every mission as unlocked; `access` greys out the areas the maturity mode
         // keeps closed (ADR-0033); `developerMode` is the mode in force, shown by the Options page; `log`
         // must outlive the menu.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
-             const content::MapCatalog& mpMaps, const content::ImportData& importData, const content::MapPreviewRules& previewRules,
-             const data::MenuMemory& memory, data::Settings& settings, const LanguageList& languages,
-             std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint,
-             content::CampaignCatalog campaigns, std::vector<std::string> campaignImageFolders,
-             bool unlockCampaigns, const data::AreaAccess& access, bool developerMode, core::Logger& log);
+             const content::MapCatalog& mpMaps, const content::ImportData& importData,
+             const content::MapPreviewRules& previewRules, const data::MenuMemory& memory,
+             data::Settings& settings, const LanguageList& languages, std::filesystem::path savesDir,
+             std::optional<std::uint64_t> fingerprint, content::CampaignCatalog campaigns,
+             std::vector<std::string> campaignImageFolders, bool unlockCampaigns,
+             const data::AreaAccess& access, bool developerMode, core::Logger& log);
 
         // The pages' memory as the player left it; the shell stores it, the menu never touches a file.
         [[nodiscard]] data::MenuMemory memory() const {
