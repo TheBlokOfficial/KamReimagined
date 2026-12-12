@@ -216,6 +216,7 @@ kr_add_tests(menu
     SOURCES
         menu/lobby_page_test.cpp
         menu/lobby_players_test.cpp
+        menu/lobby_setup_test.cpp
         menu/options_layout_kam_remake_test.cpp
         menu/save_catalog_test.cpp
         menu/save_name_test.cpp

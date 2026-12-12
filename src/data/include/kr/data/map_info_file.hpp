@@ -24,6 +24,9 @@ namespace kr::data {
         // BlockTeamSelection, or SetCoop which implies it as in Remake: the lobby offers no teams and the
         // map's own alliances stand.
         bool blockTeamSelection = false;
+        // BlockFullMapPreview, or SetCoop which implies it as in Remake: the lobby preview shows only what
+        // the human locations see.
+        bool blockFullMapPreview = false;
     };
 
     [[nodiscard]] MapInfoFile parseMapInfo(std::string_view utf8);

@@ -2,7 +2,9 @@
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
+#include <kr/content/map_catalog.hpp>
 #include <kr/menu/lobby_players.hpp>
+#include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/players_panel.hpp>
 #include <kr/menu/room_settings.hpp>
 #include <kr/ui/widgets.hpp>
@@ -37,9 +39,9 @@ namespace kr::menu {
     // the Players panel open and list their rows but report nothing and change no model.
     class LobbyPage {
     public:
-        // `memory` supplies the last remembered password.
+        // `memory` supplies the last remembered password; `mpMaps` are the maps the host can pick.
         LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                  const data::MenuMemory& memory);
+                  const data::MenuMemory& memory, const content::MapCatalog& mpMaps);
 
         // The password last remembered in the room settings, for the settings file.
         [[nodiscard]] const std::string& lastPassword() const noexcept { return m_lastPassword; }
@@ -63,6 +65,9 @@ namespace kr::menu {
         [[nodiscard]] LobbyRole role() const noexcept { return m_role; }
         [[nodiscard]] const LobbyRoom& room() const noexcept { return m_room; }
 
+        // The map type and the map the host has chosen in the Setup panel.
+        [[nodiscard]] const LobbySetup& setup() const noexcept { return m_setupPanel->setup(); }
+
         // The status text of the server list page after leaving ("You have disconnected").
         [[nodiscard]] const std::string& disconnectText() const noexcept { return m_disconnectText; }
 
@@ -84,6 +89,7 @@ namespace kr::menu {
         LobbyRoom m_room;
         LobbyPlayers m_playersModel;
         std::optional<PlayersPanel> m_playersView;
+        std::optional<LobbySetupPanel> m_setupPanel;
         std::string m_startText;
         std::string m_readyText;
         std::string m_disconnectText;

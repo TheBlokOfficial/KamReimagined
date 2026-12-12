@@ -18,6 +18,9 @@ namespace kr::content {
         bool playableAsSp = false; // for the radio filter
         bool special = false;
         bool blockColorSelection = false; // the Color dropdown of the single map page stays disabled
+        bool coop = false;                // the lobby lists it under Co-operative
+        bool blockTeamSelection = false;
+        bool blockFullMapPreview = false; // the lobby preview shows only what the human locations see
     };
 
     // The small description up to the first '|' (a line break in Remake's texts), which is the grey line
