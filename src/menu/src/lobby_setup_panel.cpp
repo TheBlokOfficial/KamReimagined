@@ -28,6 +28,19 @@ namespace kr::menu {
         // The colour of the map rows, as Remake paints them (ABGR).
         constexpr std::uint32_t kRowColor = 0xFF9CF6FF;
 
+        // The options area of the panel.
+        constexpr int kOptionsY = 574;
+        constexpr int kOptionsHeight = 144;
+        constexpr int kPeacetimeY = 0;
+        constexpr int kSpeedPtY = 46;
+        constexpr int kSpeedY = 90;
+        constexpr int kTrackHeight = 40;
+        constexpr int kSpeedThumbWidth = 45;
+        constexpr int kPeacetimeSteps = 24; // 0..120 minutes in steps of 5
+        constexpr std::uint32_t kPeacetimeText = 574;
+        constexpr std::uint32_t kSpeedPtText = 548;
+        constexpr std::uint32_t kSpeedText = 549;
+
     }
 
     LobbySetupPanel::LobbySetupPanel(ui::UiTree& tree, ui::ControlId panel, const data::LocalizedTexts& texts,
@@ -54,11 +67,62 @@ namespace kr::menu {
                 {kColumnOffsets[i], headers[i], render::kNoUiSprite, ui::TextAlign::Left});
         }
         refill(tree);
+        buildOptions(tree, panel, texts);
     }
 
     void LobbySetupPanel::setHost(ui::UiTree& tree, bool host) {
+        m_host = host;
         tree.control(m_radio).enabled = host;
         tree.control(m_drop).enabled = host;
+        refreshOptions(tree);
+    }
+
+    void LobbySetupPanel::buildOptions(ui::UiTree& tree, ui::ControlId panel,
+                                       const data::LocalizedTexts& texts) {
+        const ui::ControlId options =
+            tree.addPanel({0, kOptionsY, kRadioWidth + 2 * kMargin, kOptionsHeight}, panel);
+        const auto addBar = [&](int top, int steps, std::uint32_t text) {
+            const ui::ControlId id =
+                tree.addTrackBar({kMargin, top, kRadioWidth, kTrackHeight}, steps, options);
+            tree.control(id).text = texts.text(text);
+            return id;
+        };
+        m_peacetime = addBar(kPeacetimeY, kPeacetimeSteps, kPeacetimeText);
+        m_speedPt = addBar(kSpeedPtY, kLobbySpeedSteps, kSpeedPtText);
+        m_speedAfterPt = addBar(kSpeedY, kLobbySpeedSteps, kSpeedText);
+        for (const ui::ControlId id : {m_speedPt, m_speedAfterPt}) {
+            tree.control(id).thumbWidth = kSpeedThumbWidth;
+        }
+        refreshOptions(tree);
+    }
+
+    void LobbySetupPanel::refreshOptions(ui::UiTree& tree) {
+        // No peacetime in the game: its bar and the peacetime speed bar are shown but never enabled.
+        ui::Control& peacetime = tree.control(m_peacetime);
+        peacetime.value = 0;
+        peacetime.enabled = false;
+        ui::Control& speedPt = tree.control(m_speedPt);
+        speedPt.value = m_setup.speedPt;
+        speedPt.thumbText = lobbySpeedText(m_setup.speedPt);
+        speedPt.enabled = false;
+        ui::Control& speed = tree.control(m_speedAfterPt);
+        speed.value = m_setup.speedAfterPt;
+        speed.thumbText = lobbySpeedText(m_setup.speedAfterPt);
+        speed.enabled = m_host && m_setup.mapIndex >= 0;
+    }
+
+    bool LobbySetupPanel::updateOptions(ui::UiTree& tree, const ui::UiUpdate& update) {
+        bool changed = false;
+        for (const ui::UiChange& change : update.changes) {
+            if (change.control == m_speedAfterPt) {
+                m_setup.speedAfterPt = change.value;
+                changed = true;
+            }
+        }
+        if (changed) {
+            refreshOptions(tree);
+        }
+        return changed;
     }
 
     const content::MapEntry* LobbySetupPanel::selectedMap() const noexcept {
@@ -121,6 +185,12 @@ namespace kr::menu {
                 chooseMap(list.rows()[static_cast<std::size_t>(change.index)].key);
                 event = SetupEvent::MapChanged;
             }
+        }
+        if (event == SetupEvent::MapChanged) {
+            refreshOptions(tree);
+        }
+        if (updateOptions(tree, update) && event == SetupEvent::None) {
+            event = SetupEvent::OptionsChanged;
         }
         return event;
     }

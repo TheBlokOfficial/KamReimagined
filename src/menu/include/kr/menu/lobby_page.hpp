@@ -1,8 +1,8 @@
 #pragma once
 
+#include <kr/content/map_catalog.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
-#include <kr/content/map_catalog.hpp>
 #include <kr/menu/lobby_players.hpp>
 #include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/players_panel.hpp>
@@ -79,6 +79,9 @@ namespace kr::menu {
         [[nodiscard]] ui::ControlId settingsButton() const noexcept { return m_settings; }
 
     private:
+        // Enables the host's Start button by canStartMatch.
+        void refreshStart(ui::UiTree& tree);
+
         ui::ControlId m_page;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_players = ui::kNoControl;

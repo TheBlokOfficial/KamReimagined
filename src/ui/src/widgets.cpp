@@ -576,8 +576,11 @@ namespace kr::ui {
         return kNoControl;
     }
 
-    // TKMTrackBar: the thumb is as wide as the digit in the metal font plus 24 px.
-    int UiTree::trackThumbWidth() const {
+    // TKMTrackBar: the thumb is as wide as the digit in the metal font plus 24 px unless the control sets it.
+    int UiTree::trackThumbWidth(const Control& c) const {
+        if (c.thumbWidth > 0) {
+            return c.thumbWidth;
+        }
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(FontId::Metal)];
         const int digit = source.font != nullptr ? measureText(*source.font, source.atlasSet, "5").width : 0;
         return digit + 24;
@@ -591,7 +594,7 @@ namespace kr::ui {
 
     // round((x - thumb / 2) / (width - thumb - 4) * max) in integers, halves up, clamped to the range.
     int UiTree::trackValueAt(const Control& c, Box abs, int x) const {
-        const int thumb = trackThumbWidth();
+        const int thumb = trackThumbWidth(c);
         const int span = abs.width - thumb - 4;
         if (span <= 0) {
             return c.maxValue;
@@ -996,7 +999,7 @@ namespace kr::ui {
         const Box strip = trackStrip(c, abs);
         drawBevel(list, {strip.x, strip.y + 2, strip.width, strip.height - 4}, c.edgeAlpha, c.backAlpha);
 
-        const int thumb = trackThumbWidth();
+        const int thumb = trackThumbWidth(c);
         const int range = std::max(c.maxValue, 1);
         const int value = ensureRange(c.value, 0, range);
         const int thumbX = strip.x + (2 * (strip.width - thumb) * value + range) / (2 * range);
@@ -1014,7 +1017,8 @@ namespace kr::ui {
         options.align = TextAlign::Center;
         options.boxWidth = thumb;
         options.defaultColor = c.enabled ? kWhite : kLabelDisabled;
-        drawText(list, FontId::Metal, std::to_string(value), thumbX, strip.y + 3, options);
+        drawText(list, FontId::Metal, c.thumbText.empty() ? std::to_string(value) : c.thumbText, thumbX,
+                 strip.y + 3, options);
     }
 
     // TKMRadioGroup: per item a small bevel box (CheckSize - 4 square, CheckSize = the font's "x" height + 1)
