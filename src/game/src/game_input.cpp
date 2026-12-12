@@ -284,7 +284,7 @@ namespace kr::game {
         collect(true);
         collect(false);
         // Plans queued in pause count too (pending view).
-        const PendingPlans pending(world, world.pendingCommands());
+        const PendingPlans pending(world, session.pendingQueue());
         const auto addPlan = [&](const sim::HousePlan& plan) {
             if (plan.hand == hand && plan.type == type) {
                 entries.push_back({{}, {plan.x, plan.y}});
@@ -422,7 +422,7 @@ namespace kr::game {
             // A second click in the same tick computes from the first one's queued value, not the stale
             // state.
             const std::optional<sim::House> pending =
-                pendingHouse(session.world(), session.world().pendingCommands(), m_house);
+                pendingHouse(session.world(), session.pendingQueue(), m_house);
             const sim::House* house = pending ? &*pending : nullptr;
             if (house != nullptr && click.action == ui::HouseAction::CentreHouse &&
                 click.button == platform::MouseButton::Left) {
@@ -550,7 +550,7 @@ namespace kr::game {
                 if (units.empty()) {
                     continue;
                 }
-                const sim::UnitType shown = pendingUnitChoice(world, world.pendingCommands(),
+                const sim::UnitType shown = pendingUnitChoice(world, session.pendingQueue(),
                                                               m_options.localHand, sim::UnitChooser::School);
                 if (click.action == ui::HouseAction::ChooserAct) {
                     // GH:1391-1403: RMB/Alt fills; else Shift puts the unit first, Ctrl second.
@@ -583,7 +583,7 @@ namespace kr::game {
                     continue;
                 }
                 const sim::UnitType shown = pendingUnitChoice(
-                    world, world.pendingCommands(), m_options.localHand, sim::UnitChooser::Barracks);
+                    world, session.pendingQueue(), m_options.localHand, sim::UnitChooser::Barracks);
                 if (click.action == ui::HouseAction::ChooserAct) {
                     session.enqueue(
                         m_options.localHand,
@@ -664,8 +664,9 @@ namespace kr::game {
         panel.showGroup(model, seconds);
         std::optional<ui::HousePanelModel> houseModel;
         if (const sim::House* house = session.world().houses().get(m_house)) {
-            houseModel = housePanelModel(session.world(), m_house, m_options.localHand, panel.texts(),
-                                         session.playerColor(house->owner), m_options.wares);
+            houseModel =
+                housePanelModel(session.world(), session.pendingQueue(), m_house, m_options.localHand,
+                                panel.texts(), session.playerColor(house->owner), m_options.wares);
         }
         if (houseModel) {
             houseModel->confirmDemolish = m_confirmDemolish;
@@ -785,7 +786,7 @@ namespace kr::game {
                     {.icon = type < houseTypes.size() ? houseTypes[type].guiIcon : 0,
                      .name = type < houseTypes.size() ? panel.texts().text(houseTypes[type].scriptId) : "",
                      .value =
-                         pendingWareDistribution(world, world.pendingCommands(), m_options.localHand, r, s),
+                         pendingWareDistribution(world, session.pendingQueue(), m_options.localHand, r, s),
                      .locked =
                          !built && world.houseLock(m_options.localHand, type) == sim::HouseLock::Blocked});
             }
@@ -828,7 +829,7 @@ namespace kr::game {
         const sim::World& world = session.world();
         const std::uint8_t hand = m_options.localHand;
         const PendingPlans plans(
-            world, world.pendingCommands()); // the queue counts as planned, also during the active pause
+            world, session.pendingQueue()); // the queue counts as planned, also during the active pause
         std::optional<sim::Command> command;
         if (const auto kind = planKindOf(m_buildMode)) {
             if (first) {
@@ -887,8 +888,8 @@ namespace kr::game {
             return;
         }
         if (m_buildMode == ui::BuildMode::House) {
-            if (const auto place = placeHouseCommand(world, PendingPlans(world, world.pendingCommands()),
-                                                     hand, m_buildHouse, *tile)) {
+            if (const auto place = placeHouseCommand(world, PendingPlans(world, session.pendingQueue()), hand,
+                                                     m_buildHouse, *tile)) {
                 session.enqueue(hand, *place);
                 raiseSound(kSoundPlaceMarker);
                 if (!input.isDown(platform::Key::Shift)) {
@@ -909,7 +910,7 @@ namespace kr::game {
                     raiseSound(kSoundClick);
                 }
             } else if (const auto command =
-                           eraseDragCommand(PendingPlans(world, world.pendingCommands()), hand, *tile)) {
+                           eraseDragCommand(PendingPlans(world, session.pendingQueue()), hand, *tile)) {
                 session.enqueue(hand, *command);
                 raiseSound(kSoundClick);
             } else {

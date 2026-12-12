@@ -69,12 +69,13 @@ namespace kr::game {
     // One running match with its input: the frame of the match phases (moved from the former Application).
     class MatchScreen {
     public:
-        // Writes an autosave of the session as it is now, with the player's camera; the shell's.
-        using Autosave = std::function<void(const GameSession& session, const Camera& camera)>;
+        // Writes an autosave of the session as it is now, with the player's camera; the shell's. Not const:
+        // a save first seals the intents in flight (GameSession::sealForSave()).
+        using Autosave = std::function<void(GameSession& session, const Camera& camera)>;
 
         // Writes the session as the named save (the Save page's request); false when it could not be written.
         using SaveAs =
-            std::function<bool(const std::string& name, const GameSession& session, const Camera& camera)>;
+            std::function<bool(const std::string& name, GameSession& session, const Camera& camera)>;
 
         // `autosave`, if set, runs at once (tick 0) and after every tick that is a multiple of
         // kAutosaveInterval. `saveAs` empty: the match cannot be saved by hand and the Save button is off.

@@ -5,6 +5,7 @@
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/game/pending_view.hpp>
+#include <kr/net/message.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/sim/world_save.hpp>
 
@@ -12,7 +13,9 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
+#include <variant>
 
 namespace kr::game {
 
@@ -21,10 +24,21 @@ namespace kr::game {
         return outcome == sim::HandOutcome::Playing ? std::nullopt : std::optional<sim::HandOutcome>(outcome);
     }
 
+    namespace {
+
+        // The two ends of the solo match's loopback: the player's end reaches the host under kHostPeer, the
+        // host's end the player under kPlayerPeer.
+        constexpr net::PeerId kHostPeer = 0;
+        constexpr net::PeerId kPlayerPeer = 1;
+
+    }
+
     GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                              data::UnitDatFile unitDat)
-        : m_smoothUnits(options.smoothUnits), m_world(std::move(world)), m_unitDat(std::move(unitDat)),
+        : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
+          m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)),
+          m_host(host::TurnScheduler(1, m_world.tickCount())), m_unitDat(std::move(unitDat)),
           m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
@@ -84,9 +98,13 @@ namespace kr::game {
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
         // Every route a command takes (scenario script, player, terrain editor, controllers) ends in the
-        // world's queue, and the shared loop logs it before the tick that applies it.
+        // world's queue, and the shared loop logs it before the tick that applies it. The player's turn goes
+        // in first, after the controllers' commands of the last tick and before the script's and the edit,
+        // the order the player's commands had when they went into the queue directly: the sim applies the
+        // queue sorted by hand only, so within a hand this order is the order commands run in.
         content::runCommandTick(m_world, {.preTick =
                                               [&](sim::World& world) {
+                                                  deliverTurns();
                                                   if (m_driver) {
                                                       m_driver->beforeTick(world);
                                                   }
@@ -124,6 +142,63 @@ namespace kr::game {
             afterTick(m_world.tickCount());
         }
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
+    }
+
+    void GameSession::deliverTurns() {
+        m_host.poll();
+        static_cast<void>(m_host.seal(m_world.tickCount()));
+        for (const net::Received& received : m_link.second->poll()) {
+            const std::optional<net::Message> message = net::decodeMessage(received.bytes);
+            const auto* bundle = message ? std::get_if<net::TurnBundle>(&*message) : nullptr;
+            if (bundle == nullptr) {
+                continue; // the host sends the player nothing else
+            }
+            // At D = 1 the host seals only turn tickCount(), so every turn that arrives here is due now.
+            for (std::size_t i = 0; i < bundle->commands.size(); ++i) {
+                const sim::IssuedCommand& issued = bundle->commands[i];
+                m_world.enqueue(issued.hand, issued.command);
+                if (const std::uint32_t seq = bundle->ackSeqs[i]; seq != net::kNoSeq) {
+                    std::erase_if(m_inFlight, [seq](const InFlight& sent) { return sent.clientSeq == seq; });
+                }
+            }
+        }
+    }
+
+    void GameSession::enqueue(std::uint8_t hand, const sim::Command& command) {
+        m_issued.push_back(command);
+        const std::uint32_t seq = m_nextSeq++;
+        m_inFlight.push_back({.clientSeq = seq, .issued = {.hand = hand, .command = command}});
+        static_cast<void>(m_link.second->send(
+            kHostPeer, net::encodeMessage(net::Intent{.clientSeq = seq, .command = command})));
+    }
+
+    std::vector<sim::IssuedCommand> GameSession::pendingQueue() const {
+        const std::span<const sim::IssuedCommand> queued = m_world.pendingCommands();
+        std::vector<sim::IssuedCommand> queue(queued.begin(), queued.end());
+        for (const InFlight& sent : m_inFlight) {
+            queue.push_back(sent.issued);
+        }
+        return queue;
+    }
+
+    void GameSession::sealForSave() {
+        deliverTurns();
+    }
+
+    void GameSession::setLocalHand(std::uint8_t hand) {
+        m_localHand = hand;
+        m_outcome = decidedOutcome(m_world, hand);
+        if (!m_peerAdded) {
+            m_host.addPeer(*m_link.first, kPlayerPeer, hand);
+            m_peerAdded = true;
+        }
+    }
+
+    void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,
+                                     std::vector<content::CommandLogEntry> commandLog) {
+        m_startSnapshot = std::move(startSnapshot);
+        m_commandLog = std::move(commandLog);
+        m_host.scheduler() = host::TurnScheduler(1, m_world.tickCount() + 1);
     }
 
     void GameSession::setPlayerColors(std::span<const data::Rgb8> colors) {
@@ -371,8 +446,7 @@ namespace kr::game {
         constexpr std::int32_t kScale = render::kSortKeyScale;
         constexpr std::size_t kFlagNumber = 249;
         // A queued rally command moves the flag at once (pending_view.hpp).
-        const std::optional<sim::House> pending =
-            pendingHouse(m_world, m_world.pendingCommands(), selectedHouse);
+        const std::optional<sim::House> pending = pendingHouse(m_world, pendingQueue(), selectedHouse);
         const sim::House* house = pending ? &*pending : nullptr;
         const std::span<const render::SpriteGeometry> geometry =
             m_sprites->geometry(render::WorldArchive::Gui);
@@ -400,8 +474,7 @@ namespace kr::game {
     // the sprites. Both ends are tile centres lifted by the terrain height there.
     void GameSession::drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
                                     sim::EntityId<sim::House> selectedHouse) {
-        const std::optional<sim::House> pending =
-            pendingHouse(m_world, m_world.pendingCommands(), selectedHouse);
+        const std::optional<sim::House> pending = pendingHouse(m_world, pendingQueue(), selectedHouse);
         const sim::House* house = pending ? &*pending : nullptr;
         if (house == nullptr || !house->rallyPoint || house->owner >= m_playerColors.size()) {
             return;

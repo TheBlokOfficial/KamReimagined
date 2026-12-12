@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -44,9 +45,11 @@ namespace kr::game {
     // store cells or ware rows. A complete school of `localHand` gets the chooser (`model.school`) showing
     // `chosen`, by default the hand's choice with its queued commands (pendingUnitChoice); a complete
     // barracks of `localHand` gets the arms grid and the chooser (`model.barracks`) showing `barracksChosen`,
-    // by default likewise the hand's barracks choice.
+    // by default likewise the hand's barracks choice. `queue` is the command queue the page folds in
+    // (pending_view.hpp): the world's queue plus the commands not yet in it.
     [[nodiscard]] std::optional<ui::HousePanelModel>
-    housePanelModel(const sim::World& world, sim::EntityId<sim::House> house, std::uint8_t localHand,
+    housePanelModel(const sim::World& world, std::span<const sim::IssuedCommand> queue,
+                    sim::EntityId<sim::House> house, std::uint8_t localHand,
                     const data::LocalizedTexts& texts, std::optional<data::Rgb8> teamColor,
                     const data::WareTable& wares, std::optional<sim::UnitType> chosen = std::nullopt,
                     std::optional<sim::UnitType> barracksChosen = std::nullopt);

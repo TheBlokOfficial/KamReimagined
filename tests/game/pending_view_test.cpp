@@ -183,7 +183,8 @@ TEST_CASE("housePanelModel: a queued ware block shows before the tick and a seco
     const data::LocalizedTexts texts(std::vector<data::TextLibrary>{data::parseLibx("31:Stone\n")});
 
     world.enqueue(0, sim::SetHouseAccept{.house = store, .ware = 3, .accept = false});
-    auto model = kr::game::housePanelModel(world, store, 0, texts, std::nullopt, makeWares());
+    auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), store, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     REQUIRE(model->store.size() == 28);
     CHECK(model->store[3].notAccept);
@@ -193,7 +194,8 @@ TEST_CASE("housePanelModel: a queued ware block shows before the tick and a seco
     // The click handler flips what the view shows: refused now, so the next command accepts again.
     const sim::House view = *kr::game::pendingHouse(world, world.pendingCommands(), store);
     world.enqueue(0, sim::SetHouseAccept{.house = store, .ware = 3, .accept = view.notAccept[3]});
-    model = kr::game::housePanelModel(world, store, 0, texts, std::nullopt, makeWares());
+    model =
+        kr::game::housePanelModel(world, world.pendingCommands(), store, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK_FALSE(model->store[3].notAccept);
 }
