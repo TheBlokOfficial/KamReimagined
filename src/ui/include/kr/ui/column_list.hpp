@@ -23,6 +23,9 @@ namespace kr::ui {
         // A DropColumns reports a press that changes the selection only when it lands on a cell of a column
         // with this set (Remake's TriggerOnChange); the selection changes either way.
         bool triggersChange = true;
+        // The text colour (ABGR) of an enabled cell of this column under the pointer, 0 = no hover effect
+        // (Remake's cell HighlightOnMouseOver with its HighlightColor).
+        std::uint32_t hoverColor = 0;
     };
 
     // A row is its stable user `key` (the owner's id, not the display position) and one string per column.
