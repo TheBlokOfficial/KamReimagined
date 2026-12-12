@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 20/34 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 21/34 | w toku |
 
 ## Plasterki
 
@@ -54,7 +54,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.3a | Faza 7 | `net`: wiadomości i transport loopback ([mapa](recon/net-recon/7.3-map.md)) | 490/350 | | | |
-| 7.3c | Faza 7 | Widoki oczekujących komend czytają zakres kolejki; może iść równolegle z 7.3a ([mapa](recon/net-recon/7.3-map.md)) | 750/120 | | | |
 | 7.3b | Faza 7 | Harmonogram `host` i sprawdzenie bez grafiki: każdy scenariusz daje ten sam hasz przez hosta; opus, ciasno ([mapa](recon/net-recon/7.3-map.md)) | 800/470 | | | |
 | 7.3d | Faza 7 | Gra przechodzi na intencje, D = 1, klucz komendy `tickCount()+D-1`, intencje w drodze wpisywane do kolejki świata przy zapisie (format zapisu bez zmian); opus; w grze ma działać jak dotąd ([mapa](recon/net-recon/7.3-map.md)) | 900/235 | | | |
 | 7.3e | Faza 7 | Stan lobby (gracze, ustawienia, czat) przez hosta, Start uruchamia mecz; testowy gość tylko w buildzie deweloperskim, jeśli mapowanie pokaże, że jest tani (wtedy 9a/9b sprawdzalne w fazie 7, inaczej w fazie 8) | ? | | | |
