@@ -87,6 +87,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#92 Pusty lub błędny port:** pusty, nieliczbowy, 0 albo większy niż 65535 port przyjmuje domyślne 56789; Remake w tym miejscu kończy się wyjątkiem.
 <a id="d93"></a>
 - **#93 Menu MP bez sieci:** domyślna nazwa serwera „KaM Reimagined Server”; „Utwórz serwer” otwiera lobby z graczem jako hostem, „Połącz” i „Dołącz” pokazują „Connection failed” z powodem braku sieci (do czasu sieci w fazie 7–8). Przyjęte przez właściciela 11.12.
+<a id="d94"></a>
+- **#94 Bez panelu losowej mapy Remake'a:** lobby nie buduje panelu ustawień generatora map z Remake'a; własny generator (faza 11) dostanie własny, inny interfejs. Do tego czasu pozycja „losowa mapa” w lobby nie ma listy ani ustawień. Decyzja właściciela 12.12.
 
 ## Gospodarka
 
