@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -35,17 +36,133 @@ namespace kr::net {
         std::vector<std::uint32_t> ackSeqs;
     };
 
+    // Lobby limits enforced on decode; a longer string or a larger count is malformed input.
+    inline constexpr std::size_t kMaxLobbySlots = 12;
+    inline constexpr std::size_t kMaxLobbyText = 255;
+
+    // The start location of a slot the host has not resolved yet.
+    inline constexpr std::uint8_t kRandomLocation = 0xFF;
+
+    // Highest team number (0 = no team) and the number of selectable colours the wire accepts.
+    inline constexpr std::uint8_t kMaxLobbyTeam = 6;
+    inline constexpr std::uint8_t kMaxLobbyColor = 15;
+
+    enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
+
+    // One row of the lobby as the host broadcasts it. `peer` is meaningful for Human rows only. `location` is
+    // a start location number or kRandomLocation. `mapBytesDone` / `mapBytesTotal` describe a map download in
+    // progress; a total of 0 means the peer has the map.
+    struct LobbySlotState {
+        LobbySlotKind kind = LobbySlotKind::Open;
+        std::uint32_t peer = 0;
+        std::string name{};
+        std::uint32_t flag = 0;
+        std::uint8_t location = kRandomLocation;
+        std::uint8_t team = 0;
+        std::uint8_t color = 0;
+        bool ready = false;
+        std::uint32_t mapBytesDone = 0;
+        std::uint32_t mapBytesTotal = 0;
+    };
+
+    // The host-owned lobby snapshot, rebroadcast on every change; `version` grows with each change so a peer
+    // can drop a stale one. At most kMaxLobbySlots slots.
+    struct LobbyState {
+        std::uint32_t version = 0;
+        std::string mapKey{};
+        std::uint32_t mapHash = 0;
+        bool fightMode = false;
+        bool fog = false;
+        std::uint8_t speedStep = 0;
+        std::vector<LobbySlotState> slots{};
+    };
+
+    // A new peer introduces itself to the lobby.
+    struct LobbyJoin {
+        std::string name{};
+        std::uint32_t flag = 0;
+    };
+
+    enum class LobbyRequestKind : std::uint8_t {
+        TakeSlot,    // the sender takes row `row`
+        SetLocation, // value = location number or kRandomLocation
+        SetTeam,     // value = team
+        SetColor,    // value = colour
+        SetReady,    // value = 0 or 1
+        SetSlotKind, // owner only; value = LobbySlotKind
+        SetMap,      // owner only; text = map key, value = map hash
+        SetOptions,  // owner only; value bit 0 = fight mode, bit 1 = fog, bits 8..15 = speed step
+        Kick,        // owner only; row = the slot to empty
+        Ban,         // owner only; row = the slot to empty and bar from rejoining
+        Promote,     // owner only; row = the human who becomes the owner
+        Start,       // owner only
+    };
+
+    // A peer's request to the host, validated against the state there. `row` and `value` are read per kind;
+    // `text` is used by SetMap only.
+    struct LobbyRequest {
+        LobbyRequestKind kind = LobbyRequestKind::TakeSlot;
+        std::uint8_t row = 0;
+        std::uint32_t value = 0;
+        std::string text{};
+    };
+
+    enum class LobbyChatMode : std::uint8_t { All, Team, Spectators, Whisper };
+
+    // A chat post from a peer; `target` is the whispered row, ignored for other modes.
+    struct LobbyChatPost {
+        LobbyChatMode mode = LobbyChatMode::All;
+        std::uint8_t target = 0;
+        std::string text{};
+    };
+
+    // The host's lobby snapshot, sent to every peer.
+    struct LobbyStateMsg {
+        LobbyState state;
+    };
+
+    // A chat line relayed by the host; `senderRow` is the sender's slot.
+    struct LobbyChatLine {
+        std::uint8_t senderRow = 0;
+        LobbyChatMode mode = LobbyChatMode::All;
+        std::string text{};
+    };
+
+    // One slot of the started match, Random locations resolved. `hand` is the hand `peer` controls (Human
+    // only).
+    struct MatchStartSlot {
+        LobbySlotKind kind = LobbySlotKind::Open;
+        std::uint8_t location = 0;
+        std::uint8_t team = 0;
+        std::uint8_t color = 0;
+        std::uint32_t peer = 0;
+        std::uint8_t hand = 0;
+    };
+
+    // The host's order to every peer to start the match. At most kMaxLobbySlots slots.
+    struct MatchStart {
+        std::string mapKey{};
+        std::uint64_t seed = 0;
+        bool fightMode = false;
+        bool fog = false;
+        std::vector<MatchStartSlot> slots{};
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
-    using Message = std::variant<Intent, TurnBundle>;
+    using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
+                                 LobbyChatLine, MatchStart>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).
-    // Precondition: a TurnBundle's ackSeqs and commands have equal sizes; sizes fit in u32.
+    // Preconditions: a TurnBundle's ackSeqs and commands have equal sizes; sizes fit in u32; lobby strings
+    // are at most kMaxLobbyText bytes and lobby slot lists at most kMaxLobbySlots long (an over-bound message
+    // encodes but is refused by decodeMessage).
     [[nodiscard]] std::vector<std::byte> encodeMessage(const Message& message);
 
     // Empty for malformed input: wrong version, unknown kind, truncated, trailing bytes, a command block that
     // does not decode, an Intent whose block is not exactly one command, a bundle whose ack count differs
-    // from its command count. Allocates at most in proportion to `bytes`.
+    // from its command count, a lobby string or slot list over its bound, an enum or a team/colour value out
+    // of range. Allocates at most in proportion to `bytes`.
     [[nodiscard]] std::optional<Message> decodeMessage(std::span<const std::byte> bytes);
 
 }
