@@ -53,7 +53,11 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.3e | Faza 7 | Stan lobby (gracze, ustawienia, czat) przez hosta, Start uruchamia mecz; testowy gość tylko w buildzie deweloperskim, jeśli mapowanie pokaże, że jest tani (wtedy 9a/9b sprawdzalne w fazie 7, inaczej w fazie 8) | ? | | | |
+| 7.3e-1 | Faza 7 | Komunikaty lobby w `net` (żądania, stan, czat, `MatchStart`); sonnet ([mapa](recon/net-recon/7.3e-map.md)) | 450/300 | | | |
+| 7.3e-2 | Faza 7 | `host::LobbyRoom`: stan lobby, żądania, Start, `MatchStart`; opus ([mapa](recon/net-recon/7.3e-map.md)) | 650/430 | | | |
+| 7.3e-3 | Faza 7 | `LobbyPage` zasilana z zewnątrz: żądania wychodzą, stan i czat wchodzą, klik Start; sonnet ([mapa](recon/net-recon/7.3e-map.md)) | 850/280 | | | |
+| 7.3e-4 | Faza 7 | Spięcie w `shell`: `MatchStart` uruchamia mecz ze slotami lobby; opus; w grze: Start działa, czat wraca ([mapa](recon/net-recon/7.3e-map.md)) | 900/260 | | | |
+| 7.3e-5 | Faza 7 | Testowy gość (zwykły peer na drugiej parze loopback) w trybie deweloperskim, nie gra w meczu; sonnet; odblokowuje sprawdzenie 9a/9b ([mapa](recon/net-recon/7.3e-map.md)) | 520/190 | | | |
 | 7.1b-9a | Faza 7 | Menu gracza w lobby; wyciszenie zapisane, filtr czatu z 7.3 (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 1000/215 | | | |
 | 7.1b-9b | Faza 7 | Pobieranie mapy: przycisk i pasek kilobajtów jak w Remake (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 800/170 | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
