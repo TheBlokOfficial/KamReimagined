@@ -279,7 +279,8 @@ namespace kr::menu {
                 show(Page::Main);
                 break;
             case ServerListAction::Host: {
-                // No network yet: the lobby opens as a host of a loopback room.
+                // No network yet: the lobby opens as a host of a room on this machine, the shell's when
+                // external, else the page's own.
                 const HostRequest& request = m_serverList.hostRequest();
                 showLobby(LobbyRole::Host,
                           {.serverName = request.name,
@@ -288,7 +289,14 @@ namespace kr::menu {
                            .port = request.port,
                            .description = {},
                            .password = {}},
-                          offlineLobby(m_serverList.playerName(m_tree), m_hostFlagSprite));
+                          offlineLobby(m_serverList.playerName(m_tree), m_hostFlagSprite), m_externalLobby);
+                if (m_externalLobby) {
+                    return {.kind = MenuRequest::Kind::LobbyOpened,
+                            .match = {},
+                            .language = {},
+                            .savePath = {},
+                            .lobby = {}};
+                }
                 break;
             }
             case ServerListAction::None:
@@ -300,6 +308,15 @@ namespace kr::menu {
             if (m_lobby.update(m_tree, input, update) == LobbyAction::Back) {
                 show(Page::ServerList);
                 m_serverList.showMessage(m_tree, m_lobby.disconnectText());
+                if (m_lobby.external()) {
+                    // What was asked in the same frame goes nowhere: the room is dropped.
+                    static_cast<void>(m_lobby.takeRequests());
+                    return {.kind = MenuRequest::Kind::LobbyLeft,
+                            .match = {},
+                            .language = {},
+                            .savePath = {},
+                            .lobby = {}};
+                }
             }
             if (std::vector<LobbyRequest> requests = m_lobby.takeRequests(); !requests.empty()) {
                 return {.kind = MenuRequest::Kind::LobbyRequests,
