@@ -1,0 +1,79 @@
+#include <kr/host/host.hpp>
+
+#include <algorithm>
+#include <utility>
+#include <variant>
+
+namespace kr::host {
+
+    namespace {
+
+        bool isTerrainEdit(const sim::Command& command) {
+            return std::holds_alternative<sim::SetVertexHeight>(command) ||
+                   std::holds_alternative<sim::AdjustVertexHeight>(command) ||
+                   std::holds_alternative<sim::SetVertexKind>(command);
+        }
+
+    }
+
+    void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand) {
+        m_peers.push_back({.transport = &transport, .id = peer, .hand = hand});
+    }
+
+    const Host::Peer* Host::findPeer(const net::Transport* transport, net::PeerId id) const noexcept {
+        const auto found = std::ranges::find_if(m_peers, [&](const Peer& peer) {
+            return peer.id == id && (transport == nullptr || peer.transport == transport);
+        });
+        return found == m_peers.end() ? nullptr : &*found;
+    }
+
+    void Host::poll() {
+        // One transport may carry several peers, so each is polled once, in registration order.
+        std::vector<net::Transport*> polled;
+        for (const Peer& peer : m_peers) {
+            if (std::ranges::find(polled, peer.transport) != polled.end()) {
+                continue;
+            }
+            polled.push_back(peer.transport);
+            for (const net::Received& received : peer.transport->poll()) {
+                const auto message = net::decodeMessage(received.bytes);
+                if (!message || findPeer(peer.transport, received.from) == nullptr) {
+                    ++m_dropped;
+                    continue;
+                }
+                receive(received.from, *message);
+            }
+        }
+    }
+
+    void Host::receive(net::PeerId peer, const net::Message& message) {
+        const Peer* sender = findPeer(nullptr, peer);
+        const auto* intent = std::get_if<net::Intent>(&message);
+        if (sender == nullptr || sender->hand == sim::kNoHand || intent == nullptr ||
+            isTerrainEdit(intent->command)) {
+            ++m_dropped;
+            return;
+        }
+        m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
+    }
+
+    std::vector<SealedTurn> Host::seal(std::uint64_t nextKey) {
+        std::vector<SealedTurn> sealed = m_scheduler.sealThrough(nextKey);
+        for (const SealedTurn& turn : sealed) {
+            net::TurnBundle bundle{.key = turn.key, .commands = {}, .ackSeqs = {}};
+            for (const SealedCommand& command : turn.commands) {
+                bundle.commands.push_back(command.issued);
+            }
+            for (const Peer& peer : m_peers) {
+                bundle.ackSeqs.clear();
+                for (const SealedCommand& command : turn.commands) {
+                    bundle.ackSeqs.push_back(command.issued.hand == peer.hand ? command.clientSeq
+                                                                              : net::kNoSeq);
+                }
+                static_cast<void>(peer.transport->send(peer.id, net::encodeMessage(bundle)));
+            }
+        }
+        return sealed;
+    }
+
+}
