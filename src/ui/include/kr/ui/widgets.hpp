@@ -302,6 +302,8 @@ namespace kr::ui {
         std::string text;
         std::optional<data::Rgb8> swatch;
         bool selectable = true;
+        int tag =
+            0; // the owner's value for the row, so a pick maps to it without relying on the row's position
     };
 
     // The state of a dropdown (TKMDropList): the rows, the selected one (-1 with no rows); `topRow` is the
@@ -633,7 +635,7 @@ namespace kr::ui {
         static bool pointListBar(ColumnListState& list, Box abs, int x, int y, bool press);
         void keyColumnList(ControlId id, const platform::Input& input, UiUpdate& result);
         void drawColumnList(render::UiDrawList& list, const ColumnListState& state, FontId font, Box abs,
-                            bool focused, bool dragging, float backAlpha) const;
+                            bool focused, float backAlpha) const;
         // One row's cells at (x, rowY) over `width`; only the columns `only` flags when it is given.
         void drawListCells(render::UiDrawList& list, const ColumnListState& state, FontId font,
                            const ListRow& row, int x, int rowY, int width,
@@ -667,8 +669,7 @@ namespace kr::ui {
         void updatePopUp(const platform::Input& input, int x, int y, UiUpdate& result);
         void drawPopUp(render::UiDrawList& list) const;
         void updateDropdown(const platform::Input& input, int x, int y, UiUpdate& result);
-        void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs,
-                               bool dragging) const;
+        void drawListScrollBar(render::UiDrawList& list, const ColumnListState& state, Box abs) const;
 
         // The clipped-cell hint of the list the pointer rests on, over everything else.
         void drawCellHint(render::UiDrawList& list) const;

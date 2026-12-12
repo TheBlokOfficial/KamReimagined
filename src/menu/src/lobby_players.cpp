@@ -282,7 +282,9 @@ namespace kr::menu {
             LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
             const bool spectate =
                 value == -1 && players.spectatorsAllowed && slot.kind == LobbySlotKind::Human;
-            if (!spectate && (value < 0 || value > static_cast<int>(players.locationNames.size()))) {
+            const bool known = value == 0 || std::ranges::find(players.locationNumbers, value) !=
+                                                 players.locationNumbers.end();
+            if (!spectate && !known) {
                 return false;
             }
             if (slot.location == value) {

@@ -144,6 +144,7 @@ TEST_CASE("The All column opens bottom-up, closes every non-human row and adds n
     CHECK(countKind(lobby, LobbySlotKind::ClassicAi) == 0);
 
     lobby.locationNames = {"A", "B", "C"};
+    lobby.locationNumbers = {1, 2, 3};
     REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::AllSlots, 1, 3)));
     CHECK(countKind(lobby, LobbySlotKind::AdvancedAi) == 2); // three locations, one taken by the host
 
@@ -168,12 +169,16 @@ TEST_CASE("Own colour, location and team follow the enable rules and a taken col
     // No map: only "Random" and no team.
     CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 1)));
     CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Team, 0, 2)));
+    // A map whose locations 1 and 3 are computer-only: a human can take 2 and 4, whatever their position.
     lobby.locationNames = {"A", "B"};
+    lobby.locationNumbers = {2, 4};
     lobby.mapSelected = true;
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 1)));
     CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 3)));
-    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 2)));
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 5)));
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 4)));
     REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Team, 0, 2)));
-    CHECK(lobby.slots[0].location == 2);
+    CHECK(lobby.slots[0].location == 4);
     CHECK(lobby.slots[0].team == 2);
     CHECK(lobby.slots[0].ready); // the host and the AIs stay ready
 }
