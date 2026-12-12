@@ -1,4 +1,5 @@
 #include <kr/data/own_texts.hpp>
+#include <kr/menu/location_color.hpp>
 #include <kr/menu/single_map_page.hpp>
 
 #include <algorithm>
@@ -271,20 +272,8 @@ namespace kr::menu {
     }
 
     data::Rgb8 SingleMapPage::locationColor(const content::LocationColor& color, std::size_t loc) const {
-        switch (color.kind) {
-        case content::LocationColor::Kind::Rgb:
-            return color.rgb;
-        case content::LocationColor::Kind::Palette:
-            if (m_palette) {
-                return (*m_palette)[static_cast<std::size_t>(color.paletteIndex) & 0xFF];
-            }
-            break;
-        case content::LocationColor::Kind::Default:
-            break;
-        }
-        return loc < m_defaultColors.size() ? m_defaultColors[loc] : data::Rgb8{};
+        return menu::locationColor(color, loc, m_defaultColors, m_palette);
     }
-
     void SingleMapPage::showAlliances(ui::UiTree& tree) {
         for (auto& row : m_flags) {
             for (const ui::ControlId flag : row) {

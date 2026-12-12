@@ -45,7 +45,7 @@ namespace kr::content {
         // (a vertex record is the tile whose top-left corner it is; the last column and row show nowhere).
         class PreviewPass {
         public:
-            PreviewPass(const data::MapFile& map, const MapPreviewRules& rules, int revealFor,
+            PreviewPass(const data::MapFile& map, const MapPreviewRules& rules, std::optional<int> revealFor,
                         std::size_t handCount)
                 : m_map(map), m_rules(rules), m_revealFor(revealFor),
                   m_tiles(static_cast<std::size_t>(map.verticesX) * static_cast<std::size_t>(map.verticesY)),
@@ -79,7 +79,7 @@ namespace kr::content {
                     setGroup(command);
                 } else if (name == "CLEAR_UP") {
                     if (p(0) == kClearUpAll) {
-                        if (m_hand == m_revealFor) {
+                        if (reveals()) {
                             for (PreviewTile& tile : m_tiles) {
                                 tile.revealed = true;
                             }
@@ -99,6 +99,8 @@ namespace kr::content {
             }
 
         private:
+            [[nodiscard]] bool reveals() const noexcept { return !m_revealFor || m_hand == *m_revealFor; }
+
             [[nodiscard]] bool inMap(std::int32_t x, std::int32_t y) const noexcept {
                 return x >= 0 && x < m_map.verticesX && y >= 0 && y < m_map.verticesY;
             }
@@ -116,7 +118,7 @@ namespace kr::content {
 
             // Remake passes the radius as a 16-bit word, so a negative one wraps to a huge disc.
             void revealCircle(std::int32_t x, std::int32_t y, std::int32_t radius) {
-                if (m_hand != m_revealFor) {
+                if (!reveals()) {
                     return;
                 }
                 const std::int64_t r = static_cast<std::uint16_t>(radius);
@@ -206,7 +208,7 @@ namespace kr::content {
 
             const data::MapFile& m_map;
             const MapPreviewRules& m_rules;
-            std::int32_t m_revealFor;
+            std::optional<std::int32_t> m_revealFor;
             std::int32_t m_hand = kNoHand;
             std::vector<PreviewTile> m_tiles;
             std::vector<std::optional<MapPreviewTile>> m_starts;
@@ -272,7 +274,7 @@ namespace kr::content {
     }
 
     MapPreview renderMapPreview(const data::MapFile& map, std::span<const data::MissionCommand> commands,
-                                const MapPreviewRules& rules, int revealFor,
+                                const MapPreviewRules& rules, std::optional<int> revealFor,
                                 std::span<const data::Rgb8> handColors) {
         MapPreview preview;
         const std::int32_t width = map.verticesX - 1;
