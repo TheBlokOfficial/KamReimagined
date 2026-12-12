@@ -222,7 +222,7 @@ TEST_CASE("the texts and fonts read from the packs equal the ones read from the 
 
     const auto fonts = kr::data::readPack(dir / "fonts.krpk");
     REQUIRE(fonts.ok());
-    for (const char* name : {"outline", "grey", "metal", "game", "mini", "antiqua"}) {
+    for (const char* name : {"outline", "grey", "metal", "game", "mini", "antiqua", "arial"}) {
         for (const auto set : {kr::data::FntxAtlasSet::All, kr::data::FntxAtlasSet::FirstOnly}) {
             INFO(name);
             const auto fromPack = kr::data::readFontFromPack(fonts.pack, name, set);

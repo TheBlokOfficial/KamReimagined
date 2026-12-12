@@ -30,10 +30,10 @@ namespace kr::asset_import {
 
         constexpr std::array<std::string_view, 3> kProvenanceNames{"original", "remake", "ours"};
 
-        // The fonts the game uses (arial and consolas8 are not imported); the order is the pack's entry
+        // The fonts the game uses (consolas8 is not imported); the order is the pack's entry
         // order.
-        constexpr std::array<std::string_view, 6> kFontNames{"outline", "grey", "metal",
-                                                             "game",    "mini", "antiqua"};
+        constexpr std::array<std::string_view, 7> kFontNames{"outline", "grey",    "metal", "game",
+                                                             "mini",    "antiqua", "arial"};
 
         // Maps and campaigns are shipped next to data/, two levels above the manifest (data/packs/).
         constexpr std::string_view kPackageRoot = "../../";

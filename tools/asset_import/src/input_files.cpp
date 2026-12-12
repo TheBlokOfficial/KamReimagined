@@ -17,30 +17,19 @@ namespace kr::asset_import {
 
         namespace jf = data::json_fields;
 
-        constexpr std::array<std::string_view, 23> kFixedInputs{
-            "data/gfx/pal0.bbm",
-            "data/defines/mapelem.dat",
-            "data/defines/houses.dat",
-            "data/defines/unit.dat",
-            "data/defines/tiles.json",
-            "data/Sprites/Tileset.rxx",
-            "data/Sprites/Trees_a.rxx",
-            "data/Sprites/Units_a.rxx",
-            "data/Sprites/Houses_a.rxx",
-            "data/Sprites/GUI_a.rxx",
-            "data/Sprites/GUIMain.rxx",
-            "data/locales.txt",
-            "data/gfx/fonts/outline.fntx",
-            "data/gfx/fonts/grey.fntx",
-            "data/gfx/fonts/metal.fntx",
-            "data/gfx/fonts/game.fntx",
-            "data/gfx/fonts/mini.fntx",
-            "data/gfx/fonts/antiqua.fntx",
-            "data/sfx/sounds.dat",
-            "Sounds/UI/ButtonClick.wav",
-            "Sounds/Misc/Victory.wav",
-            "Sounds/Misc/Defeat.wav",
-            "Sounds/Buildings/MarketPlace/Trade.wav",
+        constexpr std::array<std::string_view, 24> kFixedInputs{
+            "data/gfx/pal0.bbm",           "data/defines/mapelem.dat",
+            "data/defines/houses.dat",     "data/defines/unit.dat",
+            "data/defines/tiles.json",     "data/Sprites/Tileset.rxx",
+            "data/Sprites/Trees_a.rxx",    "data/Sprites/Units_a.rxx",
+            "data/Sprites/Houses_a.rxx",   "data/Sprites/GUI_a.rxx",
+            "data/Sprites/GUIMain.rxx",    "data/locales.txt",
+            "data/gfx/fonts/outline.fntx", "data/gfx/fonts/grey.fntx",
+            "data/gfx/fonts/metal.fntx",   "data/gfx/fonts/game.fntx",
+            "data/gfx/fonts/mini.fntx",    "data/gfx/fonts/antiqua.fntx",
+            "data/gfx/fonts/arial.fntx",   "data/sfx/sounds.dat",
+            "Sounds/UI/ButtonClick.wav",   "Sounds/Misc/Victory.wav",
+            "Sounds/Misc/Defeat.wav",      "Sounds/Buildings/MarketPlace/Trade.wav",
         };
 
         struct Measure {

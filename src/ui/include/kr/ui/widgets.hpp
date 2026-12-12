@@ -42,7 +42,7 @@ namespace kr::ui {
 
     // The fonts a control can name; `game` and `mini` are tinted by the text colour, the rest multiplied
     // (ADR-0010 point 7).
-    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Antiqua, Count };
+    enum class FontId : std::uint8_t { Outline, Grey, Metal, Game, Mini, Antiqua, Arial, Count };
     inline constexpr std::size_t kFontCount = static_cast<std::size_t>(FontId::Count);
 
     struct UiFont {

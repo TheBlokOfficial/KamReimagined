@@ -92,6 +92,11 @@
             "hash": "7135f7bef0d82bcb"
         },
         {
+            "path": "data/gfx/fonts/arial.fntx",
+            "size": 2117835,
+            "hash": "6d85ee7c9625d17c"
+        },
+        {
             "path": "data/sfx/sounds.dat",
             "size": 785365,
             "hash": "c5df2bcc3913746f"
