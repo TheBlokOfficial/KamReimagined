@@ -5,7 +5,12 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
-- The lobby's Players panel shows 14 rows (flag, name, slot type, start location, team, colour, ready sign, ping), the column titles, the host star and the password lock; a host alone sees himself in row 0 and one open slot. The boxes open and list their rows (colours as tinted swatches) but a pick changes nothing yet.
+- The lobby has a chat (Arial font, recipient button, Up/Down history, colour tags shown while typing); unticking Spectators while one is present posts a system line.
+- The lobby's Setup panel lists multiplayer maps by map type (sorted A–Z, sortable by column), shows the chosen map's revealed preview and description, and has the game-speed bar; the peacetime bars stay disabled at 0. A guest sees the map name instead of the list. Start is enabled once a map is chosen and the host is ready.
+- In the lobby's Players panel the host can open a slot as Classic or Advanced AI or close it, use the "All" column, set his own location, team and colour, and toggle the three checkboxes; a colour another slot holds is greyed. Location lists show up to 16 rows and the map's location numbers.
+- Drop lists highlight only the selected item, not the one under the pointer; the scroll-bar thumb no longer looks pressed; the slot list draws in grey with Remake's hover colours per column.
+- Wrapped lines in description memos are indented.
+- The lobby's Players panel shows 14 rows (flag, name, slot type, start location, team, colour, ready sign, ping), the column titles, the host star and the password lock; a host alone sees himself in row 0 and one open slot.
 - The lobby's Room settings button opens the host's popup: description, password, "Remember this password", Reset all bans, Use last known password, Ask to press Ready (disabled until a network exists), OK and Cancel; Enter confirms and Esc cancels.
 - Create Server (local or internet) opens the multiplayer lobby page as host: title bar, empty Players and Setup panels, and the Back, Room settings and Start buttons. Back returns to the server list with "You have disconnected"; Esc does nothing in the lobby.
 - The server list's Create Server and Find Server buttons open their windows (name and port, address, port and room); Enter, Esc and F5 work as in Remake. Without a network, Create shows "not built yet" and Connect and Join show "Connection failed".
