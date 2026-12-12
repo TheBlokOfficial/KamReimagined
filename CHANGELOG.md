@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The lobby's Start launches the match with the lobby's map, the host's chosen location (Random gives a free one) and colour; Restart keeps the slots with a new seed.
 - The lobby has a chat (Arial font, recipient button, Up/Down history, colour tags shown while typing); unticking Spectators while one is present posts a system line.
 - The lobby's Setup panel lists multiplayer maps by map type (sorted A–Z, sortable by column), shows the chosen map's revealed preview and description, and has the game-speed bar; the peacetime bars stay disabled at 0. A guest sees the map name instead of the list. Start is enabled once a map is chosen and the host is ready.
 - In the lobby's Players panel the host can open a slot as Classic or Advanced AI or close it, use the "All" column, set his own location, team and colour, and toggle the three checkboxes; a colour another slot holds is greyed. Location lists show up to 16 rows and the map's location numbers.
