@@ -92,6 +92,13 @@ namespace kr::menu {
             }
             return LobbyAction::None;
         }
+        const bool host = m_role == LobbyRole::Host;
+        if (const PlayersEvent event = m_playersView->update(tree, update);
+            event.kind != PlayersEventKind::None) {
+            // Shown again even when refused, so the control that moved goes back to the model.
+            static_cast<void>(applyPlayersEvent(m_playersModel, host, event));
+            m_playersView->show(tree, m_playersModel, host);
+        }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;

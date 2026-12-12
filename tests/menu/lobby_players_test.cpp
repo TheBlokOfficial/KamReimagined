@@ -88,3 +88,104 @@ TEST_CASE("The host edits an AI row, and a spectator seat boundary follows the o
     CHECK_FALSE(slotDropEnabled(lobby, true, 13));
     CHECK(slotDropEnabled(lobby, true, 12));
 }
+
+namespace {
+
+    PlayersEvent event(PlayersEventKind kind, int row, int value) {
+        return {kind, row, value};
+    }
+
+    int countKind(const LobbyPlayers& lobby, LobbySlotKind kind) {
+        int count = 0;
+        for (const LobbySlot& slot : lobby.slots) {
+            count += slot.kind == kind ? 1 : 0;
+        }
+        return count;
+    }
+
+}
+
+TEST_CASE("A slot-type command fills the first open row only and leaves no gap when a row opens again",
+          "[menu][lobby]") {
+    LobbyPlayers lobby = offlineLobby("Host", 7);
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 2, 2)));
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 1, 2)));
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 2, 1)));
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 3, 3)));
+    CHECK(lobby.slots[1].kind == LobbySlotKind::ClassicAi);
+    CHECK(lobby.slots[3].kind == LobbySlotKind::AdvancedAi);
+
+    // Opening the first AI moves the rows below it up, so the open row ends up behind them.
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 1, 0)));
+    CHECK(lobby.slots[1].kind == LobbySlotKind::Closed);
+    CHECK(lobby.slots[2].kind == LobbySlotKind::AdvancedAi);
+    CHECK(lobby.slots[3].kind == LobbySlotKind::Open);
+    CHECK(lobby.slots[0].kind == LobbySlotKind::Human);
+}
+
+TEST_CASE("A guest cannot change the slots, and a human row is never overwritten", "[menu][lobby]") {
+    LobbyPlayers lobby = offlineLobby("Host", 7);
+    CHECK_FALSE(applyPlayersEvent(lobby, false, event(PlayersEventKind::SlotType, 1, 2)));
+    CHECK_FALSE(applyPlayersEvent(lobby, false, event(PlayersEventKind::AllSlots, 0, 1)));
+    CHECK_FALSE(applyPlayersEvent(lobby, false, event(PlayersEventKind::Spectators, 0, 1)));
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 0, 1)));
+    CHECK(lobby.slots[0].kind == LobbySlotKind::Human);
+}
+
+TEST_CASE("The All column opens bottom-up, closes every non-human row and adds no AI without a map",
+          "[menu][lobby]") {
+    LobbyPlayers lobby = offlineLobby("Host", 7);
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::AllSlots, 1, 1)));
+    CHECK(countKind(lobby, LobbySlotKind::Closed) == kLobbyPlayerSlots - 1);
+    CHECK(lobby.slots[0].kind == LobbySlotKind::Human);
+    CHECK(lobby.spectatorSlotsOpen == 0);
+
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::AllSlots, 1, 2)));
+    CHECK(countKind(lobby, LobbySlotKind::ClassicAi) == 0);
+
+    lobby.locationNames = {"A", "B", "C"};
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::AllSlots, 1, 3)));
+    CHECK(countKind(lobby, LobbySlotKind::AdvancedAi) == 2); // three locations, one taken by the host
+
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::AllSlots, 1, 0)));
+    CHECK(countKind(lobby, LobbySlotKind::Open) == kLobbySlots - 1); // the spectator seats are open rows too
+    CHECK(lobby.slots[1].kind == LobbySlotKind::Open);
+    CHECK(lobby.spectatorSlotsOpen == 2);
+}
+
+TEST_CASE("Own colour, location and team follow the enable rules and a taken colour is refused",
+          "[menu][lobby]") {
+    LobbyPlayers lobby = offlineLobby("Host", 7);
+    // The host is ready, and may still change his colour.
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Color, 0, 3)));
+    CHECK(lobby.slots[0].colorAbgr == kMpColors[2]);
+
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::SlotType, 1, 2)));
+    lobby.slots[1].colorAbgr = kMpColors[4];
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Color, 0, 5)));
+    CHECK(lobby.slots[0].colorAbgr == kMpColors[2]);
+
+    // No map: only "Random" and no team.
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 1)));
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Team, 0, 2)));
+    lobby.locationNames = {"A", "B"};
+    lobby.mapSelected = true;
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 3)));
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Location, 0, 2)));
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Team, 0, 2)));
+    CHECK(lobby.slots[0].location == 2);
+    CHECK(lobby.slots[0].team == 2);
+    CHECK(lobby.slots[0].ready); // the host and the AIs stay ready
+}
+
+TEST_CASE("Spectators cannot be switched off while one is present", "[menu][lobby]") {
+    LobbyPlayers lobby = offlineLobby("Host", 7);
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Spectators, 0, 1)));
+    CHECK(lobby.spectatorsAllowed);
+    lobby.slots[0].spectator = true;
+    CHECK_FALSE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Spectators, 0, 0)));
+    CHECK(lobby.spectatorsAllowed);
+    lobby.slots[0].spectator = false;
+    REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Spectators, 0, 0)));
+    CHECK_FALSE(lobby.spectatorsAllowed);
+}

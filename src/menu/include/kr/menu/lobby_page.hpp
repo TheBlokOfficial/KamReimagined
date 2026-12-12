@@ -34,7 +34,8 @@ namespace kr::menu {
     // The multiplayer lobby page: the title bar, the Players panel (a view of a LobbyPlayers model), the
     // empty Setup panel, and the Back, Room settings and Start buttons. The Setup panel is filled by a later
     // slice through setupPanel(). The page has no Esc or Enter action; only Back leaves it. The controls of
-    // the Players panel open and list their rows but report nothing and change no model.
+    // the Players panel act on the page's own LobbyPlayers model as the loopback room (applyPlayersEvent);
+    // setPlayers() replaces that model with the real state.
     class LobbyPage {
     public:
         // `memory` supplies the last remembered password.
@@ -53,7 +54,8 @@ namespace kr::menu {
         [[nodiscard]] const LobbyPlayers& players() const noexcept { return m_playersModel; }
         void setPlayers(ui::UiTree& tree, LobbyPlayers players);
 
-        // Handles the Back click and the Room settings popup: while the popup is open it gets the input
+        // Applies the picks of the Players panel to the model and shows it again, and handles the Back click
+        // and the Room settings popup: while the popup is open it gets the input
         // alone; its OK stores the description and password in the room (and the password as the last
         // password when "remember" is checked).
         [[nodiscard]] LobbyAction update(ui::UiTree& tree, const ui::UiUpdate& update);
