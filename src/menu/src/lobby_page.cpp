@@ -94,7 +94,24 @@ namespace kr::menu {
             }
             return LobbyAction::None;
         }
-        static_cast<void>(m_setupPanel->update(tree, update));
+        const bool host = m_role == LobbyRole::Host;
+        if (m_setupPanel->update(tree, update) == SetupEvent::MapChanged) {
+            // A new map clears the locations the players had picked (they were numbers of the old map).
+            const content::MapEntry* map = m_setupPanel->selectedMap();
+            m_playersModel.locationNames = m_setupPanel->setup().locationNames;
+            m_playersModel.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
+            for (LobbySlot& slot : m_playersModel.slots) {
+                slot.location = slot.location > 0 ? 0 : slot.location;
+                slot.hasMap = map != nullptr;
+            }
+            m_playersView->show(tree, m_playersModel, host);
+        }
+        if (const PlayersEvent event = m_playersView->update(tree, update);
+            event.kind != PlayersEventKind::None) {
+            // Shown again even when refused, so the control that moved goes back to the model.
+            static_cast<void>(applyPlayersEvent(m_playersModel, host, event));
+            m_playersView->show(tree, m_playersModel, host);
+        }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;

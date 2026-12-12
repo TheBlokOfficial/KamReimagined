@@ -141,4 +141,224 @@ namespace kr::menu {
         return false;
     }
 
+    namespace {
+
+        constexpr int kSlotOpen = 0;
+        constexpr int kSlotClosed = 1;
+        constexpr int kSlotClassicAi = 2;
+        constexpr int kSlotAdvancedAi = 3;
+
+        // Moves the open row `row` of the players behind the others, so that no open row precedes a used one;
+        // the viewer's and the host's row indices follow the slots that moved up.
+        void closeGap(LobbyPlayers& players, int row) {
+            const auto first = players.slots.begin() + row;
+            std::rotate(first, first + 1, players.slots.begin() + kLobbyPlayerSlots);
+            const auto follow = [row](int& index) {
+                if (index == row) {
+                    index = kLobbyPlayerSlots - 1;
+                } else if (index > row && index < kLobbyPlayerSlots) {
+                    --index;
+                }
+            };
+            follow(players.myRow);
+            follow(players.hostRow);
+        }
+
+        LobbySlot aiSlot(LobbySlotKind kind) {
+            LobbySlot slot;
+            slot.kind = kind;
+            slot.ready = true;
+            slot.hasMap = true;
+            return slot;
+        }
+
+        // Sets the unused or AI row `row` of the players to slot type `value`.
+        void setPlayerRowType(LobbyPlayers& players, int row, int value) {
+            LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
+            switch (value) {
+            case kSlotOpen:
+                slot = LobbySlot{};
+                closeGap(players, row);
+                break;
+            case kSlotClosed:
+                slot = LobbySlot{};
+                slot.kind = LobbySlotKind::Closed;
+                break;
+            case kSlotClassicAi:
+                slot = aiSlot(LobbySlotKind::ClassicAi);
+                break;
+            default:
+                slot = aiSlot(LobbySlotKind::AdvancedAi);
+                break;
+            }
+        }
+
+        // A change of a guest's location or team takes back his ready state; the host and the AIs stay ready.
+        void unready(LobbyPlayers& players, int row) {
+            LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
+            if (slot.kind == LobbySlotKind::Human && row != players.hostRow) {
+                slot.ready = false;
+            }
+        }
+
+        bool applySlotType(LobbyPlayers& players, bool host, int row, int value) {
+            if (value < kSlotOpen || value > kSlotAdvancedAi || !slotDropEnabled(players, host, row)) {
+                return false;
+            }
+            const LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
+            if (row >= kLobbyPlayerSlots) {
+                // The seats are open from the last row up: the new count of open ones puts the boundary here.
+                if (value > kSlotClosed || slot.kind != LobbySlotKind::Open) {
+                    return false;
+                }
+                const int open = value == kSlotOpen ? kLobbySlots - row : kLobbySlots - 1 - row;
+                const bool changed = open != players.spectatorSlotsOpen;
+                players.spectatorSlotsOpen = open;
+                return changed;
+            }
+            const LobbySlotKind target = value == kSlotOpen        ? LobbySlotKind::Open
+                                         : value == kSlotClosed    ? LobbySlotKind::Closed
+                                         : value == kSlotClassicAi ? LobbySlotKind::ClassicAi
+                                                                   : LobbySlotKind::AdvancedAi;
+            if (slot.kind == target) {
+                return false;
+            }
+            setPlayerRowType(players, row, value);
+            return true;
+        }
+
+        bool applyAllSlots(LobbyPlayers& players, bool host, int value) {
+            if (!host || value < kSlotOpen || value > kSlotAdvancedAi) {
+                return false;
+            }
+            bool changed = false;
+            if (value == kSlotOpen) {
+                // Bottom-up: a row that opens drops behind the rows below it.
+                for (int row = kLobbyPlayerSlots - 1; row >= 0; --row) {
+                    const LobbySlotKind kind = players.slots[static_cast<std::size_t>(row)].kind;
+                    if (kind != LobbySlotKind::Human && kind != LobbySlotKind::Open) {
+                        setPlayerRowType(players, row, kSlotOpen);
+                        changed = true;
+                    }
+                }
+                changed = changed || players.spectatorSlotsOpen != 2;
+                players.spectatorSlotsOpen = 2;
+                return changed;
+            }
+            if (value == kSlotClosed) {
+                for (int row = 0; row < kLobbyPlayerSlots; ++row) {
+                    const LobbySlotKind kind = players.slots[static_cast<std::size_t>(row)].kind;
+                    if (kind != LobbySlotKind::Human && kind != LobbySlotKind::Closed) {
+                        setPlayerRowType(players, row, kSlotClosed);
+                        changed = true;
+                    }
+                }
+                changed = changed || players.spectatorSlotsOpen != 0;
+                players.spectatorSlotsOpen = 0;
+                return changed;
+            }
+            // An AI needs a free map location: the map's locations less the humans and the AIs of this type.
+            const LobbySlotKind target =
+                value == kSlotClassicAi ? LobbySlotKind::ClassicAi : LobbySlotKind::AdvancedAi;
+            int available = static_cast<int>(players.locationNames.size());
+            for (const LobbySlot& slot : players.slots) {
+                available -= slot.kind == LobbySlotKind::Human || slot.kind == target ? 1 : 0;
+            }
+            for (int row = 0; row < kLobbyPlayerSlots && available > 0; ++row) {
+                const LobbySlotKind kind = players.slots[static_cast<std::size_t>(row)].kind;
+                if (kind != LobbySlotKind::Human && kind != target) {
+                    setPlayerRowType(players, row, value);
+                    --available;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        bool applyLocation(LobbyPlayers& players, bool host, int row, int value) {
+            if (!locationDropEnabled(players, host, row)) {
+                return false;
+            }
+            LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
+            const bool spectate =
+                value == -1 && players.spectatorsAllowed && slot.kind == LobbySlotKind::Human;
+            if (!spectate && (value < 0 || value > static_cast<int>(players.locationNames.size()))) {
+                return false;
+            }
+            if (slot.location == value) {
+                return false;
+            }
+            slot.location = value;
+            slot.spectator = spectate;
+            if (spectate) {
+                slot.team = 0;
+            }
+            unready(players, row);
+            return true;
+        }
+
+        bool applyTeam(LobbyPlayers& players, bool host, int row, int value) {
+            if (value < 0 || value > kLobbyTeams || !teamDropEnabled(players, host, row)) {
+                return false;
+            }
+            LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
+            if (slot.team == value) {
+                return false;
+            }
+            slot.team = value;
+            unready(players, row);
+            return true;
+        }
+
+        bool applyColor(LobbyPlayers& players, bool host, int row, int value) {
+            if (value < 0 || value > static_cast<int>(kMpColorCount) ||
+                !colorDropEnabled(players, host, row)) {
+                return false;
+            }
+            const std::uint32_t color = value == 0 ? 0 : kMpColors[static_cast<std::size_t>(value) - 1];
+            LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
+            if (slot.colorAbgr == color || (color != 0 && colorUsedByOther(players, row, color))) {
+                return false;
+            }
+            slot.colorAbgr = color;
+            return true;
+        }
+
+        bool setFlag(bool& flag, bool host, int value) {
+            if (!host || flag == (value != 0)) {
+                return false;
+            }
+            flag = value != 0;
+            return true;
+        }
+
+    }
+
+    bool applyPlayersEvent(LobbyPlayers& players, bool host, const PlayersEvent& event) {
+        const bool rowGiven = validRow(event.row);
+        switch (event.kind) {
+        case PlayersEventKind::None:
+            return false;
+        case PlayersEventKind::SlotType:
+            return rowGiven && applySlotType(players, host, event.row, event.value);
+        case PlayersEventKind::AllSlots:
+            return applyAllSlots(players, host, event.value);
+        case PlayersEventKind::Location:
+            return rowGiven && applyLocation(players, host, event.row, event.value);
+        case PlayersEventKind::Team:
+            return rowGiven && applyTeam(players, host, event.row, event.value);
+        case PlayersEventKind::Color:
+            return rowGiven && applyColor(players, host, event.row, event.value);
+        case PlayersEventKind::HostDoesSetup:
+            return setFlag(players.hostDoesSetup, host, event.value);
+        case PlayersEventKind::Randomize:
+            return setFlag(players.randomizeTeamLocations, host, event.value);
+        case PlayersEventKind::Spectators:
+            // The box cannot be unchecked while a spectator is present.
+            return !(event.value == 0 && spectatorCount(players) > 0) &&
+                   setFlag(players.spectatorsAllowed, host, event.value);
+        }
+        return false;
+    }
+
 }

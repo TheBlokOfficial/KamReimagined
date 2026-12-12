@@ -295,9 +295,9 @@ namespace kr::ui {
 
     namespace {
 
-        // Remake shows the bar only for more than kDropRows rows.
+        // Remake shows the bar only for more than the list's rows.
         bool dropHasBar(const DropState& state) {
-            return static_cast<int>(state.items.size()) > UiTree::kDropRows;
+            return static_cast<int>(state.items.size()) > state.maxRows;
         }
 
         // The column list's scroll maths over the drop list's rows, so the bar is drawn and dragged alike.
@@ -315,10 +315,10 @@ namespace kr::ui {
 
     }
 
-    // The open list sits right under the box, as wide as the box, up to kDropRows rows.
+    // The open list sits right under the box, as wide as the box, up to `maxRows` rows.
     Box UiTree::dropListBox(ControlId id) const {
         const Box abs = absoluteBox(id);
-        const int rows = std::min(static_cast<int>(m_drops.at(id).items.size()), kDropRows);
+        const int rows = std::min(static_cast<int>(m_drops.at(id).items.size()), m_drops.at(id).maxRows);
         return {abs.x, abs.y + abs.height, abs.width, rows * kDropRowHeight};
     }
 
@@ -406,10 +406,10 @@ namespace kr::ui {
                 !m_drops.at(m_hovered).items.empty()) {
                 DropState& state = m_drops.at(m_hovered);
                 const int count = static_cast<int>(state.items.size());
-                if (state.selected < state.topRow || state.selected >= state.topRow + kDropRows) {
+                if (state.selected < state.topRow || state.selected >= state.topRow + state.maxRows) {
                     state.topRow = state.selected;
                 }
-                state.topRow = ensureRange(state.topRow, 0, std::max(count - kDropRows, 0));
+                state.topRow = ensureRange(state.topRow, 0, std::max(count - state.maxRows, 0));
                 state.pointerRow = state.cameFromRow = -1;
                 state.rowPressed = false;
                 m_openDrop = m_pressed = m_hovered;
@@ -431,7 +431,7 @@ namespace kr::ui {
         const int count = static_cast<int>(state.items.size());
         if (inList && input.scroll().y != 0.0F) {
             state.topRow = ensureRange(state.topRow + (input.scroll().y > 0.0F ? -1 : 1), 0,
-                                       std::max(count - kDropRows, 0));
+                                       std::max(count - state.maxRows, 0));
         }
         if (press) {
             m_pressed = m_hovered = id;
