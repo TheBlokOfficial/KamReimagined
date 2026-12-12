@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 15/28 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 16/28 | w toku |
 
 ## Plasterki
 
@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.1b-7a | Faza 7 | Panel ustawień meczu: wybór rodzaju mapy i lista map MP, sortowanie naturalne A–Z (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 960/380 | | | |
 | 7.1b-7b | Faza 7 | Podgląd mapy w lobby (odkryty dla wszystkich), opis, etykieta gościa (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 790/150 | | | |
 | 7.1b-7c | Faza 7 | Opcje meczu i reguła przycisku Start; czas pokoju wyłączony na 0, suwak prędkości z nim, #89 (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 450/190 | | | |
 | 7.1b-8 | Faza 7 | Czat (L5; parser znaczników kolorów niezbadany, `controls.md` sekcja 6) | ? | | | |
