@@ -1,25 +1,32 @@
 #pragma once
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/content/map_preview.hpp>
+#include <kr/content/match_assembly.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/menu/lobby_setup.hpp>
 #include <kr/ui/widgets.hpp>
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::menu {
 
     enum class SetupEvent : std::uint8_t { None, MapChanged };
 
-    // The map type radio and the map list of the lobby's Setup panel, over a copy of the multiplayer
-    // catalogue. Both are the host's; a guest sees them disabled. The panel keeps a LobbySetup model.
+    // The map type radio, the map list, the map preview and the map description of the lobby's Setup
+    // panel, over a copy of the multiplayer catalogue. The radio and the list are the host's; a guest sees
+    // the radio disabled and the map name in place of the list. The panel keeps a LobbySetup model.
     class LobbySetupPanel {
     public:
         // Builds the controls inside `panel`, the Setup panel of the lobby page.
         LobbySetupPanel(ui::UiTree& tree, ui::ControlId panel, const data::LocalizedTexts& texts,
-                        const content::MapCatalog& mpMaps);
+                        const content::MapCatalog& mpMaps, const content::ImportData& importData,
+                        const content::MapPreviewRules& previewRules);
 
         // Enables the controls for the host and disables them for a guest.
         void setHost(ui::UiTree& tree, bool host);
@@ -33,14 +40,34 @@ namespace kr::menu {
         // The chosen map, nullptr when none.
         [[nodiscard]] const content::MapEntry* selectedMap() const noexcept;
 
+        // The map preview, fully revealed whatever the map allows, with a marker on every location a player
+        // can take, drawn since the last call, once; empty while it is unchanged. It is hidden, not
+        // replaced, when no map is chosen or its files cannot be read.
+        [[nodiscard]] std::optional<content::MapPreviewImage> takePreview() noexcept {
+            return std::exchange(m_pendingPreview, std::nullopt);
+        }
+
     private:
         void refill(ui::UiTree& tree);
         void chooseMap(int index);
+        // Shows the chosen map's preview, description and, for a guest, its name; hides them without one.
+        void showMap(ui::UiTree& tree);
+        void showPreview(ui::UiTree& tree);
 
         ui::ControlId m_radio = ui::kNoControl;
         ui::ControlId m_drop = ui::kNoControl;
         std::vector<content::MapEntry> m_maps;
         std::string m_locationFormat;
+        std::string m_noMapText;
+        bool m_host = true;
+        ui::ControlId m_mapName = ui::kNoControl; // the guest's stand-in for the list
+        ui::ControlId m_previewPanel = ui::kNoControl;
+        ui::ControlId m_previewView = ui::kNoControl;
+        ui::ControlId m_description = ui::kNoControl;
+        std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
+        std::optional<data::Palette> m_palette;
+        content::MapPreviewRules m_previewRules;
+        std::optional<content::MapPreviewImage> m_pendingPreview;
         LobbySetup m_setup;
         int m_sortColumn = static_cast<int>(LobbySortColumn::Name);
         bool m_sortDescending = false;

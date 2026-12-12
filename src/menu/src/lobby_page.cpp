@@ -37,7 +37,8 @@ namespace kr::menu {
     }
 
     LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                         const data::MenuMemory& memory, const content::MapCatalog& mpMaps)
+                         const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
+                         const content::ImportData& importData, const content::MapPreviewRules& previewRules)
         : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
           m_disconnectText(texts.text(kDisconnectText)), m_lastPassword(memory.lastPassword) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
@@ -50,7 +51,7 @@ namespace kr::menu {
         m_playersView.emplace(tree, m_players, m_playersBevel, texts);
         m_setup = tree.addPanel({kSetupX, kTitleY, kSetupWidth, kSetupHeight}, page);
         tree.addBevel({0, 0, kSetupWidth, kSetupHeight}, m_setup);
-        m_setupPanel.emplace(tree, m_setup, texts, mpMaps);
+        m_setupPanel.emplace(tree, m_setup, texts, mpMaps, importData, previewRules);
 
         m_back =
             tree.addMenuButton({kBackX, kButtonsY, kButtonWidth, kButtonHeight}, texts.text(kBackText), page);

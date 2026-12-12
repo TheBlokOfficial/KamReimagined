@@ -108,6 +108,19 @@ TEST_CASE("renderMapPreview: units and houses own their tiles and reveal discs",
     CHECK(pixel(forOne.image, 1, 1) == kBlack);
 }
 
+TEST_CASE("renderMapPreview: revealing for no location shows every location's part", "[content][maps]") {
+    const auto map = flatMap(8, 8);
+    const auto commands = script("!SET_CURR_PLAYER 0 !SET_UNIT 0 1 1 !SET_CURR_PLAYER 1 !SET_UNIT 0 6 6 "
+                                 "!SET_CURR_PLAYER 2 !CLEAR_UP 3 3 0");
+    const auto all = kr::content::renderMapPreview(map, commands, testRules(), std::nullopt, kHandColors);
+    CHECK(pixel(all.image, 1, 1) != kBlack);
+    CHECK(pixel(all.image, 6, 6) != kBlack);
+    CHECK(pixel(all.image, 3, 3) != kBlack); // a CLEAR_UP of a location that has no colour entry
+    CHECK(pixel(all.image, 4, 4) == kBlack); // nobody sees it
+    const auto forZero = kr::content::renderMapPreview(map, commands, testRules(), 0, kHandColors);
+    CHECK(pixel(forZero.image, 6, 6) == kBlack);
+}
+
 TEST_CASE("fitMapPreview keeps the aspect and centres the shorter side", "[content][maps]") {
     MapPreviewImage image{.width = 4, .height = 2, .rgba = {}, .markers = {}};
     for (std::uint8_t i = 0; i < 8; ++i) {
