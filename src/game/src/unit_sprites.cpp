@@ -216,8 +216,8 @@ namespace kr::game {
         }
 
         // Every sprite here fades out per pixel by the visible coverage of the ground under it (a deliberate
-        // difference from KaM Remake, which greys units): the part of a unit on a visible tile that reaches over
-        // grey fog dissolves instead of standing out. `lift` is the terrain lift already taken off y.
+        // difference from KaM Remake, which greys units): the part of a unit on a visible tile that reaches
+        // over grey fog dissolves instead of standing out. `lift` is the terrain lift already taken off y.
         void push(const Context& context, std::int32_t x, std::int32_t y, std::int16_t step,
                   std::uint8_t team, std::int32_t sortKey, sim::EntityId<sim::Unit> unit, std::int32_t lift) {
             context.out.sprites.push_back(

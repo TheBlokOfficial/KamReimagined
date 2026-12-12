@@ -147,8 +147,8 @@ namespace kr::content::scenario_parse {
         int format = 0;
         if (!isObject(root, "the file") ||
             !keys(root, "",
-                  {"format",  "description", "seed",   "localHand", "defaultGoals", "fog",     "explored",
-                   "terrain", "roads",       "fields", "players",   "houses",       "units",   "groups",
+                  {"format",  "description", "seed",   "localHand", "defaultGoals", "fog",      "explored",
+                   "terrain", "roads",       "fields", "players",   "houses",       "units",    "groups",
                    "events",  "orders",      "expect", "checks",    "slow",         "knownBug", "saveAt"}) ||
             !integerMember(root, "format", "", format)) {
             return false;
