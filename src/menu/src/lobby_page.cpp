@@ -28,6 +28,7 @@ namespace kr::menu {
         constexpr std::uint32_t kReadyText = 545;
         constexpr std::uint32_t kStartText = 547;
         constexpr std::uint32_t kSettingsText = 554;
+        constexpr std::uint32_t kSpectatorsRefusedText = 781;
 
     }
 
@@ -40,7 +41,8 @@ namespace kr::menu {
                          const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
                          const content::ImportData& importData, const content::MapPreviewRules& previewRules)
         : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
-          m_disconnectText(texts.text(kDisconnectText)), m_lastPassword(memory.lastPassword) {
+          m_disconnectText(texts.text(kDisconnectText)),
+          m_spectatorsRefusedText(texts.text(kSpectatorsRefusedText)), m_lastPassword(memory.lastPassword) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
         tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
         m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);
@@ -58,6 +60,7 @@ namespace kr::menu {
         m_settings = tree.addMenuButton({kSettingsX, kButtonsY, kButtonWidth, kButtonHeight},
                                         texts.text(kSettingsText), page);
         m_start = tree.addMenuButton({kStartX, kButtonsY, kButtonWidth, kButtonHeight}, m_startText, page);
+        m_chat.emplace(tree, page, texts);
         m_settingsPopup.emplace(tree, page, texts);
     }
 
@@ -74,6 +77,7 @@ namespace kr::menu {
         start.enabled = !host;
         tree.control(m_settings).visible = host;
         m_setupPanel->setHost(tree, host);
+        m_chat->showLatest(tree);
         refreshStart(tree);
     }
 
@@ -90,7 +94,8 @@ namespace kr::menu {
         refreshStart(tree);
     }
 
-    LobbyAction LobbyPage::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+    LobbyAction LobbyPage::update(ui::UiTree& tree, const platform::Input& input,
+                                  const ui::UiUpdate& update) {
         if (m_settingsPopup->isOpen()) {
             if (m_settingsPopup->update(tree, update) == RoomSettingsEvent::Saved) {
                 m_room.description = m_settingsPopup->description(tree);
@@ -129,10 +134,15 @@ namespace kr::menu {
         if (const PlayersEvent event = m_playersView->update(tree, update);
             event.kind != PlayersEventKind::None) {
             // Shown again even when refused, so the control that moved goes back to the model.
+            if (event.kind == PlayersEventKind::Spectators && event.value == 0 &&
+                spectatorCount(m_playersModel) > 0) {
+                m_chat->addSystemLine(tree, m_spectatorsRefusedText);
+            }
             static_cast<void>(applyPlayersEvent(m_playersModel, host, event));
             m_playersView->show(tree, m_playersModel, host);
         }
         refreshStart(tree);
+        m_chat->update(tree, input, update, m_playersModel, tree.nowMs());
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;

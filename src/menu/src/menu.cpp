@@ -297,7 +297,7 @@ namespace kr::menu {
             break;
         case Page::Lobby:
             // No Esc: as in Remake only Back leaves the lobby.
-            if (m_lobby.update(m_tree, update) == LobbyAction::Back) {
+            if (m_lobby.update(m_tree, input, update) == LobbyAction::Back) {
                 show(Page::ServerList);
                 m_serverList.showMessage(m_tree, m_lobby.disconnectText());
             }

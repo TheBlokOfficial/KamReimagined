@@ -597,6 +597,9 @@ namespace kr::ui {
         [[nodiscard]] UiUpdate update(const platform::Input& input);
         [[nodiscard]] UiUpdate update(const platform::Input& input, std::int64_t nowMs);
 
+        // The clock of the last update() in milliseconds; 0 before the first.
+        [[nodiscard]] std::int64_t nowMs() const noexcept { return m_nowMs; }
+
         // The list the keyboard drives (Up, Down, PgUp, PgDn, Home, End move the selection, Enter activates
         // it); kNoControl for none. The owner sets it while its page is shown.
         void setKeyList(ControlId id) noexcept { m_keyList = id; }

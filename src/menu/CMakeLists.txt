@@ -3,6 +3,7 @@ kr_add_module(menu
         SOURCES
         src/campaign_map_page.cpp
         src/campaigns_page.cpp
+        src/chat_panel.cpp
         src/error_page.cpp
         src/game_options_page.cpp
         src/ingame_load.cpp

@@ -3,10 +3,12 @@
 #include <kr/content/map_catalog.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
+#include <kr/menu/chat_panel.hpp>
 #include <kr/menu/lobby_players.hpp>
 #include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/players_panel.hpp>
 #include <kr/menu/room_settings.hpp>
+#include <kr/platform/input.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
@@ -57,11 +59,13 @@ namespace kr::menu {
         [[nodiscard]] const LobbyPlayers& players() const noexcept { return m_playersModel; }
         void setPlayers(ui::UiTree& tree, LobbyPlayers players);
 
-        // Applies the picks of the Players panel to the model and shows it again, and handles the Back click
-        // and the Room settings popup: while the popup is open it gets the input
+        // Applies the picks of the Players panel to the model and shows it again, feeds the chat, and handles
+        // the Back click and the Room settings popup: while the popup is open it gets the input
         // alone; its OK stores the description and password in the room (and the password as the last
-        // password when "remember" is checked).
-        [[nodiscard]] LobbyAction update(ui::UiTree& tree, const ui::UiUpdate& update);
+        // password when "remember" is checked). Refusing to switch spectators off while one is present
+        // posts a system line in the chat.
+        [[nodiscard]] LobbyAction update(ui::UiTree& tree, const platform::Input& input,
+                                         const ui::UiUpdate& update);
 
         [[nodiscard]] bool settingsOpen() const noexcept { return m_settingsPopup->isOpen(); }
 
@@ -101,9 +105,11 @@ namespace kr::menu {
         LobbyPlayers m_playersModel;
         std::optional<PlayersPanel> m_playersView;
         std::optional<LobbySetupPanel> m_setupPanel;
+        std::optional<ChatPanel> m_chat;
         std::string m_startText;
         std::string m_readyText;
         std::string m_disconnectText;
+        std::string m_spectatorsRefusedText;
         std::string m_lastPassword;
         std::optional<RoomSettings> m_settingsPopup; // built last so that it draws over the page
     };
