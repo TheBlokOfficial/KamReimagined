@@ -470,17 +470,17 @@ TEST_CASE("ADD_WARE_TO_LAST fills recipe-house slots as KaM Remake caps them; AD
     REQUIRE(wares.idOfKey("gold") == kGold);
     const auto result =
         load(flatMap(),
-             "!SET_CURR_PLAYER 0 !SET_HOUSE 22 3 2 "                       // mill: corn in, flour out
-             "!ADD_WARE_TO_LAST 9 3 !ADD_WARE_TO_LAST 9 99 "             // input saturates at 5
-             "!ADD_WARE_TO_LAST 11 3 !ADD_WARE_TO_LAST 11 4 "              // output topped up to 5
-             "!ADD_WARE_TO_LAST 11 1 !ADD_WARE_TO_LAST 7 5 "               // full slot; not a mill ware
-             "!ADD_UNIT_TO_LAST 13 "                                       // not a barracks
+             "!SET_CURR_PLAYER 0 !SET_HOUSE 22 3 2 "          // mill: corn in, flour out
+             "!ADD_WARE_TO_LAST 9 3 !ADD_WARE_TO_LAST 9 99 "  // input saturates at 5
+             "!ADD_WARE_TO_LAST 11 3 !ADD_WARE_TO_LAST 11 4 " // output topped up to 5
+             "!ADD_WARE_TO_LAST 11 1 !ADD_WARE_TO_LAST 7 5 "  // full slot; not a mill ware
+             "!ADD_UNIT_TO_LAST 13 "                          // not a barracks
              "!SET_HOUSE 21 6 8 !ADD_UNIT_TO_LAST 13 !ADD_UNIT_TO_LAST 13 !ADD_UNIT_TO_LAST 13 "
-             "!ADD_UNIT_TO_LAST 0 !ADD_WARE_TO_LAST 9 5 "                 // serf: refused; corn: not arms
-             "!SET_CURR_PLAYER 1 !ADD_UNIT_TO_LAST 13",                    // no house yet for this player
+             "!ADD_UNIT_TO_LAST 0 !ADD_WARE_TO_LAST 9 5 " // serf: refused; corn: not arms
+             "!SET_CURR_PLAYER 1 !ADD_UNIT_TO_LAST 13",   // no house yet for this player
              nullptr, &unitDefinitions());
-        REQUIRE(result.map->houses.size() == 2);
-    const auto& mill =result.map->houses[0];
+    REQUIRE(result.map->houses.size() == 2);
+    const auto& mill = result.map->houses[0];
     CHECK(mill.input[kCorn] == 5);
     CHECK(mill.output[kFlour] == 5);
     CHECK(mill.input[kFlour] == 0);

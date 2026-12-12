@@ -68,9 +68,9 @@ namespace kr::sim {
         void setCropField(std::uint32_t tile, bool crop) noexcept { m_cropField[tile] = crop ? 1 : 0; }
 
         // Recomputes the tiles of `rect` (clipped to the map), which must cover every tile whose lock,
-        // object, overlay, crop field or corner vertex changed (e.g. a house footprint). Precondition: rebuild() ran on a
-        // terrain of the same size. Ids are relabelled over the whole map when anything changed, so they
-        // equal a rebuild. Returns whether any passability or diagonal block changed.
+        // object, overlay, crop field or corner vertex changed (e.g. a house footprint). Precondition:
+        // rebuild() ran on a terrain of the same size. Ids are relabelled over the whole map when anything
+        // changed, so they equal a rebuild. Returns whether any passability or diagonal block changed.
         bool update(const Terrain& terrain, const PassabilityRules& rules, TileRect rect,
                     HeightScale scale = HeightScale::Terrain);
 
