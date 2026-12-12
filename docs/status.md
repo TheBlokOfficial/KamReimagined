@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 24/34 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 25/38 | w toku |
 
 ## Plasterki
 
@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.3e-1 | Faza 7 | Komunikaty lobby w `net` (żądania, stan, czat, `MatchStart`); sonnet ([mapa](recon/net-recon/7.3e-map.md)) | 450/300 | | | |
 | 7.3e-2 | Faza 7 | `host::LobbyRoom`: stan lobby, żądania, Start, `MatchStart`; opus ([mapa](recon/net-recon/7.3e-map.md)) | 650/430 | | | |
 | 7.3e-3 | Faza 7 | `LobbyPage` zasilana z zewnątrz: żądania wychodzą, stan i czat wchodzą, klik Start; sonnet ([mapa](recon/net-recon/7.3e-map.md)) | 850/280 | | | |
 | 7.3e-4 | Faza 7 | Spięcie w `shell`: `MatchStart` uruchamia mecz ze slotami lobby; opus; w grze: Start działa, czat wraca ([mapa](recon/net-recon/7.3e-map.md)) | 900/260 | | | |
