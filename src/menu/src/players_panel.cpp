@@ -30,6 +30,7 @@ namespace kr::menu {
         constexpr int kSlotTextMinWidth = kNameWidth - 45;
         constexpr int kAllTextMinWidth = 35;
         constexpr int kColorRows = 13;
+        constexpr int kLocationRows = 16; // a map has up to 16 locations plus Random and Spectate
         constexpr std::uint32_t kAllTextColor = 0xFF4AC7FFU;
         constexpr std::uint32_t kWhite = 0xFFFFFFFFU;
 
@@ -60,6 +61,14 @@ namespace kr::menu {
         constexpr std::uint32_t kOpenAllText = 1030;
         constexpr std::uint32_t kClosedAllText = 1031;
         constexpr std::uint32_t kAiAllText = 1032;
+        constexpr std::uint32_t kHostDoesSetupText = 576;
+        constexpr std::uint32_t kRandomizeText = 558;
+        constexpr std::uint32_t kSpectatorsText = 778;
+
+        constexpr int kCheckboxHeight = 20;
+        constexpr int kCheckboxPad = 10;
+        constexpr int kHalfWidth = 345; // half of the 690 px panel
+        constexpr int kSpectatorsX = kHalfWidth + 50;
 
         int widest(const ui::UiTree& tree, const std::vector<std::string>& texts) {
             const ui::UiFont& font = tree.assets().fonts[static_cast<std::size_t>(ui::FontId::Grey)];
@@ -122,6 +131,15 @@ namespace kr::menu {
         m_lock = tree.addImage({13, kTitleY, 12, 16}, tree.guiMain(kLockSprite), panel);
         tree.control(m_lock).visible = false;
 
+        m_hostDoesSetup =
+            tree.addCheckbox({kCheckboxPad, kCheckboxPad, kSpectatorsX - kCheckboxPad, kCheckboxHeight},
+                             texts.text(kHostDoesSetupText), panel);
+        m_spectators =
+            tree.addCheckbox({kSpectatorsX, kCheckboxPad, kHalfWidth - 50 - kCheckboxPad, kCheckboxHeight},
+                             texts.text(kSpectatorsText), panel);
+        m_randomize = tree.addCheckbox({kCheckboxPad, kCheckboxPad + 18, 670, kCheckboxHeight},
+                                       texts.text(kRandomizeText), panel);
+
         tree.addLabel({kNameX, kTitleY, kNameWidth, kRowHeight}, texts.text(kHeaderPlayersText),
                       FontId::Outline, panel);
         tree.addLabel({kLocationX, kTitleY, kLocationWidth, kRowHeight}, texts.text(kHeaderLocationText),
@@ -175,6 +193,7 @@ namespace kr::menu {
 
             row.location = tree.addDropdown({kLocationX, y, kLocationWidth, kRowHeight}, panel);
             tree.control(row.location).font = FontId::Grey;
+            tree.setDropdownMaxRows(row.location, kLocationRows);
 
             row.team = tree.addDropdown({kTeamX, y, kTeamWidth, kRowHeight}, panel);
             tree.control(row.team).font = FontId::Grey;
@@ -205,6 +224,15 @@ namespace kr::menu {
         tree.control(m_panel).box.height = height;
         tree.control(m_bevel).box.height = height;
         tree.control(m_lock).visible = players.passwordSet;
+        const std::array<std::pair<ui::ControlId, bool>, 3> checks = {
+            {{m_hostDoesSetup, players.hostDoesSetup},
+             {m_spectators, players.spectatorsAllowed},
+             {m_randomize, players.randomizeTeamLocations}}};
+        for (const auto& [id, checked] : checks) {
+            ui::Control& check = tree.control(id);
+            check.value = checked ? 1 : 0;
+            check.enabled = host;
+        }
         ui::Control& divide = tree.control(m_divide);
         divide.visible = players.spectatorsAllowed;
         divide.box.y = divideY(spectators);
@@ -220,6 +248,54 @@ namespace kr::menu {
         if (star.visible) {
             star.box.y = slotRowY(hostRow, spectators) + 2;
         }
+    }
+
+    PlayersEvent PlayersPanel::update(ui::UiTree& tree, const ui::UiUpdate& update) const {
+        for (const ui::UiCheckChange& change : update.checkChanges) {
+            const int value = change.checked ? 1 : 0;
+            if (change.control == m_hostDoesSetup) {
+                return {PlayersEventKind::HostDoesSetup, 0, value};
+            }
+            if (change.control == m_spectators) {
+                return {PlayersEventKind::Spectators, 0, value};
+            }
+            if (change.control == m_randomize) {
+                return {PlayersEventKind::Randomize, 0, value};
+            }
+        }
+        // The "All" column never selects: its press arrives as a cell click, and the slot box closes
+        // behind it like Remake's.
+        for (const ui::UiDropCellClick& click : update.dropCellClicks) {
+            for (int i = 0; i < kLobbySlots; ++i) {
+                if (m_rows[static_cast<std::size_t>(i)].slot == click.control) {
+                    tree.closeDropColumns(click.control);
+                    return {PlayersEventKind::AllSlots, i, click.row};
+                }
+            }
+        }
+        for (const ui::UiDropChange& change : update.dropChanges) {
+            for (int i = 0; i < kLobbySlots; ++i) {
+                const Row& row = m_rows[static_cast<std::size_t>(i)];
+                if (change.control == row.slot) {
+                    tree.closeDropColumns(row.slot);
+                    return {PlayersEventKind::SlotType, i, change.index};
+                }
+                if (change.control == row.team) {
+                    return {PlayersEventKind::Team, i, change.index};
+                }
+                if (change.control == row.color) {
+                    return {PlayersEventKind::Color, i, change.index};
+                }
+                if (change.control == row.location) {
+                    // The last item is "Spectate" when the list holds a spectator row.
+                    const std::vector<ui::DropItem>& items = tree.dropdownItems(row.location);
+                    const bool spectate = !items.empty() && items.back().text == m_spectate &&
+                                          change.index == static_cast<int>(items.size()) - 1;
+                    return {PlayersEventKind::Location, i, spectate ? -1 : change.index};
+                }
+            }
+        }
+        return {};
     }
 
     void PlayersPanel::showRow(ui::UiTree& tree, const LobbyPlayers& players, bool host, int row,

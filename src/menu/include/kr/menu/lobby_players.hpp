@@ -77,4 +77,33 @@ namespace kr::menu {
     [[nodiscard]] bool colorUsedByOther(const LobbyPlayers& players, int row,
                                         std::uint32_t colorAbgr) noexcept;
 
+    // What the viewer asked of the players panel with one control. `row` is the slot's row (unused by the
+    // panel-level checkboxes and AllSlots); `value` depends on the kind.
+    enum class PlayersEventKind : std::uint8_t {
+        None,
+        SlotType,      // value: 0 open, 1 closed, 2 classic AI, 3 advanced AI
+        AllSlots,      // the "All" column of a slot box: value as SlotType, applied to every non-human row
+        Location,      // value: 0 random, -1 spectate, n = map location n
+        Team,          // value: 0 none, 1..kLobbyTeams
+        Color,         // value: 0 random, n = kMpColors[n - 1]
+        HostDoesSetup, // value: 1 checked, 0 unchecked
+        Randomize,     // value as HostDoesSetup
+        Spectators,    // value as HostDoesSetup
+    };
+
+    struct PlayersEvent {
+        PlayersEventKind kind = PlayersEventKind::None;
+        int row = 0;
+        int value = 0;
+    };
+
+    // The loopback room: applies `event`, asked by the viewer (`host`: he is the host), to the model the way
+    // the host of a room would. An event the controls would not allow the viewer (a disabled box, a colour
+    // another slot holds, a location outside the map, spectators off while one is present) changes nothing.
+    // Humans are never touched by a slot-type command; an open row of the players leaves no gap before it,
+    // and changing a guest's location or team clears his ready state. An AI is added to the "All" column only
+    // as far as the map has free locations, so without a map none. Returns whether the model changed.
+    // Deterministic, no state outside `players`.
+    bool applyPlayersEvent(LobbyPlayers& players, bool host, const PlayersEvent& event);
+
 }

@@ -75,6 +75,23 @@ TEST_CASE("a disabled cell selects nothing and a column that does not trigger se
     CHECK(tree.dropColumns(id).list.selectedKey() == 11);
 }
 
+TEST_CASE("a press on a non-triggering column reports a cell click every time", "[ui][drop_columns]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    Input input;
+    const ControlId id = makeDrop(tree, false);
+
+    static_cast<void>(click(tree, input, 110, 60));
+    for (int i = 0; i < 2; ++i) {
+        const UiUpdate update = click(tree, input, 210, 70 + 20 + 5);
+        REQUIRE(update.dropCellClicks.size() == 1);
+        CHECK(update.dropCellClicks[0].control == id);
+        CHECK(update.dropCellClicks[0].row == 1);
+        CHECK(update.dropCellClicks[0].column == 1);
+        CHECK(update.dropChanges.empty());
+    }
+    CHECK(click(tree, input, 110, 70 + 5).dropCellClicks.empty());
+}
+
 TEST_CASE("without autoClose the list stays open until the box is pressed", "[ui][drop_columns]") {
     UiTree tree{kr::ui::UiAssets{}};
     Input input;

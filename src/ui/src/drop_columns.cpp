@@ -108,11 +108,16 @@ namespace kr::ui {
         if (const int row = columns.rowAt(localY); row >= 0) {
             const ListRow& hit = columns.rows()[static_cast<std::size_t>(row)];
             const int column = columns.columnAt(x - list.x);
-            if (column >= 0 && hit.cellEnabled(static_cast<std::size_t>(column)) &&
-                hit.key != columns.selectedKey()) {
-                columns.setSelectedKey(hit.key);
-                if (columns.columns[static_cast<std::size_t>(column)].triggersChange) {
-                    result.dropChanges.push_back({id, row});
+            if (column >= 0 && hit.cellEnabled(static_cast<std::size_t>(column))) {
+                const bool triggers = columns.columns[static_cast<std::size_t>(column)].triggersChange;
+                if (hit.key != columns.selectedKey()) {
+                    columns.setSelectedKey(hit.key);
+                    if (triggers) {
+                        result.dropChanges.push_back({id, row});
+                    }
+                }
+                if (!triggers) {
+                    result.dropCellClicks.push_back({id, row, column});
                 }
             }
         }

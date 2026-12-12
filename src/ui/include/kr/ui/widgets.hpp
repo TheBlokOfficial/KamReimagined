@@ -10,6 +10,7 @@
 #include <kr/ui/edit_box.hpp>
 #include <kr/ui/text_layout.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -231,6 +232,14 @@ namespace kr::ui {
         int index = 0;
     };
 
+    // A press on an enabled cell of a DropColumns column that does not trigger a change (Remake's "All"
+    // column); row is the row index, column the column index. Reported on every such press, selected or not.
+    struct UiDropCellClick {
+        ControlId control = kNoControl;
+        int row = 0;
+        int column = 0;
+    };
+
     // A row chosen in a pop-up menu: its index in the items. In the drag mode every row the held pointer
     // reaches is reported.
     struct UiMenuChoice {
@@ -269,6 +278,7 @@ namespace kr::ui {
         std::vector<UiRadioChange> radioChanges;
         std::vector<UiCheckChange> checkChanges;
         std::vector<UiDropChange> dropChanges;
+        std::vector<UiDropCellClick> dropCellClicks;
         std::vector<UiMenuChoice> menuChoices;
     };
 
@@ -291,9 +301,10 @@ namespace kr::ui {
     };
 
     // The state of a dropdown (TKMDropList): the rows, the selected one (-1 with no rows); `topRow` is the
-    // first row shown when there are more than kDropRows.
+    // first row shown when there are more than `maxRows`.
     struct DropState {
         std::vector<DropItem> items;
+        int maxRows = 10; // rows of the open list before it scrolls; UiTree::kDropRows unless set
         int selected = -1;
         std::string emptyCaption; // drawn in the box while nothing is selected
         int topRow = 0;
@@ -455,6 +466,9 @@ namespace kr::ui {
         void setDropdownEmptyCaption(ControlId id, std::string text) {
             m_drops.at(id).emptyCaption = std::move(text);
         }
+        // The rows the open list shows before it scrolls, for this dropdown instead of kDropRows (at least
+        // 1).
+        void setDropdownMaxRows(ControlId id, int rows) { m_drops.at(id).maxRows = std::max(rows, 1); }
         [[nodiscard]] const std::vector<DropItem>& dropdownItems(ControlId id) const {
             return m_drops.at(id).items;
         }
@@ -466,13 +480,14 @@ namespace kr::ui {
         // arrow button; a left press on it opens the list right-aligned under it (above with `dropUp`),
         // `min(dropCount, rows)` rows and the header high. A press on a row of the list selects it and
         // reports `dropChanges` (the row index) when the selection changed and the column triggers a change;
-        // a press on a disabled cell selects nothing. The wheel and the scroll bar scroll, a press on the
-        // header reports `headerClicks`. With `autoClose` a press on a row, on the box or elsewhere, and Esc,
-        // close the list, and a press elsewhere is swallowed. Without it the list stays open and the rest of
-        // the tree stays live, only a press on the box closes it (the arrow shows GUI 591 meanwhile), and Esc
-        // does nothing. Shares the one open-list slot with the dropdown: opening one closes the other. An
-        // open list is drawn and hit last, above the whole tree. A disabled or empty one does not open.
-        // The box is 20 high.
+        // a press on a disabled cell selects nothing; a press on an enabled cell of a column that does not
+        // trigger a change reports `dropCellClicks` (the row index and column). The wheel and the scroll bar
+        // scroll, a press on the header reports `headerClicks`. With `autoClose` a press on a row, on the box
+        // or elsewhere, and Esc, close the list, and a press elsewhere is swallowed. Without it the list
+        // stays open and the rest of the tree stays live, only a press on the box closes it (the arrow shows
+        // GUI 591 meanwhile), and Esc does nothing. Shares the one open-list slot with the dropdown: opening
+        // one closes the other. An open list is drawn and hit last, above the whole tree. A disabled or empty
+        // one does not open. The box is 20 high.
         ControlId addDropColumns(Box box, ControlId parent = kNoControl);
         [[nodiscard]] DropColumnsState& dropColumns(ControlId id) { return m_dropCols.at(id); }
         [[nodiscard]] const DropColumnsState& dropColumns(ControlId id) const { return m_dropCols.at(id); }
