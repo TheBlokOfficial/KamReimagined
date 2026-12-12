@@ -14,6 +14,7 @@ kr_add_module(menu
         src/lobby_setup.cpp
         src/lobby_setup_panel.cpp
         src/loading_screen.cpp
+        src/location_color.cpp
         src/main_page.cpp
         src/menu.cpp
         src/options_page.cpp

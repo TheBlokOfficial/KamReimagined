@@ -42,7 +42,8 @@ namespace kr::menu {
     public:
         // `memory` supplies the last remembered password; `mpMaps` are the maps the host can pick.
         LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
-                  const data::MenuMemory& memory, const content::MapCatalog& mpMaps);
+                  const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
+                  const content::ImportData& importData, const content::MapPreviewRules& previewRules);
 
         // The password last remembered in the room settings, for the settings file.
         [[nodiscard]] const std::string& lastPassword() const noexcept { return m_lastPassword; }
@@ -69,6 +70,11 @@ namespace kr::menu {
 
         // The map type and the map the host has chosen in the Setup panel.
         [[nodiscard]] const LobbySetup& setup() const noexcept { return m_setupPanel->setup(); }
+
+        // The Setup panel's map preview drawn since the last call, once; the shell uploads it.
+        [[nodiscard]] std::optional<content::MapPreviewImage> takePreview() noexcept {
+            return m_setupPanel->takePreview();
+        }
 
         // The status text of the server list page after leaving ("You have disconnected").
         [[nodiscard]] const std::string& disconnectText() const noexcept { return m_disconnectText; }
