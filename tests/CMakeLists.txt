@@ -238,6 +238,11 @@ kr_add_tests(ai
 add_test(NAME ai.boundary.no_world_include
     COMMAND ${CMAKE_COMMAND} -DMODULE_DIR=${PROJECT_SOURCE_DIR}/src/ai -P ${PROJECT_SOURCE_DIR}/tools/ai_boundary/no_world_include.cmake)
 
+kr_add_tests(net
+    SOURCES
+        net/message_test.cpp
+        net/loopback_test.cpp)
+
 kr_add_tests(content
     SOURCES
         content/original_map_test.cpp
