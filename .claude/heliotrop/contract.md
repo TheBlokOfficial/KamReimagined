@@ -12,13 +12,9 @@
 
 ## Workflow
 
-**Pipeline of a mechanic.** Research (`researcher`), design note, design review (`reviewer`), ADR, slices in
+**Pipeline of a new mechanism** (gameplay, UI or infrastructure): research (`researcher`), design note comparing 2–3
+variants with mature engines' practice, not only Remake, design review (`reviewer`), ADR, slices in
 [status.md](../../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
-
-**New module or mechanism.** A new module or mechanism, UI and infrastructure included (navigation, an event system,
-logging, an editor screen framework), takes the full pipeline with a design note before its first slice; slices that
-only deepen an existing mechanism do not. The note is at most one page, compares 2–3 variants against the practice of
-mature engines or libraries, not only against Remake, and picks the simplest variant that scales (owner, 2026-12-12).
 
 **Mapping.** Every implementation slice is mapped before it may head the queue, because unmeasured slices kept
 returning `partial` before writing anything. The mapping writes verbatim excerpts with path and line range plus the
@@ -98,5 +94,5 @@ sequence relative to the effect tick, so the implementation adds no stand tick.
 
 **Design review.** Observable behaviour must be kept, and the review names what to pin with a test from the original's
 numbers. An Internal choice from Remake stays only when it wins on determinism, modularity, testability, performance
-and simplicity; visible improvements need the owner's approval (see Reference in CLAUDE.md). The review also judges
-how the design scales when ten more pages, units or message kinds are added, and flags speculative generality.
+and simplicity, and the design must scale without speculative generality; visible improvements need the owner's
+approval (see Reference in CLAUDE.md).
