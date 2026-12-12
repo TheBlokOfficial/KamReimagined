@@ -55,7 +55,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 7.1b-7b | Faza 7 | Podgląd mapy w lobby (odkryty dla wszystkich), opis, etykieta gościa (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 790/150 | | | |
 | 7.1b-7c | Faza 7 | Opcje meczu i reguła przycisku Start; czas pokoju wyłączony na 0, suwak prędkości z nim, #89 (L4; [mapa](recon/mp-menu-recon/7.1b-7-map.md)) | 450/190 | | | |
-| 7.1b-8 | Faza 7 | Czat (L5; parser znaczników kolorów niezbadany, `controls.md` sekcja 6) | ? | | | |
+| 7.1b-8a | Faza 7 | Model czatu i luki widżetów: tryb pokazywania znaczników w tekście i polu edycji, wcięcie zawijania, przewijanie memo w dół (L5; [mapa](recon/mp-menu-recon/7.1b-8-map.md); czcionka czeka na decyzję) | 600/220 | | | |
+| 7.1b-8b | Faza 7 | Panel czatu, podpięcie do strony lobby, linia systemowa 781 (L5; [mapa](recon/mp-menu-recon/7.1b-8-map.md)) | 700/300 | | | |
 | 7.1b-9 | Faza 7 | Menu gracza, pobieranie map, panel losowej mapy (L6, `lobby-rmg.md`) | ? | | | |
 | 7.3 | Faza 7 | `net` (wiadomości, loopback) i harmonogram `host`; intencje zamiast bezpośredniego `enqueue`, lista intencji w drodze; D = 1 | ? | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
