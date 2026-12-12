@@ -16,7 +16,8 @@ namespace kr::game {
     // The read side of the command queue (command-feedback recon, in git history): the house as it will be
     // once the queued commands of its owner ran, so a panel shows a click at once, in normal play and during
     // the active pause (deviations #59), and a second click computes from the first one's value. Nothing is
-    // stored: the copy is rebuilt from World::pendingCommands() on each call. Absolute commands fold
+    // stored: the copy is rebuilt from the queue argument on each call (callers pass
+    // World::pendingCommands(), plus any command not yet in the world's queue). Absolute commands fold
     // last-write-wins, deltas sum with the sim's clamp. Each command runs through the sim's own rule
     // (World::applyToHouse, World::accepts), so one the sim would drop (foreign or unfinished house, wrong
     // type, bad ware) is skipped, and one it still rejects at its tick leaves the queue: the view falls back
@@ -29,6 +30,7 @@ namespace kr::game {
     //
     // Empty when `id` is not a living house.
     [[nodiscard]] std::optional<sim::House> pendingHouse(const sim::World& world,
+                                                         std::span<const sim::IssuedCommand> queue,
                                                          sim::EntityId<sim::House> id);
 
     // A field plan command's result on one tile of one hand: the plan it leaves there, or none when it
@@ -48,7 +50,7 @@ namespace kr::game {
     // and its queue is unchanged.
     class PendingPlans final : public sim::BuildQueryInputs {
     public:
-        explicit PendingPlans(const sim::World& world);
+        PendingPlans(const sim::World& world, std::span<const sim::IssuedCommand> queue);
 
         [[nodiscard]] std::span<const sim::PlanOnTile> plansAt(sim::TilePos tile) const noexcept override;
         // The world's own (sim::WorldBuildInputs), as the queue reveals nothing.
@@ -77,10 +79,12 @@ namespace kr::game {
     };
 
     // World::unitChoice and World::wareDistribution with `hand`'s queued SetUnitChoice and
-    // SetWareDistribution folded in.
-    [[nodiscard]] sim::UnitType pendingUnitChoice(const sim::World& world, std::uint8_t hand,
-                                                  sim::UnitChooser chooser);
-    [[nodiscard]] std::uint8_t pendingWareDistribution(const sim::World& world, std::uint8_t hand,
-                                                       std::size_t row, std::size_t slot);
+    // SetWareDistribution in queue folded in.
+    [[nodiscard]] sim::UnitType pendingUnitChoice(const sim::World& world,
+                                                  std::span<const sim::IssuedCommand> queue,
+                                                  std::uint8_t hand, sim::UnitChooser chooser);
+    [[nodiscard]] std::uint8_t pendingWareDistribution(const sim::World& world,
+                                                       std::span<const sim::IssuedCommand> queue,
+                                                       std::uint8_t hand, std::size_t row, std::size_t slot);
 
 }

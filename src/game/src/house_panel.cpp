@@ -242,7 +242,7 @@ namespace kr::game {
                     const data::WareTable& wares, std::optional<sim::UnitType> chosen,
                     std::optional<sim::UnitType> barracksChosen) {
         // The house with its owner's queued commands folded in, so a click shows at once (pending_view.hpp).
-        const std::optional<sim::House> pending = pendingHouse(world, house);
+        const std::optional<sim::House> pending = pendingHouse(world, world.pendingCommands(), house);
         const sim::House* placed = pending ? &*pending : nullptr;
         const auto& types = world.houseTypes().types;
         const auto& maxHealth = world.unitDefinitions().houseMaxHealth;
@@ -358,9 +358,10 @@ namespace kr::game {
             if (!units.empty()) {
                 // The arms grid, in ware id order (the order of the 'arms' group, as Remake's); the buttons
                 // the chosen type needs show pressed.
-                const sim::UnitType shown =
-                    barracksChosen ? *barracksChosen
-                                   : pendingUnitChoice(world, localHand, sim::UnitChooser::Barracks);
+                const sim::UnitType shown = barracksChosen
+                                                ? *barracksChosen
+                                                : pendingUnitChoice(world, world.pendingCommands(), localHand,
+                                                                    sim::UnitChooser::Barracks);
                 const ChosenUnit picked = chooserOf(world, texts, units, shown);
                 const auto& unitTypes = world.unitDefinitions().types.types;
                 const data::UnitTypeDefinition& unit =
@@ -411,8 +412,9 @@ namespace kr::game {
             const std::vector<sim::UnitType> units = schoolUnits(world, placed->type);
             if (!units.empty()) {
                 // X1: the position in the list is the chosen type's; a type outside it shows the first.
-                const sim::UnitType shown =
-                    chosen ? *chosen : pendingUnitChoice(world, localHand, sim::UnitChooser::School);
+                const sim::UnitType shown = chosen ? *chosen
+                                                   : pendingUnitChoice(world, world.pendingCommands(),
+                                                                       localHand, sim::UnitChooser::School);
                 const auto& unitTypes = world.unitDefinitions().types.types;
                 const auto record = [&unitTypes](sim::UnitType type) {
                     return static_cast<std::int32_t>(unitTypes[static_cast<std::size_t>(type)].datRecord);
