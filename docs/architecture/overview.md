@@ -53,7 +53,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md); adapter kontrolerów `ai` do pętli komend i ich zapis (`controller_set`) | core, data, sim, ai |
 | `ai` | Gracze komputerowi: kontrolery czytające tylko `sim::PlayerView` swojej ręki i wydające zwykłe komendy gracza przez przypięty do ręki sink; nie włącza `kr/sim/world.hpp` (test `ai.boundary.no_world_include`), [ADR-0030](../decisions/0030-enemy-ai.md) | core, data, sim |
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
-| `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy, edytor map | core, platform, data, sim, content, render, ui, menu, audio, ai (bez `net`, którego jeszcze nie ma) |
+| `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy (jako zamiary do `host` przez pętlę zwrotną `net`), edytor map | core, platform, data, sim, content, render, ui, menu, audio, ai, host, net |
 | `app` | `main()`, konfiguracja (ścieżki z `platform::installDir`), złożenie zależności | game, platform |
 | `tools/*` | Skrypty (`kr.ps1`, `check.ps1`, `package.ps1`, `env.ps1`), importer `asset_import`, generator `market_ratios`, kontrola granicy `ai`, narzędzia deweloperskie w Pythonie; spis w [tools/README.md](../../tools/README.md) | `asset_import`: data; reszta bez modułów gry |
 

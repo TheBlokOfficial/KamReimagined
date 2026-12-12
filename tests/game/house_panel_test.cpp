@@ -88,7 +88,8 @@ TEST_CASE("housePanelModel: name, owner and the health left of the maximum", "[g
     const kr::data::LocalizedTexts texts(
         std::vector<kr::data::TextLibrary>{kr::data::parseLibx("0:Sawmill\n272:You\n1217:Classic AI %d\n")});
 
-    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    const auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->name == "Sawmill");
     CHECK(model->ownerName == "Classic AI 2");
@@ -102,7 +103,8 @@ TEST_CASE("housePanelModel: name, owner and the health left of the maximum", "[g
 
     world.destroyHouse(house, 0);
     world.tick();
-    CHECK_FALSE(kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares()));
+    CHECK_FALSE(kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt,
+                                          makeWares()));
 }
 TEST_CASE("housePanelModel: a sawmill's worker and ware rows", "[game][house]") {
     kr::sim::World world = makeWorld();
@@ -114,7 +116,8 @@ TEST_CASE("housePanelModel: a sawmill's worker and ware rows", "[game][house]") 
     const kr::data::LocalizedTexts texts(std::vector<kr::data::TextLibrary>{
         kr::data::parseLibx("30:Trunk\n32:Timber\n137:Needs:\n140:Delivers\n")});
 
-    auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->workerIcon == 141 + 2);
     CHECK_FALSE(model->hasWorker);
@@ -130,7 +133,8 @@ TEST_CASE("housePanelModel: a sawmill's worker and ware rows", "[game][house]") 
     CHECK(model->store.empty());
 
     sawmill.worker = kr::sim::EntityId<kr::sim::Unit>{1, 1};
-    model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     CHECK(model->hasWorker);
 }
 
@@ -141,7 +145,8 @@ TEST_CASE("housePanelModel: a barracks shows its recruit in the top slot and on 
     REQUIRE_FALSE(house.empty());
     const kr::data::LocalizedTexts texts(std::vector<kr::data::TextLibrary>{kr::data::parseLibx("")});
 
-    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    const auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->workerIcon == 141 + 13);
     CHECK_FALSE(model->closedForWorker);
@@ -158,13 +163,16 @@ TEST_CASE("housePanelModel: the exhaustion label follows the house's reason", "[
         std::vector<kr::data::TextLibrary>{kr::data::parseLibx("178:No trees\n355:Too far\n")});
 
     CHECK(
-        kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares())->exhaustedText.empty());
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares())
+            ->exhaustedText.empty());
     mutableHouse(world, house).exhausted = kr::sim::HouseExhaustion::NoTrees;
-    CHECK(kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares())->exhaustedText ==
-          "No trees");
+    CHECK(
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares())
+            ->exhaustedText == "No trees");
     mutableHouse(world, house).exhausted = kr::sim::HouseExhaustion::FishTooFar;
-    CHECK(kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares())->exhaustedText ==
-          "Too far");
+    CHECK(
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares())
+            ->exhaustedText == "Too far");
 }
 
 TEST_CASE("housePanelModel: an order house of the local hand shows order rows, a foreign one not",
@@ -178,7 +186,8 @@ TEST_CASE("housePanelModel: an order house of the local hand shows order rows, a
     const kr::data::LocalizedTexts texts(
         std::vector<kr::data::TextLibrary>{kr::data::parseLibx("30:Trunk\n32:Timber\n140:Delivers\n")});
 
-    auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->lines.size() == 1); // only the caption: the rows are the order rows
     CHECK(model->orderLine == 1);
@@ -189,7 +198,8 @@ TEST_CASE("housePanelModel: an order house of the local hand shows order rows, a
     CHECK(model->orders[1].title == "Timber");
     CHECK_FALSE(model->orders[2].visible);
 
-    model = kr::game::housePanelModel(world, house, 1, texts, std::nullopt, makeWares());
+    model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 1, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->lines.size() == 3);
     CHECK_FALSE(model->orders[0].visible);
@@ -205,14 +215,16 @@ TEST_CASE("housePanelModel: the cost rows expand a recipe by count, only for the
     const kr::data::LocalizedTexts texts(
         std::vector<kr::data::TextLibrary>{kr::data::parseLibx("32:Timber\n154:Cost:\n")});
 
-    auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->costsCaption == "Cost:");
     CHECK(model->costs[0].icons == std::array<std::int32_t, 2>{351 + kTimber, 351 + kTimber}); // count 2
     CHECK(model->costs[1].icons == std::array<std::int32_t, 2>{351 + 3, 351 + 4});
     CHECK_FALSE(model->costs[2].visible); // no recipe
 
-    model = kr::game::housePanelModel(world, house, 1, texts, std::nullopt, makeWares());
+    model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 1, texts, std::nullopt, makeWares());
     REQUIRE(model);
     CHECK(model->costsCaption.empty());
     CHECK_FALSE(model->costs[0].visible);
@@ -229,7 +241,8 @@ TEST_CASE("housePanelModel: a store shows 28 counters", "[game][house]") {
     const kr::data::LocalizedTexts texts(
         std::vector<kr::data::TextLibrary>{kr::data::parseLibx("31:Stone\n")});
 
-    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    const auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     REQUIRE(model->store.size() == 28);
     CHECK(model->store[0].counter == "-");
@@ -252,7 +265,8 @@ TEST_CASE("housePanelModel: the market's cells use the K form, its slots the ful
     const kr::data::LocalizedTexts texts(
         std::vector<kr::data::TextLibrary>{kr::data::parseLibx("31:Stone\n")});
 
-    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    const auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     REQUIRE(model->market.has_value());
     CHECK(model->market->cells[1].counter == "1k");
@@ -302,7 +316,8 @@ TEST_CASE("housePanelModel: a construction site gets the site page only", "[game
     const kr::data::LocalizedTexts texts(std::vector<kr::data::TextLibrary>{
         kr::data::parseLibx("137:Needs:\n141:House under construction\n")});
 
-    const auto model = kr::game::housePanelModel(world, house, 0, texts, std::nullopt, makeWares());
+    const auto model =
+        kr::game::housePanelModel(world, world.pendingCommands(), house, 0, texts, std::nullopt, makeWares());
     REQUIRE(model);
     REQUIRE(model->site);
     CHECK(model->site->label == "House under construction");

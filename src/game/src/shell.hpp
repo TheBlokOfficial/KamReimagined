@@ -87,10 +87,11 @@ namespace kr::game {
         void closeMatch();
         void endMatch();
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
-        void autosave(const GameSession& session, const Camera& camera);
+        void autosave(GameSession& session, const Camera& camera);
         // The Save page's request: the running match as `<savesDir>/<name>.krsave`.
-        [[nodiscard]] bool saveAs(const std::string& name, const GameSession& session, const Camera& camera);
-        [[nodiscard]] content::SaveFile currentSave(const GameSession& session, const Camera& camera) const;
+        [[nodiscard]] bool saveAs(const std::string& name, GameSession& session, const Camera& camera);
+        // Seals the session's intents in flight into its world first (GameSession::sealForSave()).
+        [[nodiscard]] content::SaveFile currentSave(GameSession& session, const Camera& camera) const;
         void openMenu();
         [[nodiscard]] bool playerMode() const;
         void applyAudio(const data::AudioSettings& audio);

@@ -718,7 +718,7 @@ namespace kr::game {
         if (size.width > 0 && size.height > 0) {
             // The hover highlight is an editor aid; the original has none.
             // The build cursor under the mouse, from the tile the build click uses.
-            const PendingPlans pending(m_session.world(), m_session.world().pendingCommands());
+            const PendingPlans pending(m_session.world(), m_session.pendingQueue());
             std::vector<CursorMark> marks;
             if (m_input.buildOpen() && m_input.hover()) {
                 const sim::TilePos tile{m_input.hover()->tileX, m_input.hover()->tileY};

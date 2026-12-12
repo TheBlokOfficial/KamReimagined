@@ -579,7 +579,7 @@ namespace kr::game {
         m_menu->showOptions();
     }
 
-    bool Shell::saveAs(const std::string& name, const GameSession& session, const Camera& camera) {
+    bool Shell::saveAs(const std::string& name, GameSession& session, const Camera& camera) {
         content::SaveFile save = currentSave(session, camera);
         save.session.lastSaveName = name;
         if (!writeNamedSave(m_options.savesDir, name, save)) {
@@ -592,7 +592,7 @@ namespace kr::game {
         return true;
     }
 
-    void Shell::autosave(const GameSession& session, const Camera& camera) {
+    void Shell::autosave(GameSession& session, const Camera& camera) {
         if (!m_settings.gameplay.autosave) {
             return; // read at call time: the settings form can switch it during the match
         }
@@ -602,7 +602,10 @@ namespace kr::game {
     }
 
     // The running match from m_saveTemplate as it is now.
-    content::SaveFile Shell::currentSave(const GameSession& session, const Camera& camera) const {
+    content::SaveFile Shell::currentSave(GameSession& session, const Camera& camera) const {
+        // A click waiting for its turn is not in the world yet; sealed now, the saved queue holds it, so no
+        // save format carries intents.
+        session.sealForSave();
         content::SaveFile save = *m_saveTemplate;
         save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
         save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
@@ -874,12 +877,12 @@ namespace kr::game {
                 m_assets.minimapColours, m_assets.kindWater, m_soundDirector ? &*m_soundDirector : nullptr,
                 m_saveTemplate ? m_saveTemplate->header.mapName : description, missionTexts(missionPath)},
             std::move(session), inputOptions, description,
-            m_saveTemplate ? MatchScreen::Autosave([this](const GameSession& running, const Camera& camera) {
+            m_saveTemplate ? MatchScreen::Autosave([this](GameSession& running, const Camera& camera) {
                 autosave(running, camera);
             })
                            : MatchScreen::Autosave{},
             m_saveTemplate
-                ? MatchScreen::SaveAs([this](const std::string& name, const GameSession& running,
+                ? MatchScreen::SaveAs([this](const std::string& name, GameSession& running,
                                              const Camera& camera) { return saveAs(name, running, camera); })
                 : MatchScreen::SaveAs{});
     }

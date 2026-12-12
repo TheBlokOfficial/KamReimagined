@@ -19,6 +19,8 @@
 #include <kr/game/pending_view.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
+#include <kr/host/host.hpp>
+#include <kr/net/loopback.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/render/world_sprite_layer.hpp>
@@ -79,12 +81,20 @@ namespace kr::game {
         [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick,
                                    const AfterTick& afterTick = {});
 
-        // Gives `command` to the world as issued by `hand`, for the player's actions right after they happen
-        // (ADR-0010 pkt 2); it runs at the end of the next tick.
-        void enqueue(std::uint8_t hand, const sim::Command& command) {
-            m_issued.push_back(command);
-            m_world.enqueue(hand, command);
-        }
+        // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
+        // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
+        // the end of that tick. `hand` must be the local hand (setLocalHand()): the host stamps the hand of
+        // the peer, never the one passed here. Until its turn reaches the world it is in flight, and
+        // pendingQueue() shows it.
+        void enqueue(std::uint8_t hand, const sim::Command& command);
+        // The world's queue followed by the intents in flight, in issue order: the queue the pending views
+        // (pending_view.hpp) fold, so a click shows at once, also during the active pause.
+        [[nodiscard]] std::vector<sim::IssuedCommand> pendingQueue() const;
+        // Seals the turn of the next tick now and puts it into the world's queue, so a save made now holds
+        // every intent in flight. Always, also with nothing in flight: a loaded match opens its turns at
+        // tickCount() + 1 (restoreHistory()), and only an unconditional seal makes the loaded run equal the
+        // continued one. Intents sent after it wait for the turn after.
+        void sealForSave();
         // The commands enqueue() took since the last call, for the unit voices; they are all the local
         // hand's.
         [[nodiscard]] std::vector<sim::Command> takeIssued() { return std::exchange(m_issued, {}); }
@@ -129,10 +139,8 @@ namespace kr::game {
 
         // The hand whose mission outcome ends the match; other hands' outcomes do not. Takes the outcome the
         // world already holds for it (a loaded save of a decided match), unheld; a new match has none yet.
-        void setLocalHand(std::uint8_t hand) noexcept {
-            m_localHand = hand;
-            m_outcome = decidedOutcome(m_world, hand);
-        }
+        // Also the hand the host stamps on the player's intents. Call once, before the first enqueue().
+        void setLocalHand(std::uint8_t hand);
         // Won or Lost once the local hand's outcome was decided, by a tick this session ran or before the
         // save it was loaded from; it stays so, and the decision is made only once. The world keeps a
         // decision for good, so a loaded match quits with it like the live match after Continue: a won
@@ -145,11 +153,10 @@ namespace kr::game {
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
         // A loaded match carries the history of the save it came from, so its later saves replay from tick 0.
+        // Only a loaded match calls it, before the first advance(): it also opens the host's turns at
+        // tickCount() + 1, since the save sealed turn tickCount() into the loaded queue (sealForSave()).
         void restoreHistory(std::vector<std::byte> startSnapshot,
-                            std::vector<content::CommandLogEntry> commandLog) {
-            m_startSnapshot = std::move(startSnapshot);
-            m_commandLog = std::move(commandLog);
-        }
+                            std::vector<content::CommandLogEntry> commandLog);
         [[nodiscard]] const std::vector<std::byte>& startSnapshot() const noexcept { return m_startSnapshot; }
         [[nodiscard]] const std::vector<content::CommandLogEntry>& commandLog() const noexcept {
             return m_commandLog;
@@ -190,6 +197,9 @@ namespace kr::game {
 
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick);
+        // The host takes the intents sent so far and seals the turns through tickCount(); the client end
+        // enqueues each turn it receives into the world and drops the intents the turn acknowledges.
+        void deliverTurns();
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
@@ -223,6 +233,20 @@ namespace kr::game {
         // autosave and saves (m13-map D5).
         std::vector<std::byte> m_startSnapshot;
         std::vector<content::CommandLogEntry> m_commandLog;
+        // The solo match's host (ADR-0041): it shares this session's world and is stepped by
+        // simulateTick(), at D = 1. The pair's first end is the host's, the second the local player's; both
+        // live on the heap, so the host's pointer to its end survives a move of the session.
+        net::LoopbackPair m_link;
+        host::Host m_host;
+        bool m_peerAdded = false;
+        // The local player's intents the host has not yet sealed into a turn that reached the world, in
+        // issue order. Presentation only: neither saved nor hashed (sealForSave() empties it first).
+        struct InFlight {
+            std::uint32_t clientSeq = 0;
+            sim::IssuedCommand issued;
+        };
+        std::vector<InFlight> m_inFlight;
+        std::uint32_t m_nextSeq = 0;
         std::vector<std::uint32_t> m_deletedMessages;
         NoticeLog m_notices;
         // The scenario's script, not world state; empty for a match without one.
