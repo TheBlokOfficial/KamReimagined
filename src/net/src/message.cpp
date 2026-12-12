@@ -177,6 +177,7 @@ namespace kr::net {
             LobbyStateMsg message;
             LobbyState& state = message.state;
             state.version = reader.readU32();
+            state.owner = reader.readU32();
             state.mapKey = readText(reader);
             state.mapHash = reader.readU32();
             state.fightMode = reader.readBool();
@@ -252,6 +253,7 @@ namespace kr::net {
         } else if (const auto* lobby = std::get_if<LobbyStateMsg>(&message)) {
             const LobbyState& state = lobby->state;
             writer.writeU32(state.version);
+            writer.writeU32(state.owner);
             writer.writeString(state.mapKey);
             writer.writeU32(state.mapHash);
             writer.writeBool(state.fightMode);

@@ -1,0 +1,428 @@
+#include <kr/core/random.hpp>
+#include <kr/host/lobby_room.hpp>
+
+#include <algorithm>
+#include <utility>
+
+namespace kr::host {
+
+    namespace {
+
+        using net::LobbySlotKind;
+        using net::LobbySlotState;
+
+        bool isHuman(const LobbySlotState& slot) noexcept {
+            return slot.kind == LobbySlotKind::Human;
+        }
+
+        // True when a Human slot other than `row` holds `location` / `color`.
+        bool locationHeld(const net::LobbyState& state, std::size_t row, std::uint32_t location) noexcept {
+            for (std::size_t i = 0; i < state.slots.size(); ++i) {
+                if (i != row && isHuman(state.slots[i]) && state.slots[i].location == location) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool colorHeld(const net::LobbyState& state, std::size_t row, std::uint32_t color) noexcept {
+            for (std::size_t i = 0; i < state.slots.size(); ++i) {
+                if (i != row && isHuman(state.slots[i]) && state.slots[i].color == color) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // The options word of a SetOptions request: bit 0 fight mode, bit 1 fog, bits 8..15 speed step.
+        constexpr std::uint32_t kFightBit = 1U;
+        constexpr std::uint32_t kFogBit = 2U;
+        constexpr std::uint32_t kSpeedShift = 8U;
+        constexpr std::uint32_t kOptionBits = kFightBit | kFogBit | (0xFFU << kSpeedShift);
+
+    }
+
+    LobbyRoom::LobbyRoom(net::PeerId owner, LobbyMapLookup lookup, std::uint64_t entropy)
+        : m_owner(owner), m_lookup(std::move(lookup)), m_entropy(entropy) {
+        m_state.owner = owner;
+        m_state.slots.resize(net::kMaxLobbySlots);
+    }
+
+    bool LobbyRoom::addPeer(net::Transport& transport, net::PeerId peer) {
+        if (findPeer(peer) != nullptr || std::ranges::find(m_banned, peer) != m_banned.end()) {
+            return false;
+        }
+        m_peers.push_back({.transport = &transport, .id = peer});
+        return true;
+    }
+
+    bool LobbyRoom::removePeer(net::PeerId peer) {
+        if (peer == m_owner || findPeer(peer) == nullptr) {
+            return false;
+        }
+        const bool hadSlot = rowOf(peer).has_value();
+        dropPeer(peer);
+        if (hadSlot && !started()) {
+            broadcast();
+        }
+        return true;
+    }
+
+    const LobbyRoom::Peer* LobbyRoom::findPeer(net::PeerId id) const noexcept {
+        const auto found = std::ranges::find(m_peers, id, &Peer::id);
+        return found == m_peers.end() ? nullptr : &*found;
+    }
+
+    std::optional<std::size_t> LobbyRoom::rowOf(net::PeerId peer) const noexcept {
+        for (std::size_t row = 0; row < m_state.slots.size(); ++row) {
+            if (isHuman(m_state.slots[row]) && m_state.slots[row].peer == peer) {
+                return row;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void LobbyRoom::poll() {
+        // One transport may carry several peers, so each is polled once, in registration order.
+        std::vector<net::Transport*> polled;
+        for (std::size_t i = 0; i < m_peers.size() && !started(); ++i) {
+            net::Transport* transport = m_peers[i].transport;
+            if (std::ranges::find(polled, transport) != polled.end()) {
+                continue;
+            }
+            polled.push_back(transport);
+            for (const net::Received& received : transport->poll()) {
+                const auto message = net::decodeMessage(received.bytes);
+                const Peer* sender = findPeer(received.from);
+                if (!message || sender == nullptr || sender->transport != transport) {
+                    ++m_refused;
+                    continue;
+                }
+                receive(received.from, *message);
+            }
+        }
+    }
+
+    void LobbyRoom::receive(net::PeerId peer, const net::Message& message) {
+        bool accepted = false;
+        if (!started() && findPeer(peer) != nullptr) {
+            if (const auto* joining = std::get_if<net::LobbyJoin>(&message)) {
+                accepted = join(peer, *joining);
+            } else if (const auto* request = std::get_if<net::LobbyRequest>(&message)) {
+                accepted = apply(peer, *request);
+            } else if (const auto* post = std::get_if<net::LobbyChatPost>(&message)) {
+                accepted = relay(peer, *post);
+            }
+        }
+        if (!accepted) {
+            ++m_refused;
+        } else if (!started() && !std::holds_alternative<net::LobbyChatPost>(message)) {
+            broadcast();
+        }
+    }
+
+    bool LobbyRoom::join(net::PeerId peer, const net::LobbyJoin& joining) {
+        if (rowOf(peer) || joining.name.size() > net::kMaxLobbyText) {
+            return false;
+        }
+        const auto open = std::ranges::find(m_state.slots, LobbySlotKind::Open, &LobbySlotState::kind);
+        if (open == m_state.slots.end()) {
+            return false;
+        }
+        *open = LobbySlotState{.kind = LobbySlotKind::Human,
+                               .peer = peer,
+                               .name = joining.name,
+                               .flag = joining.flag,
+                               .ready = peer == m_owner};
+        return true;
+    }
+
+    bool LobbyRoom::apply(net::PeerId peer, const net::LobbyRequest& request) {
+        const std::optional<std::size_t> row = rowOf(peer);
+        if (!row) {
+            return false;
+        }
+        const bool owner = peer == m_owner;
+        LobbySlotState& slot = m_state.slots[*row];
+        switch (request.kind) {
+        case net::LobbyRequestKind::TakeSlot: {
+            if (request.row >= m_state.slots.size() ||
+                m_state.slots[request.row].kind != LobbySlotKind::Open || (!owner && slot.ready)) {
+                return false;
+            }
+            m_state.slots[request.row] = std::move(slot);
+            m_state.slots[*row] = LobbySlotState{};
+            return true;
+        }
+        case net::LobbyRequestKind::SetLocation:
+        case net::LobbyRequestKind::SetTeam:
+        case net::LobbyRequestKind::SetColor:
+            // Only the own row, and a guest only while not ready, so such an edit never leaves a guest ready.
+            return request.row == *row && (owner || !slot.ready) && applyOwnEdit(*row, request);
+        case net::LobbyRequestKind::SetReady: {
+            const bool ready = request.value == 1;
+            if (owner || request.value > 1 || slot.ready == ready ||
+                (ready && (!m_map || slot.mapBytesTotal != 0))) {
+                return false;
+            }
+            slot.ready = ready;
+            return true;
+        }
+        default:
+            return owner && applyOwnerOnly(request);
+        }
+    }
+
+    bool LobbyRoom::applyOwnEdit(std::size_t row, const net::LobbyRequest& request) {
+        LobbySlotState& slot = m_state.slots[row];
+        const std::uint32_t value = request.value;
+        switch (request.kind) {
+        case net::LobbyRequestKind::SetLocation: {
+            const bool onMap = m_map && value <= 0xFFU &&
+                               std::ranges::find(m_map->humanLocations, static_cast<std::uint8_t>(value)) !=
+                                   m_map->humanLocations.end();
+            const bool allowed =
+                value == net::kRandomLocation || (onMap && !locationHeld(m_state, row, value));
+            if (!allowed || slot.location == value) {
+                return false;
+            }
+            slot.location = static_cast<std::uint8_t>(value);
+            return true;
+        }
+        case net::LobbyRequestKind::SetTeam:
+            if (!m_map || m_map->blockTeams || value > net::kMaxLobbyTeam || slot.team == value) {
+                return false;
+            }
+            slot.team = static_cast<std::uint8_t>(value);
+            return true;
+        default:
+            if ((m_map && m_map->blockColors) || value > net::kMaxLobbyColor || slot.color == value ||
+                (value != 0 && colorHeld(m_state, row, value))) {
+                return false;
+            }
+            slot.color = static_cast<std::uint8_t>(value);
+            return true;
+        }
+    }
+
+    bool LobbyRoom::applyOwnerOnly(const net::LobbyRequest& request) {
+        const bool rowValid = request.row < m_state.slots.size();
+        switch (request.kind) {
+        case net::LobbyRequestKind::SetSlotKind: {
+            // Open and Closed only: a Human row is made by a join, and the room has no computer slots.
+            if (!rowValid || isHuman(m_state.slots[request.row]) ||
+                request.value > static_cast<std::uint32_t>(LobbySlotKind::Closed) ||
+                m_state.slots[request.row].kind == static_cast<LobbySlotKind>(request.value)) {
+                return false;
+            }
+            m_state.slots[request.row] = LobbySlotState{.kind = static_cast<LobbySlotKind>(request.value)};
+            return true;
+        }
+        case net::LobbyRequestKind::SetMap: {
+            std::optional<LobbyMap> map;
+            if (!request.text.empty()) {
+                map = request.text.size() <= net::kMaxLobbyText ? m_lookup(request.text) : std::nullopt;
+                if (!map || map->hash != request.value) {
+                    return false;
+                }
+            }
+            if (request.text == m_state.mapKey && (!map || map->hash == m_state.mapHash)) {
+                return false;
+            }
+            m_map = std::move(map);
+            m_state.mapKey = request.text;
+            m_state.mapHash = m_map ? m_map->hash : 0;
+            for (LobbySlotState& slot : m_state.slots) {
+                slot.location = net::kRandomLocation;
+                if (!m_map || m_map->blockTeams) {
+                    slot.team = 0;
+                }
+            }
+            unreadyGuests();
+            return true;
+        }
+        case net::LobbyRequestKind::SetOptions: {
+            const bool fight = (request.value & kFightBit) != 0;
+            const bool fog = (request.value & kFogBit) != 0;
+            const auto speed = static_cast<std::uint8_t>(request.value >> kSpeedShift);
+            if ((request.value & ~kOptionBits) != 0 ||
+                (fight == m_state.fightMode && fog == m_state.fog && speed == m_state.speedStep)) {
+                return false;
+            }
+            m_state.fightMode = fight;
+            m_state.fog = fog;
+            m_state.speedStep = speed;
+            unreadyGuests();
+            return true;
+        }
+        case net::LobbyRequestKind::Kick:
+        case net::LobbyRequestKind::Ban:
+        case net::LobbyRequestKind::Promote: {
+            if (!rowValid || !isHuman(m_state.slots[request.row]) ||
+                m_state.slots[request.row].peer == m_owner) {
+                return false;
+            }
+            const net::PeerId target = m_state.slots[request.row].peer;
+            if (request.kind == net::LobbyRequestKind::Promote) {
+                // The owner's slot is always ready; the old owner becomes a guest who has to ready again.
+                m_state.slots[*rowOf(m_owner)].ready = false;
+                m_state.slots[request.row].ready = true;
+                m_owner = target;
+                m_state.owner = target;
+                return true;
+            }
+            if (request.kind == net::LobbyRequestKind::Ban) {
+                m_banned.push_back(target);
+            }
+            dropPeer(target);
+            return true;
+        }
+        case net::LobbyRequestKind::Start:
+            return start();
+        default:
+            return false;
+        }
+    }
+
+    bool LobbyRoom::start() {
+        if (!m_map) {
+            return false;
+        }
+        std::vector<std::uint8_t> free = m_map->humanLocations;
+        std::ranges::sort(free);
+        free.erase(std::ranges::unique(free).begin(), free.end());
+        std::size_t randomCount = 0;
+        for (const LobbySlotState& slot : m_state.slots) {
+            if (!isHuman(slot)) {
+                continue;
+            }
+            if (!slot.ready || slot.mapBytesTotal != 0) {
+                return false;
+            }
+            if (slot.location == net::kRandomLocation) {
+                ++randomCount;
+            } else {
+                std::erase(free, slot.location);
+            }
+        }
+        if (randomCount > free.size()) {
+            return false;
+        }
+
+        // Keyed by the state version, so the same room history draws the same locations and seed.
+        core::RandomStream rng(
+            {.seed = m_entropy, .domain = 0, .salt = 0, .subject = 0, .nonce = m_state.version});
+        for (std::size_t i = free.size(); i > 1; --i) {
+            const auto j = static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(i)));
+            std::swap(free[i - 1], free[j]);
+        }
+        const std::uint64_t high = rng.nextU32();
+        std::uint64_t seed = (high << 32U) | rng.nextU32();
+        // A seed of 0 means "not drawn yet" to a match request.
+        if (seed == 0) {
+            seed = 1;
+        }
+
+        net::MatchStart matchStart{.mapKey = m_state.mapKey,
+                                   .seed = seed,
+                                   .fightMode = m_state.fightMode,
+                                   .fog = m_state.fog,
+                                   .slots = {}};
+        std::size_t nextFree = 0;
+        for (const LobbySlotState& slot : m_state.slots) {
+            if (!isHuman(slot)) {
+                continue;
+            }
+            const std::uint8_t location =
+                slot.location == net::kRandomLocation ? free[nextFree++] : slot.location;
+            matchStart.slots.push_back({.kind = LobbySlotKind::Human,
+                                        .location = location,
+                                        .team = slot.team,
+                                        .color = slot.color,
+                                        .peer = slot.peer,
+                                        .hand = location});
+        }
+        for (const LobbySlotState& slot : m_state.slots) {
+            if (isHuman(slot)) {
+                send(slot.peer, matchStart);
+            }
+        }
+        m_start = std::move(matchStart);
+        return true;
+    }
+
+    bool LobbyRoom::relay(net::PeerId peer, const net::LobbyChatPost& post) {
+        const std::optional<std::size_t> row = rowOf(peer);
+        if (!row || post.text.empty() || post.text.size() > net::kMaxLobbyText) {
+            return false;
+        }
+        if (post.mode == net::LobbyChatMode::Whisper &&
+            (post.target >= m_state.slots.size() || post.target == *row ||
+             !isHuman(m_state.slots[post.target]))) {
+            return false;
+        }
+        const std::uint8_t team = m_state.slots[*row].team;
+        std::vector<net::PeerId> recipients;
+        for (std::size_t i = 0; i < m_state.slots.size(); ++i) {
+            const LobbySlotState& slot = m_state.slots[i];
+            if (!isHuman(slot)) {
+                continue;
+            }
+            const bool to = i == *row || post.mode == net::LobbyChatMode::All ||
+                            (post.mode == net::LobbyChatMode::Team && team != 0 && slot.team == team) ||
+                            (post.mode == net::LobbyChatMode::Whisper && i == post.target);
+            if (to) {
+                recipients.push_back(slot.peer);
+            }
+        }
+        const net::LobbyChatLine line{
+            .senderRow = static_cast<std::uint8_t>(*row), .mode = post.mode, .text = post.text};
+        for (const net::PeerId recipient : recipients) {
+            send(recipient, line);
+        }
+        return true;
+    }
+
+    void LobbyRoom::dropPeer(net::PeerId peer) {
+        if (const std::optional<std::size_t> row = rowOf(peer)) {
+            m_state.slots[*row] = LobbySlotState{};
+        }
+        std::erase_if(m_peers, [peer](const Peer& registered) { return registered.id == peer; });
+    }
+
+    void LobbyRoom::unreadyGuests() {
+        for (LobbySlotState& slot : m_state.slots) {
+            if (isHuman(slot) && slot.peer != m_owner) {
+                slot.ready = false;
+            }
+        }
+    }
+
+    void LobbyRoom::send(net::PeerId peer, const net::Message& message) const {
+        if (const Peer* registered = findPeer(peer)) {
+            static_cast<void>(registered->transport->send(registered->id, net::encodeMessage(message)));
+        }
+    }
+
+    void LobbyRoom::broadcast() {
+        ++m_state.version;
+        const net::Message message = net::LobbyStateMsg{.state = m_state};
+        for (const LobbySlotState& slot : m_state.slots) {
+            if (isHuman(slot)) {
+                send(slot.peer, message);
+            }
+        }
+    }
+
+    void LobbyRoom::handOver(Host& host) const {
+        if (!m_start) {
+            return;
+        }
+        for (const net::MatchStartSlot& slot : m_start->slots) {
+            if (const Peer* registered = findPeer(slot.peer)) {
+                host.addPeer(*registered->transport, registered->id, slot.hand);
+            }
+        }
+    }
+
+}

@@ -43,15 +43,16 @@ namespace kr::net {
     // The start location of a slot the host has not resolved yet.
     inline constexpr std::uint8_t kRandomLocation = 0xFF;
 
-    // Highest team number (0 = no team) and the number of selectable colours the wire accepts.
+    // Highest team number (0 = no team) and the highest colour index (0 = random, 1..26 the multiplayer
+    // colour list of the original) the wire accepts.
     inline constexpr std::uint8_t kMaxLobbyTeam = 6;
-    inline constexpr std::uint8_t kMaxLobbyColor = 15;
+    inline constexpr std::uint8_t kMaxLobbyColor = 26;
 
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
 
     // One row of the lobby as the host broadcasts it. `peer` is meaningful for Human rows only. `location` is
-    // a start location number or kRandomLocation. `mapBytesDone` / `mapBytesTotal` describe a map download in
-    // progress; a total of 0 means the peer has the map.
+    // a 0-based map location (the hand it plays) or kRandomLocation. `mapBytesDone` / `mapBytesTotal`
+    // describe a map download in progress; a total of 0 means the peer has the map.
     struct LobbySlotState {
         LobbySlotKind kind = LobbySlotKind::Open;
         std::uint32_t peer = 0;
@@ -66,9 +67,11 @@ namespace kr::net {
     };
 
     // The host-owned lobby snapshot, rebroadcast on every change; `version` grows with each change so a peer
-    // can drop a stale one. At most kMaxLobbySlots slots.
+    // can drop a stale one. `owner` is the peer that owns the room (the lobby's host). At most kMaxLobbySlots
+    // slots.
     struct LobbyState {
         std::uint32_t version = 0;
+        std::uint32_t owner = 0;
         std::string mapKey{};
         std::uint32_t mapHash = 0;
         bool fightMode = false;

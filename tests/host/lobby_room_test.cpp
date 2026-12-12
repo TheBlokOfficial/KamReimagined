@@ -1,0 +1,302 @@
+#include <kr/host/host.hpp>
+#include <kr/host/lobby_room.hpp>
+#include <kr/net/loopback.hpp>
+#include <kr/net/message.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace {
+
+    using kr::host::LobbyMap;
+    using kr::host::LobbyRoom;
+    using namespace kr::net;
+
+    constexpr PeerId kRoomId = 100;
+    constexpr PeerId kOwner = 1;
+    constexpr PeerId kGuest = 2;
+    constexpr std::uint32_t kTwoHash = 7;
+    constexpr std::uint32_t kFixedHash = 9;
+
+    // "Maps/Two": humans may take locations 0 and 1. "Maps/Fixed": teams and colours fixed by the map.
+    std::optional<LobbyMap> lookup(std::string_view key) {
+        if (key == "Maps/Two") {
+            return LobbyMap{
+                .hash = kTwoHash, .humanLocations = {1, 0}, .blockTeams = false, .blockColors = false};
+        }
+        if (key == "Maps/Fixed") {
+            return LobbyMap{
+                .hash = kFixedHash, .humanLocations = {0, 1}, .blockTeams = true, .blockColors = true};
+        }
+        return std::nullopt;
+    }
+
+    // A peer's end of its loopback link to the room.
+    struct Client {
+        explicit Client(PeerId id) : link(makeLoopbackPair(kRoomId, id)) {}
+
+        void send(const Message& message) const {
+            static_cast<void>(link.second->send(kRoomId, encodeMessage(message)));
+        }
+
+        std::vector<Message> received() const {
+            std::vector<Message> result;
+            for (const Received& message : link.second->poll()) {
+                const auto decoded = decodeMessage(message.bytes);
+                REQUIRE(decoded.has_value());
+                result.push_back(*decoded);
+            }
+            return result;
+        }
+
+        LoopbackPair link;
+    };
+
+    LobbyRequest request(LobbyRequestKind kind, std::uint8_t row = 0, std::uint32_t value = 0,
+                         std::string text = {}) {
+        return LobbyRequest{.kind = kind, .row = row, .value = value, .text = std::move(text)};
+    }
+
+    // The owner in row 0 and the guest in row 1, both joined, their join broadcasts taken.
+    struct Room {
+        explicit Room(std::uint64_t entropy = 42) : room(kOwner, lookup, entropy) {
+            REQUIRE(room.addPeer(*owner.link.first, kOwner));
+            REQUIRE(room.addPeer(*guest.link.first, kGuest));
+            owner.send(LobbyJoin{.name = "Owner", .flag = 1});
+            guest.send(LobbyJoin{.name = "Guest", .flag = 2});
+            room.poll();
+            static_cast<void>(owner.received());
+            static_cast<void>(guest.received());
+        }
+
+        // Sends `message` from `client`, lets the room take it and returns whether the state changed.
+        bool ask(const Client& client, const Message& message) {
+            const std::uint32_t before = room.state().version;
+            client.send(message);
+            room.poll();
+            return room.state().version != before;
+        }
+
+        void readyGuestOnMap() {
+            REQUIRE(ask(owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+            REQUIRE(ask(guest, request(LobbyRequestKind::SetReady, 1, 1)));
+        }
+
+        Client owner{kOwner};
+        Client guest{kGuest};
+        LobbyRoom room;
+    };
+
+    LobbyState lastState(const std::vector<Message>& messages) {
+        REQUIRE(!messages.empty());
+        REQUIRE(std::holds_alternative<LobbyStateMsg>(messages.back()));
+        return std::get<LobbyStateMsg>(messages.back()).state;
+    }
+
+}
+
+TEST_CASE("lobby room seats joiners and broadcasts every accepted change to every joined peer", "[host]") {
+    Room fixture;
+    const LobbyState& state = fixture.room.state();
+    CHECK(state.owner == kOwner);
+    REQUIRE(state.slots.size() == kMaxLobbySlots);
+    CHECK(state.slots[0].peer == kOwner);
+    CHECK(state.slots[0].ready);
+    CHECK(state.slots[1].peer == kGuest);
+    CHECK(state.slots[1].name == "Guest");
+    CHECK_FALSE(state.slots[1].ready);
+
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 26)));
+    const std::uint32_t version = fixture.room.state().version;
+    for (const Client* client : {&fixture.owner, &fixture.guest}) {
+        const LobbyState seen = lastState(client->received());
+        CHECK(seen.version == version);
+        CHECK(seen.slots[1].color == 26);
+    }
+}
+
+TEST_CASE("lobby room refuses owner-only requests from a guest and sends nothing", "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    static_cast<void>(fixture.owner.received());
+    static_cast<void>(fixture.guest.received());
+    for (const LobbyRequest& asked :
+         {request(LobbyRequestKind::Kick, 0), request(LobbyRequestKind::Ban, 0),
+          request(LobbyRequestKind::Promote, 1), request(LobbyRequestKind::Start),
+          request(LobbyRequestKind::SetMap, 0, 0, ""), request(LobbyRequestKind::SetOptions, 0, 3),
+          request(LobbyRequestKind::SetSlotKind, 2, 1)}) {
+        CHECK_FALSE(fixture.ask(fixture.guest, asked));
+    }
+    CHECK_FALSE(fixture.room.started());
+    CHECK(fixture.owner.received().empty());
+    CHECK(fixture.guest.received().empty());
+}
+
+TEST_CASE("lobby room lets a peer edit only its own row, a guest only while not ready", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 0, 2)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 0, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetColor, 1, 3)));
+
+    CHECK(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 1)));
+    CHECK(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, 2)));
+    // A location another slot holds, one the map does not offer and a team over the bound are refused.
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 5)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, kMaxLobbyTeam + 1)));
+
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, 3)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetReady, 0, 0)));
+}
+
+TEST_CASE("lobby room offers only Open and Closed slot kinds to the owner", "[host]") {
+    Room fixture;
+    CHECK(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSlotKind, 2, 1)));
+    CHECK(fixture.room.state().slots[2].kind == LobbySlotKind::Closed);
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSlotKind, 3, 2)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSlotKind, 3, 3)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSlotKind, 1, 1)));
+}
+
+TEST_CASE("lobby room takes back the guests' ready on new options or a new map", "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 2)));
+    CHECK(fixture.room.state().fog);
+    CHECK(fixture.room.state().slots[0].ready);
+    CHECK_FALSE(fixture.room.state().slots[1].ready);
+
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 0)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kFixedHash, "Maps/Fixed")));
+    CHECK_FALSE(fixture.room.state().slots[1].ready);
+    CHECK(fixture.room.state().slots[1].location == kRandomLocation);
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, 1)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 1)));
+}
+
+TEST_CASE("lobby room starts only with a map and every human ready, then sends MatchStart", "[host]") {
+    Room fixture;
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    CHECK_FALSE(fixture.room.started());
+
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 0, 1)));
+    static_cast<void>(fixture.owner.received());
+    static_cast<void>(fixture.guest.received());
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+
+    const MatchStart& start = *fixture.room.matchStart();
+    CHECK(start.mapKey == "Maps/Two");
+    CHECK(start.seed != 0);
+    REQUIRE(start.slots.size() == 2);
+    CHECK(start.slots[0].peer == kOwner);
+    CHECK(start.slots[0].team == 1);
+    CHECK(start.slots[1].peer == kGuest);
+    CHECK(start.slots[0].location != start.slots[1].location);
+    for (const MatchStartSlot& slot : start.slots) {
+        CHECK(slot.kind == LobbySlotKind::Human);
+        CHECK(slot.location <= 1);
+        CHECK(slot.hand == slot.location);
+    }
+    for (const Client* client : {&fixture.owner, &fixture.guest}) {
+        const std::vector<Message> messages = client->received();
+        REQUIRE(messages.size() == 1);
+        REQUIRE(std::holds_alternative<MatchStart>(messages[0]));
+        CHECK(encodeMessage(messages[0]) == encodeMessage(start));
+    }
+
+    // After Start the room no longer reads the endpoints: the match's Host does.
+    fixture.guest.send(request(LobbyRequestKind::SetReady, 1, 0));
+    fixture.room.poll();
+    CHECK(fixture.guest.link.first->poll().size() == 1);
+}
+
+TEST_CASE("lobby room resolves Random locations and the seed the same for the same history", "[host]") {
+    const auto startOf = [](std::uint64_t entropy) {
+        Room fixture(entropy);
+        fixture.readyGuestOnMap();
+        fixture.owner.send(request(LobbyRequestKind::Start));
+        fixture.room.poll();
+        REQUIRE(fixture.room.started());
+        return encodeMessage(*fixture.room.matchStart());
+    };
+    CHECK(startOf(5) == startOf(5));
+    CHECK(startOf(5) != startOf(6));
+}
+
+TEST_CASE("lobby room hands every human peer to the match host with its hand", "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+    static_cast<void>(fixture.owner.received());
+    static_cast<void>(fixture.guest.received());
+
+    kr::host::Host host;
+    fixture.room.handOver(host);
+    fixture.guest.send(Intent{.clientSeq = 3, .command = kr::sim::SetWareDistribution{}});
+    host.poll();
+    CHECK(host.dropped() == 0);
+    const std::vector<kr::host::SealedTurn> turns = host.seal(0);
+    REQUIRE(turns.size() == 1);
+    REQUIRE(turns[0].commands.size() == 1);
+    CHECK(turns[0].commands[0].issued.hand == fixture.room.matchStart()->slots[1].hand);
+    // Both peers got the bundle, so both were registered.
+    CHECK(fixture.owner.received().size() == 1);
+    CHECK(fixture.guest.received().size() == 1);
+}
+
+TEST_CASE("lobby room kicks and bans a guest on the owner's request", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::Ban, 1)));
+    CHECK(fixture.room.state().slots[1].kind == LobbySlotKind::Open);
+    CHECK_FALSE(fixture.ask(fixture.guest, LobbyJoin{.name = "Guest", .flag = 2}));
+    CHECK_FALSE(fixture.room.addPeer(*fixture.guest.link.first, kGuest));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Kick, 0)));
+}
+
+TEST_CASE("lobby room promotes a guest to owner", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::Promote, 1)));
+    CHECK(fixture.room.state().owner == kGuest);
+    CHECK(fixture.room.state().slots[1].ready);
+    CHECK_FALSE(fixture.room.state().slots[0].ready);
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 1)));
+    CHECK(fixture.ask(fixture.guest, request(LobbyRequestKind::SetOptions, 0, 1)));
+}
+
+TEST_CASE("lobby room relays chat by mode", "[host]") {
+    Room fixture;
+    fixture.owner.send(LobbyChatPost{.mode = LobbyChatMode::All, .target = 0, .text = "hi"});
+    fixture.room.poll();
+    for (const Client* client : {&fixture.owner, &fixture.guest}) {
+        const std::vector<Message> messages = client->received();
+        REQUIRE(messages.size() == 1);
+        const auto& line = std::get<LobbyChatLine>(messages[0]);
+        CHECK(line.senderRow == 0);
+        CHECK(line.text == "hi");
+    }
+    // Team chat without a team reaches only the sender; a whisper reaches the target and the sender.
+    fixture.guest.send(LobbyChatPost{.mode = LobbyChatMode::Team, .target = 0, .text = "t"});
+    fixture.guest.send(LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 0, .text = "w"});
+    fixture.room.poll();
+    CHECK(fixture.owner.received().size() == 1);
+    CHECK(fixture.guest.received().size() == 2);
+    CHECK(fixture.room.state().version == 2);
+}
