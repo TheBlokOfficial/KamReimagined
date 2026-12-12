@@ -8,6 +8,7 @@ kr_add_module(menu
         src/ingame_load.cpp
         src/ingame_save.cpp
         src/load_page.cpp
+        src/lobby_chat.cpp
         src/lobby_page.cpp
         src/lobby_players.cpp
         src/lobby_setup.cpp

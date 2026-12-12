@@ -214,6 +214,7 @@ kr_add_tests(ui
 
 kr_add_tests(menu
     SOURCES
+        menu/lobby_chat_test.cpp
         menu/lobby_page_test.cpp
         menu/lobby_players_test.cpp
         menu/lobby_setup_test.cpp

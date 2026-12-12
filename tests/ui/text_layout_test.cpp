@@ -159,3 +159,49 @@ TEST_CASE("a space that sticks out past the wrap width breaks the line at that b
 
     CHECK(layoutText(font, FntxAtlasSet::All, "aa ", wrapped(14)).lines.size() == 2);
 }
+
+TEST_CASE("shown markup draws the tags, a colour from the character after it and a reset from its bracket",
+          "[ui][text]") {
+    const FntxFont font = syntheticFont();
+    TextOptions options;
+    options.markup = kr::ui::MarkupMode::Show;
+    const TextLayout layout = layoutText(font, FntxAtlasSet::All, "a[$0000FF]b[]a", options);
+    // 'a', 9 tag characters, 'b', 2 tag characters, 'a'; the missing '[', '$', digits and ']' are glyph 0.
+    REQUIRE(layout.glyphs.size() == 14);
+    CHECK(layout.glyphs[0].color == kr::ui::kWhite);
+    CHECK(layout.glyphs[9].color == kr::ui::kWhite);
+    CHECK(layout.glyphs[10].color == 0xFF0000FFU);
+    CHECK(layout.glyphs[11].color == kr::ui::kWhite);
+    CHECK(layout.glyphs[13].color == kr::ui::kWhite);
+}
+
+TEST_CASE("ignored markup is plain text without colour", "[ui][text]") {
+    const FntxFont font = syntheticFont();
+    TextOptions options;
+    options.markup = kr::ui::MarkupMode::Ignore;
+    const TextLayout layout = layoutText(font, FntxAtlasSet::All, "[$0000FF]a", options);
+    REQUIRE(layout.glyphs.size() == 10);
+    CHECK(layout.glyphs[9].color == kr::ui::kWhite);
+    CHECK(layout.width == 9 * 7 + 5);
+}
+
+TEST_CASE("a wrapped line is indented by three word spacings, one after a break is not", "[ui][text]") {
+    const FntxFont font = syntheticFont();
+    TextOptions options = wrapped(40);
+    options.indentAfterWrap = true;
+    // "aaaaaa" is 36 wide; the second "aa" wraps at the space and starts at x = 12.
+    const TextLayout layout = layoutText(font, FntxAtlasSet::All, "aaaaaa aa|aaaa", options);
+    REQUIRE(layout.lines.size() == 3);
+    CHECK(layout.glyphs[layout.lines[0].firstGlyph].x == 0);
+    CHECK(layout.glyphs[layout.lines[1].firstGlyph].x == 12);
+    CHECK(layout.glyphs[layout.lines[2].firstGlyph].x == 0);
+}
+
+TEST_CASE("the wrap width counts the indent", "[ui][text]") {
+    const FntxFont font = syntheticFont();
+    TextOptions options = wrapped(30);
+    options.indentAfterWrap = true;
+    // Line 2 starts at 12, so 'aaa' (18) fits to 30 and a fourth 'a' (+6) does not.
+    const TextLayout layout = layoutText(font, FntxAtlasSet::All, "aaaaa aaaa", options);
+    REQUIRE(layout.lines.size() == 3);
+}

@@ -797,13 +797,14 @@ namespace kr::ui {
         const std::uint32_t color = c.enabled ? c.textColor : kLabelDisabled;
         TextOptions options;
         options.defaultColor = color;
+        options.markup = c.markup;
         drawText(list, c.font, edit.text(), abs.x + 4, abs.y + 3, options, abs.width - 8);
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
         if (!focused || source.font == nullptr || (m_nowMs - m_blinkStartMs) / kEditBlinkMs % 2 != 0) {
             return;
         }
         const int textWidth =
-            measureText(*source.font, source.atlasSet, edit.text().substr(0, edit.caret())).width;
+            measureText(*source.font, source.atlasSet, edit.text().substr(0, edit.caret()), options).width;
         list.fillRect({abs.x + 2 + textWidth, abs.y + 2, 3, abs.height - 4, colorOf(color)});
     }
 

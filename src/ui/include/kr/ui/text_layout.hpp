@@ -29,11 +29,25 @@ namespace kr::ui {
         Right,
     };
 
+    // How "[$BBGGRR]" and "[]" are treated. Apply removes the tags and colours the text after them. Show
+    // draws the tags as characters and colours what follows a colour tag from the character after it, a
+    // reset from its own "[" (an edit that shows the markup it holds). Ignore draws them as plain text with
+    // no colour.
+    enum class MarkupMode : std::uint8_t {
+        Apply,
+        Show,
+        Ignore,
+    };
+
     struct TextOptions {
         TextAlign align = TextAlign::Left;
         int boxWidth = 0;  // alignment reference; also the wrap width when `wrap` is set
         bool wrap = false; // break lines wider than boxWidth at spaces and tabs, else inside the word
         std::uint32_t defaultColor = kWhite;
+        MarkupMode markup = MarkupMode::Apply;
+        // Every line made by a wrap, not one after "|" or "\n", starts 3 word spacings in, and the wrap width
+        // counts that indent.
+        bool indentAfterWrap = false;
         // Read by the drawing, not by layoutText: only this many lines are drawn, 0 for all of them.
         int maxLines = 0;
     };
@@ -76,6 +90,6 @@ namespace kr::ui {
         int height = 0;
     };
     [[nodiscard]] TextSize measureText(const data::FntxFont& font, data::FntxAtlasSet atlasSet,
-                                       std::string_view text);
+                                       std::string_view text, const TextOptions& options = {});
 
 }
