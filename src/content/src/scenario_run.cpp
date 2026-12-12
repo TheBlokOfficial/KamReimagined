@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace kr::content {
 
@@ -19,17 +20,19 @@ namespace kr::content {
         }
     }
 
-    void issueDueOrders(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids,
-                        std::size_t& cursor) {
+    std::vector<sim::IssuedCommand> dueOrderCommands(const sim::World& world,
+                                                     std::span<const ScenarioOrder> orders,
+                                                     const ScenarioIds& ids, std::size_t& cursor) {
+        std::vector<sim::IssuedCommand> due;
         for (; cursor < orders.size() && orders[cursor].tick <= world.tickCount(); ++cursor) {
             const ScenarioOrder& order = orders[cursor];
             if (order.tick < world.tickCount() || order.kind == ScenarioOrderKind::Kill) {
-                continue; // a kill is applied by applyScriptedKills, below
+                continue; // a kill is applied by applyScriptedKills
             }
             if (order.hand) {
                 for (const auto& command : commandsFor(world, order, {}, ids)) {
                     if (command) {
-                        world.enqueue(*order.hand, *command);
+                        due.push_back({.hand = *order.hand, .command = *command});
                     }
                 }
                 continue;
@@ -41,9 +44,17 @@ namespace kr::content {
             }
             for (const auto& command : commandsFor(world, order, *group, ids)) {
                 if (command) {
-                    world.enqueue(state->owner, *command);
+                    due.push_back({.hand = state->owner, .command = *command});
                 }
             }
+        }
+        return due;
+    }
+
+    void issueDueOrders(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids,
+                        std::size_t& cursor) {
+        for (const sim::IssuedCommand& issued : dueOrderCommands(world, orders, ids, cursor)) {
+            world.enqueue(issued.hand, issued.command);
         }
         applyScriptedKills(world, orders, ids);
     }

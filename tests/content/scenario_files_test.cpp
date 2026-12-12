@@ -5,6 +5,10 @@
 #include <kr/ai/controller.hpp>
 #include <kr/content/controller_set.hpp>
 #include <kr/content/scenario_expect.hpp>
+#include <kr/host/host.hpp>
+#include <kr/net/loopback.hpp>
+#include <kr/net/message.hpp>
+#include <kr/sim/command_codec.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/interfaces/catch_interfaces_test_invoker.hpp>
@@ -17,7 +21,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -76,6 +83,88 @@ namespace {
             settled(scenario.world);
         }
     }
+
+    // A scenario run through the host at D = 1, as the game will run: each due order becomes an intent of its
+    // hand's client over loopback, the host seals turn tickCount() just before the tick, and the bundle is
+    // enqueued first in preTick, then the scripted kills apply. Controllers still enqueue directly.
+    class HostRun {
+    public:
+        // `firstOpenKey` as TurnScheduler's: tickCount() for a new run, tickCount() + 1 after a load.
+        HostRun(Scenario& scenario, CommandSource controllers, std::uint64_t firstOpenKey)
+            : m_scenario(scenario),
+              m_cursor(kr::content::firstDueOrder(scenario.orders, scenario.world.tickCount())),
+              m_controllers(std::move(controllers)), m_host(kr::host::TurnScheduler(1, firstOpenKey)),
+              m_viewer(kr::net::makeLoopbackPair(0, kViewer)) {
+            m_host.addPeer(*m_viewer.first, kViewer, kr::sim::kNoHand);
+        }
+
+        void start() { kr::content::startCommandLoop(m_scenario.world, m_controllers); }
+
+        // The client of `hand` sends `command` as an intent.
+        void submit(std::uint8_t hand, const kr::sim::Command& command) {
+            auto found = m_clients.find(hand);
+            if (found == m_clients.end()) {
+                const kr::net::PeerId peer = kViewer + 1 + hand;
+                found = m_clients.emplace(hand, kr::net::makeLoopbackPair(0, peer)).first;
+                m_host.addPeer(*found->second.first, peer, hand);
+            }
+            REQUIRE(found->second.second->send(
+                0, kr::net::encodeMessage(kr::net::Intent{.clientSeq = m_seq++, .command = command})));
+        }
+
+        // The host takes the intents and seals turn tickCount() if not sealed yet; the bundle goes into the
+        // world's queue. Also the seal on save.
+        void seal() {
+            m_host.poll();
+            static_cast<void>(m_host.seal(m_scenario.world.tickCount()));
+            for (auto& client : m_clients) {
+                static_cast<void>(client.second.second->poll()); // the shared world takes the viewer's copy
+            }
+            for (const kr::net::Received& received : m_viewer.second->poll()) {
+                const auto message = kr::net::decodeMessage(received.bytes);
+                REQUIRE(message.has_value());
+                const auto& bundle = std::get<kr::net::TurnBundle>(*message);
+                for (const kr::sim::IssuedCommand& issued : bundle.commands) {
+                    m_scenario.world.enqueue(issued.hand, issued.command);
+                }
+                if (!bundle.commands.empty()) {
+                    bundles.push_back(bundle);
+                }
+            }
+        }
+
+        void advance(std::uint32_t ticks, const CommandSource& observe = {}) {
+            const kr::content::CommandTick sources{
+                .preTick =
+                    [this](kr::sim::World& world) {
+                        for (const auto& issued : kr::content::dueOrderCommands(world, m_scenario.orders,
+                                                                                m_scenario.ids, m_cursor)) {
+                            submit(issued.hand, issued.command);
+                        }
+                        seal();
+                        kr::content::applyScriptedKills(world, m_scenario.orders, m_scenario.ids);
+                    },
+                .log = nullptr,
+                .observe = observe,
+                .controllers = m_controllers};
+            for (std::uint32_t i = 0; i < ticks; ++i) {
+                kr::content::runCommandTick(m_scenario.world, sources);
+            }
+        }
+
+        std::vector<kr::net::TurnBundle> bundles; // the non-empty ones, in key order
+
+    private:
+        static constexpr kr::net::PeerId kViewer = 1;
+
+        Scenario& m_scenario;
+        std::size_t m_cursor;
+        CommandSource m_controllers;
+        kr::host::Host m_host;
+        kr::net::LoopbackPair m_viewer;
+        std::map<std::uint8_t, kr::net::LoopbackPair> m_clients;
+        std::uint32_t m_seq = 0;
+    };
 
     // The computer hands of a freshly loaded scenario (`players[].ai`).
     ControllerSet freshControllers(const Scenario& scenario) {
@@ -205,6 +294,74 @@ namespace {
             });
             if (!replayed) {
                 fail("replay: the command log does not decode or was not replayed to its end");
+            }
+        }
+
+        // host route (ADR-0041): the orders sent as intents through the host at D = 1 give the same hash at
+        // every sample, and each bundle is the end of the command log entry of its key, after the commands
+        // the controllers queued following the tick before.
+        {
+            Scenario hosted = loadScenarioFile(path);
+            HostRun run(hosted, controllerSource(freshControllers(hosted)), hosted.world.tickCount());
+            std::size_t index = 0;
+            bool differs = false;
+            run.start();
+            while (hosted.world.tickCount() < end && !differs) {
+                run.advance(1, [&](const kr::sim::World& world) {
+                    const std::uint32_t tick = world.tickCount();
+                    if (tick > 0 && tick % kHashEvery == 0) {
+                        const std::uint64_t hash = stateHash(world);
+                        if (index >= first.sampled.size() || hash != first.sampled[index]) {
+                            differs = true;
+                            fail("host route at tick " + std::to_string(tick) + ": hash " +
+                                 std::to_string(hash) + " differs from the first run's");
+                        }
+                        ++index;
+                    }
+                });
+            }
+            for (const kr::net::TurnBundle& bundle : run.bundles) {
+                const auto entry = std::ranges::find(log, bundle.key, &CommandLogEntry::tick);
+                const auto logged =
+                    entry == log.end() ? std::nullopt : kr::sim::decodeCommands(entry->commands);
+                if (!logged || logged->size() < bundle.commands.size() ||
+                    kr::sim::encodeCommands(std::span(*logged).last(bundle.commands.size())) !=
+                        kr::sim::encodeCommands(bundle.commands)) {
+                    fail("host route: the bundle of tick " + std::to_string(bundle.key) +
+                         " is not the player part of the command log entry");
+                    break;
+                }
+            }
+        }
+
+        // seal on save: a save while an intent is in flight first seals turn tickCount() with it, so the
+        // world's queue holds it; the loaded run, whose host starts after that turn, ends as the run that
+        // went on without the save.
+        {
+            const SavePoint& point = points.front();
+            Scenario going = loadScenarioFile(path);
+            loadFromMemory(point.bytes, going);
+            const ControllerSet goingControllers = restoredControllers(point.controllers, going.world);
+            HostRun run(going, controllerSource(goingControllers), point.tick);
+            run.submit(0, kr::sim::SetWareDistribution{.ware = 0, .house = 0, .value = 1});
+            run.seal();
+            const bool sealed = run.bundles.size() == 1 && !going.world.pendingCommands().empty() &&
+                                going.world.pendingCommands().back().hand == 0;
+            const std::vector<std::byte> bytes = saveToMemory(going.world);
+            const std::vector<SavedController> parts = saveControllers(*goingControllers);
+            run.advance(end - point.tick);
+
+            Scenario resumed = loadScenarioFile(path);
+            loadFromMemory(bytes, resumed);
+            HostRun rest(resumed, controllerSource(restoredControllers(parts, resumed.world)),
+                         point.tick + 1);
+            rest.advance(end - point.tick);
+            if (!sealed) {
+                fail("seal on save at tick " + std::to_string(point.tick) +
+                     ": the intent is not in the queue");
+            } else if (stateHash(resumed.world) != stateHash(going.world)) {
+                fail("seal on save at tick " + std::to_string(point.tick) +
+                     ": the loaded run's end hash differs from the run without the save");
             }
         }
 

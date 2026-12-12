@@ -85,6 +85,14 @@ namespace kr::content {
     void issueDueOrders(sim::World& world, std::span<const ScenarioOrder> orders, const ScenarioIds& ids,
                         std::size_t& cursor);
 
+    // The commands issueDueOrders() would queue, each with its hand, in the same order, without queuing
+    // them or applying the kills; `cursor` moves the same way. For a route that sends the orders as a
+    // player's intents (the host), which then calls applyScriptedKills() itself.
+    [[nodiscard]] std::vector<sim::IssuedCommand> dueOrderCommands(const sim::World& world,
+                                                                   std::span<const ScenarioOrder> orders,
+                                                                   const ScenarioIds& ids,
+                                                                   std::size_t& cursor);
+
     // Calls World::kill(unit, kNoHand) for each `kill` order whose tick is the world's tickCount(); a unit
     // already dead or dying is left alone. Not a sim::Command, so no player or peer can issue it.
     // issueDueOrders() calls it; a replay from a command log calls it too, because the log has no kill.

@@ -243,6 +243,10 @@ kr_add_tests(net
         net/message_test.cpp
         net/loopback_test.cpp)
 
+kr_add_tests(host
+    SOURCES
+        host/scheduler_test.cpp)
+
 kr_add_tests(content
     SOURCES
         content/original_map_test.cpp
@@ -272,7 +276,7 @@ kr_add_tests(content
         content/scenario_metrics_test.cpp
         content/save_file_test.cpp
         content/save_file_bounds_test.cpp
-    DEPS render ai)
+    DEPS render ai host)
 target_compile_definitions(kr_content_tests PRIVATE
     KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
