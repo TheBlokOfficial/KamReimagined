@@ -20,6 +20,8 @@ namespace kr::menu {
     struct MenuRequest {
         // DeveloperModeChanged: settings.developerMode changed; the shell rebuilds the menu.
         // LobbyRequests: the lobby page in external mode asks the room for `lobby`, in the order asked.
+        // LobbyOpened / LobbyLeft: an external lobby was entered as its host (Menu::lobbyPlayers() holds the
+        // host's own row) / left by Back; the shell opens and drops the room.
         enum class Kind : std::uint8_t {
             None,
             StartMission,
@@ -28,13 +30,15 @@ namespace kr::menu {
             LanguageChosen,
             LoadSave,
             DeveloperModeChanged,
-            LobbyRequests
+            LobbyRequests,
+            LobbyOpened,
+            LobbyLeft
         };
 
         Kind kind = Kind::None;
         content::MatchRequest match;
-        std::string language;           // the code, for LanguageChosen
-        std::filesystem::path savePath; // for LoadSave
+        std::string language;              // the code, for LanguageChosen
+        std::filesystem::path savePath;    // for LoadSave
         std::vector<LobbyRequest> lobby{}; // for LobbyRequests
     };
 

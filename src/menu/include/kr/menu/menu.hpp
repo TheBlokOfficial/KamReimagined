@@ -140,6 +140,11 @@ namespace kr::menu {
         void addLobbyChatLine(int senderRow, ChatMode mode, std::string_view text) {
             m_lobby.addChatLine(m_tree, senderRow, mode, text);
         }
+        [[nodiscard]] const LobbyPlayers& lobbyPlayers() const noexcept { return m_lobby.players(); }
+
+        // From now on the server list's Host opens the lobby in external mode and update() reports it with
+        // LobbyOpened, and its Back with LobbyLeft; without this call the lobby is its own loopback room.
+        void useExternalLobby() noexcept { m_externalLobby = true; }
 
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
@@ -169,6 +174,7 @@ namespace kr::menu {
         std::array<ui::ControlId, static_cast<std::size_t>(Page::Count)> m_pages{};
         Page m_current = Page::Main;
         int m_hostFlagSprite = 0; // guiMain sprite of the language flag of the language in use, 0 none
+        bool m_externalLobby = false;
         std::optional<CampaignRef> m_startedCampaign;
         MainPage m_main;
         SinglePlayerPage m_single;

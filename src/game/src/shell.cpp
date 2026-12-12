@@ -37,13 +37,15 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace kr::game {
 
     namespace {
 
-        constexpr std::size_t kClickOrdinal = 9; // sfxClick in sounds.dat
+        constexpr std::size_t kClickOrdinal = 9;     // sfxClick in sounds.dat
+        constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
 
         constexpr std::string_view kMapsPrefix = "maps:";
         constexpr std::string_view kMapsMpPrefix = "mapsmp:";
@@ -520,10 +522,29 @@ namespace kr::game {
             // The new menu is drawn below without an update(): place it, or its pages flash unplaced.
             m_menu->place({size.width * 100 / scale, size.height * 100 / scale});
             break;
-        case menu::MenuRequest::Kind::LobbyRequests: // only from an external lobby, which the shell opens
-                                                     // later
+        case menu::MenuRequest::Kind::LobbyOpened: {
+            const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
+            const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
+            m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), drawMatchSeed(), own.name,
+                            static_cast<std::uint32_t>(own.flagSprite));
+            break;
+        }
+        case menu::MenuRequest::Kind::LobbyLeft:
+            m_lobby.reset();
+            break;
+        case menu::MenuRequest::Kind::LobbyRequests:
+            if (m_lobby) {
+                for (const menu::LobbyRequest& lobbyRequest : request.lobby) {
+                    m_lobby->send(lobbyRequest);
+                }
+            }
+            break;
         case menu::MenuRequest::Kind::None:
             break;
+        }
+        if (lobbyFrame()) {
+            m_menuCampaign.reset();
+            return Transition::startMission();
         }
         playBriefing();
         glViewport(0, 0, size.width, size.height);
@@ -539,16 +560,37 @@ namespace kr::game {
         return Transition::none();
     }
 
+    bool Shell::lobbyFrame() {
+        if (!m_lobby) {
+            return false;
+        }
+        for (LobbyEvent& event : m_lobby->poll()) {
+            if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
+                m_menu->setLobbyPlayers(std::move(*players));
+            } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
+                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
+            } else if (auto* start = std::get_if<content::MatchRequest>(&event)) {
+                // Only this machine's player plays the match; it runs on the session's own host.
+                m_menuRequest = std::move(*start);
+                m_lobby.reset();
+                return true;
+            }
+        }
+        return false;
+    }
+
     void Shell::openMenu() {
+        m_lobby.reset(); // it reads the catalogue rescanned below
+        m_mpMaps = content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain());
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
-                       content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()),
-                       content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain()),
+                       content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()), m_mpMaps,
                        m_assets.importData, m_assets.mapPreviewRules, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_options.savesDir, m_rulesFingerprint,
                        content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain(), m_log),
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
                        data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_log);
+        m_menu->useExternalLobby();
     }
 
     // Precedence: the command-line flag, then the Options setting, then the build default.
@@ -669,10 +711,19 @@ namespace kr::game {
             m_matchCampaign = fromMenu ? std::exchange(m_menuCampaign, std::nullopt) : std::nullopt;
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
             if (fromMenu) {
-                restart = Transition::restart(request); // before the seed and --hand are put in
+                // Before --hand is put in, and without the lobby's seed: a restart draws a new one.
+                content::MatchRequest again = request;
+                again.seed = 0;
+                restart = Transition::restart(std::move(again));
             }
             m_menuRequest.reset();
-            request.seed = m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
+            // A lobby start brings the room's seed, which every peer of the match must share; --seed still
+            // wins.
+            if (m_options.matchSeed) {
+                request.seed = *m_options.matchSeed;
+            } else if (request.seed == 0) {
+                request.seed = drawMatchSeed();
+            }
             if (!request.hand) {
                 request.hand = m_options.hand; // --hand; a hand chosen in the menu wins
             }

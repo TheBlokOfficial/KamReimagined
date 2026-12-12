@@ -1,0 +1,193 @@
+#include "lobby_session.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <variant>
+#include <vector>
+
+using namespace kr;
+
+namespace {
+
+    // A map with four locations, of which 0, 2 and 3 a human can take.
+    content::MapEntry testMap(std::string name) {
+        content::MapEntry map;
+        map.name = std::move(name);
+        map.mapPath = "maps/" + map.name + "/" + map.name + ".map";
+        map.locCount = 4;
+        map.fightMode = true;
+        map.sizeX = 96;
+        map.sizeY = 96;
+        map.locations.locations = {
+            {.canBeHuman = true, .canBeClassicAI = false, .canBeAdvancedAI = false, .color = {}},
+            {.canBeHuman = false, .canBeClassicAI = true, .canBeAdvancedAI = false, .color = {}},
+            {.canBeHuman = true, .canBeClassicAI = false, .canBeAdvancedAI = false, .color = {}},
+            {.canBeHuman = true, .canBeClassicAI = false, .canBeAdvancedAI = false, .color = {}}};
+        return map;
+    }
+
+    menu::LobbyRequest playersRequest(menu::PlayersEventKind kind, int row, int value) {
+        return {.kind = menu::LobbyRequest::Kind::Players,
+                .players = {.kind = kind, .row = row, .value = value},
+                .text = {},
+                .value = 0,
+                .chatMode = menu::ChatMode::All};
+    }
+
+    menu::LobbyRequest pageRequest(menu::LobbyRequest::Kind kind, std::string text = {}, int value = 0) {
+        return {.kind = kind,
+                .players = {},
+                .text = std::move(text),
+                .value = value,
+                .chatMode = menu::ChatMode::All};
+    }
+
+    // The last players model and the match request among `events`.
+    struct Answers {
+        std::optional<menu::LobbyPlayers> players;
+        std::vector<game::LobbyChat> chat;
+        std::optional<content::MatchRequest> start;
+    };
+
+    Answers collect(std::vector<game::LobbyEvent> events) {
+        Answers answers;
+        for (game::LobbyEvent& event : events) {
+            if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
+                answers.players = std::move(*players);
+            } else if (auto* line = std::get_if<game::LobbyChat>(&event)) {
+                answers.chat.push_back(std::move(*line));
+            } else {
+                answers.start = std::get<content::MatchRequest>(std::move(event));
+            }
+        }
+        return answers;
+    }
+
+}
+
+TEST_CASE("Lobby locations and colours convert between the menu and the wire", "[game][lobby]") {
+    CHECK(game::wireLocation(0) == net::kRandomLocation);
+    CHECK(game::wireLocation(1) == std::uint8_t{0});
+    CHECK(game::wireLocation(12) == std::uint8_t{11});
+    CHECK_FALSE(game::wireLocation(-1).has_value()); // spectate: no wire kind
+    CHECK(game::menuLocation(net::kRandomLocation) == 0);
+    CHECK(game::menuLocation(0) == 1);
+    CHECK(game::menuLocation(11) == 12);
+    for (int location = 0; location <= 12; ++location) {
+        CHECK(game::menuLocation(*game::wireLocation(location)) == location);
+    }
+
+    CHECK(game::menuColor(0) == 0U);
+    CHECK(game::menuColor(1) == menu::kMpColors[0]);
+    CHECK(game::menuColor(26) == menu::kMpColors[25]);
+    CHECK(game::menuColor(27) == 0U);
+    for (std::uint8_t color = 1; color <= 26; ++color) {
+        CHECK(menu::mpColorIndex(game::menuColor(color)) == color);
+    }
+}
+
+TEST_CASE("A lobby map key gives the map's hash and its human locations", "[game][lobby]") {
+    const std::vector<content::MapEntry> maps = {testMap("Alpha"), testMap("Beta")};
+    const host::LobbyMap alpha = game::lobbyMap(maps[0]);
+    CHECK(alpha.humanLocations == std::vector<std::uint8_t>{0, 2, 3});
+    CHECK(alpha.hash == game::lobbyMap(testMap("Alpha")).hash); // the same map, the same hash
+    CHECK(alpha.hash != game::lobbyMap(maps[1]).hash);
+    CHECK(game::findLobbyMap(maps, "Beta") == &maps[1]);
+    CHECK(game::findLobbyMap(maps, "Gamma") == nullptr);
+
+    const net::LobbyState state{};
+    const std::vector<net::Message> setMap =
+        game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"), state, maps);
+    REQUIRE(setMap.size() == 1);
+    const auto& request = std::get<net::LobbyRequest>(setMap[0]);
+    CHECK(request.kind == net::LobbyRequestKind::SetMap);
+    CHECK(request.text == "Alpha");
+    CHECK(request.value == alpha.hash);
+    CHECK(game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Gamma"), state, maps).empty());
+
+    // The menu's 1-based location goes out 0-based; spectating has no wire kind.
+    const std::vector<net::Message> location =
+        game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, 3), state, maps);
+    REQUIRE(location.size() == 1);
+    CHECK(std::get<net::LobbyRequest>(location[0]).value == 2U);
+    CHECK(game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, -1), state, maps).empty());
+}
+
+TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "[game][lobby]") {
+    const std::vector<content::MapEntry> maps = {testMap("Alpha")};
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 7);
+    Answers joined = collect(session.poll());
+    REQUIRE(joined.players);
+    CHECK(joined.players->hostRow == 0);
+    CHECK(joined.players->myRow == 0);
+    CHECK(joined.players->slots[0].kind == menu::LobbySlotKind::Human);
+    CHECK(joined.players->slots[0].name == "Owner");
+    CHECK(joined.players->slots[0].flagSprite == 7);
+    CHECK(joined.players->slots[0].ready);
+    CHECK_FALSE(joined.players->slots[0].hasMap);
+    CHECK(joined.players->locationNumbers.empty());
+
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
+    session.send(playersRequest(menu::PlayersEventKind::Location, 0, 3));
+    session.send(playersRequest(menu::PlayersEventKind::Color, 0, 5));
+    session.send(playersRequest(menu::PlayersEventKind::Team, 0, 2));
+    session.send(pageRequest(menu::LobbyRequest::Kind::Chat, "hello"));
+    Answers edited = collect(session.poll());
+    REQUIRE(edited.players);
+    CHECK(edited.players->locationNumbers == std::vector<int>{1, 3, 4});
+    CHECK(edited.players->locationNames ==
+          std::vector<std::string>{"Location 1", "Location 3", "Location 4"});
+    CHECK(edited.players->mapSelected);
+    const menu::LobbySlot& own = edited.players->slots[0];
+    CHECK(own.location == 3);
+    CHECK(own.colorAbgr == menu::kMpColors[4]);
+    CHECK(own.team == 2);
+    CHECK(own.hasMap);
+    REQUIRE(edited.chat.size() == 1);
+    CHECK(edited.chat[0].senderRow == 0);
+    CHECK(edited.chat[0].text == "hello");
+    CHECK_FALSE(edited.start);
+}
+
+TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed", "[game][lobby]") {
+    const std::vector<content::MapEntry> maps = {testMap("Alpha")};
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 0);
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
+    session.send(playersRequest(menu::PlayersEventKind::Location, 0, 4));
+    session.send(playersRequest(menu::PlayersEventKind::Team, 0, 1));
+    session.send(playersRequest(menu::PlayersEventKind::Color, 0, 3));
+    session.send(pageRequest(menu::LobbyRequest::Kind::Start));
+    const Answers answers = collect(session.poll());
+    REQUIRE(answers.start);
+    REQUIRE(session.room().matchStart());
+    const net::MatchStart& start = *session.room().matchStart();
+
+    // What a lobby start of the same rows builds directly (7.1a): the map, the Human slots, the own hand and
+    // colour, and the room's seed.
+    content::MatchRequest expected{.mapPath = maps[0].mapPath,
+                                   .seed = start.seed,
+                                   .hand = std::uint8_t{3},
+                                   .color = data::Rgb8{.r = 0xFF, .g = 0xB5, .b = 0x00}, // kMpColors[2]
+                                   .fightMode = true,
+                                   .dynamicFog = false,
+                                   .slots = {{.kind = content::SlotKind::Human, .location = 3, .team = 1}}};
+    CHECK(answers.start->mapPath == expected.mapPath);
+    CHECK(answers.start->seed == expected.seed);
+    CHECK(answers.start->seed != 0U);
+    CHECK(answers.start->hand == expected.hand);
+    CHECK(answers.start->color == expected.color);
+    CHECK(answers.start->fightMode == expected.fightMode);
+    CHECK(answers.start->dynamicFog == expected.dynamicFog);
+    CHECK(answers.start->slots == expected.slots);
+
+    // The same room history draws the same seed.
+    game::LobbySession again(maps, "Location %d", 42, "Owner", 0);
+    again.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
+    again.send(playersRequest(menu::PlayersEventKind::Location, 0, 4));
+    again.send(playersRequest(menu::PlayersEventKind::Team, 0, 1));
+    again.send(playersRequest(menu::PlayersEventKind::Color, 0, 3));
+    again.send(pageRequest(menu::LobbyRequest::Kind::Start));
+    const Answers repeated = collect(again.poll());
+    REQUIRE(repeated.start);
+    CHECK(repeated.start->seed == answers.start->seed);
+}

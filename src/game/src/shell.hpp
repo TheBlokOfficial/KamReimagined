@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_ui.hpp"
+#include "lobby_session.hpp"
 #include "match_screen.hpp"
 #include "startup_assets.hpp"
 #include "transition.hpp"
@@ -62,6 +63,9 @@ namespace kr::game {
         void applyLive();
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
+        // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
+        // request is then in m_menuRequest and the room is dropped.
+        [[nodiscard]] bool lobbyFrame();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
         // world cannot be made. pageText then holds the message for the menu's error page.
         [[nodiscard]] bool startMatch(std::string& pageText);
@@ -142,6 +146,10 @@ namespace kr::game {
         std::optional<menu::CampaignRef> m_menuCampaign;
         std::optional<menu::CampaignRef> m_matchCampaign;
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
+        // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
+        content::MapCatalog m_mpMaps;
+        // The lobby room the player hosts while the lobby page is shown; dropped on Back and at Start.
+        std::optional<LobbySession> m_lobby;
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;
