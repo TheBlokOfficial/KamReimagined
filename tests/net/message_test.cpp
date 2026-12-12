@@ -159,6 +159,7 @@ namespace {
 
     LobbyState sampleLobbyState() {
         LobbyState state{.version = 9,
+                         .owner = 4,
                          .mapKey = "Maps/Test",
                          .mapHash = 0xABCDu,
                          .fightMode = true,
@@ -213,6 +214,7 @@ namespace {
         writer.writeU8(kProtocolVersion);
         writer.writeU8(5);
         writer.writeU32(1);
+        writer.writeU32(0);
         writer.writeString("");
         writer.writeU32(0);
         writer.writeBool(false);
@@ -252,6 +254,7 @@ TEST_CASE("lobby fields keep their values through a round trip", "[net]") {
     const LobbyState& back = std::get<LobbyStateMsg>(*state).state;
     REQUIRE(back.slots.size() == 3);
     CHECK(back.version == 9);
+    CHECK(back.owner == 4);
     CHECK(back.mapKey == "Maps/Test");
     CHECK(back.slots[1].name == "Guest");
     CHECK(back.slots[1].location == kRandomLocation);
@@ -316,6 +319,9 @@ TEST_CASE("a lobby enum or a team or colour out of range is refused", "[net]") {
     state = sampleLobbyState();
     state.slots[0].color = kMaxLobbyColor + 1;
     CHECK_FALSE(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
+    // The last of the original's 26 multiplayer colours is on the wire.
+    state.slots[0].color = 26;
+    CHECK(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
 
     MatchStart start = sampleMatchStart();
     start.slots[0].team = kMaxLobbyTeam + 1;
