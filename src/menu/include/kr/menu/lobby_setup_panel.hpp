@@ -11,7 +11,7 @@
 
 namespace kr::menu {
 
-    enum class SetupEvent : std::uint8_t { None, MapChanged };
+    enum class SetupEvent : std::uint8_t { None, MapChanged, OptionsChanged };
 
     // The map type radio and the map list of the lobby's Setup panel, over a copy of the multiplayer
     // catalogue. Both are the host's; a guest sees them disabled. The panel keeps a LobbySetup model.
@@ -25,7 +25,8 @@ namespace kr::menu {
         void setHost(ui::UiTree& tree, bool host);
 
         // A radio change refills the list and clears the chosen map; a row choice stores the map in the
-        // model. Both report MapChanged; a header click only re-sorts.
+        // model. Both report MapChanged; a header click only re-sorts. A change of the game speed reports
+        // OptionsChanged.
         [[nodiscard]] SetupEvent update(ui::UiTree& tree, const ui::UiUpdate& update);
 
         [[nodiscard]] const LobbySetup& setup() const noexcept { return m_setup; }
@@ -36,6 +37,18 @@ namespace kr::menu {
     private:
         void refill(ui::UiTree& tree);
         void chooseMap(int index);
+
+        // The match options at the bottom of the panel: peacetime (shown disabled at 0, the game has none),
+        // the peacetime game speed (disabled with it) and the game speed. The speed is the host's once a map
+        // is chosen.
+        void buildOptions(ui::UiTree& tree, ui::ControlId panel, const data::LocalizedTexts& texts);
+        void refreshOptions(ui::UiTree& tree);
+        [[nodiscard]] bool updateOptions(ui::UiTree& tree, const ui::UiUpdate& update);
+
+        ui::ControlId m_peacetime = ui::kNoControl;
+        ui::ControlId m_speedPt = ui::kNoControl;
+        ui::ControlId m_speedAfterPt = ui::kNoControl;
+        bool m_host = false;
 
         ui::ControlId m_radio = ui::kNoControl;
         ui::ControlId m_drop = ui::kNoControl;

@@ -179,6 +179,10 @@ namespace kr::ui {
         // `text` is the caption strip (20 px, Metal font) above the 20 px bar strip, so the box is 40 high.
         int value = 0;
         int maxValue = 5;
+        // TrackBar: text drawn on the thumb instead of the value (empty: the value), and a thumb width in
+        // pixels (0: the width that fits one digit).
+        std::string thumbText;
+        int thumbWidth = 0;
     };
 
     // A completed click: the button was pressed and released over the same control.
@@ -619,7 +623,7 @@ namespace kr::ui {
         [[nodiscard]] bool inModal(ControlId id) const;
         [[nodiscard]] ControlId hitTest(int x, int y) const;
         [[nodiscard]] bool clickable(ControlId id) const;
-        [[nodiscard]] int trackThumbWidth() const;
+        [[nodiscard]] int trackThumbWidth(const Control& c) const;
         [[nodiscard]] int trackValueAt(const Control& c, Box abs, int x) const;
         [[nodiscard]] static Box trackStrip(const Control& c, Box abs);
         void setTrackValue(ControlId id, int value, UiUpdate& result);
