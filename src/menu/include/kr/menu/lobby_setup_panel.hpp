@@ -16,7 +16,8 @@
 
 namespace kr::menu {
 
-    enum class SetupEvent : std::uint8_t { None, MapChanged, OptionsChanged };
+    // DownloadRequested: the "Download" button of a missing map was clicked.
+    enum class SetupEvent : std::uint8_t { None, MapChanged, OptionsChanged, DownloadRequested };
 
     // The map type radio, the map list, the map preview and the map description of the lobby's Setup
     // panel, over a copy of the multiplayer catalogue. The radio and the list are the host's; a guest sees
@@ -36,6 +37,13 @@ namespace kr::menu {
         // OptionsChanged.
         [[nodiscard]] SetupEvent update(ui::UiTree& tree, const ui::UiUpdate& update);
 
+        // Shows the transfer panel in place of the map preview while the viewer lacks the chosen map
+        // (`total` bytes, `done` received so far; 0 = he has it, which restores the map's own view). The
+        // panel shows the map's name and an empty description, and a "Download" button until it is
+        // clicked, then a progress bar. Call it every frame; it changes controls only when they differ.
+        void showDownload(ui::UiTree& tree, const std::string& mapName, std::uint32_t done,
+                          std::uint32_t total);
+
         [[nodiscard]] const LobbySetup& setup() const noexcept { return m_setup; }
 
         // The chosen map, nullptr when none.
@@ -54,6 +62,8 @@ namespace kr::menu {
         // Shows the chosen map's preview, description and, for a guest, its name; hides them without one.
         void showMap(ui::UiTree& tree);
         void showPreview(ui::UiTree& tree);
+        // Sets the button and the bar of the transfer panel for `done` of `total` bytes.
+        void layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total);
 
         // The match options at the bottom of the panel: peacetime (shown disabled at 0, the game has none),
         // the peacetime game speed (disabled with it) and the game speed. The speed is the host's once a map
@@ -76,6 +86,13 @@ namespace kr::menu {
         ui::ControlId m_previewPanel = ui::kNoControl;
         ui::ControlId m_previewView = ui::kNoControl;
         ui::ControlId m_description = ui::kNoControl;
+        ui::ControlId m_transferPanel = ui::kNoControl;
+        ui::ControlId m_downloadButton = ui::kNoControl;
+        ui::ControlId m_downloadBar = ui::kNoControl;
+        std::string m_downloadingText;
+        bool m_missing = false;   // the transfer panel is shown
+        bool m_requested = false; // "Download" was clicked for the current missing map
+        std::string m_missingName;
         std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
         std::optional<data::Palette> m_palette;
         content::MapPreviewRules m_previewRules;
