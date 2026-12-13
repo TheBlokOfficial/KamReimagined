@@ -247,6 +247,7 @@ kr_add_tests(net
 kr_add_tests(host
     SOURCES
         host/scheduler_test.cpp
+        host/host_clock_test.cpp
         host/lobby_room_test.cpp)
 
 kr_add_tests(content

@@ -178,7 +178,9 @@ ADR-0030 `:162` accepts, in network play D (Q2, M7).
 human is connected or undefeated (match-network.md §1, `KM_Game.pas:1643-1685`); in a real MP game nobody pauses. Keep
 that rule. In solo the host is the one human, so today's pause sources (`match_screen.hpp:112-125`) map to host pause
 requests, and active pause (#59) maps to intents the host holds until resume, then schedules for the first resumed
-key; their ghosts come from the client's in-flight list (M1).
+key; their ghosts come from the client's in-flight list (M1). In solo the room owner (the player) requests the pause
+as an in-process call to the host; a refused request (more than one human) leaves the game running, and the wire
+form of the requests for a remote owner comes in phase 8. A save during a pause still seals the intents in flight.
 
 **Speed.** The bundle cadence is 100 ms / speed. Remake lets the host change speed only while at most one human is
 connected or undefeated (match-network.md:20-23, `IsMPGameSpeedChangeAllowed`); we copy that gate, held by the room

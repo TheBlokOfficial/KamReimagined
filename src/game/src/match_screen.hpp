@@ -105,16 +105,20 @@ namespace kr::game {
             ScreenPointer screen;
         };
 
-        // Why the simulation stands still; it runs only with none set. A later reason (the mission-end
-        // popup, the results screen) is one more enumerator and a set/reset where it opens and closes.
-        // Whether the player may still act is a separate question: the P pause stands still and lets the
-        // camera, selection and orders work (their commands wait in the world's queue for the resume), while
-        // a source that blocks input (the mission-end popup, the results screen) freezes the player too.
-        enum class PauseSource : std::uint8_t { Key, Hold, Results, Count };
+        // Why the screen stands still. The simulation's pause belongs to the match's host, which may refuse
+        // it (more than one human), so the bits here are what the UI shows and blocks, and maySimulate()
+        // asks the session. Whether the player may still act is a separate question: the P pause stands
+        // still and lets the camera, selection and orders work (their commands wait in flight for the
+        // resume), while a source that blocks input (the mission-end popup, the results screen) freezes the
+        // player too, even where the host refused to pause.
+        using PauseSource = host::PauseSource;
         [[nodiscard]] static constexpr bool blocksInput(PauseSource source) noexcept {
             return source != PauseSource::Key;
         }
-        [[nodiscard]] bool maySimulate() const noexcept { return m_pauseSources.none(); }
+        [[nodiscard]] bool maySimulate() const noexcept { return !m_session.paused(); }
+        // Requests the pause of `source` from the host and sets its bit; the Key bit only when the host
+        // accepted, since it blocks nothing and would show a pause that is not there.
+        void setPause(PauseSource source, bool on);
         [[nodiscard]] bool blocksInput() const noexcept {
             for (std::size_t i = 0; i < m_pauseSources.size(); ++i) {
                 if (m_pauseSources.test(i) && blocksInput(static_cast<PauseSource>(i))) {
@@ -170,7 +174,6 @@ namespace kr::game {
         Autosave m_autosave; // empty: this match is never autosaved
         SaveAs m_saveAs;     // empty: no hand-made saves
         std::int64_t m_previousNs;
-        int m_speed; // game speed in tenths (game_speed.hpp), x1 at every start; the speed indicator reads it
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
         bool m_verdictTitled = false;         // the scenario's expectation verdict is in the title
         std::optional<ResultsKind> m_results; // the results screen is up with this headline

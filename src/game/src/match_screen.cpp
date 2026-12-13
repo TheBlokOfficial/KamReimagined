@@ -153,7 +153,7 @@ namespace kr::game {
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize()) : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
-          m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()), m_speed(kNormalSpeed) {
+          m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()) {
         m_session.setLocalHand(inputOptions.localHand);
         // A loaded match shows the messages it already had, without the horn, except those deleted before
         // the save (ADR-0031 E3b).
@@ -197,13 +197,19 @@ namespace kr::game {
     // The results screen is a pause source of its own and blocks the player like the hold popup.
     void MatchScreen::openResults(ResultsKind kind) {
         m_results = kind;
-        m_pauseSources.set(static_cast<std::size_t>(PauseSource::Results));
+        setPause(PauseSource::Results, true);
         // Remake's GameFinished: a decided match is autosaved once its results open.
         if (m_autosave && (kind == ResultsKind::Won || kind == ResultsKind::Lost)) {
             m_autosave(m_session, m_input.camera());
         }
         if (m_ui != nullptr) {
             m_ui->panel().closeMenuPage();
+        }
+    }
+
+    void MatchScreen::setPause(PauseSource source, bool on) {
+        if (m_session.requestPause(source, on) || source != PauseSource::Key) {
+            m_pauseSources.set(static_cast<std::size_t>(source), on);
         }
     }
 
@@ -372,7 +378,7 @@ namespace kr::game {
         // P owns the Key source only; it is ignored while the mission-end popup or results are open.
         if (hotkeys.wasPressed(platform::Key::P) && !paused(PauseSource::Hold) &&
             !paused(PauseSource::Results)) {
-            m_pauseSources.flip(static_cast<std::size_t>(PauseSource::Key));
+            setPause(PauseSource::Key, !paused(PauseSource::Key));
         }
         // Space (Remake's kfCenterAlert), also while paused: the latest attack alert first, untouched; else
         // the newest unread notice, read and shown, which also stops the log icon flashing.
@@ -479,7 +485,7 @@ namespace kr::game {
             case ResultsChoice::Back:
                 if (*m_results == ResultsKind::Playing) { // Back to game: the match goes on
                     m_results.reset();
-                    m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Results));
+                    setPause(PauseSource::Results, false);
                     break;
                 }
                 m_ended = *m_results == ResultsKind::Won    ? MatchResult::Won
@@ -505,11 +511,10 @@ namespace kr::game {
         if (m_ui != nullptr && paused(PauseSource::Hold)) {
             switch (m_ui->panel().takeHoldChoice()) {
             case HoldChoice::Continue:
-                m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Hold));
-                m_session.releaseOutcome();
+                setPause(PauseSource::Hold, false);
                 break;
             case HoldChoice::Results:
-                m_pauseSources.reset(static_cast<std::size_t>(PauseSource::Hold));
+                setPause(PauseSource::Hold, false);
                 openResults(endResult() == MatchResult::Won ? ResultsKind::Won : ResultsKind::Lost);
                 break;
             case HoldChoice::None:
@@ -535,7 +540,7 @@ namespace kr::game {
         for (const platform::Key key :
              {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
             if (!blocksInput() && hotkeys.wasPressed(key)) {
-                m_speed = nextSpeed(m_speed, key);
+                static_cast<void>(m_session.requestSpeed(nextSpeed(m_session.speed(), key)));
             }
         }
     }
@@ -559,7 +564,7 @@ namespace kr::game {
                 }
             };
         }
-        if (m_session.advance(frame.elapsedNs, m_speed, queueEdit, autosaveDue)) {
+        if (m_session.advance(frame.elapsedNs, queueEdit, autosaveDue)) {
             m_input.onTerrainHeightChanged(m_session.world().terrainView());
         }
         if (m_session.outcomeHeld()) {
@@ -583,7 +588,7 @@ namespace kr::game {
         }
         // Paused: the game time stays, and the label follows the speed keys.
         if (m_ui && !blocksInput()) {
-            m_ui->panel().showSpeed(m_speed, m_session.world().tickCount(), frame.nowNs);
+            m_ui->panel().showSpeed(m_session.speed(), m_session.world().tickCount(), frame.nowNs);
         }
     }
 

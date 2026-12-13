@@ -76,10 +76,19 @@ namespace kr::game {
         [[nodiscard]] const std::string& expectVerdict() const noexcept;
 
         // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each and
-        // `afterTick` (if set) after each. True when one of them changed the terrain's heights. `speed` is
-        // the game speed in tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance).
-        [[nodiscard]] bool advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick,
+        // `afterTick` (if set) after each, at the host's speed(). True when one of them changed the terrain's
+        // heights. While paused() it runs no tick and drops the time (holdFrame()); a pause requested by a
+        // tick (the hold after the result) stops the ticks still due in this frame.
+        [[nodiscard]] bool advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                                    const AfterTick& afterTick = {});
+
+        // The match's pause and speed, held by its host (host::Host::requestPause, requestSpeed) and
+        // requested as the local player, the room owner. A refused request changes nothing.
+        bool requestPause(host::PauseSource source, bool on);
+        [[nodiscard]] bool paused() const noexcept { return m_host.paused(); }
+        // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), x1 at every start.
+        bool requestSpeed(int tenths);
+        [[nodiscard]] int speed() const noexcept { return m_host.speed(); }
 
         // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
@@ -91,9 +100,10 @@ namespace kr::game {
         // (pending_view.hpp) fold, so a click shows at once, also during the active pause.
         [[nodiscard]] std::vector<sim::IssuedCommand> pendingQueue() const;
         // Seals the turn of the next tick now and puts it into the world's queue, so a save made now holds
-        // every intent in flight. Always, also with nothing in flight: a loaded match opens its turns at
-        // tickCount() + 1 (restoreHistory()), and only an unconditional seal makes the loaded run equal the
-        // continued one. Intents sent after it wait for the turn after.
+        // every intent in flight. Always, also with nothing in flight and while paused: a loaded match opens
+        // its turns at tickCount() + 1 (restoreHistory()), and only an unconditional seal makes the loaded
+        // run equal the continued one. No tick runs while paused, so that turn still runs before any other.
+        // Intents sent after it wait for the turn after.
         void sealForSave();
         // The commands enqueue() took since the last call, for the unit voices; they are all the local
         // hand's.
@@ -146,9 +156,9 @@ namespace kr::game {
         // decision for good, so a loaded match quits with it like the live match after Continue: a won
         // campaign mission that was saved and loaded still records its win (owner's decision, 2026-12-07).
         [[nodiscard]] std::optional<sim::HandOutcome> matchOutcome() const noexcept { return m_outcome; }
-        // True from the deciding tick until releaseOutcome(): advance() runs no tick meanwhile.
-        [[nodiscard]] bool outcomeHeld() const noexcept { return m_outcomeHeld; }
-        void releaseOutcome() noexcept { m_outcomeHeld = false; }
+        // True from the deciding tick until requestPause(PauseSource::Hold, false): the host holds the match,
+        // so advance() runs no tick meanwhile. Never with more than one human, whose host refuses the hold.
+        [[nodiscard]] bool outcomeHeld() const noexcept { return m_host.paused(host::PauseSource::Hold); }
 
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
@@ -198,8 +208,9 @@ namespace kr::game {
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick);
         // The host takes the intents sent so far and seals the turns through tickCount(); the client end
-        // enqueues each turn it receives into the world and drops the intents the turn acknowledges.
-        void deliverTurns();
+        // enqueues each turn it receives into the world and drops the intents the turn acknowledges. A held
+        // host seals nothing unless `evenWhenPaused` (sealForSave()).
+        void deliverTurns(bool evenWhenPaused);
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
@@ -223,7 +234,6 @@ namespace kr::game {
         bool m_smoothUnits;
         std::uint8_t m_localHand = 0;
         std::optional<sim::HandOutcome> m_outcome;
-        bool m_outcomeHeld = false;
         FixedStepLoop m_loop;
         // How far the frame is from the last tick to the next, moving units with --smooth-units; the terrain
         // is static between ticks.
