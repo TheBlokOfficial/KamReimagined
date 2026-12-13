@@ -225,7 +225,9 @@ namespace kr::ui {
     }
 
     ControlId UiTree::addPercentBar(Box box, ControlId parent) {
-        return add(ControlKind::PercentBar, box, parent);
+        const ControlId id = add(ControlKind::PercentBar, box, parent);
+        control(id).font = FontId::Mini;
+        return id;
     }
 
     ControlId UiTree::addTrackBar(Box box, int maxValue, ControlId parent) {
@@ -983,20 +985,35 @@ namespace kr::ui {
         }
     }
 
-    // TKMPercentBar's caption (combat-ui-hp-owner.md 2): fntMini, centred in the width less 4 px, white over
-    // a black shadow one pixel right and down. An empty caption draws nothing.
+    // TKMPercentBar's caption (combat-ui-hp-owner.md 2): the control's font, centred in the width less 4 px,
+    // white over a black shadow one pixel right and down. The left caption is right-aligned to end where the
+    // centred one starts, the right one left-aligned from where it ends. Empty captions draw nothing.
     void UiTree::drawBarCaption(render::UiDrawList& list, const Control& c, Box abs) const {
-        if (c.text.empty()) {
+        const int y = abs.y + abs.height / 2 - 5 + c.textYOffset;
+        const auto write = [&](std::string_view text, int x, TextAlign align, int boxWidth) {
+            if (text.empty()) {
+                return;
+            }
+            TextOptions options;
+            options.align = align;
+            options.boxWidth = boxWidth;
+            options.defaultColor = kBlack;
+            drawText(list, c.font, text, x + 1, y + 1, options);
+            options.defaultColor = kWhite;
+            drawText(list, c.font, text, x, y, options);
+        };
+        write(c.text, abs.x + 1, TextAlign::Center, abs.width - 4);
+        if (c.leftText.empty() && c.rightText.empty()) {
             return;
         }
-        TextOptions options;
-        options.align = TextAlign::Center;
-        options.boxWidth = abs.width - 4;
-        const int y = abs.y + abs.height / 2 - 5;
-        options.defaultColor = kBlack;
-        drawText(list, FontId::Mini, c.text, abs.x + 2, y + 1, options);
-        options.defaultColor = kWhite;
-        drawText(list, FontId::Mini, c.text, abs.x + 1, y, options);
+        int middleWidth = 0;
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (source.font != nullptr && !c.text.empty()) {
+            middleWidth = measureText(*source.font, source.atlasSet, c.text).width;
+        }
+        const int middleStart = abs.x + 1 + (abs.width - 4 - middleWidth) / 2;
+        write(c.leftText, middleStart - (abs.width - 4), TextAlign::Right, abs.width - 4);
+        write(c.rightText, middleStart + middleWidth, TextAlign::Left, abs.width - 4);
     }
 
     // TKMTrackBar: the caption on top, a bevel over the bar strip (2 px inset top and bottom), the thumb

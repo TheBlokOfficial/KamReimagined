@@ -17,6 +17,8 @@ namespace kr::menu {
         constexpr int kNameWidth = 155;
         constexpr int kLocationX = 200;
         constexpr int kLocationWidth = 150;
+        constexpr int kDownloadTextYOffset = -3; // the Grey captions sit 3 px higher in the 20 px bar
+        constexpr std::uint32_t kBytesPerKb = 1024;
         constexpr int kTeamX = 360;
         constexpr int kTeamWidth = 75;
         constexpr int kColorX = 445;
@@ -207,6 +209,12 @@ namespace kr::menu {
             row.location = tree.addDropdown({kLocationX, y, kLocationWidth, kRowHeight}, panel);
             tree.control(row.location).font = FontId::Grey;
             tree.setDropdownMaxRows(row.location, kLocationRows);
+
+            row.download = tree.addPercentBar({kLocationX, y, kLocationWidth, kRowHeight}, panel);
+            ui::Control& download = tree.control(row.download);
+            download.font = FontId::Grey;
+            download.textYOffset = kDownloadTextYOffset;
+            download.visible = false;
 
             row.team = tree.addDropdown({kTeamX, y, kTeamWidth, kRowHeight}, panel);
             tree.control(row.team).font = FontId::Grey;
@@ -417,7 +425,17 @@ namespace kr::menu {
         slotBox.enabled = slotDropEnabled(players, host, row);
         tree.dropColumns(ids.slot).list.setSelectedKey(slotTypeRow(players, row));
 
-        place(ids.location, 0, true).enabled = locationDropEnabled(players, host, row);
+        // Remake shows the bar only after the first chunk and in the location box's place.
+        const bool downloading = human && slot.downloadDone > 0 && slot.downloadDone < slot.downloadTotal;
+        ui::Control& download = place(ids.download, 0, downloading);
+        download.percent = downloading ? static_cast<float>(static_cast<double>(slot.downloadDone) /
+                                                            static_cast<double>(slot.downloadTotal))
+                                       : 0.0F;
+        download.leftText = std::to_string(slot.downloadDone / kBytesPerKb) + "kb ";
+        download.text = "/";
+        download.rightText = " " + std::to_string(slot.downloadTotal / kBytesPerKb) + "kb";
+
+        place(ids.location, 0, !downloading).enabled = locationDropEnabled(players, host, row);
         std::vector<ui::DropItem> locations;
         int selected = 0;
         if (unused && row >= kLobbyPlayerSlots) {
