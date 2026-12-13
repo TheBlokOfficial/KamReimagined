@@ -152,7 +152,7 @@ namespace kr::net {
 
         std::optional<Message> decodeLobbyRequest(core::BinaryReader& reader) {
             LobbyRequest request;
-            request.kind = readEnum(reader, LobbyRequestKind::Start);
+            request.kind = readEnum(reader, LobbyRequestKind::MapProgress);
             request.row = reader.readU8();
             request.value = reader.readU32();
             request.text = readText(reader);

@@ -25,10 +25,12 @@ namespace kr::menu {
         int location = 0;            // 0 random, -1 spectate, n = the map's 1-based location number n
         bool spectator = false;
         bool ready = false;
-        bool hasMap = false;        // a ready player counts as ready only with the map
-        int pingMs = -1;            // < 0 = none shown
-        std::uint32_t playerId = 0; // a human's stable id (his peer id; rows move), 0 none
-        bool muted = false;         // the viewer muted this human: the flag is dimmed, his chat dropped
+        bool hasMap = false;             // a ready player counts as ready only with the map
+        std::uint32_t downloadDone = 0;  // bytes of the missing map received so far
+        std::uint32_t downloadTotal = 0; // bytes of the missing map, 0 = the player has the map
+        int pingMs = -1;                 // < 0 = none shown
+        std::uint32_t playerId = 0;      // a human's stable id (his peer id; rows move), 0 none
+        bool muted = false;              // the viewer muted this human: the flag is dimmed, his chat dropped
     };
 
     // The players panel as a view of this model. `slots` are in display order (host first, spectators

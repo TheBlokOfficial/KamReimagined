@@ -168,6 +168,24 @@ namespace kr::host {
             slot.ready = ready;
             return true;
         }
+        case net::LobbyRequestKind::MapMissing:
+            if (owner || !m_map || request.value == 0 ||
+                (slot.mapBytesTotal == request.value && slot.mapBytesDone == 0)) {
+                return false;
+            }
+            slot.mapBytesTotal = request.value;
+            slot.mapBytesDone = 0;
+            return true;
+        case net::LobbyRequestKind::MapProgress: {
+            if (owner || slot.mapBytesTotal == 0 || request.value <= slot.mapBytesDone) {
+                return false;
+            }
+            // The whole map has arrived: the peer holds it now, which a total of 0 says.
+            const bool complete = request.value >= slot.mapBytesTotal;
+            slot.mapBytesDone = complete ? 0 : request.value;
+            slot.mapBytesTotal = complete ? 0 : slot.mapBytesTotal;
+            return true;
+        }
         default:
             return owner && applyOwnerOnly(request);
         }
@@ -234,6 +252,8 @@ namespace kr::host {
             m_state.mapHash = m_map ? m_map->hash : 0;
             for (LobbySlotState& slot : m_state.slots) {
                 slot.location = net::kRandomLocation;
+                slot.mapBytesDone = 0;
+                slot.mapBytesTotal = 0;
                 if (!m_map || m_map->blockTeams) {
                     slot.team = 0;
                 }

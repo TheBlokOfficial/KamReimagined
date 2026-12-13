@@ -169,6 +169,8 @@ namespace kr::game {
             slot.location = menuLocation(wire.location);
             slot.ready = wire.ready;
             slot.hasMap = !state.mapKey.empty() && wire.mapBytesTotal == 0;
+            slot.downloadDone = wire.mapBytesDone;
+            slot.downloadTotal = wire.mapBytesTotal;
             slot.pingMs = wire.peer == self ? 0 : -1;
             if (wire.peer == state.owner) {
                 players.hostRow = static_cast<int>(row);

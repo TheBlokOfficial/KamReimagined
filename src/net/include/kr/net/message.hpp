@@ -99,6 +99,9 @@ namespace kr::net {
         Ban,         // owner only; row = the slot to empty and bar from rejoining
         Promote,     // owner only; row = the human who becomes the owner
         Start,       // owner only
+        MapMissing,  // guest only; the sender lacks the chosen map; value = its size in bytes, > 0
+        MapProgress, // guest only; value = bytes of the missing map received so far, the map is complete at
+                     // its size
     };
 
     // A peer's request to the host, validated against the state there. `row` and `value` are read per kind;
