@@ -66,6 +66,12 @@ namespace kr::menu {
         constexpr std::uint32_t kHostDoesSetupText = 576;
         constexpr std::uint32_t kRandomizeText = 558;
         constexpr std::uint32_t kSpectatorsText = 778;
+        constexpr std::uint32_t kKickText = 557;
+        constexpr std::uint32_t kBanText = 556;
+        constexpr std::uint32_t kPromoteText = 779;
+        constexpr std::uint32_t kMuteText = 1094;
+        constexpr std::uint32_t kUnmuteText = 1095;
+        constexpr int kMenuPad = 10; // the menu is its widest text plus this
 
         constexpr int kCheckboxHeight = 20;
         constexpr int kCheckboxPad = 10;
@@ -127,7 +133,9 @@ namespace kr::menu {
     PlayersPanel::PlayersPanel(ui::UiTree& tree, ui::ControlId panel, ui::ControlId bevel,
                                const data::LocalizedTexts& texts)
         : m_panel(panel), m_bevel(bevel), m_random(texts.text(kRandomText)),
-          m_spectate(texts.text(kSpectateText)) {
+          m_spectate(texts.text(kSpectateText)),
+          m_menuTexts{texts.text(kKickText), texts.text(kBanText), texts.text(kPromoteText),
+                      texts.text(kMuteText), texts.text(kUnmuteText)} {
         using ui::FontId;
         using ui::TextAlign;
 
@@ -221,9 +229,10 @@ namespace kr::menu {
             row.ping = tree.addLabel({kPingCenterX - kCenteredWidth / 2, y, kCenteredWidth, kRowHeight}, "",
                                      FontId::Metal, panel, TextAlign::Center);
         }
+        m_menu = tree.addPopUpMenu(panel);
     }
 
-    void PlayersPanel::show(ui::UiTree& tree, const LobbyPlayers& players, bool host) const {
+    void PlayersPanel::show(ui::UiTree& tree, const LobbyPlayers& players, bool host) {
         const int spectators = spectatorCount(players);
         const int height = panelHeight(players.spectatorsAllowed);
         tree.control(m_panel).box.height = height;
@@ -245,6 +254,9 @@ namespace kr::menu {
         for (int i = 0; i < kLobbySlots; ++i) {
             showRow(tree, players, host, i, spectators);
         }
+        if (tree.popUpMenuOpen(m_menu) && menuRow() < 0) {
+            tree.closePopUpMenu(); // its target left
+        }
 
         const int hostRow = players.hostRow;
         ui::Control& star = tree.control(m_star);
@@ -255,7 +267,45 @@ namespace kr::menu {
         }
     }
 
-    PlayersEvent PlayersPanel::update(ui::UiTree& tree, const ui::UiUpdate& update) const {
+    int PlayersPanel::menuRow() const {
+        for (int i = 0; i < kLobbySlots; ++i) {
+            const Row& row = m_rows[static_cast<std::size_t>(i)];
+            if (row.playerId != 0 && row.playerId == m_menuPlayer && !row.actions.empty()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    PlayersEvent PlayersPanel::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+        for (const ui::UiMenuChoice& choice : update.menuChoices) {
+            if (choice.control != m_menu || choice.index < 0 ||
+                choice.index >= static_cast<int>(m_menuActions.size())) {
+                continue;
+            }
+            const int row = menuRow(); // a target that left since the menu opened: nothing happens
+            if (row < 0) {
+                continue;
+            }
+            switch (m_menuActions[static_cast<std::size_t>(choice.index)]) {
+            case PlayerMenuAction::Kick:
+                return {PlayersEventKind::Kick, row, 0};
+            case PlayerMenuAction::Ban:
+                return {PlayersEventKind::Ban, row, 0};
+            case PlayerMenuAction::Promote:
+                return {PlayersEventKind::Promote, row, 0};
+            case PlayerMenuAction::ToggleMute:
+                return {PlayersEventKind::Mute, row, 0};
+            }
+        }
+        for (const ui::UiClick& click : update.clicks) {
+            for (const Row& row : m_rows) {
+                if (click.control == row.flag && click.button == platform::MouseButton::Left &&
+                    row.playerId != 0) {
+                    openMenu(tree, row);
+                }
+            }
+        }
         for (const ui::UiCheckChange& change : update.checkChanges) {
             const int value = change.checked ? 1 : 0;
             if (change.control == m_hostDoesSetup) {
@@ -303,10 +353,39 @@ namespace kr::menu {
         return {};
     }
 
+    void PlayersPanel::openMenu(ui::UiTree& tree, const Row& row) {
+        std::vector<std::string> items;
+        for (const PlayerMenuAction action : row.actions) {
+            switch (action) {
+            case PlayerMenuAction::Kick:
+                items.push_back(m_menuTexts[0]);
+                break;
+            case PlayerMenuAction::Ban:
+                items.push_back(m_menuTexts[1]);
+                break;
+            case PlayerMenuAction::Promote:
+                items.push_back(m_menuTexts[2]);
+                break;
+            case PlayerMenuAction::ToggleMute:
+                items.push_back(m_menuTexts[row.muted ? 4 : 3]);
+                break;
+            }
+        }
+        m_menuPlayer = row.playerId;
+        m_menuActions = row.actions;
+        const int width = widest(tree, items) + kMenuPad;
+        tree.setPopUpMenuItems(m_menu, std::move(items), width);
+        const ui::Box flag = tree.absoluteBox(row.flag);
+        tree.openPopUpMenu(m_menu, flag.x, flag.y + flag.height);
+    }
+
     void PlayersPanel::showRow(ui::UiTree& tree, const LobbyPlayers& players, bool host, int row,
-                               int spectators) const {
+                               int spectators) {
         const LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
-        const Row& ids = m_rows[static_cast<std::size_t>(row)];
+        Row& ids = m_rows[static_cast<std::size_t>(row)];
+        ids.actions = playerMenuActions(players, host, row);
+        ids.playerId = ids.actions.empty() ? 0 : slot.playerId;
+        ids.muted = slot.muted;
         const bool human = slot.kind == LobbySlotKind::Human;
         const bool ai = slot.kind == LobbySlotKind::ClassicAi || slot.kind == LobbySlotKind::AdvancedAi;
         const bool unused = slot.kind == LobbySlotKind::Open;
@@ -325,7 +404,10 @@ namespace kr::menu {
         } else if (ai) {
             flag = tree.guiMain(slot.kind == LobbySlotKind::ClassicAi ? kClassicAiSprite : kAdvancedAiSprite);
         }
-        place(ids.flag, 0, true).sprite = flag;
+        ui::Control& flagControl = place(ids.flag, 0, true);
+        flagControl.sprite = flag;
+        flagControl.interactive = ids.playerId != 0;
+        flagControl.imageEnabled = !slot.muted;
 
         ui::Control& name = place(ids.name, 2, human || (!host && !unused));
         name.text = slot.name;

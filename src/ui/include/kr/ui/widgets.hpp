@@ -146,7 +146,7 @@ namespace kr::ui {
         bool noHoverLift = false;
         // Image: the lightness added under the pointer; Remake's default is 0.4, its unit portrait uses 0.1.
         float hoverLift = 0.4F;
-        // Button: false greys the icon while the button stays clickable (Remake's ShowImageEnabled).
+        // Button, Image: false greys the icon while the button stays clickable (Remake's ShowImageEnabled).
         bool imageEnabled = true;
 
         // Label, and the caption of a Button (drawn when it has no icon).

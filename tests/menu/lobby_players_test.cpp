@@ -194,3 +194,20 @@ TEST_CASE("Spectators cannot be switched off while one is present", "[menu][lobb
     REQUIRE(applyPlayersEvent(lobby, true, event(PlayersEventKind::Spectators, 0, 0)));
     CHECK_FALSE(lobby.spectatorsAllowed);
 }
+
+TEST_CASE("The player menu is for another human only: the host gets four items, a guest the mute",
+          "[menu][lobby]") {
+    LobbyPlayers lobby = offlineLobby("Host", 7);
+    lobby.slots[1].kind = LobbySlotKind::Human;
+    lobby.slots[2].kind = LobbySlotKind::ClassicAi;
+    lobby.slots[3].kind = LobbySlotKind::Closed;
+    using Action = PlayerMenuAction;
+    CHECK(playerMenuActions(lobby, true, 1) ==
+          std::vector<Action>{Action::Kick, Action::Ban, Action::Promote, Action::ToggleMute});
+    CHECK(playerMenuActions(lobby, false, 1) == std::vector<Action>{Action::ToggleMute});
+    CHECK(playerMenuActions(lobby, true, 0).empty()); // the viewer himself
+    CHECK(playerMenuActions(lobby, true, 2).empty()); // an AI
+    CHECK(playerMenuActions(lobby, true, 3).empty()); // a closed row
+    CHECK(playerMenuActions(lobby, true, 4).empty()); // an open row
+    CHECK(playerMenuActions(lobby, true, kLobbySlots).empty());
+}

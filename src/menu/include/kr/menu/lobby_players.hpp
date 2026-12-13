@@ -25,8 +25,10 @@ namespace kr::menu {
         int location = 0;            // 0 random, -1 spectate, n = the map's 1-based location number n
         bool spectator = false;
         bool ready = false;
-        bool hasMap = false; // a ready player counts as ready only with the map
-        int pingMs = -1;     // < 0 = none shown
+        bool hasMap = false;        // a ready player counts as ready only with the map
+        int pingMs = -1;            // < 0 = none shown
+        std::uint32_t playerId = 0; // a human's stable id (his peer id; rows move), 0 none
+        bool muted = false;         // the viewer muted this human: the flag is dimmed, his chat dropped
     };
 
     // The players panel as a view of this model. `slots` are in display order (host first, spectators
@@ -93,7 +95,19 @@ namespace kr::menu {
         HostDoesSetup, // value: 1 checked, 0 unchecked
         Randomize,     // value as HostDoesSetup
         Spectators,    // value as HostDoesSetup
+        Kick,          // the player menu's choices; row is the target's row, value unused
+        Ban,
+        Promote,
+        Mute, // toggles the mute of the row's human; handled by the lobby page, never sent on
     };
+
+    // The items of the player menu, in order.
+    enum class PlayerMenuAction : std::uint8_t { Kick, Ban, Promote, ToggleMute };
+
+    // The player menu of row `row` for the viewer (`host`: he is the host): empty unless the row holds a
+    // human other than the viewer; the host gets Kick, Ban, Promote and ToggleMute, a guest ToggleMute.
+    [[nodiscard]] std::vector<PlayerMenuAction> playerMenuActions(const LobbyPlayers& players, bool host,
+                                                                  int row);
 
     struct PlayersEvent {
         PlayersEventKind kind = PlayersEventKind::None;

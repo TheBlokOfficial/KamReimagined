@@ -1,4 +1,6 @@
+#include <kr/menu/lobby_chat.hpp>
 #include <kr/menu/lobby_page.hpp>
+#include <kr/menu/server_list_page.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -30,6 +32,17 @@ namespace kr::menu {
         constexpr std::uint32_t kStartText = 547;
         constexpr std::uint32_t kSettingsText = 554;
         constexpr std::uint32_t kSpectatorsRefusedText = 781;
+        constexpr std::uint32_t kKickedText = 753;
+        constexpr std::uint32_t kBannedText = 766;
+        constexpr std::uint32_t kPromoteRefusedText = 809;
+
+        // `line` with its "%s" replaced by `name`.
+        std::string withName(std::string line, const std::string& name) {
+            if (const std::size_t at = line.find("%s"); at != std::string::npos) {
+                line.replace(at, 2, name);
+            }
+            return line;
+        }
 
     }
 
@@ -43,7 +56,9 @@ namespace kr::menu {
                          const content::ImportData& importData, const content::MapPreviewRules& previewRules)
         : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
           m_disconnectText(texts.text(kDisconnectText)),
-          m_spectatorsRefusedText(texts.text(kSpectatorsRefusedText)), m_lastPassword(memory.lastPassword) {
+          m_spectatorsRefusedText(texts.text(kSpectatorsRefusedText)), m_kickedText(texts.text(kKickedText)),
+          m_bannedText(texts.text(kBannedText)), m_promoteRefusedText(texts.text(kPromoteRefusedText)),
+          m_lastPassword(memory.lastPassword) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
         tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
         m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);
@@ -66,7 +81,50 @@ namespace kr::menu {
     }
 
     void LobbyPage::addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, std::string_view text) {
+        if (senderRow >= 0 && senderRow < kLobbySlots &&
+            m_playersModel.slots[static_cast<std::size_t>(senderRow)].muted) {
+            return; // a muted player's lines are dropped in every mode
+        }
         m_chat->addReceived(tree, m_playersModel, senderRow, mode, text);
+    }
+
+    void LobbyPage::applyMutes() {
+        for (LobbySlot& slot : m_playersModel.slots) {
+            slot.muted = slot.kind == LobbySlotKind::Human && m_muted.contains(slot.playerId);
+        }
+    }
+
+    bool LobbyPage::handlePlayerMenu(ui::UiTree& tree, const PlayersEvent& event) {
+        if (event.row < 0 || event.row >= kLobbySlots) {
+            return false;
+        }
+        const LobbySlot& slot = m_playersModel.slots[static_cast<std::size_t>(event.row)];
+        const ChatName chatName{slot.name, slot.colorAbgr != 0 ? flagTextColor(slot.colorAbgr) : 0U};
+        const std::string name = coloredName(chatName);
+        switch (event.kind) {
+        case PlayersEventKind::Mute:
+            if (slot.playerId != 0 && !m_muted.erase(slot.playerId)) {
+                m_muted.insert(slot.playerId);
+            }
+            applyMutes();
+            m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+            return true;
+        case PlayersEventKind::Kick:
+        case PlayersEventKind::Ban:
+            if (m_external) {
+                m_chat->addSystemLine(
+                    tree, withName(event.kind == PlayersEventKind::Kick ? m_kickedText : m_bannedText, name));
+            }
+            return false;
+        case PlayersEventKind::Promote:
+            // The room runs in the host's own client, where Remake refuses to hand the host over.
+            if (m_external) {
+                m_chat->addSystemLine(tree, m_promoteRefusedText);
+            }
+            return true;
+        default:
+            return false;
+        }
     }
 
     void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players,
@@ -76,8 +134,10 @@ namespace kr::menu {
         m_requests.clear();
         m_chat->setExternal(external);
         m_room = std::move(room);
+        m_muted.clear();
         m_playersModel = std::move(players);
         m_playersModel.passwordSet = !m_room.password.empty();
+        applyMutes();
         m_playersView->show(tree, m_playersModel, role == LobbyRole::Host);
         tree.control(m_title).text = lobbyTitle(m_room);
         const bool host = role == LobbyRole::Host;
@@ -99,6 +159,7 @@ namespace kr::menu {
     void LobbyPage::setPlayers(ui::UiTree& tree, LobbyPlayers players) {
         m_playersModel = std::move(players);
         m_playersModel.passwordSet = !m_room.password.empty();
+        applyMutes();
         m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
         refreshStart(tree);
     }
@@ -135,7 +196,7 @@ namespace kr::menu {
                                       .chatMode = ChatMode::All});
             }
             if (const PlayersEvent event = m_playersView->update(tree, update);
-                event.kind != PlayersEventKind::None) {
+                event.kind != PlayersEventKind::None && !handlePlayerMenu(tree, event)) {
                 // The control that moved goes back to the model until the room's state answers.
                 m_requests.push_back({.kind = LobbyRequest::Kind::Players,
                                       .players = event,
@@ -207,7 +268,7 @@ namespace kr::menu {
             m_playersView->show(tree, m_playersModel, host);
         }
         if (const PlayersEvent event = m_playersView->update(tree, update);
-            event.kind != PlayersEventKind::None) {
+            event.kind != PlayersEventKind::None && !handlePlayerMenu(tree, event)) {
             // Shown again even when refused, so the control that moved goes back to the model.
             if (event.kind == PlayersEventKind::Spectators && event.value == 0 &&
                 spectatorCount(m_playersModel) > 0) {

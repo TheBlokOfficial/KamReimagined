@@ -2,6 +2,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -113,6 +115,22 @@ TEST_CASE("A lobby map key gives the map's hash and its human locations", "[game
     CHECK(game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, -1), state, maps).empty());
 }
 
+TEST_CASE("The player menu's kick, ban and promote reach the wire with their row", "[game][lobby]") {
+    const net::LobbyState state{};
+    const std::vector<content::MapEntry> maps;
+    const std::array<std::pair<menu::PlayersEventKind, net::LobbyRequestKind>, 3> kinds = {
+        {{menu::PlayersEventKind::Kick, net::LobbyRequestKind::Kick},
+         {menu::PlayersEventKind::Ban, net::LobbyRequestKind::Ban},
+         {menu::PlayersEventKind::Promote, net::LobbyRequestKind::Promote}}};
+    for (const auto& [menuKind, wireKind] : kinds) {
+        const std::vector<net::Message> out = game::wireRequests(playersRequest(menuKind, 3, 0), state, maps);
+        REQUIRE(out.size() == 1);
+        CHECK(std::get<net::LobbyRequest>(out[0]).kind == wireKind);
+        CHECK(std::get<net::LobbyRequest>(out[0]).row == 3);
+    }
+    CHECK(game::wireRequests(playersRequest(menu::PlayersEventKind::Mute, 3, 0), state, maps).empty());
+}
+
 TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "[game][lobby]") {
     const std::vector<content::MapEntry> maps = {testMap("Alpha")};
     game::LobbySession session(maps, "Location %d", 42, "Owner", 7);
@@ -123,6 +141,7 @@ TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "
     CHECK(joined.players->slots[0].kind == menu::LobbySlotKind::Human);
     CHECK(joined.players->slots[0].name == "Owner");
     CHECK(joined.players->slots[0].flagSprite == 7);
+    CHECK(joined.players->slots[0].playerId == game::LobbySession::kOwnerPeer);
     CHECK(joined.players->slots[0].ready);
     CHECK_FALSE(joined.players->slots[0].hasMap);
     CHECK(joined.players->locationNumbers.empty());

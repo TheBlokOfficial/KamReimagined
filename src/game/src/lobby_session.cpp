@@ -76,10 +76,20 @@ namespace kr::game {
                                                  static_cast<std::uint32_t>(event.value)));
                 }
                 break;
+            case menu::PlayersEventKind::Kick:
+                out.emplace_back(wireRequest(net::LobbyRequestKind::Kick, row, 0));
+                break;
+            case menu::PlayersEventKind::Ban:
+                out.emplace_back(wireRequest(net::LobbyRequestKind::Ban, row, 0));
+                break;
+            case menu::PlayersEventKind::Promote:
+                out.emplace_back(wireRequest(net::LobbyRequestKind::Promote, row, 0));
+                break;
             case menu::PlayersEventKind::None:
             case menu::PlayersEventKind::HostDoesSetup:
             case menu::PlayersEventKind::Randomize:
             case menu::PlayersEventKind::Spectators:
+            case menu::PlayersEventKind::Mute:
                 break;
             }
         }
@@ -152,6 +162,7 @@ namespace kr::game {
             }
             slot.kind = menu::LobbySlotKind::Human;
             slot.name = wire.name;
+            slot.playerId = wire.peer;
             slot.flagSprite = static_cast<int>(wire.flag);
             slot.colorAbgr = menuColor(wire.color);
             slot.team = wire.team;
