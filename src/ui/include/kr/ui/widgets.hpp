@@ -170,8 +170,8 @@ namespace kr::ui {
         int frameWidth = 1;
 
         // PercentBar, 0..1; its `text` is the caption over the bar, none when empty, drawn in `font` (Mini
-        // from addPercentBar) `textYOffset` pixels lower. `leftText` ends where the centred caption starts and
-        // `rightText` starts where it ends.
+        // from addPercentBar) `textYOffset` pixels lower. `leftText` ends where the centred caption starts
+        // and `rightText` starts where it ends.
         float percent = 0.0F;
         int textYOffset = 0;
         std::string leftText;
