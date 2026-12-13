@@ -53,8 +53,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.1b-9a | Faza 7 | Menu gracza w lobby; wyciszenie zapisane, filtr czatu z 7.3 (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 1000/215 | | | |
-| 7.1b-9b | Faza 7 | Pobieranie mapy: przycisk i pasek kilobajtów jak w Remake (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 800/170 | | | |
+| 7.1b-9a | Faza 7 | Menu gracza w lobby; wyciszenie zapisane, filtr czatu z 7.3 (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); promote jak w Remake tylko z komunikatem odmowy; mapa sekcja 10) | 970/305 | | | |
+| 7.1b-9b | Faza 7 | Pobieranie mapy: przycisk i pasek kilobajtów jak w Remake, plus R3 (etykieta losowej mapy, zdjęta z 9a); pokój musi najpierw umieć ustawić pola pobierania w slocie (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 800/170 | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
 | 7.5 | Faza 7 | Wspólna pauza, prędkość i wstrzymanie po wyniku jako żądania do hosta | ? | | | |
 | 7.6 | Faza 7 | Drużyny, kolory, losowe lokacje, gotowość w stanie lobby | ? | | | |
