@@ -359,8 +359,25 @@ namespace kr::menu {
             // The box cannot be unchecked while a spectator is present.
             return !(event.value == 0 && spectatorCount(players) > 0) &&
                    setFlag(players.spectatorsAllowed, host, event.value);
+        case PlayersEventKind::Kick:
+        case PlayersEventKind::Ban:
+        case PlayersEventKind::Promote:
+        case PlayersEventKind::Mute:
+            return false; // the loopback lobby has no second human
         }
         return false;
+    }
+
+    std::vector<PlayerMenuAction> playerMenuActions(const LobbyPlayers& players, bool host, int row) {
+        if (!validRow(row) || row == players.myRow ||
+            players.slots[static_cast<std::size_t>(row)].kind != LobbySlotKind::Human) {
+            return {};
+        }
+        if (host) {
+            return {PlayerMenuAction::Kick, PlayerMenuAction::Ban, PlayerMenuAction::Promote,
+                    PlayerMenuAction::ToggleMute};
+        }
+        return {PlayerMenuAction::ToggleMute};
     }
 
 }

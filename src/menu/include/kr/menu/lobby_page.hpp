@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -111,6 +112,12 @@ namespace kr::menu {
     private:
         // Enables the host's Start button by canStartMatch.
         void refreshStart(ui::UiTree& tree);
+        // Sets LobbySlot::muted of the model from m_muted.
+        void applyMutes();
+        // Handles a player-menu event here when it is not for the room: Mute toggles the mute, Promote is
+        // refused with a system line. Kick and Ban post their system line (external mode) and go on.
+        // Returns true when the event is consumed.
+        [[nodiscard]] bool handlePlayerMenu(ui::UiTree& tree, const PlayersEvent& event);
 
         ui::ControlId m_page;
         ui::ControlId m_title = ui::kNoControl;
@@ -132,6 +139,10 @@ namespace kr::menu {
         std::string m_readyText;
         std::string m_disconnectText;
         std::string m_spectatorsRefusedText;
+        std::string m_kickedText;
+        std::string m_bannedText;
+        std::string m_promoteRefusedText;
+        std::set<std::uint32_t> m_muted; // ids of the muted humans; kept until the lobby is left
         std::string m_lastPassword;
         std::optional<RoomSettings> m_settingsPopup; // built last so that it draws over the page
     };

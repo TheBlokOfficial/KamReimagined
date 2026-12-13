@@ -5,7 +5,9 @@
 #include <kr/ui/widgets.hpp>
 
 #include <array>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace kr::menu {
 
@@ -22,12 +24,15 @@ namespace kr::menu {
 
         // Sets the panel from `players` as seen by the host (`host`) or a guest. Idempotent; the model's
         // order of slots is shown as it is.
-        void show(ui::UiTree& tree, const LobbyPlayers& players, bool host) const;
+        // A player menu that is open stays only while its target (held by LobbySlot::playerId) holds a row.
+        void show(ui::UiTree& tree, const LobbyPlayers& players, bool host);
 
         // The first pick of this frame's `update`, if any: a slot-type or colour list pick, a click on the
-        // "All" column (which also closes the slot box), a location or team pick, or a checkbox toggle. The
-        // location value is 0 for "Random", -1 for "Spectate" and the 1-based map location otherwise.
-        [[nodiscard]] PlayersEvent update(ui::UiTree& tree, const ui::UiUpdate& update) const;
+        // "All" column (which also closes the slot box), a location or team pick, a checkbox toggle, or a
+        // choice of the player menu (opened by a click on a human's flag). The location value is 0 for
+        // "Random", -1 for "Spectate" and the 1-based map location otherwise. A menu choice whose target has
+        // left reports nothing.
+        [[nodiscard]] PlayersEvent update(ui::UiTree& tree, const ui::UiUpdate& update);
 
     private:
         struct Row {
@@ -39,9 +44,16 @@ namespace kr::menu {
             ui::ControlId color = ui::kNoControl;
             ui::ControlId ready = ui::kNoControl;
             ui::ControlId ping = ui::kNoControl;
+            // From the last show(): the menu items of the row, and the human's id and mute (id 0: no menu).
+            std::vector<PlayerMenuAction> actions;
+            std::uint32_t playerId = 0;
+            bool muted = false;
         };
 
-        void showRow(ui::UiTree& tree, const LobbyPlayers& players, bool host, int row, int spectators) const;
+        void showRow(ui::UiTree& tree, const LobbyPlayers& players, bool host, int row, int spectators);
+        void openMenu(ui::UiTree& tree, const Row& row);
+        // The row that holds the open menu's target now, -1 when none.
+        [[nodiscard]] int menuRow() const;
 
         ui::ControlId m_panel;
         ui::ControlId m_bevel;
@@ -54,6 +66,10 @@ namespace kr::menu {
         std::array<Row, kLobbySlots> m_rows{};
         std::string m_random;
         std::string m_spectate;
+        std::array<std::string, 5> m_menuTexts; // Kick, Ban, Promote, Mute, Unmute
+        ui::ControlId m_menu = ui::kNoControl;
+        std::uint32_t m_menuPlayer = 0;
+        std::vector<PlayerMenuAction> m_menuActions;
     };
 
 }

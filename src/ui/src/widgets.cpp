@@ -826,7 +826,7 @@ namespace kr::ui {
         (tiled ? sprite.width : sprite.drawWidth) = px.extent;
         (tiled ? sprite.height : sprite.drawHeight) = py.extent;
         sprite.lightness = c.lightness + (hover ? c.hoverLift : 0.0F);
-        sprite.enabled = c.enabled;
+        sprite.enabled = c.enabled && c.imageEnabled;
         sprite.teamColor = c.teamColor;
         list.sprite(sprite);
     }
