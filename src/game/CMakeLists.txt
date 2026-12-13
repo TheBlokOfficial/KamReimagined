@@ -9,6 +9,7 @@ kr_add_module(game
         src/command_line.cpp
         src/content_scenario_driver.cpp
         src/data_file_policy.cpp
+        src/dev_guest.cpp
         src/fixed_step_loop.cpp
         src/fog_debug_animation.cpp
         src/fog_texture.cpp

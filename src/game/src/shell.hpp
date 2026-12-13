@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dev_guest.hpp"
 #include "game_ui.hpp"
 #include "lobby_session.hpp"
 #include "match_screen.hpp"
@@ -150,6 +151,9 @@ namespace kr::game {
         content::MapCatalog m_mpMaps;
         // The lobby room the player hosts while the lobby page is shown; dropped on Back and at Start.
         std::optional<LobbySession> m_lobby;
+        // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
+        // first, while the room still exists.
+        std::optional<DevGuest> m_devGuest;
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;
