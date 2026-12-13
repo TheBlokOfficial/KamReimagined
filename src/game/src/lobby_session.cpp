@@ -1,7 +1,5 @@
 #include "lobby_session.hpp"
 
-#include <kr/core/state_hasher.hpp>
-
 #include <algorithm>
 #include <cstddef>
 #include <utility>
@@ -124,24 +122,22 @@ namespace kr::game {
         return found == maps.end() ? nullptr : &*found;
     }
 
-    host::LobbyMap lobbyMap(const content::MapEntry& map) {
-        core::StateHasher hasher;
-        hasher.add(static_cast<std::uint32_t>(map.name.size()));
-        hasher.addBytes(std::as_bytes(std::span{map.name}));
-        hasher.add(static_cast<std::int32_t>(map.locCount));
-        hasher.add(static_cast<std::int32_t>(map.sizeX));
-        hasher.add(static_cast<std::int32_t>(map.sizeY));
-        host::LobbyMap lobby{.hash = static_cast<std::uint32_t>(hasher.value()),
-                             .humanLocations = {},
-                             .blockTeams = map.texts.blockTeamSelection,
-                             .blockColors = map.texts.blockColorSelection};
+    std::vector<std::uint8_t> humanLocations(const content::MapEntry& map) {
+        std::vector<std::uint8_t> result;
         const std::vector<content::LocationInfo>& locations = map.locations.locations;
         for (std::size_t i = 0; i < locations.size() && i < net::kRandomLocation; ++i) {
             if (locations[i].canBeHuman) {
-                lobby.humanLocations.push_back(static_cast<std::uint8_t>(i));
+                result.push_back(static_cast<std::uint8_t>(i));
             }
         }
-        return lobby;
+        return result;
+    }
+
+    host::LobbyMap lobbyMap(const content::MapEntry& map, std::uint32_t contentHash) {
+        return {.hash = contentHash,
+                .humanLocations = humanLocations(map),
+                .blockTeams = map.texts.blockTeamSelection,
+                .blockColors = map.texts.blockColorSelection};
     }
 
     menu::LobbyPlayers lobbyPlayers(const net::LobbyState& state, net::PeerId self,
@@ -182,8 +178,7 @@ namespace kr::game {
         }
         players.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
         if (map != nullptr) {
-            const host::LobbyMap lobby = lobbyMap(*map);
-            for (const std::uint8_t location : lobby.humanLocations) {
+            for (const std::uint8_t location : humanLocations(*map)) {
                 const int number = menuLocation(location);
                 std::string name(locationFormat);
                 if (const std::size_t at = name.find("%d"); at != std::string::npos) {
@@ -197,7 +192,8 @@ namespace kr::game {
     }
 
     std::vector<net::Message> wireRequests(const menu::LobbyRequest& request, const net::LobbyState& state,
-                                           std::span<const content::MapEntry> maps) {
+                                           std::span<const content::MapEntry> maps,
+                                           const MapHashLookup& mapHash) {
         std::vector<net::Message> out;
         switch (request.kind) {
         case menu::LobbyRequest::Kind::Players:
@@ -208,10 +204,10 @@ namespace kr::game {
                 out.emplace_back(net::LobbyRequest{
                     .kind = net::LobbyRequestKind::SetMap, .row = 0, .value = 0, .text = {}});
             } else if (const content::MapEntry* map = findLobbyMap(maps, request.text)) {
-                out.emplace_back(net::LobbyRequest{.kind = net::LobbyRequestKind::SetMap,
-                                                   .row = 0,
-                                                   .value = lobbyMap(*map).hash,
-                                                   .text = map->name});
+                if (const std::optional<std::uint32_t> hash = mapHash(*map)) {
+                    out.emplace_back(net::LobbyRequest{
+                        .kind = net::LobbyRequestKind::SetMap, .row = 0, .value = *hash, .text = map->name});
+                }
             }
             break;
         case menu::LobbyRequest::Kind::SetOptions: {
@@ -276,9 +272,11 @@ namespace kr::game {
           m_link(net::makeLoopbackPair(kRoomPeer, kOwnerPeer)),
           m_room(
               kOwnerPeer,
-              [maps](std::string_view key) -> std::optional<host::LobbyMap> {
+              [this, maps](std::string_view key) -> std::optional<host::LobbyMap> {
                   if (const content::MapEntry* map = findLobbyMap(maps, key)) {
-                      return lobbyMap(*map);
+                      if (const std::optional<std::uint32_t> hash = cachedMapHash(*map)) {
+                          return lobbyMap(*map, *hash);
+                      }
                   }
                   return std::nullopt;
               },
@@ -287,12 +285,25 @@ namespace kr::game {
         sendToRoom(net::LobbyJoin{.name = std::move(name), .flag = flag});
     }
 
+    std::optional<std::uint32_t> LobbySession::cachedMapHash(const content::MapEntry& map) {
+        if (const auto found = m_mapHashes.find(map.name); found != m_mapHashes.end()) {
+            return found->second;
+        }
+        const std::optional<std::uint32_t> hash = content::mapContentHash(map);
+        if (hash) {
+            m_mapHashes.emplace(map.name, *hash);
+        }
+        return hash;
+    }
+
     void LobbySession::sendToRoom(const net::Message& message) {
         static_cast<void>(m_link.second->send(kRoomPeer, net::encodeMessage(message)));
     }
 
     void LobbySession::send(const menu::LobbyRequest& request) {
-        for (const net::Message& message : wireRequests(request, m_state, m_maps)) {
+        for (const net::Message& message :
+             wireRequests(request, m_state, m_maps,
+                          [this](const content::MapEntry& map) { return cachedMapHash(map); })) {
             sendToRoom(message);
         }
     }
