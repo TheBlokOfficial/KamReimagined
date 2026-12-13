@@ -169,7 +169,13 @@ namespace kr::ui {
         std::uint32_t frameColor = kWhite;
         int frameWidth = 1;
 
-        float percent = 0.0F; // PercentBar, 0..1; its `text` is the caption over the bar, none when empty
+        // PercentBar, 0..1; its `text` is the caption over the bar, none when empty, drawn in `font` (Mini
+        // from addPercentBar) `textYOffset` pixels lower. `leftText` ends where the centred caption starts and
+        // `rightText` starts where it ends.
+        float percent = 0.0F;
+        int textYOffset = 0;
+        std::string leftText;
+        std::string rightText;
 
         // ImageStack: `count` icons in `columns` columns, icon `highlight` drawn with sprite2.
         int count = 0;

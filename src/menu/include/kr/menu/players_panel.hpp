@@ -40,6 +40,7 @@ namespace kr::menu {
             ui::ControlId name = ui::kNoControl;
             ui::ControlId slot = ui::kNoControl;
             ui::ControlId location = ui::kNoControl;
+            ui::ControlId download = ui::kNoControl; // the map download bar, in the location box's place
             ui::ControlId team = ui::kNoControl;
             ui::ControlId color = ui::kNoControl;
             ui::ControlId ready = ui::kNoControl;
