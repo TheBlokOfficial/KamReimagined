@@ -15,7 +15,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Ruch: A*, marsz, mijanie, `standard2` (#28) | [0009](0009-movement.md), [0014](0014-astar-route-shape.md), [0040](0040-group-movement-slot-claim-and-lanes.md) |
 | Walka C0a–C12b | [0011](0011-combat.md) |
 | UI w grze U0–U7 | [0010](0010-in-game-ui.md) |
-| Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md) |
+| Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md), [0042](0042-menu-navigation.md) |
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 | Mapa drogowa do 1.0 (fazy 6–12) | [0034](0034-roadmap-to-1-0.md) |
 | Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md) |
@@ -67,3 +67,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0039](0039-classic-minimap-only.md) | Tylko klasyczna minimapa: obszar kamery i kadr to cała mapa (zastępuje dynamiczny widok z 0037 i 0038) | Accepted (2026-12-09) |
 | [0040](0040-group-movement-slot-claim-and-lanes.md) | Ruch grupy: przydział slotów wg głębokości, potem start wg rzędu; pasy wycofane (odstępstwo #80 od 0009) | Accepted (2026-12-10) |
 | [0041](0041-match-loop-and-multiplayer.md) | Pętla meczu i multiplayer z blokadą kroków (fazy 7–8): host, moduły `net`, `host`, `server`, serwer dedykowany, ENet | Accepted (2026-12-10) |
+| [0042](0042-menu-navigation.md) | Nawigacja menu: `switch` z małym rdzeniem (tabela celów Wstecz, wspólna ścieżka Wstecz, jedna reguła Esc), bez stosu historii i interfejsu stron | Accepted (2026-12-13) |
