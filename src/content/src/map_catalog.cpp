@@ -1,11 +1,16 @@
 #include <kr/content/map_catalog.hpp>
+#include <kr/core/state_hasher.hpp>
+#include <kr/data/json.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/map_file.hpp>
 #include <kr/data/map_info_file.hpp>
 #include <kr/data/mission_script.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
+#include <span>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -83,6 +88,24 @@ namespace kr::content {
 
     std::string mapSubText(const std::string& smallDesc) {
         return smallDesc.substr(0, smallDesc.find('|'));
+    }
+
+    std::optional<std::uint32_t> mapContentHash(const MapEntry& map) {
+        const std::filesystem::path folder = map.mapPath.parent_path();
+        core::StateHasher hasher;
+        for (const auto& [extension, required] :
+             {std::pair<const char*, bool>{".map", true}, {".dat", true}, {".txt", false}}) {
+            const auto bytes = data::readTextFile(folder / (map.name + extension));
+            if (!bytes && required) {
+                return std::nullopt;
+            }
+            // The size prefix keeps a byte moved from one file to the next from hashing the same.
+            const std::string_view content = bytes ? std::string_view{*bytes} : std::string_view{};
+            hasher.add(static_cast<std::uint64_t>(content.size()));
+            hasher.addBytes(std::as_bytes(std::span{content}));
+        }
+        const std::uint64_t value = hasher.value();
+        return static_cast<std::uint32_t>(value) ^ static_cast<std::uint32_t>(value >> 32U);
     }
 
     MapCatalog MapCatalog::scan(const std::filesystem::path& mapsDir,

@@ -3,6 +3,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <filesystem>
+#include <fstream>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -11,11 +13,17 @@ using namespace kr;
 
 namespace {
 
-    // A map with four locations, of which 0, 2 and 3 a human can take.
+    // A map with four locations, of which 0, 2 and 3 a human can take, with a .map and a .dat on disk for
+    // the content hash.
     content::MapEntry testMap(std::string name) {
         content::MapEntry map;
         map.name = std::move(name);
-        map.mapPath = "maps/" + map.name + "/" + map.name + ".map";
+        const std::filesystem::path folder =
+            std::filesystem::temp_directory_path() / "kr_lobby_session_test" / map.name;
+        std::filesystem::create_directories(folder);
+        std::ofstream(folder / (map.name + ".map"), std::ios::binary) << "map " << map.name;
+        std::ofstream(folder / (map.name + ".dat"), std::ios::binary) << "dat";
+        map.mapPath = folder / (map.name + ".map");
         map.locCount = 4;
         map.fightMode = true;
         map.sizeX = 96;
@@ -90,45 +98,57 @@ TEST_CASE("Lobby locations and colours convert between the menu and the wire", "
 
 TEST_CASE("A lobby map key gives the map's hash and its human locations", "[game][lobby]") {
     const std::vector<content::MapEntry> maps = {testMap("Alpha"), testMap("Beta")};
-    const host::LobbyMap alpha = game::lobbyMap(maps[0]);
+    const auto hashOf = [](const content::MapEntry& map) -> std::optional<std::uint32_t> {
+        return map.name == "Alpha" ? 0x1234U : map.name == "Beta" ? std::optional{0x5678U} : std::nullopt;
+    };
+    const host::LobbyMap alpha = game::lobbyMap(maps[0], 0x1234U);
     CHECK(alpha.humanLocations == std::vector<std::uint8_t>{0, 2, 3});
-    CHECK(alpha.hash == game::lobbyMap(testMap("Alpha")).hash); // the same map, the same hash
-    CHECK(alpha.hash != game::lobbyMap(maps[1]).hash);
+    CHECK(alpha.hash == 0x1234U);
     CHECK(game::findLobbyMap(maps, "Beta") == &maps[1]);
     CHECK(game::findLobbyMap(maps, "Gamma") == nullptr);
 
     const net::LobbyState state{};
     const std::vector<net::Message> setMap =
-        game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"), state, maps);
+        game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"), state, maps, hashOf);
     REQUIRE(setMap.size() == 1);
     const auto& request = std::get<net::LobbyRequest>(setMap[0]);
     CHECK(request.kind == net::LobbyRequestKind::SetMap);
     CHECK(request.text == "Alpha");
     CHECK(request.value == alpha.hash);
-    CHECK(game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Gamma"), state, maps).empty());
+    CHECK(game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Gamma"), state, maps, hashOf)
+              .empty());
+    // A map whose files cannot be hashed is not requested.
+    const std::vector<content::MapEntry> unreadable = {testMap("Delta")};
+    CHECK(
+        game::wireRequests(pageRequest(menu::LobbyRequest::Kind::SetMap, "Delta"), state, unreadable, hashOf)
+            .empty());
 
     // The menu's 1-based location goes out 0-based; spectating has no wire kind.
     const std::vector<net::Message> location =
-        game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, 3), state, maps);
+        game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, 3), state, maps, hashOf);
     REQUIRE(location.size() == 1);
     CHECK(std::get<net::LobbyRequest>(location[0]).value == 2U);
-    CHECK(game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, -1), state, maps).empty());
+    CHECK(game::wireRequests(playersRequest(menu::PlayersEventKind::Location, 0, -1), state, maps, hashOf)
+              .empty());
 }
 
 TEST_CASE("The player menu's kick, ban and promote reach the wire with their row", "[game][lobby]") {
     const net::LobbyState state{};
     const std::vector<content::MapEntry> maps;
+    const game::MapHashLookup noHash = [](const content::MapEntry&) { return std::nullopt; };
     const std::array<std::pair<menu::PlayersEventKind, net::LobbyRequestKind>, 3> kinds = {
         {{menu::PlayersEventKind::Kick, net::LobbyRequestKind::Kick},
          {menu::PlayersEventKind::Ban, net::LobbyRequestKind::Ban},
          {menu::PlayersEventKind::Promote, net::LobbyRequestKind::Promote}}};
     for (const auto& [menuKind, wireKind] : kinds) {
-        const std::vector<net::Message> out = game::wireRequests(playersRequest(menuKind, 3, 0), state, maps);
+        const std::vector<net::Message> out =
+            game::wireRequests(playersRequest(menuKind, 3, 0), state, maps, noHash);
         REQUIRE(out.size() == 1);
         CHECK(std::get<net::LobbyRequest>(out[0]).kind == wireKind);
         CHECK(std::get<net::LobbyRequest>(out[0]).row == 3);
     }
-    CHECK(game::wireRequests(playersRequest(menu::PlayersEventKind::Mute, 3, 0), state, maps).empty());
+    CHECK(
+        game::wireRequests(playersRequest(menu::PlayersEventKind::Mute, 3, 0), state, maps, noHash).empty());
 }
 
 TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "[game][lobby]") {

@@ -2,7 +2,9 @@
 
 #include <kr/content/map_locations.hpp>
 
+#include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -41,6 +43,14 @@ namespace kr::content {
     // Remake's size class of a map: XS, S, M, L, XL or XXL by the area sizeX * sizeY, "???" beyond 320 x 320
     // or for an empty map.
     [[nodiscard]] std::string mapSizeText(int sizeX, int sizeY);
+
+    // A 32-bit hash of the files that decide how a map plays and what its room allows: the <name>.map,
+    // <name>.dat and <name>.txt next to `map.mapPath`, in that order, each as its byte count and its bytes
+    // (FNV-1a 64 of the stream, low and high halves xor-ed). The name is not part of it, so equal files
+    // hash equal. A missing or unreadable .txt counts as empty; None when the .map or .dat cannot be read.
+    // Reads the whole files (a 256 x 256 .map is about 1.5 MB), so call it on a pick, not per frame. Not
+    // simulation state.
+    [[nodiscard]] std::optional<std::uint32_t> mapContentHash(const MapEntry& map);
 
     // The maps shipped in a Maps directory: one folder per map, listed when it holds a readable <name>.dat
     // and the header of <name>.map. Sorted A-Z by name, compared case-insensitively (ASCII), ties by the

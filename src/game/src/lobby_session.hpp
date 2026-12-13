@@ -10,10 +10,12 @@
 #include <kr/net/message.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -33,9 +35,15 @@ namespace kr::game {
     [[nodiscard]] const content::MapEntry* findLobbyMap(std::span<const content::MapEntry> maps,
                                                         std::string_view key) noexcept;
 
-    // What the room checks a SetMap against: a hash of the map's name, location count and size (enough to
-    // tell maps apart on one machine), its human locations (0-based) and its team and colour blocks.
-    [[nodiscard]] host::LobbyMap lobbyMap(const content::MapEntry& map);
+    // The map's human locations, 0-based, in location order.
+    [[nodiscard]] std::vector<std::uint8_t> humanLocations(const content::MapEntry& map);
+
+    // What the room checks a SetMap against: `contentHash` (content::mapContentHash, the hash of the map's
+    // .map, .dat and .txt bytes), the human locations (0-based) and the team and colour blocks.
+    [[nodiscard]] host::LobbyMap lobbyMap(const content::MapEntry& map, std::uint32_t contentHash);
+
+    // The content hash of a map, None when its files cannot be read.
+    using MapHashLookup = std::function<std::optional<std::uint32_t>(const content::MapEntry&)>;
 
     // The room's state as the Players panel of `self` shows it: the rows in the room's order, the owner's row
     // as the host row, `self`'s row as the viewer's own. `map` is the state's map (null without one): its
@@ -48,10 +56,12 @@ namespace kr::game {
 
     // A request of the lobby page as the messages that ask the room for it, given the room's last `state`
     // and the maps the keys name. Asks the wire has no kind for (computer slots, spectating, the panel's
-    // checkboxes, a map not in `maps`) give no message. SetOptions keeps the state's fight and fog bits.
+    // checkboxes, a map not in `maps` or whose hash `mapHash` cannot give) give no message. SetOptions keeps
+    // the state's fight and fog bits.
     [[nodiscard]] std::vector<net::Message> wireRequests(const menu::LobbyRequest& request,
                                                          const net::LobbyState& state,
-                                                         std::span<const content::MapEntry> maps);
+                                                         std::span<const content::MapEntry> maps,
+                                                         const MapHashLookup& mapHash);
 
     // The match `start` orders, as the player `self` builds it: the map of `start.mapKey` from `maps`, the
     // Human slots with their locations and teams, `self`'s hand and colour, the room's seed (never 0, so the
@@ -100,8 +110,12 @@ namespace kr::game {
     private:
         void sendToRoom(const net::Message& message);
 
+        // The content hash of `map`, read from its files on the first ask and kept for the session's life.
+        std::optional<std::uint32_t> cachedMapHash(const content::MapEntry& map);
+
         std::span<const content::MapEntry> m_maps;
         std::string m_locationFormat;
+        std::unordered_map<std::string, std::uint32_t> m_mapHashes; // by map name; only looked up
         net::LoopbackPair m_link; // first: the room's end, second: the owner's
         host::LobbyRoom m_room;
         net::LobbyState m_state; // the last state the owner received

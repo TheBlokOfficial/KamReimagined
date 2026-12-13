@@ -159,3 +159,59 @@ TEST_CASE("MapCatalog of a missing directory is empty", "[content][maps]") {
         kr::content::MapCatalog::scan(fs::temp_directory_path() / "kr_map_catalog_missing", {});
     CHECK(catalog.maps().empty());
 }
+
+namespace {
+
+    namespace fs = std::filesystem;
+
+    // A map folder with the given file contents; an empty `txt` writes no .txt.
+    kr::content::MapEntry hashMap(const fs::path& root, const std::string& name, const std::string& map,
+                                  const std::string& dat, const std::string& txt) {
+        fs::create_directories(root / name);
+        std::ofstream(root / name / (name + ".map"), std::ios::binary) << map;
+        std::ofstream(root / name / (name + ".dat"), std::ios::binary) << dat;
+        if (!txt.empty()) {
+            std::ofstream(root / name / (name + ".txt"), std::ios::binary) << txt;
+        }
+        kr::content::MapEntry entry;
+        entry.name = name;
+        entry.mapPath = root / name / (name + ".map");
+        return entry;
+    }
+
+}
+
+TEST_CASE("mapContentHash follows the bytes of the .map, .dat and .txt, not the name", "[content][maps]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_hash_test";
+    fs::remove_all(root);
+    const auto base = kr::content::mapContentHash(hashMap(root, "one", "mapbytes", "datbytes", "txtbytes"));
+    REQUIRE(base);
+
+    CHECK(kr::content::mapContentHash(hashMap(root, "two", "mapbytes", "datbytes", "txtbytes")) == base);
+    CHECK(kr::content::mapContentHash(hashMap(root, "three", "mapbytez", "datbytes", "txtbytes")) != base);
+    CHECK(kr::content::mapContentHash(hashMap(root, "four", "mapbytes", "datbytez", "txtbytes")) != base);
+    CHECK(kr::content::mapContentHash(hashMap(root, "five", "mapbytes", "datbytes", "txtbytez")) != base);
+    // A byte moved from one file to the next is a different map.
+    CHECK(kr::content::mapContentHash(hashMap(root, "six", "mapbyte", "sdatbytes", "txtbytes")) != base);
+
+    // No .txt hashes as an empty one and differs from a present one; no .map or .dat gives no hash.
+    const auto noTxt = kr::content::mapContentHash(hashMap(root, "seven", "mapbytes", "datbytes", ""));
+    CHECK(noTxt);
+    CHECK(noTxt != base);
+    auto noDat = hashMap(root, "seven", "m", "d", "t");
+    fs::remove(root / "seven" / "seven.dat");
+    CHECK_FALSE(kr::content::mapContentHash(noDat));
+    auto noMap = hashMap(root, "eight", "m", "d", "t");
+    fs::remove(root / "eight" / "eight.map");
+    CHECK_FALSE(kr::content::mapContentHash(noMap));
+    fs::remove_all(root);
+}
+
+TEST_CASE("mapContentHash of fixed files is a fixed number", "[content][maps]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_hash_pin_test";
+    fs::remove_all(root);
+    const auto hash = kr::content::mapContentHash(hashMap(root, "pin", "map", "dat", "txt"));
+    REQUIRE(hash);
+    CHECK(*hash == 0xCD6E1BD3U);
+    fs::remove_all(root);
+}
