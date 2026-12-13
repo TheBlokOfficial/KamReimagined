@@ -527,9 +527,13 @@ namespace kr::game {
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
             m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), drawMatchSeed(), own.name,
                             static_cast<std::uint32_t>(own.flagSprite));
+            if (!playerMode()) {
+                m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
+            }
             break;
         }
         case menu::MenuRequest::Kind::LobbyLeft:
+            m_devGuest.reset();
             m_lobby.reset();
             break;
         case menu::MenuRequest::Kind::LobbyRequests:
@@ -564,6 +568,9 @@ namespace kr::game {
         if (!m_lobby) {
             return false;
         }
+        if (m_devGuest) {
+            m_devGuest->step(m_lobby->room().state());
+        }
         for (LobbyEvent& event : m_lobby->poll()) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
                 m_menu->setLobbyPlayers(std::move(*players));
@@ -572,6 +579,7 @@ namespace kr::game {
             } else if (auto* start = std::get_if<content::MatchRequest>(&event)) {
                 // Only this machine's player plays the match; it runs on the session's own host.
                 m_menuRequest = std::move(*start);
+                m_devGuest.reset();
                 m_lobby.reset();
                 return true;
             }
@@ -580,6 +588,7 @@ namespace kr::game {
     }
 
     void Shell::openMenu() {
+        m_devGuest.reset();
         m_lobby.reset(); // it reads the catalogue rescanned below
         m_mpMaps = content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain());
         m_menu.emplace(m_ui->assets(), m_ui->texts(),

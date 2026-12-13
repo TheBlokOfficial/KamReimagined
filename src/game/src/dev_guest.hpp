@@ -1,0 +1,55 @@
+#pragma once
+
+#include <kr/host/lobby_room.hpp>
+#include <kr/net/loopback.hpp>
+#include <kr/net/message.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace kr::game {
+
+    // A second human in the lobby for developer mode, so the lobby features that need another player (the
+    // player menu's kick and mute, the map download bar) can be tried by hand. An ordinary peer of the room
+    // over its own loopback pair: it joins as "Guest", marks itself ready once a map is chosen, and answers
+    // every chat line another peer posts with one "Echo: <text>" line (never to its own lines, so no loop).
+    // It never plays the match and sends no intent. Not sim state.
+    //
+    // The wire has no request for a peer to report a missing map (the room alone sets a slot's map download
+    // fields, and nothing does), so the guest always holds the map.
+    class DevGuest {
+    public:
+        // The room's id for the guest's pair and the guest's own peer id; unique across the room's transports
+        // (the local owner is peer 1).
+        static constexpr net::PeerId kGuestPeer = 2;
+
+        // Registers the guest's end of a new loopback pair at `room` as `kGuestPeer` (the room's end of the
+        // pair is `roomPeer`) and sends its join. `room` must outlive the guest's use, and the guest must
+        // outlive the room's polling of its transport.
+        DevGuest(host::LobbyRoom& room, net::PeerId roomPeer);
+        DevGuest(const DevGuest&) = delete;
+        DevGuest& operator=(const DevGuest&) = delete;
+
+        // Reads what the room sent and answers. `roomState` is the room's own state: a kicked peer is told
+        // nothing, so the guest sees that it was removed by its row vanishing from it; from then on it sends
+        // nothing. Call before the room polls, so its answers are handled the same frame.
+        void step(const net::LobbyState& roomState);
+
+        // True once the room has removed the guest (kick or ban); the shell opens no new guest until the
+        // lobby is reopened.
+        [[nodiscard]] bool gone() const noexcept { return m_gone; }
+
+    private:
+        void send(const net::Message& message);
+
+        net::LoopbackPair m_link; // first: the room's end, second: the guest's
+        net::PeerId m_roomPeer;
+        net::LobbyState m_state;                     // the last state received
+        std::optional<std::size_t> m_row;            // the guest's row in m_state
+        std::optional<std::uint32_t> m_readyAskedAt; // the state version the last ready request answered
+        bool m_seated = false;                       // the room's state has listed the guest
+        bool m_gone = false;
+    };
+
+}
