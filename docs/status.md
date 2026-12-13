@@ -53,7 +53,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.1b-9b | Faza 7 | Pobieranie mapy: przycisk i pasek kilobajtów jak w Remake, plus R3 (etykieta losowej mapy, zdjęta z 9a); pokój musi najpierw umieć ustawić pola pobierania w slocie (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 800/170 | | | |
+| 7.1b-9b-1 | Faza 7 | Pobieranie mapy, sieć i pokój: żądania `MapMissing`/`MapProgress`, pokój zapisuje pola pobierania w slocie, testowy gość „pobiera” mapę przy pierwszym wyborze (~6 s); Start zablokowany do końca ([mapa](recon/mp-menu-recon/7.1b-9-map.md), sekcja 11) | 810/205 | | | |
+| 7.1b-9b-2 | Faza 7 | Pobieranie mapy: pasek `Nkb / Mkb` w wierszu gracza zamiast lokacji (mapa, sekcja 11) | 600/80 | | | |
+| 7.1b-9b-3 | Faza 7 | Pobieranie mapy: panel S5 (przycisk i pasek widza), R3 etykieta losowej mapy, klawisz F9 w trybie deweloperskim symuluje brak mapy u widza (mapa, sekcja 11) | 880/180 | | | |
+| 7.3g | Faza 7 | Hasz zawartości pliku mapy w lobby zamiast nazwy i rozmiaru, żeby wykryć inny plik u gościa ([projekt](design/multiplayer.md)) | ? | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
 | 7.5 | Faza 7 | Wspólna pauza, prędkość i wstrzymanie po wyniku jako żądania do hosta | ? | | | |
 | 7.6 | Faza 7 | Drużyny, kolory, losowe lokacje, gotowość w stanie lobby | ? | | | |
