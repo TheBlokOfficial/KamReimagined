@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 28/38 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 29/38 | w toku |
 
 ## Plasterki
 
@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.3e-5 | Faza 7 | Testowy gość (zwykły peer na drugiej parze loopback) w trybie deweloperskim, nie gra w meczu; sonnet; odblokowuje sprawdzenie 9a/9b ([mapa](recon/net-recon/7.3e-map.md)) | 520/190 | | | |
 | 7.1b-9a | Faza 7 | Menu gracza w lobby; wyciszenie zapisane, filtr czatu z 7.3 (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 1000/215 | | | |
 | 7.1b-9b | Faza 7 | Pobieranie mapy: przycisk i pasek kilobajtów jak w Remake (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 800/170 | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
