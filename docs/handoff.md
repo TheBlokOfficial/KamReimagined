@@ -15,6 +15,15 @@
   from tiles at import, the start-camera centre check, the builder tower-range rule in `GetOutOfTheWay`, the M1a
   doorway gap, the package build log.
 
-**Start with.** Map 7.6, then 7.7–7.10 (all unmapped).
+**Start with.** Queue row L-fix, the owner's lobby report of 13.12 (check each against Remake r16397 first):
+1. Create server / Find by IP panel (name, port, IP): background texture has the wrong position or scale.
+2. Disabled free slots: the "Wolne" caption stays white; it should be greyed with the slot.
+3. Player drop-down lists close on a click outside them (check what Remake does).
+4. Map drop-down: its header is not as black as the list; our headers have a hover effect Remake lacks.
+5. Moving the game speed slider flashes Start (disabled, then enabled) as if the page rebuilt; Remake does not.
+6. Checkboxes Host configures player, Random locations in teams, Allow spectating do nothing.
+7. Classic / Advanced AI cannot be set on a slot (dropped requests, see the AI decision above; maybe hide them for now).
+8. After picking a map, its player count and size ("6", "L") are drawn outside the panel, right of the map list.
+Then map 7.6 and 7.7–7.10 (all unmapped).
 
 Resume phrase: `drużyny lobby mecz`
