@@ -10,6 +10,7 @@
 #include <kr/menu/load_page.hpp>
 #include <kr/menu/lobby_page.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/menu/navigation.hpp>
 #include <kr/menu/options_page.hpp>
 #include <kr/menu/server_list_page.hpp>
 #include <kr/menu/single_map_page.hpp>
@@ -150,22 +151,21 @@ namespace kr::menu {
         void onMatchEnded() { show(Page::SinglePlayer); }
 
     private:
-        enum class Page : std::uint8_t {
-            Main,
-            SinglePlayer,
-            SingleMap,
-            Options,
-            Loading,
-            Error,
-            Load,
-            Campaigns,
-            CampaignMap,
-            ServerList,
-            Lobby,
-            Count
-        };
-
         void show(Page page);
+        // Leaves the current page for its backTarget(), doing the page's exit work.
+        [[nodiscard]] MenuRequest back();
+        [[nodiscard]] static MenuRequest request(MenuRequest::Kind kind);
+
+        [[nodiscard]] MenuRequest updateMain(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateSinglePlayer(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateLoad(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateSingleMap(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateCampaigns(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateCampaignMap(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateOptions(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateServerList(const ui::UiUpdate& update, const platform::Input& input);
+        [[nodiscard]] MenuRequest updateLobby(const platform::Input& input, const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateError(const ui::UiUpdate& update);
 
         ui::UiTree m_tree;
         ui::ClickSound m_clickSound = ui::ClickSound::None;

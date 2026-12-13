@@ -115,6 +115,36 @@ namespace kr::menu {
         }
     }
 
+    MenuRequest Menu::request(MenuRequest::Kind kind) {
+        MenuRequest result;
+        result.kind = kind;
+        return result;
+    }
+
+    MenuRequest Menu::back() {
+        const std::optional<Page> target = backTarget(m_current);
+        if (!target) {
+            return {};
+        }
+        const Page from = m_current;
+        if (from == Page::ServerList) {
+            m_serverList.remember(m_tree); // before show(): reopening the list refreshes its fields
+        }
+        show(*target);
+        if (from == Page::Options) {
+            return request(MenuRequest::Kind::SettingsClosed);
+        }
+        if (from == Page::Lobby) {
+            m_serverList.showMessage(m_tree, m_lobby.disconnectText());
+            if (m_lobby.external()) {
+                // What was asked in the same frame goes nowhere: the room is dropped.
+                static_cast<void>(m_lobby.takeRequests());
+                return request(MenuRequest::Kind::LobbyLeft);
+            }
+        }
+        return {};
+    }
+
     MenuRequest Menu::update(const platform::Input& input, platform::FramebufferSize framebuffer, int scale) {
         m_tree.setPointerScale(scale);
         place(framebuffer);
@@ -122,218 +152,203 @@ namespace kr::menu {
         if (update.clickSound != ui::ClickSound::None) {
             m_clickSound = update.clickSound;
         }
+        // Read before the page update: a page closes its own popup on the same Esc.
+        if (input.wasPressed(platform::Key::Escape) && escapeLeaves(m_current, m_tree.modalActive())) {
+            return back();
+        }
         switch (m_current) {
         case Page::Main:
-            switch (m_main.update(update)) {
-            case MainAction::SinglePlayer:
-                show(Page::SinglePlayer);
-                break;
-            case MainAction::Multiplayer:
-                show(Page::ServerList);
-                break;
-            case MainAction::Options:
-                show(Page::Options);
-                break;
-            case MainAction::Quit:
-                return {.kind = MenuRequest::Kind::Quit, .match = {}, .language = {}, .savePath = {}};
-            case MainAction::None:
-                break;
-            }
-            break;
+            return updateMain(update);
         case Page::SinglePlayer:
-            if (input.wasPressed(platform::Key::Escape)) {
-                show(Page::Main);
-                break;
-            }
-            switch (m_single.update(update)) {
-            case SinglePlayerAction::Campaigns:
-                show(Page::Campaigns);
-                break;
-            case SinglePlayerAction::PlaySingleMap:
-                show(Page::SingleMap);
-                break;
-            case SinglePlayerAction::LoadSave:
-                show(Page::Load);
-                break;
-            case SinglePlayerAction::Back:
-                show(Page::Main);
-                break;
-            case SinglePlayerAction::None:
-                break;
-            }
-            break;
+            return updateSinglePlayer(update);
         case Page::Load:
-            if (input.wasPressed(platform::Key::Escape) && !m_load.popupOpen()) {
-                show(Page::SinglePlayer);
-                break;
-            }
-            switch (m_load.update(m_tree, update)) {
-            case LoadAction::Load:
-                return {.kind = MenuRequest::Kind::LoadSave,
-                        .match = {},
-                        .language = {},
-                        .savePath = m_load.selectedPath()};
-            case LoadAction::Back:
-                show(Page::SinglePlayer);
-                break;
-            case LoadAction::None:
-                break;
-            }
-            break;
+            return updateLoad(update);
         case Page::SingleMap:
-            if (input.wasPressed(platform::Key::Escape)) {
-                show(Page::SinglePlayer);
-                break;
-            }
-            switch (m_singleMap.update(m_tree, update)) {
-            case SingleMapAction::Start: {
-                MenuRequest request{
-                    .kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}, .savePath = {}};
-                request.match.mapPath = m_singleMap.selectedMapPath();
-                request.match.fightMode = m_singleMap.selectedFightMode();
-                request.match.hand = m_singleMap.selectedHand();
-                request.match.color = m_singleMap.selectedColor();
-                request.match.dynamicFog = m_singleMap.selectedDynamicFog(); // ADR-0029
-                return request;
-            }
-            case SingleMapAction::Back:
-                show(Page::SinglePlayer);
-                break;
-            case SingleMapAction::None:
-                break;
-            }
-            break;
+            return updateSingleMap(update);
         case Page::Campaigns:
-            if (input.wasPressed(platform::Key::Escape)) {
-                show(Page::SinglePlayer);
-                break;
-            }
-            switch (m_campaigns.update(m_tree, update)) {
-            case CampaignsAction::Start:
-                m_campaignMap.open(m_tree, *m_campaigns.selected());
-                show(Page::CampaignMap);
-                break;
-            case CampaignsAction::Back:
-                show(Page::SinglePlayer);
-                break;
-            case CampaignsAction::None:
-                break;
-            }
-            break;
+            return updateCampaigns(update);
         case Page::CampaignMap:
-            if (input.wasPressed(platform::Key::Escape)) {
-                show(Page::Campaigns);
-                break;
-            }
-            switch (m_campaignMap.update(m_tree, update)) {
-            case CampaignMapAction::Start: {
-                // The hand is the mission file's own first human one (hand left empty).
-                MenuRequest request{
-                    .kind = MenuRequest::Kind::StartMission, .match = {}, .language = {}, .savePath = {}};
-                request.match.mapPath = m_campaignMap.selectedMapPath();
-                m_startedCampaign =
-                    CampaignRef{m_campaignMap.campaign()->id, m_campaignMap.selectedMission()};
-                return request;
-            }
-            case CampaignMapAction::Back:
-                show(Page::Campaigns);
-                break;
-            case CampaignMapAction::None:
-                break;
-            }
-            break;
+            return updateCampaignMap(update);
         case Page::Options:
-            if (input.wasPressed(platform::Key::Escape)) {
-                show(Page::Main);
-                return {
-                    .kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}, .savePath = {}};
-            }
-            switch (m_options.update(m_tree, update)) {
-            case OptionsAction::Back:
-                show(Page::Main);
-                return {
-                    .kind = MenuRequest::Kind::SettingsClosed, .match = {}, .language = {}, .savePath = {}};
-            case OptionsAction::Language:
-            case OptionsAction::FullFonts: // the same reload, on the language in use
-                return {.kind = MenuRequest::Kind::LanguageChosen,
-                        .match = {},
-                        .language = m_options.language(),
-                        .savePath = {}};
-            case OptionsAction::DeveloperMode:
-                return {.kind = MenuRequest::Kind::DeveloperModeChanged,
-                        .match = {},
-                        .language = {},
-                        .savePath = {}};
-            case OptionsAction::None:
-                break;
-            }
-            break;
+            return updateOptions(update);
         case Page::ServerList:
-            if (input.wasPressed(platform::Key::Escape) && !m_serverList.popupOpen()) {
-                m_serverList.remember(m_tree);
-                show(Page::Main);
-                break;
-            }
-            switch (m_serverList.update(m_tree, update, input)) {
-            case ServerListAction::Back:
-                show(Page::Main);
-                break;
-            case ServerListAction::Host: {
-                // No network yet: the lobby opens as a host of a room on this machine, the shell's when
-                // external, else the page's own.
-                const HostRequest& request = m_serverList.hostRequest();
-                showLobby(LobbyRole::Host,
-                          {.serverName = request.name,
-                           .roomIndex = 0,
-                           .address = "127.0.0.1",
-                           .port = request.port,
-                           .description = {},
-                           .password = {}},
-                          offlineLobby(m_serverList.playerName(m_tree), m_hostFlagSprite), m_externalLobby);
-                if (m_externalLobby) {
-                    return {.kind = MenuRequest::Kind::LobbyOpened,
-                            .match = {},
-                            .language = {},
-                            .savePath = {},
-                            .lobby = {}};
-                }
-                break;
-            }
-            case ServerListAction::None:
-                break;
-            }
-            break;
+            return updateServerList(update, input);
         case Page::Lobby:
-            // No Esc: as in Remake only Back leaves the lobby.
-            if (m_lobby.update(m_tree, input, update) == LobbyAction::Back) {
-                show(Page::ServerList);
-                m_serverList.showMessage(m_tree, m_lobby.disconnectText());
-                if (m_lobby.external()) {
-                    // What was asked in the same frame goes nowhere: the room is dropped.
-                    static_cast<void>(m_lobby.takeRequests());
-                    return {.kind = MenuRequest::Kind::LobbyLeft,
-                            .match = {},
-                            .language = {},
-                            .savePath = {},
-                            .lobby = {}};
-                }
-            }
-            if (std::vector<LobbyRequest> requests = m_lobby.takeRequests(); !requests.empty()) {
-                return {.kind = MenuRequest::Kind::LobbyRequests,
-                        .match = {},
-                        .language = {},
-                        .savePath = {},
-                        .lobby = std::move(requests)};
-            }
-            break;
+            return updateLobby(input, update);
         case Page::Error:
-            if (input.wasPressed(platform::Key::Escape) || m_error.update(update) == ErrorAction::Back) {
-                show(Page::Main);
-            }
-            break;
+            return updateError(update);
         case Page::Loading:
         case Page::Count:
             break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateMain(const ui::UiUpdate& update) {
+        switch (m_main.update(update)) {
+        case MainAction::SinglePlayer:
+            show(Page::SinglePlayer);
+            break;
+        case MainAction::Multiplayer:
+            show(Page::ServerList);
+            break;
+        case MainAction::Options:
+            show(Page::Options);
+            break;
+        case MainAction::Quit:
+            return request(MenuRequest::Kind::Quit);
+        case MainAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateSinglePlayer(const ui::UiUpdate& update) {
+        switch (m_single.update(update)) {
+        case SinglePlayerAction::Campaigns:
+            show(Page::Campaigns);
+            break;
+        case SinglePlayerAction::PlaySingleMap:
+            show(Page::SingleMap);
+            break;
+        case SinglePlayerAction::LoadSave:
+            show(Page::Load);
+            break;
+        case SinglePlayerAction::Back:
+            return back();
+        case SinglePlayerAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateLoad(const ui::UiUpdate& update) {
+        switch (m_load.update(m_tree, update)) {
+        case LoadAction::Load: {
+            MenuRequest result = request(MenuRequest::Kind::LoadSave);
+            result.savePath = m_load.selectedPath();
+            return result;
+        }
+        case LoadAction::Back:
+            return back();
+        case LoadAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateSingleMap(const ui::UiUpdate& update) {
+        switch (m_singleMap.update(m_tree, update)) {
+        case SingleMapAction::Start: {
+            MenuRequest result = request(MenuRequest::Kind::StartMission);
+            result.match.mapPath = m_singleMap.selectedMapPath();
+            result.match.fightMode = m_singleMap.selectedFightMode();
+            result.match.hand = m_singleMap.selectedHand();
+            result.match.color = m_singleMap.selectedColor();
+            result.match.dynamicFog = m_singleMap.selectedDynamicFog(); // ADR-0029
+            return result;
+        }
+        case SingleMapAction::Back:
+            return back();
+        case SingleMapAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateCampaigns(const ui::UiUpdate& update) {
+        switch (m_campaigns.update(m_tree, update)) {
+        case CampaignsAction::Start:
+            m_campaignMap.open(m_tree, *m_campaigns.selected());
+            show(Page::CampaignMap);
+            break;
+        case CampaignsAction::Back:
+            return back();
+        case CampaignsAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateCampaignMap(const ui::UiUpdate& update) {
+        switch (m_campaignMap.update(m_tree, update)) {
+        case CampaignMapAction::Start: {
+            // The hand is the mission file's own first human one (hand left empty).
+            MenuRequest result = request(MenuRequest::Kind::StartMission);
+            result.match.mapPath = m_campaignMap.selectedMapPath();
+            m_startedCampaign = CampaignRef{m_campaignMap.campaign()->id, m_campaignMap.selectedMission()};
+            return result;
+        }
+        case CampaignMapAction::Back:
+            return back();
+        case CampaignMapAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateOptions(const ui::UiUpdate& update) {
+        switch (m_options.update(m_tree, update)) {
+        case OptionsAction::Back:
+            return back();
+        case OptionsAction::Language:
+        case OptionsAction::FullFonts: { // the same reload, on the language in use
+            MenuRequest result = request(MenuRequest::Kind::LanguageChosen);
+            result.language = m_options.language();
+            return result;
+        }
+        case OptionsAction::DeveloperMode:
+            return request(MenuRequest::Kind::DeveloperModeChanged);
+        case OptionsAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateServerList(const ui::UiUpdate& update, const platform::Input& input) {
+        switch (m_serverList.update(m_tree, update, input)) {
+        case ServerListAction::Back:
+            return back();
+        case ServerListAction::Host: {
+            // No network yet: the lobby opens as a host of a room on this machine, the shell's when
+            // external, else the page's own.
+            const HostRequest& host = m_serverList.hostRequest();
+            showLobby(LobbyRole::Host,
+                      {.serverName = host.name,
+                       .roomIndex = 0,
+                       .address = "127.0.0.1",
+                       .port = host.port,
+                       .description = {},
+                       .password = {}},
+                      offlineLobby(m_serverList.playerName(m_tree), m_hostFlagSprite), m_externalLobby);
+            if (m_externalLobby) {
+                return request(MenuRequest::Kind::LobbyOpened);
+            }
+            break;
+        }
+        case ServerListAction::None:
+            break;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateLobby(const platform::Input& input, const ui::UiUpdate& update) {
+        if (m_lobby.update(m_tree, input, update) == LobbyAction::Back) {
+            if (const MenuRequest left = back(); left.kind != MenuRequest::Kind::None) {
+                return left;
+            }
+        }
+        if (std::vector<LobbyRequest> requests = m_lobby.takeRequests(); !requests.empty()) {
+            MenuRequest result = request(MenuRequest::Kind::LobbyRequests);
+            result.lobby = std::move(requests);
+            return result;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateError(const ui::UiUpdate& update) {
+        if (m_error.update(update) == ErrorAction::Back) {
+            return back();
         }
         return {};
     }

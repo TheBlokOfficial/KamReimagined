@@ -31,14 +31,14 @@ Esc today: SP 144, Load 166 (`&& !m_load.popupOpen()`), SingleMap 184, Campaigns
 
 ## Spec rows to tick (N1 deliverables)
 
-- [ ] `std::optional<Page> backTarget(Page)` (tree: SP, Options, ServerList, Error -> Main; Load, SingleMap, Campaigns -> SP; CampaignMap -> Campaigns; Lobby -> ServerList; Main, Loading none)
-- [ ] `bool escapeLeaves(Page, bool modalActive)`
-- [ ] `MenuRequest back()` with leave effects (Options SettingsClosed; ServerList remember; external Lobby drop requests + message + LobbyLeft; non-external Lobby: message only)
-- [ ] one Esc rule before the dispatch, `modalActive()` read before the page update; the 8 Esc blocks and 2 `popupOpen()` guards removed
-- [ ] ten private `updateX` functions, `switch` is a short dispatcher
-- [ ] `request(Kind)` helper replaces the 11 literals
-- [ ] `tests/menu/navigation_test.cpp` registered: every page except Main and Loading has a target; following targets from any page reaches Main with no cycle; `escapeLeaves(Lobby, false)` false; `escapeLeaves(p, true)` false for every p (iterate Page 0..Count-1)
-- [ ] behaviour unchanged except Back on the server list now remembers; shell and `MenuRequest` untouched; Lobby branch semantics unchanged (9a conflict rule, spec :197)
+- [x] `std::optional<Page> backTarget(Page)` (tree: SP, Options, ServerList, Error -> Main; Load, SingleMap, Campaigns -> SP; CampaignMap -> Campaigns; Lobby -> ServerList; Main, Loading none)
+- [x] `bool escapeLeaves(Page, bool modalActive)`
+- [x] `MenuRequest back()` with leave effects (Options SettingsClosed; ServerList remember; external Lobby drop requests + message + LobbyLeft; non-external Lobby: message only)
+- [x] one Esc rule before the dispatch, `modalActive()` read before the page update; the 8 Esc blocks and 2 `popupOpen()` guards removed
+- [x] ten private `updateX` functions, `switch` is a short dispatcher
+- [x] `request(Kind)` helper replaces the 11 literals
+- [x] `tests/menu/navigation_test.cpp` registered: every page except Main and Loading has a target; following targets from any page reaches Main with no cycle; `escapeLeaves(Lobby, false)` false; `escapeLeaves(p, true)` false for every p (iterate Page 0..Count-1)
+- [x] behaviour unchanged except Back on the server list now remembers; shell and `MenuRequest` untouched; Lobby branch semantics unchanged (9a conflict rule, spec :197)
 - [ ] hand check list for the owner (spec :172-177)
 
 ## Size
@@ -54,3 +54,12 @@ Total about 1160 lines of the ~1350 allowed: fits, with ~190 to spare. Tight if 
 
 Seam 1 (green): navigation.hpp/.cpp with `Page` moved out, `backTarget`, `escapeLeaves`, the test and CMake; `menu.cpp` unchanged except using the namespace `Page` (read ~300, write ~110).
 Seam 2 (green): `back()`, Esc rule, `request(Kind)`, `updateX` split (read ~560, write ~400).
+
+## As built
+
+- `Page`, `backTarget` and `escapeLeaves` live in the public header `include/kr/menu/navigation.hpp` (not a private `src/` header): `menu.hpp` needs `Page` for its members, and a public header cannot include a private one. Implementation in `src/navigation.cpp`; test in `tests/menu/navigation_test.cpp`.
+- `Menu::back()`, `Menu::request(Kind)` and ten `updateX` are private; `update()` is the Esc rule plus an 11-line dispatcher. `MenuRequest` and `src/game/` untouched.
+- Intended visible change: Back on the server list now saves its fields, like Esc.
+- Lobby: non-external Back with requests taken the same frame still returns them as before.
+- Checks: `tools/check.ps1 -Filter menu` 48/48, full quick suite 1466/1466, clang-format applied.
+- Left unticked: the owner's hand check list.

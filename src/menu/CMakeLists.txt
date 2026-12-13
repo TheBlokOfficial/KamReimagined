@@ -18,6 +18,7 @@ kr_add_module(menu
         src/location_color.cpp
         src/main_page.cpp
         src/menu.cpp
+        src/navigation.cpp
         src/options_page.cpp
         src/player_name.cpp
         src/players_panel.cpp
