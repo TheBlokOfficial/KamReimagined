@@ -3,8 +3,8 @@
 #include "test_logger.hpp"
 
 #include <kr/ai/classic_controller.hpp>
-#include <kr/content/controller_set.hpp>
 #include <kr/content/match_assembly.hpp>
+#include <kr/host/controller_set.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -153,23 +153,23 @@ TEST_CASE("a campaign mission's AI hands walk idle groups to their defence posit
     request.mapPath = fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "Campaigns" / "The Shattered Kingdom" /
                       "TSK19" / "TSK19.map";
     request.seed = kSeed;
-    const auto run = [&](kr::content::ControllerSet& controllers) {
+    const auto run = [&](kr::host::ControllerSet& controllers) {
         auto assembled =
             kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
         INFO(assembled.error);
         REQUIRE(assembled.ok());
         controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
-            kr::content::makeControllers(assembled.setup->aiSetups, data->sim.aiTactics));
+            kr::host::makeControllers(assembled.setup->aiSetups, data->sim.aiTactics));
         REQUIRE_FALSE(controllers->empty());
         kr::sim::World world = std::move(assembled.setup->world);
-        const kr::content::CommandSource source = kr::content::controllerSource(controllers);
+        const kr::content::CommandSource source = kr::host::controllerSource(controllers);
         for (int tick = 0; tick < 2 * 27; ++tick) {
             source(world);
             world.tick();
         }
         return world;
     };
-    kr::content::ControllerSet controllers;
+    kr::host::ControllerSet controllers;
     const kr::sim::World world = run(controllers);
 
     int aiWalks = 0;
@@ -192,7 +192,7 @@ TEST_CASE("a campaign mission's AI hands walk idle groups to their defence posit
     }
     CHECK(held);
 
-    kr::content::ControllerSet again;
+    kr::host::ControllerSet again;
     CHECK(stateHash(run(again)) == stateHash(world));
 }
 

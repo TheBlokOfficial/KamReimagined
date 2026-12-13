@@ -3,8 +3,8 @@
 
 #include <kr/ai/classic_controller.hpp>
 #include <kr/ai/controller.hpp>
-#include <kr/content/controller_set.hpp>
 #include <kr/content/scenario_expect.hpp>
+#include <kr/host/controller_set.hpp>
 #include <kr/host/host.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
@@ -38,11 +38,6 @@ namespace {
     namespace fs = std::filesystem;
     using kr::content::CommandLogEntry;
     using kr::content::CommandSource;
-    using kr::content::ControllerSet;
-    using kr::content::controllerSource;
-    using kr::content::makeControllers;
-    using kr::content::restoreControllers;
-    using kr::content::saveControllers;
     using kr::content::SavedController;
     using kr::content::Scenario;
     using kr::content::ScenarioEvaluator;
@@ -55,6 +50,11 @@ namespace {
     using kr::content::testing::scenarioData;
     using kr::content::testing::stateHash;
     using kr::content::testing::UnitWatch;
+    using kr::host::ControllerSet;
+    using kr::host::controllerSource;
+    using kr::host::makeControllers;
+    using kr::host::restoreControllers;
+    using kr::host::saveControllers;
 
     std::vector<fs::path> scenarioFiles() {
         const fs::path dir = KR_TEST_SCENARIOS_DIR;

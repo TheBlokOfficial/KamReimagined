@@ -84,16 +84,15 @@ namespace kr::game {
     }
 
     void GameSession::setControllers(std::vector<ai::Assignment> controllers, bool newMatch) {
-        m_controllerSet = std::make_shared<std::vector<ai::Assignment>>(std::move(controllers));
-        m_controllers = content::controllerSource(m_controllerSet);
+        m_host.setControllers(std::move(controllers));
         if (newMatch) {
-            content::startCommandLoop(m_world, m_controllers);
+            // The commands wait in the scheduler; the first tick's turn seals them.
+            m_host.runControllers(m_world);
         }
     }
 
     std::vector<content::SavedController> GameSession::savedControllers() const {
-        return m_controllerSet ? content::saveControllers(*m_controllerSet)
-                               : std::vector<content::SavedController>{};
+        return m_host.savedControllers();
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
@@ -102,22 +101,23 @@ namespace kr::game {
         // in first, after the controllers' commands of the last tick and before the script's and the edit,
         // the order the player's commands had when they went into the queue directly: the sim applies the
         // queue sorted by hand only, so within a hand this order is the order commands run in.
-        content::runCommandTick(m_world, {.preTick =
-                                              [&](sim::World& world) {
-                                                  deliverTurns();
-                                                  if (m_driver) {
-                                                      m_driver->beforeTick(world);
-                                                  }
-                                                  beforeTick(world);
-                                              },
-                                          .log = &m_commandLog,
-                                          .observe =
-                                              [this](const sim::World& world) {
-                                                  if (m_driver) {
-                                                      m_driver->afterTick(world);
-                                                  }
-                                              },
-                                          .controllers = m_controllers});
+        content::runCommandTick(m_world,
+                                {.preTick =
+                                     [&](sim::World& world) {
+                                         deliverTurns();
+                                         if (m_driver) {
+                                             m_driver->beforeTick(world);
+                                         }
+                                         beforeTick(world);
+                                     },
+                                 .log = &m_commandLog,
+                                 .observe =
+                                     [this](const sim::World& world) {
+                                         if (m_driver) {
+                                             m_driver->afterTick(world);
+                                         }
+                                     },
+                                 .controllers = [this](sim::World& world) { m_host.runControllers(world); }});
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),

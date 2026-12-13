@@ -1,6 +1,7 @@
 kr_add_module(host
-        DEPS core sim net
+        DEPS core data sim ai content net
         SOURCES
+        src/controller_set.cpp
         src/host.cpp
         src/lobby_room.cpp
         src/turn_scheduler.cpp)

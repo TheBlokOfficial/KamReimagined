@@ -10,12 +10,12 @@
 
 #include <kr/ai/classic_controller.hpp>
 #include <kr/content/command_loop.hpp>
-#include <kr/content/controller_set.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/original_map.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/state_hasher.hpp>
+#include <kr/host/controller_set.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/command_codec.hpp>
 #include <kr/sim/plan_kind.hpp>
@@ -315,7 +315,7 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
 namespace {
 
     using kr::content::CommandLogEntry;
-    using kr::content::ControllerSet;
+    using kr::host::ControllerSet;
 
     constexpr std::uint32_t kLongTicks = 12000;   // 20 in-game minutes
     constexpr std::uint32_t kLongSaveAt = 6000;   // the fixed save, with the player's commands queued
@@ -426,10 +426,10 @@ namespace {
         kr::content::MatchSetup setup = assembleLongMission(dynamicFog);
         LongRun run{std::move(setup.world)};
         run.controllers = std::make_shared<std::vector<kr::ai::Assignment>>(
-            kr::content::makeControllers(setup.aiSetups, gameData().sim.aiTactics));
+            kr::host::makeControllers(setup.aiSetups, gameData().sim.aiTactics));
         REQUIRE_FALSE(run.controllers->empty());
         run.startSnapshot = kr::sim::saveWorld(run.world);
-        kr::content::startCommandLoop(run.world, kr::content::controllerSource(run.controllers));
+        kr::content::startCommandLoop(run.world, kr::host::controllerSource(run.controllers));
         return run;
     }
 
@@ -447,7 +447,7 @@ namespace {
                                                    },
                                                .log = &run.log,
                                                .observe = {},
-                                               .controllers = kr::content::controllerSource(run.controllers)};
+                                               .controllers = kr::host::controllerSource(run.controllers)};
         while (run.world.tickCount() < until) {
             kr::content::runCommandTick(run.world, sources);
             bool aiAttacked = false;
@@ -490,7 +490,7 @@ namespace {
         save.startSnapshot = run.startSnapshot;
         save.commandLog = run.log;
         save.world = kr::sim::saveWorld(run.world);
-        save.controllers = kr::content::saveControllers(*run.controllers);
+        save.controllers = kr::host::saveControllers(*run.controllers);
         return save;
     }
 
@@ -506,7 +506,7 @@ namespace {
         CHECK(loaded.save->controllers == save.controllers);
         CHECK(loaded.save->commandLog == save.commandLog);
         LongRun run{std::move(*loaded.world)};
-        auto restored = kr::content::restoreControllers(
+        auto restored = kr::host::restoreControllers(
             loaded.save->controllers, kr::ai::classicControllerFactory(gameData().sim.aiTactics), run.world);
         REQUIRE(restored.has_value());
         run.controllers = std::make_shared<std::vector<kr::ai::Assignment>>(std::move(*restored));
@@ -514,7 +514,7 @@ namespace {
         run.log = std::move(loaded.save->commandLog);
         REQUIRE(run.controllers->size() == save.controllers.size());
         CHECK(kr::sim::saveWorld(run.world) == save.world);
-        CHECK(kr::content::saveControllers(*run.controllers) == save.controllers);
+        CHECK(kr::host::saveControllers(*run.controllers) == save.controllers);
         return run;
     }
 
@@ -648,7 +648,7 @@ TEST_CASE("a campaign mission with AI, events and unlocks runs alike across the 
         CHECK(logFrom(c.log, from) == logFrom(a.log, from)); // the controllers' state is outside the hash
         CHECK(c.log == a.log);
         CHECK(kr::sim::saveWorld(c.world) == kr::sim::saveWorld(a.world));
-        CHECK(kr::content::saveControllers(*c.controllers) == kr::content::saveControllers(*a.controllers));
+        CHECK(kr::host::saveControllers(*c.controllers) == kr::host::saveControllers(*a.controllers));
     }
 
     // The start snapshot and the log replay to the same world with no controller running.

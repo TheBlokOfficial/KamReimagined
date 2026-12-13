@@ -95,8 +95,8 @@ drop button) belong to a room owner: the first human, passed on when they leave,
 In solo and with a host from the game the room owner is the local player.
 
 **Authority sim.** The host runs its own `sim::World` through `content::runCommandTick` without a window, as
-`ScenarioRun` does (`src/content/src/scenario_run.cpp:74`; closure `content ai sim data core` has no platform, render
-or GL, recon server-build §1). It serves controllers (`controller_set.cpp:18-25`), hash comparison, reconnect
+`ScenarioRun` does (`src/content/src/scenario_run.cpp:74`; closure `host content ai sim data net core` has no platform,
+render or GL, recon server-build §1). It serves controllers (`src/host/src/controller_set.cpp`), hash comparison, reconnect
 snapshots and server saves. In solo the host shares the client's world (Q8) and is stepped by `GameSession` on the frame
 thread: each step is one `runCommandTick` whose `observe` hook runs today's per-tick presentation step
 (`game_session.cpp:103-126`); the host never runs a tick without it (M2). On a server the worlds are separate.

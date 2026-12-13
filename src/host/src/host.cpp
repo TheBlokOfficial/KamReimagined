@@ -1,6 +1,7 @@
 #include <kr/host/host.hpp>
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 #include <variant>
 
@@ -55,6 +56,27 @@ namespace kr::host {
             return;
         }
         m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
+    }
+
+    void Host::setControllers(std::vector<ai::Assignment> controllers) {
+        m_controllers = std::make_shared<std::vector<ai::Assignment>>(std::move(controllers));
+    }
+
+    void Host::runControllers(const sim::World& world) {
+        host::runControllers(m_controllers, world,
+                             [this](const sim::IssuedCommand& issued) { submitController(issued); });
+    }
+
+    std::vector<content::SavedController> Host::savedControllers() const {
+        return m_controllers ? saveControllers(*m_controllers) : std::vector<content::SavedController>{};
+    }
+
+    void Host::submitController(const sim::IssuedCommand& issued) {
+        if (isTerrainEdit(issued.command)) {
+            ++m_dropped;
+            return;
+        }
+        m_scheduler.submit(issued.hand, net::kNoSeq, issued.command);
     }
 
     std::vector<SealedTurn> Host::seal(std::uint64_t nextKey) {
