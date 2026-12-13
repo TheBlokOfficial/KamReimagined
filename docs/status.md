@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| N1 | Faza 7 | Nawigacja menu: czyste `backTarget` i `escapeLeaves` z `navigation_test.cpp`, `back()` z pracą wyjścia, jedna reguła Esc, funkcje `updateX`, pomocnik `request(Kind)` ([ADR-0042](decisions/0042-menu-navigation.md); przed 7.1b-9a; [mapa](recon/menu-nav-recon/N1-map.md)) | 670/490 | | | |
 | 7.1b-9a | Faza 7 | Menu gracza w lobby; wyciszenie zapisane, filtr czatu z 7.3 (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 1000/215 | | | |
 | 7.1b-9b | Faza 7 | Pobieranie mapy: przycisk i pasek kilobajtów jak w Remake (L6; [mapa](recon/mp-menu-recon/7.1b-9-map.md); po 7.3, żeby było widoczne) | 800/170 | | | |
 | 7.4 | Faza 7 | Zestaw kontrolerów AI przenosi się do hosta; `content` traci link do `ai` | ? | | | |
