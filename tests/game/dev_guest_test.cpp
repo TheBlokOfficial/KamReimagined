@@ -17,6 +17,8 @@ namespace {
 
     constexpr net::PeerId kRoomPeer = 0;
     constexpr net::PeerId kOwnerPeer = 1;
+    constexpr int kDownloadFrames =
+        90 + 256 + 6; // click wait, 786432 / 3072 steps, and a few for the replies
 
     struct Fixture {
         net::LoopbackPair owner = net::makeLoopbackPair(kRoomPeer, kOwnerPeer);
@@ -76,7 +78,7 @@ TEST_CASE("The dev guest joins, readies, echoes a chat line once and is silent a
 
     fixture.ownerSend(
         net::LobbyRequest{.kind = net::LobbyRequestKind::SetMap, .row = 0, .value = 7, .text = "m"});
-    fixture.frames(guest, 4);
+    fixture.frames(guest, kDownloadFrames);
     const auto& slots = fixture.room.state().slots;
     const auto guestRow = static_cast<std::uint8_t>(
         std::ranges::find(slots, game::DevGuest::kGuestPeer, &net::LobbySlotState::peer) - slots.begin());
@@ -96,4 +98,45 @@ TEST_CASE("The dev guest joins, readies, echoes a chat line once and is silent a
     fixture.ownerSend(net::LobbyChatPost{.mode = net::LobbyChatMode::All, .target = 0, .text = "again"});
     fixture.frames(guest, 6);
     CHECK(fixture.echoes("again") == 0);
+}
+
+TEST_CASE(
+    "The dev guest lacks a map once per session, readies after the download and drops it on a map change",
+    "[game][lobby][dev_guest]") {
+    Fixture fixture;
+    game::DevGuest guest(fixture.room, kRoomPeer);
+    fixture.frames(guest, 3);
+    const auto pick = [&](const char* key) {
+        fixture.ownerSend(
+            net::LobbyRequest{.kind = net::LobbyRequestKind::SetMap, .row = 0, .value = 7, .text = key});
+    };
+    const auto guestSlot = [&]() -> const net::LobbySlotState& { return fixture.room.state().slots[1]; };
+
+    pick("a");
+    fixture.frames(guest, 50);
+    CHECK(guestSlot().mapBytesTotal == 786432);
+    CHECK(guestSlot().mapBytesDone == 0);
+    CHECK_FALSE(guestSlot().ready);
+    fixture.frames(guest, 90);
+    CHECK(guestSlot().mapBytesDone > 0);
+    CHECK(guestSlot().mapBytesDone < guestSlot().mapBytesTotal);
+
+    pick("b"); // a map change drops the running download, and the new map is missing again
+    fixture.frames(guest, 3);
+    CHECK(guestSlot().mapBytesDone == 0);
+    CHECK(guestSlot().mapBytesTotal == 786432);
+    fixture.frames(guest, kDownloadFrames);
+    CHECK(guestSlot().mapBytesTotal == 0);
+    CHECK(guestSlot().ready);
+
+    pick("a"); // "a" never finished downloading, so it is missing
+    fixture.frames(guest, 3);
+    CHECK(guestSlot().mapBytesTotal == 786432);
+    fixture.frames(guest, kDownloadFrames);
+    CHECK(guestSlot().ready);
+
+    pick("b"); // already held: ready at once
+    fixture.frames(guest, 3);
+    CHECK(guestSlot().mapBytesTotal == 0);
+    CHECK(guestSlot().ready);
 }

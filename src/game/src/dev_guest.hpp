@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <set>
+#include <string>
 
 namespace kr::game {
 
@@ -16,8 +18,9 @@ namespace kr::game {
     // every chat line another peer posts with one "Echo: <text>" line (never to its own lines, so no loop).
     // It never plays the match and sends no intent. Not sim state.
     //
-    // The wire has no request for a peer to report a missing map (the room alone sets a slot's map download
-    // fields, and nothing does), so the guest always holds the map.
+    // So that the map download can be tried by hand, the guest lacks each map it has not "downloaded" earlier
+    // in its life (one lobby session): it reports the map missing (786432 bytes), waits 90 frames, sends 3072
+    // bytes of progress per frame and readies only when the download ends. A map it already holds is instant.
     class DevGuest {
     public:
         // The room's id for the guest's pair and the guest's own peer id; unique across the room's transports
@@ -41,6 +44,8 @@ namespace kr::game {
         [[nodiscard]] bool gone() const noexcept { return m_gone; }
 
     private:
+        enum class Phase : std::uint8_t { Holds, Report, Waiting, Downloading };
+
         void send(const net::Message& message);
 
         net::LoopbackPair m_link; // first: the room's end, second: the guest's
@@ -48,7 +53,12 @@ namespace kr::game {
         net::LobbyState m_state;                     // the last state received
         std::optional<std::size_t> m_row;            // the guest's row in m_state
         std::optional<std::uint32_t> m_readyAskedAt; // the state version the last ready request answered
-        bool m_seated = false;                       // the room's state has listed the guest
+        std::set<std::string> m_held;                // the maps the guest has "downloaded"
+        std::string m_mapKey;                        // the map the phase below is about
+        Phase m_phase = Phase::Holds;
+        std::uint32_t m_done = 0; // bytes of m_mapKey "received"
+        int m_waited = 0;         // frames spent in Waiting
+        bool m_seated = false;    // the room's state has listed the guest
         bool m_gone = false;
     };
 

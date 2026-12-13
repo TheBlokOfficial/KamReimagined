@@ -300,3 +300,46 @@ TEST_CASE("lobby room relays chat by mode", "[host]") {
     CHECK(fixture.guest.received().size() == 2);
     CHECK(fixture.room.state().version == 2);
 }
+
+TEST_CASE("lobby room tracks a guest's missing map, refuses bad reports and blocks Start until it arrives",
+          "[host]") {
+    Room fixture;
+    const auto missing = [](std::uint32_t bytes) { return request(LobbyRequestKind::MapMissing, 0, bytes); };
+    const auto progress = [](std::uint32_t bytes) {
+        return request(LobbyRequestKind::MapProgress, 0, bytes);
+    };
+
+    CHECK_FALSE(fixture.ask(fixture.guest, missing(1000))); // no map chosen yet
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    CHECK_FALSE(fixture.ask(fixture.guest, missing(0)));
+    CHECK_FALSE(fixture.ask(fixture.owner, missing(1000))); // the owner holds the map
+    CHECK_FALSE(fixture.ask(fixture.guest, progress(10)));  // nothing missing yet
+
+    REQUIRE(fixture.ask(fixture.guest, missing(1000)));
+    CHECK(fixture.room.state().slots[1].mapBytesTotal == 1000);
+    CHECK(fixture.room.state().slots[1].mapBytesDone == 0);
+    CHECK_FALSE(fixture.ask(fixture.guest, missing(1000)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+
+    REQUIRE(fixture.ask(fixture.guest, progress(400)));
+    CHECK(fixture.room.state().slots[1].mapBytesDone == 400);
+    CHECK_FALSE(fixture.ask(fixture.guest, progress(400)));
+    CHECK_FALSE(fixture.ask(fixture.guest, progress(300)));
+    CHECK_FALSE(fixture.ask(fixture.owner, progress(500)));
+
+    REQUIRE(fixture.ask(fixture.guest, progress(1000)));
+    CHECK(fixture.room.state().slots[1].mapBytesTotal == 0);
+    CHECK(fixture.room.state().slots[1].mapBytesDone == 0);
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+
+    // Start stays blocked while a ready guest lacks the map, and a map change zeroes the fields again.
+    REQUIRE(fixture.ask(fixture.guest, missing(500)));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    CHECK_FALSE(fixture.room.started());
+    REQUIRE(fixture.ask(fixture.guest, progress(200)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kFixedHash, "Maps/Fixed")));
+    CHECK(fixture.room.state().slots[1].mapBytesTotal == 0);
+    CHECK(fixture.room.state().slots[1].mapBytesDone == 0);
+    CHECK_FALSE(fixture.ask(fixture.guest, progress(300))); // a stale report of the old map
+}

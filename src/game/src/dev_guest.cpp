@@ -9,6 +9,11 @@ namespace kr::game {
     namespace {
 
         constexpr const char* kGuestName = "Guest";
+        // The simulated missing map: its size, the frames before the "click on Download" and the bytes per
+        // frame.
+        constexpr std::uint32_t kMapBytes = 786432;
+        constexpr int kClickFrames = 90;
+        constexpr std::uint32_t kStepBytes = 3072;
         constexpr const char* kEchoPrefix = "Echo: ";
 
         std::optional<std::size_t> rowOfPeer(const net::LobbyState& state, net::PeerId peer) {
@@ -61,8 +66,42 @@ namespace kr::game {
                 }
             }
         }
+        if (!m_row) {
+            return;
+        }
+        // Only another map restarts the pass; a new state version of the same map (an option) does not.
+        if (m_state.mapKey != m_mapKey) {
+            m_mapKey = m_state.mapKey;
+            m_done = 0;
+            m_waited = 0;
+            m_phase = m_mapKey.empty() || m_held.contains(m_mapKey) ? Phase::Holds : Phase::Report;
+        }
+        switch (m_phase) {
+        case Phase::Report:
+            send(net::LobbyRequest{
+                .kind = net::LobbyRequestKind::MapMissing, .row = 0, .value = kMapBytes, .text = {}});
+            m_phase = Phase::Waiting;
+            break;
+        case Phase::Waiting:
+            // The wait stands for the click on "Download".
+            if (++m_waited >= kClickFrames) {
+                m_phase = Phase::Downloading;
+            }
+            break;
+        case Phase::Downloading:
+            m_done += kStepBytes;
+            send(net::LobbyRequest{
+                .kind = net::LobbyRequestKind::MapProgress, .row = 0, .value = m_done, .text = {}});
+            if (m_done >= kMapBytes) {
+                m_held.insert(m_mapKey);
+                m_phase = Phase::Holds;
+            }
+            break;
+        case Phase::Holds:
+            break;
+        }
         // A new map or option takes the ready back (a new state version), so it is asked again per version.
-        if (m_row && !m_state.mapKey.empty() && !m_state.slots[*m_row].ready &&
+        if (m_phase == Phase::Holds && !m_mapKey.empty() && !m_state.slots[*m_row].ready &&
             m_readyAskedAt != m_state.version) {
             m_readyAskedAt = m_state.version;
             send(

@@ -200,6 +200,8 @@ namespace {
         return {LobbyJoin{.name = "Guest", .flag = 8},
                 LobbyRequest{.kind = LobbyRequestKind::SetMap, .row = 0, .value = 77, .text = "Maps/Other"},
                 LobbyRequest{.kind = LobbyRequestKind::Start},
+                LobbyRequest{.kind = LobbyRequestKind::MapMissing, .value = 786432},
+                LobbyRequest{.kind = LobbyRequestKind::MapProgress, .value = 3072},
                 LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 2, .text = "hello"},
                 LobbyStateMsg{.state = sampleLobbyState()},
                 LobbyStateMsg{},
@@ -306,7 +308,7 @@ TEST_CASE("a lobby text over the bound is refused", "[net]") {
 }
 
 TEST_CASE("a lobby enum or a team or colour out of range is refused", "[net]") {
-    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(12)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(14)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatPost{.mode = static_cast<LobbyChatMode>(4)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.mode = static_cast<LobbyChatMode>(4)})).has_value());
 
