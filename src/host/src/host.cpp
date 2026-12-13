@@ -98,4 +98,42 @@ namespace kr::host {
         return sealed;
     }
 
+    std::vector<SealedTurn> Host::sealNow(std::uint64_t nextKey) {
+        const bool held = m_scheduler.held();
+        m_scheduler.setHeld(false);
+        std::vector<SealedTurn> sealed = seal(nextKey);
+        m_scheduler.setHeld(held);
+        return sealed;
+    }
+
+    std::size_t Host::humanCount(const sim::World* world) const noexcept {
+        // A registered peer counts as connected: a peer cannot leave a match before remote peers exist.
+        return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world](const Peer& peer) {
+            return peer.hand != sim::kNoHand &&
+                   (world == nullptr || world->handOutcome(peer.hand) == sim::HandOutcome::Playing);
+        }));
+    }
+
+    bool Host::requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world) {
+        const auto bit = static_cast<std::size_t>(source);
+        if (on && !m_pauses.test(bit)) {
+            const bool gate =
+                source == PauseSource::Hold ? humanCount(nullptr) == 1 : humanCount(&world) <= 1;
+            if (m_owner != peer || !gate) {
+                return false;
+            }
+        }
+        m_pauses.set(bit, on);
+        m_scheduler.setHeld(m_pauses.any());
+        return true;
+    }
+
+    bool Host::requestSpeed(net::PeerId peer, int tenths, const sim::World& world) {
+        if (tenths <= 0 || m_owner != peer || humanCount(&world) > 1) {
+            return m_speed == tenths;
+        }
+        m_speed = tenths;
+        return true;
+    }
+
 }

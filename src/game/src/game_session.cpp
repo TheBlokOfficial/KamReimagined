@@ -58,14 +58,20 @@ namespace kr::game {
         return m_driver ? m_driver->verdict() : kNone;
     }
 
-    bool GameSession::advance(std::int64_t elapsedNs, int speed, const BeforeTick& beforeTick,
+    bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                               const AfterTick& afterTick) {
-        const FrameSteps steps = m_loop.advance(elapsedNs, speed);
+        if (m_host.paused()) {
+            holdFrame();
+            return false;
+        }
+        const FrameSteps steps = m_loop.advance(elapsedNs, m_host.speed());
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();
         m_frameEventTicks.clear();
-        for (int i = 0; i < steps.ticks && !m_outcomeHeld; ++i) {
+        // A held host seals no turn, so a tick run while paused would run without its turn and lose the
+        // intents sent for it; the hold after the deciding tick must stop the ticks still due this frame.
+        for (int i = 0; i < steps.ticks && !m_host.paused(); ++i) {
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
             for (const sim::WorldEvent& event : m_world.lastEvents()) {
                 if (m_outcome) {
@@ -77,7 +83,10 @@ namespace kr::game {
                            lost && lost->hand == m_localHand) {
                     m_outcome = sim::HandOutcome::Lost;
                 }
-                m_outcomeHeld = m_outcome.has_value();
+                if (m_outcome) {
+                    // Refused with more than one human: the result is kept and the match goes on.
+                    static_cast<void>(requestPause(host::PauseSource::Hold, true));
+                }
             }
         }
         return heightChanged;
@@ -104,7 +113,7 @@ namespace kr::game {
         content::runCommandTick(m_world,
                                 {.preTick =
                                      [&](sim::World& world) {
-                                         deliverTurns();
+                                         deliverTurns(false);
                                          if (m_driver) {
                                              m_driver->beforeTick(world);
                                          }
@@ -144,9 +153,13 @@ namespace kr::game {
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
     }
 
-    void GameSession::deliverTurns() {
+    void GameSession::deliverTurns(bool evenWhenPaused) {
         m_host.poll();
-        static_cast<void>(m_host.seal(m_world.tickCount()));
+        if (evenWhenPaused) {
+            static_cast<void>(m_host.sealNow(m_world.tickCount()));
+        } else {
+            static_cast<void>(m_host.seal(m_world.tickCount()));
+        }
         for (const net::Received& received : m_link.second->poll()) {
             const std::optional<net::Message> message = net::decodeMessage(received.bytes);
             const auto* bundle = message ? std::get_if<net::TurnBundle>(&*message) : nullptr;
@@ -182,7 +195,7 @@ namespace kr::game {
     }
 
     void GameSession::sealForSave() {
-        deliverTurns();
+        deliverTurns(true);
     }
 
     void GameSession::setLocalHand(std::uint8_t hand) {
@@ -190,8 +203,17 @@ namespace kr::game {
         m_outcome = decidedOutcome(m_world, hand);
         if (!m_peerAdded) {
             m_host.addPeer(*m_link.first, kPlayerPeer, hand);
+            m_host.setOwner(kPlayerPeer);
             m_peerAdded = true;
         }
+    }
+
+    bool GameSession::requestPause(host::PauseSource source, bool on) {
+        return m_host.requestPause(kPlayerPeer, source, on, m_world);
+    }
+
+    bool GameSession::requestSpeed(int tenths) {
+        return m_host.requestSpeed(kPlayerPeer, tenths, m_world);
     }
 
     void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,
