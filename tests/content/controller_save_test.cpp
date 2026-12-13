@@ -2,10 +2,10 @@
 
 #include <kr/ai/command_sink.hpp>
 #include <kr/ai/controller.hpp>
-#include <kr/content/controller_set.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/content/scenario.hpp>
 #include <kr/core/binary_stream.hpp>
+#include <kr/host/controller_set.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -63,7 +63,7 @@ namespace {
         std::uint32_t m_rng = 12'345;
     };
 
-    using kr::content::ControllerSet;
+    using kr::host::ControllerSet;
 
     ControllerSet freshControllers() {
         auto controllers = std::make_shared<std::vector<kr::ai::Assignment>>();
@@ -77,7 +77,7 @@ namespace {
     }
 
     ControllerSet restoreParts(const std::vector<SavedController>& parts, const kr::sim::World& world) {
-        auto restored = kr::content::restoreControllers(parts, makeCounting, world);
+        auto restored = kr::host::restoreControllers(parts, makeCounting, world);
         REQUIRE(restored.has_value());
         REQUIRE(restored->size() == parts.size());
         return std::make_shared<std::vector<kr::ai::Assignment>>(std::move(*restored));
@@ -99,7 +99,7 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     whole.world.setHandController(0, kr::sim::HandController::Ai); // a restore needs the hand to be the AI's
     std::vector<CommandLogEntry> wholeLog;
     {
-        kr::content::ScenarioRun run(whole, kr::content::controllerSource(freshControllers()), &wholeLog);
+        kr::content::ScenarioRun run(whole, kr::host::controllerSource(freshControllers()), &wholeLog);
         run.start();
         run.advance(kEnd);
     }
@@ -108,18 +108,17 @@ TEST_CASE("A resumed run's controllers issue what an uninterrupted run's do", "[
     first.world.setHandController(0, kr::sim::HandController::Ai);
     const ControllerSet firstControllers = freshControllers();
     std::vector<CommandLogEntry> firstLog;
-    kr::content::ScenarioRun firstRun(first, kr::content::controllerSource(firstControllers), &firstLog);
+    kr::content::ScenarioRun firstRun(first, kr::host::controllerSource(firstControllers), &firstLog);
     firstRun.start();
     firstRun.advance(kSaveTick);
     const std::vector<std::byte> saved = saveToMemory(first.world);
-    const std::vector<SavedController> parts = kr::content::saveControllers(*firstControllers);
+    const std::vector<SavedController> parts = kr::host::saveControllers(*firstControllers);
 
     kr::content::Scenario resumed = loadTestScenario("build_road_work");
     loadFromMemory(saved, resumed);
     std::vector<CommandLogEntry> resumedLog;
     {
-        kr::content::ScenarioRun run(resumed,
-                                     kr::content::controllerSource(restoreParts(parts, resumed.world)),
+        kr::content::ScenarioRun run(resumed, kr::host::controllerSource(restoreParts(parts, resumed.world)),
                                      &resumedLog); // no start(): loaded
         run.advance(kEnd - kSaveTick);
     }
@@ -150,7 +149,7 @@ TEST_CASE("Controllers that do not restore who plays fail the restore", "[conten
         return saved;
     };
     const auto restore = [&](const std::vector<SavedController>& parts) {
-        return kr::content::restoreControllers(parts, makeCounting, scenario.world);
+        return kr::host::restoreControllers(parts, makeCounting, scenario.world);
     };
 
     const auto both = restore({part(1, kKind), part(2, kKind)});

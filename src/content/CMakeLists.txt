@@ -1,9 +1,8 @@
 kr_add_module(content
-        DEPS core data sim ai
+        DEPS core data sim
         SOURCES
         src/campaign_catalog.cpp
         src/command_loop.cpp
-        src/controller_set.cpp
         src/map_catalog.cpp
         src/map_locations.cpp
         src/map_preview.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/host/controller_set.hpp>
 #include <kr/host/turn_scheduler.hpp>
 #include <kr/net/message.hpp>
 #include <kr/net/transport.hpp>
@@ -32,6 +33,18 @@ namespace kr::host {
         // message kind a peer does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
 
+        // The match's AI controllers (docs/design/multiplayer.md: an AI is a player of the host); replaces
+        // the ones set before.
+        void setControllers(std::vector<ai::Assignment> controllers);
+        // Runs the controllers on `world` as it is now, each command going to submitController(); call it
+        // after each tick, and once before the first tick of a new match.
+        void runControllers(const sim::World& world);
+        // The save container's parts of the controllers as they are now; empty for none.
+        [[nodiscard]] std::vector<content::SavedController> savedControllers() const;
+        // A controller's command goes to the scheduler under the controller's hand, like a peer's intent with
+        // no client number. A terrain edit is dropped, as from a peer.
+        void submitController(const sim::IssuedCommand& issued);
+
         // TurnScheduler::sealThrough(nextKey), each sealed turn sent to every peer as a TurnBundle whose
         // acks carry the client numbers of that peer's hand only. Returns the sealed turns.
         std::vector<SealedTurn> seal(std::uint64_t nextKey);
@@ -51,6 +64,7 @@ namespace kr::host {
 
         TurnScheduler m_scheduler;
         std::vector<Peer> m_peers; // in registration order, which is the order turns are sent in
+        ControllerSet m_controllers;
         std::size_t m_dropped = 0;
     };
 

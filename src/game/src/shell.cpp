@@ -4,7 +4,6 @@
 #include "speech_locale.hpp"
 
 #include <kr/ai/classic_controller.hpp>
-#include <kr/content/controller_set.hpp>
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/scenario.hpp>
@@ -20,6 +19,7 @@
 #include <kr/data/unit_voices.hpp>
 #include <kr/game/autosave.hpp>
 #include <kr/game/data_file_policy.hpp>
+#include <kr/host/controller_set.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
@@ -817,7 +817,7 @@ namespace kr::game {
         }
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
-                   content::makeControllers(aiSetups, m_assets.sim.aiTactics),
+                   host::makeControllers(aiSetups, m_assets.sim.aiTactics),
                    setup ? setup->startTile : std::nullopt);
         m_match->setCampaign(m_matchCampaign.has_value());
         if (restart) {
@@ -834,9 +834,9 @@ namespace kr::game {
         // load.
         std::optional<std::vector<ai::Assignment>> controllers;
         if (loaded.status == content::SaveStatus::Ok) {
-            controllers = content::restoreControllers(loaded.save->controllers,
-                                                      ai::classicControllerFactory(m_assets.sim.aiTactics),
-                                                      *loaded.world);
+            controllers =
+                host::restoreControllers(loaded.save->controllers,
+                                         ai::classicControllerFactory(m_assets.sim.aiTactics), *loaded.world);
         }
         if (!controllers) {
             pageText = "cannot load " + path.string();

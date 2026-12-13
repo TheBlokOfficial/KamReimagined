@@ -8,7 +8,6 @@
 #include "seen_view.hpp"
 
 #include <kr/content/command_loop.hpp>
-#include <kr/content/controller_set.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
@@ -64,9 +63,10 @@ namespace kr::game {
         // observes the world at tick 0 and after every tick. Call before the first advance().
         void setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver);
 
-        // The controllers that queue commands after every tick (ADR-0030); empty: none. With `newMatch` they
-        // also run once now, before the first tick; a loaded match passes false, since its saved queue
-        // already holds what they queued then. Call before the first advance().
+        // The controllers the host runs after every tick (ADR-0030, ADR-0041); empty: none. Their commands
+        // reach the world through the host's turns, like the player's. With `newMatch` they also run once
+        // now, before the first tick; a loaded match passes false, since its saved queue already holds what
+        // they queued then. Call before the first advance().
         void setControllers(std::vector<ai::Assignment> controllers, bool newMatch);
         // Their parts for a save (ADR-0030 "State"), as they are now; empty for none.
         [[nodiscard]] std::vector<content::SavedController> savedControllers() const;
@@ -251,9 +251,6 @@ namespace kr::game {
         NoticeLog m_notices;
         // The scenario's script, not world state; empty for a match without one.
         std::unique_ptr<ContentScenarioDriver> m_driver;
-        // The controllers the shared loop runs after every tick, not world state; empty for none yet.
-        content::ControllerSet m_controllerSet;
-        content::CommandSource m_controllers;
         // unit.dat (stat patches applied), for drawing units; empty when the file is missing.
         data::UnitDatFile m_unitDat;
         render::TerrainRenderer& m_terrainRenderer;

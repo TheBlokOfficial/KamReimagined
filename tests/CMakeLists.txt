@@ -274,6 +274,7 @@ kr_add_tests(content
         content/mission_fog_alliance_test.cpp
         content/player_view_test.cpp
         content/controller_save_test.cpp
+        content/controller_host_test.cpp
         content/state_hash_dump_test.cpp
         content/scenario_metrics_test.cpp
         content/save_file_test.cpp
