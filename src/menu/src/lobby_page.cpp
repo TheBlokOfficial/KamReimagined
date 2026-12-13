@@ -36,6 +36,10 @@ namespace kr::menu {
         constexpr std::uint32_t kBannedText = 766;
         constexpr std::uint32_t kPromoteRefusedText = 809;
 
+        // The simulated missing map of developer mode: 768 kB, received 3 kB per frame.
+        constexpr std::uint32_t kSimMapBytes = 786432;
+        constexpr std::uint32_t kSimStepBytes = 3072;
+
         // `line` with its "%s" replaced by `name`.
         std::string withName(std::string line, const std::string& name) {
             if (const std::size_t at = line.find("%s"); at != std::string::npos) {
@@ -53,12 +57,13 @@ namespace kr::menu {
 
     LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                          const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
-                         const content::ImportData& importData, const content::MapPreviewRules& previewRules)
+                         const content::ImportData& importData, const content::MapPreviewRules& previewRules,
+                         bool developerMode)
         : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
           m_disconnectText(texts.text(kDisconnectText)),
           m_spectatorsRefusedText(texts.text(kSpectatorsRefusedText)), m_kickedText(texts.text(kKickedText)),
           m_bannedText(texts.text(kBannedText)), m_promoteRefusedText(texts.text(kPromoteRefusedText)),
-          m_lastPassword(memory.lastPassword) {
+          m_lastPassword(memory.lastPassword), m_developerMode(developerMode) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
         tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
         m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);
@@ -135,6 +140,7 @@ namespace kr::menu {
         m_chat->setExternal(external);
         m_room = std::move(room);
         m_muted.clear();
+        m_simActive = false;
         m_playersModel = std::move(players);
         m_playersModel.passwordSet = !m_room.password.empty();
         applyMutes();
@@ -148,6 +154,30 @@ namespace kr::menu {
         m_setupPanel->setHost(tree, host);
         m_chat->showLatest(tree);
         refreshStart(tree);
+        refreshDownload(tree);
+    }
+
+    void LobbyPage::refreshDownload(ui::UiTree& tree) {
+        std::uint32_t done = 0;
+        std::uint32_t total = 0;
+        if (m_simActive) {
+            done = m_simDone;
+            total = kSimMapBytes;
+        } else {
+            const LobbySlot& mine =
+                m_playersModel
+                    .slots[static_cast<std::size_t>(std::clamp(m_playersModel.myRow, 0, kLobbySlots - 1))];
+            if (mine.kind == LobbySlotKind::Human) {
+                done = mine.downloadDone;
+                total = mine.downloadTotal;
+            }
+        }
+        const content::MapEntry* map = m_setupPanel->selectedMap();
+        m_setupPanel->showDownload(tree,
+                                   !m_playersModel.mapName.empty() ? m_playersModel.mapName
+                                   : map != nullptr                ? map->name
+                                                                   : std::string{},
+                                   done, total);
     }
 
     void LobbyPage::refreshStart(ui::UiTree& tree) {
@@ -162,6 +192,7 @@ namespace kr::menu {
         applyMutes();
         m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
         refreshStart(tree);
+        refreshDownload(tree);
     }
 
     LobbyAction LobbyPage::update(ui::UiTree& tree, const platform::Input& input,
@@ -179,7 +210,30 @@ namespace kr::menu {
             return LobbyAction::None;
         }
         const bool host = m_role == LobbyRole::Host;
+        if (m_developerMode) {
+            if (input.wasPressed(platform::Key::F9)) {
+                m_simActive = !m_simActive;
+                m_simRequested = false;
+                m_simDone = 0;
+            } else if (m_simActive && m_simRequested) {
+                m_simDone += kSimStepBytes;
+                m_simActive = m_simDone < kSimMapBytes;
+            }
+        }
         const SetupEvent setupEvent = m_setupPanel->update(tree, update);
+        if (setupEvent == SetupEvent::MapChanged) {
+            m_simActive = false; // a map change ends any transfer
+        } else if (setupEvent == SetupEvent::DownloadRequested) {
+            m_simRequested = m_simActive;
+            if (m_external && !m_simActive) {
+                m_requests.push_back({.kind = LobbyRequest::Kind::DownloadMap,
+                                      .players = {},
+                                      .text = {},
+                                      .value = 0,
+                                      .chatMode = ChatMode::All});
+            }
+        }
+        refreshDownload(tree);
         if (m_external) {
             if (setupEvent == SetupEvent::MapChanged) {
                 const content::MapEntry* map = m_setupPanel->selectedMap();

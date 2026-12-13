@@ -50,7 +50,8 @@ namespace kr::menu {
         // `memory` supplies the last remembered password; `mpMaps` are the maps the host can pick.
         LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                   const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
-                  const content::ImportData& importData, const content::MapPreviewRules& previewRules);
+                  const content::ImportData& importData, const content::MapPreviewRules& previewRules,
+                  bool developerMode = false);
 
         // The password last remembered in the room settings, for the settings file.
         [[nodiscard]] const std::string& lastPassword() const noexcept { return m_lastPassword; }
@@ -112,6 +113,9 @@ namespace kr::menu {
     private:
         // Enables the host's Start button by canStartMatch.
         void refreshStart(ui::UiTree& tree);
+        // Shows the Setup panel's transfer panel while the viewer's own slot lacks the map, or while the
+        // developer-mode simulation (F9) runs.
+        void refreshDownload(ui::UiTree& tree);
         // Sets LobbySlot::muted of the model from m_muted.
         void applyMutes();
         // Handles a player-menu event here when it is not for the room: Mute toggles the mute, Promote is
@@ -144,6 +148,12 @@ namespace kr::menu {
         std::string m_promoteRefusedText;
         std::set<std::uint32_t> m_muted; // ids of the muted humans; kept until the lobby is left
         std::string m_lastPassword;
+        // Developer mode: F9 pretends the viewer lacks the map (kSimMapBytes) so the transfer panel can be
+        // checked; the Download click then runs the progress locally. Page-local, never sent to the room.
+        bool m_developerMode;
+        bool m_simActive = false;
+        bool m_simRequested = false;
+        std::uint32_t m_simDone = 0;
         std::optional<RoomSettings> m_settingsPopup; // built last so that it draws over the page
     };
 

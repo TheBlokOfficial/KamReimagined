@@ -147,6 +147,7 @@ namespace kr::game {
     menu::LobbyPlayers lobbyPlayers(const net::LobbyState& state, net::PeerId self,
                                     const content::MapEntry* map, std::string_view locationFormat) {
         menu::LobbyPlayers players;
+        players.mapName = state.mapKey;
         for (std::size_t row = 0; row < playerRows(state); ++row) {
             const net::LobbySlotState& wire = state.slots[row];
             menu::LobbySlot& slot = players.slots[row];
@@ -232,6 +233,8 @@ namespace kr::game {
         case menu::LobbyRequest::Kind::Start:
             out.emplace_back(wireRequest(net::LobbyRequestKind::Start, 0, 0));
             break;
+        case menu::LobbyRequest::Kind::DownloadMap:
+            break; // the file transfer has no wire message yet
         }
         return out;
     }

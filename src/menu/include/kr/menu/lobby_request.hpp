@@ -20,7 +20,8 @@ namespace kr::menu {
             SetOptions, // host only; `value` = the match's game speed step 0..kLobbySpeedSteps
             SetReady,   // guest; `value` 1 = ready, 0 = not ready (the opposite of the row's current state)
             Chat,       // `chatMode`, `value` = the whispered row (Whisper only), `text` = the post
-            Start       // host only: the Start button was clicked while enabled
+            Start,      // host only: the Start button was clicked while enabled
+            DownloadMap // the viewer clicked "Download" for the chosen map he lacks; no wire message yet
         };
 
         Kind kind = Kind::Players;

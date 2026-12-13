@@ -29,6 +29,10 @@ namespace kr::menu {
         constexpr int kPreviewViewX = 39;
         constexpr int kPreviewViewY = 4;
         constexpr int kPreviewSize = 191;
+        // The transfer panel takes the preview panel's place; its button and bar share one spot.
+        constexpr int kTransferButtonHeight = 30;
+        constexpr int kTransferBarHeight = 24;
+        constexpr std::uint32_t kBytesPerKb = 1024;
         constexpr int kDescriptionY = 339;
         constexpr int kDescriptionHeight = 218;
         constexpr int kDescriptionRowHeight = 16;
@@ -40,6 +44,11 @@ namespace kr::menu {
         constexpr std::uint32_t kSizeText = 288;
         constexpr std::uint32_t kLocationText = 561;
         constexpr std::uint32_t kNoMapText = 540;
+        constexpr std::uint32_t kDownloadText = 736;
+        constexpr std::uint32_t kDownloadingText = 737;
+
+        // Shown in place of the map list for the Random type; Remake has it as a literal, not a libx text.
+        constexpr const char* kRandomMapName = "Randomly generated map";
 
         // The colour of the map rows, as Remake paints them (ABGR).
         constexpr std::uint32_t kRowColor = 0xFF9CF6FF;
@@ -63,8 +72,9 @@ namespace kr::menu {
                                      const content::MapCatalog& mpMaps, const content::ImportData& importData,
                                      const content::MapPreviewRules& previewRules)
         : m_maps(mpMaps.maps()), m_locationFormat(texts.text(kLocationText)),
-          m_noMapText(texts.text(kNoMapText)), m_defaultColors(content::defaultPlayerColors(importData)),
-          m_palette(importData.palette), m_previewRules(previewRules) {
+          m_noMapText(texts.text(kNoMapText)), m_downloadingText(texts.text(kDownloadingText)),
+          m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette),
+          m_previewRules(previewRules) {
         m_radio = tree.addRadioGroup({kMargin, kRadioY, kRadioWidth, kRadioHeight}, panel);
         tree.control(m_radio).font = ui::FontId::Metal;
         std::vector<std::string> items;
@@ -94,6 +104,13 @@ namespace kr::menu {
         tree.addBevel({kPreviewBevelX, 0, kPreviewBevelSize, kPreviewBevelSize}, m_previewPanel);
         m_previewView =
             tree.addMinimap({kPreviewViewX, kPreviewViewY, kPreviewSize, kPreviewSize}, m_previewPanel);
+        m_transferPanel = tree.addPanel({0, kPreviewPanelY, kPreviewPanelWidth, kPreviewPanelHeight}, panel);
+        tree.control(m_transferPanel).visible = false;
+        m_downloadButton = tree.addMenuButton({kMargin, 0, kRadioWidth, kTransferButtonHeight},
+                                              texts.text(kDownloadText), m_transferPanel);
+        m_downloadBar = tree.addPercentBar({kMargin, 0, kRadioWidth, kTransferBarHeight}, m_transferPanel);
+        tree.control(m_downloadBar).font = ui::FontId::Game;
+        tree.control(m_downloadBar).visible = false;
         m_description = tree.addMemo({kMargin, kDescriptionY, kRadioWidth, kDescriptionHeight},
                                      ui::FontId::Game, panel, kDescriptionRowHeight);
         buildOptions(tree, panel, texts);
@@ -179,12 +196,59 @@ namespace kr::menu {
         }
     }
 
+    void LobbySetupPanel::showDownload(ui::UiTree& tree, const std::string& mapName, std::uint32_t done,
+                                       std::uint32_t total) {
+        if (total == 0) {
+            if (m_missing) {
+                m_missing = false;
+                m_requested = false;
+                m_missingName.clear();
+                tree.control(m_transferPanel).visible = false;
+                tree.setRadioSelected(m_radio, m_setup.mapType);
+                showMap(tree);
+            }
+            return;
+        }
+        if (!m_missing || m_missingName != mapName) {
+            m_missing = true;
+            m_missingName = mapName;
+            tree.control(m_previewPanel).visible = false;
+            tree.control(m_previewView).visible = false;
+            tree.control(m_transferPanel).visible = true;
+            tree.control(m_drop).visible = false;
+            ui::Control& name = tree.control(m_mapName);
+            name.visible = true;
+            name.text = mapName;
+            tree.setMemoText(m_description, {});
+            tree.setRadioSelected(m_radio, 0);
+        }
+        layoutTransfer(tree, done, total);
+    }
+
+    void LobbySetupPanel::layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total) {
+        const bool barShown = m_requested || done > 0;
+        tree.control(m_downloadButton).visible = !barShown;
+        ui::Control& bar = tree.control(m_downloadBar);
+        bar.visible = barShown;
+        // Before the first chunk Remake's bar reads "0kb downloading... 0kb": the click reports a total of 1.
+        const bool started = done > 0;
+        bar.percent =
+            started ? static_cast<float>(static_cast<double>(done) / static_cast<double>(total)) : 0.0F;
+        bar.leftText = std::to_string(done / kBytesPerKb) + "kb ";
+        bar.text = started ? "/" : m_downloadingText;
+        bar.rightText = " " + std::to_string(started ? total / kBytesPerKb : 0U) + "kb";
+    }
+
     void LobbySetupPanel::showMap(ui::UiTree& tree) {
+        if (m_missing) {
+            return; // the transfer panel owns the name, description and preview until the map arrives
+        }
         const content::MapEntry* map = selectedMap();
-        tree.control(m_drop).visible = m_host;
+        const bool random = m_setup.mapType == static_cast<int>(LobbyMapType::Random);
+        tree.control(m_drop).visible = m_host && !random;
         ui::Control& name = tree.control(m_mapName);
-        name.visible = !m_host;
-        name.text = map != nullptr ? map->name : m_noMapText;
+        name.visible = !m_host || random;
+        name.text = random ? kRandomMapName : map != nullptr ? map->name : m_noMapText;
         tree.setMemoText(m_description, map != nullptr ? map->texts.bigDesc : std::string{});
         showPreview(tree);
     }
@@ -270,6 +334,16 @@ namespace kr::menu {
         }
         if (updateOptions(tree, update) && event == SetupEvent::None) {
             event = SetupEvent::OptionsChanged;
+        }
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.button == platform::MouseButton::Left && click.control == m_downloadButton &&
+                m_missing && !m_requested) {
+                m_requested = true;
+                layoutTransfer(tree, 0, 1);
+                if (event == SetupEvent::None) {
+                    event = SetupEvent::DownloadRequested;
+                }
+            }
         }
         return event;
     }

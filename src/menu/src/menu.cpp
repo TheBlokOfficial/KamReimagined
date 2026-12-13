@@ -44,7 +44,7 @@ namespace kr::menu {
                  fingerprint, memory.lastSave, log),
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
           m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory, mpMaps, importData,
-                  previewRules) {
+                  previewRules, developerMode) {
         for (const data::LocaleInfo& locale : languages.locales) {
             if (locale.code == languages.current) {
                 m_hostFlagSprite = locale.flagSpriteId;
