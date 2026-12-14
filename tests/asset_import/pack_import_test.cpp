@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <random>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -40,12 +41,27 @@ namespace {
         R"({"source": "Houses_a.rxx", "provenance": "original", "basis": "checked",
             "ranges": [{"from": 5, "to": 7, "provenance": "remake"}]})";
 
-    fs::path freshDir(const std::string& name) {
-        const fs::path dir = fs::temp_directory_path() / name;
-        std::error_code ignored;
-        fs::remove_all(dir, ignored);
-        return dir;
-    }
+    // An empty directory under the system temp dir, removed on destruction. The name carries a random suffix
+    // because test runs from several checkouts share one temp dir and would otherwise clobber each other.
+    struct FreshDir {
+        fs::path path;
+
+        explicit FreshDir(const std::string& name) {
+            std::random_device random;
+            path = fs::temp_directory_path() /
+                   (name + "_" + std::to_string(random()) + std::to_string(random()));
+            std::error_code ignored;
+            fs::remove_all(path, ignored);
+        }
+
+        FreshDir(const FreshDir&) = delete;
+        FreshDir& operator=(const FreshDir&) = delete;
+
+        ~FreshDir() {
+            std::error_code ignored;
+            fs::remove_all(path, ignored);
+        }
+    };
 
 }
 
@@ -108,8 +124,10 @@ TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path first = freshDir("kr_pack_import_a");
-    const fs::path second = freshDir("kr_pack_import_b");
+    const FreshDir firstDir("kr_pack_import_a");
+    const FreshDir secondDir("kr_pack_import_b");
+    const fs::path& first = firstDir.path;
+    const fs::path& second = secondDir.path;
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, first).empty());
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, second).empty());
     for (const char* name :
@@ -129,7 +147,8 @@ TEST_CASE("the palette read from the pack equals the one read from the install",
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path dir = freshDir("kr_pack_import_palette");
+    const FreshDir freshPalette("kr_pack_import_palette");
+    const fs::path& dir = freshPalette.path;
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
     const auto pack = kr::data::readPack(dir / "defines.krpk");
     INFO(pack.message);
@@ -146,7 +165,8 @@ TEST_CASE("the define payloads read from the pack equal the ones read from the i
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path dir = freshDir("kr_pack_import_defines");
+    const FreshDir freshDefines("kr_pack_import_defines");
+    const fs::path& dir = freshDefines.path;
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
     const auto pack = kr::data::readPack(dir / "defines.krpk");
     INFO(pack.message);
@@ -185,7 +205,8 @@ TEST_CASE("the texts and fonts read from the packs equal the ones read from the 
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path dir = freshDir("kr_pack_import_texts");
+    const FreshDir freshTexts("kr_pack_import_texts");
+    const fs::path& dir = freshTexts.path;
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
     const fs::path data = fs::path(kamDir()) / "data";
 
@@ -240,7 +261,8 @@ TEST_CASE("the sprite packs read equal the archives read from the install", "[as
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path dir = freshDir("kr_pack_import_sprites");
+    const FreshDir freshSprites("kr_pack_import_sprites");
+    const fs::path& dir = freshSprites.path;
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
     struct Source {
         const char* pack;
@@ -271,7 +293,8 @@ TEST_CASE("the sound bank read from the pack equals the one read from the instal
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
-    const fs::path dir = freshDir("kr_pack_import_sounds");
+    const FreshDir freshSounds("kr_pack_import_sounds");
+    const fs::path& dir = freshSounds.path;
     REQUIRE(kr::asset_import::importPacks(kamDir(), KR_ASSETS_DIR, dir).empty());
     const auto fromPack = kr::data::readSoundPack(dir / "sounds.krpk");
     INFO(fromPack.message);
