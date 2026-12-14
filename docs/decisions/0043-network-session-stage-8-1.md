@@ -1,8 +1,8 @@
 # ADR-0043: Network session, stage 8.1 (changes ADR-0041)
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
-- **Decided by:** TODO (owner)
+- **Decided by:** owner, 2026-12-14
 - **Design:** [network-session.md](../design/network-session.md) (sections 1-9; review in
   [network-session-review.md](../design/reviews/network-session-review.md))
 
@@ -40,8 +40,11 @@ path, catch-up, the transport and the choice of library. This ADR records them; 
 8. **Library and bounds.** ENet alone, `zpl-c` v2.7.3 at `0f2cd89ece8d2c626d5aaef3a748ea888de388d8`. Compression lives
    in `data`, the snapshot in `content`, start, routing and pacing in `host`. The snapshot is one deflated message;
    packets are capped at 16 MB, inflate at 64 MB, no own chunking. The 8.8 rejoin snapshot inherits these bounds.
-9. **Open, owner decision pending:** the remote player's extra command lag (about one RTT more than the host player's;
-   network-session.md section 11, question 1).
+9. **Remote command lag.** A remote player's commands lag about one RTT more than the host player's (Remake: equal for
+   all; network-session.md section 11, question 1). Accepted for 8.1 as deviation
+   [#96](../design/deviations.md#d96) and equalised in 8.4.
+10. **Packaging.** `tools/package.ps1` refuses a dirty tree (tracked files, as the build label counts them) and an
+    `unknown` label, so player packages never carry a dirty or unknown label.
 
 ## Alternatives considered
 - Each peer assembles the match from `MatchStart` (0041 and multiplayer.md): a second code path for the start state and
