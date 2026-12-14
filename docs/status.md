@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 38/42 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 39/44 | w toku |
 
 ## Plasterki
 
@@ -53,11 +53,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.7 | Faza 7 | `Viewpoint` zamiast `localHand`; oglądanie po porażce | 600/200 | w toku | 188 | |
 | 7.8 | Faza 7 | Sprawdzanie celów czeka, aż każda ręka postawi pierwszy magazyn (Remake); scenariusz | 800/265 | | | |
 | 7.9a | Faza 7 | Panel Setup lobby i Start czytają stan pokoju (mapa, prędkość) | 700/150 | w toku | 188 | |
 | 7.9b | Faza 7 | Powrót do lobby z wyników zachowuje sloty z nowym seedem | 1050/260 | | | |
-| 7.9c | Faza 7 | Linie MP „X wygrał / przegrał” dla każdej ręki (po 7.7) | 550/130 | | | |
+| 7.9c | Faza 7 | Linie MP „X wygrał / przegrał” dla każdej ręki (po 7.7) | 550/130 | w toku | 188 | |
 | 7.10 | Faza 7 | Host bez grafiki (`server` bez sieci): długi bieg determinizmu, logi, hasz co 10 ticków | 350/470 | w toku | 188 | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
