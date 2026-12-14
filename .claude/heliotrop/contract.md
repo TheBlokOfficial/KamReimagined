@@ -52,6 +52,8 @@ per area for fixes, a full check, then the marker moves. Every end report states
 
 context-budget: opus 150k, sonnet 150k
 
+agent-model: researcher sonnet, verifier sonnet, doc-writer sonnet
+
 **Knowledge documents.** Subsystem trees (D1–D9) are written only when a concrete slice needs one, never ahead.
 
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
