@@ -173,3 +173,30 @@ Run each on an otherwise idle machine, via `tools/check.ps1` for the real path, 
 
 Decide on lld by step 5 and ccache by steps 2 and 3. Verify the lld output with the quick suite and one launch of
 `kam_reimagined.exe`, since a mis-linked MinGW binary can start and then crash (reported in the search above).
+
+## 9. Measurements (slice 1, 2026-12-14)
+
+12 logical cores, GCC 15.2 (CLion MinGW), ccache 4.14.4, Debug, machine otherwise idle. "Before" is `main` without the
+slice (ninja default -j14, no ccache); "after" is the slice (`check.ps1` caps ninja at -j6, ccache launcher on).
+
+| # | Measure | Before | After |
+|---|---|---|---|
+| 1 | Cold build (empty ccache) | 154 s (1253 steps) | 202 s (719 steps) |
+| 2 | Cold build in a fresh slot, ccache warm | n/a | 131 s (40% hits) |
+| 3 | Warm, one `.cpp` in `sim` touched, `kr_sim_tests` | 4.8 s | 3.6 s |
+| 5 | Link `kr_content_tests` (exe deleted) | 3.4 s | 4.1 s (GNU ld, unchanged) |
+| 7 | Quick suite (1485 tests) | 63 s (-j4) | 55 s (-j6), 56 s (-j4) |
+| 6 | `kam_reimagined_data` no-op | 0.07 s | not repeated |
+
+Findings.
+- The "12-15 min fresh worktree" figure comes from contention; alone, a cold build is 2.5-3.5 min. Linking is 3-4 s, so
+  lld (slice 2) gains at most a few seconds per link.
+- ccache rejected every compile at first ("unsupported compiler option"): CMake's C++20 module scanning adds
+  `-fmodules-ts -fmodule-mapper -fdeps-format` to each command. `CMAKE_CXX_SCAN_FOR_MODULES OFF` fixes it (no modules
+  are used) and removes ~530 scan steps.
+- A cold build with ccache costs ~30% over none at -j6 versus -j14 (cache writes, lower -j); the gain comes on later
+  builds. A second slot at another path hits only 40%: the test sources miss because `assert` and Catch2 embed the
+  absolute `__FILE__`. `-ffile-prefix-map=<root>=.` with `CCACHE_SLOPPINESS=file_macro` gave the same 40% (tried, not
+  kept); the cause of the misses is not pinned down.
+- `build_info.hpp` is included only by `src/core/src/version.cpp`: no change needed.
+- Not measured: header-change rebuild (4), two concurrent slots (8).
