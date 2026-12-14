@@ -65,7 +65,9 @@ try {
     $buildArgs = if ($usePreset) { @("--build", "--preset", $Config) } else { @("--build", $BuildDir) }
     $buildArgs += @("-j", $jobs)
     if ($Target) { $buildArgs += @("--target", $Target) }
-    $buildLog = Join-Path $env:TEMP ("kr_build_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")
+    # The checkout's folder name keeps logs of parallel runs from different checkouts apart.
+    $checkoutTag = (Split-Path -Leaf (Get-Location).ProviderPath.TrimEnd('\', '/')) -replace '[^A-Za-z0-9._-]', '_'
+    $buildLog = Join-Path $env:TEMP ("kr_build_" + $checkoutTag + "_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")
     cmake @buildArgs > $buildLog 2>&1
     if ($LASTEXITCODE -ne 0) {
         # Show the compiler and linker errors here so nobody needs to bypass the queue to see them.
@@ -92,7 +94,7 @@ try {
         if (-not $usePreset -and -not $Full) { $testArgs += @("-LE", "slow|gpu") }
         if ($Filter) { $testArgs += @("-R", $Filter) }
         $testArgs += "--no-tests=error"
-        $log = Join-Path $env:TEMP ("kr_ctest_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")
+        $log = Join-Path $env:TEMP ("kr_ctest_" + $checkoutTag + "_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")
         ctest @testArgs > $log 2>&1
         $code = $LASTEXITCODE
         Select-String -Path $log -Pattern "tests passed|\(Failed\)|\(Timeout\)|Total Test time" | ForEach-Object { $_.Line }
