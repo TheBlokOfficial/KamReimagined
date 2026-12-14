@@ -84,6 +84,7 @@ namespace kr::game {
         struct RestoredStart {
             std::vector<std::byte> snapshot;
             std::vector<content::CommandLogEntry> log;
+            content::SavedTurns turns;
             content::SaveCamera camera;
             std::vector<std::uint32_t> deletedMessages;
             NoticeLog notices;

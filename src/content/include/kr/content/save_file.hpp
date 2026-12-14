@@ -16,13 +16,13 @@
 #include <vector>
 
 // The save container (ADR-0024 "Save container and compatibility"): one `<name>.krsave` file holding a
-// header, the session, the starting snapshot, the command log, the current world and the AI controllers. Each
-// part is a length-prefixed block, so the Load list reads the header alone.
+// header, the session, the starting snapshot, the command log, the current world, the AI controllers and the
+// host's turns sealed ahead. Each part is a length-prefixed block, so the Load list reads the header alone.
 namespace kr::content {
 
     // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission,
-    // 6: message log, 7: house rows and the text of each message log row
-    inline constexpr std::uint32_t kSaveContainerVersion = 7;
+    // 6: message log, 7: house rows and the text of each message log row, 8: the host's turns sealed ahead
+    inline constexpr std::uint32_t kSaveContainerVersion = 8;
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -115,6 +115,30 @@ namespace kr::content {
         friend bool operator==(const SavedController&, const SavedController&) = default;
     };
 
+    // The largest input delay D a save holds, in ticks: the top of Remake's adaptive network delay. A bound
+    // on the loader's work, since a load recreates every turn sealed ahead.
+    inline constexpr std::uint32_t kMaxSavedTurnDelay = 32;
+
+    // The match host's turns the world's queue does not hold yet at the saved tick T (docs/design/
+    // multiplayer.md "Scheduler invariants"): at a delay D above 1 the host has already sealed turns for
+    // ticks after T, and intents can wait for a turn. Outside the world blob and its hash; a load hands them
+    // back to the host, so each turn still runs at the tick it was sealed for. The default is a save at
+    // D = 1 with nothing ahead.
+    struct SavedTurns {
+        std::uint32_t delay = 1; // the host's D, 1 to kMaxSavedTurnDelay
+        // How many turns are sealed for the ticks after T: those of ticks T + 1 to T + sealedAhead, below
+        // kMaxSavedTurnDelay. The turn of T itself is already in the world's queue.
+        std::uint32_t sealedAhead = 0;
+        // The commands of those turns, as the command log keeps them: one entry per turn with commands, by
+        // rising tick; a turn without an entry is empty.
+        std::vector<CommandLogEntry> sealed;
+        // sim::encodeCommands() of the intents waiting for the next turn, in arrival order; no bytes for
+        // none.
+        std::vector<std::byte> waiting;
+
+        friend bool operator==(const SavedTurns&, const SavedTurns&) = default;
+    };
+
     struct SaveFile {
         SaveHeader header;
         SaveSession session;
@@ -123,6 +147,7 @@ namespace kr::content {
         std::vector<std::byte> world; // sim::saveWorld() at the saved tick
         // The AI hands' controllers at the saved tick, one per hand; outside the world blob and its hash.
         std::vector<SavedController> controllers;
+        SavedTurns turns;
     };
 
     enum class SaveStatus : std::uint8_t {
@@ -163,8 +188,9 @@ namespace kr::content {
         std::optional<sim::World> world; // makeRulesWorld(data) filled from save->world, with Ok only
     };
 
-    // readSave(), then sim::loadWorld() into makeRulesWorld(data); a world that does not load, or a command
-    // log with an entry at or past the world's tick, is Corrupt.
+    // readSave(), then sim::loadWorld() into makeRulesWorld(data); a world that does not load, a command log
+    // with an entry at or past the world's tick, or a turn sealed ahead for a tick outside the ones after the
+    // world's tick that SavedTurns::sealedAhead covers, is Corrupt.
     [[nodiscard]] LoadSaveResult loadSave(const std::filesystem::path& path, const SimData& data,
                                           std::uint64_t fingerprint);
 

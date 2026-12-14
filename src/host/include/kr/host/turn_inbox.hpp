@@ -14,7 +14,8 @@ namespace kr::host {
     // each TurnBundle by its key until the tick it was sealed for. The peer enqueues a bundle's commands just
     // before the tick whose world tickCount() is its key, and runs no tick whose bundle has not arrived, so
     // every peer applies a command at the same tick whatever the delay D and whatever order the bundles
-    // arrive in. Not sim state: neither saved nor hashed; deterministic for the same bundles.
+    // arrive in. Not sim state: not hashed, and saved apart from the world (saveTurns()); deterministic for
+    // the same bundles.
     class TurnInbox {
     public:
         // `nextKey` is the key of the first turn this end takes: tickCount() for a new run; tickCount() + 1
@@ -43,6 +44,10 @@ namespace kr::host {
         [[nodiscard]] std::uint64_t nextKey() const noexcept { return m_nextKey; }
         // The bundles kept for later ticks.
         [[nodiscard]] std::size_t kept() const noexcept { return m_kept.size(); }
+        // Those bundles, by key.
+        [[nodiscard]] const std::map<std::uint64_t, net::TurnBundle>& keptBundles() const noexcept {
+            return m_kept;
+        }
 
     private:
         std::uint64_t m_nextKey;

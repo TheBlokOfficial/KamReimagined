@@ -316,6 +316,33 @@ namespace kr::content {
             return reader.ok() && reader.remaining() == 0;
         }
 
+        std::vector<std::byte> encodeTurns(const SavedTurns& turns) {
+            core::BinaryWriter writer;
+            writer.writeU32(turns.delay);
+            writer.writeU32(turns.sealedAhead);
+            writer.writeBytes(encodeLog(turns.sealed));
+            writer.writeBytes(turns.waiting);
+            return writer.takeBuffer();
+        }
+
+        // The bounds that need no world: the delay, how far ahead turns are sealed, the turns' commands
+        // and ticks as in the log, and waiting intents that decode. The ticks against the world's tick are
+        // loadSave()'s check.
+        bool decodeTurns(std::span<const std::byte> bytes, SavedTurns& turns) {
+            core::BinaryReader reader(bytes);
+            turns.delay = reader.readU32();
+            turns.sealedAhead = reader.readU32();
+            const bool sealedOk = decodeLog(reader.readBytes(), turns.sealed);
+            const auto waiting = reader.readBytes();
+            if (!sealedOk || turns.delay < 1 || turns.delay > kMaxSavedTurnDelay ||
+                turns.sealedAhead >= kMaxSavedTurnDelay || turns.sealed.size() > turns.sealedAhead ||
+                (!waiting.empty() && !sim::decodeCommands(waiting))) {
+                return false;
+            }
+            turns.waiting.assign(waiting.begin(), waiting.end());
+            return reader.ok() && reader.remaining() == 0;
+        }
+
         // The magic, the container version and the header block, from a reader at the start of the file.
         SaveHeaderResult readPreamble(core::BinaryReader& reader, std::uint64_t fingerprint) {
             const std::uint32_t magic = reader.readU32();
@@ -383,6 +410,7 @@ namespace kr::content {
         writer.writeBytes(encodeLog(save.commandLog));
         writer.writeBytes(save.world);
         writer.writeBytes(encodeControllers(save.controllers));
+        writer.writeBytes(encodeTurns(save.turns));
         const std::vector<std::byte>& bytes = writer.buffer();
         return data::writeTextFileAtomic(
             path, std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
@@ -429,7 +457,8 @@ namespace kr::content {
         const bool logOk = decodeLog(reader.readBytes(), save.commandLog);
         const auto world = reader.readBytes();
         const bool controllersOk = decodeControllers(reader.readBytes(), save.controllers);
-        if (!sessionOk || !logOk || !controllersOk || !reader.ok() || reader.remaining() != 0) {
+        const bool turnsOk = decodeTurns(reader.readBytes(), save.turns);
+        if (!sessionOk || !logOk || !controllersOk || !turnsOk || !reader.ok() || reader.remaining() != 0) {
             return {.status = SaveStatus::Corrupt, .save = std::nullopt};
         }
         save.startSnapshot.assign(snapshot.begin(), snapshot.end());
@@ -446,8 +475,12 @@ namespace kr::content {
         // A log entry of tick T holds what was queued before tick T ran, so every entry precedes the saved
         // tick; one that does not belongs to another match's history.
         const std::vector<CommandLogEntry>& log = read.save->commandLog;
+        // A turn sealed ahead runs after the saved tick and no later than the last turn sealed.
+        const SavedTurns& turns = read.save->turns;
         if (sim::loadWorld(read.save->world, world) != core::ReadError::None ||
-            (!log.empty() && log.back().tick >= world.tickCount())) {
+            (!log.empty() && log.back().tick >= world.tickCount()) ||
+            (!turns.sealed.empty() && (turns.sealed.front().tick <= world.tickCount() ||
+                                       turns.sealed.back().tick > world.tickCount() + turns.sealedAhead))) {
             return {.status = SaveStatus::Corrupt, .save = std::nullopt, .world = std::nullopt};
         }
         return {.status = SaveStatus::Ok, .save = std::move(read.save), .world = std::move(world)};

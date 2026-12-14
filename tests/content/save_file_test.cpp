@@ -77,6 +77,7 @@ namespace {
     constexpr std::array kContainerVersions{
         ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
         ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
+        ContainerVersion{8, 0x4810'2C09'296F'263EULL},
     };
 
     // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and
@@ -128,6 +129,10 @@ namespace {
             {.assignment =
                  {.hand = 2, .kind = 0x8182'8384U, .setupVersion = 0x8586'8788U, .setup = {std::byte{0x89}}},
              .state = {.kind = 0x9192'9394U, .version = 0x9596'9798U, .bytes = {std::byte{0x99}}}}};
+        save.turns = {.delay = 3,
+                      .sealedAhead = 2,
+                      .sealed = {sampleLog().front()},
+                      .waiting = sampleLog().back().commands};
 
         const fs::path path = tempSave("layout");
         REQUIRE(kr::content::writeSave(path, save));
@@ -316,6 +321,37 @@ TEST_CASE("A save round-trips its AI controller parts", "[content][save]") {
     fs::remove(path);
 }
 
+// docs/design/multiplayer.md "Scheduler invariants": the host's turns sealed ahead and its waiting intents
+// come back as written, and a section the host cannot have written is refused.
+TEST_CASE("A save round-trips the host's turns sealed ahead", "[content][save]") {
+    const fs::path path = tempSave("turns");
+    SaveFile save = headlessSave();
+    save.turns = {.delay = 4,
+                  .sealedAhead = 3,
+                  .sealed = {{.tick = 41, .commands = sampleLog().front().commands},
+                             {.tick = 43, .commands = sampleLog().back().commands}},
+                  .waiting = sampleLog().back().commands};
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto read = kr::content::readSave(path, kFingerprint);
+    REQUIRE(read.status == SaveStatus::Ok);
+    CHECK(read.save->turns == save.turns);
+
+    const auto refused = [&](kr::content::SavedTurns turns) {
+        SaveFile bad = headlessSave();
+        bad.turns = std::move(turns);
+        REQUIRE(kr::content::writeSave(path, bad));
+        return kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt;
+    };
+    CHECK(refused({.delay = 0, .sealedAhead = 0, .sealed = {}, .waiting = {}}));
+    CHECK(refused(
+        {.delay = kr::content::kMaxSavedTurnDelay + 1, .sealedAhead = 0, .sealed = {}, .waiting = {}}));
+    CHECK(refused({.delay = 2, .sealedAhead = kr::content::kMaxSavedTurnDelay, .sealed = {}, .waiting = {}}));
+    // More turns with commands than turns sealed.
+    CHECK(refused({.delay = 2, .sealedAhead = 1, .sealed = sampleLog(), .waiting = {}}));
+    CHECK(refused({.delay = 2, .sealedAhead = 0, .sealed = {}, .waiting = {std::byte{1}}}));
+    fs::remove(path);
+}
+
 // A campaign mission saved mid-game and loaded later must still unlock the next mission when won.
 TEST_CASE("A save round-trips its campaign and mission", "[content][save]") {
     const fs::path path = tempSave("campaign");
@@ -378,10 +414,11 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
     CHECK(empty.save->session.notices.empty());
     CHECK_FALSE(empty.save->session.noticesUnseen);
 
-    // A save from before house rows (6) or before the message log (5) is not read at all.
+    // A save from before the turns sealed ahead (7), house rows (6) or the message log (5) is not read at
+    // all.
     const std::string current = fileBytes(path);
-    REQUIRE(current[4] == static_cast<char>(7));
-    for (const char older : {static_cast<char>(6), static_cast<char>(5)}) {
+    REQUIRE(current[4] == static_cast<char>(8));
+    for (const char older : {static_cast<char>(7), static_cast<char>(6), static_cast<char>(5)}) {
         std::string bytes = current;
         bytes[4] = older;
         writeBytes(path, bytes);

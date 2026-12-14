@@ -87,6 +87,7 @@ namespace kr::host {
         }
 
         [[nodiscard]] TurnScheduler& scheduler() noexcept { return m_scheduler; }
+        [[nodiscard]] const TurnScheduler& scheduler() const noexcept { return m_scheduler; }
         // True when more than one registered peer plays a hand: the match is a multiplayer one, in which a
         // hold is refused.
         [[nodiscard]] bool multiplayer() const noexcept { return humanCount(nullptr) > 1; }

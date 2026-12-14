@@ -27,7 +27,7 @@ namespace {
     constexpr std::size_t kPreambleSize = 8; // magic and container version
     constexpr std::size_t kSessionBlock = 1;
     constexpr std::size_t kControllerBlock = 5;
-    constexpr std::size_t kBlockCount = 6; // header, session, snapshot, log, world, controllers
+    constexpr std::size_t kBlockCount = 7; // header, session, snapshot, log, world, controllers, turns
 
     fs::path tempSave(const std::string& name) {
         return fs::temp_directory_path() / ("kr_save_bounds_test_" + name + ".krsave");

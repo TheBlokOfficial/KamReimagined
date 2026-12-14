@@ -107,8 +107,12 @@ namespace kr::game {
         // its turns at tickCount() + 1 (restoreHistory()), and only an unconditional seal makes the loaded
         // run equal the continued one. No tick runs while paused, so that turn still runs before any other.
         // Intents sent after it wait for the turn after. At a D above 1 the intents go into a later turn,
-        // which waits in the inbox for its tick and which the save does not hold.
+        // which waits in the inbox for its tick; savedTurns() holds it.
         void sealForSave();
+        // What the host and the inbox hold beyond the world's queue right after sealForSave(): the turns
+        // sealed for later ticks and the intents still waiting (a second save in the same paused tick), so
+        // a load runs each at the tick the continued match would.
+        [[nodiscard]] content::SavedTurns savedTurns() const;
         // The commands enqueue() took since the last call, for the unit voices; they are all the local
         // hand's.
         [[nodiscard]] std::vector<sim::Command> takeIssued() { return std::exchange(m_issued, {}); }
@@ -170,11 +174,12 @@ namespace kr::game {
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
         // A loaded match carries the history of the save it came from, so its later saves replay from tick 0.
-        // Only a loaded match calls it, before the first advance(): it also opens the host's and the
-        // inbox's turns at tickCount() + 1, since the save sealed turn tickCount() into the loaded queue
-        // (sealForSave()).
+        // Only a loaded match calls it, before the first advance(): it also gives the host and the inbox
+        // the save's `turns` (savedTurns()), the inbox's turns opening at tickCount() + 1, since the save
+        // sealed turn tickCount() into the loaded queue (sealForSave()).
         void restoreHistory(std::vector<std::byte> startSnapshot,
-                            std::vector<content::CommandLogEntry> commandLog);
+                            std::vector<content::CommandLogEntry> commandLog,
+                            const content::SavedTurns& turns);
         [[nodiscard]] const std::vector<std::byte>& startSnapshot() const noexcept { return m_startSnapshot; }
         [[nodiscard]] const std::vector<content::CommandLogEntry>& commandLog() const noexcept {
             return m_commandLog;
