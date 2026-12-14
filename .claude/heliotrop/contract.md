@@ -58,6 +58,12 @@ whether it returned `partial`; if the trees do not cut reading or `partial` retu
 deviations, gaps and tests. 2026-12-09, owner: no gain seen; the remaining trees (D3, D4, D7) left the queue
 (backlog B-082) and no new tree is written ahead of a slice that needs it.
 
+**One building agent in the main checkout (trial from 2026-12-14, owner).** A fresh worktree builds from scratch, so a
+small fix cost 12–15 minutes mostly in compiling. Implementers run one at a time in the main checkout on their own
+branch (no worktree), so the build in `build/debug` is incremental; the orchestrator commits nothing while one runs.
+This replaces "at most two building agents" in `## Checks` for the trial. Review after a few sessions by agent time per
+slice.
+
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together (owner, 2026-12-08: the fixed ~88k plus ~40k
 build cost per agent outweighs the fix itself), within the budget.
