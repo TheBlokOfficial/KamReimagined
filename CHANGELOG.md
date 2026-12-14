@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 - Back to Multiplayer on the results of a lobby match returns to the same lobby: map, speed, slots, teams, colours and chosen locations stay, guests are not ready, and the next Start gets a new seed; Restart is hidden when the lobby had more than one human.
 - In a match with more than one human, the message log gets a line when any player wins or is defeated; a defeated player gets the Continue/Results popup and after Continue watches the map without giving orders.
 - The lobby's Setup panel shows the room's map and speed, not only the host's own clicks.
