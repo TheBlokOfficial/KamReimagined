@@ -131,7 +131,7 @@ TEST_CASE("lobby room refuses owner-only requests from a guest and sends nothing
          {request(LobbyRequestKind::Kick, 0), request(LobbyRequestKind::Ban, 0),
           request(LobbyRequestKind::Promote, 1), request(LobbyRequestKind::Start),
           request(LobbyRequestKind::SetMap, 0, 0, ""), request(LobbyRequestKind::SetOptions, 0, 3),
-          request(LobbyRequestKind::SetSlotKind, 2, 1)}) {
+          request(LobbyRequestKind::SetFlags, 0, 1), request(LobbyRequestKind::SetSlotKind, 2, 1)}) {
         CHECK_FALSE(fixture.ask(fixture.guest, asked));
     }
     CHECK_FALSE(fixture.room.started());
@@ -182,6 +182,20 @@ TEST_CASE("lobby room takes back the guests' ready on new options or a new map",
     CHECK(fixture.room.state().slots[1].location == kRandomLocation);
     CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, 1)));
     CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 1)));
+}
+
+TEST_CASE("lobby room keeps the owner's flags and leaves the guests' ready", "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 2)));
+    CHECK_FALSE(fixture.room.state().hostDoesSetup);
+    CHECK(fixture.room.state().randomizeTeamLocations);
+    CHECK(fixture.room.state().slots[1].ready);
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 2)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 4)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 1)));
+    CHECK(fixture.room.state().hostDoesSetup);
+    CHECK_FALSE(fixture.room.state().randomizeTeamLocations);
 }
 
 TEST_CASE("lobby room starts only with a map and every human ready, then sends MatchStart", "[host]") {

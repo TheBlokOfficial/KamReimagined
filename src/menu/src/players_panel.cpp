@@ -198,8 +198,10 @@ namespace kr::menu {
             slotBox.list.columns[0].hoverColor = kSlotHoverColor;
             slotBox.list.columns[1].hoverColor = kAllHoverColor;
             slotBox.showWhenClosed = {true, false};
-            const int slotRows = i < kLobbyPlayerSlots ? 4 : 2; // the spectator seats are only open or closed
-            for (int k = 0; k < slotRows; ++k) {
+            // Only Open and Closed are offered: the AI types come with the skirmish opponent, and the list
+            // keeps the width of the original, which counts the AI texts.
+            constexpr int kSlotRows = 2;
+            for (int k = 0; k < kSlotRows; ++k) {
                 slotBox.list.addRow(
                     k, {slotTexts[static_cast<std::size_t>(k)], allOf[static_cast<std::size_t>(k)]}, {}, {},
                     {0, kAllTextColor});
@@ -253,7 +255,7 @@ namespace kr::menu {
         for (const auto& [id, checked] : checks) {
             ui::Control& check = tree.control(id);
             check.value = checked ? 1 : 0;
-            check.enabled = host;
+            check.enabled = host && id != m_spectators; // no spectator seats before multiplayer play
         }
         ui::Control& divide = tree.control(m_divide);
         divide.visible = players.spectatorsAllowed;

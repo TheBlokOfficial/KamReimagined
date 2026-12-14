@@ -40,6 +40,12 @@ namespace kr::host {
         constexpr std::uint32_t kSpeedShift = 8U;
         constexpr std::uint32_t kOptionBits = kFightBit | kFogBit | (0xFFU << kSpeedShift);
 
+        // The flags word of a SetFlags request: bit 0 host configures players, bit 1 random locations in
+        // teams.
+        constexpr std::uint32_t kHostSetsBit = 1U;
+        constexpr std::uint32_t kRandomizeBit = 2U;
+        constexpr std::uint32_t kFlagBits = kHostSetsBit | kRandomizeBit;
+
     }
 
     LobbyRoom::LobbyRoom(net::PeerId owner, LobbyMapLookup lookup, std::uint64_t entropy)
@@ -273,6 +279,17 @@ namespace kr::host {
             m_state.fog = fog;
             m_state.speedStep = speed;
             unreadyGuests();
+            return true;
+        }
+        case net::LobbyRequestKind::SetFlags: {
+            const bool hostSets = (request.value & kHostSetsBit) != 0;
+            const bool randomize = (request.value & kRandomizeBit) != 0;
+            if ((request.value & ~kFlagBits) != 0 ||
+                (hostSets == m_state.hostDoesSetup && randomize == m_state.randomizeTeamLocations)) {
+                return false;
+            }
+            m_state.hostDoesSetup = hostSets;
+            m_state.randomizeTeamLocations = randomize;
             return true;
         }
         case net::LobbyRequestKind::Kick:

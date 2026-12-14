@@ -164,7 +164,9 @@ namespace {
                          .mapHash = 0xABCDu,
                          .fightMode = true,
                          .fog = true,
-                         .speedStep = 3};
+                         .speedStep = 3,
+                         .hostDoesSetup = true,
+                         .randomizeTeamLocations = true};
         state.slots.push_back({.kind = LobbySlotKind::Human,
                                .peer = 4,
                                .name = "Host",
@@ -202,6 +204,7 @@ namespace {
                 LobbyRequest{.kind = LobbyRequestKind::Start},
                 LobbyRequest{.kind = LobbyRequestKind::MapMissing, .value = 786432},
                 LobbyRequest{.kind = LobbyRequestKind::MapProgress, .value = 3072},
+                LobbyRequest{.kind = LobbyRequestKind::SetFlags, .value = 3},
                 LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 2, .text = "hello"},
                 LobbyStateMsg{.state = sampleLobbyState()},
                 LobbyStateMsg{},
@@ -222,6 +225,8 @@ namespace {
         writer.writeBool(false);
         writer.writeBool(false);
         writer.writeU8(0);
+        writer.writeBool(false);
+        writer.writeBool(false);
         writer.writeU8(count);
         for (std::uint8_t i = 0; i < count; ++i) {
             writer.writeU8(0);
@@ -258,6 +263,8 @@ TEST_CASE("lobby fields keep their values through a round trip", "[net]") {
     CHECK(back.version == 9);
     CHECK(back.owner == 4);
     CHECK(back.mapKey == "Maps/Test");
+    CHECK(back.hostDoesSetup);
+    CHECK(back.randomizeTeamLocations);
     CHECK(back.slots[1].name == "Guest");
     CHECK(back.slots[1].location == kRandomLocation);
     CHECK(back.slots[1].mapBytesTotal == 100);
@@ -308,7 +315,7 @@ TEST_CASE("a lobby text over the bound is refused", "[net]") {
 }
 
 TEST_CASE("a lobby enum or a team or colour out of range is refused", "[net]") {
-    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(14)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(15)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatPost{.mode = static_cast<LobbyChatMode>(4)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.mode = static_cast<LobbyChatMode>(4)})).has_value());
 

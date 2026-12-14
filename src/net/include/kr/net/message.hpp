@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 1;
+    inline constexpr std::uint8_t kProtocolVersion = 2;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -77,6 +77,8 @@ namespace kr::net {
         bool fightMode = false;
         bool fog = false;
         std::uint8_t speedStep = 0;
+        bool hostDoesSetup = false;
+        bool randomizeTeamLocations = false;
         std::vector<LobbySlotState> slots{};
     };
 
@@ -102,6 +104,8 @@ namespace kr::net {
         MapMissing,  // guest only; the sender lacks the chosen map; value = its size in bytes, > 0
         MapProgress, // guest only; value = bytes of the missing map received so far, the map is complete at
                      // its size
+        SetFlags,    // owner only; value bit 0 = the host configures the players, bit 1 = random locations
+                     // within teams
     };
 
     // A peer's request to the host, validated against the state there. `row` and `value` are read per kind;
