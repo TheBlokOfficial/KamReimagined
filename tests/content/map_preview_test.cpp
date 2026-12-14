@@ -158,3 +158,18 @@ TEST_CASE("markerAt maps tiles through the fit, keeps a marker inside and picks 
     CHECK(kr::content::markerAt(image, 191, kRadius, 189, 135) == 7);
     CHECK(kr::content::markerAt(image, 191, kRadius, 191, 135) == std::nullopt);
 }
+
+TEST_CASE("renderMapPreview: out-of-range ids and positions in the script change nothing and do not fault",
+          "[content][maps]") {
+    const auto map = flatMap(8, 8);
+    const auto commands =
+        script("!SET_CURR_PLAYER 0 !SET_UNIT 99 1 1 !SET_UNIT 0 -5 -5 !SET_UNIT 0 100 100 "
+               "!SET_HOUSE 99 3 3 !SET_HOUSE 0 -2 900 !SET_GROUP 77 0 4 4 !SET_STREET 400 400 "
+               "!CENTER_SCREEN 999 999 !CLEAR_UP 5000 5000 1 !SET_CURR_PLAYER 250 "
+               "!SET_UNIT 0 2 2 !SET_CURR_PLAYER -3 !SET_UNIT 0 3 3");
+    const auto preview = kr::content::renderMapPreview(map, commands, testRules(), std::nullopt, kHandColors);
+    REQUIRE(preview.image.width == 7);
+    REQUIRE(preview.image.height == 7);
+    CHECK(preview.image.rgba.size() == 7 * 7 * 4);
+    CHECK(pixel(preview.image, 1, 1) == kBlack); // unit type 99 does not exist
+}
