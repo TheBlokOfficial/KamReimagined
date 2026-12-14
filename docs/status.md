@@ -53,7 +53,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| L-fix | Faza 7 | Poprawki lobby ze zgłoszenia właściciela 13.12 (lista w [handoff.md](handoff.md)); najpierw diagnoza wobec Remake | ? | | | |
+| L-fix | Faza 7 | Poprawki lobby ze zgłoszenia właściciela 13.12 (lista w [handoff.md](handoff.md)); diagnoza w `recon/lfix-recon/` | 470/185 | w toku | 187 | |
 | 7.6 | Faza 7 | Drużyny, kolory, losowe lokacje, gotowość w stanie lobby | ? | | | |
 | 7.7 | Faza 7 | `Viewpoint` zamiast `localHand`; oglądanie po porażce | ? | | | |
 | 7.8 | Faza 7 | Sprawdzanie celów czeka, aż każda ręka postawi pierwszy magazyn (Remake); scenariusz | ? | | | |
