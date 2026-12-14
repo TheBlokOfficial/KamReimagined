@@ -24,7 +24,8 @@ them under Deviations.
 `tools/slot.ps1`, the contract and `tools/README.md`. ccache loses its warm absolute paths once. Release the old slots
 `D:\Projekty\KamReimagined-slotN` and remove them with `git worktree remove`.
 
-**Start with.** The slot move, then 8.1b. 8.1c1 may run in parallel with 8.1b in a second slot,
+**Start with.** The slot move. Then re-cut the 8.1 queue under the new fit rule (fixed ~40k): merge rows that now fit
+one agent, for example 8.1b+8.1e0, 8.1c1+8.1c2, 8.1e3a+8.1e3b and 8.1d2 with what borders it. Then 8.1b. 8.1c1 may run in parallel with 8.1b in a second slot,
 if their maps show disjoint files (`tests/CMakeLists.txt` is shared, so expect a trivial merge). 8.1f1–8.1g2 are still unmapped. Map them once 8.1e lands.
 
 Resume phrase: `ruszaj z 8.1b`

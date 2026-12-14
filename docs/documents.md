@@ -55,8 +55,9 @@ area). Status is empty
 (not started), `w toku` or `✓`, centred (`:---:`). No prose beyond a line or two. When a stage closes, its rows leave
 `## Plasterki` and only its stages row stays; when a phase closes, its stages table goes too.
 
-**Slice row.** Rozmiar is filled by the mapping slice: lines to read beyond the pasted excerpts and lines to write
-(`read/write`, e.g. `400/250`), or `?` before mapping. Only a mapped slice may be the first row not done.
+**Slice row.** Rozmiar is lines to read beyond any pasted excerpts and lines to write (`read/write`, e.g. `400/250`),
+filled by the mapping slice or, for a slice the contract does not require to be mapped, by the orchestrator's estimate;
+`?` before either. Only a sized slice may be the first row not done.
 
 **Backlog item.** Under a `## <Area>` heading, one line `- **B-NNN** (YYYY-MM-DD) <one sentence>. [link]`, with ID never reused and a link to the report or test that shows it; detail the link does not hold goes in indented sub-bullets. An item leaves when it is planned (it moves to `status.md`), when it becomes obsolete, or in the commit that fixes it in passing. At every phase close, and at once when the list passes ~40 items, a review gives each item one verdict: plan, keep or delete; an item kept through two reviews and still unplanned is deleted (git keeps it).
 

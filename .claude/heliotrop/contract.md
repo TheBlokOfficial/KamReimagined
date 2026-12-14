@@ -16,10 +16,12 @@
 variants with mature engines' practice, not only Remake, design review (`reviewer`), ADR, slices in
 [status.md](../../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
 
-**Mapping.** Every implementation slice is mapped before it may head the queue. The mapping writes verbatim excerpts
-with path and line range plus the spec rows to `docs/recon/<area>-recon/`, measures the lines to read beyond them and
-to write, fills the row's size as `read/write`, and splits the slice when it does not fit the agent's budget. The fit
-counts a fixed ~88k plus ~40k for building, testing and fixing on top of the lines.
+**Mapping.** A slice in `sim` or save, one that adds a module, or one whose size the spec does not show is mapped
+before it may head the queue. The mapping writes verbatim excerpts with path and line range plus the spec rows to
+`docs/recon/<area>-recon/`, measures the lines to read beyond them and to write, fills the row's size as `read/write`,
+and splits the slice when it does not fit the agent's budget. Any other slice gets its size from the orchestrator's
+estimate from the spec, and its implementer reads the code itself. The fit counts a fixed ~40k for instructions,
+building, testing and fixing on top of the lines.
 
 **Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module).
 A slice is small and stays in one subsystem.
@@ -80,7 +82,7 @@ check, and silence means acceptance. Only a brief changes an ADR's status.
 The owner decides the direction, the look, how mechanics work and the high-level architecture, and gets a
 recommendation for each. The orchestrator decides alone only low-risk and cosmetic matters and lists them in the end
 report. Where an open question has an answer consistent with Remake, that answer is the default without asking.
-Commits and pushes to `origin` (branches, `main` and tags) need no asking (owner, 2026-12-14); never force-push `main`.
+Commits and pushes to `origin` (branches, `main` and tags) need no asking; never force-push `main`.
 
 ## Research and review
 
