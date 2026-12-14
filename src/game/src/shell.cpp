@@ -921,7 +921,7 @@ namespace kr::game {
         if (driver) {
             session.setScenarioDriver(std::move(driver));
         }
-        GameInput::Options inputOptions{.localHand = localHand,
+        GameInput::Options inputOptions{.viewpoint = Viewpoint::of(localHand),
                                         .terrainEditor = m_options.terrainEditor,
                                         .scrollSpeed = scrollSpeedOfPosition(m_settings.input.scrollSpeed),
                                         .wares = m_assets.sim.wares,

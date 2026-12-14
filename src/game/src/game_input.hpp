@@ -3,6 +3,7 @@
 #include "game_session.hpp"
 #include "map_view.hpp"
 #include "minimap.hpp"
+#include "viewpoint.hpp"
 
 #include <kr/data/ware_types.hpp>
 #include <kr/game/camera.hpp>
@@ -46,8 +47,8 @@ namespace kr::game {
         };
 
         struct Options {
-            // The hand whose units the player commands (ADR-0010 point 5); ordering needs it from U6a on.
-            std::uint8_t localHand = 0;
+            // Whose hand the player commands and watches (ADR-0010 point 5); ordering needs a hand.
+            Viewpoint viewpoint = Viewpoint::of(0);
             // --terrain-editor: the only way the TerrainEditor reacts to input.
             bool terrainEditor = false;
             // Camera speed from the options (kScrollSpeedPerPosition x the slider position); read once per
@@ -123,7 +124,7 @@ namespace kr::game {
             return m_options.terrainEditor ? m_editor.commandForTick() : std::nullopt;
         }
 
-        [[nodiscard]] std::uint8_t localHand() const noexcept { return m_options.localHand; }
+        [[nodiscard]] const Viewpoint& viewpoint() const noexcept { return m_options.viewpoint; }
         [[nodiscard]] bool terrainEditorEnabled() const noexcept { return m_options.terrainEditor; }
         [[nodiscard]] const Camera& camera() const noexcept { return m_camera; }
         // Centres the camera on a point in tile units, clamped as everywhere else.
@@ -174,6 +175,11 @@ namespace kr::game {
         [[nodiscard]] std::vector<UiSound> takeUiSounds() { return std::exchange(m_uiSounds, {}); }
 
     private:
+        // The hand of the viewpoint; the input of a spectator never reaches a path that reads it, so the
+        // sentinel only keeps a stray read from matching a real hand.
+        [[nodiscard]] std::uint8_t viewHand() const noexcept {
+            return m_options.viewpoint.hand.value_or(sim::kNoHand);
+        }
         void raiseSound(std::size_t ordinal, float gain = 1.0F) { m_uiSounds.push_back({ordinal, gain}); }
         std::vector<UiSound> m_uiSounds;
 

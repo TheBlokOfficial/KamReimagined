@@ -6,6 +6,7 @@
 #include "map_view.hpp"
 #include "notice_log.hpp"
 #include "seen_view.hpp"
+#include "viewpoint.hpp"
 
 #include <kr/content/command_loop.hpp>
 #include <kr/content/save_file.hpp>
@@ -92,8 +93,8 @@ namespace kr::game {
 
         // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
-        // the end of that tick. `hand` must be the local hand (setLocalHand()): the host stamps the hand of
-        // the peer, never the one passed here. Until its turn reaches the world it is in flight, and
+        // the end of that tick. `hand` must be the viewpoint's hand (setViewpoint()): the host stamps the
+        // hand of the peer, never the one passed here. Until its turn reaches the world it is in flight, and
         // pendingQueue() shows it.
         void enqueue(std::uint8_t hand, const sim::Command& command);
         // The world's queue followed by the intents in flight, in issue order: the queue the pending views
@@ -147,10 +148,13 @@ namespace kr::game {
         // Temporary fog animation debug panel (fog_debug_animation.hpp).
         [[nodiscard]] FogAnimation& fogAnimation() noexcept { return m_fogAnimation; }
 
-        // The hand whose mission outcome ends the match; other hands' outcomes do not. Takes the outcome the
-        // world already holds for it (a loaded save of a decided match), unheld; a new match has none yet.
-        // Also the hand the host stamps on the player's intents. Call once, before the first enqueue().
-        void setLocalHand(std::uint8_t hand);
+        // The viewpoint's hand is the one whose mission outcome ends the match; other hands' outcomes do not.
+        // Takes the outcome the world already holds for it (a loaded save of a decided match), unheld; a new
+        // match has none yet. Also the hand the host stamps on the player's intents. A viewpoint without a
+        // hand has no outcome and no intents. Call once, before the first enqueue().
+        void setViewpoint(const Viewpoint& viewpoint);
+        // True when the match has more than one human, whose host refuses the hold.
+        [[nodiscard]] bool multiplayer() const noexcept { return m_host.multiplayer(); }
         // Won or Lost once the local hand's outcome was decided, by a tick this session ran or before the
         // save it was loaded from; it stays so, and the decision is made only once. The world keeps a
         // decision for good, so a loaded match quits with it like the live match after Continue: a won
@@ -232,7 +236,7 @@ namespace kr::game {
                               std::uint8_t hand, const PendingPlans& pending);
 
         bool m_smoothUnits;
-        std::uint8_t m_localHand = 0;
+        Viewpoint m_viewpoint = Viewpoint::of(0);
         std::optional<sim::HandOutcome> m_outcome;
         FixedStepLoop m_loop;
         // How far the frame is from the last tick to the next, moving units with --smooth-units; the terrain
