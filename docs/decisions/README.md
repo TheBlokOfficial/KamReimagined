@@ -68,3 +68,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0040](0040-group-movement-slot-claim-and-lanes.md) | Ruch grupy: przydział slotów wg głębokości, potem start wg rzędu; pasy wycofane (odstępstwo #80 od 0009) | Accepted (2026-12-10) |
 | [0041](0041-match-loop-and-multiplayer.md) | Pętla meczu i multiplayer z blokadą kroków (fazy 7–8): host, moduły `net`, `host`, `server`, serwer dedykowany, ENet | Accepted (2026-12-10) |
 | [0042](0042-menu-navigation.md) | Nawigacja menu: `switch` z małym rdzeniem (tabela celów Wstecz, wspólna ścieżka Wstecz, jedna reguła Esc), bez stosu historii i interfejsu stron | Accepted (2026-12-13) |
+| [0043](0043-network-session-stage-8-1.md) | Sesja sieciowa, etap 8.1: migawka startowa hosta, transport ENet, dołączanie, start, tempo, opóźnienie D (zmienia 0041) | Proposed (2026-12-14) |

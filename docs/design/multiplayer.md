@@ -167,7 +167,7 @@ ADR-0030 `:162` accepts, in network play D (Q2, M7).
 | 5 | No per-tick hash; full hash O(map); includes queue | Hash in the `observe` slot, where the queue is empty (`command_loop.hpp:26-28`, `world.cpp:1015`); cadence below |
 | 6 | `GameSession` needs a renderer | Host drives `runCommandTick` directly; `GameSession` becomes presentation, fed per tick (M2) |
 | 7 | AI on the frame thread, state unhashed | Controllers only at the host; peers get their commands in bundles; their state needs no hash (ADR-0030 `:31-34`) |
-| 8 | Setup outside commands | Every peer runs `assembleMatch` on the same `MatchStart` (request, slots, seed). At join and start the host compares a protocol version, the exact build label `core::versionLabel()` (M6), `rulesFingerprint` (`save_file.cpp:341-367`) and a map hash from the file contents of the `.map`, `.dat` and `.txt` (`content::mapContentHash`, cached per map in `LobbySession`, xor-folded to the wire u32). The libx translation, script, `data/events` and `data/unlocks` files are not hashed; Remake also hashes libx, so a guest with only a different translation still joins here |
+| 8 | Setup outside commands | Superseded for the network by [ADR-0043](../decisions/0043-network-session-stage-8-1.md): the host assembles once and every peer, the host included, starts from the host's start snapshot ([network-session.md](network-session.md)). Originally: every peer runs `assembleMatch` on the same `MatchStart` (request, slots, seed). At join and start the host compares a protocol version, the exact build label `core::versionLabel()` (M6), `rulesFingerprint` (`save_file.cpp:341-367`) and a map hash from the file contents of the `.map`, `.dat` and `.txt` (`content::mapContentHash`, cached per map in `LobbySession`, xor-folded to the wire u32). The libx translation, script, `data/events` and `data/unlocks` files are not hashed; Remake also hashes libx, so a guest with only a different translation still joins here |
 | 9 | Single local hand | `Viewpoint` (per-hand views section) |
 | 10 | Linux identity unverified | Cross-machine gate before phase 8 network play |
 | 11 | Unaudited sim since `35e12fc3` | Risk audit before phase 8 (ADR-0034 Consequences) |
@@ -242,8 +242,9 @@ locations, which Remake always fills with AI (`ref:src/game/KM_Game.pas:601-605`
 start. The host validates every request against the state and rebroadcasts.
 
 **Start.** The host checks all humans ready and holding the map and build (join check, collision 8), resolves Random
-locations with its RNG, draws the seed, broadcasts `MatchStart{MatchRequest, resolved slots, seed}`. Each peer calls
-`assembleMatch`, which gains the slot list. Slot kinds and teams go into the `buildWorld` input: `SET_*_PLAYER` are
+locations with its RNG, draws the seed, broadcasts `MatchStart{MatchRequest, resolved slots, seed}`. The host calls
+`assembleMatch` (which gains the slot list) once and sends every peer the packed tick-0 snapshot, which all load with
+one function (ADR-0043, [network-session.md](network-session.md) section 9). Slot kinds and teams go into the `buildWorld` input: `SET_*_PLAYER` are
 capabilities, not "is AI", for lobby maps; alliances are set before `populateWorld`, `addDefaultGoals` and `startFog`
 (`world_assembly.cpp:504-525`), so allies get no Victory goal over each other and share their start fog (M3). Locations
 without a filled slot are dropped before `buildWorld`, as Remake's disabled locations (Facts), so no goal names them
@@ -269,10 +270,10 @@ target and, as Remake's `AI.Defeat(False)`, shows no defeat line (m4).
 
 ## Reconnect
 
-Phase 8. The host keeps the dropped slot for the match (Q10). A reconnecting peer first assembles the match from
-`MatchStart`, because loading needs a world with the same rules (`world_save.cpp:532-534`); then it loads the host's
-snapshot of key k with `World::visit(LoadArchive)` (`world_save.cpp:529-550`), receives every sealed bundle with key ≥ k
-(M10) and catches up at the catch-up cap. There is no host migration (Q11; Remake passes the host to the first
+Phase 8. The host keeps the dropped slot for the match (Q10). A reconnecting peer loads the host's snapshot of key k into
+a rules world (`makeRulesWorld`, no `assembleMatch`; `world_save.cpp:529-550`), receives every sealed bundle with key ≥ k
+(M10) and catches up with its own rejoin catch-up, not the cap of collision 4 (ADR-0043,
+[network-session.md](network-session.md) section 9). There is no host migration (Q11; Remake passes the host to the first
 client, ADR-0030 checkpoint `:102-107`). When the host inside a game client leaves, every client writes an automatic
 save of the match at a drained point (as the MP save above); the match resumes by loading it under a new host.
 

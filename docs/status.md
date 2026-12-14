@@ -64,7 +64,21 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| N1 | 8.1 | Nota projektowa „transport i sesja” ([network-session.md](design/network-session.md)), przegląd, dodatek do ADR-0041 (m.in. snapshot startowy od hosta zamiast `assembleMatch` u każdego, B-066) | – | w toku | 189 | |
+| N1 | 8.1 | Akceptacja [ADR-0043](decisions/0043-network-session-stage-8-1.md) przez właściciela (sesja sieciowa 8.1, snapshot startowy od hosta, B-066) | – | w toku | 189 | |
+| 8.1a | 8.1 | Zależność ENet (`kr_enet`, fork zpl-c v2.7.3), test dymny dwóch hostów | ? | | | |
+| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT | ? | | | |
+| 8.1c | 8.1 | Protokół v4: wiadomości dołączenia, hasła, startu i `TickDone` | ? | | | |
+| 8.1d | 8.1 | Snapshot startowy: kompresja, pakowanie i wczytanie świata, równy hasz z złożonym | ? | | | |
+| 8.1e0 | 8.1 | `PeerRouter`: zdarzenia peerów do lobby | ? | | | |
+| 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban | ? | | | |
+| 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera | ? | | | |
+| 8.1e3 | 8.1 | `MatchStarter`: wysyłka snapshotu, `MatchLoaded`, `MatchBegin`, przerwanie | ? | | | |
+| 8.1f1 | 8.1 | Lista serwerów: dołączenie po adresie, okno hasła, ustawienie hasła | ? | | | |
+| 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789) | ? | | | |
+| 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
+| 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu | ? | | | |
+| 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick | ? | | | |
+| P1 | 8.1 | `tools/package.ps1` odmawia pakowania z brudnego drzewa (paczki release odrzucają buildy dirty) | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
