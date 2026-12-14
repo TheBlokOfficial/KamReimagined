@@ -140,6 +140,11 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-082** (2026-12-09) Subsystem knowledge trees D3 (enemy AI), D4 (fog and minimap), D7 (UI, menu, sound) taken off the queue: the owner saw no gain from the trees so far. Write one only if a concrete slice shows it would cut reading.
 - **B-089** (2026-12-12) An intent the host drops (terrain edit, a future `DefeatHand`) stays in `GameSession`'s in-flight list forever and keeps its ghost; no game call site sends one today. When such a command appears, either keep it off `enqueue` or drop it client-side. `Host::dropped()` is not logged in game.
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
+- **B-092** (2026-12-14) Phase 8 network gaps left by the phase 7 audit. [audit](recon/phase7-audit-recon/host-pipeline.md)
+  - The host does not refuse commands from a Lost hand (Remake `ALLOWED_AFTER_DEFEAT`); only the UI locks input.
+  - `MatchStart` has no room owner, so pause and speed ownership cannot follow it.
+  - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player.
+  - MP outcome lines name hands by `handOwnerName`, not nicknames, because `MatchStart` carries none.
 
 ## Campaigns and events
 
