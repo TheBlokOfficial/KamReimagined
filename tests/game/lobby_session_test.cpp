@@ -209,7 +209,10 @@ TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed",
                                    .color = data::Rgb8{.r = 0xFF, .g = 0xB5, .b = 0x00}, // kMpColors[2]
                                    .fightMode = true,
                                    .dynamicFog = false,
-                                   .slots = {{.kind = content::SlotKind::Human, .location = 3, .team = 1}}};
+                                   .slots = {{.kind = content::SlotKind::Human,
+                                              .location = 3,
+                                              .team = 1,
+                                              .color = data::Rgb8{.r = 0xFF, .g = 0xB5, .b = 0x00}}}};
     CHECK(answers.start->mapPath == expected.mapPath);
     CHECK(answers.start->seed == expected.seed);
     CHECK(answers.start->seed != 0U);

@@ -23,6 +23,8 @@ namespace kr::content {
         SlotKind kind = SlotKind::Open;
         std::uint8_t location = 0;
         std::uint8_t team = 0;
+        // The flag colour the player of this row chose; none = the map's own colour of the location.
+        std::optional<data::Rgb8> color = std::nullopt;
 
         friend bool operator==(const MatchSlot&, const MatchSlot&) = default;
     };
