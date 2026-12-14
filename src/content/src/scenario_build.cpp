@@ -468,6 +468,8 @@ namespace kr::content {
             result.error = std::move(failure->text);
             return result;
         }
+        // The expectations of tick 0 and the start snapshot read the world as a load of it would rebuild it.
+        world.finishSetup();
 
         Scenario scenario{file.description,
                           std::move(world),
