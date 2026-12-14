@@ -1,5 +1,7 @@
 #include "lobby_session.hpp"
 
+#include <kr/menu/lobby_setup.hpp>
+
 #include <algorithm>
 #include <cstddef>
 #include <utility>
@@ -159,6 +161,7 @@ namespace kr::game {
                                     const content::MapEntry* map, std::string_view locationFormat) {
         menu::LobbyPlayers players;
         players.mapName = state.mapKey;
+        players.speedStep = std::min<int>(state.speedStep, menu::kLobbySpeedSteps);
         for (std::size_t row = 0; row < playerRows(state); ++row) {
             const net::LobbySlotState& wire = state.slots[row];
             menu::LobbySlot& slot = players.slots[row];

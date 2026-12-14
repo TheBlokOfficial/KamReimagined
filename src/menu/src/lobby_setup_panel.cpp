@@ -3,6 +3,7 @@
 #include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/location_color.hpp>
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <utility>
@@ -175,6 +176,23 @@ namespace kr::menu {
 
     const content::MapEntry* LobbySetupPanel::selectedMap() const noexcept {
         return m_setup.mapIndex >= 0 ? &m_maps[static_cast<std::size_t>(m_setup.mapIndex)] : nullptr;
+    }
+
+    void LobbySetupPanel::showRoom(ui::UiTree& tree, const std::string& mapName, int speedStep) {
+        const LobbyMapChoice choice = lobbyMapChoice(m_maps, mapName, m_setup.mapType);
+        const int speed = std::clamp(speedStep, 0, kLobbySpeedSteps);
+        if (choice.mapIndex == m_setup.mapIndex && speed == m_setup.speedAfterPt) {
+            return;
+        }
+        m_setup.mapType = choice.mapType;
+        m_setup.speedAfterPt = speed;
+        chooseMap(choice.mapIndex);
+        if (!m_missing) {
+            tree.setRadioSelected(m_radio, m_setup.mapType);
+        }
+        refill(tree);
+        showMap(tree);
+        refreshOptions(tree);
     }
 
     void LobbySetupPanel::chooseMap(int index) {

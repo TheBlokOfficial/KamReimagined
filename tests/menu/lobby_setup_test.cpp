@@ -65,3 +65,21 @@ TEST_CASE("Map names sort in natural order", "[menu][lobby]") {
     const std::vector<int> reversed = lobbyMapOrder(maps, 0, static_cast<int>(LobbySortColumn::Name), true);
     CHECK(reversed == std::vector<int>{0, 1, 2});
 }
+
+TEST_CASE("The room's map name selects the radio item and catalogue index that show it", "[menu][lobby]") {
+    const std::vector<MapEntry> maps = {map("Build", false, false, false), map("Fight", true, false, false),
+                                        map("Coop", true, true, false)};
+    const auto build = static_cast<int>(LobbyMapType::Building);
+    const auto fight = static_cast<int>(LobbyMapType::Fighting);
+    const auto coop = static_cast<int>(LobbyMapType::Coop);
+
+    CHECK(lobbyMapChoice(maps, "Fight", build).mapIndex == 1);
+    CHECK(lobbyMapChoice(maps, "Fight", build).mapType == fight);
+    CHECK(lobbyMapChoice(maps, "Coop", fight).mapType == coop);
+    CHECK(lobbyMapChoice(maps, "Build", build).mapType == build);
+    // A name the catalogue lacks, or none, shows no map and leaves the radio where it is.
+    CHECK(lobbyMapChoice(maps, "Missing", fight).mapIndex == -1);
+    CHECK(lobbyMapChoice(maps, "Missing", fight).mapType == fight);
+    CHECK(lobbyMapChoice(maps, "", coop).mapIndex == -1);
+    CHECK(lobbyMapChoice(maps, "", coop).mapType == coop);
+}
