@@ -44,7 +44,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 37/42 | w toku |
+| Pętla meczu ([projekt](design/multiplayer.md)) | [0041](decisions/0041-match-loop-and-multiplayer.md) | 38/42 | w toku |
 
 ## Plasterki
 
@@ -53,7 +53,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 7.6b | Faza 7 | Kolory: uzupełnienie przy starcie z palety, kolor każdej ręki w meczu ([mapa](recon/match-loop-recon/7.6-map.md)) | 620/190 | w toku | 187 | |
+| B-build | Faza 7 | Szybkość budowania: pula stałych worktree, ccache, lld, build tylko obszaru, `ctest -j` ([rozpoznanie](research/tech-stack/build-speed.md)) | ? | w toku | 187 | |
 | 7.7 | Faza 7 | `Viewpoint` zamiast `localHand`; oglądanie po porażce | ? | | | |
 | 7.8 | Faza 7 | Sprawdzanie celów czeka, aż każda ręka postawi pierwszy magazyn (Remake); scenariusz | ? | | | |
 | 7.9 | Faza 7 | Koniec meczu w formie MP; powrót do lobby zachowuje sloty z nowym seedem | ? | | | |
