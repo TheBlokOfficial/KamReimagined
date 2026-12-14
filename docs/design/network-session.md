@@ -1,0 +1,414 @@
+# Network transport and session (phase 8, stage 8.1)
+
+Design note for the thin end-to-end network path: two machines, join by IP, network lobby, Start, play with a fixed
+input delay D, each peer ticking only when turn k is present. It feeds the addendum to
+[ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) (section 9) and the slices (section 10). Written at main
+`50a4190c` (2026-12-14) and revised twice the same day after the design review
+[network-session-review.md](reviews/network-session-review.md) ("Review": M1-M5, m1-m10; second pass S-M1, S-M2,
+S-m1-S-m8). "Design" = [multiplayer.md](multiplayer.md); "Recon" = `docs/recon/phase8-recon/readiness.md`. Backlog
+items are cited by id. Remake findings are tagged **O** (Observable) or **I** (Internal) and cite `ref:` =
+`D:\Projekty\kam_remake_ref`. Practice of other engines marked *(knowledge)* comes from published descriptions, not
+fetched this session.
+
+## 0. Decided (not reopened)
+
+- ENet alone, the `zpl-c` fork pinned at **v2.7.3**, commit **`0f2cd89ece8d2c626d5aaef3a748ea888de388d8`** (ADR-0041
+  decision 4, `0041-...md:27-28`); tech-note question 5 (a TCP lobby channel, `multiplayer-networking.md:138`) closes.
+- Peers receive the host's start snapshot instead of assembling (B-066, the owner's decision, recorded by the
+  addendum): a local `--hand` changes hashed state (controller type, fog). This supersedes Design collision 8
+  (`multiplayer.md:170`) and "Each peer calls `assembleMatch`" in Design "Lobby: Start" (`:244-246`).
+- Replays and saves bound to the exact build (B-085) do not block phase 8; no host migration (ADR-0041 decision 9).
+- **Decided after the review:** D from Remake's formula once at Start (section 5); the build-label policy and Remake's
+  password flow (section 3); module dependencies as overview.md allows, slices cut to fit one agent (sections 7, 10).
+
+## 1. Where connection life lives
+
+**Facts.** `Transport` is `send(PeerId, bytes)` + `poll() -> vector<Received>`, reliable and ordered per pair,
+one thread (`src/net/include/kr/net/transport.hpp:18-30`). `PeerId` is a bare `u32` owned by the transport's owner
+(`:9-11`). The only implementation is `LoopbackEndpoint`, one remote per endpoint (`loopback.hpp:25-52`). `Host` and
+`LobbyRoom` register `(Transport&, PeerId)` and require ids unique across transports (`host.hpp:32-35`,
+`lobby_room.hpp:54-57`); `LobbyRoom::removePeer` exists (`:59-61`), `Host` has no remove. Each endpoint has exactly
+one reader, because `poll()` takes everything (`Host::poll`, `LobbyRoom::poll`, `TurnInbox::receive`; callers
+`dev_guest.cpp:51`, `game_session.cpp:165`, `:171`, `lobby_session.cpp:353`, `:355`, `soak.cpp:176-178`); each drops
+the kinds it does not know (`turn_inbox.cpp:16-26`, `host.cpp:31-59`). Nothing reports a connection, a disconnect or
+an RTT (Recon `:87-90`). ENet reports CONNECT, DISCONNECT, RECEIVE, DISCONNECT_TIMEOUT, `ENetPeer::roundTripTime` (mean
+RTT, ms) and a 32-bit `data` on connect and disconnect (`zpl-c/enet` v2.7.3 `include/enet.h`, fetched 2026-12-14).
+
+| Variant | What it is | For | Against |
+|---|---|---|---|
+| **A. Peer events in `Transport`** | `Received` gains a kind (`Message`, `Connected`, `Disconnected{reason}`); `Transport` gains `disconnect(PeerId, data)` and `roundTripMs(PeerId)`; listen/connect are constructors of `EnetTransport`, not the interface | One ordered stream: a peer's last messages come before its disconnect, as ENet delivers them; ENet already does the work; loopback stays trivial (never emits peer events, RTT 0) | Every endpoint needs one reader that routes entries by kind and peer event (dispatch rule below), not a per-reader skip |
+| B. Session layer above `Transport` | A `net::Session` per process wraps a raw transport, runs the handshake, keeps per-peer state (pending, joined, lost) and exposes joined peers only | Host and room never see an unchecked peer; 0 A.D. keeps a per-client session state machine on the server *(knowledge)* | A second peer table beside `LobbyRoom`'s and `Host`'s; the join check needs lobby facts (password, room full), so it leaks upward anyway; speculative for one transport |
+| C. Separate `Connections` interface | Transport stays bytes-only; a parallel interface yields connect/disconnect events | `Transport` untouched | Two queues: ordering between "last message" and "disconnect" is lost; two objects per endpoint to keep in step |
+
+**Recommendation: A.** Connection *life* (connect, disconnect, timeout, RTT) is transport fact and belongs in
+`Transport`; connection *admission* (protocol, build, password, room full) is lobby policy and belongs in
+`LobbyRoom` (section 3). `Received` gains `kind` (`Message` by default, `Connected`, `Disconnected{reason}`); `send`
+gains a `Lane` (`Control` by default, `Bulk`, section 2); `Transport` gains `disconnect(PeerId, u32 data)` and
+`roundTripMs(PeerId)`. Loopback never emits peer events, ignores the lane and returns RTT 0, so the solo wiring
+(`game_session.cpp:41`, `:218`; `lobby_session.cpp:301-313`) stays as it is. `EnetTransport` takes a first `PeerId`,
+so ids stay unique beside the host-from-game's loopback (ids 0 and 1, `lobby_session.hpp:91-92`); ids are never
+reused within a run. Runner-up: B; against it, a second peer table the dispatch rule does not need.
+
+**Dispatch rule (Review M1).** In network wiring one router per process is the only reader of every endpoint it
+holds: it calls `poll()` once per frame on each and routes every entry. `Host::poll`, `LobbyRoom::poll` and
+`TurnInbox::receive(Transport&)` stay for loopback-only wiring (solo, soak, tests) and are never called on an
+endpoint a router holds. The host side is `host::PeerRouter` (in `host`, so the 8.5 server reuses it); it holds the
+room's loopback end and the ENet transport, while the local owner's own end is read by the owner's code as today.
+
+**The host-from-game's match (Review S-M2).** `GameSession::deliverTurns` calls `Host::poll` every tick
+(`game_session.cpp:165`), which reads every registered peer's transport (`host.hpp:37-39`): with remote peers
+registered it would drain the router's ENet endpoint and drop `Disconnected` (`host.cpp:31-59`), the M1 freeze again.
+`LobbyRoom::handOver` registers every Human slot, the owner too (`lobby_room.cpp:535-544`; `kOwnerPeer` 1 on the
+room's loopback, `lobby_session.hpp:91-92`), and `GameSession::setViewpoint` registers it again as `kPlayerPeer` 1 on
+the session's own loopback (`game_session.cpp:218-219`), against `host.hpp:32-34`. So: (1) `Host` gains
+`poll(net::Transport& endpoint)`, reading that one endpoint only; a networked `GameSession` calls it on its own end
+(`m_link.first`) and never `Host::poll()`, and the router feeds the same `Host` through `receive` and `peerLost`.
+(2) `handOver(Host&, net::PeerId except)` skips the owner, registered once by `setViewpoint`, which also makes it the
+`Host`'s owner. Each endpoint then has one reader: the router (ENet, room loopback), `GameSession` (both ends of its
+loopback), `LobbySession` (the owner's room end, `lobby_session.cpp:355`).
+
+| Entry | Lobby | Start .. `MatchBegin` | Match |
+|---|---|---|---|
+| `Connected` | `LobbyRoom::addPeer`, pending (section 3) | `disconnect(GameInProgress)` | `disconnect(GameInProgress)` |
+| `Disconnected` | `LobbyRoom::removePeer` (the slot opens) | a peer of a `MatchStart` Human slot: `MatchStarter::peerLost`, the start aborts (section 4); any other: `removePeer` | `Host::peerLost` |
+| `LobbyJoin`, `LobbyRequest`, `LobbyChatPost` | `LobbyRoom::receive` | dropped | dropped |
+| `MatchLoaded`, `StartFailed` | dropped | `MatchStarter` | dropped |
+| `Intent`, `TickDone` | dropped | dropped | `Host::receive` |
+
+At Start the router disconnects, with `GameInProgress`, every registered peer without a `MatchStart` slot (still
+pending, Review S-m1). Kick and Ban today only drop the peer from the room (`lobby_room.cpp:318-338`, `:494-498`);
+the room now reports it (`LobbyRoom::takeDropped()`, peer and reason), and the router disconnects it with `Kicked` or
+`Banned`, shown as `TX_NET_KICK_BY_HOST` or `TX_NET_BANNED_BY_HOST` (`ref:src/net/KM_NetServer.pas:902`, `:913`,
+**O**; Review S-m2).
+
+Client side (`game`, one endpoint: the host): lobby kinds, `PasswordRequired` and `JoinRefused` go to the join flow
+and the remote lobby; `MatchStart`, `MatchSnapshot`, `StartAborted` and `MatchBegin` to the client start;
+`TurnBundle` to `TurnInbox::push` (`turn_inbox.hpp:26-28`); `Disconnected` ends the lobby or the match with a message
+(sections 3, 6). `Host::peerLost(PeerId)` takes the peer out of the pacing set (section 5) and logs it; in 8.1 its
+hand stands idle, without commands, until 8.2 defeats it, and the others play on.
+
+## 2. ENet use
+
+**Lanes and channels.** Two ENet channels, both reliable (`ENET_PACKET_FLAG_RELIABLE`, ordered within a channel):
+`Lane::Control` = channel 0 (lobby, intents, bundles, start messages, `TickDone`); `Lane::Bulk` = channel 1 (the start
+snapshot now, rejoin snapshots in 8.8), so a large transfer never blocks turns behind it. Order holds within a lane,
+not across lanes: the only cross-lane pair in 8.1 is `MatchStart` then `MatchSnapshot`, and the peer accepts them in
+either order. A snapshot of an aborted start can still be on the bulk lane when the next `MatchStart` arrives (Review
+S-m3), so `MatchStart`, `MatchSnapshot`, `MatchLoaded` and `StartFailed` carry the room's `startId` (u32, +1 per
+Start): the peer drops a snapshot of another id or outside a start, and `MatchStarter` drops replies of another id.
+No unreliable traffic in 8.1 (as 0 A.D. and Spring *(knowledge)*); RTT comes from ENet's pings (500 ms). The LAN
+beacon (8.6) is a plain UDP broadcast socket (tech note `:117`).
+
+**Framing.** One ENet packet = one `encodeMessage` result. ENet keeps packet boundaries, so no length prefix is
+added; the existing wire form (u8 version, u8 kind, fields, `message.hpp:170-183`) is used as is, and
+`decodeMessage` keeps rejecting malformed bytes before anything reads them.
+
+**Threading and cadence.** Single-threaded, as `Transport` promises (`transport.hpp:20`). The game calls
+`EnetTransport::service()` (drain `enet_host_service(host, &event, 0)`, then `enet_host_flush`) at the start of every
+frame and right after sending: at 60 fps ~16 ms at worst against the 100 ms tick. Every page from Start to the first
+tick keeps servicing; the 8.5 server blocks in `enet_host_service` until its next tick. No network thread in 8.1: it
+needs a locked queue before a non-thread-safe interface and buys nothing at 10 ticks/s (0 A.D. has one
+*(knowledge)*; it can come later behind the same interface).
+
+**Blocking frames and timeouts (Review m4).** The host's Start blocks frames (assembly, save, deflate, its own load,
+section 4); so do a debugger break and, on Windows, dragging the window. ENet drops a peer that acknowledges nothing
+for between its minimum and maximum timeout (5 s and 30 s in ENet 1.3.x; *unverified* in the fork). `EnetTransport`
+sets `enet_peer_timeout` explicitly on every peer at connect (maximum 30 s, near Remake's server `AutoKickTimeout`
+20 s, `match-network.md:107`); slice 8.1d measures the debug-build start time of the largest `MapsMP` map against it.
+
+**Large transfer.** Estimate of the world blob at tick 0 from the save visit, per tile: terrain 2 vertex bytes + 6
+tile bytes (`src/sim/src/terrain.cpp:131-138`), jam meter 3 bytes (`jam_meter.cpp:52-54`), explored fog 1 bit per
+hand (`fog.cpp:833-835`), plus entities and mission events: about 12-14 bytes/tile, ~0.2 MB for 128x128, ~0.9 MB for
+256x256 (Remake's largest MP maps), uncompressed, mostly zero planes that deflate shrinks several times (inference).
+Compression lives in `data` (Review M5), a public `deflate`/`inflate` pair next to `zlib_inflater.cpp`: `deflate.c`
+is already in `kr_zlib` (`cmake/Dependencies.cmake:24-35`), which only `data` links. The inflate takes an output cap
+(64 MB, far above any map). ENet fragments a reliable packet itself (MTU 1392, 32 MB by default,
+`ENET_HOST_DEFAULT_MAXIMUM_PACKET_SIZE`). **Recommendation:** one deflated `MatchSnapshot` on the bulk lane, the
+host's maximum packet size 16 MB, a bound `decodeMessage` also enforces. Own chunking (Remake's acknowledged map
+chunks, `ref:src/net/KM_Networking.pas:1805-1824`, **I**) only for a progress bar. **Known limit (Review m8,
+*uncertain*):** the packet cap also bounds what the host reassembles from a pending peer, up to 16 MB; acceptable
+among known players, revisited for the 8.5 public server.
+
+**ENet build and tests (Review m2, m3).**
+- One header, compiled once in a generated TU with `#define ENET_IMPLEMENTATION` like `kr_miniaudio`
+  (`Dependencies.cmake:63-69`), pinned like `stb` by archive URL + `URL_HASH` (`:114-117`, hash computed by 8.1a);
+  `ws2_32` and `winmm` linked in CMake (GCC ignores the header's `#pragma comment(lib)`).
+- Only `enet_transport.cpp` includes `enet.h` (`winsock2.h`/`windows.h`, with `NOMINMAX`, `WIN32_LEAN_AND_MEAN`);
+  `enet_transport.hpp` stays ENet-free (pimpl). `enet_initialize`/`enet_deinitialize` are process-global: an RAII
+  `net::EnetLibrary`, created by the owner of the network wiring and passed to each `EnetTransport` (no singleton).
+- 8.1a checks whether the fork's init calls `timeBeginPeriod(1)` (process-wide sleep granularity) and settles the
+  *unverified* MinGW build (tech note `:142`).
+- Real-socket tests bind `127.0.0.1`, port 0, and read the port back, so parallel `tools/check.ps1` runs cannot
+  collide and no firewall prompt shows; the fork is dual-stack (tech note `:36`), so tests use an IPv4 literal.
+
+## 3. Handshake and join check
+
+**Remake (O).** A protocol mismatch fails the join with `TX_MP_MENU_WRONG_VERSION` naming both revisions
+(`ref:src/net/KM_NetServer.pas:485`, `KM_Networking.pas:1670-1673`). A locked room in the lobby answers "password
+required", the Password window opens, a wrong one is asked again on the same connection (`KM_NetServer.pas:859-883`,
+`KM_Networking.pas:842-855`, `:1879-1883`). Then data files (`TX_NET_YOUR_DATA_FILES`), full room (`TX_NET_ROOM_FULL`),
+nickname (`TX_NET_SAME_NAME`), running game (`TX_NET_GAME_IN_PROGRESS`); a refused joiner disconnects and sees the text
+(`KM_Networking.pas:1247-1270`, `:1871-1877`, `KM_NetRoom.pas:753-770`). The joiner's 8 s timeout
+(`TX_NET_QUERY_TIMED_OUT`, `match-network.md:48`) restarts at each password sent and pauses while the window is open
+(`KM_Networking.pas:854`, `:2651-2656`). A guest without the map joins but cannot ready (`KM_Networking.pas:926`).
+
+**Design (decided: Remake's flow on the existing window, Review M4).**
+1. *Transport.* `enet_host_connect`'s `data` carries `kProtocolVersion`. The host answers another version, and any
+   connect after Start, with `enet_peer_disconnect(peer, data)`, `data = reason | hostProtocolVersion << 8`. The
+   joiner's DISCONNECT event carries it, so the joiner shows `TX_MP_MENU_WRONG_VERSION` with both versions, or
+   `TX_NET_GAME_IN_PROGRESS`, though it cannot decode a message of another version (Review m5). The u8 constant is
+   widened on the connect data; there is one constant.
+2. *Lobby.* A connected peer is *pending* in `LobbyRoom` until its `LobbyJoin{name, flag, build label
+   (core::versionLabel()), rulesFingerprint, password}` passes. The checks run in Remake's order:
+   a. The room is locked and the password is missing or wrong: `PasswordRequired`. The peer stays connected and
+      pending; the joiner opens the existing Password window (`server_windows.hpp:21-33`), whose Join re-sends
+      `LobbyJoin` with the password and whose Cancel disconnects.
+   b. The build label differs: `JoinRefused{WrongVersion, host label}`, shown as `TX_MP_MENU_WRONG_VERSION` with both
+      labels. The fingerprint differs: `JoinRefused{DataFiles}`, shown as `TX_NET_YOUR_DATA_FILES`.
+   c. The room is full or the name taken: `JoinRefused` with `TX_NET_ROOM_FULL` or `TX_NET_SAME_NAME`. A started
+      room never reads a `LobbyJoin` (`lobby_room.cpp:114`); its pending peers are disconnected at Start (section 1).
+   Only the refusals of b and c disconnect, after the send is flushed (`enet_peer_disconnect_later`). The owner joins
+   over loopback and is never asked for the password.
+3. *Password.* The owner sets it in the existing Room settings popup (`room_settings.hpp:14-26`), which today keeps
+   it in the menu only (`lobby_page.cpp:211`). It now reaches the room as an owner-only `LobbyRequest` `SetPassword`
+   (Remake's `mkSetPassword`, `KM_NetServer.pas:884-889`), and `LobbyState` carries `locked` for the guests' lock icon
+   (`players_panel.cpp:250`). Guests get only `locked`, never the password.
+4. *Timeouts.* The joiner: 8 s from the connect and from each password sent, paused while the Password window is
+   open, then `TX_NET_QUERY_TIMED_OUT`. The host (**I**, a guard against stuck sockets, not a rule): a pending peer not
+   joined 60 s after its connect is disconnected, well above 8 s plus typing.
+5. *Map.* Not a join condition (Remake). The guest compares `LobbyState.mapHash` with its own map's content hash and
+   sends the `MapMissing` lobby request (a `LobbyRequestKind`, `message.hpp:107`) when absent or different;
+   `LobbyRoom` refuses its ready without the map (`lobby_room.hpp:34-35`), so Start cannot happen without it. Map
+   download stays out (ADR-0041 9). The Find window's room field is ignored: a host has one room in 8.1.
+
+**Development builds (decided; Review m6).** Equal build labels join in development builds. A player build
+(`KR_PLAYER_BUILD`, set by the release package, `CMakeLists.txt:28`; `playerBuild`, `application.hpp:63-64`) refuses a
+label with `-dirty` or `unknown` as in 2b, so a package from a dirty or git-less tree refuses every joiner, identical
+copies included (Review S-m6), and `tools/package.ps1` does not check the tree. Recommended: a separate `chore` makes
+it refuse a dirty tree (the alternative, player builds accepting equal dirty labels, is an owner choice). The label
+misses edits after configure (`cmake/KrBuildInfo.cmake:1-3`), two dirty trees at one commit and, in general, code
+changes the data fingerprint does not cover; 8.1 catches none of the resulting desyncs (8.3 does). An executable hash
+would refuse one commit built on two machines, the owner's likely test setup.
+
+**B-092 gaps.**
+
+| Gap | Lands | How |
+|---|---|---|
+| `MatchStart` has no room owner | 8.1 | `MatchStart.owner` (the room's owner peer), for peers and the 8.5 server's `setOwner`; the host-from-game's owner is its local player (section 1) |
+| MP outcome lines lack nicknames | 8.1 (wire), text change with it | `MatchStartSlot.name` |
+| Silent refusal of a start on map-hash mismatch | 8.1 | The peer refuses a *snapshot* (fingerprint, map hash, tick-0 hash, decode error) by `StartFailed{reason}`; the start aborts for everyone (section 4) with a system line naming the peer and the reason |
+| Commands from a Lost hand not refused | 8.2 | With `DefeatHand` and the drop policy |
+
+## 4. Start sequence
+
+**Remake (O/I).** Every peer loads the map itself (`KM_Networking.pas:2475-2488`), sends "ready to play" (`:1515-1530`),
+and the host sends "play" once all are ready (`:2491-2497`). Factorio's joiners download a save from the server
+*(knowledge)*, the B-066 model.
+
+**Sequence (Review M2: the host starts from the snapshot too).** Host = host-from-game in 8.1; the 8.5 server runs
+the same steps.
+
+| # | Host | Peer |
+|---|---|---|
+| 1 | Owner's Start: `LobbyRoom` checks all ready (so all hold the map), resolves Random locations, draws the seed (as today), takes D from its delay source and the speed from `speedStep` (section 5) and sends `MatchStart{..., owner, slot names, startId, inputDelay, speedTenths}`. The room stays started and keeps its peers; the router disconnects slotless ones (section 1); a `host::MatchStarter` takes the remote human peers | Leaves the lobby page for the loading page |
+| 2 | `game` assembles with `content::assembleMatch` (`shell.cpp:761`), packs a `content::StartSnapshot` (`sim::saveWorld`, deflate, tick-0 state hash) and **replaces its world** by `content::loadStartSnapshot` into `content::makeRulesWorld(data)`, the function every peer runs. AI controllers come from the assembly and live outside the world (`save_file.hpp:148-149`), so they stay. The same bytes are the replay's start snapshot (today taken at `game_session.cpp:47`) | Waits |
+| 3 | `MatchStarter` sends one `MatchSnapshot` to each remote human peer on the bulk lane | Receives it, in either order with `MatchStart` |
+| 4 | Waits | Checks `rulesFingerprint` and the map hash; loads with `loadStartSnapshot` into its own `makeRulesWorld(data)`; compares the loaded world's state hash with the snapshot's; reads the terrain look and texts from its own map (hash equal); uploads to the GPU; sends `MatchLoaded`. Any failure: `StartFailed{reason}` |
+| 5 | Every remote human sent `MatchLoaded`: `MatchStarter` sends `MatchBegin`, the router hands the remote peers over (`LobbyRoom::handOver(host, owner)`, at `MatchBegin`, not at Start) to the `Host` that `GameSession` built with `TurnScheduler(inputDelay, tick)` and `Host::setSpeed(speedTenths)` (section 5), and the host seals turns 0..D-1 (`turn_scheduler.hpp:44-47`) | On `MatchBegin`: starts its frame loop at tick 0 |
+
+**Abort.** A `StartFailed`, or a peer lost before `MatchBegin`: `StartAborted{row, reason}` to every peer, which
+returns to the lobby page; a lost peer is removed (`removePeer`, which does not broadcast in a started room,
+`lobby_room.cpp:65-73`), then `LobbyRoom::reopen` broadcasts once (`lobby_room.hpp:76-81`); a system line
+names the peer and the reason (B-092), and the host logs it.
+
+**Snapshot.** `content::StartSnapshot` = `{rulesFingerprint, mapKey, mapHash, mode, playerColors, start tile per hand,
+tick-0 state hash, deflated world bytes}`; `net::MatchSnapshot` repeats them plus `startId`, `host` converts. The look
+(`tile_look.hpp:29-37`) is not sent: the peer holds the map. Mission events and the seed travel in the blob
+(`world.hpp:100`, `world_assembly.cpp:520`); the rules do not (`loadWorld` keeps the target's definitions,
+`world_save.hpp:25-28`), so the fingerprint is the only rules guard (Review m1); the tick-0 hash guards the loader.
+
+**Why the host loads too.** Unsaved derived state (passability, region and path caches, logistics marks) can differ
+between an assembled and a loaded world while the tick-0 hash agrees (commit `e639cc7a`: setup writes reached the
+passability cache only after tick 1). One load path for host, peers and replay removes the class, for one ~1 MB load.
+The 8.1d test pins it for solo too: an assembled and a loaded `MapsMP` world, same commands, equal hashes every tick
+for 50+ ticks; a C++ test in `tests/content`, as scenario files never run `assembleMatch`.
+
+**While waiting** (steps 1-5): the existing `menu::LoadingScreen` status line (`loading_screen.hpp:20-21`) shows
+`TX_MULTIPLAYER_WAITING` (Remake's in-game waiting text, `ref:src/gui/KM_InterfaceGamePlay.pas:2704`); no new
+graphics. The host's player sees the same page.
+
+## 5. Input delay and the loop over a real network
+
+**D (decided).** `D = clamp(ceil(speed x (maxRTT/200 + 1.2)), 2, 32)`, and 2 with one human: Remake's formula
+(`ref:src/game/gip/KM_GameInputProcess_Multi.pas:276-285`, range `:12-13`, **O** as input lag), evaluated once at
+Start and fixed for the match; 8.4 adds Remake's re-evaluation. In integers it is
+`ceil(speedTenths x (maxRttMs + 240) / 2000)`, so no float enters. maxRTT: in the lobby `PeerRouter` samples
+`roundTripMs` of every remote peer once a second (by a `nowMs` the game passes; `host` reads no clock) and keeps the
+last 20 (Remake's ping, `match-network.md:24-25`), skipping the first 2 s after a connect, while ENet's mean starts
+from a default (*uncertain* in the fork). maxRTT is the highest kept sample of any remote human (a peer without one:
+its current value). A LAN gives D = 2 at x1, Remake's LAN value.
+`host::inputDelay(speedTenths, maxRttMs, humans)` is pure, with a table test: (x1, 0) 2, (x1, 160) 2, (x1, 161) 3,
+(x1, 360) 3, (x2.5, 0) 3, a huge RTT 32, one human 2.
+
+**How D and the speed reach the match (Review S-M1).** `MatchStart` gains `inputDelay` (u8, 2..32) and `speedTenths`
+(u8, 10 + `speedStep`, 10..25, `message.hpp:51-52`), decoder-bounded, under `kProtocolVersion` 4 (3 today,
+`message.hpp:16`). `LobbyRoom` takes an optional delay source `std::function<std::uint8_t(int speedTenths,
+std::span<const net::PeerId> humans)>` and stamps both fields at Start; `PeerRouter` supplies it from the humans' RTT
+history through `inputDelay`; without one (solo lobby, tests) it stamps 2. The networked host `GameSession` builds its
+`Host` with `TurnScheduler(start.inputDelay, tick)`, not `TurnScheduler(1, ...)` (`game_session.cpp:42`), and sets the
+speed by a new ungated `Host::setSpeed(tenths)`, since `requestSpeed`, the in-match gate, refuses with two humans
+(`host.hpp:76-80`). The peer's `GameSession` has no `Host` and passes `start.speedTenths` to `FixedStepLoop::advance`
+in place of `m_host.speed()` (`game_session.cpp:68`). The lobby speed reaches no match today (its only reader is the
+menu model, `lobby_session.cpp:164`); solo from the lobby now starts at it too, as Remake's lobby speed, with D = 1.
+
+**Joint stall limit (Review M3; inference from the scheduler rules).** The host seals key `tickCount + D - 1`
+(`turn_scheduler.hpp:26-29`) and, under P1 below, runs only while every remote peer reported at least `tickCount - D`
+ticks done. Let g be the host's lead over a peer and l the one-way latency, both in ticks. The peer has its turn when
+g >= l - D + 1; the host has the peer's report when g <= D - l. Both hold, and nobody stalls in steady state, while
+RTT = 2l <= 2D - 1 ticks: 300 ms at D = 2, 500 ms at D = 3, less up to a frame at each end. The peer hears
+`MatchBegin` l late, so it starts with g = l; above RTT = D x 100 ms the host stalls at first until g falls to D - l.
+Remake's formula asks D >= RTT/200 + 1.2 ticks where the joint limit needs RTT/200 + 0.5: 0.7 tick of margin.
+
+**Two lag figures.** The host's own player: D - 1 to D ticks. A remote player's intent first travels to the host,
+which keys it `tickCount + D - 1`, and the bundle travels back: about RTT + (D - 1 to D) ticks while RTT <= D x 100 ms,
+about 2D ticks above (inference). LAN, D = 2: both about 100-200 ms; Remake gives everyone D = 200 ms. Internet, RTT
+200 ms, D = 3: the host's player 200-300 ms, a remote one 400-500 ms; Remake gives everyone 300 ms (owner question 1).
+
+**Peers already gate.** `GameSession::advance` breaks out of the frame's ticks when `TurnInbox::ready` is false
+(`game_session.cpp:75-81`), so a peer never runs a tick without its turn; the inbox refuses duplicates and stale keys
+(`turn_inbox.hpp:26-41`). This closes Recon's "not verified" item (`readiness.md:155`) for the game.
+
+**Gap: the host does not wait for anyone.** It seals on its own clock; a slow peer falls behind without bound. Remake
+waits for every non-dropped player's commands of the next tick (`research/kam-remake/simulation.md:40`, **O**:
+everyone freezes), as 0 A.D.'s server does; Factorio drops clients that fall too far behind *(knowledge)*.
+
+| Variant | Host pacing | For | Against |
+|---|---|---|---|
+| **P1. Progress reports** | Each peer sends `TickDone{tick}` after each tick (10 small messages/s); the host runs its tick t only when every connected human peer reported >= t - D | Everyone stalls together, as Remake; the same data feeds the 15 s drop timer (8.2) and the adaptive D (8.4) | One message kind more, ~10 bytes x 10/s per peer |
+| P2. Host never waits | As today | No change | Unbounded lag for a slow peer; contradicts Remake's observable freeze |
+| P3. Piggyback on hash reports | Pacing from the 8.3 hash report every 10 ticks | No extra message | 1 s granularity; couples pacing to desync detection |
+
+**Recommendation: P1, defined (Review m7).** A peer sends `TickDone{ticks}` after each tick, `ticks` = its
+`tickCount()` after the tick. `Host::mayRun(tickCount)` is true when every peer of the pacing set reported at least
+`tickCount - D` (always while tickCount <= D). The pacing set is the remote human peers: the host's local player on
+loopback is not in it, and `Host::peerLost` removes a peer. The gate lives in `host` (the 8.5 server reuses it); the
+host-from-game checks it after `deliverTurns`, where a peer checks `TurnInbox::ready` (`game_session.cpp:76-81`), so a
+gated host's repeated `seal(tickCount)` seals nothing new (`turn_scheduler.hpp:44-46`). Cost: at most 0.5 kB/s per
+peer with headers. 8.3 adds its hash to `TickDone` under its own protocol bump; no field is reserved now.
+
+**Renderer while stalled (8.1).** Hold the frame as pause does (`holdFrame`, `game_session.cpp:64-66`); camera,
+selection, UI and sending intents keep working. A stall drops time: `FixedStepLoop::advance` has already taken the
+frame's ticks (`fixed_step_loop.hpp:42-44`) and the break at `game_session.cpp:79-81` discards the rest, so there is
+no catch-up; P1 slows everyone to a peer that stalled, as in Remake. The waiting overlay after `max(10, speed)` missed
+ticks and the 15 s drop button (`match-network.md:34-37`) are 8.2.
+
+## 6. Out of 8.1
+
+| Out | Stage | What 8.1 does instead |
+|---|---|---|
+| Waiting overlay, 15 s drop button, `DefeatHand`, Lost-hand refusal, B-089 ghost cleanup | 8.2 | Stall silently; a peer that loses the host ends its match with `TX_MULTIPLAYER_HOST_DISCONNECTED` (`KM_Networking.pas:1423`); at the host `Host::peerLost` takes a lost peer out of pacing and logs it, its hand idles, the others play on |
+| Hash report, desync freeze, diagnostic saves | 8.3 | Only the tick-0 hash check at load; a later desync goes unnoticed |
+| Adaptive D, ping display, pause/speed requests over the wire | 8.4 | Fixed D; speed is the lobby's; pause refused with more than one human (already the gate, `host.hpp:70-80`) |
+| Dedicated server executable, Linux gate | 8.5 | Host-from-game only |
+| LAN beacon, server list, bans by address | 8.5, 8.6 | Join by IP and port; a ban holds a `PeerId`, so a banned player who reconnects gets a fresh id and is let in (Review S-m2) |
+| Replays viewer, MP save, return-to-lobby vote, host-leave autosave | 8.7, 8.9 | Host keeps its command log as today |
+| Rejoin, spectators, map download, encryption, NAT | 8.8+ | A disconnected peer cannot come back |
+
+## 7. Module placement (Review M5)
+
+All within overview.md (`docs/architecture/overview.md:46-58`): `data` deps `core`; `content` `core data sim`; `net`
+`core sim`; `host` `core data sim ai content net`.
+
+| Piece | Module | Why there |
+|---|---|---|
+| `deflate`/`inflate` with an output cap | data | already links zlib; `content` reaches it |
+| `StartSnapshot`, pack and `loadStartSnapshot` | content | needs `saveWorld`, `makeRulesWorld`, the rules fingerprint |
+| `EnetLibrary`, `EnetTransport`, peer events, lanes; every wire kind incl. `MatchSnapshot` | net | sees no `content`, so `MatchSnapshot` repeats the fields |
+| `StartSnapshot` <-> `MatchSnapshot`, join check, `MatchStarter`, `PeerRouter`, pacing, `inputDelay` | host | sees both `content` and `net`; the 8.5 server reuses it |
+| Join by address, Password window events, `SetPassword` request | menu | the pages own their widgets |
+| Join flow, client router and match, host-from-game wiring | game | the only module that sees all of them |
+
+## 8. Not verified
+
+- The fork: MinGW build, archive SHA-256, API beyond the declarations read, timeout defaults, initial RTT,
+  `timeBeginPeriod`, reassembly bound (m8). Snapshot size, deflate ratio, debug start time (8.1d measures them).
+- Section 5's stall limit and lag figures are a model; *(knowledge)* items (0 A.D., Spring, Factorio) were not fetched.
+- What Remake's loading page shows while waiting; whether it shows the room password to guests (it sends it to a
+  joiner, `KM_Networking.pas:1270`).
+
+## 9. ADR-0041 addendum
+
+1. Collision 8 and Lobby "Start" (records B-066): the host assembles and packs the tick-0 snapshot; the host and every
+   peer load it with one function, from one byte string that is also the replay's start; the snapshot carries the
+   tick-0 state hash; the rules fingerprint is the only rules guard; the map hash is a ready condition and peers still
+   need the map files for the look and texts.
+2. Reconnect (Design `:272-274`): a rejoining peer loads the host's snapshot of key k into `makeRulesWorld`, without
+   `assembleMatch`. A stall drops time, so Design collision 4 (`multiplayer.md:166`, "caps catch-up at 0.5 s") and
+   Reconnect (`:275`, "catches up at the catch-up cap") are wrong: the 8.8 rejoin needs its own catch-up.
+3. Transport: peer events and RTT in `Transport`; `send` lanes = two reliable ENet channels; one message per packet;
+   in network wiring one router per process is the only reader of an endpoint (dispatch table, section 1), and a
+   networked `GameSession` reads only its own loopback (`Host::poll(endpoint)`); single-threaded servicing, no
+   network thread in 8.1.
+4. Join: protocol version at the ENet connect, refusal naming both versions; `LobbyJoin` with build label,
+   fingerprint and password; Remake's password flow (`PasswordRequired` keeps the peer pending); final refusals with
+   Remake's texts; equal labels join in development, player builds refuse dirty or unknown labels; kick and ban
+   disconnect with Remake's texts; a ban holds a `PeerId` and does not survive a reconnect until 8.5/8.6.
+5. Start: `MatchStart` (owner, names, `startId`), `MatchSnapshot` (`startId`), `MatchLoaded`, `MatchBegin`; peers
+   still pending at Start are disconnected with `GameInProgress`; `StartFailed` or a lost slot peer aborts with
+   `StartAborted` (remove, then reopen); handover of the remote peers to `Host` at `MatchBegin`, the owner registered
+   once by its own session.
+6. Pacing: `TickDone` every tick; the host runs only while every remote human reported `tickCount - D`; a lost peer
+   leaves the pacing set and its hand idles until 8.2; a stall drops time.
+7. D: Remake's formula once at Start from the lobby's RTT samples, fixed for the match, 2 with one human; adaptive
+   in 8.4. `MatchStart` carries D and the lobby's speed; the match's `Host` is built with that D and set to that speed
+   (`Host::setSpeed`).
+8. ENet alone, `zpl-c` v2.7.3 at `0f2cd89ece8d2c626d5aaef3a748ea888de388d8`; compression in `data`, the snapshot in
+   `content`, the start, routing and pacing in `host`. The snapshot is one deflated message, packets capped at 16 MB,
+   inflate at 64 MB, no own chunking; the 8.8 rejoin snapshot inherits these bounds.
+9. The remote player's extra lag of section 5, as the owner answers question 1 (recommended: a deviation in 8.1).
+
+## 10. Slices for 8.1 (thin path first, main green after each)
+
+Read/write are rough lines; mapping measures them. One agent's budget leaves ~22k tokens after the fixed ~88k and
+~40k (contract `## Workflow`), about 2,000 lines at ~11 tokens a line (inference); every row is at most ~1,500.
+Order: a -> b; c, d and f1 at any time; b -> e0; (b, c, e0) -> e1; (b, c) -> e2; e0 -> f2a; (e1, f1, f2a) -> f2b;
+(d, e1, e2) -> e3; (e3, f2b) -> g1 -> g2. The owner's first check is after f2b (Review S-m5): two LAN machines, join
+by IP, password, refusals, kick, chat and ready in one network lobby. The second is after g2: Start, both play and see
+each other's commands. Afterwards `doc-writer` updates overview.md (`net`, `host`, `data`) and Design's Lobby and
+Reconnect sections. Outside the table, a `chore` makes `tools/package.ps1` refuse a dirty tree (section 3).
+
+| Id | Goal | Module | Model | Read/write | Depends on |
+|---|---|---|---|---|---|
+| 8.1a | ENet dependency: `kr_enet` from the pinned fork, implementation TU and pin per section 2, `ws2_32`/`winmm`, the `timeBeginPeriod` check; smoke test: two ENet hosts on `127.0.0.1`, port 0, exchange a packet. The brief restates the owner's consent | cmake, net | sonnet | ~450/~100 | - |
+| 8.1b | `Received` kind, `Lane`, `disconnect`, `roundTripMs`; `EnetLibrary`; `EnetTransport` (pimpl, listen/connect, first `PeerId`, `service()`, two channels, 16 MB packets, peer timeout, version in connect data, disconnect reasons incl. `GameInProgress`, `Kicked`, `Banned`); tests: connect, a message per lane, disconnect events, version refusal with both versions | net | sonnet | ~500/~500 | a |
+| 8.1c | Wire v4: `LobbyJoin` + label, fingerprint, password; `PasswordRequired`; `JoinRefused`; `SetPassword`; `LobbyState.locked`; `MatchStart` + owner, slot names, `startId`, `inputDelay` (2..32), `speedTenths` (10..25); `MatchSnapshot`, `MatchLoaded`, `StartFailed` with `startId`; `StartAborted`; `MatchBegin`; `TickDone`; `kProtocolVersion` 4; round-trip (`MatchStart` at its bounds) and malformed-input test per kind | net | sonnet | ~820/~420 | - |
+| 8.1d | `data` deflate/inflate with a cap; `content::StartSnapshot` pack and load; tests: assembled vs loaded `MapsMP` world, same commands, equal hash every tick for 50+ ticks; refusals (fingerprint, map hash, tick-0 hash, truncation, inflate over the cap); measures size, ratio and debug start time into section 2 | data, content | opus | ~800/~450 | - |
+| 8.1e0 | `PeerRouter` with the Lobby column of the dispatch table (`Connected` -> `addPeer`, `Disconnected` -> `removePeer`, lobby kinds -> `LobbyRoom::receive`), `poll(nowMs)` over its endpoints; tests over a test transport that emits peer events | host | sonnet | ~600/~300 | b |
+| 8.1e1 | Join check: pending peers, checks in Remake's order, `PasswordRequired`, `JoinRefused` + disconnect after flush, `SetPassword`, `locked`, the player-build label policy, 60 s guard; `takeDropped()` and the router's kick/ban disconnect; table test over refusals, the password retry and kick/ban | host | sonnet | ~1,500/~350 | b, c, e0 |
+| 8.1e2 | Pacing and D: `TickDone` at `Host::receive`, pacing set, `Host::mayRun`, `Host::peerLost`, `Host::poll(endpoint)`, `Host::setSpeed`; `inputDelay` and the RTT history; tests: the D table; 2-3 peers over a delaying, reordering test transport end with equal state hashes, the host never past the gate | host | opus | ~750/~500 | b, c |
+| 8.1e3 | `MatchStarter` (bulk send, `MatchLoaded` set by `startId`, `MatchBegin`, abort: remove then reopen), snapshot conversion; router's Start and Match columns, slotless peers disconnected at Start, a non-slot loss to `removePeer`, RTT sampling; `LobbyRoom` delay source, `startId`, `inputDelay` and `speedTenths` stamped at Start, `handOver(host, except)` at `MatchBegin`; tests: abort, slotless disconnect, non-slot loss without abort | host | sonnet | ~1,300/~500 | d, e1, e2 |
+| 8.1f1 | Server list page reports a join by address instead of failing, takes status and refusal texts, reports the Password window's Join and Cancel; Room settings OK emits `SetPassword` | menu | sonnet | ~800/~150 | - |
+| 8.1f2a | Host listens: host-from-game on 56789 (`server_port.hpp:10`) with `EnetLibrary`, `EnetTransport`, `PeerRouter` and the room, `nowMs` to the router, servicing on every page | game | sonnet | ~1,300/~250 | e0 |
+| 8.1f2b | Joiner: connect to IP:port, join flow (8 s timeout paused by the Password window, refusal and kick/ban texts), a remote lobby session mirroring `LobbySession`, client router | game | sonnet | ~1,400/~400 | e1, f1, f2a |
+| 8.1g1 | Networked start: the host assembles, packs, loads its own world from the snapshot, builds `GameSession`'s `Host` with `TurnScheduler(start.inputDelay, tick)` and `setSpeed(start.speedTenths)` (solo from the lobby: the speed only), runs `MatchStarter`; the peer drops a snapshot of another `startId`, loads, answers `MatchLoaded`/`StartFailed`, shows the waiting status, returns on `StartAborted`, starts on `MatchBegin` | game | sonnet | ~950/~300 | e3, f2b |
+| 8.1g2 | Networked match: peer `GameSession` without a local `Host` (intents to the host, bundles via the router into `TurnInbox::push`, `TickDone` per tick, speed from `MatchStart`); the host's `deliverTurns` reads only its loopback (`Host::poll(m_link.first)`) and gates on `Host::mayRun`; losing the host ends the peer's match with its text | game | sonnet | ~950/~300 | g1 |
+
+## 11. Open questions for the owner
+
+1. **A remote player's extra lag on the internet.** In our star a remote player's command waits about one RTT more
+   than the host's player's (section 5): the host keys an intent when it arrives, and a peer learns even its own
+   commands from the bundle. Remake gives everyone the same D: each player keeps its own commands locally at tick + D
+   (`ref:src/game/gip/KM_GameInputProcess_Multi.pas:288-300`, **I**). Invisible on a LAN (D = 2, both 100-200 ms),
+   about +200 ms at an RTT of 200 ms. Two ways to equal delay (Review second pass, section 3):
+   - (a) *The peer keys its intent `p + D`; the host seals key k once every peer declared it.* A peer still waits for
+     its own commands to come back, so the stall limit falls from 2D - 1 to about D ticks of RTT and D must grow to
+     about RTT/100 + margin (Remake's D = 3 at x1 stalls at RTT 360 ms): everyone, the host's player included, gets a
+     much larger delay than today and than Remake. Cost: a new D formula (owner decision), sealing on reports, a key
+     in `Intent`; about one more `host` slice.
+   - (b) *Remake's model:* per-hand input streams relayed when complete, merged per key in hand order, each peer
+     applying its own from a local schedule. Remake's equal D at its RTT/2 cost, but it undoes ADR-0041 decision 1
+     (one host-sealed bundle per key) and rewrites `TurnScheduler`, `TurnInbox`, `TurnBundle`, `SavedTurns` and
+     their invariants: two or three opus slices before the first network match, and an ADR change.
+
+   Recommendation: accept the extra lag for 8.1 and record it in deviations.md; revisit in 8.4, which owns the
+   adaptive D, where (b) can be done once with it (a protocol bump costs nothing then).
