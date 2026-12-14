@@ -47,7 +47,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 0/? | w toku |
+| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 1/? | w toku |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
@@ -65,8 +65,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | N1 | 8.1 | Akceptacja [ADR-0043](decisions/0043-network-session-stage-8-1.md) przez właściciela (sesja sieciowa 8.1, snapshot startowy od hosta, B-066) | – | w toku | 189 | |
-| 8.1a | 8.1 | Zależność ENet (`kr_enet`, fork zpl-c v2.7.3), test dymny dwóch hostów ([mapa](recon/net8-recon/8.1a-map.md)) | 230/110 | | | |
-| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT | ? | | | |
+| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT ([mapa](recon/net8-recon/8.1b-map.md)) | 230/600 | | | |
 | 8.1c1 | 8.1 | Protokół v4, część 1: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4 ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c2 | | | |
 | 8.1c2 | 8.1 | Protokół v4, część 2: `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c1 | | | |
 | 8.1d | 8.1 | Snapshot startowy: kompresja, pakowanie i wczytanie świata, równy hasz z złożonym | ? | | | |
