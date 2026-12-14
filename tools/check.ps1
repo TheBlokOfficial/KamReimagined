@@ -1,12 +1,18 @@
-# Builds and tests one build directory, one caller at a time across all worktrees.
+# Builds and tests one build directory, with at most three runs at a time across all worktrees.
 #
 # Parallel agents in separate worktrees used to build and test at once, splitting the CPU and freezing the desktop.
-# A machine-wide mutex queues them so each run finishes at full speed, and below-normal priority (inherited by
-# cmake, ninja, gcc and ctest) keeps the desktop responsive while a run is going.
+# Three machine-wide mutexes act as a counting limit of 3 concurrent runs: a run takes any free one (a named semaphore
+# would keep its count lowered when a run is killed, whereas an abandoned mutex is recovered). Each run caps ninja and
+# ctest at half the logical cores: three busy runs then oversubscribe the machine by half, which below-normal
+# priority absorbs, while a lone run still gets half the machine and ninja's default of cores+2 is never used.
+# Below-normal priority (inherited by cmake, ninja, gcc and ctest) keeps the desktop responsive while runs go.
+# KR_JOBS overrides the cap.
 #
 # Usage, from the repository or worktree root:
 #   tools/check.ps1                         # main checkout: build/debug via presets, quick suite
-#   tools/check.ps1 -BuildDir build/<name>  # worktree: configure on first use with the main checkout's dependency sources
+#   tools/check.ps1 -BuildDir build/<name>  # second build dir: configure on first use with the main checkout's dependency sources
+# In any checkout other than $MainCheckout (an agent slot, see tools/slot.ps1) the dependency sources are always the
+# main checkout's, whatever the build dir.
 #   tools/check.ps1 -Target kam_reimagined -NoTests
 #   tools/check.ps1 -Full                   # every test, including slow and gpu
 #   tools/check.ps1 -Config release         # build/release (RelWithDebInfo) instead of build/debug
@@ -26,27 +32,38 @@ $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "env.ps1")
 
-$mutex = New-Object System.Threading.Mutex($false, "Global\KamReimaginedChecks")
+$cores = [Environment]::ProcessorCount
+$jobs = if ($env:KR_JOBS) { [int]$env:KR_JOBS } else { [Math]::Max(2, [int][Math]::Floor($cores / 2)) }
+
+$mutexes = 1..3 | ForEach-Object { New-Object System.Threading.Mutex($false, "Global\KamReimaginedChecks$_") }
 Write-Host "check: waiting for the build queue..."
-try { [void]$mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+$mutexIndex = 0
+try { $mutexIndex = [System.Threading.WaitHandle]::WaitAny($mutexes) } catch [System.Threading.AbandonedMutexException] { $mutexIndex = $_.Exception.MutexIndex }
+$mutex = $mutexes[$mutexIndex]
 $priority = (Get-Process -Id $PID).PriorityClass
 try {
     (Get-Process -Id $PID).PriorityClass = "BelowNormal"
     Write-Host "check: running in $BuildDir"
     $usePreset = ($BuildDir -eq "build/$Config")
+    $inMain = ((Get-Location).ProviderPath.TrimEnd('\', '/') -ieq ($MainCheckout -replace '/', '\').TrimEnd('\'))
+    $deps = @("ZLIB", "GLFW", "STB", "YYJSON", "MINIAUDIO", "CATCH2") | ForEach-Object {
+        "-DFETCHCONTENT_SOURCE_DIR_$_=$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
+    }
+    if (-not $inMain -and -not (Test-Path "$MainCheckout/build/debug/_deps/zlib-src")) {
+        throw "dependency sources missing: configure the main checkout's build/debug once (tools/check.ps1 there)"
+    }
 
     if ($usePreset) {
-        cmake --preset $Config | Select-Object -Last 1
+        # The preset reconfigures on every run, so a slot passes the shared sources every time.
+        if ($inMain) { cmake --preset $Config | Select-Object -Last 1 } else { cmake --preset $Config @deps | Select-Object -Last 1 }
     } elseif (-not (Test-Path "$BuildDir/CMakeCache.txt")) {
-        $deps = @("ZLIB", "GLFW", "STB", "YYJSON", "MINIAUDIO", "CATCH2") | ForEach-Object {
-            "-DFETCHCONTENT_SOURCE_DIR_$_=$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
-        }
         cmake --preset $Config -B $BuildDir @deps | Select-Object -Last 1
         if ($LASTEXITCODE -ne 0) { throw "configure failed" }
     }
     if ($usePreset -and $LASTEXITCODE -ne 0) { throw "configure failed" }
 
     $buildArgs = if ($usePreset) { @("--build", "--preset", $Config) } else { @("--build", $BuildDir) }
+    $buildArgs += @("-j", $jobs)
     if ($Target) { $buildArgs += @("--target", $Target) }
     $buildLog = Join-Path $env:TEMP ("kr_build_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")
     cmake @buildArgs > $buildLog 2>&1
@@ -71,7 +88,7 @@ try {
     $lines | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
 
     if (-not $NoTests) {
-        $testArgs = if ($usePreset) { @("--preset", $(if ($Full) { $Config } else { "$Config-quick" })) } else { @("--test-dir", $BuildDir, "-j", "4") }
+        $testArgs = if ($usePreset) { @("--preset", $(if ($Full) { $Config } else { "$Config-quick" }), "-j", $jobs) } else { @("--test-dir", $BuildDir, "-j", $jobs) }
         if (-not $usePreset -and -not $Full) { $testArgs += @("-LE", "slow|gpu") }
         if ($Filter) { $testArgs += @("-R", $Filter) }
         $testArgs += "--no-tests=error"
@@ -86,5 +103,5 @@ try {
     # In-process callers (kr.ps1) must not leave the game they start next at low priority.
     (Get-Process -Id $PID).PriorityClass = $priority
     $mutex.ReleaseMutex()
-    $mutex.Dispose()
+    $mutexes | ForEach-Object { $_.Dispose() }
 }

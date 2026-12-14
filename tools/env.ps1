@@ -42,3 +42,20 @@ foreach ($tool in @(
 $env:PATH = (($krBin.Values | Select-Object -Unique) -join ";") + ";" + $env:PATH
 
 if (-not $env:KR_KAM_REMAKE_DIR) { $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397" }
+
+$krCcache = @($krRoots | ForEach-Object { Join-Path $_ "ccache" }) + @(
+    Get-ChildItem "D:\Programy\ccache" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object { $_.FullName }
+) | Where-Object { Test-Path (Join-Path $_ "ccache.exe") } | Select-Object -First 1
+if ($krCcache -and -not (Get-Command ccache.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+    $env:PATH = "$krCcache;$env:PATH"
+}
+if (Get-Command ccache.exe -CommandType Application -ErrorAction SilentlyContinue) {
+    # One cache outside every checkout, shared by all slots. BASEDIR makes paths under it relative before hashing, and
+    # NOHASHDIR keeps the build directory out of the hash (Debug puts it into debug info), so slots at different paths hit.
+    if (-not $env:CCACHE_DIR) { $env:CCACHE_DIR = "D:\ccache" }
+    if (-not $env:CCACHE_BASEDIR) { $env:CCACHE_BASEDIR = "D:\Projekty" }
+    if (-not $env:CCACHE_NOHASHDIR) { $env:CCACHE_NOHASHDIR = "1" }
+    if (-not $env:CCACHE_MAXSIZE) { $env:CCACHE_MAXSIZE = "20G" }
+    # The compiler is replaced by a CLion update at the same path, so its content, not mtime and size, identifies it.
+    if (-not $env:CCACHE_COMPILERCHECK) { $env:CCACHE_COMPILERCHECK = "content" }
+}

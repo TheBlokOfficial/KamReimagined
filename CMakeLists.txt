@@ -1,5 +1,16 @@
 cmake_minimum_required(VERSION 3.28)
 
+# ccache is optional: tools/env.ps1 puts it on PATH, and a machine without it builds as before.
+# It must be looked up before project() so the launcher applies to the compiler checks as well.
+find_program(KR_CCACHE ccache)
+if(KR_CCACHE)
+    foreach(lang C CXX)
+        if(NOT CMAKE_${lang}_COMPILER_LAUNCHER)
+            set(CMAKE_${lang}_COMPILER_LAUNCHER "${KR_CCACHE}")
+        endif()
+    endforeach()
+endif()
+
 project(KamReimagined
     VERSION 0.2.1
     DESCRIPTION "Knights and Merchants remake with a modular C++ architecture"
@@ -9,6 +20,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# No C++ modules are used. Scanning would add -fmodules-ts and -fdeps-format to every compile command, which ccache rejects,
+# and costs a scan step per source.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 option(KR_BUILD_TESTS "Build unit tests" ON)
 option(KR_PLAYER_BUILD "Default to player mode (ADR-0033 maturity switch); the release package sets it" OFF)
