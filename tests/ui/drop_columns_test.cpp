@@ -107,6 +107,24 @@ TEST_CASE("without autoClose the list stays open until the box is pressed", "[ui
     CHECK_FALSE(tree.dropColumnsOpen(id));
 }
 
+TEST_CASE("a list without autoClose gives way to another drop-down pressed while it is open",
+          "[ui][drop_columns]") {
+    UiTree tree{kr::ui::UiAssets{}};
+    Input input;
+    const ControlId slot = makeDrop(tree, false);
+    const ControlId other = tree.addDropColumns({100, 300, 200, 20});
+    kr::ui::DropColumnsState& state = tree.dropColumns(other);
+    state.list.showHeader = false;
+    state.list.columns = {{0, "", kr::render::kNoUiSprite, kr::ui::TextAlign::Left, true}};
+    state.list.addRow(21, {"m"});
+
+    static_cast<void>(click(tree, input, 110, 60));
+    REQUIRE(tree.dropColumnsOpen(slot));
+    static_cast<void>(click(tree, input, 110, 310));
+    CHECK(tree.dropColumnsOpen(other));
+    CHECK_FALSE(tree.dropColumnsOpen(slot));
+}
+
 TEST_CASE("a press outside an autoClose list closes it without a change", "[ui][drop_columns]") {
     UiTree tree{kr::ui::UiAssets{}};
     Input input;

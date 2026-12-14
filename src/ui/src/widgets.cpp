@@ -395,9 +395,12 @@ namespace kr::ui {
         const auto isKind = [this](ControlId id, ControlKind kind) {
             return id != kNoControl && m_controls[id].kind == kind;
         };
-        // A list that stays open (DropColumns without autoClose) gives way to a dropdown pressed over it.
-        if (press && isKind(m_openDrop, ControlKind::DropColumns) &&
-            isKind(m_hovered, ControlKind::Dropdown) && !m_dropCols.at(m_openDrop).autoClose) {
+        // A list that stays open (DropColumns without autoClose) gives way to any other drop-down pressed
+        // while it is open: Remake has no shape behind it, so the other box opens as usual. Only one list is
+        // open at a time here, so the first closes.
+        if (press && isKind(m_openDrop, ControlKind::DropColumns) && m_hovered != m_openDrop &&
+            (isKind(m_hovered, ControlKind::Dropdown) || isKind(m_hovered, ControlKind::DropColumns)) &&
+            !m_dropCols.at(m_openDrop).autoClose) {
             m_openDrop = kNoControl;
         }
         if (isKind(m_openDrop, ControlKind::DropColumns) ||
