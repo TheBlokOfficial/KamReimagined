@@ -20,6 +20,7 @@
 #include <kr/game/unit_pick.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/host/host.hpp>
+#include <kr/host/turn_inbox.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -79,7 +80,8 @@ namespace kr::game {
         // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each and
         // `afterTick` (if set) after each, at the host's speed(). True when one of them changed the terrain's
         // heights. While paused() it runs no tick and drops the time (holdFrame()); a pause requested by a
-        // tick (the hold after the result) stops the ticks still due in this frame.
+        // tick (the hold after the result) stops the ticks still due in this frame, and so does a tick whose
+        // turn has not arrived from the host.
         [[nodiscard]] bool advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                                    const AfterTick& afterTick = {});
 
@@ -104,7 +106,8 @@ namespace kr::game {
         // every intent in flight. Always, also with nothing in flight and while paused: a loaded match opens
         // its turns at tickCount() + 1 (restoreHistory()), and only an unconditional seal makes the loaded
         // run equal the continued one. No tick runs while paused, so that turn still runs before any other.
-        // Intents sent after it wait for the turn after.
+        // Intents sent after it wait for the turn after. At a D above 1 the intents go into a later turn,
+        // which waits in the inbox for its tick and which the save does not hold.
         void sealForSave();
         // The commands enqueue() took since the last call, for the unit voices; they are all the local
         // hand's.
@@ -167,8 +170,9 @@ namespace kr::game {
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
         // A loaded match carries the history of the save it came from, so its later saves replay from tick 0.
-        // Only a loaded match calls it, before the first advance(): it also opens the host's turns at
-        // tickCount() + 1, since the save sealed turn tickCount() into the loaded queue (sealForSave()).
+        // Only a loaded match calls it, before the first advance(): it also opens the host's and the
+        // inbox's turns at tickCount() + 1, since the save sealed turn tickCount() into the loaded queue
+        // (sealForSave()).
         void restoreHistory(std::vector<std::byte> startSnapshot,
                             std::vector<content::CommandLogEntry> commandLog);
         [[nodiscard]] const std::vector<std::byte>& startSnapshot() const noexcept { return m_startSnapshot; }
@@ -211,10 +215,13 @@ namespace kr::game {
 
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick);
-        // The host takes the intents sent so far and seals the turns through tickCount(); the client end
-        // enqueues each turn it receives into the world and drops the intents the turn acknowledges. A held
-        // host seals nothing unless `evenWhenPaused` (sealForSave()).
+        // The host takes the intents sent so far and seals the turns through tickCount() + D - 1; the
+        // client end keeps each turn it receives in m_inbox until its tick. A held host seals nothing unless
+        // `evenWhenPaused` (sealForSave()).
         void deliverTurns(bool evenWhenPaused);
+        // Enqueues the turn sealed for tickCount() into the world, if the inbox still holds it, and drops
+        // the intents the turn acknowledges.
+        void enqueueDueTurn();
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
@@ -247,11 +254,13 @@ namespace kr::game {
         // autosave and saves (m13-map D5).
         std::vector<std::byte> m_startSnapshot;
         std::vector<content::CommandLogEntry> m_commandLog;
-        // The solo match's host (ADR-0041): it shares this session's world and is stepped by
-        // simulateTick(), at D = 1. The pair's first end is the host's, the second the local player's; both
-        // live on the heap, so the host's pointer to its end survives a move of the session.
+        // The solo match's host (ADR-0041): it shares this session's world and seals a turn before each
+        // tick advance() runs, at D = 1. The pair's first end is the host's, the second the local player's;
+        // both live on the heap, so the host's pointer to its end survives a move of the session.
         net::LoopbackPair m_link;
         host::Host m_host;
+        // The local player's end of the turns: advance() runs a tick only once its turn is here.
+        host::TurnInbox m_inbox;
         bool m_peerAdded = false;
         // The local player's intents the host has not yet sealed into a turn that reached the world, in
         // issue order. Presentation only: neither saved nor hashed (sealForSave() empties it first).

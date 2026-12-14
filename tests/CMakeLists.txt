@@ -248,7 +248,8 @@ kr_add_tests(host
     SOURCES
         host/scheduler_test.cpp
         host/host_clock_test.cpp
-        host/lobby_room_test.cpp)
+        host/lobby_room_test.cpp
+        host/turn_inbox_test.cpp)
 
 kr_add_tests(content
     SOURCES
@@ -276,6 +277,7 @@ kr_add_tests(content
         content/player_view_test.cpp
         content/controller_save_test.cpp
         content/controller_host_test.cpp
+        content/host_delay_test.cpp
         content/state_hash_dump_test.cpp
         content/scenario_metrics_test.cpp
         content/save_file_test.cpp
