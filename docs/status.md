@@ -65,11 +65,12 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | N1 | 8.1 | Akceptacja [ADR-0043](decisions/0043-network-session-stage-8-1.md) przez właściciela (sesja sieciowa 8.1, snapshot startowy od hosta, B-066) | – | w toku | 189 | |
-| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT ([mapa](recon/net8-recon/8.1b-map.md)) | 230/600 | | | |
+| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT ([mapa](recon/net8-recon/8.1b-map.md)) | 245/600 | | | |
 | 8.1c1 | 8.1 | Protokół v4, część 1: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4 ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c2 | | | |
 | 8.1c2 | 8.1 | Protokół v4, część 2: `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c1 | | | |
-| 8.1d | 8.1 | Snapshot startowy: kompresja (zlib), pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 650/500 | | | |
-| 8.1e0 | 8.1 | `PeerRouter`: zdarzenia peerów do lobby ([mapa](recon/net8-recon/8.1e0-map.md)) | 180/300 | | | |
+| 8.1d1 | 8.1 | `data`: deflate/inflate (zlib) z limitem ([mapa](recon/net8-recon/8.1d-map.md)) | 180/150 | | | |
+| 8.1d2 | 8.1 | Snapshot startowy: pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 470/350 | | | |
+| 8.1e0 | 8.1 | `PeerRouter`: zdarzenia peerów do lobby ([mapa](recon/net8-recon/8.1e0-map.md)) | 400/370 | | | |
 | 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban ([mapa](recon/net8-recon/8.1e1-map.md)) | 700/480 | | | |
 | 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera ([mapa](recon/net8-recon/8.1e2-map.md)) | 500/530 | | | |
 | 8.1e3a | 8.1 | `LobbyRoom` (`startId`, źródło D, `handOver`), `MatchStarter`, konwersja snapshotu ([mapa](recon/net8-recon/8.1e3-map.md)) | 700/400 | | | |
