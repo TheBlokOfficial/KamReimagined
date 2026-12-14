@@ -274,6 +274,8 @@ namespace kr::ui {
     ControlId UiTree::addDropdown(Box box, ControlId parent) {
         const ControlId id = add(ControlKind::Dropdown, box, parent);
         m_controls[id].font = FontId::Metal;
+        m_controls[id].edgeAlpha = 1.0F;
+        m_controls[id].backAlpha = 0.5F;
         m_drops[id];
         return id;
     }
@@ -1168,7 +1170,7 @@ namespace kr::ui {
         const int width = abs.width - abs.height;
         if (const int row = state.list.selectedRow(); row >= 0) {
             drawListCells(list, state.list, state.listFont, state.list.rows()[static_cast<std::size_t>(row)],
-                          abs.x, abs.y, width, &state.showWhenClosed);
+                          abs.x, abs.y, width, &state.showWhenClosed, -1, c.enabled);
         } else if (!state.defaultCaption.empty()) {
             TextOptions options;
             options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
@@ -1185,7 +1187,8 @@ namespace kr::ui {
         setDrawOrigin(m_openDrop);
         if (m_controls[m_openDrop].kind == ControlKind::DropColumns) {
             const DropColumnsState& columns = m_dropCols.at(m_openDrop);
-            drawColumnList(list, columns.list, columns.listFont, dropColumnsListBox(m_openDrop), true, 0.85F);
+            drawColumnList(list, columns.list, columns.listFont, dropColumnsListBox(m_openDrop), true, 0.85F,
+                           true);
             return;
         }
         const Control& c = m_controls[m_openDrop];
@@ -1258,7 +1261,7 @@ namespace kr::ui {
     // arrow; below it a bevel, the grid lines, the selected row's grey fill with a 2 px white outline and
     // the cell texts. All clipped to the list, so rows past the bottom are cut.
     void UiTree::drawColumnList(render::UiDrawList& list, const ColumnListState& state, FontId font, Box abs,
-                                bool focused, float backAlpha) const {
+                                bool focused, float backAlpha, bool headerHover) const {
         const int headerH = state.showHeader ? state.headerHeight : 0;
         // The scroll bar, when shown, takes the right strip from the columns and the rows.
         const bool bar = state.hasScrollBar(abs.height);
@@ -1270,8 +1273,12 @@ namespace kr::ui {
                 const ListColumn& column = state.columns[i];
                 const int left = abs.x + column.offset;
                 const int width = state.columnWidth(i, listW);
-                // TKMListHeader's own alphas (edge 0.75, back 0.5), not the list's.
-                drawBevel(list, {left, abs.y, width, headerH}, 0.75F, 0.5F);
+                // The header takes the list's back alpha, as Remake's SetBackAlpha does.
+                drawBevel(list, {left, abs.y, width, headerH}, 1.0F, backAlpha);
+                if (headerHover && m_pointerY >= abs.y && m_pointerY < abs.y + headerH &&
+                    m_pointerX >= left && m_pointerX < left + width) {
+                    list.fillRect({left, abs.y, width, headerH, colorOf(0x20FFFFFFU)});
+                }
                 if (const SpriteSize glyph = m_assets.spriteSize(column.glyph); glyph.width > 0) {
                     render::UiSprite sprite;
                     sprite.sprite = column.glyph;
@@ -1355,15 +1362,24 @@ namespace kr::ui {
     // when closed" flags; a column past its end is shown.
     void UiTree::drawListCells(render::UiDrawList& list, const ColumnListState& state, FontId font,
                                const ListRow& listRow, int x, int rowY, int width,
-                               const std::vector<bool>* only, int hoverColumn) const {
+                               const std::vector<bool>* only, int hoverColumn, bool enabled) const {
         const std::vector<std::string>& cells = listRow.cells;
+        // Width of the hidden columns before this one: the shown ones close up, as in Remake.
+        int hidden = 0;
         for (std::size_t j = 0; j < state.columns.size(); ++j) {
             if (only != nullptr && j < only->size() && !(*only)[j]) {
+                hidden += state.columnWidth(j, width);
                 continue;
             }
             // The last column keeps a further 4 px at its right edge, as Remake's paint width does.
-            const int cellW = state.columnWidth(j, width) - 4 - (j + 1 == state.columns.size() ? 4 : 0);
-            const int cellX = x + state.columns[j].offset;
+            int cellW = state.columnWidth(j, width) - 4 - (j + 1 == state.columns.size() ? 4 : 0);
+            if (only != nullptr) {
+                cellW = std::min(cellW, width - state.columns[j].offset);
+                if (cellW <= 0) {
+                    continue; // a cell that overflows the paint width is not painted
+                }
+            }
+            const int cellX = x + state.columns[j].offset - hidden;
             const bool cellOn = listRow.cellEnabled(j);
             // A missing atlas sprite has size 0 and draws nothing. Remake centres the picture in a box
             // of the column's available width and the row's height, one pixel below the row's top.
@@ -1388,7 +1404,16 @@ namespace kr::ui {
             TextOptions options;
             options.align = state.columns[j].align;
             options.defaultColor = cellOn ? listRow.cellColor(j) : kLabelDisabled;
-            if (cellOn && static_cast<int>(j) == hoverColumn && state.columns[j].hoverColor != 0) {
+            if (cellOn && !enabled) {
+                // Remake's ReduceBrightness(color, 136): each channel scaled to 136/255, alpha kept.
+                std::uint32_t dimmed = options.defaultColor & 0xFF000000U;
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    const std::uint32_t channel = (options.defaultColor >> shift) & 0xFFU;
+                    dimmed |= ((channel * 136U + 127U) / 255U) << shift;
+                }
+                options.defaultColor = dimmed;
+            }
+            if (cellOn && enabled && static_cast<int>(j) == hoverColumn && state.columns[j].hoverColor != 0) {
                 options.defaultColor = state.columns[j].hoverColor;
             }
             options.boxWidth = cellW;
