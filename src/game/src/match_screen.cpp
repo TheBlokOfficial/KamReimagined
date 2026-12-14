@@ -5,6 +5,7 @@
 #include <kr/game/autosave.hpp>
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
+#include <kr/game/hand_name.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
 #include <kr/platform/gl.hpp>
@@ -14,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace kr::game {
@@ -273,6 +275,8 @@ namespace kr::game {
             } else if (!centreOnDead) {
                 return;
             }
+        } else if (entry.isOutcome()) {
+            return; // names nothing to select or centre on
         } else if (const auto leader = groupLeader(m_session.world(), entry.group)) {
             m_input.select(GroupSelection{entry.group, leader->first});
             tile = leader->second;
@@ -412,7 +416,13 @@ namespace kr::game {
             std::array<NoticeRow, NoticeLog::kCapacity> rows{};
             for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
                 const NoticeLog::Entry& entry = m_notices.entries()[i];
-                rows[i] = {.text = entry.text, .group = entry.house.empty(), .read = entry.read};
+                rows[i] = {.text = entry.text,
+                           .argument = entry.isOutcome()
+                                           ? handOwnerName(static_cast<std::uint8_t>(entry.tile.x),
+                                                           viewHand(), m_ui->panel().texts())
+                                           : std::string(),
+                           .group = entry.house.empty(),
+                           .read = entry.read};
             }
             // Remake's flash: lit for 5 of every 10 UI updates (100 ms each, wall clock, so game speed does
             // not change it) while unseen entries wait and the panel is closed.
@@ -605,6 +615,17 @@ namespace kr::game {
         const std::size_t delivered = m_messages.sync(localMessages(m_session.world(), viewHand()).size());
         if (delivered > 0 && m_sound != nullptr) {
             m_sound->playMessageNotice(4.0F);
+        }
+        // In a match with several humans nobody holds at the result, so every hand's win or defeat is a row
+        // (Remake prints it as a chat line); a defeated viewer still gets the others' rows.
+        if (m_ui != nullptr && m_session.multiplayer()) {
+            for (const sim::WorldEvent& event : m_session.frameEvents()) {
+                if (const auto* won = std::get_if<sim::HandWon>(&event)) {
+                    m_notices.addOutcome(won->hand, kNoticeHandWonText);
+                } else if (const auto* lost = std::get_if<sim::HandLost>(&event)) {
+                    m_notices.addOutcome(lost->hand, kNoticeHandLostText);
+                }
+            }
         }
         // Hungry-group and house notices of the local hand, unless it has Lost (Remake's ShowMessage): every
         // event the sound director plays the horn for gets its row. A house type without an "unoccupied" text
