@@ -234,6 +234,11 @@ namespace kr::content {
         sim::World world = buildWorld(*map, sim, request.seed, log, nullptr,
                                       request.dynamicFog ? sim::FogMode::Dynamic : sim::FogMode::Classic);
         const std::uint8_t localHand = chooseLocalHand(world, wanted, notes);
+        for (const MatchSlot& slot : request.slots) {
+            if (slot.kind == SlotKind::Human && slot.color && slot.location < kMaxPlayers) {
+                map->playerColors[slot.location] = *slot.color; // presentation only, like the local colour
+            }
+        }
         if (request.color) {
             map->playerColors[localHand] = *request.color; // presentation only: the world is built already
         }

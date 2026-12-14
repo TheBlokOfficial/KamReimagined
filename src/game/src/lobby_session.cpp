@@ -269,15 +269,19 @@ namespace kr::game {
             if (slot.kind != net::LobbySlotKind::Human) {
                 continue;
             }
-            request.slots.push_back(
-                {.kind = content::SlotKind::Human, .location = slot.location, .team = slot.team});
+            std::optional<data::Rgb8> color;
+            if (const std::uint32_t abgr = menuColor(slot.color); abgr != 0) {
+                color = data::Rgb8{.r = static_cast<std::uint8_t>(abgr & 0xFFU),
+                                   .g = static_cast<std::uint8_t>((abgr >> 8U) & 0xFFU),
+                                   .b = static_cast<std::uint8_t>((abgr >> 16U) & 0xFFU)};
+            }
+            request.slots.push_back({.kind = content::SlotKind::Human,
+                                     .location = slot.location,
+                                     .team = slot.team,
+                                     .color = color});
             if (slot.peer == self) {
                 request.hand = slot.hand;
-                if (const std::uint32_t abgr = menuColor(slot.color); abgr != 0) {
-                    request.color = data::Rgb8{.r = static_cast<std::uint8_t>(abgr & 0xFFU),
-                                               .g = static_cast<std::uint8_t>((abgr >> 8U) & 0xFFU),
-                                               .b = static_cast<std::uint8_t>((abgr >> 16U) & 0xFFU)};
-                }
+                request.color = color;
             }
         }
         return request;

@@ -38,11 +38,13 @@ namespace kr::host {
     // team, a held location is swapped with its holder, every human so changed has to ready again (the owner
     // stays ready), and a guest may no longer set his own location or team (his colour stays his). With
     // "random locations in teams" Start shuffles the locations among each team's members (not team 0), seeded
-    // from the entropy. Owner only: map, options, slot kinds (Open or Closed, never Human: the room has no
-    // computer slots), kick, ban, promote, start. A new map or new options take back every guest's ready, a
-    // new map puts every location back to Random. Chat: All to every joined peer, Team to the sender's team
-    // (team 0: the sender only), Whisper to the target and the sender, Spectators to the sender only (the
-    // room has no spectator seats). A refused request changes and sends nothing.
+    // from the entropy. Start also gives every human who chose no colour a distinct palette index nobody
+    // holds (none on a map that blocks colours: each shows the map's own). Owner only: map, options, slot
+    // kinds (Open or Closed, never Human: the room has no computer slots), kick, ban, promote, start. A new
+    // map or new options take back every guest's ready, a new map puts every location back to Random. Chat:
+    // All to every joined peer, Team to the sender's team (team 0: the sender only), Whisper to the target
+    // and the sender, Spectators to the sender only (the room has no spectator seats). A refused request
+    // changes and sends nothing.
     class LobbyRoom {
     public:
         // `owner` is the peer that owns the room; it still has to be added and join. `entropy` seeds the

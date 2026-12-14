@@ -263,6 +263,30 @@ TEST_CASE("a lobby start gives allies no Victory goal on each other and none on 
             .ok());
 }
 
+TEST_CASE("a lobby start gives every Human slot's hand its slot colour", "[content][match][lobby]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    using kr::content::SlotKind;
+    const kr::data::Rgb8 first{.r = 1, .g = 2, .b = 3};
+    const kr::data::Rgb8 second{.r = 40, .g = 50, .b = 60};
+    MatchRequest request;
+    request.mapPath = mpMapPath("Across the Desert");
+    request.seed = kSeed;
+    request.slots = {{.kind = SlotKind::Human, .location = 0, .team = 1, .color = first},
+                     {.kind = SlotKind::Human, .location = 2, .team = 2, .color = second},
+                     {.kind = SlotKind::Human, .location = 1, .team = 2}};
+    const auto assembled =
+        kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
+    INFO(assembled.error);
+    REQUIRE(assembled.ok());
+    CHECK(assembled.setup->playerColors[0] == first);
+    CHECK(assembled.setup->playerColors[2] == second);
+    CHECK(assembled.setup->playerColors[1] != first);
+    CHECK(assembled.setup->playerColors[1] != second);
+}
+
 // Red Valley (fight map, preset teams 0-3 vs 4-7, hand 8 a computer-only location enemy to all): the lobby
 // teams overwrite the pairs between slots, never the fixed AI's, which still plays and is a Victory target.
 TEST_CASE("a lobby start keeps a fixed AI hand as the script set it", "[content][match][lobby]") {

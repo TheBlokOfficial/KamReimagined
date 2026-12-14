@@ -371,7 +371,8 @@ namespace kr::host {
 
         // Keyed by the state version, so the same room history draws the same locations and seed. The draws
         // come in a fixed order, because reordering them changes every match's seed and layout: the free
-        // locations, the team shuffles (team 1 up to the last, members in row order), the seed.
+        // locations, the team shuffles (team 1 up to the last, members in row order), the colours of the
+        // players who chose none (rows in order, from the palette entries no player holds), the seed.
         core::RandomStream rng(
             {.seed = m_entropy, .domain = 0, .salt = 0, .subject = 0, .nonce = m_state.version});
         const auto shuffle = [&rng](auto& values) {
@@ -408,6 +409,25 @@ namespace kr::host {
                 }
             }
         }
+        std::vector<std::uint8_t> colors(m_state.slots.size(), 0);
+        std::vector<std::uint8_t> freeColors;
+        for (std::uint8_t color = 1; color <= net::kMaxLobbyColor; ++color) {
+            const bool taken = std::ranges::any_of(
+                humans, [&](std::size_t row) { return m_state.slots[row].color == color; });
+            if (!taken) {
+                freeColors.push_back(color);
+            }
+        }
+        for (const std::size_t row : humans) {
+            colors[row] = m_state.slots[row].color;
+            // A map that blocks colours keeps 0: each player then shows the map's own colour of his location.
+            if (colors[row] == 0 && !(m_map->blockColors) && !freeColors.empty()) {
+                const auto pick =
+                    static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(freeColors.size())));
+                colors[row] = freeColors[pick];
+                freeColors.erase(freeColors.begin() + static_cast<std::ptrdiff_t>(pick));
+            }
+        }
         const std::uint64_t high = rng.nextU32();
         std::uint64_t seed = (high << 32U) | rng.nextU32();
         // A seed of 0 means "not drawn yet" to a match request.
@@ -425,7 +445,7 @@ namespace kr::host {
             matchStart.slots.push_back({.kind = LobbySlotKind::Human,
                                         .location = locations[row],
                                         .team = slot.team,
-                                        .color = slot.color,
+                                        .color = colors[row],
                                         .peer = slot.peer,
                                         .hand = locations[row]});
         }

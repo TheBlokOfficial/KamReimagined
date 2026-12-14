@@ -448,3 +448,39 @@ TEST_CASE("lobby room shuffles locations within a team at Start, the same for th
     CHECK(swapped);
     CHECK(kept);
 }
+TEST_CASE("lobby room fills unset colours at Start with distinct free palette entries, the same for the same "
+          "history",
+          "[host]") {
+    // The guest holds colour `guestColor` (0 = unset); the owner is unset.
+    const auto colorsOf = [](std::uint64_t entropy, std::uint32_t guestColor, const char* map) {
+        Room fixture(entropy);
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+        if (guestColor != 0) {
+            REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, guestColor)));
+        }
+        if (std::string_view(map) == "Maps/Fixed") {
+            REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kFixedHash, map)));
+        }
+        REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+        fixture.owner.send(request(LobbyRequestKind::Start));
+        fixture.room.poll();
+        REQUIRE(fixture.room.started());
+        const MatchStart& start = *fixture.room.matchStart();
+        return std::vector<std::uint32_t>{start.slots[0].color, start.slots[1].color};
+    };
+
+    for (std::uint64_t entropy = 1; entropy <= 32; ++entropy) {
+        const std::vector<std::uint32_t> colors = colorsOf(entropy, 5, "Maps/Two");
+        CHECK(colors == colorsOf(entropy, 5, "Maps/Two"));
+        CHECK(colors[1] == 5);
+        CHECK(colors[0] >= 1);
+        CHECK(colors[0] <= kMaxLobbyColor);
+        CHECK(colors[0] != colors[1]);
+        const std::vector<std::uint32_t> both = colorsOf(entropy, 0, "Maps/Two");
+        CHECK(both[0] != 0);
+        CHECK(both[1] != 0);
+        CHECK(both[0] != both[1]);
+        // A map that fixes the colours keeps them unset: each player shows the map's own colour.
+        CHECK(colorsOf(entropy, 0, "Maps/Fixed") == std::vector<std::uint32_t>{0, 0});
+    }
+}
