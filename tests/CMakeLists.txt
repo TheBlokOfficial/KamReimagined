@@ -299,6 +299,12 @@ add_dependencies(kr_content_tests kam_reimagined_data)
 file(GLOB kr_scenario_jsons CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/data/scenarios/*.json)
 set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DEPENDS "${kr_scenario_jsons}")
 
+kr_add_tests(server
+    SOURCES
+        server/soak_test.cpp)
+target_compile_definitions(kr_server_tests PRIVATE KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+add_dependencies(kr_server_tests kam_reimagined_data)
+
 kr_add_tests(game
     SOURCES
         game/fixed_step_loop_test.cpp
