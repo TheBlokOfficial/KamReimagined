@@ -68,8 +68,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT ([mapa](recon/net8-recon/8.1b-map.md)) | 230/600 | | | |
 | 8.1c1 | 8.1 | Protokół v4, część 1: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4 ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c2 | | | |
 | 8.1c2 | 8.1 | Protokół v4, część 2: `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c1 | | | |
-| 8.1d | 8.1 | Snapshot startowy: kompresja, pakowanie i wczytanie świata, równy hasz z złożonym | ? | | | |
-| 8.1e0 | 8.1 | `PeerRouter`: zdarzenia peerów do lobby | ? | | | |
+| 8.1d | 8.1 | Snapshot startowy: kompresja (zlib), pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 650/500 | | | |
+| 8.1e0 | 8.1 | `PeerRouter`: zdarzenia peerów do lobby ([mapa](recon/net8-recon/8.1e0-map.md)) | 180/300 | | | |
 | 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban | ? | | | |
 | 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera | ? | | | |
 | 8.1e3 | 8.1 | `MatchStarter`: wysyłka snapshotu, `MatchLoaded`, `MatchBegin`, przerwanie | ? | | | |
@@ -78,7 +78,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
 | 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu | ? | | | |
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick | ? | | | |
-| P1 | 8.1 | `tools/package.ps1` odmawia pakowania z brudnego drzewa (paczki release odrzucają buildy dirty) | ? | | | |
+| P1 | 8.1 | `tools/package.ps1` odmawia pakowania z brudnego drzewa (paczki release odrzucają buildy dirty) ([mapa](recon/net8-recon/P1-map.md)) | 45/20 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
