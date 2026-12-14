@@ -1,6 +1,7 @@
 #include "shell.hpp"
 
 #include "content_scenario_driver.hpp"
+#include "map_path.hpp"
 #include "speech_locale.hpp"
 
 #include <kr/ai/classic_controller.hpp>
@@ -47,49 +48,9 @@ namespace kr::game {
         constexpr std::size_t kClickOrdinal = 9;     // sfxClick in sounds.dat
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
 
-        constexpr std::string_view kMapsPrefix = "maps:";
-        constexpr std::string_view kMapsMpPrefix = "mapsmp:";
-        constexpr std::string_view kCampaignsPrefix = "campaigns:";
-
-        // The map file as a save stores it: under the maps, multiplayer maps or campaigns folder as
-        // `maps:<rel>`, `mapsmp:<rel>` or `campaigns:<rel>`, so a save survives the game folder moving;
-        // elsewhere as given.
-        std::string relativeToRoots(const std::string& mapPath, const ApplicationOptions& options) {
-            if (mapPath.empty()) {
-                return mapPath;
-            }
-            std::error_code error;
-            const std::filesystem::path file = std::filesystem::absolute(mapPath, error).lexically_normal();
-            if (error) {
-                return mapPath;
-            }
-            for (const auto& [prefix, root] :
-                 {std::pair{kMapsPrefix, options.mapsDir}, std::pair{kMapsMpPrefix, options.mapsMpDir},
-                  std::pair{kCampaignsPrefix, options.campaignsDir}}) {
-                const std::filesystem::path base = std::filesystem::absolute(root, error).lexically_normal();
-                if (error) {
-                    continue;
-                }
-                const std::filesystem::path relative = file.lexically_relative(base);
-                if (!relative.empty() && *relative.begin() != ".." && *relative.begin() != ".") {
-                    return std::string(prefix) + relative.generic_string();
-                }
-            }
-            return mapPath;
+        MapRoots mapRoots(const ApplicationOptions& options) {
+            return {.maps = options.mapsDir, .mapsMp = options.mapsMpDir, .campaigns = options.campaignsDir};
         }
-
-        // The map file of a save's mapPath, the inverse of relativeToRoots.
-        std::string resolveRoots(const std::string& stored, const ApplicationOptions& options) {
-            for (const auto& [prefix, root] :
-                 {std::pair{kMapsPrefix, options.mapsDir}, std::pair{kMapsMpPrefix, options.mapsMpDir},
-                  std::pair{kCampaignsPrefix, options.campaignsDir}}) {
-                if (stored.starts_with(prefix)) {
-                    return (root / std::filesystem::path(stored.substr(prefix.size()))).string();
-                }
-            }
-            return stored;
-        }
-
         // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
         // load already checked that one of them exists).
         std::vector<GameInput::BuildHouse> buildMenuHouses(const content::SimData& sim) {
@@ -174,6 +135,16 @@ namespace kr::game {
           m_settings(std::move(settings)), m_window(std::move(window)), m_title(engineTitle()),
           m_assets(std::move(assets)), m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)),
           m_sprites(std::move(sprites)) {
+        // Saves store map paths relative to these folders; fixing them now keeps the stored form and its
+        // resolution independent of the working directory at save and at load time.
+        for (std::filesystem::path* root :
+             {&m_options.mapsDir, &m_options.mapsMpDir, &m_options.campaignsDir}) {
+            std::error_code error;
+            const std::filesystem::path absolute = std::filesystem::absolute(*root, error);
+            if (!error) {
+                *root = absolute.lexically_normal();
+            }
+        }
         if (shouldPersistSettings(m_options)) {
             m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, m_options.dataDir / "packs");
         }
@@ -815,7 +786,7 @@ namespace kr::game {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = setup->mapName;
-            save.header.mapPath = relativeToRoots(setup->mapPath, m_options);
+            save.header.mapPath = storeMapPath(setup->mapPath, mapRoots(m_options));
             save.header.mode = setup->mode;
             save.header.localHand = setup->localHand;
             save.session.playerColors = setup->playerColors;
@@ -897,6 +868,14 @@ namespace kr::game {
             m_log.log(core::LogLevel::Error, "{}", pageText);
             return false;
         }
+        const std::optional<std::string> resolvedMission =
+            resolveMapPath(loaded.save->header.mapPath, mapRoots(m_options));
+        if (!resolvedMission) {
+            pageText = "cannot load " + path.string() + ": the map path leaves the game folders";
+            m_log.log(core::LogLevel::Error, "{}", pageText);
+            return false;
+        }
+        const std::string missionPath = *resolvedMission;
         content::SaveFile& save = *loaded.save;
         std::vector<NoticeLog::Entry> noticeEntries;
         for (const content::SavedNotice& notice : save.session.notices) {
@@ -917,7 +896,6 @@ namespace kr::game {
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
         const std::uint8_t localHand = save.session.localHand;
         data::SavedTerrainLook look = save.session.look;
-        const std::string missionPath = resolveRoots(save.header.mapPath, m_options);
         // The save carries its own campaign; a Restart of a loaded campaign match left its copy here.
         m_menuCampaign.reset();
         m_matchCampaign.reset();
