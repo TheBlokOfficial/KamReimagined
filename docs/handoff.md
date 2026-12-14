@@ -3,7 +3,7 @@
 **Traps.** File operations in the main checkout (git merge, `asset_import`, `tools/slot.ps1`) fail under the sandbox
 with "Invalid argument" or "cannot copy": run them with the sandbox off. A running `kam_reimagined.exe` from
 `build/debug` blocks the asset import. Agents' shells are sandboxed too, so run `tools/check.ps1 -Full` yourself with
-`KR_KAM_REMAKE_DIR` set. `main` is ahead of `origin` and nothing has been pushed, including the tag `v0.3.0`. The
+`KR_KAM_REMAKE_DIR` set. The
 `agent-model: default sonnet` override needs Heliotrop 4.6.0. Its hook returns `updatedInput` without
 `permissionDecision`, and it has not been tested live: on the first agent call without `model`, check which model the
 agent ran on. Until that check passes, pass `model` explicitly.
@@ -19,13 +19,12 @@ to 16 and the first unknown wire kind from 8 to 16. `MatchStart` defaults are `i
 implementer chooses the `JoinRefused`/`StartFailed`/`StartAborted` reasons and the `MatchSnapshot` fields and reports
 them under Deviations.
 
-**Open decisions.** The owner proposes moving the slots into the project. Recommendation: use
-`.claude/slots/slotN`, not `.claude/worktrees`, because the Agent tool's worktree isolation creates its worktrees
-there. Add the folder to `.gitignore`, exclude it in CLion (each slot has its own `build/`), and update
+**Slot move (accepted by the owner 14.12).** Move the slots into the project at `.claude/slots/slotN`, not
+`.claude/worktrees`, because the Agent tool's worktree isolation creates its worktrees there. Add the folder to `.gitignore`, exclude it in CLion (each slot has its own `build/`), and update
 `tools/slot.ps1`, the contract and `tools/README.md`. ccache loses its warm absolute paths once. Release the old slots
 `D:\Projekty\KamReimagined-slotN` and remove them with `git worktree remove`.
 
-**Start with.** The slot move, if the owner agrees, then 8.1b. 8.1c1 may run in parallel with 8.1b in a second slot,
+**Start with.** The slot move, then 8.1b. 8.1c1 may run in parallel with 8.1b in a second slot,
 if their maps show disjoint files (`tests/CMakeLists.txt` is shared, so expect a trivial merge). 8.1f1–8.1g2 are still unmapped. Map them once 8.1e lands.
 
 Resume phrase: `ruszaj z 8.1b`

@@ -80,6 +80,7 @@ check, and silence means acceptance. Only a brief changes an ADR's status.
 The owner decides the direction, the look, how mechanics work and the high-level architecture, and gets a
 recommendation for each. The orchestrator decides alone only low-risk and cosmetic matters and lists them in the end
 report. Where an open question has an answer consistent with Remake, that answer is the default without asking.
+Commits and pushes to `origin` (branches, `main` and tags) need no asking (owner, 2026-12-14); never force-push `main`.
 
 ## Research and review
 
