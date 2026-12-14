@@ -67,4 +67,5 @@ Ostatni audyt ryzyk: `35e12fc3` (07.12, AU, sesja 167; raporty w historii gita, 
 Pokrył od `627dc3c`: stan `sim` w zapisie i haszu, zagrożenia determinizmu w `sim`, `ai`, `content` i `data`, parsery
 danych, długi bieg misji z AI, zdarzeniami i mgłą dynamiczną z zapisem w połowie. Poza zakresem z założenia: render,
 menu i UI. Przegląd determinizmu nie przeczytał dokładnie plików bez trafień wyszukiwania. Nieaudytowane: wszystko od
-markera do `main`. Przed fazą 8 (lockstep) audyt ryzyk od markera (właściciel zgodził się 10.12).
+markera do `main`. Przed fazą 8 (lockstep) audyt ryzyk od markera (właściciel zgodził się 10.12); ma objąć prefiksy ścieżek map w zapisie (`maps:`, `campaigns:`,
+`mapsmp:` w `src/game/src/shell.cpp`), które nie mają testu.

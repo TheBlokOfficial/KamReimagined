@@ -16,21 +16,25 @@
 variants with mature engines' practice, not only Remake, design review (`reviewer`), ADR, slices in
 [status.md](../../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
 
-**Mapping.** Every implementation slice is mapped before it may head the queue, because unmeasured slices kept
-returning `partial` before writing anything. The mapping writes verbatim excerpts with path and line range plus the
-spec rows to `docs/recon/<area>-recon/`, measures the lines to read beyond them and to write, fills the row's size as
-`read/write`, and splits the slice when it does not fit the agent's budget. The fit counts a fixed ~40k for building,
-testing and fixing on top of the lines (trial, see `## Overrides`).
+**Mapping.** Every implementation slice is mapped before it may head the queue. The mapping writes verbatim excerpts
+with path and line range plus the spec rows to `docs/recon/<area>-recon/`, measures the lines to read beyond them and
+to write, fills the row's size as `read/write`, and splits the slice when it does not fit the agent's budget. The fit
+counts a fixed ~88k plus ~40k for building, testing and fixing on top of the lines.
 
 **Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module).
 A slice is small and stays in one subsystem.
 
-**Briefs and returns.** A UI brief carries the lossless widget table from research (per visible widget: type, style,
-background sprite or panel, font, colour, alignment, margins, anchors, position, size), and the implementer ticks every
-row before `done`. A `partial` return's handover file is `docs/recon/<area>-recon/<slice>-handover.md`, committed on
-the implementer's branch (a researcher writes into its note). Agent worktrees are removed once their branch is merged
-or abandoned. A new agent worktree starts at an old commit, not at `main`'s tip, so every implementer brief says to
-start with `git checkout -b <branch> main`.
+**Where implementers work.** In the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a
+persistent slot `D:\Projekty\KamReimagined-slotN` (N = 1–3), which the orchestrator prepares with
+`tools/slot.ps1 -Slot N -Branch <branch>` and names in the brief as the working directory. Never the Agent tool's
+worktree isolation. Up to three implementers run in parallel, each in its own slot, when their files are disjoint.
+
+**Briefs and returns.** Every implementer brief says to start with `git checkout -b <branch> main` (main checkout) or
+names the prepared slot, and to run `tools/kr.ps1 format` before committing. A UI brief carries the lossless widget
+table from research (per visible widget: type, style, background sprite or panel, font, colour, alignment, margins,
+anchors, position, size), and the implementer ticks every row before `done`. A `partial` return's handover file is
+`docs/recon/<area>-recon/<slice>-handover.md`, committed on the implementer's branch (a researcher writes into its
+note).
 
 **Bug fixes.** A fix return states, per bug, in a sentence or two of plain words, why the bug happened (the cause,
 not the symptom) and why the fix removes that cause rather than covering it; the orchestrator passes it to the owner.
@@ -48,36 +52,18 @@ per area for fixes, a full check, then the marker moves. Every end report states
 
 context-budget: opus 150k, sonnet 150k
 
-**Subagent budget (trial from 2026-12-07, needs Heliotrop ≥ 4.5.0).** Goal: as few `partial` returns as possible.
-Review after a few sessions by how many slices still return `partial`; revert if it does not help. Sonnet raised to
-150k on 2026-12-08 (owner: a precise brief does not degrade at this length; the fixed part alone is ~88k).
-
-**Knowledge documents (trial from 2026-12-08).** Subsystem trees (D1–D9) are written only when work in the area
-needs them, not ahead. Over the next code slices, note per slice whether the agent read a tree, its context use and
-whether it returned `partial`; if the trees do not cut reading or `partial` returns, trim them to invariants,
-deviations, gaps and tests. 2026-12-09, owner: no gain seen; the remaining trees (D3, D4, D7) left the queue
-(backlog B-082) and no new tree is written ahead of a slice that needs it.
-
-**Agent slots instead of fresh worktrees (trial from 2026-12-14, owner).** A fresh worktree builds from scratch
-(~150 s cold plus queue waits), while a warm build dir rebuilds a one-file change in ~4 s. Implementers run either in
-the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a persistent slot
-(`D:\Projekty\KamReimagined-slotN`, prepared by the orchestrator with `tools/slot.ps1 -Slot N -Branch <branch>` before
-the brief, which names the slot path as the agent's working directory), never with the Agent tool's worktree
-isolation. `check.ps1` allows 3 concurrent builds, which replaces "at most two building agents" in `## Checks`. Review
-after a few sessions by agent time per slice.
+**Knowledge documents.** Subsystem trees (D1–D9) are written only when a concrete slice needs one, never ahead.
 
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
-along a seam. Small fixes in one module go to one agent together (owner, 2026-12-08: the fixed ~88k plus ~40k
-build cost per agent outweighs the fix itself), within the budget.
+along a seam. Small fixes in one module go to one agent together, within the budget.
 
 ## Checks
 
-Every build and test run goes through `tools/check.ps1`, which queues runs machine-wide so parallel agents do not
-freeze the owner's desktop; waiting in its queue is normal. The script blocks until its run ends: call it in the
+Every build and test run goes through `tools/check.ps1`, which lets at most three runs build at once machine-wide;
+waiting in its queue is normal. The script blocks until its run ends: call it in the
 foreground with the longest tool timeout (600000 ms); if the run may take longer, start it in the background and wait
 for the completion notification. Never sleep, poll or tail its log while waiting.
-While working, run only the area's tests (`-Filter`); run the full quick suite once, before `done`. At most two
-building agents run at once, because a queue wait over 5 minutes expires a subagent's prompt cache; size slices as one
+While working, run only the area's tests (`-Filter`); run the full quick suite once, before `done`. Size slices as one
 area per agent rather than many small ones. Done means a formatted, warning-free build, a green quick
 suite, and the CLAUDE.md code and test rules met.
 
