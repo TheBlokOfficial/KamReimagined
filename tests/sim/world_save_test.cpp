@@ -484,6 +484,48 @@ TEST_CASE("Growing trees are saved, loaded and grow the same after a load (econo
     CHECK(loaded.terrain().objectAt(4, 0) == 100);
 }
 
+TEST_CASE("Fields placed between ticks close the tiles before a tick reads them, the same after a save",
+          "[sim][save]") {
+    // A load rebuilds the passability with every field, so the live world must not run a tick on a cache
+    // that lacks the fields placed since the last one: a wolf hemmed in by them would step out live only.
+    using kr::sim::Passability;
+    const auto makeFieldWorld = [] {
+        return World(Terrain(16, 16), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), treeRules(),
+                     std::vector<kr::data::HouseEconomy>{}, fieldStages());
+    };
+    // Every tick of the wolf's first stay and first steps, so one save falls just before a step.
+    for (std::uint32_t saveTick = 0; saveTick < 24; ++saveTick) {
+        CAPTURE(saveTick);
+        World original = makeFieldWorld();
+        const EntityId<kr::sim::Unit> wolf =
+            original.insertUnit(kWolf, kr::sim::kNatureOwner, {8, 8}, Direction::S, 0);
+        REQUIRE_FALSE(wolf.empty());
+        while (original.tickCount() < saveTick) {
+            original.tick();
+        }
+        const TilePos at = original.units().get(wolf)->tile;
+        TilePos field{};
+        for (std::int32_t code = 0; code < kr::sim::kDirectionCount; ++code) {
+            field = kr::sim::neighbour(at, static_cast<Direction>(code));
+            REQUIRE(original.placeField(field, kr::sim::FieldKind::Corn, 0, false));
+        }
+        const auto bytes = kr::sim::saveWorld(original);
+        World loaded = makeFieldWorld();
+        REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+        CHECK_FALSE(loaded.passability().passable(field.x, field.y, Passability::Wolf));
+        if (saveTick == 0) {
+            // Setup ends with finishSetup(), so what reads the world before tick 1 sees the fields too.
+            original.finishSetup();
+            CHECK_FALSE(original.passability().passable(field.x, field.y, Passability::Wolf));
+        }
+        while (original.tickCount() < saveTick + 40) {
+            original.tick();
+            loaded.tick();
+            REQUIRE(stateHash(loaded) == stateHash(original));
+        }
+    }
+}
+
 TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]") {
     const World original = fixtureWorld();
     const auto bytes = kr::sim::saveWorld(original);

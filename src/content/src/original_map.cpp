@@ -565,6 +565,9 @@ namespace kr::content {
                 ++failures.fields;
             }
         }
+        // The fields close tiles to wolves and crabs; the units below and anything that reads the world
+        // before tick 1 see the passability a load of this world would rebuild.
+        world.finishSetup();
         // Units and groups never share a command, so merging by command restores the file order.
         auto unit = map.units.begin();
         auto group = map.groups.begin();

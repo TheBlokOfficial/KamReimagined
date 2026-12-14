@@ -977,6 +977,10 @@ namespace kr::sim {
         m_terrain.clearTileWrites();
         m_terrain.clearVertexWrites();
         m_fieldWrites.clear();
+        // A save taken after setup writes loads with a fully rebuilt cache, so the live world must start the
+        // tick from the same cache, or the two read different passability in this tick. The writes stay in
+        // m_tickDirty, so the consumers still learn of them from this tick's lastTerrainDirty().
+        finishSetup();
 
         // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
         regenerateHitPoints();
@@ -1018,14 +1022,8 @@ namespace kr::sim {
         // turns grey at the next 10a, a tick late (ADR-0029, as seenHouses).
         m_lastTerrainDirty = dirty;
         sweepUnits();
-        if (!dirty.empty()) {
-            // A vertex is a corner of the four tiles around it.
-            m_passability.update(
-                m_terrain, m_passabilityRules,
-                TileRect{dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
-            // L14: a route may open or close; the pass comes after the update.
-            markLogisticsDirty();
-        }
+        // L14: the logistics pass comes after the update.
+        applyTerrainDirty();
         m_tickDirty = {};
         // A3 (#35): every tick, after the passability update, before the logistics pass.
         updateBuilderAssignment();
@@ -1061,6 +1059,22 @@ namespace kr::sim {
                                   0);
         matchSnapshotSizes();
         m_projectileSnapshot.capture(m_projectiles, m_tick);
+    }
+
+    void World::finishSetup() {
+        applyTerrainDirty();
+    }
+
+    void World::applyTerrainDirty() {
+        if (m_tickDirty.empty()) {
+            return;
+        }
+        // A vertex is a corner of the four tiles around it.
+        const auto& rect = m_tickDirty.rect;
+        m_passability.update(m_terrain, m_passabilityRules,
+                             TileRect{rect.x0 - 1, rect.y0 - 1, rect.x1, rect.y1});
+        // L14: a route may open or close.
+        markLogisticsDirty();
     }
 
     // The current snapshot only grows (the unit pool never shrinks), so growing the previous one with free

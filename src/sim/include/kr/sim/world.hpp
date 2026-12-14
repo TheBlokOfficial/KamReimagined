@@ -249,6 +249,12 @@ namespace kr::sim {
         [[nodiscard]] GroupOrderContext groupOrderContext(EntityId<Group> id) const noexcept;
 
         void tick();
+        // Takes the terrain and field writes made since the last tick() (mission setup, tests) into the
+        // derived state: the passability cache covers them and the next logistics pass is due, as in a
+        // world loaded from a save taken now. Call it after the last setup write when anything reads the
+        // world before tick(); tick() runs it first, so no tick reads a cache older than the state. The
+        // writes still count as changes of the next tick() in lastTerrainDirty(). Idempotent; deterministic.
+        void finishSetup();
 
         // Number of completed ticks; ticks are numbered from 1, so this is also the number of the last tick.
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
@@ -265,7 +271,7 @@ namespace kr::sim {
         // Planting puts `sapling` (an age1 object, TreeRules::isSapling) on `tile` and adds a tree of
         // plantAge() to trees(). False and no change for another object or a tile that holds a tree.
         // Both are for a unit's task in tick(); passability follows at the end of the tick, and for a call
-        // between ticks at the end of the next one.
+        // between ticks at finishSetup().
         bool fellTree(TilePos tile);
         bool plantTree(TilePos tile, std::uint8_t sapling);
         // The tree type a sapling on `tile` takes from the terrain (TreeRules::treeTypeOf), kNoTreeType when
@@ -1537,7 +1543,7 @@ namespace kr::sim {
         // entry before it, in write order. Transient: cleared at the start and drained at the end of a tick.
         std::vector<std::pair<std::uint32_t, std::optional<FieldEntry>>> m_fieldWrites;
         std::vector<IssuedCommand> m_pending; // in enqueue order; saved and hashed
-        // Terrain changes of the tick in progress, or of calls since the last tick(); not state.
+        // Terrain changes of the tick in progress and of the calls since the last tick(); not state.
         TerrainDirty m_tickDirty;
         TerrainDirty m_lastTerrainDirty;
         std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
@@ -1553,6 +1559,9 @@ namespace kr::sim {
         bool m_logisticsEveryTick = false;
         // Logistics owns the flag; the one place to hook once it moves into the logistics state struct.
         void markLogisticsDirty() noexcept { m_logisticsDirty = true; }
+        // Updates the passability over m_tickDirty and marks the logistics dirty when it holds a change;
+        // keeps m_tickDirty.
+        void applyTerrainDirty();
 
         // Derived from the state above, never saved or hashed.
         PassabilityCache m_passability;

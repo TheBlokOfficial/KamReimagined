@@ -158,8 +158,14 @@ namespace kr::sim {
         ar.marker("world");
         ar.value(self.m_tick);
         ar.value(self.m_seed);
-        // L14: a load resumes the pass schedule of the uninterrupted run.
-        ar.value(self.m_logisticsDirty);
+        // L14: a load resumes the pass schedule of the uninterrupted run. Writes since the last tick() make
+        // the pass due once finishSetup() takes them in; a loaded world has none to take in, so it gets the
+        // mark from the save.
+        bool logisticsDirty = self.m_logisticsDirty || !self.m_tickDirty.empty();
+        ar.value(logisticsDirty);
+        if constexpr (Ar::kLoading) {
+            self.m_logisticsDirty = logisticsDirty;
+        }
         for (auto& controller : self.m_handControllers) {
             ar.value(controller);
             ar.check(controller <= HandController::Ai);
