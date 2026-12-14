@@ -331,6 +331,15 @@ TEST_CASE("lobby room promotes a guest to owner", "[host]") {
     CHECK(fixture.ask(fixture.guest, request(LobbyRequestKind::SetOptions, 0, 1)));
 }
 
+TEST_CASE("lobby room refuses a game speed step above the lobby maximum", "[host]") {
+    Room fixture;
+    CHECK(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, kMaxLobbySpeedStep << 8U)));
+    CHECK(fixture.room.state().speedStep == kMaxLobbySpeedStep);
+    CHECK_FALSE(
+        fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, (kMaxLobbySpeedStep + 1) << 8U)));
+    CHECK(fixture.room.state().speedStep == kMaxLobbySpeedStep);
+}
+
 TEST_CASE("lobby room relays chat by mode", "[host]") {
     Room fixture;
     fixture.owner.send(LobbyChatPost{.mode = LobbyChatMode::All, .target = 0, .text = "hi"});

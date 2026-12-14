@@ -27,7 +27,9 @@ namespace kr::game {
         // --frames N: quit with exit code 0 after N rendered frames (smoke tests, CI).
         std::optional<std::int64_t> maxFrames;
         // --seed N: the match seed behind every random stream of the simulation (ADR-0002 point 5). Without
-        // it the game draws one when the mission starts and prints it, so --seed replays that run.
+        // it the game draws one when the mission starts and prints it, so --seed replays that run. A lobby
+        // match takes the room's seed; there --seed is the room's entropy, so the same lobby history under
+        // the same --seed gives the same match, and it never overrides the seed the room sent.
         std::optional<std::uint64_t> matchSeed;
         // --map-seed N: seed of the randomly generated world. With --map it keeps the default and only picks
         // the variants of looks computed after editing.

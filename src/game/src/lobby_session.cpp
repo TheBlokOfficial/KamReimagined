@@ -256,9 +256,14 @@ namespace kr::game {
     }
 
     std::optional<content::MatchRequest> lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,
-                                                           std::span<const content::MapEntry> maps) {
+                                                           std::span<const content::MapEntry> maps,
+                                                           const MapHashLookup& mapHash) {
         const content::MapEntry* map = findLobbyMap(maps, start.mapKey);
         if (map == nullptr) {
+            return std::nullopt;
+        }
+        // A map of the same name with other content would build another world from tick 0.
+        if (const std::optional<std::uint32_t> hash = mapHash(*map); !hash || *hash != start.mapHash) {
             return std::nullopt;
         }
         content::MatchRequest request{.mapPath = map->mapPath,
@@ -366,7 +371,9 @@ namespace kr::game {
                                               .text = line->text});
             } else if (const auto* start = std::get_if<net::MatchStart>(&*message)) {
                 if (std::optional<content::MatchRequest> request =
-                        lobbyMatchRequest(*start, kOwnerPeer, m_maps)) {
+                        lobbyMatchRequest(*start, kOwnerPeer, m_maps, [this](const content::MapEntry& map) {
+                            return cachedMapHash(map);
+                        })) {
                     events.emplace_back(std::move(*request));
                     break;
                 }

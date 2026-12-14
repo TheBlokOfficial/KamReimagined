@@ -294,7 +294,7 @@ namespace kr::host {
             const bool fight = (request.value & kFightBit) != 0;
             const bool fog = (request.value & kFogBit) != 0;
             const auto speed = static_cast<std::uint8_t>(request.value >> kSpeedShift);
-            if ((request.value & ~kOptionBits) != 0 ||
+            if ((request.value & ~kOptionBits) != 0 || speed > net::kMaxLobbySpeedStep ||
                 (fight == m_state.fightMode && fog == m_state.fog && speed == m_state.speedStep)) {
                 return false;
             }
@@ -436,6 +436,7 @@ namespace kr::host {
         }
 
         net::MatchStart matchStart{.mapKey = m_state.mapKey,
+                                   .mapHash = m_state.mapHash,
                                    .seed = seed,
                                    .fightMode = m_state.fightMode,
                                    .fog = m_state.fog,

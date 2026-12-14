@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 2;
+    inline constexpr std::uint8_t kProtocolVersion = 3;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -47,6 +47,9 @@ namespace kr::net {
     // colour list of the original) the wire accepts.
     inline constexpr std::uint8_t kMaxLobbyTeam = 6;
     inline constexpr std::uint8_t kMaxLobbyColor = 26;
+
+    // Highest game speed step of a lobby (the multiplier is 1 + step / 10).
+    inline constexpr std::uint8_t kMaxLobbySpeedStep = 15;
 
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
 
@@ -149,9 +152,11 @@ namespace kr::net {
         std::uint8_t hand = 0;
     };
 
-    // The host's order to every peer to start the match. At most kMaxLobbySlots slots.
+    // The host's order to every peer to start the match. `mapHash` is the content hash of the host's map: a
+    // peer whose map of that key hashes differently must refuse the start. At most kMaxLobbySlots slots.
     struct MatchStart {
         std::string mapKey{};
+        std::uint32_t mapHash = 0;
         std::uint64_t seed = 0;
         bool fightMode = false;
         bool fog = false;
@@ -171,8 +176,10 @@ namespace kr::net {
 
     // Empty for malformed input: wrong version, unknown kind, truncated, trailing bytes, a command block that
     // does not decode, an Intent whose block is not exactly one command, a bundle whose ack count differs
-    // from its command count, a lobby string or slot list over its bound, an enum or a team/colour value out
-    // of range. Allocates at most in proportion to `bytes`.
+    // from its command count, a lobby string or slot list over its bound, an enum or a team/colour/speed-step
+    // value out of range, a slot location or hand not below sim::kMaxPlayers (a lobby slot's location may
+    // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots. Allocates at most in
+    // proportion to `bytes`.
     [[nodiscard]] std::optional<Message> decodeMessage(std::span<const std::byte> bytes);
 
 }
