@@ -5,6 +5,7 @@
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/game/pending_view.hpp>
+#include <kr/host/turn_save.hpp>
 #include <kr/net/message.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/sim/world_save.hpp>
@@ -206,6 +207,10 @@ namespace kr::game {
         enqueueDueTurn();
     }
 
+    content::SavedTurns GameSession::savedTurns() const {
+        return host::saveTurns(m_host.scheduler(), m_inbox, m_world.tickCount());
+    }
+
     void GameSession::setViewpoint(const Viewpoint& viewpoint) {
         m_viewpoint = viewpoint;
         m_outcome = viewpoint.hand ? decidedOutcome(m_world, *viewpoint.hand) : std::nullopt;
@@ -225,11 +230,13 @@ namespace kr::game {
     }
 
     void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,
-                                     std::vector<content::CommandLogEntry> commandLog) {
+                                     std::vector<content::CommandLogEntry> commandLog,
+                                     const content::SavedTurns& turns) {
         m_startSnapshot = std::move(startSnapshot);
         m_commandLog = std::move(commandLog);
-        m_host.scheduler() = host::TurnScheduler(1, m_world.tickCount() + 1);
-        m_inbox = host::TurnInbox(m_world.tickCount() + 1);
+        host::RestoredTurns restored = host::restoreTurns(turns, m_world.tickCount());
+        m_host.scheduler() = std::move(restored.scheduler);
+        m_inbox = std::move(restored.inbox);
     }
 
     void GameSession::setPlayerColors(std::span<const data::Rgb8> colors) {

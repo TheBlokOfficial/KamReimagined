@@ -5,4 +5,5 @@ kr_add_module(host
         src/host.cpp
         src/lobby_room.cpp
         src/turn_inbox.cpp
+        src/turn_save.cpp
         src/turn_scheduler.cpp)

@@ -669,8 +669,8 @@ namespace kr::game {
 
     // The running match from m_saveTemplate as it is now.
     content::SaveFile Shell::currentSave(GameSession& session, const Camera& camera) const {
-        // A click waiting for its turn is not in the world yet; sealed now, the saved queue holds it, so no
-        // save format carries intents.
+        // A click waiting for its turn is not in the world yet; sealed now, the saved queue holds it at D =
+        // 1, and the saved turns hold it at a larger D or when an earlier save in this tick sealed its turn.
         session.sealForSave();
         content::SaveFile save = *m_saveTemplate;
         save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
@@ -683,6 +683,7 @@ namespace kr::game {
         save.commandLog = session.commandLog();
         save.world = sim::saveWorld(session.world());
         save.controllers = session.savedControllers();
+        save.turns = session.savedTurns();
         save.session.deletedMessages = session.deletedMessages();
         for (const NoticeLog::Entry& entry : session.notices().entries()) {
             save.session.notices.push_back({.group = entry.group,
@@ -889,6 +890,7 @@ namespace kr::game {
         notices.restore(std::move(noticeEntries), save.session.noticesUnseen);
         RestoredStart restored{.snapshot = std::move(save.startSnapshot),
                                .log = std::move(save.commandLog),
+                               .turns = std::move(save.turns),
                                .camera = save.session.camera,
                                .deletedMessages = save.session.deletedMessages,
                                .notices = std::move(notices)};
@@ -947,7 +949,7 @@ namespace kr::game {
                                               .centreY = static_cast<float>(startTile->y) + 0.5F};
         }
         if (restored) {
-            session.restoreHistory(std::move(restored->snapshot), std::move(restored->log));
+            session.restoreHistory(std::move(restored->snapshot), std::move(restored->log), restored->turns);
             session.setDeletedMessages(std::move(restored->deletedMessages));
             session.setNotices(std::move(restored->notices));
             inputOptions.startCamera = Camera{.centreX = restored->camera.centreX,

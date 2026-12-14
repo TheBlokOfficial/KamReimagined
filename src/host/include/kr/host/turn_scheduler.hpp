@@ -28,12 +28,14 @@ namespace kr::host {
     // world's tickCount() at that call and S the last sealed key: at D = 1 the solo host seals turn
     // tickCount() just before ticking it, so a command runs at the end of the next tick, as before the host
     // existed. Arrival order is kept across the whole stream, so no command overtakes an earlier one of its
-    // hand. Not sim state: neither saved nor hashed; deterministic for the same calls.
+    // hand. Not sim state: not hashed, and saved apart from the world (saveTurns()); deterministic for the
+    // same calls.
     class TurnScheduler {
     public:
         // `delay` is D, at least 1 (0 counts as 1). `firstOpenKey` is the key of the first turn this
-        // scheduler seals: tickCount() for a new run; tickCount() + 1 after a load, because a save seals
-        // turn tickCount() first, even an empty one, so the loaded queue already holds it.
+        // scheduler seals: tickCount() for a new run; after a load, the key after the last turn the save
+        // holds, at least tickCount() + 1, because a save seals turn tickCount() first, even an empty one,
+        // so the loaded queue already holds it (restoreTurns()).
         explicit TurnScheduler(std::uint32_t delay = 1, std::uint64_t firstOpenKey = 0);
 
         // Accepts an intent already stamped with the hand of the peer that sent it.
@@ -56,6 +58,8 @@ namespace kr::host {
         [[nodiscard]] std::uint64_t firstOpenKey() const noexcept { return m_firstOpenKey; }
         // The intents waiting for a turn.
         [[nodiscard]] std::size_t waiting() const noexcept { return m_waiting.size(); }
+        // Those intents, in arrival order.
+        [[nodiscard]] const std::vector<SealedCommand>& waitingCommands() const noexcept { return m_waiting; }
 
     private:
         std::uint32_t m_delay;
