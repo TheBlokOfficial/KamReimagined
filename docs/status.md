@@ -65,7 +65,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | N1 | 8.1 | Akceptacja [ADR-0043](decisions/0043-network-session-stage-8-1.md) przez właściciela (sesja sieciowa 8.1, snapshot startowy od hosta, B-066) | – | w toku | 189 | |
-| 8.1a | 8.1 | Zależność ENet (`kr_enet`, fork zpl-c v2.7.3), test dymny dwóch hostów ([mapa](recon/net8-recon/8.1a-map.md)) | 230/110 | w toku | 189 | |
+| 8.1a | 8.1 | Zależność ENet (`kr_enet`, fork zpl-c v2.7.3), test dymny dwóch hostów ([mapa](recon/net8-recon/8.1a-map.md)) | 230/110 | | | |
 | 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT | ? | | | |
 | 8.1c1 | 8.1 | Protokół v4, część 1: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4 ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c2 | | | |
 | 8.1c2 | 8.1 | Protokół v4, część 2: `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c1 | | | |
