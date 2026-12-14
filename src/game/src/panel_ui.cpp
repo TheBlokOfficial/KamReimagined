@@ -411,7 +411,8 @@ namespace kr::game {
                 continue;
             }
             rowIcon.sprite = m_tree.gui(rows[i].group ? kNoticeRowSprite : kNoticeHouseRowSprite);
-            const std::string& text = m_texts.text(rows[i].text);
+            const std::string text = rows[i].argument.empty() ? m_texts.text(rows[i].text)
+                                                              : m_texts.text(rows[i].text, rows[i].argument);
             // A read entry does not react to the pointer (deviation from Remake).
             const bool hover = !rows[i].read && m_tree.hovered() == m_noticeRowIcons[i];
             if (rows[i].read) {

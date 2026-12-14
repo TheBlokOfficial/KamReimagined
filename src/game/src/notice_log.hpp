@@ -16,13 +16,16 @@ namespace kr::game {
     // View state outside the world and its hash; the save keeps it in the session block.
     class NoticeLog {
     public:
-        // Names a house when `house` is set, else a group.
+        // Names a house when `house` is set, else a group; with neither it is a match-outcome row (see
+        // addOutcome).
         struct Entry {
             sim::EntityId<sim::Group> group;
             sim::EntityId<sim::House> house;
             sim::TilePos tile;      // where the group stood or the house's entrance when it was posted
             std::uint32_t text = 0; // game text id of the row
             bool read = false;
+
+            [[nodiscard]] bool isOutcome() const noexcept { return group.empty() && house.empty(); }
         };
 
         // Most entries the panel lists, the newest ones.
@@ -31,6 +34,11 @@ namespace kr::game {
         // Appends an unread entry naming a group or a house, dropping the oldest beyond kCapacity.
         void add(sim::EntityId<sim::Group> group, sim::TilePos tile, std::uint32_t text);
         void add(sim::EntityId<sim::House> house, sim::TilePos tile, std::uint32_t text);
+
+        // Appends an unread outcome row: "<hand> has won/was defeated" (`text` is the game text with a %s for
+        // the name). It names no entity and has no place on the map; `tile.x` holds `hand`, which keeps the
+        // row within the saved entry fields.
+        void addOutcome(std::uint8_t hand, std::uint32_t text);
 
         // Replaces the log with a loaded one, keeping its newest kCapacity entries.
         void restore(std::vector<Entry> entries, bool unseen);

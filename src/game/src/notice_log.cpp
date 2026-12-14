@@ -13,6 +13,10 @@ namespace kr::game {
         push({.group = {}, .house = house, .tile = tile, .text = text, .read = false});
     }
 
+    void NoticeLog::addOutcome(std::uint8_t hand, std::uint32_t text) {
+        push({.group = {}, .house = {}, .tile = {.x = hand, .y = 0}, .text = text, .read = false});
+    }
+
     void NoticeLog::push(const Entry& entry) {
         m_entries.push_back(entry);
         if (m_entries.size() > kCapacity) {

@@ -300,6 +300,8 @@ namespace kr::game {
     inline constexpr std::int32_t kNoticeTextX = 29; // the text's inset: the icon column's 25 plus the inset
     inline constexpr std::uint32_t kNoticeHungryText = 180;
     inline constexpr std::uint32_t kNoticeOrderDoneText = 829;
+    inline constexpr std::uint32_t kNoticeHandWonText = 1024; // "%s has won!"
+    inline constexpr std::uint32_t kNoticeHandLostText = 606; // "%s was defeated!"
     inline constexpr std::uint32_t kNoticeIconHintText = 354;
     inline constexpr std::uint32_t kNoticeUnreadColor = 0xFF00B0FFU;
     inline constexpr std::uint32_t kNoticeUnreadHoverColor = 0xFF4AC7FFU;
@@ -308,6 +310,7 @@ namespace kr::game {
     // One message log row: its game text, whether it names a group (else a house) and whether it was read.
     struct NoticeRow {
         std::uint32_t text = 0;
+        std::string argument; // replaces the %s of `text` when not empty
         bool group = false;
         bool read = false;
     };
