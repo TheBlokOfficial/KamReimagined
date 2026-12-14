@@ -155,6 +155,8 @@ namespace kr::game {
     inline constexpr std::uint32_t kResultsCanceledText = 280;
     inline constexpr std::uint32_t kResultsRestartText = 239;
     inline constexpr std::uint32_t kResultsBackText = 232;
+    // "Back to Multiplayer": the frozen texts have no "back to lobby", and this is the nearest.
+    inline constexpr std::uint32_t kResultsBackToLobbyText = 274;
     // The left panel of ten rows (Remake: panel at 20,146; label 20 / number right-aligned in 260..340).
     inline constexpr std::int32_t kResultsRowCount = 10;
     inline constexpr std::int32_t kResultsBackplateSprite = 18;
@@ -396,6 +398,9 @@ namespace kr::game {
         // Whether the next showResults belongs to a campaign mission, which adds the Continue button.
         void setCampaignResults(bool campaign) noexcept { m_campaignResults = campaign; }
 
+        // Whether the next showResults belongs to a match started from the lobby, whose Back returns there.
+        void setLobbyResults(bool lobby) noexcept { m_lobbyResults = lobby; }
+
         // The results button clicked since the last call, once.
         [[nodiscard]] ResultsChoice takeResultsChoice() noexcept {
             const ResultsChoice choice = m_resultsChoice;
@@ -619,6 +624,7 @@ namespace kr::game {
         ui::ControlId m_resultsBack = ui::kNoControl;
         ui::ControlId m_resultsContinue = ui::kNoControl;
         bool m_campaignResults = false;
+        bool m_lobbyResults = false;
         ResultsChoice m_resultsChoice = ResultsChoice::None;
         std::array<ui::ControlId, kChartTabCount> m_chartTabs{};
         ui::ControlId m_chart = ui::kNoControl;

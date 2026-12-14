@@ -236,6 +236,31 @@ TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed",
     CHECK(repeated.start->seed == answers.start->seed);
 }
 
+TEST_CASE("A lobby reopened after its match shows the same slots and starts again with another seed",
+          "[game][lobby]") {
+    const std::vector<content::MapEntry> maps = {testMap("Alpha")};
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 0);
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
+    session.send(playersRequest(menu::PlayersEventKind::Team, 0, 1));
+    session.send(playersRequest(menu::PlayersEventKind::Color, 0, 3));
+    session.send(pageRequest(menu::LobbyRequest::Kind::Start));
+    const Answers first = collect(session.poll());
+    REQUIRE(first.start);
+
+    session.reopen(43);
+    const menu::LobbyPlayers players = session.players();
+    CHECK(players.mapName == "Alpha");
+    CHECK(players.slots[0].location == 0); // Random stays Random
+    CHECK(players.slots[0].team == 1);
+    CHECK(players.slots[0].colorAbgr == menu::kMpColors[2]);
+    CHECK(players.slots[0].ready);
+
+    session.send(pageRequest(menu::LobbyRequest::Kind::Start));
+    const Answers second = collect(session.poll());
+    REQUIRE(second.start);
+    CHECK(second.start->seed != first.start->seed);
+}
+
 TEST_CASE("The players model carries the room's game speed step, capped at the bar's end", "[game][lobby]") {
     net::LobbyState state;
     state.speedStep = 7;

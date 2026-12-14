@@ -521,6 +521,16 @@ namespace kr::host {
         }
     }
 
+    void LobbyRoom::reopen(std::uint64_t entropy) {
+        if (!m_start) {
+            return;
+        }
+        m_start.reset();
+        m_entropy = entropy;
+        unreadyGuests();
+        broadcast();
+    }
+
     void LobbyRoom::handOver(Host& host) const {
         if (!m_start) {
             return;

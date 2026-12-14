@@ -256,11 +256,12 @@ skirmish has no opponent (Q1). Missions keep their own path and their classic AI
 
 Per Remake (match-end.md §1-4): default goals survive (Store, School, Barracks, Town Hall on build maps; troops on fight
 maps) and victory over every enemy; defeat overrides victory; the defeated hand's assets stay. Our goals are judged
-every tick (#58) but with no start gate (Facts); Remake waits until every hand has placed its first storehouse, so we
-add that gate (Remake-consistent, slice 7.8; m13). After defeat: "Continue watching" (viewpoint, input off). In MP no
+every tick (#58) with no start gate (Facts); Remake waits until every hand has placed its first storehouse, but our game
+has no free-placement starts, so we have no such gate. After defeat: "Continue watching" (viewpoint, input off). In MP no
 hold; a system line "X was defeated / won" for everyone. Results: the existing results page for the viewpoint's hand in
-phase 7; Remake's MP results tabs later. Rematch: "Back to lobby" from results keeps the lobby state with all slots and
-draws a new seed at the next start (Remake has no rematch button; its MP route back is the vote save). A dropped player
+phase 7; Remake's MP results tabs later. Rematch: "Back to lobby" from results keeps the lobby state with all slots, map and
+speed, and the start location each player chose before Start (Random stays Random, so the new seed reshuffles it),
+guests not ready, and draws a new seed at the next start (Remake has no rematch button; its MP route back is the vote save). A dropped player
 is defeated (Remake `gicGamePlayerDefeat`, match-end.md:57-62) by a new command `DefeatHand{target}` appended to the
 variant (append-only, `command.hpp:266-267`) with hand `kNoHand`, so it applies after every hand's commands
 (`world.cpp:1001-1003`); only the host issues it. It sets the outcome Lost, stops other hands' goals waiting on the
@@ -317,7 +318,7 @@ waiting overlay and drop after 15 s, drop → defeat, hash compare and desync ha
 | 7.5 | Shared pause, speed and outcome hold as host requests; active pause through the host with ghosts from in-flight intents | host, game |
 | 7.6 | Teams, colours, Random locations, ready, block flags in lobby state | host, menu |
 | 7.7 | `Viewpoint` replaces `localHand`; continue watching after defeat | game |
-| 7.8 | Goal checks wait until every hand placed its first storehouse (Remake); scenario test | sim |
+| 7.8 | Dropped: no goal-check gate (our game has no free-placement starts) | - |
 | 7.9 | Match end in MP form: system lines, no hold with more than one human, back to lobby keeps slots with a new seed | game, host |
 | 7.10 | Headless host runner (`server` target without network): a determinism soak on missions with AI lines, logs, hash every 10 ticks | server, host |
 

@@ -89,6 +89,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#93 Menu MP bez sieci:** domyślna nazwa serwera „KaM Reimagined Server”; „Utwórz serwer” otwiera lobby z graczem jako hostem, „Połącz” i „Dołącz” pokazują „Connection failed” z powodem braku sieci (do czasu sieci w fazie 7–8). Przyjęte przez właściciela 11.12.
 <a id="d94"></a>
 - **#94 Bez panelu losowej mapy Remake'a:** lobby nie buduje panelu ustawień generatora map z Remake'a; własny generator (faza 11) dostanie własny, inny interfejs. Do tego czasu pozycja „losowa mapa” w lobby nie ma listy ani ustawień. Decyzja właściciela 12.12.
+<a id="d95"></a>
+- **#95 Powrót do lobby zachowuje wybrane miejsca startu:** po wynikach każdy slot zachowuje miejsce startu wybrane przed Startem („Losowe” zostaje losowe i nowe ziarno tasuje je od nowa); sloty, kolory, drużyny, mapa i prędkość też zostają, goście nie są gotowi. Remake przy powrocie zeruje miejsca startu i gotowość. Przycisk wyników ma tekst „Back to Multiplayer” (274 z Remake'a; osobnego tekstu „wróć do lobby” nie ma), a Restart na wynikach jest ukryty, gdy w lobby było więcej niż jeden człowiek (Remake nie ma Restartu w MP), zostaje przy lobby jednoosobowym. Rozszerza [#86](#d86). Decyzja właściciela 14.12.
 
 ## Gospodarka
 

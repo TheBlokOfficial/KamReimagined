@@ -147,6 +147,12 @@ namespace kr::menu {
         // LobbyOpened, and its Back with LobbyLeft; without this call the lobby is its own loopback room.
         void useExternalLobby() noexcept { m_externalLobby = true; }
 
+        // After a match started from the external lobby: shows that lobby again, as its host in the room it
+        // had, with `players` (the reopened room's state).
+        void returnToLobby(LobbyPlayers players) {
+            showLobby(m_lobby.role(), m_lobby.room(), std::move(players), true);
+        }
+
         // The menu outlives a match: when one ends the player lands on the single player page.
         void onMatchEnded() { show(Page::SinglePlayer); }
 

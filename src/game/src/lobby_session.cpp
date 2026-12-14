@@ -332,6 +332,18 @@ namespace kr::game {
         }
     }
 
+    void LobbySession::reopen(std::uint64_t entropy) {
+        // The first poll takes the old MatchStart and, with it, whatever queued behind it: poll() stops at a
+        // MatchStart, so anything left for later would be read after the new state.
+        static_cast<void>(poll());
+        m_room.reopen(entropy);
+        static_cast<void>(poll());
+    }
+
+    menu::LobbyPlayers LobbySession::players() const {
+        return lobbyPlayers(m_state, kOwnerPeer, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat);
+    }
+
     std::vector<LobbyEvent> LobbySession::poll() {
         m_room.poll();
         std::vector<LobbyEvent> events;

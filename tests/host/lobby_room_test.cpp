@@ -253,6 +253,42 @@ TEST_CASE("lobby room resolves Random locations and the seed the same for the sa
     CHECK(startOf(5) != startOf(6));
 }
 
+TEST_CASE("lobby room reopens after its match with the choices kept, the guests not ready and a new seed",
+          "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 0, 1)));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+    const LobbyState before = fixture.room.state();
+    const std::uint64_t firstSeed = fixture.room.matchStart()->seed;
+    static_cast<void>(fixture.owner.received());
+    static_cast<void>(fixture.guest.received());
+
+    fixture.room.reopen(43);
+    CHECK_FALSE(fixture.room.started());
+    CHECK_FALSE(fixture.room.matchStart().has_value());
+    const LobbyState after = lastState(fixture.guest.received());
+    CHECK(after.version > before.version);
+    CHECK(after.mapKey == before.mapKey);
+    REQUIRE(after.slots.size() == before.slots.size());
+    for (std::size_t row = 0; row < after.slots.size(); ++row) {
+        CHECK(after.slots[row].location == before.slots[row].location); // Random stays Random
+        CHECK(after.slots[row].team == before.slots[row].team);
+        CHECK(after.slots[row].color == before.slots[row].color);
+    }
+    CHECK(after.slots[0].ready);
+    CHECK_FALSE(after.slots[1].ready);
+
+    // The room takes requests again, and the next Start draws another seed.
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+    CHECK(fixture.room.matchStart()->seed != firstSeed);
+}
+
 TEST_CASE("lobby room hands every human peer to the match host with its hand", "[host]") {
     Room fixture;
     fixture.readyGuestOnMap();

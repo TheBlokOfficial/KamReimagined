@@ -91,6 +91,7 @@ namespace kr::game {
         void setRestart(Transition restart) { m_restart = std::move(restart); }
         // The match is a campaign mission: its results screen has Continue (to the campaign map).
         void setCampaign(bool campaign) noexcept { m_campaign = campaign; }
+        void setFromLobby(bool fromLobby) noexcept { m_fromLobby = fromLobby; }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).
@@ -191,6 +192,7 @@ namespace kr::game {
         std::optional<ResultsKind> m_results; // the results screen is up with this headline
         std::optional<Transition> m_restart;  // empty: no Restart button
         bool m_campaign = false;              // results offer Continue to the campaign map
+        bool m_fromLobby = false;             // results' Back says it returns to the lobby
         bool m_decisionShown = false;         // the hold popup of a multiplayer decision was raised
         bool m_continued = false;             // Continue (not Back to Menu) ended the match
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart

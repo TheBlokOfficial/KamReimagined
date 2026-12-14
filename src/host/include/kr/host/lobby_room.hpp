@@ -73,6 +73,13 @@ namespace kr::host {
         // order. Precondition: started().
         void handOver(Host& host) const;
 
+        // Opens a started room again for the next Start, after its match ended: forgets the MatchStart, takes
+        // `entropy` (so the next Start draws another seed and Random locations), takes back every guest's
+        // ready (the owner stays ready) and broadcasts the state. Map, options, flags and every slot's
+        // location, team and colour stay as the players chose them before Start (Random stays Random).
+        // Does nothing unless started().
+        void reopen(std::uint64_t entropy);
+
         [[nodiscard]] const net::LobbyState& state() const noexcept { return m_state; }
         [[nodiscard]] bool started() const noexcept { return m_start.has_value(); }
         // The MatchStart that was sent; none before Start.

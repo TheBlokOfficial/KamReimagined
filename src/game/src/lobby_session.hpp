@@ -104,6 +104,13 @@ namespace kr::game {
         // nothing follows it.
         [[nodiscard]] std::vector<LobbyEvent> poll();
 
+        // Opens the room again after its match ended (host::LobbyRoom::reopen with `entropy`) and takes the
+        // owner's answer, so players() shows the reopened room. Chat lines that queued meanwhile are dropped.
+        void reopen(std::uint64_t entropy);
+
+        // The room's last state as the owner's Players panel shows it.
+        [[nodiscard]] menu::LobbyPlayers players() const;
+
         // The room, for another peer on this machine to be registered at.
         [[nodiscard]] host::LobbyRoom& room() noexcept { return m_room; }
 
