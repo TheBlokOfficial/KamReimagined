@@ -317,6 +317,7 @@ kr_add_tests(game
         game/group_panel_test.cpp
         game/group_panel_spec_test.cpp
         game/hand_name_test.cpp
+        game/viewpoint_test.cpp
         game/lobby_session_test.cpp
         game/dev_guest_test.cpp
         game/fog_texture_test.cpp

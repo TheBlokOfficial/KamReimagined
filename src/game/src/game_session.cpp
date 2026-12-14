@@ -77,10 +77,11 @@ namespace kr::game {
                 if (m_outcome) {
                     break; // decided once; a player who continued is not rechecked
                 }
-                if (const auto* won = std::get_if<sim::HandWon>(&event); won && won->hand == m_localHand) {
+                if (const auto* won = std::get_if<sim::HandWon>(&event);
+                    won && won->hand == m_viewpoint.hand) {
                     m_outcome = sim::HandOutcome::Won;
                 } else if (const auto* lost = std::get_if<sim::HandLost>(&event);
-                           lost && lost->hand == m_localHand) {
+                           lost && lost->hand == m_viewpoint.hand) {
                     m_outcome = sim::HandOutcome::Lost;
                 }
                 if (m_outcome) {
@@ -198,11 +199,11 @@ namespace kr::game {
         deliverTurns(true);
     }
 
-    void GameSession::setLocalHand(std::uint8_t hand) {
-        m_localHand = hand;
-        m_outcome = decidedOutcome(m_world, hand);
+    void GameSession::setViewpoint(const Viewpoint& viewpoint) {
+        m_viewpoint = viewpoint;
+        m_outcome = viewpoint.hand ? decidedOutcome(m_world, *viewpoint.hand) : std::nullopt;
         if (!m_peerAdded) {
-            m_host.addPeer(*m_link.first, kPlayerPeer, hand);
+            m_host.addPeer(*m_link.first, kPlayerPeer, viewpoint.hand.value_or(sim::kNoHand));
             m_host.setOwner(kPlayerPeer);
             m_peerAdded = true;
         }

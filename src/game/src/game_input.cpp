@@ -173,7 +173,7 @@ namespace kr::game {
     }
 
     void GameInput::followSplit(const sim::World& world, const sim::GroupSplit& split) {
-        if (!m_selection || m_selection->group != split.source || split.owner != m_options.localHand) {
+        if (!m_selection || m_selection->group != split.source || split.owner != viewHand()) {
             return;
         }
         const sim::Group* created = world.groups().get(split.created);
@@ -266,7 +266,7 @@ namespace kr::game {
 
     void GameInput::cycleHouse(std::uint8_t type, const MapRect& map, const GameSession& session) {
         const sim::World& world = session.world();
-        const std::uint8_t hand = m_options.localHand;
+        const std::uint8_t hand = viewHand();
         // Completed houses, then sites, then plans; each in pool slot order.
         struct Entry {
             sim::EntityId<sim::House> house;
@@ -357,7 +357,7 @@ namespace kr::game {
             const MinimapPoint tile = minimapTile(*update.minimapAim);
             centreCamera(static_cast<float>(tile.x) / kOne, static_cast<float>(tile.y) / kOne, map);
         }
-        if (update.minimapOrder && minimapReady && m_options.localHand < sim::kMaxPlayers) {
+        if (update.minimapOrder && minimapReady && viewHand() < sim::kMaxPlayers) {
             const MinimapPoint point = minimapTile(*update.minimapOrder);
             const sim::TilePos tile{static_cast<std::int32_t>(std::clamp<std::int64_t>(
                                         point.x >> kMinimapFractionBits, 0, m_cameraMap.width - 1)),
@@ -367,13 +367,13 @@ namespace kr::game {
             // group walks without a direction. (Remake's Town Hall has no rally point here either.)
             if (selectedOwnBarracks(session.world())) {
                 if (session.world().canSetRallyPoint(m_house, tile)) {
-                    session.enqueue(m_options.localHand, sim::SetRallyPoint{m_house, tile});
+                    session.enqueue(viewHand(), sim::SetRallyPoint{m_house, tile});
                 } else {
                     raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
                 }
             } else if (const auto order =
-                           GroupMarch::walkOrder(session.world(), m_options.localHand, m_selection, tile)) {
-                session.enqueue(m_options.localHand, *order);
+                           GroupMarch::walkOrder(session.world(), viewHand(), m_selection, tile)) {
+                session.enqueue(viewHand(), *order);
             }
         }
         if (!update.ratioTabs.empty()) {
@@ -382,10 +382,9 @@ namespace kr::game {
         for (const ui::RatioChange& change : update.ratioChanges) {
             // The sim drops a value outside 0..5 and a slot outside the table; replay and spectate enqueue
             // nothing, as for every other command.
-            session.enqueue(m_options.localHand,
-                            sim::SetWareDistribution{static_cast<std::uint8_t>(change.row),
-                                                     static_cast<std::uint8_t>(change.slot),
-                                                     static_cast<std::uint8_t>(change.value)});
+            session.enqueue(viewHand(), sim::SetWareDistribution{static_cast<std::uint8_t>(change.row),
+                                                                 static_cast<std::uint8_t>(change.slot),
+                                                                 static_cast<std::uint8_t>(change.value)});
         }
         if (update.joinCancelClicked) {
             m_joining = false;
@@ -432,15 +431,15 @@ namespace kr::game {
                 centreCamera(static_cast<float>(entranceX) + 0.5F, static_cast<float>(house->y) + 0.5F, map);
                 continue;
             }
-            if (house == nullptr || house->owner != m_options.localHand) {
+            if (house == nullptr || house->owner != viewHand()) {
                 continue;
             }
             if (click.action == ui::HouseAction::ToggleRepair) {
-                session.enqueue(m_options.localHand, sim::SetRepair{m_house, !house->repair});
+                session.enqueue(viewHand(), sim::SetRepair{m_house, !house->repair});
                 continue;
             }
             if (click.action == ui::HouseAction::ToggleClosed) {
-                session.enqueue(m_options.localHand, sim::SetClosedForWorker{m_house});
+                session.enqueue(viewHand(), sim::SetClosedForWorker{m_house});
                 continue;
             }
             if (click.action == ui::HouseAction::CycleDelivery) {
@@ -449,7 +448,7 @@ namespace kr::game {
                 const int mode = static_cast<int>(house->pendingMode);
                 const int step = click.button == platform::MouseButton::Right ? 2 : 1;
                 const auto next = static_cast<sim::DeliveryMode>((mode + step) % 3);
-                session.enqueue(m_options.localHand, sim::SetDeliveryMode{m_house, next});
+                session.enqueue(viewHand(), sim::SetDeliveryMode{m_house, next});
                 continue;
             }
             if (click.action == ui::HouseAction::CycleWoodcutter) {
@@ -457,29 +456,27 @@ namespace kr::game {
                 const int mode = static_cast<int>(house->woodcutterMode);
                 const int step = click.button == platform::MouseButton::Right ? 2 : 1;
                 const auto next = static_cast<sim::WoodcutterMode>((mode + step) % 3);
-                session.enqueue(m_options.localHand, sim::SetWoodcutterMode{m_house, next});
+                session.enqueue(viewHand(), sim::SetWoodcutterMode{m_house, next});
                 continue;
             }
             if (click.action == ui::HouseAction::WoodcutterMode) {
                 if (click.slot <= static_cast<std::uint8_t>(sim::WoodcutterMode::PlantOnly)) {
-                    session.enqueue(
-                        m_options.localHand,
-                        sim::SetWoodcutterMode{m_house, static_cast<sim::WoodcutterMode>(click.slot)});
+                    session.enqueue(viewHand(), sim::SetWoodcutterMode{
+                                                    m_house, static_cast<sim::WoodcutterMode>(click.slot)});
                 }
                 continue;
             }
             if (click.action == ui::HouseAction::OrderMinus || click.action == ui::HouseAction::OrderPlus) {
-                session.enqueue(m_options.localHand,
-                                sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
+                session.enqueue(viewHand(), sim::SetWareOrder{m_house, click.slot, orderDelta(click)});
                 continue;
             }
             if (click.action == ui::HouseAction::MarketMinus || click.action == ui::HouseAction::MarketPlus) {
-                session.enqueue(m_options.localHand, sim::SetMarketAmount{m_house, orderDelta(click)});
+                session.enqueue(viewHand(), sim::SetMarketAmount{m_house, orderDelta(click)});
                 continue;
             }
             if (click.action == ui::HouseAction::MarketWare) {
                 const bool to = click.button == platform::MouseButton::Right;
-                session.enqueue(m_options.localHand,
+                session.enqueue(viewHand(),
                                 sim::SetMarketWares{m_house, to ? sim::MarketSide::To : sim::MarketSide::From,
                                                     click.slot});
                 continue;
@@ -489,37 +486,33 @@ namespace kr::game {
                 // right flips the take-out flag the same way (Shift: all wares; the barracks writes the arms
                 // wares only, the sim decides).
                 if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
-                    session.enqueue(m_options.localHand,
-                                    sim::SetHouseAccept{.house = m_house,
-                                                        .ware = click.slot,
-                                                        .accept = house->notAccept[click.slot],
-                                                        .all = click.shift});
+                    session.enqueue(viewHand(), sim::SetHouseAccept{.house = m_house,
+                                                                    .ware = click.slot,
+                                                                    .accept = house->notAccept[click.slot],
+                                                                    .all = click.shift});
                 } else if (click.button == platform::MouseButton::Right && click.slot < sim::kWareCount) {
-                    session.enqueue(m_options.localHand,
-                                    sim::SetHouseTakeOut{.house = m_house,
-                                                         .ware = click.slot,
-                                                         .allow = house->notTakeOut[click.slot],
-                                                         .all = click.shift});
+                    session.enqueue(viewHand(), sim::SetHouseTakeOut{.house = m_house,
+                                                                     .ware = click.slot,
+                                                                     .allow = house->notTakeOut[click.slot],
+                                                                     .all = click.shift});
                 }
                 continue;
             }
             if (click.action == ui::HouseAction::InputWare) {
                 // D8: the armor workshop's input row; the sim ignores `all` there.
                 if (click.button == platform::MouseButton::Left && click.slot < sim::kWareCount) {
-                    session.enqueue(m_options.localHand,
-                                    sim::SetHouseAccept{.house = m_house,
-                                                        .ware = click.slot,
-                                                        .accept = house->notAccept[click.slot],
-                                                        .all = false});
+                    session.enqueue(viewHand(), sim::SetHouseAccept{.house = m_house,
+                                                                    .ware = click.slot,
+                                                                    .accept = house->notAccept[click.slot],
+                                                                    .all = false});
                 }
                 continue;
             }
             if (click.action == ui::HouseAction::BarracksRecruit) {
                 // D7: left flips the recruit flag; Shift adds nothing.
                 if (click.button == platform::MouseButton::Left) {
-                    session.enqueue(
-                        m_options.localHand,
-                        sim::SetBarracksRecruitAccept{.house = m_house, .accept = house->notAcceptRecruit});
+                    session.enqueue(viewHand(), sim::SetBarracksRecruitAccept{
+                                                    .house = m_house, .accept = house->notAcceptRecruit});
                 }
                 continue;
             }
@@ -530,14 +523,14 @@ namespace kr::game {
                 }
                 // GH:1457-1465: RMB/Alt removes the rest too; else Shift moves to the front, Ctrl to slot 1.
                 if (fillsQueue(click)) {
-                    session.enqueue(m_options.localHand, sim::SchoolRemove{m_house, slot, true});
+                    session.enqueue(viewHand(), sim::SchoolRemove{m_house, slot, true});
                 } else if (click.shift || click.ctrl) {
                     const std::uint8_t to = click.shift ? 0 : 1;
                     if (to < slot) { // slot 0 and a Ctrl click on slot 1 have nowhere to go
-                        session.enqueue(m_options.localHand, sim::SchoolMove{m_house, slot, to});
+                        session.enqueue(viewHand(), sim::SchoolMove{m_house, slot, to});
                     }
                 } else {
-                    session.enqueue(m_options.localHand, sim::SchoolRemove{m_house, slot, false});
+                    session.enqueue(viewHand(), sim::SchoolRemove{m_house, slot, false});
                 }
                 continue;
             }
@@ -550,13 +543,13 @@ namespace kr::game {
                 if (units.empty()) {
                     continue;
                 }
-                const sim::UnitType shown = pendingUnitChoice(world, session.pendingQueue(),
-                                                              m_options.localHand, sim::UnitChooser::School);
+                const sim::UnitType shown =
+                    pendingUnitChoice(world, session.pendingQueue(), viewHand(), sim::UnitChooser::School);
                 if (click.action == ui::HouseAction::ChooserAct) {
                     // GH:1391-1403: RMB/Alt fills; else Shift puts the unit first, Ctrl second.
                     const bool fills = fillsQueue(click);
                     const std::uint8_t moveTo = fills ? 0 : click.shift ? 1 : click.ctrl ? 2 : 0;
-                    session.enqueue(m_options.localHand,
+                    session.enqueue(viewHand(),
                                     sim::SchoolEnqueue{m_house, static_cast<std::uint8_t>(shown),
                                                        static_cast<std::uint8_t>(fills ? 10 : 1), moveTo});
                     continue;
@@ -571,8 +564,7 @@ namespace kr::game {
                     target = previous ? 0 : units.size() - 1; // GH:1378-1386: the end of the list, no step
                 }
                 if (units[target] != shown) {
-                    session.enqueue(m_options.localHand,
-                                    sim::SetUnitChoice{sim::UnitChooser::School, units[target]});
+                    session.enqueue(viewHand(), sim::SetUnitChoice{sim::UnitChooser::School, units[target]});
                 }
                 continue;
             }
@@ -582,12 +574,11 @@ namespace kr::game {
                 if (units.empty()) {
                     continue;
                 }
-                const sim::UnitType shown = pendingUnitChoice(
-                    world, session.pendingQueue(), m_options.localHand, sim::UnitChooser::Barracks);
+                const sim::UnitType shown =
+                    pendingUnitChoice(world, session.pendingQueue(), viewHand(), sim::UnitChooser::Barracks);
                 if (click.action == ui::HouseAction::ChooserAct) {
-                    session.enqueue(
-                        m_options.localHand,
-                        sim::EquipWarriors{m_house, static_cast<std::uint8_t>(shown), equipCount(click)});
+                    session.enqueue(viewHand(), sim::EquipWarriors{m_house, static_cast<std::uint8_t>(shown),
+                                                                   equipCount(click)});
                     continue;
                 }
                 const auto at = std::ranges::find(units, shown);
@@ -600,13 +591,13 @@ namespace kr::game {
                     target = previous ? 0 : units.size() - 1;
                 }
                 if (units[target] != shown) {
-                    session.enqueue(m_options.localHand,
+                    session.enqueue(viewHand(),
                                     sim::SetUnitChoice{sim::UnitChooser::Barracks, units[target]});
                 }
                 continue;
             }
             if (click.action == ui::HouseAction::ConfirmDemolish) {
-                session.enqueue(m_options.localHand, sim::DemolishHouse{m_house});
+                session.enqueue(viewHand(), sim::DemolishHouse{m_house});
             }
             // Both buttons return to the Build tab; Shift keeps the eraser.
             m_confirmDemolish = false;
@@ -630,7 +621,7 @@ namespace kr::game {
                     continue;
                 }
                 if (const auto command = armyCommand(m_selection->group, action)) {
-                    session.enqueue(m_options.localHand, *command);
+                    session.enqueue(viewHand(), *command);
                     const sim::World& world = session.world();
                     const sim::Group* group = world.groups().get(m_selection->group);
                     if (action.kind == ui::ArmyButton::Storm && group != nullptr) {
@@ -648,25 +639,23 @@ namespace kr::game {
         std::optional<ui::GroupPanelModel> model;
         if (m_selection) {
             const std::uint8_t owner = session.world().groups().get(m_selection->group)->owner;
-            model = groupPanelModel(session.world(), *m_selection, m_options.localHand,
-                                    session.playerColor(owner),
+            model = groupPanelModel(session.world(), *m_selection, viewHand(), session.playerColor(owner),
                                     m_stormCooldowns.active(m_selection->group, session.world().tickCount()));
             if (model) {
-                model->ownerName = handOwnerName(owner, m_options.localHand, panel.texts());
+                model->ownerName = handOwnerName(owner, viewHand(), panel.texts());
                 model->joining = m_joining && model->acceptsOrders;
             }
         } else if (const sim::Unit* unit = session.world().units().get(m_unit)) {
             model = unitPanelModel(session.world(), m_unit, session.playerColor(unit->owner));
             if (model) {
-                model->ownerName = handOwnerName(unit->owner, m_options.localHand, panel.texts());
+                model->ownerName = handOwnerName(unit->owner, viewHand(), panel.texts());
             }
         }
         panel.showGroup(model, seconds);
         std::optional<ui::HousePanelModel> houseModel;
         if (const sim::House* house = session.world().houses().get(m_house)) {
-            houseModel =
-                housePanelModel(session.world(), session.pendingQueue(), m_house, m_options.localHand,
-                                panel.texts(), session.playerColor(house->owner), m_options.wares);
+            houseModel = housePanelModel(session.world(), session.pendingQueue(), m_house, viewHand(),
+                                         panel.texts(), session.playerColor(house->owner), m_options.wares);
         }
         if (houseModel) {
             houseModel->confirmDemolish = m_confirmDemolish;
@@ -689,7 +678,7 @@ namespace kr::game {
             m_buildModel.entries.push_back({.type = house.type,
                                             .name = panel.texts().text(house.scriptId),
                                             .icon = house.icon,
-                                            .available = world.houseUnlocked(m_options.localHand, house.type),
+                                            .available = world.houseUnlocked(viewHand(), house.type),
                                             .woodCost = house.woodCost,
                                             .stoneCost = house.stoneCost});
         }
@@ -702,13 +691,13 @@ namespace kr::game {
             return;
         }
         const sim::World& world = session.world();
-        const sim::HandStats& stats = world.handStats(m_options.localHand);
+        const sim::HandStats& stats = world.handStats(viewHand());
         const auto& houseTypes = world.houseTypes().types;
         const auto& unitTypes = world.unitDefinitions().types.types;
         const auto houseRows = data::groupByStatsRow(houseTypes);
         const auto unitRows = data::groupByStatsRow(unitTypes);
         m_statsModel.rows.clear();
-        m_statsModel.teamColor = session.playerColor(m_options.localHand);
+        m_statsModel.teamColor = session.playerColor(viewHand());
         std::vector<ui::StatsRow> built;
         ui::StatsRow townHall; // the town hall is a block of its own beside the barracks' (deviation 62)
         for (std::size_t r = 0; r < std::max(houseRows.size(), unitRows.size()); ++r) {
@@ -719,8 +708,7 @@ namespace kr::game {
                     type < stats.houses.size() ? stats.houses[type] : sim::HouseStats{};
                 // Remake's rule (ST5): a type the hand can neither build nor owns stays in its row, locked.
                 const bool locked =
-                    counts.quantity == 0 &&
-                    !world.houseUnlocked(m_options.localHand, static_cast<std::uint8_t>(type));
+                    counts.quantity == 0 && !world.houseUnlocked(viewHand(), static_cast<std::uint8_t>(type));
                 (houseTypes[type].key == "town_hall" ? townHall : row)
                     .houses.push_back({.icon = houseTypes[type].guiIcon,
                                        .name = panel.texts().text(locked ? kStatsLockedHintText
@@ -741,8 +729,8 @@ namespace kr::game {
                      .quantity = counts.quantity,
                      .training = counts.training,
                      .idle = unitTypes[type].key == "serf" || unitTypes[type].key == "builder"
-                                 ? std::optional<std::uint32_t>(world.idleWorkers(
-                                       m_options.localHand, static_cast<sim::UnitType>(type)))
+                                 ? std::optional<std::uint32_t>(
+                                       world.idleWorkers(viewHand(), static_cast<sim::UnitType>(type)))
                                  : std::nullopt});
             }
         }
@@ -769,7 +757,7 @@ namespace kr::game {
         const auto& houseTypes = world.houseTypes().types;
         const auto& wares = world.wares().types;
         const data::WareDistribution& table = world.wareDistribution();
-        const sim::HandStats& stats = world.handStats(m_options.localHand);
+        const sim::HandStats& stats = world.handStats(viewHand());
         m_ratiosModel.wares.clear();
         m_ratiosModel.selected = std::min(m_ratiosTab, table.rows.size() > 0 ? table.rows.size() - 1 : 0);
         for (std::size_t r = 0; r < table.rows.size(); ++r) {
@@ -785,10 +773,8 @@ namespace kr::game {
                 ware.slots.push_back(
                     {.icon = type < houseTypes.size() ? houseTypes[type].guiIcon : 0,
                      .name = type < houseTypes.size() ? panel.texts().text(houseTypes[type].scriptId) : "",
-                     .value =
-                         pendingWareDistribution(world, session.pendingQueue(), m_options.localHand, r, s),
-                     .locked =
-                         !built && world.houseLock(m_options.localHand, type) == sim::HouseLock::Blocked});
+                     .value = pendingWareDistribution(world, session.pendingQueue(), viewHand(), r, s),
+                     .locked = !built && world.houseLock(viewHand(), type) == sim::HouseLock::Blocked});
             }
         }
         panel.showRatios(&m_ratiosModel);
@@ -827,7 +813,7 @@ namespace kr::game {
         }
         m_dragSent.push_back(tile); // a rejected tile is not retried while the drag continues
         const sim::World& world = session.world();
-        const std::uint8_t hand = m_options.localHand;
+        const std::uint8_t hand = viewHand();
         const PendingPlans plans(
             world, session.pendingQueue()); // the queue counts as planned, also during the active pause
         std::optional<sim::Command> command;
@@ -856,7 +842,7 @@ namespace kr::game {
 
     void GameInput::updateBuildClick(const platform::Input& input, bool mouseCaptured, GameSession& session) {
         const sim::World& world = session.world();
-        const std::uint8_t hand = m_options.localHand;
+        const std::uint8_t hand = viewHand();
         std::optional<sim::TilePos> tile;
         if (m_hover && !mouseCaptured) {
             tile = sim::TilePos{m_hover->tileX, m_hover->tileY};
@@ -1006,34 +992,32 @@ namespace kr::game {
         const sim::World& world = session.world();
         const render::PickPoint at = render::screenToPickPoint(m_camera.terrainCamera(), map.size, *point);
         const sim::EntityId<sim::Unit> unit = session.unitAt(at);
-        m_overOwnUnit = isOwnUnit(world, m_options.localHand, unit);
+        m_overOwnUnit = isOwnUnit(world, viewHand(), unit);
         if (m_joining && m_selection) {
-            m_joinCursor = joinTargetFor(world, m_options.localHand, m_selection->group, unit).has_value();
+            m_joinCursor = joinTargetFor(world, viewHand(), m_selection->group, unit).has_value();
         }
         const sim::TerrainView terrain = world.terrainView();
         const auto tile = marchTargetTile(m_hover, at, terrain.width, terrain.height);
-        m_overEnemy = attackTargetAt(world, m_options.localHand, m_selection, unit, tile).has_value();
+        m_overEnemy = attackTargetAt(world, viewHand(), m_selection, unit, tile).has_value();
         // A unit has priority over the house under it (selection-orders research, rule 7).
         const sim::EntityId<sim::House> house =
             unit.empty() ? world.houseAt(tile) : sim::EntityId<sim::House>{};
         const sim::House* placed = world.houses().get(house);
-        const bool ownHouse = placed != nullptr && placed->owner == m_options.localHand;
+        const bool ownHouse = placed != nullptr && placed->owner == viewHand();
         m_overOwnHouse = ownHouse;
         if (input.wasReleased(platform::MouseButton::Left)) {
             if (m_joining) {
                 if (m_selection) {
-                    if (const auto target =
-                            joinTargetFor(world, m_options.localHand, m_selection->group, unit)) {
-                        session.enqueue(m_options.localHand,
-                                        sim::OrderGroupLink{m_selection->group, target->group});
+                    if (const auto target = joinTargetFor(world, viewHand(), m_selection->group, unit)) {
+                        session.enqueue(viewHand(), sim::OrderGroupLink{m_selection->group, target->group});
                         // The source group dies with the order, so the selection moves now.
                         select(*target);
                         m_joining = input.modifiersAtRelease(platform::MouseButton::Left).shift;
                     }
                 }
-            } else if (const auto selected = selectionFor(world, m_options.localHand, unit)) {
+            } else if (const auto selected = selectionFor(world, viewHand(), unit)) {
                 select(*selected);
-            } else if (isSelectableCitizen(world, m_options.localHand, unit)) {
+            } else if (isSelectableCitizen(world, viewHand(), unit)) {
                 selectUnit(unit);
             } else if (ownHouse) {
                 selectHouse(house);
@@ -1043,8 +1027,7 @@ namespace kr::game {
 
     bool GameInput::selectedOwnBarracks(const sim::World& world) const noexcept {
         const sim::House* house = world.houses().get(m_house);
-        return house != nullptr && house->owner == m_options.localHand &&
-               house->buildState == sim::BuildState::Done &&
+        return house != nullptr && house->owner == viewHand() && house->buildState == sim::BuildState::Done &&
                world.houseTypes().types[house->type].accepts == data::HouseAccepts::Arms;
     }
 
@@ -1062,21 +1045,20 @@ namespace kr::game {
             // selected own barracks takes the press: it sets the rally point and never orders a group.
             if (selectedOwnBarracks(session.world())) {
                 if (session.world().canSetRallyPoint(m_house, tile)) {
-                    session.enqueue(m_options.localHand, sim::SetRallyPoint{m_house, tile});
+                    session.enqueue(viewHand(), sim::SetRallyPoint{m_house, tile});
                 } else {
                     raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
                 }
             } else {
                 press = MarchPress{tile, m_hover, session.unitAt(*at)};
                 m_rightDownInMap = true;
-                if (GroupMarch::refusesWalk(session.world(), m_options.localHand, m_selection, *press)) {
+                if (GroupMarch::refusesWalk(session.world(), viewHand(), m_selection, *press)) {
                     raiseSound(kSoundCantPlace, kSoundCantPlaceGain);
                 }
             }
         }
-        if (const auto order =
-                m_march.update(input, session.world(), m_options.localHand, m_selection, press)) {
-            session.enqueue(m_options.localHand, *order);
+        if (const auto order = m_march.update(input, session.world(), viewHand(), m_selection, press)) {
+            session.enqueue(viewHand(), *order);
         }
         // A press that started a direction choice is that march's, to its release, not an attack.
         if (m_march.active()) {
@@ -1087,9 +1069,9 @@ namespace kr::game {
             m_rightDownInMap = false;
             if (armed && at && !mouseCaptured) {
                 if (const auto attack =
-                        attackTargetAt(session.world(), m_options.localHand, m_selection, session.unitAt(*at),
+                        attackTargetAt(session.world(), viewHand(), m_selection, session.unitAt(*at),
                                        marchTargetTile(m_hover, *at, terrain.width, terrain.height))) {
-                    session.enqueue(m_options.localHand, *attack);
+                    session.enqueue(viewHand(), *attack);
                 }
             }
         }

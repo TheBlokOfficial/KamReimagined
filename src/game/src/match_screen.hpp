@@ -127,6 +127,18 @@ namespace kr::game {
             }
             return false;
         }
+        [[nodiscard]] std::uint8_t viewHand() const noexcept {
+            return m_input.viewpoint().hand.value_or(sim::kNoHand);
+        }
+        // False once the viewpoint's hand is defeated in a multiplayer match: the player keeps watching, the
+        // world input stays off (a defeated solo player who continued keeps it, as in the original).
+        [[nodiscard]] bool mayCommand() const {
+            const std::uint8_t hand = viewHand();
+            return canCommand(m_input.viewpoint(),
+                              hand < sim::kMaxPlayers ? m_session.world().handOutcome(hand)
+                                                      : sim::HandOutcome::Playing,
+                              m_session.multiplayer());
+        }
         [[nodiscard]] bool paused(PauseSource source) const noexcept {
             return m_pauseSources.test(static_cast<std::size_t>(source));
         }
@@ -179,6 +191,7 @@ namespace kr::game {
         std::optional<ResultsKind> m_results; // the results screen is up with this headline
         std::optional<Transition> m_restart;  // empty: no Restart button
         bool m_campaign = false;              // results offer Continue to the campaign map
+        bool m_decisionShown = false;         // the hold popup of a multiplayer decision was raised
         bool m_continued = false;             // Continue (not Back to Menu) ended the match
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
         std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave

@@ -154,11 +154,10 @@ namespace kr::game {
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()) {
-        m_session.setLocalHand(inputOptions.localHand);
+        m_session.setViewpoint(inputOptions.viewpoint);
         // A loaded match shows the messages it already had, without the horn, except those deleted before
         // the save (ADR-0031 E3b).
-        m_messages.restore(localMessages(m_session.world(), m_input.localHand()).size(),
-                           m_session.deletedMessages());
+        m_messages.restore(localMessages(m_session.world(), viewHand()).size(), m_session.deletedMessages());
         m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
@@ -399,12 +398,12 @@ namespace kr::game {
                                                  framebuffer.height * 100 / m_uiScale};
             m_ui->panel().setMatchInfo(m_mapName, m_session.world().tickCount());
             m_ui->panel().setGoalRows(
-                describeGoals(m_session.world(), m_input.localHand(), m_ui->panel().texts()),
-                describeGoalsBanner(m_session.world(), m_input.localHand(), m_ui->panel().texts()));
+                describeGoals(m_session.world(), viewHand(), m_ui->panel().texts()),
+                describeGoalsBanner(m_session.world(), viewHand(), m_ui->panel().texts()));
             std::string messageText;
             if (const std::optional<std::size_t> open = m_messages.shown()) {
                 const std::span<const sim::MessageLogEntry> log =
-                    localMessages(m_session.world(), m_input.localHand());
+                    localMessages(m_session.world(), viewHand());
                 messageText = m_missionTexts.text(log[m_messages.items()[*open]].text);
             }
             // The log icon sits lowest and pushes the script icons up by one cell.
@@ -432,7 +431,7 @@ namespace kr::game {
             m_ui->panel().showSettings(size.width, size.height);
             ResultsCharts charts;
             charts.world = &m_session.world();
-            charts.localHand = m_input.localHand();
+            charts.localHand = viewHand();
             // The chart period is the mission mode's (150 ticks to build, 30 to fight).
             charts.fight = m_session.world().chartPeriod() == content::kFightChartPeriod;
             charts.showAI = m_results == ResultsKind::Won ||
@@ -442,7 +441,7 @@ namespace kr::game {
             }
             m_ui->panel().setCampaignResults(m_campaign);
             m_ui->panel().showResults(m_results, m_restart.has_value(),
-                                      m_session.world().handStats(m_input.localHand()), charts, size.width,
+                                      m_session.world().handStats(viewHand()), charts, size.width,
                                       size.height);
         }
         const auto selectedBefore = m_input.selection();
@@ -450,7 +449,7 @@ namespace kr::game {
         m_input.setMinimapFit(&m_minimap.fit());
         m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
                        m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
-                       frame.screen, !blocksInput());
+                       frame.screen, !blocksInput() && mayCommand());
         applyMessageActions();
         applyNoticeActions();
         if (m_ui != nullptr && m_saveAs) {
@@ -573,6 +572,11 @@ namespace kr::game {
             } else { // no popup to show: the match ends at the decision, as before
                 m_ended = endResult();
             }
+        } else if (m_ui != nullptr && !m_decisionShown && m_session.matchOutcome() &&
+                   m_session.multiplayer()) {
+            // The host refused the hold: the others play on, so only the popup shows, once.
+            m_decisionShown = true;
+            m_pauseSources.set(static_cast<std::size_t>(PauseSource::Hold));
         }
     }
 
@@ -598,17 +602,16 @@ namespace kr::game {
         m_input.onEvents(m_session.world(), m_session.frameEvents());
         const std::vector<sim::Command> issued = m_session.takeIssued();
         // New script messages get an icon and the horn; a Lost hand still gets them (ADR-0031 E2).
-        const std::size_t delivered =
-            m_messages.sync(localMessages(m_session.world(), m_input.localHand()).size());
+        const std::size_t delivered = m_messages.sync(localMessages(m_session.world(), viewHand()).size());
         if (delivered > 0 && m_sound != nullptr) {
             m_sound->playMessageNotice(4.0F);
         }
         // Hungry-group and house notices of the local hand, unless it has Lost (Remake's ShowMessage): every
         // event the sound director plays the horn for gets its row. A house type without an "unoccupied" text
         // posts none, as in Remake.
-        if (m_ui != nullptr && m_session.world().handOutcome(m_input.localHand()) != sim::HandOutcome::Lost) {
+        if (m_ui != nullptr && m_session.world().handOutcome(viewHand()) != sim::HandOutcome::Lost) {
             const sim::World& world = m_session.world();
-            const std::uint8_t hand = m_input.localHand();
+            const std::uint8_t hand = viewHand();
             const auto addHouse = [&](sim::EntityId<sim::House> house, std::uint32_t text) {
                 if (text != 0) {
                     m_notices.add(house, houseEntrance(world, house).value_or(sim::TilePos{}), text);
@@ -640,13 +643,13 @@ namespace kr::game {
         if (m_sound != nullptr) { // a paused frame holds no events
             m_sound->onOrders(issued, m_session.world());
             m_sound->onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_session.world(),
-                             m_input.localHand(), m_input.camera().centreX, m_input.camera().centreY);
+                             viewHand(), m_input.camera().centreX, m_input.camera().centreY);
             // The flat map view, as Remake's minimap clip: hills lifting tiles into view are not counted.
             const Camera& camera = m_input.camera();
             const VisibleTiles visible = visibleTiles(camera, m_map.size);
             const AlertView view{.x0 = visible.x0, .y0 = visible.y0, .x1 = visible.x1, .y1 = visible.y1};
             for (const sim::AlertKind kind :
-                 m_alerts.onFrame(m_session.frameEvents(), m_session.frameEventTicks(), m_input.localHand(),
+                 m_alerts.onFrame(m_session.frameEvents(), m_session.frameEventTicks(), viewHand(),
                                   m_session.world().tickCount(), view)) {
                 m_sound->playAlert(kind, m_session.world().tickCount());
             }
@@ -727,18 +730,18 @@ namespace kr::game {
             std::vector<CursorMark> marks;
             if (m_input.buildOpen() && m_input.hover()) {
                 const sim::TilePos tile{m_input.hover()->tileX, m_input.hover()->tileY};
-                marks = cursorOverlay(m_session.world(), pending, m_input.localHand(), m_input.buildMode(),
+                marks = cursorOverlay(m_session.world(), pending, viewHand(), m_input.buildMode(),
                                       m_input.buildHouse(), tile, m_input.dragErase());
             }
             m_session.draw(m_map, m_input.camera().terrainCamera(),
                            m_options.terrainEditor ? m_input.hover() : std::nullopt,
                            m_input.selection() ? m_input.selection()->group : sim::EntityId<sim::Group>{},
-                           m_input.houseSelection(), marks, m_input.localHand(), pending);
+                           m_input.houseSelection(), marks, viewHand(), pending);
             // After the world, with its own whole-window viewport.
             if (m_ui) {
                 const sim::World& world = m_session.world();
                 const MinimapRebuildKey key{.tickBucket = static_cast<std::uint32_t>(world.tickCount() / 10),
-                                            .hand = m_input.localHand(),
+                                            .hand = viewHand(),
                                             .fogMode = world.fog().mode(),
                                             .uiScale = m_uiScale,
                                             .windowWidth = size.width,
