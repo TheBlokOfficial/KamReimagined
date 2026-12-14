@@ -38,8 +38,8 @@ namespace kr::game {
                              data::UnitDatFile unitDat)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
           m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)),
-          m_host(host::TurnScheduler(1, m_world.tickCount())), m_unitDat(std::move(unitDat)),
-          m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
+          m_host(host::TurnScheduler(1, m_world.tickCount())), m_inbox(m_world.tickCount()),
+          m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
@@ -72,6 +72,12 @@ namespace kr::game {
         // A held host seals no turn, so a tick run while paused would run without its turn and lose the
         // intents sent for it; the hold after the deciding tick must stop the ticks still due this frame.
         for (int i = 0; i < steps.ticks && !m_host.paused(); ++i) {
+            deliverTurns(false);
+            // A tick run before its turn arrived would run without its commands, and the turn would then
+            // run them a tick late: every peer must apply a turn at the tick it was sealed for.
+            if (!m_inbox.ready(m_world.tickCount())) {
+                break;
+            }
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
             for (const sim::WorldEvent& event : m_world.lastEvents()) {
                 if (m_outcome) {
@@ -114,7 +120,7 @@ namespace kr::game {
         content::runCommandTick(m_world,
                                 {.preTick =
                                      [&](sim::World& world) {
-                                         deliverTurns(false);
+                                         enqueueDueTurn();
                                          if (m_driver) {
                                              m_driver->beforeTick(world);
                                          }
@@ -161,19 +167,19 @@ namespace kr::game {
         } else {
             static_cast<void>(m_host.seal(m_world.tickCount()));
         }
-        for (const net::Received& received : m_link.second->poll()) {
-            const std::optional<net::Message> message = net::decodeMessage(received.bytes);
-            const auto* bundle = message ? std::get_if<net::TurnBundle>(&*message) : nullptr;
-            if (bundle == nullptr) {
-                continue; // the host sends the player nothing else
-            }
-            // At D = 1 the host seals only turn tickCount(), so every turn that arrives here is due now.
-            for (std::size_t i = 0; i < bundle->commands.size(); ++i) {
-                const sim::IssuedCommand& issued = bundle->commands[i];
-                m_world.enqueue(issued.hand, issued.command);
-                if (const std::uint32_t seq = bundle->ackSeqs[i]; seq != net::kNoSeq) {
-                    std::erase_if(m_inFlight, [seq](const InFlight& sent) { return sent.clientSeq == seq; });
-                }
+        static_cast<void>(m_inbox.receive(*m_link.second)); // the host sends the player nothing else
+    }
+
+    void GameSession::enqueueDueTurn() {
+        const std::optional<net::TurnBundle> bundle = m_inbox.take(m_world.tickCount());
+        if (!bundle) {
+            return;
+        }
+        for (std::size_t i = 0; i < bundle->commands.size(); ++i) {
+            const sim::IssuedCommand& issued = bundle->commands[i];
+            m_world.enqueue(issued.hand, issued.command);
+            if (const std::uint32_t seq = bundle->ackSeqs[i]; seq != net::kNoSeq) {
+                std::erase_if(m_inFlight, [seq](const InFlight& sent) { return sent.clientSeq == seq; });
             }
         }
     }
@@ -197,6 +203,7 @@ namespace kr::game {
 
     void GameSession::sealForSave() {
         deliverTurns(true);
+        enqueueDueTurn();
     }
 
     void GameSession::setViewpoint(const Viewpoint& viewpoint) {
@@ -222,6 +229,7 @@ namespace kr::game {
         m_startSnapshot = std::move(startSnapshot);
         m_commandLog = std::move(commandLog);
         m_host.scheduler() = host::TurnScheduler(1, m_world.tickCount() + 1);
+        m_inbox = host::TurnInbox(m_world.tickCount() + 1);
     }
 
     void GameSession::setPlayerColors(std::span<const data::Rgb8> colors) {

@@ -4,6 +4,7 @@
 #include <kr/core/state_hasher.hpp>
 #include <kr/host/controller_set.hpp>
 #include <kr/host/host.hpp>
+#include <kr/host/turn_inbox.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 #include <kr/server/soak.hpp>
@@ -140,6 +141,7 @@ namespace kr::server {
         net::LoopbackPair link = net::makeLoopbackPair(kHostPeer, kObserverPeer);
         host::Host host(host::TurnScheduler(1, world.tickCount()));
         host.addPeer(*link.first, kObserverPeer, sim::kNoHand);
+        host::TurnInbox inbox(world.tickCount());
         std::vector<ai::Assignment> controllers = host::makeControllers(setup.aiSetups, sim.data->aiTactics);
         const std::size_t controllerCount = controllers.size();
         host.setControllers(std::move(controllers));
@@ -153,15 +155,7 @@ namespace kr::server {
         const content::CommandTick sources{
             .preTick =
                 [&](sim::World& ticking) {
-                    host.poll();
-                    static_cast<void>(host.seal(ticking.tickCount()));
-                    for (const net::Received& received : link.second->poll()) {
-                        const std::optional<net::Message> message = net::decodeMessage(received.bytes);
-                        const auto* bundle = message ? std::get_if<net::TurnBundle>(&*message) : nullptr;
-                        if (bundle == nullptr) {
-                            continue; // the host sends an observer nothing else
-                        }
-                        // At D = 1 the host seals only turn tickCount(), so every bundle is due now.
+                    if (const std::optional<net::TurnBundle> bundle = inbox.take(ticking.tickCount())) {
                         for (const sim::IssuedCommand& issued : bundle->commands) {
                             ticking.enqueue(issued.hand, issued.command);
                         }
@@ -179,6 +173,15 @@ namespace kr::server {
 
         content::startCommandLoop(world, runControllers);
         while (world.tickCount() < options.ticks) {
+            host.poll();
+            static_cast<void>(host.seal(world.tickCount()));
+            static_cast<void>(inbox.receive(*link.second)); // the host sends an observer nothing else
+            // The host seals at least turn tickCount() just above, so its turn is always here; a tick without
+            // it would run without its commands, so the run stops instead.
+            if (!inbox.ready(world.tickCount())) {
+                log.log(core::LogLevel::Error, "event=turn_missing tick={}", world.tickCount());
+                return {};
+            }
             content::runCommandTick(world, sources);
         }
 
