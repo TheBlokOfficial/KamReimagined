@@ -58,11 +58,13 @@ whether it returned `partial`; if the trees do not cut reading or `partial` retu
 deviations, gaps and tests. 2026-12-09, owner: no gain seen; the remaining trees (D3, D4, D7) left the queue
 (backlog B-082) and no new tree is written ahead of a slice that needs it.
 
-**One building agent in the main checkout (trial from 2026-12-14, owner).** A fresh worktree builds from scratch, so a
-small fix cost 12–15 minutes mostly in compiling. Implementers run one at a time in the main checkout on their own
-branch (no worktree), so the build in `build/debug` is incremental; the orchestrator commits nothing while one runs.
-This replaces "at most two building agents" in `## Checks` for the trial. Review after a few sessions by agent time per
-slice.
+**Agent slots instead of fresh worktrees (trial from 2026-12-14, owner).** A fresh worktree builds from scratch
+(~150 s cold plus queue waits), while a warm build dir rebuilds a one-file change in ~4 s. Implementers run either in
+the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a persistent slot
+(`D:\Projekty\KamReimagined-slotN`, prepared by the orchestrator with `tools/slot.ps1 -Slot N -Branch <branch>` before
+the brief, which names the slot path as the agent's working directory), never with the Agent tool's worktree
+isolation. `check.ps1` allows 3 concurrent builds, which replaces "at most two building agents" in `## Checks`. Review
+after a few sessions by agent time per slice.
 
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together (owner, 2026-12-08: the fixed ~88k plus ~40k

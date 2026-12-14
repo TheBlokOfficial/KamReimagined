@@ -53,7 +53,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| B-build | Faza 7 | Szybkość budowania: pula stałych worktree, ccache, lld, build tylko obszaru, `ctest -j` ([rozpoznanie](research/tech-stack/build-speed.md)) | ? | w toku | 187 | |
 | 7.7 | Faza 7 | `Viewpoint` zamiast `localHand`; oglądanie po porażce | ? | | | |
 | 7.8 | Faza 7 | Sprawdzanie celów czeka, aż każda ręka postawi pierwszy magazyn (Remake); scenariusz | ? | | | |
 | 7.9 | Faza 7 | Koniec meczu w formie MP; powrót do lobby zachowuje sloty z nowym seedem | ? | | | |
