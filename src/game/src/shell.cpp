@@ -412,7 +412,11 @@ namespace kr::game {
                 const std::optional<menu::CampaignRef> campaign =
                     std::exchange(m_matchCampaign, std::nullopt);
                 if (!campaign) {
-                    endMatch();
+                    if (m_matchFromLobby && m_lobby) {
+                        returnToLobby();
+                    } else {
+                        endMatch();
+                    }
                     break;
                 }
                 // Only a win changes the progress; Quit and Lost leave it as it was.
@@ -431,7 +435,8 @@ namespace kr::game {
             case Transition::Kind::Restart:
                 // Only menu matches carry a Restart, so the menu exists; it draws the loading page, then the
                 // next frame builds the match as StartMission does.
-                m_menuCampaign = m_matchCampaign; // a restart is the same mission
+                m_menuCampaign = m_matchCampaign;       // a restart is the same mission
+                m_lobbyStartPending = m_matchFromLobby; // a solo lobby's restart still returns to the lobby
                 endMatch();
                 m_menu->showLoading();
                 if (transition.request) {
@@ -447,12 +452,14 @@ namespace kr::game {
                     return 1;
                 }
                 endMatch();
+                dropLobby();
                 m_menu->showError(transition.text);
                 break;
             case Transition::Kind::None:
                 if (m_pendingStart) {
                     m_pendingStart = false;
                     if (std::string error; !startMatch(error)) {
+                        dropLobby();
                         m_menu->showError(std::move(error)); // the menu keeps running
                     }
                 } else if (m_pendingLoad) {
@@ -469,6 +476,7 @@ namespace kr::game {
                 if (m_match) {
                     closeMatch();
                 }
+                dropLobby();
                 m_menu->setLastSave(transition.path.stem().string());
                 m_menu->showLoading();
                 m_pendingLoad = transition.path;
@@ -533,8 +541,7 @@ namespace kr::game {
             break;
         }
         case menu::MenuRequest::Kind::LobbyLeft:
-            m_devGuest.reset();
-            m_lobby.reset();
+            dropLobby();
             break;
         case menu::MenuRequest::Kind::LobbyRequests:
             if (m_lobby) {
@@ -595,19 +602,32 @@ namespace kr::game {
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
                 m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
             } else if (auto* start = std::get_if<content::MatchRequest>(&event)) {
-                // Only this machine's player plays the match; it runs on the session's own host.
+                // Only this machine's player plays the match; it runs on the session's own host. The room
+                // stays, inert, for the lobby the match returns to.
                 m_menuRequest = std::move(*start);
-                m_devGuest.reset();
-                m_lobby.reset();
+                m_lobbyStartPending = true;
                 return true;
             }
         }
         return false;
     }
 
-    void Shell::openMenu() {
+    void Shell::dropLobby() {
         m_devGuest.reset();
-        m_lobby.reset(); // it reads the catalogue rescanned below
+        m_lobby.reset();
+        m_lobbyStartPending = false;
+        m_matchFromLobby = false;
+    }
+
+    void Shell::returnToLobby() {
+        closeMatch();
+        m_matchFromLobby = false;
+        m_lobby->reopen(drawMatchSeed());
+        m_menu->returnToLobby(m_lobby->players());
+    }
+
+    void Shell::openMenu() {
+        dropLobby(); // it reads the catalogue rescanned below
         m_mpMaps = content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain());
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()), m_mpMaps,
@@ -723,6 +743,7 @@ namespace kr::game {
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<content::Scenario> scenario;
         std::optional<content::MatchSetup> setup;
+        m_matchFromLobby = false;
         std::uint64_t matchSeed = 0;
         bool fromMenu = false; // only menu matches are saved, never --map or --scenario (m13-map D6)
         std::optional<Transition> restart; // what the results screen's Restart does; none: no button
@@ -737,7 +758,12 @@ namespace kr::game {
             fromMenu = m_menuRequest.has_value();
             m_matchCampaign = fromMenu ? std::exchange(m_menuCampaign, std::nullopt) : std::nullopt;
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
-            if (fromMenu) {
+            m_matchFromLobby = fromMenu && std::exchange(m_lobbyStartPending, false);
+            const auto humans = std::ranges::count_if(request.slots, [](const content::MatchSlot& slot) {
+                return slot.kind == content::SlotKind::Human;
+            });
+            // A match of several humans has no Restart: they go back to the lobby together.
+            if (fromMenu && humans <= 1) {
                 // Before --hand is put in, and without the lobby's seed: a restart draws a new one.
                 content::MatchRequest again = request;
                 again.seed = 0;
@@ -838,6 +864,7 @@ namespace kr::game {
                    host::makeControllers(aiSetups, m_assets.sim.aiTactics),
                    setup ? setup->startTile : std::nullopt);
         m_match->setCampaign(m_matchCampaign.has_value());
+        m_match->setFromLobby(m_matchFromLobby);
         if (restart) {
             m_match->setRestart(std::move(*restart));
         }

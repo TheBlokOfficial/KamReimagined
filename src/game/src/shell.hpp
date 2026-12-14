@@ -65,8 +65,12 @@ namespace kr::game {
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
         // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
-        // request is then in m_menuRequest and the room is dropped.
+        // request is then in m_menuRequest; the room stays for the match.
         [[nodiscard]] bool lobbyFrame();
+        // Drops the lobby room and its test guest.
+        void dropLobby();
+        // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy.
+        void returnToLobby();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
         // world cannot be made. pageText then holds the message for the menu's error page.
         [[nodiscard]] bool startMatch(std::string& pageText);
@@ -149,8 +153,13 @@ namespace kr::game {
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
         content::MapCatalog m_mpMaps;
-        // The lobby room the player hosts while the lobby page is shown; dropped on Back and at Start.
+        // The lobby room the player hosts while the lobby page is shown and while a match started from it
+        // runs; dropped on Back and when that match ends elsewhere than at the lobby.
         std::optional<LobbySession> m_lobby;
+        // The pending start comes from the lobby (a Restart of such a match carries it over), and the running
+        // match does: its end then reopens the lobby.
+        bool m_lobbyStartPending = false;
+        bool m_matchFromLobby = false;
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.
         std::optional<DevGuest> m_devGuest;

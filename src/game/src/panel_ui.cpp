@@ -296,8 +296,9 @@ namespace kr::game {
                     : m_texts.text(headline) + (m_mapName.empty() ? std::string{} : " - " + m_mapName);
         m_tree.control(m_resultsTimeLabel).text =
             m_texts.text(playing ? kResultsMissionTimeText : kResultsRowTexts.back());
-        m_tree.control(m_resultsBack).text =
-            m_texts.text(playing ? kResultsBackToGameText : kResultsBackText);
+        m_tree.control(m_resultsBack).text = m_texts.text(playing          ? kResultsBackToGameText
+                                                          : m_lobbyResults ? kResultsBackToLobbyText
+                                                                           : kResultsBackText);
         // Citizens dismissed (row 2) stays 0: nothing dismisses citizens.
         const std::array<std::uint32_t, kResultsRowCount - 1> counts = {stats.citizensLost +
                                                                             stats.warriorsLost,

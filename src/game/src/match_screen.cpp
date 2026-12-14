@@ -450,6 +450,7 @@ namespace kr::game {
                 charts.colors[hand] = m_session.playerColor(hand).value_or(data::Rgb8{255, 255, 255});
             }
             m_ui->panel().setCampaignResults(m_campaign);
+            m_ui->panel().setLobbyResults(m_fromLobby);
             m_ui->panel().showResults(m_results, m_restart.has_value(),
                                       m_session.world().handStats(viewHand()), charts, size.width,
                                       size.height);
