@@ -13,6 +13,7 @@
 #include <kr/data/terrain_transitions.hpp>
 #include <kr/data/unit_dat.hpp>
 #include <kr/data/unit_types.hpp>
+#include <kr/data/work_plans.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/placement.hpp>
 #include <kr/sim/terrain_kind.hpp>
@@ -104,6 +105,23 @@ namespace {
         static const kr::sim::UnitDefinitions definitions =
             kr::sim::makeUnitDefinitions(unitTypes(), kr::data::UnitDatFile{}, {});
         return definitions;
+    }
+
+    // The house economy as far as populateWorld reads it: the resident of a house whose houses.json worker
+    // has no post (the barracks' recruit), so ADD_UNIT_TO_LAST recruits have a type to be placed as.
+    const std::vector<kr::data::HouseEconomy>& residentEconomy() {
+        static const std::vector<kr::data::HouseEconomy> economy = [] {
+            std::vector<kr::data::HouseEconomy> list(houseTypes().types.size());
+            for (const auto& type : houseTypes().types) {
+                if (!type.worker.empty() && !type.workerPost) {
+                    const auto unit = unitTypes().idOfKey(type.worker);
+                    REQUIRE(unit.has_value());
+                    list[type.id].resident = static_cast<std::uint8_t>(*unit);
+                }
+            }
+            return list;
+        }();
+        return economy;
     }
 
     // Synthetic tiles.json: every tile walkable soil grass, kWaterTile water only, kCornTile corn.
@@ -545,14 +563,21 @@ TEST_CASE("every KaM Remake campaign mission places its units in the World",
         total.unitsRejected += result.mission.unitsRejected;
         total.housesRejectedByUnits += result.mission.housesRejectedByUnits;
 
-        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {}, {},
-                             objectRules().fields);
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {},
+                             residentEconomy(), objectRules().fields);
         CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
-        CHECK(world.units().size() == result.mission.units);
+        // The import counts the barracks' recruits in their houses, not among the units.
+        std::size_t recruits = 0;
+        for (const kr::content::MissionHouse& house : result.map->houses) {
+            recruits += house.recruits;
+        }
+        CHECK(world.units().size() == result.mission.units + recruits);
         CHECK(world.groups().size() == result.mission.groups);
-        // World judges the final terrain (roads laid, Terrain heights), which the import never saw.
+        // World judges the final terrain (roads laid, Terrain heights), which the import never saw. A recruit
+        // inside its barracks stands on no tile of the map.
         world.units().forEach([&](auto, const kr::sim::Unit& unit) {
-            if (!world.passability().passable(unit.tile.x, unit.tile.y, passabilityOf(unit.type))) {
+            if (!unit.insideHouse &&
+                !world.passability().passable(unit.tile.x, unit.tile.y, passabilityOf(unit.type))) {
                 ++notPassable;
                 examples += entry.path().stem().string() + " type " +
                             std::to_string(static_cast<int>(unit.type)) + " at " +
@@ -849,8 +874,8 @@ TEST_CASE("Campaign SEND_GROUP groups march to their targets", "[game][mission][
         CHECK(std::ranges::none_of(result.mission.warnings, [](const std::string& warning) {
             return warning.starts_with("SEND_GROUP");
         }));
-        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {}, {},
-                             objectRules().fields);
+        kr::sim::World world(result.map->terrain, kSeed, houseTypes(), definitions, passabilityRules, {},
+                             residentEconomy(), objectRules().fields);
         REQUIRE(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
         std::vector<kr::sim::EntityId<kr::sim::Group>> ordered;
         world.groups().forEach([&](kr::sim::EntityId<kr::sim::Group> id, const kr::sim::Group& group) {
