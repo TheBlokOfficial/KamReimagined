@@ -55,6 +55,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
 | `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy (jako zamiary do `host` przez pętlę zwrotną `net`), edytor map | core, platform, data, sim, content, render, ui, menu, audio, ai, host, net |
 | `app` | `main()`, konfiguracja (ścieżki z `platform::installDir`), złożenie zależności | game, platform |
+| `server` | Host bez grafiki i bez sieci (biblioteka `kr::server` i program `kam_reimagined_server`): wczytuje dane i misję, prowadzi mecz z kontrolerami AI przez `Host` i pętlę zwrotną (D = 1, jak gra solo), loguje hasz stanu co N ticków (`info: tick=N event=hash hash=<16 hex>`, bez znacznika czasu) na konsolę i do pliku, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, data, sim, ai, content, net, host |
 | `tools/*` | Skrypty (`kr.ps1`, `check.ps1`, `package.ps1`, `env.ps1`), importer `asset_import`, generator `market_ratios`, kontrola granicy `ai`, narzędzia deweloperskie w Pythonie; spis w [tools/README.md](../../tools/README.md) | `asset_import`: data; reszta bez modułów gry |
 
 Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza tabeli wymaga ADR-a.
