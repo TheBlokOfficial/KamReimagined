@@ -5,6 +5,10 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Back to Multiplayer on the results of a lobby match returns to the same lobby: map, speed, slots, teams, colours and chosen locations stay, guests are not ready, and the next Start gets a new seed; Restart is hidden when the lobby had more than one human.
+- In a match with more than one human, the message log gets a line when any player wins or is defeated; a defeated player gets the Continue/Results popup and after Continue watches the map without giving orders.
+- The lobby's Setup panel shows the room's map and speed, not only the host's own clicks.
+- A headless server runs a mission through the host and logs the state hash every 10 ticks.
 - Every player has his slot colour in the match; unset colours are filled at Start without repeats, maps with fixed colours keep them.
 - With "Host configures player" the host sets other players' location and team and guests cannot; picking a taken location swaps the two players; "Random locations in teams" shuffles locations within each team at Start. Both boxes keep their state; "Allow spectating" is disabled.
 - Lobby fixes: server windows draw their backdrop at native size, a disabled free slot is grey, the map list header is as dark as the list and lights up under the pointer, the map box no longer draws the player count and size outside it, the speed bar no longer flashes Start, and with a slot list open other drop lists still open.
