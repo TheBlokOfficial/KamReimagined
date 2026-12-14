@@ -138,8 +138,11 @@ among known players, revisited for the 8.5 public server.
   `net::EnetLibrary`, created by the owner of the network wiring and passed to each `EnetTransport` (no singleton).
 - 8.1a checks whether the fork's init calls `timeBeginPeriod(1)` (process-wide sleep granularity) and settles the
   *unverified* MinGW build (tech note `:142`).
-- Real-socket tests bind `127.0.0.1`, port 0, and read the port back, so parallel `tools/check.ps1` runs cannot
-  collide and no firewall prompt shows; the fork is dual-stack (tech note `:36`), so tests use an IPv4 literal.
+- Real-socket tests bind `::1`, port 0, and read the port back (`enet_socket_get_address`), so parallel
+  `tools/check.ps1` runs cannot collide and no firewall prompt shows. The fork's sockets are dual-stack IPv6 and
+  Windows refuses to bind an IPv4-mapped address, so the host binds `ENET_HOST_ANY` (or `::1` in tests) and tests
+  connect over `::1` (`enet_v6_localhost`); a client given an IPv4 address such as `127.0.0.1` converts it to an
+  IPv4-mapped IPv6 address before connecting.
 
 ## 3. Handshake and join check
 
@@ -379,7 +382,7 @@ Reconnect sections. Outside the table, a `chore` makes `tools/package.ps1` refus
 
 | Id | Goal | Module | Model | Read/write | Depends on |
 |---|---|---|---|---|---|
-| 8.1a | ENet dependency: `kr_enet` from the pinned fork, implementation TU and pin per section 2, `ws2_32`/`winmm`, the `timeBeginPeriod` check; smoke test: two ENet hosts on `127.0.0.1`, port 0, exchange a packet. The brief restates the owner's consent | cmake, net | sonnet | ~450/~100 | - |
+| 8.1a | ENet dependency: `kr_enet` from the pinned fork, implementation TU and pin per section 2, `ws2_32`/`winmm`, the `timeBeginPeriod` check; smoke test: two ENet hosts on `::1`, port 0, exchange a packet. The brief restates the owner's consent | cmake, net | sonnet | ~450/~100 | - |
 | 8.1b | `Received` kind, `Lane`, `disconnect`, `roundTripMs`; `EnetLibrary`; `EnetTransport` (pimpl, listen/connect, first `PeerId`, `service()`, two channels, 16 MB packets, peer timeout, version in connect data, disconnect reasons incl. `GameInProgress`, `Kicked`, `Banned`); tests: connect, a message per lane, disconnect events, version refusal with both versions | net | sonnet | ~500/~500 | a |
 | 8.1c | Wire v4: `LobbyJoin` + label, fingerprint, password; `PasswordRequired`; `JoinRefused`; `SetPassword`; `LobbyState.locked`; `MatchStart` + owner, slot names, `startId`, `inputDelay` (2..32), `speedTenths` (10..25); `MatchSnapshot`, `MatchLoaded`, `StartFailed` with `startId`; `StartAborted`; `MatchBegin`; `TickDone`; `kProtocolVersion` 4; round-trip (`MatchStart` at its bounds) and malformed-input test per kind | net | sonnet | ~820/~420 | - |
 | 8.1d | `data` deflate/inflate with a cap; `content::StartSnapshot` pack and load; tests: assembled vs loaded `MapsMP` world, same commands, equal hash every tick for 50+ ticks; refusals (fingerprint, map hash, tick-0 hash, truncation, inflate over the cap); measures size, ratio and debug start time into section 2 | data, content | opus | ~800/~450 | - |
