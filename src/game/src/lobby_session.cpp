@@ -18,6 +18,10 @@ namespace kr::game {
         constexpr std::uint32_t kSpeedShift = 8U;
         constexpr int kMaxSpeedStep = 0xFF;
 
+        // The flags word of SetFlags: bit 0 the host configures the players, bit 1 random locations in teams.
+        constexpr std::uint32_t kHostSetsBit = 1U;
+        constexpr std::uint32_t kRandomizeBit = 2U;
+
         net::LobbyRequest wireRequest(net::LobbyRequestKind kind, std::uint8_t row, std::uint32_t value) {
             return {.kind = kind, .row = row, .value = value, .text = {}};
         }
@@ -83,9 +87,20 @@ namespace kr::game {
             case menu::PlayersEventKind::Promote:
                 out.emplace_back(wireRequest(net::LobbyRequestKind::Promote, row, 0));
                 break;
-            case menu::PlayersEventKind::None:
             case menu::PlayersEventKind::HostDoesSetup:
-            case menu::PlayersEventKind::Randomize:
+            case menu::PlayersEventKind::Randomize: {
+                const bool hostSets = event.kind == menu::PlayersEventKind::HostDoesSetup
+                                          ? event.value != 0
+                                          : state.hostDoesSetup;
+                const bool randomize = event.kind == menu::PlayersEventKind::Randomize
+                                           ? event.value != 0
+                                           : state.randomizeTeamLocations;
+                out.emplace_back(
+                    wireRequest(net::LobbyRequestKind::SetFlags, 0,
+                                (hostSets ? kHostSetsBit : 0U) | (randomize ? kRandomizeBit : 0U)));
+                break;
+            }
+            case menu::PlayersEventKind::None:
             case menu::PlayersEventKind::Spectators:
             case menu::PlayersEventKind::Mute:
                 break;
@@ -176,6 +191,8 @@ namespace kr::game {
                 players.myRow = static_cast<int>(row);
             }
         }
+        players.hostDoesSetup = state.hostDoesSetup;
+        players.randomizeTeamLocations = state.randomizeTeamLocations;
         players.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
         if (map != nullptr) {
             for (const std::uint8_t location : humanLocations(*map)) {

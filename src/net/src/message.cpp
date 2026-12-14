@@ -152,7 +152,7 @@ namespace kr::net {
 
         std::optional<Message> decodeLobbyRequest(core::BinaryReader& reader) {
             LobbyRequest request;
-            request.kind = readEnum(reader, LobbyRequestKind::MapProgress);
+            request.kind = readEnum(reader, LobbyRequestKind::SetFlags);
             request.row = reader.readU8();
             request.value = reader.readU32();
             request.text = readText(reader);
@@ -183,6 +183,8 @@ namespace kr::net {
             state.fightMode = reader.readBool();
             state.fog = reader.readBool();
             state.speedStep = reader.readU8();
+            state.hostDoesSetup = reader.readBool();
+            state.randomizeTeamLocations = reader.readBool();
             const std::uint8_t count = readSlotCount(reader);
             for (std::uint8_t i = 0; i < count && reader.ok(); ++i) {
                 state.slots.push_back(readSlot(reader));
@@ -259,6 +261,8 @@ namespace kr::net {
             writer.writeBool(state.fightMode);
             writer.writeBool(state.fog);
             writer.writeU8(state.speedStep);
+            writer.writeBool(state.hostDoesSetup);
+            writer.writeBool(state.randomizeTeamLocations);
             writer.writeU8(static_cast<std::uint8_t>(state.slots.size()));
             for (const LobbySlotState& slot : state.slots) {
                 writeSlot(writer, slot);

@@ -568,10 +568,28 @@ namespace kr::game {
         if (!m_lobby) {
             return false;
         }
+        std::vector<LobbyEvent> events = m_lobby->poll();
         if (m_devGuest) {
+            // The guest answers a state change (an option takes its ready back) within the same frame, so the
+            // menu never draws the one frame in which Start is grey. Only the newest state is shown.
             m_devGuest->step(m_lobby->room().state());
+            for (LobbyEvent& event : m_lobby->poll()) {
+                events.push_back(std::move(event));
+            }
+            const auto isPlayers = [](const LobbyEvent& event) {
+                return std::holds_alternative<menu::LobbyPlayers>(event);
+            };
+            std::vector<LobbyEvent> shown;
+            for (std::size_t i = events.size(); i-- > 0;) {
+                // Walking backwards keeps the newest state and drops the older ones.
+                if (!isPlayers(events[i]) || std::ranges::none_of(shown, isPlayers)) {
+                    shown.push_back(std::move(events[i]));
+                }
+            }
+            std::ranges::reverse(shown);
+            events = std::move(shown);
         }
-        for (LobbyEvent& event : m_lobby->poll()) {
+        for (LobbyEvent& event : events) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
                 m_menu->setLobbyPlayers(std::move(*players));
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
