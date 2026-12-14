@@ -120,7 +120,7 @@ TEST_CASE("the manifest classifies items by their rules", "[asset_import][packs]
     }
 }
 
-TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][packs][kam]") {
+TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][packs][kam][slow]") {
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
@@ -143,7 +143,7 @@ TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][
 }
 
 TEST_CASE("the palette read from the pack equals the one read from the install",
-          "[asset_import][packs][kam]") {
+          "[asset_import][packs][kam][slow]") {
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
@@ -161,7 +161,7 @@ TEST_CASE("the palette read from the pack equals the one read from the install",
 }
 
 TEST_CASE("the define payloads read from the pack equal the ones read from the install",
-          "[asset_import][packs][kam]") {
+          "[asset_import][packs][kam][slow]") {
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
@@ -201,7 +201,7 @@ TEST_CASE("the define payloads read from the pack equal the ones read from the i
 }
 
 TEST_CASE("the texts and fonts read from the packs equal the ones read from the install",
-          "[asset_import][packs][kam]") {
+          "[asset_import][packs][kam][slow]") {
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
@@ -257,7 +257,8 @@ TEST_CASE("the texts and fonts read from the packs equal the ones read from the 
     }
 }
 
-TEST_CASE("the sprite packs read equal the archives read from the install", "[asset_import][packs][kam]") {
+TEST_CASE("the sprite packs read equal the archives read from the install",
+          "[asset_import][packs][kam][slow]") {
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
@@ -289,7 +290,7 @@ TEST_CASE("the sprite packs read equal the archives read from the install", "[as
 }
 
 TEST_CASE("the sound bank read from the pack equals the one read from the install, props rates included",
-          "[asset_import][packs][kam]") {
+          "[asset_import][packs][kam][slow]") {
     if (kamDir() == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }

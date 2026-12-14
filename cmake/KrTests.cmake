@@ -10,7 +10,8 @@ function(kr_add_tests module)
     cmake_parse_arguments(ARG "" "" "SOURCES;DEPS" ${ARGN})
     set(target kr_${module}_tests)
 
-    add_executable(${target} ${ARG_SOURCES})
+    # The listener gives each test process a private temp directory (see the file's header comment).
+    add_executable(${target} ${ARG_SOURCES} ${PROJECT_SOURCE_DIR}/tests/support/unique_temp_dir.cpp)
     target_link_libraries(${target} PRIVATE kr::${module} Catch2::Catch2WithMain)
     foreach(dep IN LISTS ARG_DEPS)
         target_link_libraries(${target} PRIVATE kr::${dep})
