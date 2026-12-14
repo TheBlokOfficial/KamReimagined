@@ -52,6 +52,8 @@ namespace kr::menu {
         std::vector<std::string> locationNames;
         // The name of the map the room has chosen, empty without one; it names a map the viewer lacks.
         std::string mapName;
+        // The room's game speed step, 0..kLobbySpeedSteps (the multiplier is 1 + step / 10).
+        int speedStep = 0;
     };
 
     // The lobby of a host alone: the host in row 0 (ready, ping 0), every other slot open.

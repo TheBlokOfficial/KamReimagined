@@ -1,5 +1,7 @@
 #include "lobby_session.hpp"
 
+#include <kr/menu/lobby_setup.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -232,4 +234,12 @@ TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed",
     const Answers repeated = collect(again.poll());
     REQUIRE(repeated.start);
     CHECK(repeated.start->seed == answers.start->seed);
+}
+
+TEST_CASE("The players model carries the room's game speed step, capped at the bar's end", "[game][lobby]") {
+    net::LobbyState state;
+    state.speedStep = 7;
+    CHECK(game::lobbyPlayers(state, 1, nullptr, "").speedStep == 7);
+    state.speedStep = 200;
+    CHECK(game::lobbyPlayers(state, 1, nullptr, "").speedStep == menu::kLobbySpeedSteps);
 }

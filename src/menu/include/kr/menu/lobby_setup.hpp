@@ -48,6 +48,16 @@ namespace kr::menu {
     // list no catalogue map.
     [[nodiscard]] bool mapMatchesType(const content::MapEntry& entry, int type);
 
+    // The radio item and catalogue index that show the map named `name`: the item `currentType` when it
+    // lists the map, else the first item that does. A name that is empty or not in `maps` gives index -1
+    // and keeps `currentType`.
+    struct LobbyMapChoice {
+        int mapType = 0;
+        int mapIndex = -1;
+    };
+    [[nodiscard]] LobbyMapChoice lobbyMapChoice(std::span<const content::MapEntry> maps,
+                                                std::string_view name, int currentType);
+
     // The locations a human can play, at most kLobbyMaxHumans.
     [[nodiscard]] int humanLocationCount(const content::MapEntry& entry);
 

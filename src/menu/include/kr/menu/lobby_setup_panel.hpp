@@ -37,6 +37,12 @@ namespace kr::menu {
         // OptionsChanged.
         [[nodiscard]] SetupEvent update(ui::UiTree& tree, const ui::UiUpdate& update);
 
+        // Makes the panel show the room's choice: the map named `mapName` (none when empty or not in the
+        // catalogue; its radio item is switched to the one that lists it) and the game speed `speedStep`.
+        // Changes nothing, and so disturbs no control, when the panel already shows both. Not an edit: no
+        // event is reported.
+        void showRoom(ui::UiTree& tree, const std::string& mapName, int speedStep);
+
         // Shows the transfer panel in place of the map preview while the viewer lacks the chosen map
         // (`total` bytes, `done` received so far; 0 = he has it, which restores the map's own view). The
         // panel shows the map's name and an empty description, and a "Download" button until it is

@@ -152,9 +152,16 @@ namespace kr::menu {
         start.enabled = !host;
         tree.control(m_settings).visible = host;
         m_setupPanel->setHost(tree, host);
+        showRoomSetup(tree);
         m_chat->showLatest(tree);
         refreshStart(tree);
         refreshDownload(tree);
+    }
+
+    void LobbyPage::showRoomSetup(ui::UiTree& tree) {
+        if (m_external) {
+            m_setupPanel->showRoom(tree, m_playersModel.mapName, m_playersModel.speedStep);
+        }
     }
 
     void LobbyPage::refreshDownload(ui::UiTree& tree) {
@@ -191,6 +198,7 @@ namespace kr::menu {
         m_playersModel.passwordSet = !m_room.password.empty();
         applyMutes();
         m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+        showRoomSetup(tree);
         refreshStart(tree);
         refreshDownload(tree);
     }

@@ -41,6 +41,25 @@ namespace kr::menu {
         return false;
     }
 
+    LobbyMapChoice lobbyMapChoice(std::span<const content::MapEntry> maps, std::string_view name,
+                                  int currentType) {
+        const auto found =
+            name.empty() ? maps.end() : std::ranges::find(maps, name, &content::MapEntry::name);
+        if (found == maps.end()) {
+            return {.mapType = currentType, .mapIndex = -1};
+        }
+        int type = currentType;
+        if (!mapMatchesType(*found, type)) {
+            for (int candidate = 0; candidate < kLobbyMapTypeCount; ++candidate) {
+                if (mapMatchesType(*found, candidate)) {
+                    type = candidate;
+                    break;
+                }
+            }
+        }
+        return {.mapType = type, .mapIndex = static_cast<int>(found - maps.begin())};
+    }
+
     std::string lobbySpeedText(int step) {
         const int tenths = 10 + std::clamp(step, 0, kLobbySpeedSteps);
         return "x" + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);

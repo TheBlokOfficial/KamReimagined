@@ -113,6 +113,8 @@ namespace kr::menu {
     private:
         // Enables the host's Start button by canStartMatch.
         void refreshStart(ui::UiTree& tree);
+        // External mode: the Setup panel shows the map and speed of the current model, the room's state.
+        void showRoomSetup(ui::UiTree& tree);
         // Shows the Setup panel's transfer panel while the viewer's own slot lacks the map, or while the
         // developer-mode simulation (F9) runs.
         void refreshDownload(ui::UiTree& tree);
