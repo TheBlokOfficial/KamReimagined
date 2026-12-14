@@ -12,7 +12,7 @@ is not carried over.
 - Windows 10/11, a C++20 toolchain with MinGW-w64 (GCC), CMake 3.28 or newer and Ninja. JetBrains CLion only has to be installed, not opened: `tools/env.ps1` takes its bundled tools (and `clang-format`) from the newest install under `D:\Programy\JetBrains`
 - Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
-Libraries (zlib, yyjson, GLFW, miniaudio, and Catch2 and stb_image for tests) are downloaded and built on the first
+Libraries (zlib, yyjson, GLFW, miniaudio, ENet, and Catch2 and stb_image for tests) are downloaded and built on the first
 configuration. The finished game is an exe with its data, with no separate installs. The game never reads the KaM
 Remake installation: at build time `asset_import` is the only reader of it and writes the runtime packs (sprites,
 texts, fonts, sounds, music) into `data/packs/` next to the exe. Without a sound device the game runs silent.

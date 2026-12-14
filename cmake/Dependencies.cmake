@@ -68,6 +68,27 @@ add_library(thirdparty::miniaudio ALIAS kr_miniaudio)
 target_include_directories(kr_miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
 target_compile_definitions(kr_miniaudio PUBLIC MA_NO_ENCODING MA_NO_GENERATION)
 
+# ENet (zpl-c fork v2.7.3): reliable UDP transport for multiplayer (module net, ADR-0041). One header, so the
+# implementation is compiled once in our own static target, like miniaudio. Pinned to the release's commit archive,
+# so a moved tag cannot change the code. GCC ignores the header's #pragma comment(lib), so the Windows system
+# libraries are linked here. enet_initialize() also calls timeBeginPeriod(1) (process-wide timer resolution).
+FetchContent_Declare(enet
+    URL      https://github.com/zpl-c/enet/archive/0f2cd89ece8d2c626d5aaef3a748ea888de388d8.tar.gz
+    URL_HASH SHA256=0EF0E70C2EED367AFAB82CC92DB62DC81BAAD3A2CEEB185806460D8B358B2128
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR kr-sources-only)
+FetchContent_MakeAvailable(enet)
+
+set(kr_enet_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_enet/enet_impl.c)
+file(CONFIGURE OUTPUT ${kr_enet_impl}
+    CONTENT "#define ENET_IMPLEMENTATION\n#include <enet.h>\n")
+add_library(kr_enet STATIC ${kr_enet_impl})
+add_library(thirdparty::enet ALIAS kr_enet)
+target_include_directories(kr_enet SYSTEM PUBLIC ${enet_SOURCE_DIR}/include)
+if(WIN32)
+    target_link_libraries(kr_enet PUBLIC ws2_32 winmm)
+endif()
+
 # GLFW: window, OpenGL context and input (module platform). Static, without docs/tests/examples/install.
 # Pinned by the release archive's hash. BUILD_SHARED_LIBS is GLFW's own switch; it is only set in the
 # cache when nobody chose it, so it does not override a user decision for the whole tree.

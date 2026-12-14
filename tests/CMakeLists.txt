@@ -242,7 +242,9 @@ add_test(NAME ai.boundary.no_world_include
 kr_add_tests(net
     SOURCES
         net/message_test.cpp
-        net/loopback_test.cpp)
+        net/loopback_test.cpp
+        net/enet_smoke_test.cpp)
+target_link_libraries(kr_net_tests PRIVATE thirdparty::enet)
 
 kr_add_tests(host
     SOURCES
