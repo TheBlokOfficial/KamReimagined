@@ -236,6 +236,21 @@ TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed",
     CHECK(repeated.start->seed == answers.start->seed);
 }
 
+TEST_CASE("A match start whose map hash differs from the local map's is refused", "[game][lobby]") {
+    const std::vector<content::MapEntry> maps = {testMap("Alpha")};
+    const auto hashOf = [](const content::MapEntry&) -> std::optional<std::uint32_t> { return 0x1234U; };
+    const auto unreadable = [](const content::MapEntry&) -> std::optional<std::uint32_t> {
+        return std::nullopt;
+    };
+    net::MatchStart start{.mapKey = "Alpha", .mapHash = 0x1234U, .seed = 5};
+    start.slots.push_back({.kind = net::LobbySlotKind::Human, .location = 0, .peer = 1, .hand = 0});
+    CHECK(game::lobbyMatchRequest(start, 1, maps, hashOf).has_value());
+    start.mapHash = 0x1235U;
+    CHECK_FALSE(game::lobbyMatchRequest(start, 1, maps, hashOf).has_value());
+    start.mapHash = 0x1234U;
+    CHECK_FALSE(game::lobbyMatchRequest(start, 1, maps, unreadable).has_value());
+}
+
 TEST_CASE("A lobby reopened after its match shows the same slots and starts again with another seed",
           "[game][lobby]") {
     const std::vector<content::MapEntry> maps = {testMap("Alpha")};

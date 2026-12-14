@@ -1,6 +1,7 @@
 #include <kr/core/binary_stream.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/command_codec.hpp>
+#include <kr/sim/house.hpp>
 
 #include <array>
 #include <cstddef>
@@ -116,6 +117,9 @@ namespace kr::net {
             slot.mapBytesDone = reader.readU32();
             slot.mapBytesTotal = reader.readU32();
             checkTeamAndColor(reader, slot.team, slot.color);
+            if (slot.location != kRandomLocation && slot.location >= sim::kMaxPlayers) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
             return slot;
         }
 
@@ -137,6 +141,9 @@ namespace kr::net {
             slot.peer = reader.readU32();
             slot.hand = reader.readU8();
             checkTeamAndColor(reader, slot.team, slot.color);
+            if (slot.location >= sim::kMaxPlayers || slot.hand >= sim::kMaxPlayers) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
             return slot;
         }
 
@@ -183,6 +190,9 @@ namespace kr::net {
             state.fightMode = reader.readBool();
             state.fog = reader.readBool();
             state.speedStep = reader.readU8();
+            if (state.speedStep > kMaxLobbySpeedStep) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
             state.hostDoesSetup = reader.readBool();
             state.randomizeTeamLocations = reader.readBool();
             const std::uint8_t count = readSlotCount(reader);
@@ -198,6 +208,9 @@ namespace kr::net {
         std::optional<Message> decodeChatLine(core::BinaryReader& reader) {
             LobbyChatLine line;
             line.senderRow = reader.readU8();
+            if (line.senderRow >= kMaxLobbySlots) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
             line.mode = readEnum(reader, LobbyChatMode::Whisper);
             line.text = readText(reader);
             if (!reader.ok() || reader.remaining() != 0) {
@@ -209,6 +222,7 @@ namespace kr::net {
         std::optional<Message> decodeMatchStart(core::BinaryReader& reader) {
             MatchStart start;
             start.mapKey = readText(reader);
+            start.mapHash = reader.readU32();
             start.seed = reader.readU64();
             start.fightMode = reader.readBool();
             start.fog = reader.readBool();
@@ -274,6 +288,7 @@ namespace kr::net {
         } else {
             const auto& start = std::get<MatchStart>(message);
             writer.writeString(start.mapKey);
+            writer.writeU32(start.mapHash);
             writer.writeU64(start.seed);
             writer.writeBool(start.fightMode);
             writer.writeBool(start.fog);

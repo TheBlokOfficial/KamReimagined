@@ -1,6 +1,7 @@
 #include <kr/core/binary_stream.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/command_codec.hpp>
+#include <kr/sim/house.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -190,7 +191,11 @@ namespace {
     }
 
     MatchStart sampleMatchStart() {
-        MatchStart start{.mapKey = "Maps/Test", .seed = 0x1'2345'6789ULL, .fightMode = false, .fog = true};
+        MatchStart start{.mapKey = "Maps/Test",
+                         .mapHash = 0xCAFE'F00Du,
+                         .seed = 0x1'2345'6789ULL,
+                         .fightMode = false,
+                         .fog = true};
         start.slots.push_back(
             {.kind = LobbySlotKind::Human, .location = 2, .team = 1, .color = 4, .peer = 4, .hand = 0});
         start.slots.push_back(
@@ -273,6 +278,7 @@ TEST_CASE("lobby fields keep their values through a round trip", "[net]") {
     const auto start = decodeMessage(bytesOf(sampleMatchStart()));
     REQUIRE(start.has_value());
     const auto& backStart = std::get<MatchStart>(*start);
+    CHECK(backStart.mapHash == 0xCAFE'F00Du);
     CHECK(backStart.seed == 0x1'2345'6789ULL);
     REQUIRE(backStart.slots.size() == 2);
     CHECK(backStart.slots[0].peer == 4);
@@ -338,6 +344,40 @@ TEST_CASE("a lobby enum or a team or colour out of range is refused", "[net]") {
     start = sampleMatchStart();
     start.slots[0].kind = static_cast<LobbySlotKind>(3);
     CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+}
+
+TEST_CASE("a speed step, location, hand or sender row out of range is refused", "[net]") {
+    LobbyState state = sampleLobbyState();
+    state.speedStep = kMaxLobbySpeedStep;
+    CHECK(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
+    state.speedStep = kMaxLobbySpeedStep + 1;
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
+    state = sampleLobbyState();
+    state.slots[0].location = kr::sim::kMaxPlayers;
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
+    state.slots[0].location = kr::sim::kMaxPlayers - 1;
+    CHECK(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
+
+    MatchStart start = sampleMatchStart();
+    start.slots[0].hand = kr::sim::kMaxPlayers;
+    CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+    start = sampleMatchStart();
+    start.slots[0].location = kr::sim::kMaxPlayers;
+    CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+    start = sampleMatchStart();
+    start.slots[0].location = kRandomLocation; // a started match has every location resolved
+    CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+
+    constexpr auto lastRow = static_cast<std::uint8_t>(kMaxLobbySlots - 1);
+    CHECK(decodeMessage(bytesOf(LobbyChatLine{.senderRow = lastRow})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.senderRow = lastRow + 1})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.senderRow = 255})).has_value());
+}
+
+TEST_CASE("a message of another protocol version is refused", "[net]") {
+    std::vector<std::byte> bytes = bytesOf(sampleMatchStart());
+    bytes[0] = std::byte{kProtocolVersion - 1};
+    CHECK_FALSE(decodeMessage(bytes).has_value());
 }
 
 TEST_CASE("Intent and TurnBundle keep their wire kinds beside the lobby kinds", "[net]") {

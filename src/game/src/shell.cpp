@@ -533,7 +533,7 @@ namespace kr::game {
         case menu::MenuRequest::Kind::LobbyOpened: {
             const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
-            m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), drawMatchSeed(), own.name,
+            m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
                             static_cast<std::uint32_t>(own.flagSprite));
             if (!playerMode()) {
                 m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
@@ -612,6 +612,10 @@ namespace kr::game {
         return false;
     }
 
+    std::uint64_t Shell::roomEntropy() const {
+        return m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
+    }
+
     void Shell::dropLobby() {
         m_devGuest.reset();
         m_lobby.reset();
@@ -622,7 +626,7 @@ namespace kr::game {
     void Shell::returnToLobby() {
         closeMatch();
         m_matchFromLobby = false;
-        m_lobby->reopen(drawMatchSeed());
+        m_lobby->reopen(roomEntropy());
         m_menu->returnToLobby(m_lobby->players());
     }
 
@@ -770,9 +774,9 @@ namespace kr::game {
                 restart = Transition::restart(std::move(again));
             }
             m_menuRequest.reset();
-            // A lobby start brings the room's seed, which every peer of the match must share; --seed still
-            // wins.
-            if (m_options.matchSeed) {
+            // A lobby start brings the room's seed, which every peer of the match must share; --seed reaches
+            // it as the room's entropy instead of replacing it here.
+            if (m_options.matchSeed && !m_matchFromLobby) {
                 request.seed = *m_options.matchSeed;
             } else if (request.seed == 0) {
                 request.seed = drawMatchSeed();
@@ -827,8 +831,13 @@ namespace kr::game {
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
             setup ? setup->playerColors : content::defaultPlayerColors(m_assets.importData);
-        std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
-                    std::to_string(matchSeed).c_str());
+        // A lobby match's seed comes from the room, so --seed would change the room's entropy, not this seed.
+        if (m_matchFromLobby) {
+            std::printf("match seed %s\n", std::to_string(matchSeed).c_str());
+        } else {
+            std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
+                        std::to_string(matchSeed).c_str());
+        }
         std::fflush(stdout);
         // Before the world leaves the scenario: the run takes its starting tick from it.
         std::unique_ptr<ContentScenarioDriver> driver;

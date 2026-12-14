@@ -65,10 +65,11 @@ namespace kr::game {
 
     // The match `start` orders, as the player `self` builds it: the map of `start.mapKey` from `maps`, the
     // Human slots with their locations and teams, `self`'s hand and colour, the room's seed (never 0, so the
-    // shell keeps it) and fog. None when the map is not in `maps`.
+    // shell keeps it) and fog. None when the map is not in `maps`, or when its content hash (`mapHash`)
+    // differs from the host's `start.mapHash` or cannot be read: the start is refused.
     [[nodiscard]] std::optional<content::MatchRequest>
-    lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,
-                      std::span<const content::MapEntry> maps);
+    lobbyMatchRequest(const net::MatchStart& start, net::PeerId self, std::span<const content::MapEntry> maps,
+                      const MapHashLookup& mapHash);
 
     // A chat line the room relayed, in the menu's terms.
     struct LobbyChat {

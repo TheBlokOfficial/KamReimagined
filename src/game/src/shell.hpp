@@ -67,6 +67,10 @@ namespace kr::game {
         // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
         // request is then in m_menuRequest; the room stays for the match.
         [[nodiscard]] bool lobbyFrame();
+        // The entropy a lobby room draws its locations and match seeds from: --seed when given (so a lobby
+        // match can be reproduced), else a fresh draw. Only the room's owner calls it, so every peer still
+        // gets one seed, through MatchStart.
+        [[nodiscard]] std::uint64_t roomEntropy() const;
         // Drops the lobby room and its test guest.
         void dropLobby();
         // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy.
