@@ -7,6 +7,7 @@ kr_add_module(data
         src/campaign_info.cpp
         src/campaign_progress.cpp
         src/combat_rules.cpp
+        src/deflate.cpp
         src/deposit_table.cpp
         src/fntx_file.cpp
         src/goal_sets.cpp
