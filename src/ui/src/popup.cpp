@@ -45,8 +45,7 @@ namespace kr::ui {
         const ControlId root = tree.addPanel(form, page);
         tree.control(root).visible = false;
         tree.addBevel({-kDimExtent, -kDimExtent, 2 * kDimExtent, 2 * kDimExtent}, root);
-        const ControlId frame = tree.addImage({-20, -75, 340, 310}, tree.guiMain(15), root);
-        tree.control(frame).anchors = {true, true, true, true};
+        tree.addImage({-20, -75, 340, 310}, tree.guiMain(15), root);
         tree.addBevel({0, 0, form.width, form.height}, root);
         return root;
     }
