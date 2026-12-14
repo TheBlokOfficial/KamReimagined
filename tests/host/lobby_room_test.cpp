@@ -357,3 +357,94 @@ TEST_CASE("lobby room tracks a guest's missing map, refuses bad reports and bloc
     CHECK(fixture.room.state().slots[1].mapBytesDone == 0);
     CHECK_FALSE(fixture.ask(fixture.guest, progress(300))); // a stale report of the old map
 }
+
+TEST_CASE("lobby room lets the owner place guests only with host configures players on", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 0)));
+    // Flag off: the owner is bound like a guest and cannot touch another row.
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 1, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 1, 2)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 1)));
+
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 1)));
+    // A guest has no say in his own location and team, but keeps his colour; nobody edits a guest's colour.
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 1)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, 2)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 0, 2)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetColor, 1, 3)));
+    CHECK(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 3)));
+
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 1, 2)));
+    CHECK(fixture.room.state().slots[1].team == 2);
+    CHECK_FALSE(fixture.room.state().slots[1].ready);
+    CHECK(fixture.room.state().slots[0].ready);
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 5, 2)));
+}
+
+TEST_CASE("lobby room swaps a held location with the owner's pick and takes back the displaced ready",
+          "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 0)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 1)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 1)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+
+    // The owner takes the guest's location: the guest gets the owner's and has to ready again.
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 1)));
+    CHECK(fixture.room.state().slots[0].location == 1);
+    CHECK(fixture.room.state().slots[1].location == 0);
+    CHECK(fixture.room.state().slots[0].ready);
+    CHECK_FALSE(fixture.room.state().slots[1].ready);
+
+    // A guest's row moved onto a held location: the owner, holder of the target, stays ready.
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 1, 1)));
+    CHECK(fixture.room.state().slots[0].location == 0);
+    CHECK(fixture.room.state().slots[1].location == 1);
+    CHECK(fixture.room.state().slots[0].ready);
+    CHECK_FALSE(fixture.room.state().slots[1].ready);
+}
+
+TEST_CASE("lobby room shuffles locations within a team at Start, the same for the same history", "[host]") {
+    // Owner and guest hold locations 0 and 1; `team` is both humans' team.
+    const auto locationsOf = [](std::uint64_t entropy, std::uint32_t team, bool randomize) {
+        Room fixture(entropy);
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetLocation, 0, 0)));
+        REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 1)));
+        if (team != 0) {
+            REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 0, team)));
+            REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetTeam, 1, team)));
+        }
+        if (randomize) {
+            REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 2)));
+        }
+        REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+        fixture.owner.send(request(LobbyRequestKind::Start));
+        fixture.room.poll();
+        REQUIRE(fixture.room.started());
+        const MatchStart& start = *fixture.room.matchStart();
+        return std::vector<std::uint32_t>{start.slots[0].location, start.slots[1].location,
+                                          static_cast<std::uint32_t>(start.seed), start.slots[0].hand};
+    };
+
+    bool swapped = false;
+    bool kept = false;
+    for (std::uint64_t entropy = 1; entropy <= 16; ++entropy) {
+        const std::vector<std::uint32_t> result = locationsOf(entropy, 1, true);
+        CHECK(result == locationsOf(entropy, 1, true));
+        // The team's location set is unchanged and the hand follows the location.
+        CHECK(result[0] + result[1] == 1);
+        CHECK(result[3] == result[0]);
+        (result[0] == 1 ? swapped : kept) = true;
+        // Without the flag, or in team 0, nobody moves.
+        CHECK(locationsOf(entropy, 1, false)[0] == 0);
+        CHECK(locationsOf(entropy, 0, true)[0] == 0);
+    }
+    CHECK(swapped);
+    CHECK(kept);
+}

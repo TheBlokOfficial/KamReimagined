@@ -162,9 +162,22 @@ namespace kr::host {
         }
         case net::LobbyRequestKind::SetLocation:
         case net::LobbyRequestKind::SetTeam:
-        case net::LobbyRequestKind::SetColor:
-            // Only the own row, and a guest only while not ready, so such an edit never leaves a guest ready.
-            return request.row == *row && (owner || !slot.ready) && applyOwnEdit(*row, request);
+        case net::LobbyRequestKind::SetColor: {
+            // With "host configures players" the owner sets any human's location and team and a guest may
+            // not; a colour is always the own row's. A guest edits only while not ready, so an edit never
+            // leaves a guest ready; a guest whose row the owner changed has to ready again.
+            const bool placement = request.kind != net::LobbyRequestKind::SetColor;
+            if (request.row == *row) {
+                return (owner || (!slot.ready && !(placement && m_state.hostDoesSetup))) &&
+                       applyRowEdit(*row, request, owner);
+            }
+            if (!owner || !placement || !m_state.hostDoesSetup || request.row >= m_state.slots.size() ||
+                !isHuman(m_state.slots[request.row]) || !applyRowEdit(request.row, request, true)) {
+                return false;
+            }
+            m_state.slots[request.row].ready = false;
+            return true;
+        }
         case net::LobbyRequestKind::SetReady: {
             const bool ready = request.value == 1;
             if (owner || request.value > 1 || slot.ready == ready ||
@@ -197,7 +210,7 @@ namespace kr::host {
         }
     }
 
-    bool LobbyRoom::applyOwnEdit(std::size_t row, const net::LobbyRequest& request) {
+    bool LobbyRoom::applyRowEdit(std::size_t row, const net::LobbyRequest& request, bool byOwner) {
         LobbySlotState& slot = m_state.slots[row];
         const std::uint32_t value = request.value;
         switch (request.kind) {
@@ -205,10 +218,20 @@ namespace kr::host {
             const bool onMap = m_map && value <= 0xFFU &&
                                std::ranges::find(m_map->humanLocations, static_cast<std::uint8_t>(value)) !=
                                    m_map->humanLocations.end();
-            const bool allowed =
-                value == net::kRandomLocation || (onMap && !locationHeld(m_state, row, value));
-            if (!allowed || slot.location == value) {
+            const bool held = onMap && locationHeld(m_state, row, value);
+            // The owner with "host configures players" takes a held location by swapping with its holder.
+            const bool swap = held && byOwner && m_state.hostDoesSetup;
+            if (!(value == net::kRandomLocation || (onMap && (!held || swap))) || slot.location == value) {
                 return false;
+            }
+            if (swap) {
+                for (std::size_t i = 0; i < m_state.slots.size(); ++i) {
+                    LobbySlotState& holder = m_state.slots[i];
+                    if (i != row && isHuman(holder) && holder.location == value) {
+                        holder.location = slot.location;
+                        holder.ready = holder.ready && holder.peer == m_owner;
+                    }
+                }
             }
             slot.location = static_cast<std::uint8_t>(value);
             return true;
@@ -346,12 +369,44 @@ namespace kr::host {
             return false;
         }
 
-        // Keyed by the state version, so the same room history draws the same locations and seed.
+        // Keyed by the state version, so the same room history draws the same locations and seed. The draws
+        // come in a fixed order, because reordering them changes every match's seed and layout: the free
+        // locations, the team shuffles (team 1 up to the last, members in row order), the seed.
         core::RandomStream rng(
             {.seed = m_entropy, .domain = 0, .salt = 0, .subject = 0, .nonce = m_state.version});
-        for (std::size_t i = free.size(); i > 1; --i) {
-            const auto j = static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(i)));
-            std::swap(free[i - 1], free[j]);
+        const auto shuffle = [&rng](auto& values) {
+            for (std::size_t i = values.size(); i > 1; --i) {
+                const auto j = static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(i)));
+                std::swap(values[i - 1], values[j]);
+            }
+        };
+        shuffle(free);
+        std::vector<std::size_t> humans;
+        std::vector<std::uint8_t> locations(m_state.slots.size(), 0);
+        std::size_t nextFree = 0;
+        for (std::size_t row = 0; row < m_state.slots.size(); ++row) {
+            if (isHuman(m_state.slots[row])) {
+                humans.push_back(row);
+                const std::uint8_t location = m_state.slots[row].location;
+                locations[row] = location == net::kRandomLocation ? free[nextFree++] : location;
+            }
+        }
+        if (m_state.randomizeTeamLocations) {
+            // Each team's members trade locations among themselves; team 0 (no team) keeps its own.
+            for (std::uint8_t team = 1; team <= net::kMaxLobbyTeam; ++team) {
+                std::vector<std::size_t> members;
+                std::vector<std::uint8_t> teamLocations;
+                for (const std::size_t row : humans) {
+                    if (m_state.slots[row].team == team) {
+                        members.push_back(row);
+                        teamLocations.push_back(locations[row]);
+                    }
+                }
+                shuffle(teamLocations);
+                for (std::size_t i = 0; i < members.size(); ++i) {
+                    locations[members[i]] = teamLocations[i];
+                }
+            }
         }
         const std::uint64_t high = rng.nextU32();
         std::uint64_t seed = (high << 32U) | rng.nextU32();
@@ -365,19 +420,14 @@ namespace kr::host {
                                    .fightMode = m_state.fightMode,
                                    .fog = m_state.fog,
                                    .slots = {}};
-        std::size_t nextFree = 0;
-        for (const LobbySlotState& slot : m_state.slots) {
-            if (!isHuman(slot)) {
-                continue;
-            }
-            const std::uint8_t location =
-                slot.location == net::kRandomLocation ? free[nextFree++] : slot.location;
+        for (const std::size_t row : humans) {
+            const LobbySlotState& slot = m_state.slots[row];
             matchStart.slots.push_back({.kind = LobbySlotKind::Human,
-                                        .location = location,
+                                        .location = locations[row],
                                         .team = slot.team,
                                         .color = slot.color,
                                         .peer = slot.peer,
-                                        .hand = location});
+                                        .hand = locations[row]});
         }
         for (const LobbySlotState& slot : m_state.slots) {
             if (isHuman(slot)) {

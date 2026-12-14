@@ -34,7 +34,11 @@ namespace kr::host {
     // Rules (Remake's observable lobby): the owner's slot is always ready; a guest edits only his own row and
     // only while not ready; a guest is ready only with a map chosen and held; a location is Random or one of
     // the map's human locations that no other slot holds; a colour is 0 (random) or one no other slot holds;
-    // teams need a map. Owner only: map, options, slot kinds (Open or Closed, never Human: the room has no
+    // teams need a map. With "host configures players" (SetFlags) the owner sets any human's location and
+    // team, a held location is swapped with its holder, every human so changed has to ready again (the owner
+    // stays ready), and a guest may no longer set his own location or team (his colour stays his). With
+    // "random locations in teams" Start shuffles the locations among each team's members (not team 0), seeded
+    // from the entropy. Owner only: map, options, slot kinds (Open or Closed, never Human: the room has no
     // computer slots), kick, ban, promote, start. A new map or new options take back every guest's ready, a
     // new map puts every location back to Random. Chat: All to every joined peer, Team to the sender's team
     // (team 0: the sender only), Whisper to the target and the sender, Spectators to the sender only (the
@@ -84,7 +88,7 @@ namespace kr::host {
         [[nodiscard]] std::optional<std::size_t> rowOf(net::PeerId peer) const noexcept;
         [[nodiscard]] bool join(net::PeerId peer, const net::LobbyJoin& joining);
         [[nodiscard]] bool apply(net::PeerId peer, const net::LobbyRequest& request);
-        [[nodiscard]] bool applyOwnEdit(std::size_t row, const net::LobbyRequest& request);
+        [[nodiscard]] bool applyRowEdit(std::size_t row, const net::LobbyRequest& request, bool byOwner);
         [[nodiscard]] bool applyOwnerOnly(const net::LobbyRequest& request);
         [[nodiscard]] bool start();
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
