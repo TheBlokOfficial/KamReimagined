@@ -110,7 +110,7 @@ TEST_CASE("a wrong version or an unknown kind is refused", "[net]") {
     bytes[0] = std::byte{kr::net::kProtocolVersion + 1};
     CHECK_FALSE(kr::net::decodeMessage(bytes).has_value());
     bytes[0] = std::byte{kr::net::kProtocolVersion};
-    bytes[1] = std::byte{8};
+    bytes[1] = std::byte{16};
     CHECK_FALSE(kr::net::decodeMessage(bytes).has_value());
     bytes[1] = std::byte{255};
     CHECK_FALSE(kr::net::decodeMessage(bytes).has_value());
@@ -167,7 +167,8 @@ namespace {
                          .fog = true,
                          .speedStep = 3,
                          .hostDoesSetup = true,
-                         .randomizeTeamLocations = true};
+                         .randomizeTeamLocations = true,
+                         .locked = true};
         state.slots.push_back({.kind = LobbySlotKind::Human,
                                .peer = 4,
                                .name = "Host",
@@ -195,16 +196,57 @@ namespace {
                          .mapHash = 0xCAFE'F00Du,
                          .seed = 0x1'2345'6789ULL,
                          .fightMode = false,
-                         .fog = true};
-        start.slots.push_back(
-            {.kind = LobbySlotKind::Human, .location = 2, .team = 1, .color = 4, .peer = 4, .hand = 0});
+                         .fog = true,
+                         .owner = 4,
+                         .startId = 0xFFFF'FFFFu,
+                         .inputDelay = kMaxInputDelay,
+                         .speedTenths = kMaxSpeedTenths};
+        start.slots.push_back({.kind = LobbySlotKind::Human,
+                               .location = 2,
+                               .team = 1,
+                               .color = 4,
+                               .peer = 4,
+                               .hand = 0,
+                               .name = "Host"});
         start.slots.push_back(
             {.kind = LobbySlotKind::Open, .location = 0, .team = 0, .color = 1, .peer = 0, .hand = 1});
         return start;
     }
 
+    MatchSnapshot sampleSnapshot() {
+        return {.startId = 5,
+                .rulesFingerprint = 0x1234'5678'9ABC'DEF0ULL,
+                .mapKey = "Maps/Test",
+                .mapHash = 0xCAFE'F00Du,
+                .mode = 1,
+                .hands = {{.color = 0xFF0000u, .tileX = 10, .tileY = -3}, {.color = 0x00FF00u}},
+                .stateHash = 0xDEAD'BEEF'0000'0001ULL,
+                .world = {std::byte{1}, std::byte{2}, std::byte{3}}};
+    }
+
     std::vector<Message> lobbyMessages() {
+        MatchStart lowest = sampleMatchStart();
+        lowest.inputDelay = kMinInputDelay;
+        lowest.speedTenths = kMinSpeedTenths;
         return {LobbyJoin{.name = "Guest", .flag = 8},
+                LobbyJoin{.name = "Guest",
+                          .flag = 8,
+                          .label = "r1234",
+                          .rulesFingerprint = 0xFEED'FACE'0123'4567ULL,
+                          .password = "secret"},
+                LobbyRequest{.kind = LobbyRequestKind::SetPassword, .text = "secret"},
+                PasswordRequired{},
+                JoinRefused{.reason = JoinRefusedReason::WrongVersion, .hostLabel = "r1234"},
+                JoinRefused{.reason = JoinRefusedReason::NameTaken},
+                sampleSnapshot(),
+                MatchSnapshot{},
+                MatchLoaded{.startId = 5},
+                StartFailed{.startId = 5, .reason = StartFailedReason::StateHash},
+                StartAborted{
+                    .row = 2, .reason = StartAbortedReason::PeerFailed, .failure = StartFailedReason::Decode},
+                MatchBegin{},
+                TickDone{.ticks = 0x1'0000'0001ULL},
+                lowest,
                 LobbyRequest{.kind = LobbyRequestKind::SetMap, .row = 0, .value = 77, .text = "Maps/Other"},
                 LobbyRequest{.kind = LobbyRequestKind::Start},
                 LobbyRequest{.kind = LobbyRequestKind::MapMissing, .value = 786432},
@@ -216,6 +258,24 @@ namespace {
                 LobbyChatLine{.senderRow = 1, .mode = LobbyChatMode::Team, .text = "go"},
                 sampleMatchStart(),
                 MatchStart{}};
+    }
+
+    // A snapshot whose world length prefix claims `declared` bytes while `actual` follow it.
+    std::vector<std::byte> snapshotWithWorldLength(std::uint32_t declared, std::size_t actual) {
+        kr::core::BinaryWriter writer;
+        writer.writeU8(kProtocolVersion);
+        writer.writeU8(10);
+        writer.writeU32(1);
+        writer.writeU64(0);
+        writer.writeString("");
+        writer.writeU32(0);
+        writer.writeU8(0);
+        writer.writeU8(0);
+        writer.writeU64(0);
+        writer.writeU32(declared);
+        std::vector<std::byte> bytes = writer.takeBuffer();
+        bytes.resize(bytes.size() + actual);
+        return bytes;
     }
 
     // A lobby state with `count` empty rows, built by hand so the count can exceed the bound.
@@ -230,6 +290,7 @@ namespace {
         writer.writeBool(false);
         writer.writeBool(false);
         writer.writeU8(0);
+        writer.writeBool(false);
         writer.writeBool(false);
         writer.writeBool(false);
         writer.writeU8(count);
@@ -321,7 +382,7 @@ TEST_CASE("a lobby text over the bound is refused", "[net]") {
 }
 
 TEST_CASE("a lobby enum or a team or colour out of range is refused", "[net]") {
-    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(15)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(16)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatPost{.mode = static_cast<LobbyChatMode>(4)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.mode = static_cast<LobbyChatMode>(4)})).has_value());
 
@@ -383,4 +444,113 @@ TEST_CASE("a message of another protocol version is refused", "[net]") {
 TEST_CASE("Intent and TurnBundle keep their wire kinds beside the lobby kinds", "[net]") {
     CHECK(bytesOf(sampleIntent())[1] == std::byte{0});
     CHECK(bytesOf(sampleBundle())[1] == std::byte{1});
+}
+
+TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
+    CHECK(bytesOf(PasswordRequired{})[1] == std::byte{8});
+    CHECK(bytesOf(JoinRefused{})[1] == std::byte{9});
+    CHECK(bytesOf(MatchSnapshot{})[1] == std::byte{10});
+    CHECK(bytesOf(MatchLoaded{})[1] == std::byte{11});
+    CHECK(bytesOf(StartFailed{})[1] == std::byte{12});
+    CHECK(bytesOf(StartAborted{})[1] == std::byte{13});
+    CHECK(bytesOf(MatchBegin{})[1] == std::byte{14});
+    CHECK(bytesOf(TickDone{})[1] == std::byte{15});
+    CHECK(kProtocolVersion == 4);
+}
+
+TEST_CASE("v4 fields keep their values through a round trip", "[net]") {
+    const auto join = decodeMessage(
+        bytesOf(LobbyJoin{.name = "G", .label = "r1", .rulesFingerprint = 77, .password = "pw"}));
+    REQUIRE(join.has_value());
+    CHECK(std::get<LobbyJoin>(*join).label == "r1");
+    CHECK(std::get<LobbyJoin>(*join).rulesFingerprint == 77);
+    CHECK(std::get<LobbyJoin>(*join).password == "pw");
+
+    const auto state = decodeMessage(bytesOf(LobbyStateMsg{.state = sampleLobbyState()}));
+    REQUIRE(state.has_value());
+    CHECK(std::get<LobbyStateMsg>(*state).state.locked);
+
+    const auto start = decodeMessage(bytesOf(sampleMatchStart()));
+    REQUIRE(start.has_value());
+    const auto& backStart = std::get<MatchStart>(*start);
+    CHECK(backStart.owner == 4);
+    CHECK(backStart.startId == 0xFFFF'FFFFu);
+    CHECK(backStart.inputDelay == kMaxInputDelay);
+    CHECK(backStart.speedTenths == kMaxSpeedTenths);
+    CHECK(backStart.slots[0].name == "Host");
+
+    const auto snapshot = decodeMessage(bytesOf(sampleSnapshot()));
+    REQUIRE(snapshot.has_value());
+    const auto& backSnapshot = std::get<MatchSnapshot>(*snapshot);
+    CHECK(backSnapshot.hands.size() == 2);
+    CHECK(backSnapshot.hands[0].tileY == -3);
+    CHECK(backSnapshot.stateHash == 0xDEAD'BEEF'0000'0001ULL);
+    CHECK(backSnapshot.world == sampleSnapshot().world);
+
+    const auto aborted = decodeMessage(bytesOf(StartAborted{
+        .row = 2, .reason = StartAbortedReason::PeerFailed, .failure = StartFailedReason::Decode}));
+    REQUIRE(aborted.has_value());
+    CHECK(std::get<StartAborted>(*aborted).failure == StartFailedReason::Decode);
+}
+
+TEST_CASE("a MatchStart input delay or speed outside its range is refused", "[net]") {
+    MatchStart start = sampleMatchStart();
+    for (const std::uint8_t delay : {kMinInputDelay, kMaxInputDelay}) {
+        start.inputDelay = delay;
+        CHECK(decodeMessage(bytesOf(start)).has_value());
+    }
+    for (const std::uint8_t delay : {static_cast<std::uint8_t>(kMinInputDelay - 1),
+                                     static_cast<std::uint8_t>(kMaxInputDelay + 1), std::uint8_t{0}}) {
+        start.inputDelay = delay;
+        CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+    }
+    start = sampleMatchStart();
+    for (const std::uint8_t speed : {kMinSpeedTenths, kMaxSpeedTenths}) {
+        start.speedTenths = speed;
+        CHECK(decodeMessage(bytesOf(start)).has_value());
+    }
+    for (const std::uint8_t speed : {static_cast<std::uint8_t>(kMinSpeedTenths - 1),
+                                     static_cast<std::uint8_t>(kMaxSpeedTenths + 1), std::uint8_t{0}}) {
+        start.speedTenths = speed;
+        CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+    }
+}
+
+TEST_CASE("a v4 enum, row or text out of range is refused", "[net]") {
+    CHECK_FALSE(decodeMessage(bytesOf(JoinRefused{.reason = static_cast<JoinRefusedReason>(4)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(StartFailed{.reason = static_cast<StartFailedReason>(5)})).has_value());
+    CHECK_FALSE(
+        decodeMessage(bytesOf(StartAborted{.reason = static_cast<StartAbortedReason>(2)})).has_value());
+    CHECK_FALSE(
+        decodeMessage(bytesOf(StartAborted{.failure = static_cast<StartFailedReason>(5)})).has_value());
+    CHECK(decodeMessage(bytesOf(StartAborted{.row = kMaxLobbySlots - 1})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(StartAborted{.row = kMaxLobbySlots})).has_value());
+
+    const std::string longest(kMaxLobbyText, 'x');
+    CHECK(decodeMessage(bytesOf(JoinRefused{.hostLabel = longest})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(JoinRefused{.hostLabel = longest + "x"})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyJoin{.label = longest + "x"})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyJoin{.password = longest + "x"})).has_value());
+    MatchStart start = sampleMatchStart();
+    start.slots[0].name = longest + "x";
+    CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
+}
+
+TEST_CASE("a snapshot over its hand or size bound is refused", "[net]") {
+    MatchSnapshot snapshot = sampleSnapshot();
+    snapshot.hands.resize(kr::sim::kMaxPlayers);
+    CHECK(decodeMessage(bytesOf(snapshot)).has_value());
+    snapshot.hands.resize(kr::sim::kMaxPlayers + 1);
+    CHECK_FALSE(decodeMessage(bytesOf(snapshot)).has_value());
+
+    // A declared length beyond the bytes present is refused before anything is allocated.
+    CHECK(decodeMessage(snapshotWithWorldLength(4, 4)).has_value());
+    CHECK_FALSE(decodeMessage(snapshotWithWorldLength(5, 4)).has_value());
+    CHECK_FALSE(decodeMessage(snapshotWithWorldLength(0xFFFFFFFFu, 4)).has_value());
+
+    MatchSnapshot atCap;
+    atCap.world.resize(kMaxSnapshotBytes);
+    CHECK(decodeMessage(bytesOf(atCap)).has_value());
+    atCap.world.push_back(std::byte{0});
+    CHECK_FALSE(decodeMessage(bytesOf(atCap)).has_value());
 }
