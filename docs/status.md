@@ -64,15 +64,12 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT ([mapa](recon/net8-recon/8.1b-map.md)) | 245/600 | | | |
-| 8.1c1 | 8.1 | Protokół v4, część 1: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4 ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c2 | | | |
-| 8.1c2 | 8.1 | Protokół v4, część 2: `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 razem z c1 | | | |
-| 8.1d2 | 8.1 | Snapshot startowy: pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 470/350 | | | |
-| 8.1e0 | 8.1 | `PeerRouter`: zdarzenia peerów do lobby ([mapa](recon/net8-recon/8.1e0-map.md)) | 400/370 | | | |
+| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT; `PeerRouter`: zdarzenia peerów do lobby ([mapa b](recon/net8-recon/8.1b-map.md), [mapa e0](recon/net8-recon/8.1e0-map.md)) | 645/970 | w toku | 191 | |
+| 8.1c | 8.1 | Protokół v4: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4; `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 | w toku | 191 | |
+| 8.1d2 | 8.1 | Snapshot startowy: pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 470/500 | w toku | 191 | |
 | 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban ([mapa](recon/net8-recon/8.1e1-map.md)) | 700/480 | | | |
 | 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera ([mapa](recon/net8-recon/8.1e2-map.md)) | 500/530 | | | |
-| 8.1e3a | 8.1 | `LobbyRoom` (`startId`, źródło D, `handOver`), `MatchStarter`, konwersja snapshotu ([mapa](recon/net8-recon/8.1e3-map.md)) | 700/400 | | | |
-| 8.1e3b | 8.1 | Kolumny Start/Match w routerze, próbkowanie RTT ([mapa](recon/net8-recon/8.1e3-map.md)) | 700/300 | | | |
+| 8.1e3 | 8.1 | `LobbyRoom` (`startId`, źródło D, `handOver`), `MatchStarter`, konwersja snapshotu; kolumny Start/Match w routerze, próbkowanie RTT ([mapa](recon/net8-recon/8.1e3-map.md)) | 1400/700 | | | |
 | 8.1f1 | 8.1 | Lista serwerów: dołączenie po adresie, okno hasła, ustawienie hasła | ? | | | |
 | 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789) | ? | | | |
 | 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
