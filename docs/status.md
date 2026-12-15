@@ -47,7 +47,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 12/16 | w toku |
+| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 13/16 | w toku |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
@@ -64,8 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.1f2b2 | 8.1 | Dołączający: klej Shell/Menu, połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) ([mapa](recon/net8-recon/8.1f2b-map.md)) | 700/250 | w toku | 191 | |
-| 8.1g1a | 8.1 | Sieciowy start, strona hosta: `MatchStarter` w grze, snapshot, ekran ładowania do `MatchBegin`, `Promote` odmawiany w sieci ([mapa](recon/net8-recon/8.1g1-map.md)) | 1300/300 | | | |
+| 8.1g1a | 8.1 | Sieciowy start, strona hosta: `MatchStarter` w grze, snapshot, ekran ładowania do `MatchBegin`, `Promote` odmawiany w sieci ([mapa](recon/net8-recon/8.1g1-map.md)) | 1300/300 | w toku | 191 | |
 | 8.1g1b | 8.1 | Sieciowy start, strona gościa: wczytanie snapshotu, wygląd terenu jak u hosta, `MatchLoaded` ([mapa](recon/net8-recon/8.1g1-map.md)) | 1200/300 | | | |
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick, bramka ticków bez GL z testem haszu host/gość ([mapa](recon/net8-recon/8.1g2-map.md)) | 1150/350 | | | |
 
