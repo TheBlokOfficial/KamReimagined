@@ -14,7 +14,10 @@
 #include <kr/core/logger.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
+#include <kr/host/peer_router.hpp>
 #include <kr/menu/menu.hpp>
+#include <kr/net/enet_library.hpp>
+#include <kr/net/enet_transport.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -73,6 +76,9 @@ namespace kr::game {
         [[nodiscard]] std::uint64_t roomEntropy() const;
         // Drops the lobby room and its test guest.
         void dropLobby();
+        // Listens for the freshly opened lobby on `port` and wires the router; on failure returns the reason
+        // and leaves no router or listener.
+        [[nodiscard]] std::optional<std::string> startHosting(int port);
         // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy.
         void returnToLobby();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
@@ -158,6 +164,11 @@ namespace kr::game {
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
         content::MapCatalog m_mpMaps;
+        // The networking of the hosted lobby: the library is created on the first host and stays; the
+        // listener lives with the lobby. Declared before the lobby so the room is destroyed first, then the
+        // listener, then the library, which every transport must outlive.
+        std::optional<net::EnetLibrary> m_enet;
+        std::unique_ptr<net::EnetTransport> m_listener;
         // The lobby room the player hosts while the lobby page is shown and while a match started from it
         // runs; dropped on Back and when that match ends elsewhere than at the lobby.
         std::optional<LobbySession> m_lobby;
@@ -168,6 +179,9 @@ namespace kr::game {
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.
         std::optional<DevGuest> m_devGuest;
+        // The only reader of the hosted lobby's endpoints (the owner's, the guest's, the listener's);
+        // destroyed before all of them.
+        std::optional<host::PeerRouter> m_router;
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;

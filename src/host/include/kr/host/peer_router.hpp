@@ -63,6 +63,11 @@ namespace kr::host {
         // Registers an endpoint the router now reads alone; `transport` must outlive the router and the room.
         void addEndpoint(net::Transport& transport);
 
+        // Registers an endpoint of a peer on this machine that the room already holds (LobbyRoom::addPeer),
+        // a loopback end that never reports Connected: its messages are routed like a remote peer's.
+        // `transport` must outlive the router and the room.
+        void addLocal(net::Transport& transport, net::PeerId peer);
+
         // Polls each endpoint once, in registration order, and routes every entry. `nowMs` is the caller's
         // clock reading in milliseconds, never decreasing: it times the pending-peer limit and the RTT
         // samples.

@@ -152,6 +152,13 @@ namespace kr::menu {
         void showJoinFailure(const std::string& reason) { m_serverList.showJoinFailure(m_tree, reason); }
         void showJoinPassword() { m_serverList.showPassword(m_tree); }
 
+        // Answers a LobbyOpened the shell could not serve: back on the server list with the status
+        // "Connection failed: <reason>".
+        void showHostFailure(const std::string& reason) {
+            show(Page::ServerList);
+            m_serverList.showJoinFailure(m_tree, reason);
+        }
+
         // After a match started from the external lobby: shows that lobby again, as its host in the room it
         // had, with `players` (the reopened room's state).
         void returnToLobby(LobbyPlayers players) {

@@ -112,6 +112,13 @@ namespace kr::game {
         // The room's last state as the owner's Players panel shows it.
         [[nodiscard]] menu::LobbyPlayers players() const;
 
+        // The room's end of the owner's pair, for a host::PeerRouter that reads it (PeerRouter::addLocal).
+        [[nodiscard]] net::Transport& roomEnd() noexcept { return *m_link.first; }
+
+        // From now on a host::PeerRouter reads the room's endpoints, the owner's included: poll() no longer
+        // calls the room's own poll(), which would also drain the endpoints the router holds.
+        void setRouted() noexcept { m_routed = true; }
+
         // The room, for another peer on this machine to be registered at.
         [[nodiscard]] host::LobbyRoom& room() noexcept { return m_room; }
 
@@ -127,6 +134,7 @@ namespace kr::game {
         net::LoopbackPair m_link; // first: the room's end, second: the owner's
         host::LobbyRoom m_room;
         net::LobbyState m_state; // the last state the owner received
+        bool m_routed = false;
     };
 
 }

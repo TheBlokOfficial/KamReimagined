@@ -45,6 +45,11 @@ namespace kr::host {
         m_endpoints.push_back(&transport);
     }
 
+    void PeerRouter::addLocal(net::Transport& transport, net::PeerId peer) {
+        m_endpoints.push_back(&transport);
+        m_members.push_back({.transport = &transport, .id = peer, .connectedMs = m_nowMs});
+    }
+
     void PeerRouter::poll(std::uint64_t nowMs) {
         m_nowMs = nowMs;
         if (m_phase != RouterPhase::Lobby && !m_room.started()) {
