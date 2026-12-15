@@ -47,7 +47,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 10/? | w toku |
+| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 11/? | w toku |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789), lokalny właściciel w routerze ([mapa](recon/net8-recon/8.1f2a-map.md)) | 1000/300 | w toku | 191 | |
 | 8.1f2b1 | 8.1 | Dołączający bez UI: `JoinFlow`, `RemoteLobby`, jawny komunikat z własnym `PeerId` gościa ([mapa](recon/net8-recon/8.1f2b-map.md)) | 900/400 | w toku | 191 | |
 | 8.1f2b2 | 8.1 | Dołączający: klej Shell/Menu, połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) ([mapa](recon/net8-recon/8.1f2b-map.md)) | 700/250 | | | |
 | 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu; `Promote` odmawiany w sieci (zdalny właściciel utracony w starcie zostaje właścicielem) | ? | | | |
