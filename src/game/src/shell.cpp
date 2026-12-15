@@ -507,8 +507,10 @@ namespace kr::game {
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
             m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
                             static_cast<std::uint32_t>(own.flagSprite));
-            if (!playerMode()) {
-                m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
+            if (const std::optional<std::string> failure = startHosting(request.port)) {
+                m_log.log(core::LogLevel::Warning, "cannot host the lobby: {}", *failure);
+                dropLobby();
+                m_menu->showHostFailure(*failure);
             }
             break;
         }
@@ -554,11 +556,22 @@ namespace kr::game {
         if (!m_lobby) {
             return false;
         }
+        // The router is the only reader of the room's endpoints, so it runs first: what it routes reaches
+        // the owner within this poll.
+        const auto service = [this] {
+            m_router->poll(static_cast<std::uint64_t>(m_clock.nowNs() / 1'000'000));
+            for (const host::PeerLoss& loss : m_router->takeLost()) {
+                m_log.log(core::LogLevel::Debug, "lobby peer {} left", loss.peer);
+            }
+            static_cast<void>(m_router->takeAborts());
+        };
+        service();
         std::vector<LobbyEvent> events = m_lobby->poll();
         if (m_devGuest) {
             // The guest answers a state change (an option takes its ready back) within the same frame, so the
             // menu never draws the one frame in which Start is grey. Only the newest state is shown.
             m_devGuest->step(m_lobby->room().state());
+            service();
             for (LobbyEvent& event : m_lobby->poll()) {
                 events.push_back(std::move(event));
             }
@@ -595,9 +608,49 @@ namespace kr::game {
         return m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
     }
 
+    std::optional<std::string> Shell::startHosting(int port) {
+        // The listener's peers count up from here, above the local peers (room 0, owner 1, test guest 2).
+        constexpr net::PeerId kFirstRemotePeer = 3;
+        constexpr std::size_t kPendingPeers = 4;
+        if (port <= 0 || port > 65535) {
+            return "invalid port";
+        }
+        // Without the rules fingerprint a joiner cannot be checked; only a developer run hosts like that.
+        if (!m_rulesFingerprint && playerMode()) {
+            return "game data unavailable";
+        }
+        if (!m_enet) {
+            m_enet.emplace();
+        }
+        if (!m_enet->ok()) {
+            return "network unavailable";
+        }
+        m_listener = net::EnetTransport::listen(*m_enet, kFirstRemotePeer, static_cast<std::uint16_t>(port),
+                                                net::kMaxLobbySlots + kPendingPeers);
+        if (!m_listener) {
+            return "port " + std::to_string(port) + " is unavailable";
+        }
+        if (m_rulesFingerprint) {
+            m_lobby->room().setJoinPolicy({.label = core::versionLabel(),
+                                           .rulesFingerprint = *m_rulesFingerprint,
+                                           .playerBuild = m_options.playerBuild});
+        }
+        m_router.emplace(m_lobby->room(), LobbySession::kOwnerPeer, [this] { return roomEntropy(); });
+        m_router->addLocal(m_lobby->roomEnd(), LobbySession::kOwnerPeer);
+        m_lobby->setRouted();
+        if (!playerMode()) {
+            m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
+            m_router->addLocal(m_devGuest->roomEnd(), DevGuest::kGuestPeer);
+        }
+        m_router->addEndpoint(*m_listener);
+        return std::nullopt;
+    }
+
     void Shell::dropLobby() {
+        m_router.reset();
         m_devGuest.reset();
         m_lobby.reset();
+        m_listener.reset();
         m_lobbyStartPending = false;
         m_matchFromLobby = false;
     }

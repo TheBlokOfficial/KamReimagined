@@ -355,7 +355,9 @@ namespace kr::game {
     }
 
     std::vector<LobbyEvent> LobbySession::poll() {
-        m_room.poll();
+        if (!m_routed) {
+            m_room.poll();
+        }
         std::vector<LobbyEvent> events;
         for (const net::Received& received : m_link.second->poll()) {
             const std::optional<net::Message> message = net::decodeMessage(received.bytes);
