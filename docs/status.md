@@ -47,7 +47,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 3/? | w toku |
+| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 6/? | w toku |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
@@ -64,10 +64,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT; `PeerRouter`: zdarzenia peerów do lobby ([mapa b](recon/net8-recon/8.1b-map.md), [mapa e0](recon/net8-recon/8.1e0-map.md)) | 645/970 | w toku | 191 | |
-| 8.1d2 | 8.1 | Snapshot startowy: pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 470/500 | w toku | 191 | |
-| 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban ([mapa](recon/net8-recon/8.1e1-map.md)) | 700/480 | | | |
-| 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera ([mapa](recon/net8-recon/8.1e2-map.md)) | 500/530 | | | |
+| 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban ([mapa](recon/net8-recon/8.1e1-map.md)) | 700/480 | w toku | 191 | |
+| 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera ([mapa](recon/net8-recon/8.1e2-map.md)) | 500/530 | w toku | 191 | |
 | 8.1e3 | 8.1 | `LobbyRoom` (`startId`, źródło D, `handOver`), `MatchStarter`, konwersja snapshotu; kolumny Start/Match w routerze, próbkowanie RTT ([mapa](recon/net8-recon/8.1e3-map.md)) | 1400/700 | | | |
 | 8.1f1 | 8.1 | Lista serwerów: dołączenie po adresie, okno hasła, ustawienie hasła | ? | | | |
 | 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789) | ? | | | |
