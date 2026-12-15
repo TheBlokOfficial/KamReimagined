@@ -65,7 +65,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.1e3 | 8.1 | `LobbyRoom` (`startId`, źródło D, `handOver`), `MatchStarter`, konwersja snapshotu; kolumny Start/Match w routerze, próbkowanie RTT ([mapa](recon/net8-recon/8.1e3-map.md)) | 1400/700 | w toku | 191 | |
-| 8.1f1 | 8.1 | Lista serwerów: dołączenie po adresie, okno hasła, ustawienie hasła | ? | | | |
+| 8.1f1 | 8.1 | Lista serwerów: dołączenie po adresie, okno hasła, ustawienie hasła ([mapa](recon/net8-recon/8.1f1-map.md)) | 650/170 | w toku | 191 | |
 | 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789) | ? | | | |
 | 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
 | 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu | ? | | | |
