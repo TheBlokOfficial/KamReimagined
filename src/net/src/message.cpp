@@ -413,6 +413,8 @@ namespace kr::net {
             writer.writeU8(static_cast<std::uint8_t>(aborted->failure));
         } else if (const auto* done = std::get_if<TickDone>(&message)) {
             writer.writeU64(done->ticks);
+        } else if (const auto* accepted = std::get_if<JoinAccepted>(&message)) {
+            writer.writeU32(accepted->peer);
         }
         return writer.takeBuffer();
     }
@@ -462,6 +464,11 @@ namespace kr::net {
             TickDone done;
             done.ticks = reader.readU64();
             return finish(reader, done);
+        }
+        case 16: {
+            JoinAccepted accepted;
+            accepted.peer = reader.readU32();
+            return finish(reader, accepted);
         }
         default:
             return std::nullopt;

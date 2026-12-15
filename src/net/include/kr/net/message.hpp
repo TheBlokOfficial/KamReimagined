@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 4;
+    inline constexpr std::uint8_t kProtocolVersion = 5;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -253,10 +253,16 @@ namespace kr::net {
         std::uint64_t ticks = 0;
     };
 
+    // The host tells a joiner it was seated, and which peer id the host knows it by (the id its own lobby row
+    // carries). Sent once, before the first lobby state the joiner receives.
+    struct JoinAccepted {
+        std::uint32_t peer = 0;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
     using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
                                  LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
-                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone>;
+                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone, JoinAccepted>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).

@@ -139,6 +139,9 @@ namespace kr::host {
         if (!accepted) {
             ++m_refused;
         } else if (!started() && !std::holds_alternative<net::LobbyChatPost>(message)) {
+            if (peer != m_owner && std::holds_alternative<net::LobbyJoin>(message)) {
+                send(peer, net::JoinAccepted{.peer = peer});
+            }
             broadcast();
         }
     }

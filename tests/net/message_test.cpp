@@ -110,7 +110,7 @@ TEST_CASE("a wrong version or an unknown kind is refused", "[net]") {
     bytes[0] = std::byte{kr::net::kProtocolVersion + 1};
     CHECK_FALSE(kr::net::decodeMessage(bytes).has_value());
     bytes[0] = std::byte{kr::net::kProtocolVersion};
-    bytes[1] = std::byte{16};
+    bytes[1] = std::byte{17};
     CHECK_FALSE(kr::net::decodeMessage(bytes).has_value());
     bytes[1] = std::byte{255};
     CHECK_FALSE(kr::net::decodeMessage(bytes).has_value());
@@ -246,6 +246,7 @@ namespace {
                     .row = 2, .reason = StartAbortedReason::PeerFailed, .failure = StartFailedReason::Decode},
                 MatchBegin{},
                 TickDone{.ticks = 0x1'0000'0001ULL},
+                JoinAccepted{.peer = 3},
                 lowest,
                 LobbyRequest{.kind = LobbyRequestKind::SetMap, .row = 0, .value = 77, .text = "Maps/Other"},
                 LobbyRequest{.kind = LobbyRequestKind::Start},
@@ -455,7 +456,22 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(StartAborted{})[1] == std::byte{13});
     CHECK(bytesOf(MatchBegin{})[1] == std::byte{14});
     CHECK(bytesOf(TickDone{})[1] == std::byte{15});
-    CHECK(kProtocolVersion == 4);
+    CHECK(bytesOf(JoinAccepted{})[1] == std::byte{16});
+    CHECK(kProtocolVersion == 5);
+}
+
+TEST_CASE("JoinAccepted round trips its peer id and refuses a short or long body", "[net]") {
+    const auto decoded = decodeMessage(bytesOf(JoinAccepted{.peer = 0x0102'0304}));
+    REQUIRE(decoded.has_value());
+    const auto* accepted = std::get_if<JoinAccepted>(&*decoded);
+    REQUIRE(accepted != nullptr);
+    CHECK(accepted->peer == 0x0102'0304);
+
+    std::vector<std::byte> bytes = bytesOf(JoinAccepted{.peer = 7});
+    bytes.push_back(std::byte{0});
+    CHECK_FALSE(decodeMessage(bytes).has_value());
+    bytes.resize(bytes.size() - 3);
+    CHECK_FALSE(decodeMessage(bytes).has_value());
 }
 
 TEST_CASE("v4 fields keep their values through a round trip", "[net]") {
