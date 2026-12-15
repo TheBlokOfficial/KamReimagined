@@ -18,6 +18,24 @@ $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "env.ps1")
 
+# Player builds refuse a build label ending in "-dirty" or "unknown", so a package from such a tree could join nobody.
+# Same git commands and flags as cmake/KrBuildInfo.cmake, run in the directory `cmake -S .` configures. Native failures
+# do not raise under $ErrorActionPreference, so the exit codes are tested.
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "package refused: git is not available, the build label would read 'unknown'"
+}
+$null = git rev-parse --short=7 HEAD 2>$null
+if ($LASTEXITCODE -ne 0) {
+    throw "package refused: not a git checkout with a commit, the build label would read 'unknown'"
+}
+$treeStatus = git status --porcelain --untracked-files=no 2>$null
+if ($LASTEXITCODE -ne 0) {
+    throw "package refused: git status failed, the build label would read 'unknown'"
+}
+if ($treeStatus) {
+    throw "package refused: the working tree has uncommitted changes to tracked files (the build label would end in '-dirty'); commit or stash them"
+}
+
 if (-not (Test-Path (Join-Path $env:KR_KAM_REMAKE_DIR "data/Sprites"))) {
     throw "KR_KAM_REMAKE_DIR is not a KaM Remake installation: $env:KR_KAM_REMAKE_DIR"
 }
