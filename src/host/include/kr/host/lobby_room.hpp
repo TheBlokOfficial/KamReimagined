@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,6 +27,12 @@ namespace kr::host {
 
     // Finds a map by the key a SetMap request names; none for an unknown key.
     using LobbyMapLookup = std::function<std::optional<LobbyMap>(std::string_view key)>;
+
+    // Chooses the input delay D of a match at Start, in ticks, for the speed it starts at (tenths of a
+    // multiplier) and its human peers in row order. A value outside [net::kMinInputDelay,
+    // net::kMaxInputDelay] is clamped into it.
+    using LobbyDelaySource =
+        std::function<std::uint8_t(int speedTenths, std::span<const net::PeerId> humans)>;
 
     // What a joiner's build label and rules fingerprint are checked against. Data only: the host module reads
     // neither the build nor the data files.
@@ -46,9 +53,12 @@ namespace kr::host {
 
     // The lobby's authority (the room of KaM Remake's lobby): owns the lobby state, takes the peers' joins,
     // requests and chat posts, validates each against the state, and broadcasts the new state to every joined
-    // peer after each accepted change. On the owner's Start it sends MatchStart to every joined peer; the
-    // match's Host then takes the peers over (handOver). Not sim state; deterministic for the same `entropy`,
-    // lookup answers and messages in the same order.
+    // peer after each accepted change. On the owner's Start it sends MatchStart to every joined peer, stamped
+    // with the owner, each player's name, the start id (1 for the first Start, +1 for each later one, never
+    // reset, so a reply to an abandoned start never matches the next), D from the delay source (the minimum
+    // without one) and the lobby's speed; the match's Host then takes the remote peers over (handOver). Not
+    // sim state; deterministic for the same `entropy`, lookup answers, delay answers and messages in the same
+    // order.
     //
     // Rules (Remake's observable lobby): the owner's slot is always ready; a guest edits only his own row and
     // only while not ready; a guest is ready only with a map chosen and held; a location is Random or one of
@@ -81,6 +91,9 @@ namespace kr::host {
         // slot checks apply.
         void setJoinPolicy(JoinPolicy policy) { m_policy = std::move(policy); }
 
+        // Sets what chooses D at Start; an empty source stamps net::kMinInputDelay.
+        void setDelaySource(LobbyDelaySource source) { m_delaySource = std::move(source); }
+
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
         // across all transports. `transport` must outlive the room and the Host it is handed over to. Returns
         // false, registering nothing, for a banned or an already registered peer.
@@ -109,9 +122,11 @@ namespace kr::host {
         // from an unregistered peer or after Start, is dropped.
         void receive(net::PeerId peer, const net::Message& message);
 
-        // Registers every Human slot's peer at `host` as the player of the hand its location plays, in row
-        // order. Precondition: started().
-        void handOver(Host& host) const;
+        // Registers every Human slot's peer except `local` at `host` as the paced player of the hand its
+        // location plays, in row order. `local` is the host's own player, which its own session registers
+        // once and which is never paced; none where every player is remote (a server). Does nothing unless
+        // started().
+        void handOver(Host& host, std::optional<net::PeerId> local) const;
 
         // Opens a started room again for the next Start, after its match ended: forgets the MatchStart, takes
         // `entropy` (so the next Start draws another seed and Random locations), takes back every guest's
@@ -159,6 +174,8 @@ namespace kr::host {
         std::optional<JoinPolicy> m_policy;
         std::string m_password;
         std::optional<net::MatchStart> m_start;
+        LobbyDelaySource m_delaySource;
+        std::uint32_t m_startId = 0; // the id of the last Start
         std::size_t m_refused = 0;
     };
 

@@ -5,7 +5,9 @@ kr_add_module(host
         src/host.cpp
         src/input_delay.cpp
         src/lobby_room.cpp
+        src/match_starter.cpp
         src/peer_router.cpp
+        src/start_snapshot_wire.cpp
         src/turn_inbox.cpp
         src/turn_save.cpp
         src/turn_scheduler.cpp)
