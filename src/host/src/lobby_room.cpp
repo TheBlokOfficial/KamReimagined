@@ -618,12 +618,13 @@ namespace kr::host {
         broadcast();
     }
 
-    void LobbyRoom::handOver(Host& host, std::optional<net::PeerId> local) const {
+    void LobbyRoom::handOver(Host& host, std::optional<net::PeerId> local,
+                             std::span<const net::PeerId> standIns) const {
         if (!m_start) {
             return;
         }
         for (const net::MatchStartSlot& slot : m_start->slots) {
-            if (local == slot.peer) {
+            if (local == slot.peer || std::ranges::find(standIns, slot.peer) != standIns.end()) {
                 continue;
             }
             if (const Peer* registered = findPeer(slot.peer)) {

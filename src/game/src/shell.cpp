@@ -9,6 +9,7 @@
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/scenario.hpp>
+#include <kr/content/start_snapshot.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_types.hpp>
@@ -23,6 +24,7 @@
 #include <kr/game/autosave.hpp>
 #include <kr/game/data_file_policy.hpp>
 #include <kr/host/controller_set.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
@@ -49,6 +51,43 @@ namespace kr::game {
 
         constexpr std::size_t kClickOrdinal = 9;     // sfxClick in sounds.dat
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
+        constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
+        constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
+
+        // Why a player could not load a network start, for the lobby's chat line; Remake has no text for it.
+        std::string_view startFailureText(net::StartFailedReason reason) {
+            switch (reason) {
+            case net::StartFailedReason::Fingerprint:
+                return "different game data";
+            case net::StartFailedReason::MapHash:
+                return "different map";
+            case net::StartFailedReason::StateHash:
+                return "different start state";
+            case net::StartFailedReason::Decode:
+                return "damaged start data";
+            case net::StartFailedReason::Other:
+                break;
+            }
+            return "load error";
+        }
+
+        // The reason a network start's own load failed, as the router reports it to the peers.
+        net::StartFailedReason startFailure(content::StartSnapshotStatus status) {
+            switch (status) {
+            case content::StartSnapshotStatus::RulesMismatch:
+                return net::StartFailedReason::Fingerprint;
+            case content::StartSnapshotStatus::MapMismatch:
+                return net::StartFailedReason::MapHash;
+            case content::StartSnapshotStatus::HashMismatch:
+                return net::StartFailedReason::StateHash;
+            case content::StartSnapshotStatus::Corrupt:
+            case content::StartSnapshotStatus::TooLarge:
+                return net::StartFailedReason::Decode;
+            case content::StartSnapshotStatus::Ok:
+                break;
+            }
+            return net::StartFailedReason::Other;
+        }
 
         MapRoots mapRoots(const ApplicationOptions& options) {
             return {.maps = options.mapsDir, .mapsMp = options.mapsMpDir, .campaigns = options.campaignsDir};
@@ -217,11 +256,26 @@ namespace kr::game {
     }
 
     Transition Shell::currentFrame() {
-        if (m_match) {
+        // A network match that waits for MatchBegin is built but not run: the menu's frame draws the loading
+        // page, and its lobby frame services the router and steps the test guest.
+        const bool waiting = m_match && m_awaitingBegin;
+        if (m_match && !waiting) {
             applyLive(); // the settings form of the match edits them in place
             m_match->setScrollSpeed(scrollSpeedOfPosition(m_settings.input.scrollSpeed));
+            if (m_router) {
+                // Nothing else reads the lobby's endpoints during the match: the remote players' intents
+                // and their losses reach the match's host only through the router.
+                if (m_devGuest) {
+                    m_devGuest->step(m_lobby->room().state());
+                }
+                serviceRouter();
+            }
         }
-        Transition transition = m_match ? m_match->frame() : menuFrame();
+        Transition transition = m_match && !waiting ? m_match->frame() : menuFrame();
+        if (waiting && m_router && m_router->phase() == host::RouterPhase::Match) {
+            m_awaitingBegin = false;
+            m_netStart.reset();
+        }
         if (m_match && m_ui && m_ui->panel().takeSettingsClosed()) {
             saveSettings(); // the form closed: written once, as when the Options page closes
         }
@@ -574,20 +628,13 @@ namespace kr::game {
         }
         // The router is the only reader of the room's endpoints, so it runs first: what it routes reaches
         // the owner within this poll.
-        const auto service = [this] {
-            m_router->poll(static_cast<std::uint64_t>(m_clock.nowNs() / 1'000'000));
-            for (const host::PeerLoss& loss : m_router->takeLost()) {
-                m_log.log(core::LogLevel::Debug, "lobby peer {} left", loss.peer);
-            }
-            static_cast<void>(m_router->takeAborts());
-        };
-        service();
+        serviceRouter();
         std::vector<LobbyEvent> events = m_lobby->poll();
         if (m_devGuest) {
             // The guest answers a state change (an option takes its ready back) within the same frame, so the
             // menu never draws the one frame in which Start is grey. Only the newest state is shown.
             m_devGuest->step(m_lobby->room().state());
-            service();
+            serviceRouter();
             for (LobbyEvent& event : m_lobby->poll()) {
                 events.push_back(std::move(event));
             }
@@ -610,14 +657,64 @@ namespace kr::game {
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
                 m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
             } else if (auto* start = std::get_if<content::MatchRequest>(&event)) {
-                // Only this machine's player plays the match; it runs on the session's own host. The room
-                // stays, inert, for the lobby the match returns to.
+                // An aborted start reopened the room after its MatchStart was read: nothing to start.
+                if (!m_lobby->room().matchStart()) {
+                    continue;
+                }
+                // The room is this machine's, so its MatchStart is read there rather than carried in the
+                // event. The room stays, inert, for the lobby the match returns to.
+                m_netStart = *m_lobby->room().matchStart();
                 m_menuRequest = std::move(*start);
                 m_lobbyStartPending = true;
                 return true;
             }
         }
         return false;
+    }
+
+    void Shell::serviceRouter() {
+        m_router->poll(nowMs());
+        for (const host::PeerLoss& loss : m_router->takeLost()) {
+            m_log.log(core::LogLevel::Debug, "lobby peer {} left", loss.peer);
+        }
+        if (const std::vector<host::StartAbort> aborts = m_router->takeAborts(); !aborts.empty()) {
+            abortToLobby(aborts);
+        }
+    }
+
+    void Shell::abortToLobby(const std::vector<host::StartAbort>& aborts) {
+        const std::optional<net::MatchStart> start = std::exchange(m_netStart, std::nullopt);
+        std::vector<std::string> lines;
+        for (const host::StartAbort& abort : aborts) {
+            std::string name = "A player";
+            if (start) {
+                for (const net::MatchStartSlot& slot : start->slots) {
+                    if (slot.kind == net::LobbySlotKind::Human && slot.peer == abort.peer) {
+                        name = slot.name;
+                    }
+                }
+            }
+            std::string line = abort.message.reason == net::StartAbortedReason::PeerLost
+                                   ? m_ui->texts().text(kLostConnectionText, name)
+                                   : name + " could not load the match: " +
+                                         std::string(startFailureText(abort.message.failure));
+            m_log.log(core::LogLevel::Info, "start aborted: {}", line);
+            lines.push_back(std::move(line));
+        }
+        if (m_match) {
+            closeMatch();
+        }
+        m_awaitingBegin = false;
+        m_pendingStart = false;
+        m_menuRequest.reset();
+        m_lobbyStartPending = false;
+        m_matchFromLobby = false;
+        // The router reopened the room already; the owner's view only has to catch up with it.
+        m_lobby->syncState();
+        m_menu->returnToLobby(m_lobby->players());
+        for (std::string& line : lines) {
+            m_menu->addLobbySystemLine(std::move(line));
+        }
     }
 
     std::uint64_t Shell::roomEntropy() const {
@@ -656,7 +753,7 @@ namespace kr::game {
         m_lobby->setRouted();
         if (!playerMode()) {
             m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
-            m_router->addLocal(m_devGuest->roomEnd(), DevGuest::kGuestPeer);
+            m_router->addStandIn(m_devGuest->roomEnd(), DevGuest::kGuestPeer);
         }
         m_router->addEndpoint(*m_listener);
         return std::nullopt;
@@ -953,12 +1050,52 @@ namespace kr::game {
                                : m_ui->texts().text(630, request.mapPath.string()) + "||" + error;
             }
         }
+        // The hosted lobby's start; a Restart of its match has none, and runs on this machine alone.
+        const std::optional<net::MatchStart> netStart = m_matchFromLobby ? m_netStart : std::nullopt;
+        // The players of other machines; the developer's test guest only stands in for one.
+        const bool remoteHumans =
+            netStart && std::ranges::any_of(netStart->slots, [this](const net::MatchStartSlot& slot) {
+                return slot.kind == net::LobbySlotKind::Human && slot.peer != LobbySession::kOwnerPeer &&
+                       !(m_devGuest && slot.peer == DevGuest::kGuestPeer);
+            });
+        // The start fails for every player at once: the router tells the peers, and all return to the lobby.
+        const auto abandonStart = [this](net::StartFailedReason reason) {
+            m_router->abortStart(reason);
+            abortToLobby(m_router->takeAborts());
+        };
         if (!scenario && !setup) {
             m_log.log(core::LogLevel::Error, "{}", error);
+            if (netStart) {
+                abandonStart(net::StartFailedReason::Other);
+                return true;
+            }
             if (pageText.empty()) {
                 pageText = std::move(error);
             }
             return false;
+        }
+        std::optional<net::MatchSnapshot> wire;
+        if (netStart) {
+            if (!m_rulesFingerprint) {
+                m_log.log(core::LogLevel::Error, "cannot start the network match: game data unavailable");
+                abandonStart(net::StartFailedReason::Fingerprint);
+                return true;
+            }
+            // The host plays from the snapshot it sends, loaded by the same function as on every peer, so
+            // all start from one world and a packing fault shows here first.
+            const content::StartSnapshot snapshot =
+                content::packStartSnapshot(*setup, *m_rulesFingerprint, netStart->mapKey, netStart->mapHash);
+            content::LoadStartSnapshotResult loaded =
+                content::loadStartSnapshot(snapshot, m_assets.sim, m_rulesFingerprint, netStart->mapHash);
+            if (!loaded.ok()) {
+                const net::StartFailedReason reason = startFailure(loaded.status);
+                m_log.log(core::LogLevel::Error, "cannot load the network match's start: {}",
+                          startFailureText(reason));
+                abandonStart(reason);
+                return true;
+            }
+            setup->world = std::move(*loaded.world);
+            wire = host::toMatchSnapshot(snapshot, netStart->startId);
         }
         std::vector<std::string> notes;
         std::string missionPath;
@@ -967,7 +1104,8 @@ namespace kr::game {
             missionPath = setup->mapPath;
         }
         m_saveTemplate.reset();
-        if (setup && fromMenu && m_rulesFingerprint) {
+        // A match with players on other machines is not saved: its save could not be continued together.
+        if (setup && fromMenu && m_rulesFingerprint && !remoteHumans) {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = setup->mapName;
@@ -1027,11 +1165,25 @@ namespace kr::game {
         enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
                    host::makeControllers(aiSetups, m_assets.sim.aiTactics),
-                   setup ? setup->startTile : std::nullopt);
+                   setup ? setup->startTile : std::nullopt, remoteHumans ? netStart->inputDelay : 1U,
+                   netStart ? netStart->speedTenths : host::kNormalSpeed);
         m_match->setCampaign(m_matchCampaign.has_value());
         m_match->setFromLobby(m_matchFromLobby);
         if (restart) {
             m_match->setRestart(std::move(*restart));
+        }
+        if (wire) {
+            if (!m_router->startMatch(m_match->matchHost(), std::move(*wire))) {
+                abortToLobby(m_router->takeAborts());
+                return true;
+            }
+            // With nobody to wait for the router begins at once; else the match waits for MatchBegin.
+            m_awaitingBegin = m_router->phase() != host::RouterPhase::Match;
+            if (m_awaitingBegin) {
+                m_menu->showLoading(m_ui->texts().text(kWaitingText));
+            } else {
+                m_netStart.reset();
+            }
         }
         return true;
     }

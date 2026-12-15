@@ -126,11 +126,13 @@ namespace kr::host {
         // from an unregistered peer or after Start, is dropped.
         void receive(net::PeerId peer, const net::Message& message);
 
-        // Registers every Human slot's peer except `local` at `host` as the paced player of the hand its
-        // location plays, in row order. `local` is the host's own player, which its own session registers
-        // once and which is never paced; none where every player is remote (a server). Does nothing unless
-        // started().
-        void handOver(Host& host, std::optional<net::PeerId> local) const;
+        // Registers every Human slot's peer except `local` and `standIns` at `host` as the paced player of
+        // the hand its location plays, in row order. `local` is the host's own player, which its own session
+        // registers once and which is never paced; none where every player is remote (a server). `standIns`
+        // only stand in for players on this machine (PeerRouter::addStandIn) and are never registered: their
+        // hands idle. Does nothing unless started().
+        void handOver(Host& host, std::optional<net::PeerId> local,
+                      std::span<const net::PeerId> standIns = {}) const;
 
         // Opens a started room again for the next Start, after its match ended: forgets the MatchStart, takes
         // `entropy` (so the next Start draws another seed and Random locations), takes back every guest's

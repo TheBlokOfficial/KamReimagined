@@ -43,7 +43,7 @@ namespace kr::host {
     // takes their MatchLoaded and StartFailed; the loss of one of them aborts the start, any other loss only
     // removes the peer from the room. An abort sends StartAborted, removes the lost peer from the room and
     // reopens the room, back to Lobby. Once every remote human loaded, MatchBegin goes out and they are
-    // handed over, paced, to the match's Host (Match). Lobby messages are dropped.
+    // handed over, paced, to the match's Host (Match), a stand-in excepted. Lobby messages are dropped.
     //
     // Match: Intent and TickDone of a handed-over peer go to Host::receive; its loss goes to Host::peerLost
     // and removes it from the room. In Start and Match a connecting peer is disconnected with GameInProgress.
@@ -68,6 +68,13 @@ namespace kr::host {
         // a loopback end that never reports Connected: its messages are routed like a remote peer's.
         // `transport` must outlive the router and the room.
         void addLocal(net::Transport& transport, net::PeerId peer);
+
+        // addLocal() of a peer that only stands in for a player, to try the lobby by hand (the developer's
+        // test guest): it gets the snapshot and its MatchLoaded counts like a remote human's, but the match
+        // never takes it over, so its hand idles, no turn is sent to it, the host neither waits for its
+        // TickDone nor counts it as a human (pause and speed stay allowed), and its messages in the match are
+        // dropped.
+        void addStandIn(net::Transport& transport, net::PeerId peer);
 
         // Polls each endpoint once, in registration order, and routes every entry. `nowMs` is the caller's
         // clock reading in milliseconds, never decreasing: it times the pending-peer limit and the RTT
@@ -130,6 +137,7 @@ namespace kr::host {
         std::optional<MatchStarter> m_starter; // in Start only
         Host* m_host = nullptr;                // from startMatch() until the router returns to Lobby
         std::vector<net::PeerId> m_handedOver; // the peers the Host took over, in Match only
+        std::vector<net::PeerId> m_standIns;   // addStandIn()'s peers, never handed over
     };
 
 }

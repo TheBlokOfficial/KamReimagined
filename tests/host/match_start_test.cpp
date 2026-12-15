@@ -258,6 +258,42 @@ TEST_CASE("router aborts a start when a slot peer is lost, not when a slotless o
     CHECK(lost[1].removedFromRoom);
 }
 
+TEST_CASE("router waits for a stand-in's load but never hands it over to the match", "[host]") {
+    LobbyRoom room{kOwner, lookup, 1};
+    FakeTransport transport;
+    FakeTransport standInEnd;
+    PeerRouter router{room, kOwner, [] { return std::uint64_t{99}; }};
+    router.addEndpoint(transport);
+    REQUIRE(room.addPeer(standInEnd, kGuest));
+    router.addStandIn(standInEnd, kGuest);
+    transport.feed(kOwner, ReceivedKind::Connected);
+    transport.feed(kOwner, LobbyJoin{.name = "Owner", .flag = 1});
+    standInEnd.feed(kGuest, LobbyJoin{.name = "Guest", .flag = 1});
+    router.poll(0);
+    transport.feed(kOwner, request(LobbyRequestKind::SetMap, 0, kMapHash, "Maps/Three"));
+    standInEnd.feed(kGuest, request(LobbyRequestKind::SetReady, 1, 1));
+    router.poll(500);
+    transport.feed(kOwner, request(LobbyRequestKind::Start));
+    router.poll(1000);
+    REQUIRE(room.state().slots[1].peer == kGuest);
+    REQUIRE(router.phase() == RouterPhase::Start);
+
+    Host host(kr::host::TurnScheduler(room.matchStart()->inputDelay, 0));
+    REQUIRE(router.startMatch(host, MatchSnapshot{}));
+    CHECK(router.phase() == RouterPhase::Start);
+    CHECK(standInEnd.sentTo<MatchSnapshot>(kGuest).size() == 1);
+    standInEnd.feed(kGuest, MatchLoaded{.startId = 1});
+    router.poll(1100);
+    REQUIRE(router.phase() == RouterPhase::Match);
+    CHECK(standInEnd.sentTo<MatchBegin>(kGuest).size() == 1);
+
+    // Not a peer of the host: no turn goes to it and the host runs on without its TickDone.
+    static_cast<void>(host.seal(0));
+    CHECK(standInEnd.sentTo<TurnBundle>(kGuest).empty());
+    CHECK(host.mayRun(50));
+    CHECK_FALSE(host.multiplayer());
+}
+
 TEST_CASE("start snapshot survives the wire form", "[host]") {
     kr::content::StartSnapshot snapshot{.rulesFingerprint = 11,
                                         .mapKey = "Maps/Three",

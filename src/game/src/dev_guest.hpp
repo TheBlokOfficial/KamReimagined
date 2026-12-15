@@ -17,7 +17,8 @@ namespace kr::game {
     // over its own loopback pair: it joins as "Guest", marks itself ready once a map is chosen, and answers
     // every chat line another peer posts with one "Echo: <text>" line (never to its own lines, so no loop).
     // It never plays the match and sends no intent: a start snapshot is answered at once with MatchLoaded, so
-    // the host's start goes on, and the guest's hand idles. Not sim state.
+    // the host's start goes on, and the guest's hand idles. It only stands in for a player
+    // (PeerRouter::addStandIn), so the match neither waits for it nor counts it as a human. Not sim state.
     //
     // So that the map download can be tried by hand, the guest lacks each map it has not "downloaded" earlier
     // in its life (one lobby session): it reports the map missing (786432 bytes), waits 90 frames, sends 3072
@@ -40,7 +41,7 @@ namespace kr::game {
         // nothing. Call before the room polls, so its answers are handled the same frame.
         void step(const net::LobbyState& roomState);
 
-        // The room's end of the guest's pair, for a host::PeerRouter that reads it (PeerRouter::addLocal).
+        // The room's end of the guest's pair, for a host::PeerRouter that reads it (PeerRouter::addStandIn).
         [[nodiscard]] net::Transport& roomEnd() noexcept { return *m_link.first; }
 
         // True once the room has removed the guest (kick or ban); the shell opens no new guest until the
