@@ -47,7 +47,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 2/? | w toku |
+| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 3/? | w toku |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
@@ -65,7 +65,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.1b | 8.1 | `EnetTransport`: nasłuch, łączenie, dwa kanały, rozłączenia, RTT; `PeerRouter`: zdarzenia peerów do lobby ([mapa b](recon/net8-recon/8.1b-map.md), [mapa e0](recon/net8-recon/8.1e0-map.md)) | 645/970 | w toku | 191 | |
-| 8.1c | 8.1 | Protokół v4: `LobbyJoin` z etykietą, odciskiem i hasłem, `PasswordRequired`, `JoinRefused`, `SetPassword`, `locked`, wersja 4; `MatchStart` z D, prędkością i `startId`, `MatchSnapshot`, `MatchLoaded`, `StartFailed`, `StartAborted`, `MatchBegin`, `TickDone` ([mapa](recon/net8-recon/8.1c-map.md)) | 950/550 | w toku | 191 | |
 | 8.1d2 | 8.1 | Snapshot startowy: pakowanie i wczytanie świata, równy hasz z złożonym ([mapa](recon/net8-recon/8.1d-map.md)) | 470/500 | w toku | 191 | |
 | 8.1e1 | 8.1 | Sprawdzenie dołączenia: hasło, odmowy, etykieta buildu, kick/ban ([mapa](recon/net8-recon/8.1e1-map.md)) | 700/480 | | | |
 | 8.1e2 | 8.1 | Tempo i D: `TickDone`, bramka `mayRun`, utrata peera ([mapa](recon/net8-recon/8.1e2-map.md)) | 500/530 | | | |
@@ -75,7 +74,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
 | 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu | ? | | | |
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick | ? | | | |
-| P1 | 8.1 | `tools/package.ps1` odmawia pakowania z brudnego drzewa (paczki release odrzucają buildy dirty) ([mapa](recon/net8-recon/P1-map.md)) | 45/20 | | | |
+| P1 | 8.1 | `tools/package.ps1` odmawia pakowania z brudnego drzewa (paczki release odrzucają buildy dirty) ([mapa](recon/net8-recon/P1-map.md)) | 45/20 | w toku | 191 | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
