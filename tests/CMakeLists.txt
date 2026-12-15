@@ -342,6 +342,7 @@ kr_add_tests(game
         game/lobby_session_test.cpp
         game/dev_guest_test.cpp
         game/join_flow_test.cpp
+        game/guest_start_test.cpp
         game/join_text_test.cpp
         game/fog_texture_test.cpp
         game/fog_animation_test.cpp
@@ -367,7 +368,12 @@ target_compile_definitions(kr_game_tests PRIVATE
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
     KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
-    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players")
+    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
+    # guest_start_test.cpp loads a real map with the game data, through content/scenario_support.hpp.
+    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
+    KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios"
+    KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+add_dependencies(kr_game_tests kam_reimagined_data)
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
 add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)

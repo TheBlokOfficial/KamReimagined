@@ -1,6 +1,7 @@
 #include "shell.hpp"
 
 #include "content_scenario_driver.hpp"
+#include "guest_start.hpp"
 #include "join_text.hpp"
 #include "map_path.hpp"
 #include "speech_locale.hpp"
@@ -53,6 +54,7 @@ namespace kr::game {
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
+        constexpr std::uint32_t kHostQuitText = 610;       // "The host (%s) has quit"
 
         // Why a player could not load a network start, for the lobby's chat line; Remake has no text for it.
         std::string_view startFailureText(net::StartFailedReason reason) {
@@ -71,22 +73,17 @@ namespace kr::game {
             return "load error";
         }
 
-        // The reason a network start's own load failed, as the router reports it to the peers.
-        net::StartFailedReason startFailure(content::StartSnapshotStatus status) {
-            switch (status) {
-            case content::StartSnapshotStatus::RulesMismatch:
-                return net::StartFailedReason::Fingerprint;
-            case content::StartSnapshotStatus::MapMismatch:
-                return net::StartFailedReason::MapHash;
-            case content::StartSnapshotStatus::HashMismatch:
-                return net::StartFailedReason::StateHash;
-            case content::StartSnapshotStatus::Corrupt:
-            case content::StartSnapshotStatus::TooLarge:
-                return net::StartFailedReason::Decode;
-            case content::StartSnapshotStatus::Ok:
-                break;
+        // The lobby's chat line for an abandoned start, naming the player at fault (`name`, empty when
+        // unknown) and why.
+        std::string startAbortLine(const data::LocalizedTexts& texts, const net::StartAborted& message,
+                                   std::string name) {
+            if (name.empty()) {
+                name = "A player";
             }
-            return net::StartFailedReason::Other;
+            return message.reason == net::StartAbortedReason::PeerLost
+                       ? texts.text(kLostConnectionText, name)
+                       : name +
+                             " could not load the match: " + std::string(startFailureText(message.failure));
         }
 
         MapRoots mapRoots(const ApplicationOptions& options) {
@@ -443,6 +440,10 @@ namespace kr::game {
                         returnToLobby();
                     } else {
                         endMatch();
+                        if (m_remote) {
+                            // A guest that quit its match leaves the room rather than keep a stale link.
+                            dropLobby();
+                        }
                     }
                     break;
                 }
@@ -686,7 +687,7 @@ namespace kr::game {
         const std::optional<net::MatchStart> start = std::exchange(m_netStart, std::nullopt);
         std::vector<std::string> lines;
         for (const host::StartAbort& abort : aborts) {
-            std::string name = "A player";
+            std::string name;
             if (start) {
                 for (const net::MatchStartSlot& slot : start->slots) {
                     if (slot.kind == net::LobbySlotKind::Human && slot.peer == abort.peer) {
@@ -694,10 +695,7 @@ namespace kr::game {
                     }
                 }
             }
-            std::string line = abort.message.reason == net::StartAbortedReason::PeerLost
-                                   ? m_ui->texts().text(kLostConnectionText, name)
-                                   : name + " could not load the match: " +
-                                         std::string(startFailureText(abort.message.failure));
+            std::string line = startAbortLine(m_ui->texts(), abort.message, std::move(name));
             m_log.log(core::LogLevel::Info, "start aborted: {}", line);
             lines.push_back(std::move(line));
         }
@@ -853,11 +851,66 @@ namespace kr::game {
             }
         }
         if (m_remote->left()) {
-            const std::string text = joinFailureText({.kind = *m_remote->left()}, m_ui->texts(), {});
+            // A host that goes away during the start is named, as Remake names a host who quit.
+            const bool inStart = m_remote->starting() || m_awaitingBegin;
+            if (m_match) {
+                closeMatch();
+            }
+            m_awaitingBegin = false;
+            const std::string text = inStart && *m_remote->left() == JoinFailure::ServerStopped
+                                         ? m_ui->texts().text(kHostQuitText, m_remote->hostName())
+                                         : joinFailureText({.kind = *m_remote->left()}, m_ui->texts(), {});
             m_log.log(core::LogLevel::Info, "left the remote lobby: {}", text);
             dropLobby();
             m_menu->showLobbyEnded(text);
+            return;
         }
+        if (const std::optional<RemoteLobby::GuestAbort> abort = m_remote->takeAbort()) {
+            if (m_match) {
+                closeMatch();
+            }
+            m_awaitingBegin = false;
+            std::string line = startAbortLine(m_ui->texts(), abort->message, abort->name);
+            m_log.log(core::LogLevel::Info, "start aborted: {}", line);
+            m_menu->returnToLobby(m_remote->players());
+            m_menu->addLobbySystemLine(std::move(line));
+        }
+        if (m_remote->starting() && !m_awaitingBegin) {
+            m_awaitingBegin = true;
+            m_menu->showLoading(m_ui->texts().text(kWaitingText));
+        }
+        if (const std::optional<net::MatchSnapshot> snapshot = m_remote->takeSnapshot()) {
+            startGuestMatch(*snapshot);
+        }
+        if (m_remote->takeBegun()) {
+            m_awaitingBegin = false; // the next frame runs the match
+        }
+    }
+
+    void Shell::startGuestMatch(const net::MatchSnapshot& snapshot) {
+        GuestLoad load = loadGuestStart(
+            *m_remote->start(), snapshot, m_remote->self(), m_mpMaps.maps(),
+            [](const content::MapEntry& map) { return content::mapContentHash(map); }, m_assets.sim,
+            m_assets.importData, m_rulesFingerprint, m_log);
+        if (!load.match) {
+            m_log.log(core::LogLevel::Error, "cannot load the network match's start: {} ({})",
+                      startFailureText(load.failure), load.detail);
+            // The host answers with StartAborted, which brings this guest back to the lobby page.
+            m_remote->reportLoad(load.failure);
+            return;
+        }
+        GuestMatch& match = *load.match;
+        m_matchFromLobby = false;
+        m_matchCampaign.reset();
+        // A match with players on other machines is not saved: its save could not be continued together.
+        m_saveTemplate.reset();
+        // No controllers: the host runs the computer hands and sends their commands with its turns.
+        enterMatch(std::move(match.world), std::move(match.look), match.playerColors, match.localHand,
+                   nullptr, {}, std::nullopt, match.mapPath, {}, match.startTile, match.inputDelay,
+                   match.speedTenths);
+        m_match->holdTicks();
+        // Only now: the match is on the GPU, so MatchLoaded means this guest can draw tick 0 at once.
+        m_remote->reportLoad(std::nullopt);
     }
 
     void Shell::dropLobby() {

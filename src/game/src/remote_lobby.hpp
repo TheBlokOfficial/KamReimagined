@@ -31,8 +31,8 @@ namespace kr::game {
         // Takes what the host sent: a new state for the page, chat lines. A state older than the one shown
         // is dropped. When the chosen map is missing here or its content hash differs from the host's and the
         // state does not yet show this peer as lacking it, the host is told (MapMissing), so this peer cannot
-        // ready. A MatchStart is ignored. After the
-        // link ended, nothing more arrives and left() is set.
+        // ready. The messages of a match start are kept for the start's accessors below rather than turned
+        // into events. After the link ended, nothing more arrives and left() is set.
         [[nodiscard]] std::vector<LobbyEvent> poll();
 
         // The last state as this guest's Players panel shows it.
@@ -44,8 +44,35 @@ namespace kr::game {
         // Closes the link; the guest leaves the room.
         void leave();
 
+        // The host abandoned the start: `message` names the slot at fault and why, `name` that slot's
+        // player as the lobby knew him when the start was abandoned (empty when the slot held no human).
+        struct GuestAbort {
+            net::StartAborted message;
+            std::string name;
+        };
+
+        // A start that seats this guest runs: from its MatchStart until MatchBegin or StartAborted.
+        [[nodiscard]] bool starting() const noexcept { return m_start.has_value(); }
+        // The running start's MatchStart; empty when none runs.
+        [[nodiscard]] const std::optional<net::MatchStart>& start() const noexcept { return m_start; }
+        // The peer id the host knows this guest by.
+        [[nodiscard]] net::PeerId self() const noexcept { return m_link.self; }
+        // The running start's snapshot, once: a snapshot of another start, or a second one, was dropped.
+        [[nodiscard]] std::optional<net::MatchSnapshot> takeSnapshot();
+        // Answers the taken snapshot of the running start: MatchLoaded without `failure`, else StartFailed
+        // with it. Only the first call per taken snapshot sends; without one, nothing is sent.
+        void reportLoad(std::optional<net::StartFailedReason> failure);
+        // True once, after the host's MatchBegin for a start this guest reported loaded; the start then no
+        // longer runs. A MatchBegin before MatchLoaded was sent is dropped.
+        [[nodiscard]] bool takeBegun() noexcept;
+        // The host's StartAborted of the running start, once; the start then no longer runs.
+        [[nodiscard]] std::optional<GuestAbort> takeAbort();
+        // The name of the room owner's row in the last state; empty when it shows none.
+        [[nodiscard]] std::string hostName() const;
+
     private:
         void handle(const net::Received& received, std::vector<LobbyEvent>& events);
+        void handleStart(const net::Message& message);
         void reportMissingMap();
 
         std::span<const content::MapEntry> m_maps;
@@ -55,6 +82,13 @@ namespace kr::game {
         net::LobbyState m_state; // the last state received
         bool m_showFirst = true;
         std::optional<JoinFailure> m_left;
+        std::optional<net::MatchStart> m_start;
+        std::optional<net::MatchSnapshot> m_snapshot; // the running start's, until taken
+        bool m_snapshotTaken = false;
+        bool m_reported = false; // MatchLoaded or StartFailed was sent for the running start
+        bool m_loaded = false;   // what was sent is MatchLoaded
+        bool m_begun = false;
+        std::optional<GuestAbort> m_abort;
     };
 
 }

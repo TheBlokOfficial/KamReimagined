@@ -83,9 +83,12 @@ namespace kr::game {
         // `afterTick` (if set) after each, at the host's speed(). True when one of them changed the terrain's
         // heights. While paused() it runs no tick and drops the time (holdFrame()); a pause requested by a
         // tick (the hold after the result) stops the ticks still due in this frame, and so does a tick whose
-        // turn has not arrived from the host.
+        // turn has not arrived from the host. After holdTicks() it runs no tick either, for good.
         [[nodiscard]] bool advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                                    const AfterTick& afterTick = {});
+        // Stops the ticks for the session's lifetime: the world stays at its tick, drawn as it is. A guest's
+        // match runs only the turns another machine's host sends, so its own host must never seal one.
+        void holdTicks() noexcept { m_ticksHeld = true; }
 
         // The match's pause and speed, held by its host (host::Host::requestPause, requestSpeed) and
         // requested as the local player, the room owner. A refused request changes nothing.
@@ -272,6 +275,7 @@ namespace kr::game {
         // The local player's end of the turns: advance() runs a tick only once its turn is here.
         host::TurnInbox m_inbox;
         bool m_peerAdded = false;
+        bool m_ticksHeld = false; // holdTicks()
         // The local player's intents the host has not yet sealed into a turn that reached the world, in
         // issue order. Presentation only: neither saved nor hashed (sealForSave() empties it first).
         struct InFlight {
