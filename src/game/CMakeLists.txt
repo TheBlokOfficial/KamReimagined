@@ -23,6 +23,7 @@ kr_add_module(game
         src/group_panel.cpp
         src/hand_name.cpp
         src/join_flow.cpp
+        src/join_text.cpp
         src/lobby_session.cpp
         src/map_path.cpp
         src/match_screen.cpp

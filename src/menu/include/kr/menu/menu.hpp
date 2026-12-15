@@ -159,6 +159,13 @@ namespace kr::menu {
             m_serverList.showJoinFailure(m_tree, reason);
         }
 
+        // The guest's lobby ended without the player leaving (kicked, banned, the host went away): back on
+        // the server list with `text` as its status.
+        void showLobbyEnded(const std::string& text) {
+            show(Page::ServerList);
+            m_serverList.showMessage(m_tree, text);
+        }
+
         // After a match started from the external lobby: shows that lobby again, as its host in the room it
         // had, with `players` (the reopened room's state).
         void returnToLobby(LobbyPlayers players) {
