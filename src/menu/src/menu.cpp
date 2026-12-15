@@ -326,6 +326,21 @@ namespace kr::menu {
             }
             break;
         }
+        case ServerListAction::Join: {
+            const JoinTarget& target = m_serverList.joinTarget();
+            MenuRequest join = request(MenuRequest::Kind::JoinRequested);
+            join.address = target.address;
+            join.port = target.port;
+            join.roomId = target.roomId;
+            return join;
+        }
+        case ServerListAction::PasswordJoin: {
+            MenuRequest join = request(MenuRequest::Kind::JoinPassword);
+            join.password = m_serverList.joinPassword();
+            return join;
+        }
+        case ServerListAction::PasswordCancel:
+            return request(MenuRequest::Kind::JoinCancelled);
         case ServerListAction::None:
             break;
         }

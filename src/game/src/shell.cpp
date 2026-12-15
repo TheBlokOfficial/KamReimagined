@@ -12,6 +12,7 @@
 #include <kr/core/version.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/house_work_sounds.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/saved_terrain_look.hpp>
@@ -520,6 +521,13 @@ namespace kr::game {
                     m_lobby->send(lobbyRequest);
                 }
             }
+            break;
+        case menu::MenuRequest::Kind::JoinRequested:
+            // Nothing connects yet: the page gets Remake's failure so it does not stay busy.
+            m_menu->showJoinFailure(m_ui->texts().text(data::kTextNoNetwork));
+            break;
+        case menu::MenuRequest::Kind::JoinPassword:
+        case menu::MenuRequest::Kind::JoinCancelled:
             break;
         case menu::MenuRequest::Kind::None:
             break;

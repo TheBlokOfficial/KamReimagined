@@ -22,6 +22,8 @@ namespace kr::menu {
         // LobbyRequests: the lobby page in external mode asks the room for `lobby`, in the order asked.
         // LobbyOpened / LobbyLeft: an external lobby was entered as its host (Menu::lobbyPlayers() holds the
         // host's own row) / left by Back; the shell opens and drops the room.
+        // JoinRequested: the server list asks to join the room at address, port, roomId (-1 any room).
+        // JoinPassword: the Password window's Join, password may be empty. JoinCancelled: its Cancel.
         enum class Kind : std::uint8_t {
             None,
             StartMission,
@@ -32,7 +34,10 @@ namespace kr::menu {
             DeveloperModeChanged,
             LobbyRequests,
             LobbyOpened,
-            LobbyLeft
+            LobbyLeft,
+            JoinRequested,
+            JoinPassword,
+            JoinCancelled
         };
 
         Kind kind = Kind::None;
@@ -40,6 +45,10 @@ namespace kr::menu {
         std::string language;              // the code, for LanguageChosen
         std::filesystem::path savePath;    // for LoadSave
         std::vector<LobbyRequest> lobby{}; // for LobbyRequests
+        std::string address;               // for JoinRequested
+        int port = 0;                      // for JoinRequested
+        int roomId = 0;                    // for JoinRequested
+        std::string password;              // for JoinPassword
     };
 
     inline constexpr int kPageWidth = 1024;

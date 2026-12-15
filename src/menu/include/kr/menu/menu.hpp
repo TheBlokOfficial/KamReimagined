@@ -147,6 +147,11 @@ namespace kr::menu {
         // LobbyOpened, and its Back with LobbyLeft; without this call the lobby is its own loopback room.
         void useExternalLobby() noexcept { m_externalLobby = true; }
 
+        // Answers a JoinRequested: the join failed with `reason` (shown after "Connection failed: "), or
+        // the room asks for a password and the server list opens its Password window.
+        void showJoinFailure(const std::string& reason) { m_serverList.showJoinFailure(m_tree, reason); }
+        void showJoinPassword() { m_serverList.showPassword(m_tree); }
+
         // After a match started from the external lobby: shows that lobby again, as its host in the room it
         // had, with `players` (the reopened room's state).
         void returnToLobby(LobbyPlayers players) {

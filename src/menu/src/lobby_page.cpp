@@ -142,7 +142,9 @@ namespace kr::menu {
         m_muted.clear();
         m_simActive = false;
         m_playersModel = std::move(players);
-        m_playersModel.passwordSet = !m_room.password.empty();
+        if (!m_external) {
+            m_playersModel.passwordSet = !m_room.password.empty();
+        }
         applyMutes();
         m_playersView->show(tree, m_playersModel, role == LobbyRole::Host);
         tree.control(m_title).text = lobbyTitle(m_room);
@@ -195,7 +197,9 @@ namespace kr::menu {
 
     void LobbyPage::setPlayers(ui::UiTree& tree, LobbyPlayers players) {
         m_playersModel = std::move(players);
-        m_playersModel.passwordSet = !m_room.password.empty();
+        if (!m_external) {
+            m_playersModel.passwordSet = !m_room.password.empty();
+        }
         applyMutes();
         m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
         showRoomSetup(tree);
@@ -209,8 +213,16 @@ namespace kr::menu {
             if (m_settingsPopup->update(tree, update) == RoomSettingsEvent::Saved) {
                 m_room.description = m_settingsPopup->description(tree);
                 m_room.password = m_settingsPopup->password(tree);
-                m_playersModel.passwordSet = !m_room.password.empty();
-                m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+                if (m_external) {
+                    m_requests.push_back({.kind = LobbyRequest::Kind::SetPassword,
+                                          .players = {},
+                                          .text = m_room.password,
+                                          .value = 0,
+                                          .chatMode = ChatMode::All});
+                } else {
+                    m_playersModel.passwordSet = !m_room.password.empty();
+                    m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+                }
                 if (m_settingsPopup->remember(tree)) {
                     m_lastPassword = m_room.password;
                 }
