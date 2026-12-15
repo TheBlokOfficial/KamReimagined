@@ -244,7 +244,8 @@ kr_add_tests(net
     SOURCES
         net/message_test.cpp
         net/loopback_test.cpp
-        net/enet_smoke_test.cpp)
+        net/enet_smoke_test.cpp
+        net/enet_transport_test.cpp)
 target_link_libraries(kr_net_tests PRIVATE thirdparty::enet)
 
 kr_add_tests(host
@@ -252,6 +253,7 @@ kr_add_tests(host
         host/scheduler_test.cpp
         host/host_clock_test.cpp
         host/lobby_room_test.cpp
+        host/peer_router_test.cpp
         host/turn_inbox_test.cpp)
 
 kr_add_tests(content

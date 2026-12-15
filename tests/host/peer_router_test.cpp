@@ -1,0 +1,102 @@
+#include <kr/host/lobby_room.hpp>
+#include <kr/host/peer_router.hpp>
+#include <kr/net/message.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace {
+
+    using namespace kr::net;
+    using kr::host::LobbyMap;
+    using kr::host::LobbyRoom;
+    using kr::host::PeerRouter;
+
+    constexpr PeerId kOwner = 1;
+    constexpr PeerId kGuest = 5;
+
+    std::optional<LobbyMap> noMaps(std::string_view) {
+        return std::nullopt;
+    }
+
+    // A transport the test feeds entries to by hand.
+    class FakeTransport final : public Transport {
+    public:
+        bool send(PeerId to, std::vector<std::byte> bytes, Lane) override {
+            sent.emplace_back(to, std::move(bytes));
+            return true;
+        }
+        std::vector<Received> poll() override { return std::exchange(queued, {}); }
+        void disconnect(PeerId, std::uint32_t) override {}
+        std::uint32_t roundTripMs(PeerId) const override { return 0; }
+
+        void feed(PeerId from, ReceivedKind kind, std::vector<std::byte> bytes = {}) {
+            queued.push_back({.from = from, .bytes = std::move(bytes), .kind = kind});
+        }
+
+        std::vector<Received> queued;
+        std::vector<std::pair<PeerId, std::vector<std::byte>>> sent;
+    };
+
+    std::vector<std::byte> join(const char* name) {
+        return encodeMessage(LobbyJoin{.name = name, .flag = 1});
+    }
+
+    // Counts what the room sent to `transport` for peer `to`.
+    std::size_t sentTo(const FakeTransport& transport, PeerId to) {
+        std::size_t n = 0;
+        for (const auto& entry : transport.sent) {
+            n += entry.first == to ? 1 : 0;
+        }
+        return n;
+    }
+
+}
+
+TEST_CASE("router registers a connecting peer, routes its lobby messages and removes it on disconnect",
+          "[host]") {
+    LobbyRoom room(kOwner, noMaps, 1);
+    FakeTransport transport;
+    PeerRouter router(room);
+    router.addEndpoint(transport);
+
+    transport.feed(kOwner, ReceivedKind::Connected);
+    transport.feed(kGuest, ReceivedKind::Connected);
+    transport.feed(kOwner, ReceivedKind::Data, join("Owner"));
+    transport.feed(kGuest, ReceivedKind::Data, join("Guest"));
+    router.poll(0);
+    CHECK(room.state().slots[1].kind == LobbySlotKind::Human);
+    CHECK(sentTo(transport, kGuest) > 0);
+
+    transport.feed(kGuest, ReceivedKind::Disconnected);
+    router.poll(0);
+    CHECK(room.state().slots[1].kind != LobbySlotKind::Human);
+    const auto lost = router.takeLost();
+    REQUIRE(lost.size() == 1);
+    CHECK(lost[0].peer == kGuest);
+    CHECK(lost[0].removedFromRoom);
+    CHECK(router.takeLost().empty());
+}
+
+TEST_CASE("router drops messages from a peer that never registered on that endpoint", "[host]") {
+    LobbyRoom room(kOwner, noMaps, 1);
+    FakeTransport registered;
+    FakeTransport other;
+    PeerRouter router(room);
+    router.addEndpoint(registered);
+    router.addEndpoint(other);
+
+    registered.feed(kOwner, ReceivedKind::Connected);
+    registered.feed(kOwner, ReceivedKind::Data, join("Owner"));
+    other.feed(kOwner, ReceivedKind::Data, join("Impostor"));
+    other.feed(kGuest, ReceivedKind::Data, join("Stranger"));
+    router.poll(0);
+    CHECK(room.state().slots[0].name == "Owner");
+    CHECK(room.state().slots[1].kind != LobbySlotKind::Human);
+    CHECK(other.sent.empty());
+}
