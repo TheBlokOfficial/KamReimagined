@@ -3,6 +3,7 @@ kr_add_module(host
         SOURCES
         src/controller_set.cpp
         src/host.cpp
+        src/input_delay.cpp
         src/lobby_room.cpp
         src/peer_router.cpp
         src/turn_inbox.cpp
