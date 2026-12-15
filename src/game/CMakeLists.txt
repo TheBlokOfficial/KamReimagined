@@ -22,6 +22,7 @@ kr_add_module(game
         src/group_march.cpp
         src/group_panel.cpp
         src/hand_name.cpp
+        src/join_flow.cpp
         src/lobby_session.cpp
         src/map_path.cpp
         src/match_screen.cpp
@@ -32,6 +33,7 @@ kr_add_module(game
         src/panel_layout.cpp
         src/pending_view.cpp
         src/panel_ui.cpp
+        src/remote_lobby.cpp
         src/seen_view.cpp
         src/shell.cpp
         src/sound_director.cpp
