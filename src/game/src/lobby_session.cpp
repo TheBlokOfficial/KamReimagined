@@ -194,6 +194,7 @@ namespace kr::game {
                 players.myRow = static_cast<int>(row);
             }
         }
+        players.passwordSet = state.locked;
         players.hostDoesSetup = state.hostDoesSetup;
         players.randomizeTeamLocations = state.randomizeTeamLocations;
         players.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
@@ -248,6 +249,10 @@ namespace kr::game {
             break;
         case menu::LobbyRequest::Kind::Start:
             out.emplace_back(wireRequest(net::LobbyRequestKind::Start, 0, 0));
+            break;
+        case menu::LobbyRequest::Kind::SetPassword:
+            out.emplace_back(net::LobbyRequest{
+                .kind = net::LobbyRequestKind::SetPassword, .row = 0, .value = 0, .text = request.text});
             break;
         case menu::LobbyRequest::Kind::DownloadMap:
             break; // the file transfer has no wire message yet

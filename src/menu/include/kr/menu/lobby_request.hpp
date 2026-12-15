@@ -15,13 +15,14 @@ namespace kr::menu {
     // panel); the shell converts to the wire's.
     struct LobbyRequest {
         enum class Kind : std::uint8_t {
-            Players,    // `players`: a control of the Players panel, as PlayersEvent says
-            SetMap,     // host only; `text` = the chosen map's name, empty when the choice was cleared
-            SetOptions, // host only; `value` = the match's game speed step 0..kLobbySpeedSteps
-            SetReady,   // guest; `value` 1 = ready, 0 = not ready (the opposite of the row's current state)
-            Chat,       // `chatMode`, `value` = the whispered row (Whisper only), `text` = the post
-            Start,      // host only: the Start button was clicked while enabled
-            DownloadMap // the viewer clicked "Download" for the chosen map he lacks; no wire message yet
+            Players,     // `players`: a control of the Players panel, as PlayersEvent says
+            SetMap,      // host only; `text` = the chosen map's name, empty when the choice was cleared
+            SetOptions,  // host only; `value` = the match's game speed step 0..kLobbySpeedSteps
+            SetReady,    // guest; `value` 1 = ready, 0 = not ready (the opposite of the row's current state)
+            Chat,        // `chatMode`, `value` = the whispered row (Whisper only), `text` = the post
+            Start,       // host only: the Start button was clicked while enabled
+            DownloadMap, // the viewer clicked "Download" for the chosen map he lacks; no wire message yet
+            SetPassword  // host only; `text` = the room password, empty removes it
         };
 
         Kind kind = Kind::Players;

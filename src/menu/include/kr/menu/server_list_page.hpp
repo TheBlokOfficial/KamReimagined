@@ -108,13 +108,24 @@ namespace kr::menu {
         bool internet = false;
     };
 
-    // Host: a Create button of the Create Server window was pressed; read hostRequest(). Joining a room
-    // and the Find window's Connect are handled inside the page and report no action.
-    enum class ServerListAction : std::uint8_t { None, Back, Host };
+    // The room a join aims at: a listed room, or the address typed in the Find window (whose room number
+    // is -1 for "any room").
+    struct JoinTarget {
+        std::string address;
+        int port = 0;
+        int roomId = 0;
+    };
+
+    // Host: a Create button of the Create Server window was pressed; read hostRequest().
+    // Join: a join passed the name check and the page is busy "Connecting"; read joinTarget().
+    // PasswordJoin: the Password window's Join (or Enter); read joinPassword(), empty is valid.
+    // PasswordCancel: the Password window was cancelled (or Esc); the pending join must be dropped.
+    enum class ServerListAction : std::uint8_t { None, Back, Host, Join, PasswordJoin, PasswordCancel };
 
     // The multiplayer server list page: announcements, the player's name and status, the list of rooms,
-    // its buttons and the Create Server, Find Server and Password windows. There is no network yet, so the
-    // rooms come from setRooms, a refresh finds none and every join ends in "Connection failed".
+    // its buttons and the Create Server, Find Server and Password windows. The page only reports a join;
+    // the owner of the connection answers with showJoinFailure, showPassword or by leaving the page.
+    // Rooms come from setRooms; a refresh finds none until a source exists.
     class ServerListPage {
     public:
         // The player name and the Create and Find fields start from memory.
@@ -132,9 +143,19 @@ namespace kr::menu {
             return tree.editText(m_playerName);
         }
 
-        // Opens the Password window, as when a joined room asks for one; its Join and Cancel end in the
-        // status line. Nothing opens it yet because no server answers.
+        // Opens the Password window, as when a joined room asks for one; the page stays busy "Connecting".
+        // The window's Join reports PasswordJoin, its Cancel reports PasswordCancel and shows "Ready".
         void showPassword(ui::UiTree& tree) { m_windows.open(tree, ServerWindow::Password); }
+
+        // The target of the last Join action.
+        [[nodiscard]] const JoinTarget& joinTarget() const noexcept { return m_joinTarget; }
+
+        // The text typed in the Password window at its last Join; it is not remembered anywhere.
+        [[nodiscard]] const std::string& joinPassword() const noexcept { return m_joinPassword; }
+
+        // A join ended without a room: closes the Password window and shows "Connection failed: <reason>"
+        // in yellow, not busy. An empty `reason` shows the text with no reason.
+        void showJoinFailure(ui::UiTree& tree, const std::string& reason);
 
         // Writes the six remembered fields as the edits show them now into memory; the other fields stay.
         void storeFields(const ui::UiTree& tree, data::MenuMemory& memory) const;
@@ -173,8 +194,10 @@ namespace kr::menu {
         ServerListAction updateWindows(ui::UiTree& tree, const ui::UiUpdate& update);
         // Checks the player's name; on a failure shows its message in the status line and returns false.
         [[nodiscard]] bool nameAccepted(ui::UiTree& tree);
-        // Joins the selected room or the typed address: no network, so it fails with a status message.
-        void attemptJoin(ui::UiTree& tree);
+        // Checks the name, then shows "Connecting" and takes `target`; false when the name was refused.
+        [[nodiscard]] bool attemptJoin(ui::UiTree& tree, JoinTarget target);
+        // Joins the selected room; None when nothing is selected or the name was refused.
+        [[nodiscard]] ServerListAction joinSelected(ui::UiTree& tree);
         void fillList(ui::UiTree& tree);
         // Fills the details panel from the selected room, or clears it without a selection or players.
         void showDetails(ui::UiTree& tree);
@@ -215,6 +238,9 @@ namespace kr::menu {
         std::string m_refreshingText;
         std::string m_noServersText;
         std::string m_connectionFailedText;
+        std::string m_connectingText;
+        std::string m_joinPassword;
+        JoinTarget m_joinTarget;
         std::vector<std::string> m_reservedNames; // closed, open and AI slots: no player may take them
         std::string m_nameBlankText;
         std::string m_nameReservedText; // with a %s

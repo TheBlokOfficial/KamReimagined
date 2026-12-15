@@ -59,6 +59,7 @@ namespace kr::menu {
         constexpr std::uint32_t kJoinText = 525;
         constexpr std::uint32_t kRefreshingText = 528;
         constexpr std::uint32_t kConnectionFailedText = 351;
+        constexpr std::uint32_t kConnectingText = 526;
         constexpr std::uint32_t kNameBlankText = 348;
         constexpr std::uint32_t kNameTooLongText = 349;
         constexpr std::uint32_t kNameIllegalText = 350;
@@ -269,6 +270,7 @@ namespace kr::menu {
           m_closedText(texts.text(kClosedText)), m_readyText(texts.text(kReadyText)),
           m_refreshingText(texts.text(kRefreshingText)), m_noServersText(texts.text(kNoServersText)),
           m_connectionFailedText(texts.text(kConnectionFailedText, texts.text(data::kTextNoNetwork))),
+          m_connectingText(texts.text(kConnectingText)),
           m_reservedNames{texts.text(kClosedText), texts.text(kOpenSlotText),
                           texts.text(kClassicAiPlayerText), texts.text(kAdvancedAiPlayerText)},
           m_nameBlankText(texts.text(kNameBlankText)), m_nameReservedText(texts.text(kNameReservedText)),
@@ -550,14 +552,23 @@ namespace kr::menu {
             m_windows.close(tree);
             return ServerListAction::Host;
         }
-        case WindowEvent::Connect:
+        case WindowEvent::Connect: {
             m_windows.setFindPort(tree, portFieldText(m_windows.findPort(tree)));
-            attemptJoin(tree);
+            JoinTarget target{.address = m_windows.findAddress(tree),
+                              .port = parsePort(m_windows.findPort(tree)).value_or(kDefaultServerPort),
+                              .roomId = roomFromText(m_windows.findRoom(tree))};
+            if (attemptJoin(tree, std::move(target))) {
+                return ServerListAction::Join;
+            }
             break;
+        }
         case WindowEvent::PasswordCancel:
             setStatus(tree, m_readyText, kGreen, false);
-            break;
+            return ServerListAction::PasswordCancel;
         case WindowEvent::PasswordOk:
+            // The window is closed but its field keeps the text until the next open.
+            m_joinPassword = m_windows.password(tree);
+            return ServerListAction::PasswordJoin;
         case WindowEvent::Closed:
         case WindowEvent::None:
             break;
@@ -594,12 +605,33 @@ namespace kr::menu {
         return false;
     }
 
-    void ServerListPage::attemptJoin(ui::UiTree& tree) {
+    bool ServerListPage::attemptJoin(ui::UiTree& tree, JoinTarget target) {
         remember(tree);
         if (!nameAccepted(tree)) {
-            return;
+            return false;
         }
-        setStatus(tree, m_connectionFailedText, kYellow, false);
+        m_joinTarget = std::move(target);
+        setStatus(tree, m_connectingText, kGreen, true);
+        return true;
+    }
+
+    void ServerListPage::showJoinFailure(ui::UiTree& tree, const std::string& reason) {
+        m_windows.close(tree);
+        std::string text = m_connectionFailedText;
+        if (const std::size_t at = text.find("%s"); at != std::string::npos) {
+            text.replace(at, 2, reason);
+        }
+        setStatus(tree, text, kYellow, false);
+    }
+
+    ServerListAction ServerListPage::joinSelected(ui::UiTree& tree) {
+        const ServerRoom* room = selectedRoom();
+        if (room == nullptr) {
+            return ServerListAction::None;
+        }
+        return attemptJoin(tree, {.address = room->address, .port = room->port, .roomId = room->roomId})
+                   ? ServerListAction::Join
+                   : ServerListAction::None;
     }
 
     void ServerListPage::fillList(ui::UiTree& tree) {
@@ -652,8 +684,7 @@ namespace kr::menu {
         }
         for (const ui::UiListActivate& activate : update.activations) {
             if (activate.control == m_list && tree.control(m_join).enabled) {
-                attemptJoin(tree);
-                return ServerListAction::None;
+                return joinSelected(tree);
             }
         }
         if (input.wasPressed(platform::Key::F5)) {
@@ -673,7 +704,7 @@ namespace kr::menu {
             } else if (click.control == m_find) {
                 m_windows.open(tree, ServerWindow::Find);
             } else if (click.control == m_join) {
-                attemptJoin(tree);
+                return joinSelected(tree);
             }
         }
         return ServerListAction::None;
