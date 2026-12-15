@@ -74,7 +74,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
 | 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu | ? | | | |
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick | ? | | | |
-| P1 | 8.1 | `tools/package.ps1` odmawia pakowania z brudnego drzewa (paczki release odrzucają buildy dirty) ([mapa](recon/net8-recon/P1-map.md)) | 45/20 | w toku | 191 | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
