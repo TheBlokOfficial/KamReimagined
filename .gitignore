@@ -27,6 +27,7 @@ tools/toolchain.local.ps1
 # Claude Code local settings
 /.claude/settings.local.json
 /.claude/worktrees/
+/.claude/slots/
 
 # CLion build dirs
 /cmake-build-*/

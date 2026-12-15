@@ -1,4 +1,4 @@
-# Creates or resets one of the three persistent agent worktree slots, D:\Projekty\KamReimagined-slot1..3.
+# Creates or resets one of the three persistent agent worktree slots, <repo root>/.claude/slots/slot1..3.
 #
 # A slot keeps its path and its build/ directory for good, so its objects stay warm and the absolute __FILE__ paths in
 # them stay identical for ccache. Between tasks only the branch changes; build/ is never deleted.
@@ -15,19 +15,20 @@ param(
     [switch]$Release,
     [string]$From = "main",
     [switch]$Force,
-    [string]$MainCheckout = "D:/Projekty/KamReimagined"
+    [string]$MainCheckout = (Split-Path -Parent $PSScriptRoot)
 )
 
 $ErrorActionPreference = "Stop"
 if (-not $Release -and -not $Branch) { throw "give -Branch <name> to claim the slot or -Release to free it" }
 
-$path = "$MainCheckout-slot$Slot"
+$path = Join-Path $MainCheckout ".claude/slots/slot$Slot"
 function Invoke-Git {
     git -C $path @args
     if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed in $path" }
 }
 
 if (-not (Test-Path $path)) {
+    New-Item -ItemType Directory -Force (Join-Path $MainCheckout ".claude/slots") | Out-Null
     git -C $MainCheckout worktree add --detach $path main
     if ($LASTEXITCODE -ne 0) { throw "git worktree add failed" }
 }
