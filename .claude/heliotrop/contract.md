@@ -27,7 +27,7 @@ building, testing and fixing on top of the lines.
 A slice is small and stays in one subsystem.
 
 **Where implementers work.** In the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a
-persistent slot `D:\Projekty\KamReimagined-slotN` (N = 1–3), which the orchestrator prepares with
+persistent slot `.claude/slots/slotN` in the project (N = 1–3), which the orchestrator prepares with
 `tools/slot.ps1 -Slot N -Branch <branch>` and names in the brief as the working directory. Never the Agent tool's
 worktree isolation. Up to three implementers run in parallel, each in its own slot, when their files are disjoint.
 
