@@ -334,6 +334,8 @@ namespace kr::menu {
             join.address = target.address;
             join.port = target.port;
             join.roomId = target.roomId;
+            join.playerName = m_serverList.playerName(m_tree);
+            join.flagSprite = m_hostFlagSprite;
             return join;
         }
         case ServerListAction::PasswordJoin: {

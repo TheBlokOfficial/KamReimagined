@@ -1,6 +1,7 @@
 #include "shell.hpp"
 
 #include "content_scenario_driver.hpp"
+#include "join_text.hpp"
 #include "map_path.hpp"
 #include "speech_locale.hpp"
 
@@ -522,18 +523,33 @@ namespace kr::game {
                 for (const menu::LobbyRequest& lobbyRequest : request.lobby) {
                     m_lobby->send(lobbyRequest);
                 }
+            } else if (m_remote) {
+                for (const menu::LobbyRequest& lobbyRequest : request.lobby) {
+                    m_remote->send(lobbyRequest);
+                }
             }
             break;
         case menu::MenuRequest::Kind::JoinRequested:
-            // Nothing connects yet: the page gets Remake's failure so it does not stay busy.
-            m_menu->showJoinFailure(m_ui->texts().text(data::kTextNoNetwork));
+            startJoin(request);
             break;
         case menu::MenuRequest::Kind::JoinPassword:
+            if (m_join && m_join->state() == JoinState::AwaitingPassword) {
+                m_passwordShown = false;
+                m_join->submitPassword(request.password, nowMs());
+            }
+            break;
         case menu::MenuRequest::Kind::JoinCancelled:
+            if (m_join) {
+                m_join->cancel();
+                m_join.reset();
+                m_passwordShown = false;
+            }
             break;
         case menu::MenuRequest::Kind::None:
             break;
         }
+        joinFrame();
+        remoteLobbyFrame();
         if (lobbyFrame()) {
             m_menuCampaign.reset();
             return Transition::startMission();
@@ -646,7 +662,114 @@ namespace kr::game {
         return std::nullopt;
     }
 
+    std::uint64_t Shell::nowMs() const {
+        return static_cast<std::uint64_t>(m_clock.nowNs() / 1'000'000);
+    }
+
+    void Shell::startJoin(const menu::MenuRequest& request) {
+        m_join.reset();
+        m_remote.reset();
+        m_passwordShown = false;
+        if (!m_rulesFingerprint && playerMode()) {
+            m_menu->showJoinFailure("game data unavailable");
+            return;
+        }
+        if (!m_enet) {
+            m_enet.emplace();
+        }
+        if (!m_enet->ok()) {
+            m_menu->showJoinFailure("network unavailable");
+            return;
+        }
+        constexpr net::PeerId kHostPeer = 1;
+        if (request.port <= 0 || request.port > 65535) {
+            m_menu->showJoinFailure("invalid port");
+            return;
+        }
+        std::unique_ptr<net::EnetTransport> transport = net::EnetTransport::connect(
+            *m_enet, kHostPeer, request.address, static_cast<std::uint16_t>(request.port));
+        if (!transport) {
+            m_menu->showJoinFailure("address " + request.address + " does not resolve");
+            return;
+        }
+        m_joinTarget = {.address = request.address, .port = request.port};
+        m_join.emplace(std::move(transport), kHostPeer,
+                       net::LobbyJoin{.name = request.playerName,
+                                      .flag = static_cast<std::uint32_t>(request.flagSprite),
+                                      .label = core::versionLabel(),
+                                      .rulesFingerprint = m_rulesFingerprint.value_or(0)},
+                       nowMs());
+    }
+
+    void Shell::joinFrame() {
+        if (!m_join) {
+            return;
+        }
+        m_join->poll(nowMs());
+        switch (m_join->state()) {
+        case JoinState::Connecting:
+            break;
+        case JoinState::AwaitingPassword:
+            if (!m_passwordShown) {
+                m_passwordShown = true;
+                m_menu->showJoinPassword();
+            }
+            break;
+        case JoinState::Failed:
+            m_menu->showJoinFailure(joinFailureText(*m_join->error(), m_ui->texts(), core::versionLabel()));
+            m_join.reset();
+            m_passwordShown = false;
+            break;
+        case JoinState::Cancelled:
+            m_join.reset();
+            m_passwordShown = false;
+            break;
+        case JoinState::Joined: {
+            JoinedLink link = *m_join->takeLink();
+            m_join.reset();
+            m_passwordShown = false;
+            m_remote.emplace(std::move(link), m_mpMaps.maps(), m_ui->texts().text(kLocationText),
+                             [](const content::MapEntry& map) { return content::mapContentHash(map); });
+            const std::string address = m_joinTarget.address;
+            m_menu->showLobby(menu::LobbyRole::Guest,
+                              {.serverName = address + ":" + std::to_string(m_joinTarget.port),
+                               .roomIndex = 0,
+                               .address = address,
+                               .port = m_joinTarget.port,
+                               .description = {},
+                               .password = {}},
+                              m_remote->players(), true);
+            break;
+        }
+        }
+    }
+
+    void Shell::remoteLobbyFrame() {
+        if (!m_remote) {
+            return;
+        }
+        for (LobbyEvent& event : m_remote->poll()) {
+            if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
+                m_menu->setLobbyPlayers(std::move(*players));
+            } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
+                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
+            }
+        }
+        if (m_remote->left()) {
+            const std::string text = joinFailureText({.kind = *m_remote->left()}, m_ui->texts(), {});
+            m_log.log(core::LogLevel::Info, "left the remote lobby: {}", text);
+            dropLobby();
+            m_menu->showLobbyEnded(text);
+        }
+    }
+
     void Shell::dropLobby() {
+        m_join.reset();
+        m_passwordShown = false;
+        if (m_remote) {
+            m_remote->leave();
+            m_remote.reset();
+        }
         m_router.reset();
         m_devGuest.reset();
         m_lobby.reset();

@@ -49,6 +49,8 @@ namespace kr::menu {
         std::string address;               // for JoinRequested
         int port = 0;                      // for JoinRequested and LobbyOpened
         int roomId = 0;                    // for JoinRequested
+        std::string playerName;            // for JoinRequested: the name typed on the server list
+        int flagSprite = 0;                // for JoinRequested: the player's flag, guiMain sprite
         std::string password;              // for JoinPassword
     };
 

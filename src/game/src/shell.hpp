@@ -2,8 +2,10 @@
 
 #include "dev_guest.hpp"
 #include "game_ui.hpp"
+#include "join_flow.hpp"
 #include "lobby_session.hpp"
 #include "match_screen.hpp"
+#include "remote_lobby.hpp"
 #include "startup_assets.hpp"
 #include "transition.hpp"
 
@@ -74,8 +76,16 @@ namespace kr::game {
         // match can be reproduced), else a fresh draw. Only the room's owner calls it, so every peer still
         // gets one seed, through MatchStart.
         [[nodiscard]] std::uint64_t roomEntropy() const;
-        // Drops the lobby room and its test guest.
+        // Drops the lobby room and its test guest, or the guest's remote lobby and a join under way.
         void dropLobby();
+        // The monotonic clock in milliseconds, for the join's timeout.
+        [[nodiscard]] std::uint64_t nowMs() const;
+        // Starts joining the room the server list asked for; a failure to even start is shown on the list.
+        void startJoin(const menu::MenuRequest& request);
+        // Advances the join under way and, once joined, enters the remote lobby.
+        void joinFrame();
+        // Passes the host's answers to the guest's lobby page; the lobby ends when the host link does.
+        void remoteLobbyFrame();
         // Listens for the freshly opened lobby on `port` and wires the router; on failure returns the reason
         // and leaves no router or listener.
         [[nodiscard]] std::optional<std::string> startHosting(int port);
@@ -179,6 +189,16 @@ namespace kr::game {
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.
         std::optional<DevGuest> m_devGuest;
+        // The join the player started from the server list, and the lobby it ends in; declared after the
+        // library, which their transports must not outlive. Never both at once. Joining runs no match: a
+        // guest's Start is not wired yet.
+        std::optional<JoinFlow> m_join;
+        bool m_passwordShown = false; // the join's Password window is open
+        struct JoinTarget {
+            std::string address;
+            int port = 0;
+        } m_joinTarget; // where the join under way connects, for the lobby's title
+        std::optional<RemoteLobby> m_remote;
         // The only reader of the hosted lobby's endpoints (the owner's, the guest's, the listener's);
         // destroyed before all of them.
         std::optional<host::PeerRouter> m_router;
