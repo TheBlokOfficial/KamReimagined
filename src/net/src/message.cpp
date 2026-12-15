@@ -130,6 +130,7 @@ namespace kr::net {
             writer.writeU8(slot.color);
             writer.writeU32(slot.peer);
             writer.writeU8(slot.hand);
+            writer.writeString(slot.name);
         }
 
         MatchStartSlot readMatchSlot(core::BinaryReader& reader) {
@@ -140,6 +141,7 @@ namespace kr::net {
             slot.color = reader.readU8();
             slot.peer = reader.readU32();
             slot.hand = reader.readU8();
+            slot.name = readText(reader);
             checkTeamAndColor(reader, slot.team, slot.color);
             if (slot.location >= sim::kMaxPlayers || slot.hand >= sim::kMaxPlayers) {
                 reader.fail(core::ReadError::InvalidValue);
@@ -151,6 +153,9 @@ namespace kr::net {
             LobbyJoin join;
             join.name = readText(reader);
             join.flag = reader.readU32();
+            join.label = readText(reader);
+            join.rulesFingerprint = reader.readU64();
+            join.password = readText(reader);
             if (!reader.ok() || reader.remaining() != 0) {
                 return std::nullopt;
             }
@@ -159,7 +164,7 @@ namespace kr::net {
 
         std::optional<Message> decodeLobbyRequest(core::BinaryReader& reader) {
             LobbyRequest request;
-            request.kind = readEnum(reader, LobbyRequestKind::SetFlags);
+            request.kind = readEnum(reader, LobbyRequestKind::SetPassword);
             request.row = reader.readU8();
             request.value = reader.readU32();
             request.text = readText(reader);
@@ -195,6 +200,7 @@ namespace kr::net {
             }
             state.hostDoesSetup = reader.readBool();
             state.randomizeTeamLocations = reader.readBool();
+            state.locked = reader.readBool();
             const std::uint8_t count = readSlotCount(reader);
             for (std::uint8_t i = 0; i < count && reader.ok(); ++i) {
                 state.slots.push_back(readSlot(reader));
@@ -226,6 +232,14 @@ namespace kr::net {
             start.seed = reader.readU64();
             start.fightMode = reader.readBool();
             start.fog = reader.readBool();
+            start.owner = reader.readU32();
+            start.startId = reader.readU32();
+            start.inputDelay = reader.readU8();
+            start.speedTenths = reader.readU8();
+            if (start.inputDelay < kMinInputDelay || start.inputDelay > kMaxInputDelay ||
+                start.speedTenths < kMinSpeedTenths || start.speedTenths > kMaxSpeedTenths) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
             const std::uint8_t count = readSlotCount(reader);
             for (std::uint8_t i = 0; i < count && reader.ok(); ++i) {
                 start.slots.push_back(readMatchSlot(reader));
@@ -234,6 +248,74 @@ namespace kr::net {
                 return std::nullopt;
             }
             return start;
+        }
+
+        // Ends a decoder: the message is valid only when every byte was read without error.
+        std::optional<Message> finish(const core::BinaryReader& reader, Message message) {
+            if (!reader.ok() || reader.remaining() != 0) {
+                return std::nullopt;
+            }
+            return message;
+        }
+
+        template <typename Empty> std::optional<Message> decodeEmpty(const core::BinaryReader& reader) {
+            return finish(reader, Empty{});
+        }
+
+        std::optional<Message> decodeJoinRefused(core::BinaryReader& reader) {
+            JoinRefused refused;
+            refused.reason = readEnum(reader, JoinRefusedReason::NameTaken);
+            refused.hostLabel = readText(reader);
+            return finish(reader, refused);
+        }
+
+        std::optional<Message> decodeSnapshot(core::BinaryReader& reader) {
+            MatchSnapshot snapshot;
+            snapshot.startId = reader.readU32();
+            snapshot.rulesFingerprint = reader.readU64();
+            snapshot.mapKey = readText(reader);
+            snapshot.mapHash = reader.readU32();
+            snapshot.mode = reader.readU8();
+            const std::uint8_t count = reader.readU8();
+            if (count > sim::kMaxPlayers) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
+            for (std::uint8_t i = 0; i < count && reader.ok(); ++i) {
+                SnapshotHand hand;
+                hand.color = reader.readU32();
+                hand.tileX = reader.readI32();
+                hand.tileY = reader.readI32();
+                snapshot.hands.push_back(hand);
+            }
+            snapshot.stateHash = reader.readU64();
+            // The length is checked against the remaining bytes by readBytes, so the copy is bounded by the
+            // packet; the cap is checked before copying.
+            const std::span<const std::byte> world = reader.readBytes();
+            if (world.size() > kMaxSnapshotBytes) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
+            if (reader.ok()) {
+                snapshot.world.assign(world.begin(), world.end());
+            }
+            return finish(reader, std::move(snapshot));
+        }
+
+        std::optional<Message> decodeStartFailed(core::BinaryReader& reader) {
+            StartFailed failed;
+            failed.startId = reader.readU32();
+            failed.reason = readEnum(reader, StartFailedReason::Other);
+            return finish(reader, failed);
+        }
+
+        std::optional<Message> decodeStartAborted(core::BinaryReader& reader) {
+            StartAborted aborted;
+            aborted.row = reader.readU8();
+            if (aborted.row >= kMaxLobbySlots) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
+            aborted.reason = readEnum(reader, StartAbortedReason::PeerFailed);
+            aborted.failure = readEnum(reader, StartFailedReason::Other);
+            return finish(reader, aborted);
         }
 
     }
@@ -257,6 +339,9 @@ namespace kr::net {
         } else if (const auto* join = std::get_if<LobbyJoin>(&message)) {
             writer.writeString(join->name);
             writer.writeU32(join->flag);
+            writer.writeString(join->label);
+            writer.writeU64(join->rulesFingerprint);
+            writer.writeString(join->password);
         } else if (const auto* request = std::get_if<LobbyRequest>(&message)) {
             writer.writeU8(static_cast<std::uint8_t>(request->kind));
             writer.writeU8(request->row);
@@ -277,6 +362,7 @@ namespace kr::net {
             writer.writeU8(state.speedStep);
             writer.writeBool(state.hostDoesSetup);
             writer.writeBool(state.randomizeTeamLocations);
+            writer.writeBool(state.locked);
             writer.writeU8(static_cast<std::uint8_t>(state.slots.size()));
             for (const LobbySlotState& slot : state.slots) {
                 writeSlot(writer, slot);
@@ -285,17 +371,48 @@ namespace kr::net {
             writer.writeU8(line->senderRow);
             writer.writeU8(static_cast<std::uint8_t>(line->mode));
             writer.writeString(line->text);
-        } else {
-            const auto& start = std::get<MatchStart>(message);
-            writer.writeString(start.mapKey);
-            writer.writeU32(start.mapHash);
-            writer.writeU64(start.seed);
-            writer.writeBool(start.fightMode);
-            writer.writeBool(start.fog);
-            writer.writeU8(static_cast<std::uint8_t>(start.slots.size()));
-            for (const MatchStartSlot& slot : start.slots) {
+        } else if (const auto* start = std::get_if<MatchStart>(&message)) {
+            writer.writeString(start->mapKey);
+            writer.writeU32(start->mapHash);
+            writer.writeU64(start->seed);
+            writer.writeBool(start->fightMode);
+            writer.writeBool(start->fog);
+            writer.writeU32(start->owner);
+            writer.writeU32(start->startId);
+            writer.writeU8(start->inputDelay);
+            writer.writeU8(start->speedTenths);
+            writer.writeU8(static_cast<std::uint8_t>(start->slots.size()));
+            for (const MatchStartSlot& slot : start->slots) {
                 writeMatchSlot(writer, slot);
             }
+        } else if (const auto* refused = std::get_if<JoinRefused>(&message)) {
+            writer.writeU8(static_cast<std::uint8_t>(refused->reason));
+            writer.writeString(refused->hostLabel);
+        } else if (const auto* snapshot = std::get_if<MatchSnapshot>(&message)) {
+            writer.writeU32(snapshot->startId);
+            writer.writeU64(snapshot->rulesFingerprint);
+            writer.writeString(snapshot->mapKey);
+            writer.writeU32(snapshot->mapHash);
+            writer.writeU8(snapshot->mode);
+            writer.writeU8(static_cast<std::uint8_t>(snapshot->hands.size()));
+            for (const SnapshotHand& hand : snapshot->hands) {
+                writer.writeU32(hand.color);
+                writer.writeI32(hand.tileX);
+                writer.writeI32(hand.tileY);
+            }
+            writer.writeU64(snapshot->stateHash);
+            writer.writeBytes(snapshot->world);
+        } else if (const auto* loaded = std::get_if<MatchLoaded>(&message)) {
+            writer.writeU32(loaded->startId);
+        } else if (const auto* failed = std::get_if<StartFailed>(&message)) {
+            writer.writeU32(failed->startId);
+            writer.writeU8(static_cast<std::uint8_t>(failed->reason));
+        } else if (const auto* aborted = std::get_if<StartAborted>(&message)) {
+            writer.writeU8(aborted->row);
+            writer.writeU8(static_cast<std::uint8_t>(aborted->reason));
+            writer.writeU8(static_cast<std::uint8_t>(aborted->failure));
+        } else if (const auto* done = std::get_if<TickDone>(&message)) {
+            writer.writeU64(done->ticks);
         }
         return writer.takeBuffer();
     }
@@ -324,6 +441,28 @@ namespace kr::net {
             return decodeChatLine(reader);
         case 7:
             return decodeMatchStart(reader);
+        case 8:
+            return decodeEmpty<PasswordRequired>(reader);
+        case 9:
+            return decodeJoinRefused(reader);
+        case 10:
+            return decodeSnapshot(reader);
+        case 11: {
+            MatchLoaded loaded;
+            loaded.startId = reader.readU32();
+            return finish(reader, loaded);
+        }
+        case 12:
+            return decodeStartFailed(reader);
+        case 13:
+            return decodeStartAborted(reader);
+        case 14:
+            return decodeEmpty<MatchBegin>(reader);
+        case 15: {
+            TickDone done;
+            done.ticks = reader.readU64();
+            return finish(reader, done);
+        }
         default:
             return std::nullopt;
         }

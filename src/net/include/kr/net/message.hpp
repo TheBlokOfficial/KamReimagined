@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 3;
+    inline constexpr std::uint8_t kProtocolVersion = 4;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -51,6 +51,15 @@ namespace kr::net {
     // Highest game speed step of a lobby (the multiplier is 1 + step / 10).
     inline constexpr std::uint8_t kMaxLobbySpeedStep = 15;
 
+    // Bounds of a started match's input delay (ticks) and speed (tenths of the normal speed: 10 = 1.0x).
+    inline constexpr std::uint8_t kMinInputDelay = 2;
+    inline constexpr std::uint8_t kMaxInputDelay = 32;
+    inline constexpr std::uint8_t kMinSpeedTenths = 10;
+    inline constexpr std::uint8_t kMaxSpeedTenths = 25;
+
+    // Largest deflated world a MatchSnapshot carries, in bytes.
+    inline constexpr std::size_t kMaxSnapshotBytes = 16 * 1024 * 1024;
+
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
 
     // One row of the lobby as the host broadcasts it. `peer` is meaningful for Human rows only. `location` is
@@ -82,13 +91,18 @@ namespace kr::net {
         std::uint8_t speedStep = 0;
         bool hostDoesSetup = false;
         bool randomizeTeamLocations = false;
+        bool locked = false; // the room asks for a password
         std::vector<LobbySlotState> slots{};
     };
 
-    // A new peer introduces itself to the lobby.
+    // A new peer introduces itself to the lobby. `label` is the peer's build label, `rulesFingerprint` the
+    // fingerprint of its rules data, `password` the room password it tries (empty when it has none).
     struct LobbyJoin {
         std::string name{};
         std::uint32_t flag = 0;
+        std::string label{};
+        std::uint64_t rulesFingerprint = 0;
+        std::string password{};
     };
 
     enum class LobbyRequestKind : std::uint8_t {
@@ -109,6 +123,7 @@ namespace kr::net {
                      // its size
         SetFlags,    // owner only; value bit 0 = the host configures the players, bit 1 = random locations
                      // within teams
+        SetPassword, // owner only; text = the password, "" unlocks the room
     };
 
     // A peer's request to the host, validated against the state there. `row` and `value` are read per kind;
@@ -150,22 +165,98 @@ namespace kr::net {
         std::uint8_t color = 0;
         std::uint32_t peer = 0;
         std::uint8_t hand = 0;
+        std::string name{}; // the player's nickname (Human only)
     };
 
     // The host's order to every peer to start the match. `mapHash` is the content hash of the host's map: a
-    // peer whose map of that key hashes differently must refuse the start. At most kMaxLobbySlots slots.
+    // peer whose map of that key hashes differently must refuse the start. `owner` is the room's owner peer.
+    // `startId` names this start attempt; replies and the snapshot repeat it. `inputDelay` is in
+    // [kMinInputDelay, kMaxInputDelay] ticks, `speedTenths` in [kMinSpeedTenths, kMaxSpeedTenths]. At most
+    // kMaxLobbySlots slots.
     struct MatchStart {
         std::string mapKey{};
         std::uint32_t mapHash = 0;
         std::uint64_t seed = 0;
         bool fightMode = false;
         bool fog = false;
+        std::uint32_t owner = 0;
+        std::uint32_t startId = 0;
+        std::uint8_t inputDelay = kMinInputDelay;
+        std::uint8_t speedTenths = kMinSpeedTenths;
         std::vector<MatchStartSlot> slots{};
+    };
+
+    // Why the host refuses a join; the values are wire-visible and only appended.
+    enum class JoinRefusedReason : std::uint8_t { WrongVersion, DataFiles, RoomFull, NameTaken };
+
+    // The host asks the joining peer for the room password (the room is locked and the join carried none or a
+    // wrong one).
+    struct PasswordRequired {};
+
+    // The host refuses a join. `hostLabel` is the host's build label (shown with WrongVersion).
+    struct JoinRefused {
+        JoinRefusedReason reason = JoinRefusedReason::WrongVersion;
+        std::string hostLabel{};
+    };
+
+    // One hand of the start snapshot: its colour (0xRRGGBB) and start tile.
+    struct SnapshotHand {
+        std::uint32_t color = 0;
+        std::int32_t tileX = 0;
+        std::int32_t tileY = 0;
+    };
+
+    // The world a start begins from, sent on the bulk lane to every remote human peer. The fields repeat the
+    // content start snapshot; `mode` is its mode value, `hands` has at most sim::kMaxPlayers entries,
+    // `stateHash` is the state hash at tick 0, `world` the deflated world of at most kMaxSnapshotBytes.
+    struct MatchSnapshot {
+        std::uint32_t startId = 0;
+        std::uint64_t rulesFingerprint = 0;
+        std::string mapKey{};
+        std::uint32_t mapHash = 0;
+        std::uint8_t mode = 0;
+        std::vector<SnapshotHand> hands{};
+        std::uint64_t stateHash = 0;
+        std::vector<std::byte> world{};
+    };
+
+    // A peer finished loading the start `startId`.
+    struct MatchLoaded {
+        std::uint32_t startId = 0;
+    };
+
+    // Why a peer refused or failed a start.
+    enum class StartFailedReason : std::uint8_t { Fingerprint, MapHash, StateHash, Decode, Other };
+
+    // A peer could not start the match `startId`.
+    struct StartFailed {
+        std::uint32_t startId = 0;
+        StartFailedReason reason = StartFailedReason::Other;
+    };
+
+    // Why a start was abandoned: a peer in `row` was lost, or it answered StartFailed (then `failure` says
+    // why).
+    enum class StartAbortedReason : std::uint8_t { PeerLost, PeerFailed };
+
+    // The host abandons the start; every peer returns to the lobby. `row` is the slot of the peer at fault.
+    struct StartAborted {
+        std::uint8_t row = 0;
+        StartAbortedReason reason = StartAbortedReason::PeerLost;
+        StartFailedReason failure = StartFailedReason::Other; // meaningful for PeerFailed
+    };
+
+    // Every peer loaded: the match begins at tick 0.
+    struct MatchBegin {};
+
+    // A peer reports its tick count after finishing a tick.
+    struct TickDone {
+        std::uint64_t ticks = 0;
     };
 
     // The alternative index is the wire kind, so alternatives are only ever appended.
     using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
-                                 LobbyChatLine, MatchStart>;
+                                 LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
+                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).
@@ -178,7 +269,9 @@ namespace kr::net {
     // does not decode, an Intent whose block is not exactly one command, a bundle whose ack count differs
     // from its command count, a lobby string or slot list over its bound, an enum or a team/colour/speed-step
     // value out of range, a slot location or hand not below sim::kMaxPlayers (a lobby slot's location may
-    // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots. Allocates at most in
+    // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots, an inputDelay or
+    // speedTenths outside its range, a snapshot with more than sim::kMaxPlayers hands or more than
+    // kMaxSnapshotBytes of world. Allocates at most in
     // proportion to `bytes`.
     [[nodiscard]] std::optional<Message> decodeMessage(std::span<const std::byte> bytes);
 
