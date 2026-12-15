@@ -92,6 +92,8 @@ namespace kr::game {
         // The match is a campaign mission: its results screen has Continue (to the campaign map).
         void setCampaign(bool campaign) noexcept { m_campaign = campaign; }
         void setFromLobby(bool fromLobby) noexcept { m_fromLobby = fromLobby; }
+        // The session's host (GameSession::host()); its address holds while the screen lives.
+        [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).

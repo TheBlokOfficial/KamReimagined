@@ -113,3 +113,27 @@ TEST_CASE("router routes the lobby messages of a local peer the room already hol
     CHECK(room.state().slots[0].name == "Owner");
     CHECK(sentTo(local, kOwner) > 0);
 }
+
+TEST_CASE("router's room refuses Promote, and allows it again once the router is gone", "[host]") {
+    LobbyRoom room(kOwner, noMaps, 1);
+    FakeTransport transport;
+    const Message promote = LobbyRequest{.kind = LobbyRequestKind::Promote, .row = 1, .value = 0, .text = {}};
+    {
+        PeerRouter router(room, kOwner);
+        router.addEndpoint(transport);
+        transport.feed(kOwner, ReceivedKind::Connected);
+        transport.feed(kGuest, ReceivedKind::Connected);
+        transport.feed(kOwner, ReceivedKind::Data, join("Owner"));
+        transport.feed(kGuest, ReceivedKind::Data, join("Guest"));
+        router.poll(0);
+        REQUIRE(room.state().slots[1].peer == kGuest);
+
+        const std::size_t refused = room.refused();
+        transport.feed(kOwner, ReceivedKind::Data, encodeMessage(promote));
+        router.poll(0);
+        CHECK(room.state().owner == kOwner);
+        CHECK(room.refused() == refused + 1);
+    }
+    room.receive(kOwner, promote);
+    CHECK(room.state().owner == kGuest);
+}

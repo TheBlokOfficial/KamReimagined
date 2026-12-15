@@ -16,7 +16,8 @@ namespace kr::game {
     // player menu's kick and mute, the map download bar) can be tried by hand. An ordinary peer of the room
     // over its own loopback pair: it joins as "Guest", marks itself ready once a map is chosen, and answers
     // every chat line another peer posts with one "Echo: <text>" line (never to its own lines, so no loop).
-    // It never plays the match and sends no intent. Not sim state.
+    // It never plays the match and sends no intent: a start snapshot is answered at once with MatchLoaded, so
+    // the host's start goes on, and the guest's hand idles. Not sim state.
     //
     // So that the map download can be tried by hand, the guest lacks each map it has not "downloaded" earlier
     // in its life (one lobby session): it reports the map missing (786432 bytes), waits 90 frames, sends 3072

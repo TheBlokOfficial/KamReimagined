@@ -50,8 +50,9 @@ namespace kr::host {
     // The router returns to Lobby when the room no longer is started (LobbyRoom::reopen).
     class PeerRouter {
     public:
-        // `room` must outlive the router; the router sets the room's delay source and clears it again when
-        // destroyed. `local` is the host's own player, whose session loads the start itself and registers it
+        // `room` must outlive the router; the router sets the room's delay source and refuses its Promote
+        // (the match runs on the host, whose player has to stay the owner), and undoes both when destroyed.
+        // `local` is the host's own player, whose session loads the start itself and registers it
         // at the match's Host; none where every player is remote (a server). `entropy` gives the room its
         // entropy when an aborted start reopens it; without one, the clock reading of that poll() is used.
         explicit PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local = std::nullopt,

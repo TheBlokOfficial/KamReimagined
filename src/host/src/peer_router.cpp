@@ -35,10 +35,12 @@ namespace kr::host {
         m_room.setDelaySource([this](int speedTenths, std::span<const net::PeerId> humans) {
             return inputDelay(speedTenths, m_rtt.maxRttMs(humans), humans.size());
         });
+        m_room.setPromoteAllowed(false);
     }
 
     PeerRouter::~PeerRouter() {
         m_room.setDelaySource({});
+        m_room.setPromoteAllowed(true);
     }
 
     void PeerRouter::addEndpoint(net::Transport& transport) {

@@ -141,6 +141,7 @@ namespace kr::menu {
         void addLobbyChatLine(int senderRow, ChatMode mode, std::string_view text) {
             m_lobby.addChatLine(m_tree, senderRow, mode, text);
         }
+        void addLobbySystemLine(std::string line) { m_lobby.addSystemLine(m_tree, std::move(line)); }
         [[nodiscard]] const LobbyPlayers& lobbyPlayers() const noexcept { return m_lobby.players(); }
 
         // From now on the server list's Host opens the lobby in external mode and update() reports it with

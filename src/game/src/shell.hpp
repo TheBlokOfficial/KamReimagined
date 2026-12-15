@@ -70,8 +70,15 @@ namespace kr::game {
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
         // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
-        // request is then in m_menuRequest; the room stays for the match.
+        // request is then in m_menuRequest and its MatchStart in m_netStart; the room stays for the match.
         [[nodiscard]] bool lobbyFrame();
+        // Polls the hosted lobby's router once: logs the peers it lost and, when a start was abandoned,
+        // returns to the lobby page (abortToLobby).
+        void serviceRouter();
+        // Ends the network start under way after the router abandoned it (`aborts`, which may be empty):
+        // drops the match waiting for MatchBegin or the pending start, shows the reopened lobby and, per
+        // abort, a chat line naming the player at fault and why; the host's log gets the same.
+        void abortToLobby(const std::vector<host::StartAbort>& aborts);
         // The entropy a lobby room draws its locations and match seeds from: --seed when given (so a lobby
         // match can be reproduced), else a fresh draw. Only the room's owner calls it, so every peer still
         // gets one seed, through MatchStart.
@@ -92,7 +99,10 @@ namespace kr::game {
         // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy.
         void returnToLobby();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
-        // world cannot be made. pageText then holds the message for the menu's error page.
+        // world cannot be made. pageText then holds the message for the menu's error page. A start of the
+        // hosted lobby (m_netStart) is packed into the start snapshot and played from its loaded world, and
+        // handed to the router; when it fails, the start is abandoned back to the lobby and the call still
+        // returns true.
         [[nodiscard]] bool startMatch(std::string& pageText);
         // Continues the save at `path`; false with the message for the menu's error page.
         [[nodiscard]] bool loadMatch(const std::filesystem::path& path, std::string& pageText);
@@ -106,12 +116,14 @@ namespace kr::game {
             NoticeLog notices;
         };
         // The part of starting a match both a new and a loaded one share: colours, session, input, screen.
+        // `inputDelay` and `speedTenths` go to the session's host (GameSession's constructor).
         void enterMatch(sim::World world, data::SavedTerrainLook look,
                         const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                         std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                         const std::string& description, std::optional<RestoredStart> restored,
                         const std::string& missionPath, std::vector<ai::Assignment> controllers = {},
-                        std::optional<sim::TilePos> startTile = std::nullopt);
+                        std::optional<sim::TilePos> startTile = std::nullopt, std::uint32_t inputDelay = 1,
+                        int speedTenths = host::kNormalSpeed);
         // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         void closeMatch();
@@ -186,6 +198,11 @@ namespace kr::game {
         // match does: its end then reopens the lobby.
         bool m_lobbyStartPending = false;
         bool m_matchFromLobby = false;
+        // The room's MatchStart of the hosted lobby's start under way, from the room's Start until MatchBegin
+        // or the start's abort; none otherwise (a Restart included, which runs on this machine alone).
+        std::optional<net::MatchStart> m_netStart;
+        // The match is built and waits for MatchBegin: the menu's loading page is shown instead of it.
+        bool m_awaitingBegin = false;
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.
         std::optional<DevGuest> m_devGuest;

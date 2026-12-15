@@ -94,6 +94,10 @@ namespace kr::host {
         // Sets what chooses D at Start; an empty source stamps net::kMinInputDelay.
         void setDelaySource(LobbyDelaySource source) { m_delaySource = std::move(source); }
 
+        // Allows or refuses the owner's Promote (allowed until set). A network room refuses it: the match
+        // runs on the machine that hosts the room, so its owner has to stay the host's own player.
+        void setPromoteAllowed(bool allowed) noexcept { m_promoteAllowed = allowed; }
+
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
         // across all transports. `transport` must outlive the room and the Host it is handed over to. Returns
         // false, registering nothing, for a banned or an already registered peer.
@@ -177,6 +181,7 @@ namespace kr::host {
         LobbyDelaySource m_delaySource;
         std::uint32_t m_startId = 0; // the id of the last Start
         std::size_t m_refused = 0;
+        bool m_promoteAllowed = true;
     };
 
 }

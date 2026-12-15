@@ -1110,13 +1110,13 @@ namespace kr::game {
                            std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                            const std::string& description, std::optional<RestoredStart> restored,
                            const std::string& missionPath, std::vector<ai::Assignment> controllers,
-                           std::optional<sim::TilePos> startTile) {
+                           std::optional<sim::TilePos> startTile, std::uint32_t inputDelay, int speedTenths) {
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
         }
         GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
-                            std::move(look), m_assets.sim.unitDat);
+                            std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths);
         session.setPlayerColors(playerColors);
         if (driver) {
             session.setScenarioDriver(std::move(driver));

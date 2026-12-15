@@ -361,7 +361,8 @@ namespace kr::host {
         case net::LobbyRequestKind::Ban:
         case net::LobbyRequestKind::Promote: {
             if (!rowValid || !isHuman(m_state.slots[request.row]) ||
-                m_state.slots[request.row].peer == m_owner) {
+                m_state.slots[request.row].peer == m_owner ||
+                (request.kind == net::LobbyRequestKind::Promote && !m_promoteAllowed)) {
                 return false;
             }
             const net::PeerId target = m_state.slots[request.row].peer;
