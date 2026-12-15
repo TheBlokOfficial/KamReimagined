@@ -289,7 +289,7 @@ TEST_CASE("lobby room reopens after its match with the choices kept, the guests 
     CHECK(fixture.room.matchStart()->seed != firstSeed);
 }
 
-TEST_CASE("lobby room hands every human peer to the match host with its hand", "[host]") {
+TEST_CASE("lobby room hands every remote human peer to the match host with its hand, paced", "[host]") {
     Room fixture;
     fixture.readyGuestOnMap();
     fixture.owner.send(request(LobbyRequestKind::Start));
@@ -299,7 +299,7 @@ TEST_CASE("lobby room hands every human peer to the match host with its hand", "
     static_cast<void>(fixture.guest.received());
 
     kr::host::Host host;
-    fixture.room.handOver(host);
+    fixture.room.handOver(host, kOwner);
     fixture.guest.send(Intent{.clientSeq = 3, .command = kr::sim::SetWareDistribution{}});
     host.poll();
     CHECK(host.dropped() == 0);
@@ -307,9 +307,14 @@ TEST_CASE("lobby room hands every human peer to the match host with its hand", "
     REQUIRE(turns.size() == 1);
     REQUIRE(turns[0].commands.size() == 1);
     CHECK(turns[0].commands[0].issued.hand == fixture.room.matchStart()->slots[1].hand);
-    // Both peers got the bundle, so both were registered.
-    CHECK(fixture.owner.received().size() == 1);
+    // Only the guest got the bundle: the local owner is registered by its own session.
+    CHECK(fixture.owner.received().empty());
     CHECK(fixture.guest.received().size() == 1);
+    // The guest is paced: tick 2 (D = 1) waits for its TickDone of tick 1.
+    CHECK_FALSE(host.mayRun(2));
+    fixture.guest.send(TickDone{.ticks = 1});
+    host.poll();
+    CHECK(host.mayRun(2));
 }
 
 TEST_CASE("lobby room kicks and bans a guest on the owner's request", "[host]") {

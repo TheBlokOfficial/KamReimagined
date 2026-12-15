@@ -482,11 +482,23 @@ namespace kr::host {
             seed = 1;
         }
 
+        std::vector<net::PeerId> humanPeers;
+        for (const std::size_t row : humans) {
+            humanPeers.push_back(m_state.slots[row].peer);
+        }
+        const int speedTenths = kNormalSpeed + m_state.speedStep;
+        const std::uint8_t delay = m_delaySource ? std::clamp(m_delaySource(speedTenths, humanPeers),
+                                                              net::kMinInputDelay, net::kMaxInputDelay)
+                                                 : net::kMinInputDelay;
         net::MatchStart matchStart{.mapKey = m_state.mapKey,
                                    .mapHash = m_state.mapHash,
                                    .seed = seed,
                                    .fightMode = m_state.fightMode,
                                    .fog = m_state.fog,
+                                   .owner = m_owner,
+                                   .startId = ++m_startId,
+                                   .inputDelay = delay,
+                                   .speedTenths = static_cast<std::uint8_t>(speedTenths),
                                    .slots = {}};
         for (const std::size_t row : humans) {
             const LobbySlotState& slot = m_state.slots[row];
@@ -495,7 +507,8 @@ namespace kr::host {
                                         .team = slot.team,
                                         .color = colors[row],
                                         .peer = slot.peer,
-                                        .hand = locations[row]});
+                                        .hand = locations[row],
+                                        .name = slot.name});
         }
         for (const LobbySlotState& slot : m_state.slots) {
             if (isHuman(slot)) {
@@ -601,13 +614,16 @@ namespace kr::host {
         broadcast();
     }
 
-    void LobbyRoom::handOver(Host& host) const {
+    void LobbyRoom::handOver(Host& host, std::optional<net::PeerId> local) const {
         if (!m_start) {
             return;
         }
         for (const net::MatchStartSlot& slot : m_start->slots) {
+            if (local == slot.peer) {
+                continue;
+            }
             if (const Peer* registered = findPeer(slot.peer)) {
-                host.addPeer(*registered->transport, registered->id, slot.hand);
+                host.addPeer(*registered->transport, registered->id, slot.hand, true);
             }
         }
     }

@@ -2,6 +2,8 @@
 #include <kr/net/message.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <span>
 #include <utility>
 #include <variant>
 
@@ -15,9 +17,28 @@ namespace kr::host {
             return net::packDisconnectData(reason, net::kProtocolVersion);
         }
 
+        // The lobby row of `peer`'s Human slot; 0 when it holds none.
+        std::uint8_t rowOf(const net::LobbyState& state, net::PeerId peer) {
+            for (std::size_t row = 0; row < state.slots.size(); ++row) {
+                if (state.slots[row].kind == net::LobbySlotKind::Human && state.slots[row].peer == peer) {
+                    return static_cast<std::uint8_t>(row);
+                }
+            }
+            return 0;
+        }
+
     }
 
-    PeerRouter::PeerRouter(LobbyRoom& room) : m_room(room) {
+    PeerRouter::PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local,
+                           std::function<std::uint64_t()> entropy)
+        : m_room(room), m_local(local), m_entropy(std::move(entropy)) {
+        m_room.setDelaySource([this](int speedTenths, std::span<const net::PeerId> humans) {
+            return inputDelay(speedTenths, m_rtt.maxRttMs(humans), humans.size());
+        });
+    }
+
+    PeerRouter::~PeerRouter() {
+        m_room.setDelaySource({});
     }
 
     void PeerRouter::addEndpoint(net::Transport& transport) {
@@ -26,6 +47,9 @@ namespace kr::host {
 
     void PeerRouter::poll(std::uint64_t nowMs) {
         m_nowMs = nowMs;
+        if (m_phase != RouterPhase::Lobby && !m_room.started()) {
+            enterLobby();
+        }
         for (net::Transport* transport : m_endpoints) {
             for (const net::Received& received : transport->poll()) {
                 route(*transport, received);
@@ -45,10 +69,120 @@ namespace kr::host {
                 member.transport->disconnect(member.id, disconnectData(net::DisconnectReason::TimedOut));
             }
         }
+        // Only the lobby samples: D is fixed at Start from what was measured before it, and the frames the
+        // host's own Start blocks would read as latency.
+        if (m_phase == RouterPhase::Lobby) {
+            for (const Member& member : m_members) {
+                if (!member.closing) {
+                    m_rtt.sample(member.id, nowMs, member.transport->roundTripMs(member.id));
+                }
+            }
+        }
+    }
+
+    bool PeerRouter::startMatch(Host& host, net::MatchSnapshot snapshot) {
+        if (m_phase != RouterPhase::Start || m_host != nullptr) {
+            return false;
+        }
+        m_host = &host;
+        if (!m_starter->sendSnapshot(std::move(snapshot))) {
+            m_host = nullptr;
+            return false;
+        }
+        if (m_starter->begun()) {
+            enterMatch();
+        }
+        return true;
+    }
+
+    void PeerRouter::abortStart(net::StartFailedReason failure) {
+        if (m_phase != RouterPhase::Start) {
+            return;
+        }
+        m_starter->abort(m_local.value_or(0),
+                         {.row = m_local ? rowOf(m_room.state(), *m_local) : std::uint8_t{0},
+                          .reason = net::StartAbortedReason::PeerFailed,
+                          .failure = failure});
+        static_cast<void>(finishAbort(std::nullopt));
     }
 
     std::vector<PeerLoss> PeerRouter::takeLost() {
         return std::exchange(m_lost, {});
+    }
+
+    std::vector<StartAbort> PeerRouter::takeAborts() {
+        return std::exchange(m_aborts, {});
+    }
+
+    const PeerRouter::Member* PeerRouter::findMember(net::PeerId id) const {
+        const auto found = std::ranges::find(m_members, id, &Member::id);
+        return found == m_members.end() ? nullptr : &*found;
+    }
+
+    void PeerRouter::enterStart() {
+        const net::MatchStart& start = *m_room.matchStart();
+        std::vector<StartPeer> peers;
+        for (const net::MatchStartSlot& slot : start.slots) {
+            if (m_local == slot.peer) {
+                continue;
+            }
+            if (const Member* member = findMember(slot.peer)) {
+                peers.push_back({.transport = member->transport,
+                                 .peer = slot.peer,
+                                 .row = rowOf(m_room.state(), slot.peer)});
+            }
+        }
+        m_starter.emplace(start.startId, std::move(peers));
+        m_phase = RouterPhase::Start;
+    }
+
+    void PeerRouter::enterMatch() {
+        // MatchBegin went out first, so every peer holds it before the first turn the host seals for it.
+        m_room.handOver(*m_host, m_local);
+        m_handedOver.clear();
+        for (const net::MatchStartSlot& slot : m_room.matchStart()->slots) {
+            if (m_local != slot.peer) {
+                m_handedOver.push_back(slot.peer);
+            }
+        }
+        m_starter.reset();
+        m_phase = RouterPhase::Match;
+    }
+
+    bool PeerRouter::finishAbort(std::optional<net::PeerId> lost) {
+        m_aborts.push_back(*m_starter->aborted());
+        // In a started room removePeer broadcasts nothing, so the reopen sends the one state everybody
+        // returns to.
+        const bool removed = lost && m_room.removePeer(*lost);
+        m_room.reopen(m_entropy ? m_entropy() : m_nowMs);
+        enterLobby();
+        return removed;
+    }
+
+    void PeerRouter::enterLobby() {
+        m_starter.reset();
+        m_host = nullptr;
+        m_handedOver.clear();
+        m_phase = RouterPhase::Lobby;
+    }
+
+    bool PeerRouter::lose(net::PeerId peer) {
+        switch (m_phase) {
+        case RouterPhase::Start:
+            if (m_starter->peerLost(peer)) {
+                return finishAbort(peer);
+            }
+            break;
+        case RouterPhase::Match:
+            if (std::ranges::find(m_handedOver, peer) != m_handedOver.end()) {
+                static_cast<void>(m_host->peerLost(peer));
+            }
+            break;
+        case RouterPhase::Lobby:
+            break;
+        }
+        // In Match too, so the slot is open when the room reopens after the match.
+        return m_room.removePeer(peer);
     }
 
     bool PeerRouter::isMember(const net::Transport& transport, net::PeerId id) const {
@@ -63,8 +197,11 @@ namespace kr::host {
             if (isMember(transport, received.from)) {
                 break;
             }
-            if (m_room.addPeer(transport, received.from)) {
+            if (m_phase != RouterPhase::Lobby) {
+                transport.disconnect(received.from, disconnectData(net::DisconnectReason::GameInProgress));
+            } else if (m_room.addPeer(transport, received.from)) {
                 m_members.push_back({.transport = &transport, .id = received.from, .connectedMs = m_nowMs});
+                m_rtt.connected(received.from, m_nowMs);
             } else {
                 transport.disconnect(received.from, disconnectData(m_room.banned(received.from)
                                                                        ? net::DisconnectReason::Banned
@@ -77,24 +214,54 @@ namespace kr::host {
                 std::erase_if(m_members, [&](const Member& member) {
                     return member.transport == &transport && member.id == received.from;
                 });
+                m_rtt.removed(received.from);
             }
-            m_lost.push_back({.peer = received.from,
-                              .reason = received.reason,
-                              .removedFromRoom = registered && m_room.removePeer(received.from)});
+            const bool removed = registered && lose(received.from);
+            m_lost.push_back({.peer = received.from, .reason = received.reason, .removedFromRoom = removed});
             break;
         }
         case net::ReceivedKind::Data: {
             if (!isMember(transport, received.from)) {
                 break;
             }
-            const auto message = net::decodeMessage(received.bytes);
-            if (message && (std::holds_alternative<net::LobbyJoin>(*message) ||
-                            std::holds_alternative<net::LobbyRequest>(*message) ||
-                            std::holds_alternative<net::LobbyChatPost>(*message))) {
-                m_room.receive(received.from, *message);
+            if (const auto message = net::decodeMessage(received.bytes)) {
+                routeData(received.from, *message);
             }
             break;
         }
+        }
+    }
+
+    void PeerRouter::routeData(net::PeerId from, const net::Message& message) {
+        switch (m_phase) {
+        case RouterPhase::Lobby:
+            if (std::holds_alternative<net::LobbyJoin>(message) ||
+                std::holds_alternative<net::LobbyRequest>(message) ||
+                std::holds_alternative<net::LobbyChatPost>(message)) {
+                m_room.receive(from, message);
+                if (m_room.started()) {
+                    enterStart();
+                }
+            }
+            break;
+        case RouterPhase::Start:
+            if (std::holds_alternative<net::MatchLoaded>(message) ||
+                std::holds_alternative<net::StartFailed>(message)) {
+                m_starter->receive(from, message);
+                if (m_starter->aborted()) {
+                    static_cast<void>(finishAbort(std::nullopt));
+                } else if (m_starter->begun()) {
+                    enterMatch();
+                }
+            }
+            break;
+        case RouterPhase::Match:
+            if ((std::holds_alternative<net::Intent>(message) ||
+                 std::holds_alternative<net::TickDone>(message)) &&
+                std::ranges::find(m_handedOver, from) != m_handedOver.end()) {
+                m_host->receive(from, message);
+            }
+            break;
         }
     }
 

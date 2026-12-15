@@ -256,6 +256,7 @@ kr_add_tests(host
         host/input_delay_test.cpp
         host/join_check_test.cpp
         host/lobby_room_test.cpp
+         host/match_start_test.cpp
         host/peer_router_test.cpp
         host/turn_inbox_test.cpp)
 

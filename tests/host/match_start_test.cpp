@@ -1,0 +1,289 @@
+#include <kr/host/host.hpp>
+#include <kr/host/lobby_room.hpp>
+#include <kr/host/peer_router.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
+#include <kr/net/message.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace {
+
+    using namespace kr::net;
+    using kr::host::Host;
+    using kr::host::LobbyMap;
+    using kr::host::LobbyRoom;
+    using kr::host::PeerRouter;
+    using kr::host::RouterPhase;
+
+    constexpr PeerId kOwner = 1; // the host's own player
+    constexpr PeerId kGuest = 5;
+    constexpr PeerId kOther = 6;
+    constexpr std::uint32_t kMapHash = 7;
+
+    std::optional<LobbyMap> lookup(std::string_view key) {
+        if (key == "Maps/Three") {
+            return LobbyMap{
+                .hash = kMapHash, .humanLocations = {0, 1, 2}, .blockTeams = false, .blockColors = false};
+        }
+        return std::nullopt;
+    }
+
+    struct Sent {
+        PeerId to;
+        Message message;
+        Lane lane;
+    };
+
+    // A transport the test feeds by hand; it records what was sent, on which lane, and every disconnect.
+    class FakeTransport final : public Transport {
+    public:
+        bool send(PeerId to, std::vector<std::byte> bytes, Lane lane) override {
+            const auto decoded = decodeMessage(bytes);
+            REQUIRE(decoded.has_value());
+            sent.push_back({to, *decoded, lane});
+            return true;
+        }
+        std::vector<Received> poll() override { return std::exchange(queued, {}); }
+        void disconnect(PeerId to, std::uint32_t data) override { disconnected.emplace_back(to, data); }
+        std::uint32_t roundTripMs(PeerId to) const override { return to == kOwner ? 0 : rtt; }
+
+        void feed(PeerId from, ReceivedKind kind) {
+            queued.push_back({.from = from, .bytes = {}, .kind = kind});
+        }
+        void feed(PeerId from, const Message& message) {
+            queued.push_back({.from = from, .bytes = encodeMessage(message), .kind = ReceivedKind::Data});
+        }
+
+        // The messages of kind T sent to `to`.
+        template <typename T> std::vector<std::pair<T, Lane>> sentTo(PeerId to) const {
+            std::vector<std::pair<T, Lane>> result;
+            for (const Sent& entry : sent) {
+                if (entry.to == to && std::holds_alternative<T>(entry.message)) {
+                    result.emplace_back(std::get<T>(entry.message), entry.lane);
+                }
+            }
+            return result;
+        }
+
+        std::uint32_t rtt = 400;
+        std::vector<Received> queued;
+        std::vector<Sent> sent;
+        std::vector<std::pair<PeerId, std::uint32_t>> disconnected;
+    };
+
+    LobbyRequest request(LobbyRequestKind kind, std::uint8_t row = 0, std::uint32_t value = 0,
+                         std::string text = {}) {
+        return LobbyRequest{.kind = kind, .row = row, .value = value, .text = std::move(text)};
+    }
+
+    // The owner (local) and two guests seated and ready on "Maps/Three", RTT sampled for 3 s; then a slotless
+    // peer 9 connects and the owner starts.
+    struct Fixture {
+        Fixture() {
+            for (const PeerId peer : {kOwner, kGuest, kOther}) {
+                transport.feed(peer, ReceivedKind::Connected);
+            }
+            transport.feed(kOwner, LobbyJoin{.name = "Owner", .flag = 1});
+            transport.feed(kGuest, LobbyJoin{.name = "Guest", .flag = 1});
+            transport.feed(kOther, LobbyJoin{.name = "Other", .flag = 1});
+            transport.feed(kOwner, request(LobbyRequestKind::SetMap, 0, kMapHash, "Maps/Three"));
+            transport.feed(kGuest, request(LobbyRequestKind::SetReady, 1, 1));
+            transport.feed(kOther, request(LobbyRequestKind::SetReady, 2, 1));
+            router.addEndpoint(transport);
+            for (std::uint64_t now = 0; now <= 3000; now += 1000) {
+                router.poll(now);
+            }
+            transport.feed(9, ReceivedKind::Connected);
+            router.poll(3500);
+        }
+
+        void start(std::uint64_t nowMs = 4000) {
+            transport.feed(kOwner, request(LobbyRequestKind::Start));
+            router.poll(nowMs);
+            REQUIRE(router.phase() == RouterPhase::Start);
+        }
+
+        LobbyRoom room{kOwner, lookup, 1};
+        FakeTransport transport;
+        PeerRouter router{room, kOwner, [] { return std::uint64_t{99}; }};
+    };
+
+    const std::uint32_t kGameInProgress =
+        packDisconnectData(DisconnectReason::GameInProgress, kProtocolVersion);
+
+}
+
+TEST_CASE(
+    "router runs a start: MatchStart, snapshot on the bulk lane, MatchBegin after every load, then the match",
+    "[host]") {
+    Fixture fixture;
+    fixture.start();
+    const MatchStart& start = *fixture.room.matchStart();
+    CHECK(start.owner == kOwner);
+    CHECK(start.startId == 1);
+    CHECK(start.speedTenths == 10);
+    CHECK(start.inputDelay == 4); // ceil(10 x (400 + 240) / 2000)
+    REQUIRE(start.slots.size() == 3);
+    CHECK(start.slots[1].name == "Guest");
+
+    // The slotless peer is disconnected at Start, and so is one that connects during it.
+    CHECK(fixture.transport.disconnected ==
+          std::vector<std::pair<PeerId, std::uint32_t>>{{9, kGameInProgress}});
+    fixture.transport.feed(9, ReceivedKind::Disconnected);
+    fixture.transport.feed(12, ReceivedKind::Connected);
+    fixture.router.poll(4100);
+    CHECK(fixture.router.phase() == RouterPhase::Start);
+    CHECK(fixture.transport.disconnected.back() == std::make_pair(PeerId{12}, kGameInProgress));
+
+    Host host(kr::host::TurnScheduler(start.inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{.mapKey = "Maps/Three", .mapHash = kMapHash}));
+    CHECK_FALSE(fixture.router.startMatch(host, MatchSnapshot{}));
+    for (const PeerId peer : {kGuest, kOther}) {
+        const auto snapshots = fixture.transport.sentTo<MatchSnapshot>(peer);
+        REQUIRE(snapshots.size() == 1);
+        CHECK(snapshots[0].first.startId == 1);
+        CHECK(snapshots[0].second == Lane::Bulk);
+    }
+    CHECK(fixture.transport.sentTo<MatchSnapshot>(kOwner).empty());
+
+    // A stale id and a repeated load count nothing.
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 0});
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.router.poll(4200);
+    CHECK(fixture.router.phase() == RouterPhase::Start);
+    CHECK(fixture.transport.sentTo<MatchBegin>(kGuest).empty());
+
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4300);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    CHECK(fixture.transport.sentTo<MatchBegin>(kGuest).size() == 1);
+    CHECK(fixture.transport.sentTo<MatchBegin>(kOther).size() == 1);
+    CHECK(fixture.transport.sentTo<MatchBegin>(kOwner).empty());
+
+    // The guests are paced players of the host, the owner is not registered by the handover.
+    static_cast<void>(host.seal(0));
+    CHECK_FALSE(host.mayRun(5));
+    fixture.transport.feed(kGuest, TickDone{.ticks = 1});
+    fixture.transport.feed(kOther, TickDone{.ticks = 1});
+    fixture.transport.feed(kGuest, Intent{.clientSeq = 3, .command = kr::sim::SetWareDistribution{}});
+    fixture.transport.feed(kOwner, Intent{.clientSeq = 4, .command = kr::sim::SetWareDistribution{}});
+    fixture.router.poll(4400);
+    CHECK(host.mayRun(5));
+    CHECK(host.scheduler().waiting() == 1);
+
+    // A loss in the match goes to the host.
+    fixture.transport.feed(kOther, ReceivedKind::Disconnected);
+    fixture.router.poll(4500);
+    const auto lost = host.takeLostPeers();
+    REQUIRE(lost.size() == 1);
+    CHECK(lost[0].peer == kOther);
+    CHECK(fixture.router.takeAborts().empty());
+
+    fixture.room.reopen(5);
+    fixture.router.poll(4600);
+    CHECK(fixture.router.phase() == RouterPhase::Lobby);
+}
+
+TEST_CASE("router aborts a start for everyone when a joiner fails to load it", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host;
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.sent.clear();
+
+    fixture.transport.feed(kGuest, StartFailed{.startId = 0, .reason = StartFailedReason::Decode});
+    fixture.router.poll(4100);
+    CHECK(fixture.router.phase() == RouterPhase::Start);
+
+    fixture.transport.feed(kGuest, StartFailed{.startId = 1, .reason = StartFailedReason::StateHash});
+    fixture.router.poll(4200);
+    CHECK(fixture.router.phase() == RouterPhase::Lobby);
+    CHECK_FALSE(fixture.room.started());
+    for (const PeerId peer : {kGuest, kOther}) {
+        const auto aborted = fixture.transport.sentTo<StartAborted>(peer);
+        REQUIRE(aborted.size() == 1);
+        CHECK(aborted[0].first.row == 1);
+        CHECK(aborted[0].first.reason == StartAbortedReason::PeerFailed);
+        CHECK(aborted[0].first.failure == StartFailedReason::StateHash);
+        CHECK(fixture.transport.sentTo<LobbyStateMsg>(peer).size() == 1); // the one reopen broadcast
+    }
+    CHECK(fixture.room.seated(kGuest));
+    const auto aborts = fixture.router.takeAborts();
+    REQUIRE(aborts.size() == 1);
+    CHECK(aborts[0].peer == kGuest);
+
+    // The next start has the next id, and a reply to the aborted one does not count.
+    fixture.transport.feed(kGuest, request(LobbyRequestKind::SetReady, 1, 1));
+    fixture.transport.feed(kOther, request(LobbyRequestKind::SetReady, 2, 1));
+    fixture.start(4500);
+    CHECK(fixture.room.matchStart()->startId == 2);
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 2});
+    fixture.router.poll(5000);
+    CHECK(fixture.router.phase() == RouterPhase::Start);
+}
+
+TEST_CASE("router aborts a start when a slot peer is lost, not when a slotless one is", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    fixture.transport.sent.clear();
+    fixture.transport.feed(9, ReceivedKind::Disconnected);
+    fixture.router.poll(4100);
+    CHECK(fixture.router.phase() == RouterPhase::Start);
+    CHECK(fixture.transport.sent.empty());
+
+    fixture.transport.feed(kOther, ReceivedKind::Disconnected);
+    fixture.router.poll(4200);
+    CHECK(fixture.router.phase() == RouterPhase::Lobby);
+    const auto aborted = fixture.transport.sentTo<StartAborted>(kGuest);
+    REQUIRE(aborted.size() == 1);
+    CHECK(aborted[0].first.row == 2);
+    CHECK(aborted[0].first.reason == StartAbortedReason::PeerLost);
+    CHECK(fixture.transport.sentTo<StartAborted>(kOther).empty());
+    CHECK(fixture.transport.sentTo<LobbyStateMsg>(kGuest).size() == 1);
+    CHECK_FALSE(fixture.room.seated(kOther));
+    const auto lost = fixture.router.takeLost();
+    REQUIRE(lost.size() == 2);
+    CHECK_FALSE(lost[0].removedFromRoom); // the slotless peer the room had already dropped
+    CHECK(lost[1].removedFromRoom);
+}
+
+TEST_CASE("start snapshot survives the wire form", "[host]") {
+    kr::content::StartSnapshot snapshot{.rulesFingerprint = 11,
+                                        .mapKey = "Maps/Three",
+                                        .mapHash = kMapHash,
+                                        .mode = kr::content::MissionMode::Fight,
+                                        .playerColors = {},
+                                        .startTiles = {},
+                                        .stateHash = 0x1234,
+                                        .world = {std::byte{1}, std::byte{2}}};
+    snapshot.playerColors[2] = {.r = 0x12, .g = 0x34, .b = 0x56};
+    snapshot.startTiles[2] = kr::sim::TilePos{.x = 0, .y = 17};
+    const auto decoded = decodeMessage(encodeMessage(kr::host::toMatchSnapshot(snapshot, 3)));
+    REQUIRE(decoded.has_value());
+    const MatchSnapshot& message = std::get<MatchSnapshot>(*decoded);
+    CHECK(message.startId == 3);
+    const auto back = kr::host::toStartSnapshot(message);
+    REQUIRE(back.has_value());
+    CHECK(back->rulesFingerprint == 11);
+    CHECK(back->mapKey == "Maps/Three");
+    CHECK(back->mode == kr::content::MissionMode::Fight);
+    CHECK(back->playerColors == snapshot.playerColors);
+    CHECK(back->startTiles == snapshot.startTiles);
+    CHECK(back->stateHash == 0x1234);
+    CHECK(back->world == snapshot.world);
+
+    MatchSnapshot badMode = message;
+    badMode.mode = 2;
+    CHECK_FALSE(kr::host::toStartSnapshot(badMode).has_value());
+}

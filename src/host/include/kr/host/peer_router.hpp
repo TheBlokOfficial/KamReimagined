@@ -1,12 +1,22 @@
 #pragma once
 
+#include <kr/host/host.hpp>
+#include <kr/host/input_delay.hpp>
 #include <kr/host/lobby_room.hpp>
+#include <kr/host/match_starter.hpp>
+#include <kr/net/message.hpp>
 #include <kr/net/transport.hpp>
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <vector>
 
 namespace kr::host {
+
+    // Which column of the dispatch table the router follows: the lobby; a start, from the room's Start until
+    // MatchBegin; the match, from MatchBegin until the room reopens.
+    enum class RouterPhase : std::uint8_t { Lobby, Start, Match };
 
     // A peer that left an endpoint of the router.
     struct PeerLoss {
@@ -16,29 +26,68 @@ namespace kr::host {
         bool removedFromRoom = false;
     };
 
-    // In network wiring the only reader of the endpoints it holds: it polls each once per call and routes
-    // every entry into the lobby room. Connected registers the peer in the room, Disconnected removes it,
-    // and a lobby message goes to LobbyRoom::receive only when it came from a peer that registered through
-    // the same endpoint. The room's own poll() must not be called for these endpoints. Deterministic for the
-    // same entries in the same order.
+    // In network wiring the only reader of the endpoints it holds, through the lobby, the start and the
+    // match: it polls each once per call and routes every entry, peer events included, so no other reader
+    // may poll these endpoints (not the room's poll(), not Host::poll(); a networked session reads only its
+    // own loopback, with Host::poll(endpoint)). A message counts only from a peer that registered through the
+    // same endpoint. Deterministic for the same entries, clock readings and calls in the same order.
     //
-    // After routing it disconnects, with its reason, every peer the room dropped (a refused join, a kick, a
-    // ban); a peer that connects banned is refused the same way. A peer that holds no slot 60 s after it
-    // connected is disconnected too, the owner excepted.
+    // Lobby: Connected registers the peer in the room, Disconnected removes it, lobby messages go to
+    // LobbyRoom::receive. After routing it disconnects, with its reason, every peer the room dropped (a
+    // refused join, a kick, a ban, a peer still without a slot at Start, with GameInProgress); a peer that
+    // connects banned is refused the same way. A peer that holds no slot 60 s after it connected is
+    // disconnected too, the owner excepted. Each remote peer's round-trip time is sampled into an RttHistory,
+    // which chooses D at Start (inputDelay over the humans' highest RTT).
+    //
+    // Start (the room started): a MatchStarter waits for every human of the MatchStart but the local one and
+    // takes their MatchLoaded and StartFailed; the loss of one of them aborts the start, any other loss only
+    // removes the peer from the room. An abort sends StartAborted, removes the lost peer from the room and
+    // reopens the room, back to Lobby. Once every remote human loaded, MatchBegin goes out and they are
+    // handed over, paced, to the match's Host (Match). Lobby messages are dropped.
+    //
+    // Match: Intent and TickDone of a handed-over peer go to Host::receive; its loss goes to Host::peerLost
+    // and removes it from the room. In Start and Match a connecting peer is disconnected with GameInProgress.
+    // The router returns to Lobby when the room no longer is started (LobbyRoom::reopen).
     class PeerRouter {
     public:
-        // `room` must outlive the router.
-        explicit PeerRouter(LobbyRoom& room);
+        // `room` must outlive the router; the router sets the room's delay source and clears it again when
+        // destroyed. `local` is the host's own player, whose session loads the start itself and registers it
+        // at the match's Host; none where every player is remote (a server). `entropy` gives the room its
+        // entropy when an aborted start reopens it; without one, the clock reading of that poll() is used.
+        explicit PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local = std::nullopt,
+                            std::function<std::uint64_t()> entropy = {});
+        ~PeerRouter();
+        PeerRouter(const PeerRouter&) = delete;
+        PeerRouter& operator=(const PeerRouter&) = delete;
 
         // Registers an endpoint the router now reads alone; `transport` must outlive the router and the room.
         void addEndpoint(net::Transport& transport);
 
         // Polls each endpoint once, in registration order, and routes every entry. `nowMs` is the caller's
-        // clock reading: it times the pending-peer limit and is reserved for latency sampling.
+        // clock reading in milliseconds, never decreasing: it times the pending-peer limit and the RTT
+        // samples.
         void poll(std::uint64_t nowMs);
+
+        // In Start, once the host's own player loaded the start and `host` was built for the match (with the
+        // MatchStart's D and speed): sends `snapshot` to every remote human (MatchStarter::sendSnapshot), and
+        // when they all loaded, sends MatchBegin and hands them over to `host`; with no remote human that
+        // happens at once. The caller seals the turns 0..D-1 only once phase() is Match. `host` must outlive
+        // the Match phase, which lasts until the room reopens. False, doing nothing, outside Start or when
+        // called twice for one start.
+        bool startMatch(Host& host, net::MatchSnapshot snapshot);
+
+        // In Start, the host's own load failed: aborts the start with PeerFailed and `failure`, the local
+        // player's row at fault (row 0 without a local player), as a peer's StartFailed would. Nothing
+        // outside Start.
+        void abortStart(net::StartFailedReason failure);
+
+        [[nodiscard]] RouterPhase phase() const noexcept { return m_phase; }
 
         // Takes the peers lost since the last call, in the order their endpoints reported them.
         [[nodiscard]] std::vector<PeerLoss> takeLost();
+
+        // Takes the starts aborted since the last call, in order.
+        [[nodiscard]] std::vector<StartAbort> takeAborts();
 
     private:
         struct Member {
@@ -49,13 +98,32 @@ namespace kr::host {
         };
 
         void route(net::Transport& transport, const net::Received& received);
+        void routeData(net::PeerId from, const net::Message& message);
+        // Removes `peer` from the room, or, for a human the start waits for, aborts the start. True when
+        // the room removed the peer.
+        bool lose(net::PeerId peer);
         bool isMember(const net::Transport& transport, net::PeerId id) const;
+        [[nodiscard]] const Member* findMember(net::PeerId id) const;
+        void enterStart();
+        void enterMatch();
+        // Ends an aborted start: removes `lost` from the room, reopens it and returns to Lobby. True when the
+        // room removed `lost`.
+        bool finishAbort(std::optional<net::PeerId> lost);
+        void enterLobby();
 
         LobbyRoom& m_room;
+        std::optional<net::PeerId> m_local;
+        std::function<std::uint64_t()> m_entropy;
         std::uint64_t m_nowMs = 0;
+        RouterPhase m_phase = RouterPhase::Lobby;
         std::vector<net::Transport*> m_endpoints;
         std::vector<Member> m_members; // peers the room accepted, in registration order
         std::vector<PeerLoss> m_lost;
+        std::vector<StartAbort> m_aborts;
+        RttHistory m_rtt;
+        std::optional<MatchStarter> m_starter; // in Start only
+        Host* m_host = nullptr;                // from startMatch() until the router returns to Lobby
+        std::vector<net::PeerId> m_handedOver; // the peers the Host took over, in Match only
     };
 
 }
