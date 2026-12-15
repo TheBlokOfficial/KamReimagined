@@ -47,7 +47,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
-| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 14/16 | w toku |
+| 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 15/18 | w toku |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
@@ -64,8 +64,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.1g1b | 8.1 | Sieciowy start, strona gościa: wczytanie snapshotu, wygląd terenu jak u hosta, `MatchLoaded` ([mapa](recon/net8-recon/8.1g1-map.md)) | 1200/300 | w toku | 191 | |
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick, bramka ticków bez GL z testem haszu host/gość ([mapa](recon/net8-recon/8.1g2-map.md)) | 1150/350 | | | |
+| 8.1h | 8.1 | `network-session.md` zgodna z kodem 8.1 (doc-writer): API, protokół v5 z `JoinAccepted`, gość deweloperski jako stand-in, `Promote` odmawiany w sieci, wygląd terenu gościa z `assembleMatch` | ? | | | |
+| P2 | 8.1 | `tools/check.ps1` ustawia `KR_KAM_REMAKE_DIR` albo ctest zgłasza pominięte testy (testy danych dziś cicho przechodzą jako skip) | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
