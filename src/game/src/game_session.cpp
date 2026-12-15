@@ -36,11 +36,12 @@ namespace kr::game {
 
     GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
-                             data::UnitDatFile unitDat)
+                             data::UnitDatFile unitDat, std::uint32_t inputDelay, int speedTenths)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
           m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)),
-          m_host(host::TurnScheduler(1, m_world.tickCount())), m_inbox(m_world.tickCount()),
+          m_host(host::TurnScheduler(inputDelay, m_world.tickCount())), m_inbox(m_world.tickCount()),
           m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
+        m_host.setSpeed(speedTenths);
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
@@ -162,7 +163,9 @@ namespace kr::game {
     }
 
     void GameSession::deliverTurns(bool evenWhenPaused) {
-        m_host.poll();
+        // Only the player's own end: a remote player's endpoint belongs to the lobby's router, which feeds
+        // the host itself, and a second reader would take its messages away.
+        m_host.poll(*m_link.first);
         if (evenWhenPaused) {
             static_cast<void>(m_host.sealNow(m_world.tickCount()));
         } else {

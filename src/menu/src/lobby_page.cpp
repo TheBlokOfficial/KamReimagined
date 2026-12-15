@@ -93,6 +93,12 @@ namespace kr::menu {
         m_chat->addReceived(tree, m_playersModel, senderRow, mode, text);
     }
 
+    void LobbyPage::addSystemLine(ui::UiTree& tree, std::string line) {
+        if (m_chat) {
+            m_chat->addSystemLine(tree, std::move(line));
+        }
+    }
+
     void LobbyPage::applyMutes() {
         for (LobbySlot& slot : m_playersModel.slots) {
             slot.muted = slot.kind == LobbySlotKind::Human && m_muted.contains(slot.playerId);

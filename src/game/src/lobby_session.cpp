@@ -350,6 +350,11 @@ namespace kr::game {
         static_cast<void>(poll());
     }
 
+    void LobbySession::syncState() {
+        static_cast<void>(m_link.second->poll());
+        m_state = m_room.state();
+    }
+
     menu::LobbyPlayers LobbySession::players() const {
         return lobbyPlayers(m_state, kOwnerPeer, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat);
     }

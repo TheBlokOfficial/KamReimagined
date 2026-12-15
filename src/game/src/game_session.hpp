@@ -56,10 +56,12 @@ namespace kr::game {
         using AfterTick = std::function<void(std::uint32_t tick)>;
 
         // The renderers belong to the run and outlive the match; `sprites` null: object, house and unit files
-        // missing.
+        // missing. The host seals each turn `inputDelay` ticks ahead (1 for a match on this machine alone,
+        // the MatchStart's D for a network match) and starts at `speedTenths` (host::Host::setSpeed).
         GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                     const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
-                    data::UnitDatFile unitDat);
+                    data::UnitDatFile unitDat, std::uint32_t inputDelay = 1,
+                    int speedTenths = host::kNormalSpeed);
 
         // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
         // observes the world at tick 0 and after every tick. Call before the first advance().
@@ -162,6 +164,9 @@ namespace kr::game {
         void setViewpoint(const Viewpoint& viewpoint);
         // True when the match has more than one human, whose host refuses the hold.
         [[nodiscard]] bool multiplayer() const noexcept { return m_host.multiplayer(); }
+        // The match's host, for a host::PeerRouter that hands the remote players over to it; it lives as
+        // long as the session and moves with it.
+        [[nodiscard]] host::Host& host() noexcept { return m_host; }
         // Won or Lost once the local hand's outcome was decided, by a tick this session ran or before the
         // save it was loaded from; it stays so, and the decision is made only once. The world keeps a
         // decision for good, so a loaded match quits with it like the live match after Continue: a won

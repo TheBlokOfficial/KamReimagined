@@ -64,6 +64,10 @@ namespace kr::game {
                     send(net::LobbyChatPost{
                         .mode = net::LobbyChatMode::All, .target = 0, .text = kEchoPrefix + line->text});
                 }
+            } else if (const auto* snapshot = std::get_if<net::MatchSnapshot>(&*message)) {
+                // Reports the start loaded without loading it, so a Start with the guest seated reaches the
+                // match instead of waiting for it for ever.
+                send(net::MatchLoaded{.startId = snapshot->startId});
             }
         }
         if (!m_row) {

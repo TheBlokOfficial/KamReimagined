@@ -94,6 +94,10 @@ namespace kr::host {
         // Sets what chooses D at Start; an empty source stamps net::kMinInputDelay.
         void setDelaySource(LobbyDelaySource source) { m_delaySource = std::move(source); }
 
+        // Allows or refuses the owner's Promote (allowed until set). A network room refuses it: the match
+        // runs on the machine that hosts the room, so its owner has to stay the host's own player.
+        void setPromoteAllowed(bool allowed) noexcept { m_promoteAllowed = allowed; }
+
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
         // across all transports. `transport` must outlive the room and the Host it is handed over to. Returns
         // false, registering nothing, for a banned or an already registered peer.
@@ -122,11 +126,13 @@ namespace kr::host {
         // from an unregistered peer or after Start, is dropped.
         void receive(net::PeerId peer, const net::Message& message);
 
-        // Registers every Human slot's peer except `local` at `host` as the paced player of the hand its
-        // location plays, in row order. `local` is the host's own player, which its own session registers
-        // once and which is never paced; none where every player is remote (a server). Does nothing unless
-        // started().
-        void handOver(Host& host, std::optional<net::PeerId> local) const;
+        // Registers every Human slot's peer except `local` and `standIns` at `host` as the paced player of
+        // the hand its location plays, in row order. `local` is the host's own player, which its own session
+        // registers once and which is never paced; none where every player is remote (a server). `standIns`
+        // only stand in for players on this machine (PeerRouter::addStandIn) and are never registered: their
+        // hands idle. Does nothing unless started().
+        void handOver(Host& host, std::optional<net::PeerId> local,
+                      std::span<const net::PeerId> standIns = {}) const;
 
         // Opens a started room again for the next Start, after its match ended: forgets the MatchStart, takes
         // `entropy` (so the next Start draws another seed and Random locations), takes back every guest's
@@ -177,6 +183,7 @@ namespace kr::host {
         LobbyDelaySource m_delaySource;
         std::uint32_t m_startId = 0; // the id of the last Start
         std::size_t m_refused = 0;
+        bool m_promoteAllowed = true;
     };
 
 }

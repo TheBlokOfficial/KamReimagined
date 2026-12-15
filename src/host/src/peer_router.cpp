@@ -35,10 +35,12 @@ namespace kr::host {
         m_room.setDelaySource([this](int speedTenths, std::span<const net::PeerId> humans) {
             return inputDelay(speedTenths, m_rtt.maxRttMs(humans), humans.size());
         });
+        m_room.setPromoteAllowed(false);
     }
 
     PeerRouter::~PeerRouter() {
         m_room.setDelaySource({});
+        m_room.setPromoteAllowed(true);
     }
 
     void PeerRouter::addEndpoint(net::Transport& transport) {
@@ -48,6 +50,11 @@ namespace kr::host {
     void PeerRouter::addLocal(net::Transport& transport, net::PeerId peer) {
         m_endpoints.push_back(&transport);
         m_members.push_back({.transport = &transport, .id = peer, .connectedMs = m_nowMs});
+    }
+
+    void PeerRouter::addStandIn(net::Transport& transport, net::PeerId peer) {
+        addLocal(transport, peer);
+        m_standIns.push_back(peer);
     }
 
     void PeerRouter::poll(std::uint64_t nowMs) {
@@ -143,10 +150,10 @@ namespace kr::host {
 
     void PeerRouter::enterMatch() {
         // MatchBegin went out first, so every peer holds it before the first turn the host seals for it.
-        m_room.handOver(*m_host, m_local);
+        m_room.handOver(*m_host, m_local, m_standIns);
         m_handedOver.clear();
         for (const net::MatchStartSlot& slot : m_room.matchStart()->slots) {
-            if (m_local != slot.peer) {
+            if (m_local != slot.peer && std::ranges::find(m_standIns, slot.peer) == m_standIns.end()) {
                 m_handedOver.push_back(slot.peer);
             }
         }

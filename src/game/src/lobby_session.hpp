@@ -109,6 +109,11 @@ namespace kr::game {
         // owner's answer, so players() shows the reopened room. Chat lines that queued meanwhile are dropped.
         void reopen(std::uint64_t entropy);
 
+        // After the room reopened by itself (an aborted start): drops the owner's unread answers, the old
+        // MatchStart among them, and takes the room's state as the owner's. poll() stops at a MatchStart and
+        // drops what arrived behind it, so the reopened state may never reach the owner otherwise.
+        void syncState();
+
         // The room's last state as the owner's Players panel shows it.
         [[nodiscard]] menu::LobbyPlayers players() const;
 
