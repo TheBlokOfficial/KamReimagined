@@ -62,7 +62,7 @@ namespace kr::game {
 
     bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                               const AfterTick& afterTick) {
-        if (m_host.paused()) {
+        if (m_ticksHeld || m_host.paused()) {
             holdFrame();
             return false;
         }

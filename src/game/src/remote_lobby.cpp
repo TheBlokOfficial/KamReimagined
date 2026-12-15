@@ -1,6 +1,7 @@
 #include "remote_lobby.hpp"
 
 #include <algorithm>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -96,7 +97,83 @@ namespace kr::game {
             events.emplace_back(LobbyChat{.senderRow = line->senderRow,
                                           .mode = static_cast<menu::ChatMode>(line->mode),
                                           .text = line->text});
+        } else {
+            handleStart(*message);
         }
+    }
+
+    void RemoteLobby::handleStart(const net::Message& message) {
+        if (const auto* start = std::get_if<net::MatchStart>(&message)) {
+            const bool seated = std::ranges::any_of(start->slots, [&](const net::MatchStartSlot& slot) {
+                return slot.kind == net::LobbySlotKind::Human && slot.peer == m_link.self;
+            });
+            if (!seated) {
+                return;
+            }
+            m_start = *start;
+            m_snapshot.reset();
+            m_snapshotTaken = false;
+            m_reported = false;
+            m_loaded = false;
+        } else if (const auto* snapshot = std::get_if<net::MatchSnapshot>(&message)) {
+            // A snapshot of an abandoned start may still arrive after the next start's MatchStart.
+            if (m_start && snapshot->startId == m_start->startId && !m_snapshot && !m_snapshotTaken) {
+                m_snapshot = *snapshot;
+            }
+        } else if (std::holds_alternative<net::MatchBegin>(message)) {
+            if (m_start && m_loaded) {
+                m_begun = true;
+                m_start.reset();
+            }
+        } else if (const auto* aborted = std::get_if<net::StartAborted>(&message)) {
+            if (!m_start) {
+                return;
+            }
+            // Named now: the reopened state that follows may no longer hold the lost player's slot.
+            std::string name;
+            if (aborted->row < m_state.slots.size() &&
+                m_state.slots[aborted->row].kind == net::LobbySlotKind::Human) {
+                name = m_state.slots[aborted->row].name;
+            }
+            m_abort = GuestAbort{.message = *aborted, .name = std::move(name)};
+            m_start.reset();
+            m_snapshot.reset();
+        }
+    }
+
+    std::optional<net::MatchSnapshot> RemoteLobby::takeSnapshot() {
+        if (!m_snapshot) {
+            return std::nullopt;
+        }
+        m_snapshotTaken = true;
+        return std::exchange(m_snapshot, std::nullopt);
+    }
+
+    void RemoteLobby::reportLoad(std::optional<net::StartFailedReason> failure) {
+        if (m_left || !m_start || !m_snapshotTaken || m_reported) {
+            return;
+        }
+        m_reported = true;
+        m_loaded = !failure;
+        const net::Message message =
+            failure ? net::Message{net::StartFailed{.startId = m_start->startId, .reason = *failure}}
+                    : net::Message{net::MatchLoaded{.startId = m_start->startId}};
+        static_cast<void>(m_link.transport->send(m_link.host, net::encodeMessage(message)));
+    }
+
+    bool RemoteLobby::takeBegun() noexcept {
+        return std::exchange(m_begun, false);
+    }
+
+    std::optional<RemoteLobby::GuestAbort> RemoteLobby::takeAbort() {
+        return std::exchange(m_abort, std::nullopt);
+    }
+
+    std::string RemoteLobby::hostName() const {
+        const auto owner = std::ranges::find_if(m_state.slots, [&](const net::LobbySlotState& slot) {
+            return slot.kind == net::LobbySlotKind::Human && slot.peer == m_state.owner;
+        });
+        return owner != m_state.slots.end() ? owner->name : std::string{};
     }
 
     void RemoteLobby::reportMissingMap() {

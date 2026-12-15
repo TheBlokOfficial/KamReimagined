@@ -21,6 +21,7 @@ kr_add_module(game
         src/group_attack.cpp
         src/group_march.cpp
         src/group_panel.cpp
+        src/guest_start.cpp
         src/hand_name.cpp
         src/join_flow.cpp
         src/join_text.cpp

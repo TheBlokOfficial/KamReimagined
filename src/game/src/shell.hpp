@@ -91,8 +91,13 @@ namespace kr::game {
         void startJoin(const menu::MenuRequest& request);
         // Advances the join under way and, once joined, enters the remote lobby.
         void joinFrame();
-        // Passes the host's answers to the guest's lobby page; the lobby ends when the host link does.
+        // Passes the host's answers to the guest's lobby page; the lobby ends when the host link does. Runs
+        // the guest's side of a start: the loading page from MatchStart, the load of its snapshot, the return
+        // to the lobby page on StartAborted and the match from MatchBegin.
         void remoteLobbyFrame();
+        // Loads the host's `snapshot` of the running start and builds its match, held at tick 0, then tells
+        // the host it loaded; a failure is logged and reported to the host instead, which abandons the start.
+        void startGuestMatch(const net::MatchSnapshot& snapshot);
         // Listens for the freshly opened lobby on `port` and wires the router; on failure returns the reason
         // and leaves no router or listener.
         [[nodiscard]] std::optional<std::string> startHosting(int port);
@@ -201,7 +206,8 @@ namespace kr::game {
         // The room's MatchStart of the hosted lobby's start under way, from the room's Start until MatchBegin
         // or the start's abort; none otherwise (a Restart included, which runs on this machine alone).
         std::optional<net::MatchStart> m_netStart;
-        // The match is built and waits for MatchBegin: the menu's loading page is shown instead of it.
+        // A network start waits for MatchBegin: the menu's loading page shows instead of the match, built or
+        // not (a guest shows it from MatchStart on, before its snapshot arrives).
         bool m_awaitingBegin = false;
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.

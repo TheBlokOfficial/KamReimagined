@@ -1,3 +1,4 @@
+#include "fake_transport.hpp"
 #include "join_flow.hpp"
 #include "remote_lobby.hpp"
 
@@ -24,45 +25,7 @@ namespace {
     constexpr PeerId kGuestId = 5; // the id the host's room knows the guest by
     constexpr PeerId kOwner = 1;
 
-    // A transport the test feeds by hand; it records what was sent and every disconnect.
-    class FakeTransport final : public net::Transport {
-    public:
-        bool send(PeerId to, std::vector<std::byte> bytes, net::Lane) override {
-            const auto decoded = net::decodeMessage(bytes);
-            REQUIRE(decoded.has_value());
-            sent.emplace_back(to, *decoded);
-            return true;
-        }
-        std::vector<net::Received> poll() override { return std::exchange(queued, {}); }
-        void disconnect(PeerId to, std::uint32_t data) override { disconnected.emplace_back(to, data); }
-        std::uint32_t roundTripMs(PeerId) const override { return 0; }
-
-        void feed(PeerId from, net::ReceivedKind kind, std::vector<std::byte> bytes = {},
-                  net::DisconnectReason reason = net::DisconnectReason::Closed, std::uint8_t version = 0) {
-            queued.push_back({.from = from,
-                              .bytes = std::move(bytes),
-                              .kind = kind,
-                              .reason = reason,
-                              .remoteVersion = version});
-        }
-        void feedMessage(PeerId from, const net::Message& message) {
-            feed(from, net::ReceivedKind::Data, net::encodeMessage(message));
-        }
-
-        template <class T> [[nodiscard]] std::vector<T> sentOf() const {
-            std::vector<T> result;
-            for (const auto& [to, message] : sent) {
-                if (const auto* found = std::get_if<T>(&message)) {
-                    result.push_back(*found);
-                }
-            }
-            return result;
-        }
-
-        std::vector<net::Received> queued;
-        std::vector<std::pair<PeerId, net::Message>> sent;
-        std::vector<std::pair<PeerId, std::uint32_t>> disconnected;
-    };
+    using kr::testing::FakeTransport;
 
     struct Joiner {
         explicit Joiner(std::uint64_t nowMs = 0) {
@@ -294,4 +257,113 @@ TEST_CASE("a remote lobby tells the host when it lacks the chosen map", "[game][
     transport->feedMessage(kHost, net::LobbyStateMsg{.state = state});
     static_cast<void>(lobby.poll());
     CHECK(transport->sentOf<net::LobbyRequest>().size() == 1);
+}
+
+namespace {
+
+    // The start the host orders for seatedState(): the owner in row 0, the guest in row 2.
+    net::MatchStart guestStart(std::uint32_t startId) {
+        net::MatchStart start;
+        start.mapKey = "Map";
+        start.startId = startId;
+        start.owner = kOwner;
+        start.slots.resize(4);
+        start.slots[0] = {.kind = net::LobbySlotKind::Human, .peer = kOwner, .hand = 0, .name = "Owner"};
+        start.slots[2] = {
+            .kind = net::LobbySlotKind::Human, .location = 1, .peer = kGuestId, .hand = 1, .name = "Guest"};
+        return start;
+    }
+
+    game::RemoteLobby seatedLobby(std::unique_ptr<FakeTransport> transport) {
+        return {game::JoinedLink{.transport = std::move(transport),
+                                 .host = kHost,
+                                 .self = kGuestId,
+                                 .state = seatedState(1),
+                                 .backlog = {}},
+                {},
+                "Location %d",
+                [](const content::MapEntry&) { return std::nullopt; }};
+    }
+
+}
+
+TEST_CASE("a remote lobby keeps only the running start's snapshot and begins only after it loaded",
+          "[game][join][lobby]") {
+    auto fake = std::make_unique<FakeTransport>();
+    FakeTransport* transport = fake.get();
+    game::RemoteLobby lobby = seatedLobby(std::move(fake));
+    static_cast<void>(lobby.poll());
+
+    // Nothing runs yet: a snapshot is dropped, so is a MatchStart that seats someone else.
+    transport->feedMessage(kHost, net::MatchSnapshot{.startId = 3});
+    net::MatchStart other = guestStart(3);
+    other.slots[2].peer = kGuestId + 1;
+    transport->feedMessage(kHost, other);
+    static_cast<void>(lobby.poll());
+    CHECK_FALSE(lobby.starting());
+    CHECK_FALSE(lobby.takeSnapshot().has_value());
+
+    transport->feedMessage(kHost, guestStart(4));
+    transport->feedMessage(kHost, net::MatchSnapshot{.startId = 3}); // an abandoned start's, late
+    transport->feedMessage(kHost, net::MatchBegin{});                // before MatchLoaded
+    static_cast<void>(lobby.poll());
+    REQUIRE(lobby.starting());
+    CHECK(lobby.start()->startId == 4);
+    CHECK_FALSE(lobby.takeSnapshot().has_value());
+    CHECK_FALSE(lobby.takeBegun());
+    lobby.reportLoad(std::nullopt); // no snapshot taken: nothing to answer
+    CHECK(transport->sentOf<net::MatchLoaded>().empty());
+
+    transport->feedMessage(kHost, net::MatchSnapshot{.startId = 4, .mapKey = "Map"});
+    transport->feedMessage(kHost, net::MatchSnapshot{.startId = 4, .mapKey = "Second"});
+    static_cast<void>(lobby.poll());
+    const std::optional<net::MatchSnapshot> snapshot = lobby.takeSnapshot();
+    REQUIRE(snapshot.has_value());
+    CHECK(snapshot->mapKey == "Map");
+    CHECK_FALSE(lobby.takeSnapshot().has_value());
+
+    lobby.reportLoad(std::nullopt);
+    lobby.reportLoad(std::nullopt);
+    const std::vector<net::MatchLoaded> loaded = transport->sentOf<net::MatchLoaded>();
+    REQUIRE(loaded.size() == 1);
+    CHECK(loaded[0].startId == 4);
+
+    transport->feedMessage(kHost, net::MatchBegin{});
+    static_cast<void>(lobby.poll());
+    CHECK(lobby.takeBegun());
+    CHECK_FALSE(lobby.takeBegun());
+    CHECK_FALSE(lobby.starting());
+}
+
+TEST_CASE("a remote lobby reports its failed load and names the player of an abandoned start",
+          "[game][join][lobby]") {
+    auto fake = std::make_unique<FakeTransport>();
+    FakeTransport* transport = fake.get();
+    game::RemoteLobby lobby = seatedLobby(std::move(fake));
+    transport->feedMessage(kHost, guestStart(8));
+    transport->feedMessage(kHost, net::MatchSnapshot{.startId = 8});
+    static_cast<void>(lobby.poll());
+    REQUIRE(lobby.takeSnapshot().has_value());
+    lobby.reportLoad(net::StartFailedReason::MapHash);
+    const std::vector<net::StartFailed> failed = transport->sentOf<net::StartFailed>();
+    REQUIRE(failed.size() == 1);
+    CHECK(failed[0].startId == 8);
+    CHECK(failed[0].reason == net::StartFailedReason::MapHash);
+    CHECK(transport->sentOf<net::MatchLoaded>().empty());
+
+    // The reopened state that follows the abort no longer holds the guest's row; the name is kept.
+    net::LobbyState reopened = seatedState(2);
+    reopened.slots[2] = {};
+    transport->feedMessage(kHost, net::StartAborted{.row = 2,
+                                                    .reason = net::StartAbortedReason::PeerFailed,
+                                                    .failure = net::StartFailedReason::MapHash});
+    transport->feedMessage(kHost, net::LobbyStateMsg{.state = reopened});
+    static_cast<void>(lobby.poll());
+    CHECK_FALSE(lobby.starting());
+    const std::optional<game::RemoteLobby::GuestAbort> abort = lobby.takeAbort();
+    REQUIRE(abort.has_value());
+    CHECK(abort->name == "Guest");
+    CHECK(abort->message.failure == net::StartFailedReason::MapHash);
+    CHECK_FALSE(lobby.takeAbort().has_value());
+    CHECK(lobby.hostName() == "Owner");
 }
