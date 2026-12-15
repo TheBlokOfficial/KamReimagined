@@ -25,8 +25,11 @@ namespace kr::net {
     class LoopbackEndpoint final : public Transport {
     public:
         // Only to the one remote peer; any other `to` returns false.
-        bool send(PeerId to, std::vector<std::byte> bytes) override;
+        // The lane is ignored; loopback has no peer events, no disconnect and no latency.
+        bool send(PeerId to, std::vector<std::byte> bytes, Lane lane = Lane::Control) override;
         [[nodiscard]] std::vector<Received> poll() override;
+        void disconnect(PeerId to, std::uint32_t data) override;
+        [[nodiscard]] std::uint32_t roundTripMs(PeerId to) const override;
 
     private:
         friend LoopbackPair makeLoopbackPair(PeerId firstId, PeerId secondId);

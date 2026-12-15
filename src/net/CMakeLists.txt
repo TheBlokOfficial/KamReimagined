@@ -1,6 +1,8 @@
 kr_add_module(net
         DEPS core sim
         SOURCES
+        src/enet_library.cpp
+        src/enet_transport.cpp
         src/loopback.cpp
         src/message.cpp)
 

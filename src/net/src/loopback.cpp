@@ -11,7 +11,7 @@ namespace kr::net {
                 .second = std::unique_ptr<LoopbackEndpoint>(new LoopbackEndpoint(link, false, firstId))};
     }
 
-    bool LoopbackEndpoint::send(PeerId to, std::vector<std::byte> bytes) {
+    bool LoopbackEndpoint::send(PeerId to, std::vector<std::byte> bytes, Lane) {
         if (to != m_remote) {
             return false;
         }
@@ -27,6 +27,13 @@ namespace kr::net {
         }
         inbox().clear();
         return received;
+    }
+
+    void LoopbackEndpoint::disconnect(PeerId, std::uint32_t) {
+    }
+
+    std::uint32_t LoopbackEndpoint::roundTripMs(PeerId) const {
+        return 0;
     }
 
 }
