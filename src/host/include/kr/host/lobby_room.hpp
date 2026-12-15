@@ -8,7 +8,9 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace kr::host {
@@ -24,6 +26,23 @@ namespace kr::host {
 
     // Finds a map by the key a SetMap request names; none for an unknown key.
     using LobbyMapLookup = std::function<std::optional<LobbyMap>(std::string_view key)>;
+
+    // What a joiner's build label and rules fingerprint are checked against. Data only: the host module reads
+    // neither the build nor the data files.
+    struct JoinPolicy {
+        std::string label;                  // the host's build label
+        std::uint64_t rulesFingerprint = 0; // the host's rules fingerprint
+        // A player build refuses every joiner when its own label or the joiner's marks a modified tree
+        // ("-dirty") or a missing git ("unknown"), because equal labels then prove nothing.
+        bool playerBuild = false;
+    };
+
+    // A peer the room removed and whose link the caller has to close with `reason`.
+    struct DroppedPeer {
+        net::Transport* transport = nullptr;
+        net::PeerId peer = 0;
+        net::DisconnectReason reason = net::DisconnectReason::Closed;
+    };
 
     // The lobby's authority (the room of KaM Remake's lobby): owns the lobby state, takes the peers' joins,
     // requests and chat posts, validates each against the state, and broadcasts the new state to every joined
@@ -45,16 +64,37 @@ namespace kr::host {
     // All to every joined peer, Team to the sender's team (team 0: the sender only), Whisper to the target
     // and the sender, Spectators to the sender only (the room has no spectator seats). A refused request
     // changes and sends nothing.
+    //
+    // Join check, in Remake's order, for a peer that is not the owner's (the owner is exempt from the
+    // password): a locked room (SetPassword) answers PasswordRequired to a missing or wrong password and
+    // keeps the peer registered but unseated; then, with a JoinPolicy, a different build label or a player
+    // build with a dirty or unknown label is JoinRefused{WrongVersion}, a different fingerprint
+    // JoinRefused{DataFiles}; then a full room is RoomFull and a name already seated NameTaken. A refused
+    // peer is sent the refusal and handed to takeDropped().
     class LobbyRoom {
     public:
         // `owner` is the peer that owns the room; it still has to be added and join. `entropy` seeds the
         // Random locations and the match seed drawn at Start (the caller draws it, e.g. from the clock).
         LobbyRoom(net::PeerId owner, LobbyMapLookup lookup, std::uint64_t entropy);
 
+        // Turns the join check of build label and fingerprint on. Without a policy only the password and the
+        // slot checks apply.
+        void setJoinPolicy(JoinPolicy policy) { m_policy = std::move(policy); }
+
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
         // across all transports. `transport` must outlive the room and the Host it is handed over to. Returns
         // false, registering nothing, for a banned or an already registered peer.
         bool addPeer(net::Transport& transport, net::PeerId peer);
+
+        // True when `peer` is registered and holds a slot (a pending peer is registered without one).
+        [[nodiscard]] bool seated(net::PeerId peer) const noexcept { return rowOf(peer).has_value(); }
+
+        // True when the owner barred `peer` from the room.
+        [[nodiscard]] bool banned(net::PeerId peer) const noexcept;
+
+        // Takes the peers the room removed since the last call (a refused join, a kick, a ban, a pending peer
+        // at Start), in order. The room only forgets them: the caller disconnects each with its reason.
+        [[nodiscard]] std::vector<DroppedPeer> takeDropped();
 
         // The peer leaves: its slot opens and it no longer receives anything. Returns false for the owner
         // (the owner closes the room by dropping it) and for an unknown peer.
@@ -102,6 +142,8 @@ namespace kr::host {
         [[nodiscard]] bool start();
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
         void dropPeer(net::PeerId peer);
+        void dropAndReport(net::PeerId peer, net::DisconnectReason reason);
+        void refuseJoin(net::PeerId peer, net::JoinRefusedReason reason);
         void unreadyGuests();
         void send(net::PeerId peer, const net::Message& message) const;
         void broadcast();
@@ -113,6 +155,9 @@ namespace kr::host {
         net::LobbyState m_state;
         std::vector<Peer> m_peers; // in registration order
         std::vector<net::PeerId> m_banned;
+        std::vector<DroppedPeer> m_dropped;
+        std::optional<JoinPolicy> m_policy;
+        std::string m_password;
         std::optional<net::MatchStart> m_start;
         std::size_t m_refused = 0;
     };
