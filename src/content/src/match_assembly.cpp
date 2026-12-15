@@ -248,6 +248,7 @@ namespace kr::content {
                                     .localHand = localHand,
                                     .startTile = localHand < kMaxPlayers ? map->centerScreens[localHand]
                                                                          : std::nullopt,
+                                    .startTiles = map->centerScreens,
                                     .mapName = request.mapPath.stem().string(),
                                     .mapPath = request.mapPath.string(),
                                     .mode = map->fightMode ? MissionMode::Fight : MissionMode::Build,

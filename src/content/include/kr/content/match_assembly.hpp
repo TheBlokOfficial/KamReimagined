@@ -26,6 +26,8 @@ namespace kr::content {
         std::uint8_t localHand = 0;
         // The tile the local hand's camera opens on (its mission's CENTER_SCREEN); empty = the map centre.
         std::optional<sim::TilePos> startTile;
+        // Every hand's CENTER_SCREEN, by hand; empty = the map centre. What a start snapshot sends to peers.
+        std::array<std::optional<sim::TilePos>, kMaxPlayers> startTiles{};
         std::string mapName; // the map file's name without extension; empty for a generated world
         std::string
             mapPath; // the map file as requested (the mission's texts sit beside it); empty when generated
