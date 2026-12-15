@@ -66,8 +66,9 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.1e3 | 8.1 | `LobbyRoom` (`startId`, źródło D, `handOver`), `MatchStarter`, konwersja snapshotu; kolumny Start/Match w routerze, próbkowanie RTT ([mapa](recon/net8-recon/8.1e3-map.md)) | 1400/700 | w toku | 191 | |
 | 8.1f1 | 8.1 | Lista serwerów: dołączenie po adresie, okno hasła, ustawienie hasła ([mapa](recon/net8-recon/8.1f1-map.md)) | 650/170 | w toku | 191 | |
-| 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789) | ? | | | |
-| 8.1f2b | 8.1 | Dołączający: połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) | ? | | | |
+| 8.1f2a | 8.1 | Host nasłuchuje z gry (port 56789), `PeerRouter::addLocal` dla właściciela ([mapa](recon/net8-recon/8.1f2a-map.md)) | 1000/300 | | | |
+| 8.1f2b1 | 8.1 | Dołączający bez UI: `JoinFlow`, `RemoteLobby`, jawny komunikat z własnym `PeerId` gościa ([mapa](recon/net8-recon/8.1f2b-map.md)) | 900/400 | | | |
+| 8.1f2b2 | 8.1 | Dołączający: klej Shell/Menu, połączenie po IP, zdalne lobby (pierwsza ręczna kontrola) ([mapa](recon/net8-recon/8.1f2b-map.md)) | 700/250 | | | |
 | 8.1g1 | 8.1 | Sieciowy start meczu ze snapshotu | ? | | | |
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick | ? | | | |
 
