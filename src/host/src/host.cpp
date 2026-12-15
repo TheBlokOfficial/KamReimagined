@@ -17,14 +17,24 @@ namespace kr::host {
 
     }
 
-    void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand) {
-        m_peers.push_back({.transport = &transport, .id = peer, .hand = hand});
+    void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced) {
+        m_peers.push_back({.transport = &transport,
+                           .id = peer,
+                           .hand = hand,
+                           .paced = paced,
+                           .lost = false,
+                           .ticksDone = 0});
     }
 
     const Host::Peer* Host::findPeer(const net::Transport* transport, net::PeerId id) const noexcept {
         const auto found = std::ranges::find_if(m_peers, [&](const Peer& peer) {
             return peer.id == id && (transport == nullptr || peer.transport == transport);
         });
+        return found == m_peers.end() ? nullptr : &*found;
+    }
+
+    Host::Peer* Host::findPeer(net::PeerId id) noexcept {
+        const auto found = std::ranges::find(m_peers, id, &Peer::id);
         return found == m_peers.end() ? nullptr : &*found;
     }
 
@@ -36,26 +46,65 @@ namespace kr::host {
                 continue;
             }
             polled.push_back(peer.transport);
-            for (const net::Received& received : peer.transport->poll()) {
-                const auto message = net::decodeMessage(received.bytes);
-                if (!message || findPeer(peer.transport, received.from) == nullptr) {
-                    ++m_dropped;
-                    continue;
-                }
-                receive(received.from, *message);
+            pollEndpoint(*peer.transport);
+        }
+    }
+
+    void Host::poll(net::Transport& endpoint) {
+        pollEndpoint(endpoint);
+    }
+
+    void Host::pollEndpoint(net::Transport& endpoint) {
+        for (const net::Received& received : endpoint.poll()) {
+            if (received.kind != net::ReceivedKind::Data) {
+                ++m_dropped;
+                continue;
             }
+            const auto message = net::decodeMessage(received.bytes);
+            if (!message || findPeer(&endpoint, received.from) == nullptr) {
+                ++m_dropped;
+                continue;
+            }
+            receive(received.from, *message);
         }
     }
 
     void Host::receive(net::PeerId peer, const net::Message& message) {
-        const Peer* sender = findPeer(nullptr, peer);
-        const auto* intent = std::get_if<net::Intent>(&message);
-        if (sender == nullptr || sender->hand == sim::kNoHand || intent == nullptr ||
-            isTerrainEdit(intent->command)) {
-            ++m_dropped;
-            return;
+        Peer* sender = findPeer(peer);
+        if (sender != nullptr && !sender->lost) {
+            if (const auto* done = std::get_if<net::TickDone>(&message); done != nullptr && sender->paced) {
+                // Reports may arrive out of order or repeat; the gate only ever needs the highest one.
+                sender->ticksDone = std::max(sender->ticksDone, done->ticks);
+                return;
+            }
+            const auto* intent = std::get_if<net::Intent>(&message);
+            if (intent != nullptr && sender->hand != sim::kNoHand && !isTerrainEdit(intent->command)) {
+                m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
+                return;
+            }
         }
-        m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
+        ++m_dropped;
+    }
+
+    bool Host::mayRun(std::uint64_t tickCount) const noexcept {
+        const std::uint64_t delay = m_scheduler.delay();
+        return tickCount <= delay || std::ranges::all_of(m_peers, [&](const Peer& peer) {
+                   return !peer.paced || peer.lost || peer.ticksDone >= tickCount - delay;
+               });
+    }
+
+    bool Host::peerLost(net::PeerId peer) {
+        Peer* lost = findPeer(peer);
+        if (lost == nullptr || lost->lost) {
+            return false;
+        }
+        lost->lost = true;
+        m_lost.push_back({.peer = lost->id, .hand = lost->hand});
+        return true;
+    }
+
+    std::vector<LostPeer> Host::takeLostPeers() {
+        return std::exchange(m_lost, {});
     }
 
     void Host::setControllers(std::vector<ai::Assignment> controllers) {
@@ -87,6 +136,9 @@ namespace kr::host {
                 bundle.commands.push_back(command.issued);
             }
             for (const Peer& peer : m_peers) {
+                if (peer.lost) {
+                    continue;
+                }
                 bundle.ackSeqs.clear();
                 for (const SealedCommand& command : turn.commands) {
                     bundle.ackSeqs.push_back(command.issued.hand == peer.hand ? command.clientSeq
@@ -107,7 +159,7 @@ namespace kr::host {
     }
 
     std::size_t Host::humanCount(const sim::World* world) const noexcept {
-        // A registered peer counts as connected: a peer cannot leave a match before remote peers exist.
+        // A lost peer still counts: its hand stays in the match, idle, so the gates stay as they were.
         return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world](const Peer& peer) {
             return peer.hand != sim::kNoHand &&
                    (world == nullptr || world->handOutcome(peer.hand) == sim::HandOutcome::Playing);
@@ -134,6 +186,12 @@ namespace kr::host {
         }
         m_speed = tenths;
         return true;
+    }
+
+    void Host::setSpeed(int tenths) noexcept {
+        if (tenths > 0) {
+            m_speed = tenths;
+        }
     }
 
 }

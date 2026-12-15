@@ -21,27 +21,55 @@ namespace kr::host {
     // The game speed of x1, in tenths of a multiplier.
     inline constexpr int kNormalSpeed = 10;
 
+    // A registered peer the host lost in the match, as Host::peerLost() reported it.
+    struct LostPeer {
+        net::PeerId peer = 0;
+        std::uint8_t hand =
+            sim::kNoHand; // the hand that now idles; sim::kNoHand for a peer that only watched
+    };
+
     // The match's authority over commands (ADR-0041): takes the peers' intents, stamps each with the hand of
     // the peer that sent it, never one from the message, and sends every sealed turn to every peer. It owns
-    // no world: whoever ticks the world calls seal() before each tick and enqueues the bundle it receives.
-    // Not sim state; deterministic for the same peers and the same messages in the same order.
+    // no world: whoever ticks the world calls seal() before each tick, then ticks only while mayRun() holds,
+    // and enqueues the bundle it receives. Not sim state; deterministic for the same peers and the same
+    // messages in the same order.
     class Host {
     public:
         explicit Host(TurnScheduler scheduler = TurnScheduler{}) : m_scheduler(scheduler) {}
 
         // Registers the peer `peer` of `transport` as the player of `hand`, or as a peer that only receives
-        // the turns with sim::kNoHand. Peer ids are unique across all transports. `transport` must outlive
-        // the host.
-        void addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand);
+        // the turns with sim::kNoHand. A `paced` peer reports TickDone after each of its ticks and the host
+        // runs no further than D ticks ahead of it (mayRun()); the caller decides it, because only it knows
+        // which peers are remote: the host's own player beside it is never paced. Peer ids are unique across
+        // all transports. `transport` must outlive the host.
+        void addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced = false);
 
-        // Takes everything that arrived at the peers' transports and passes it to receive(); bytes that do
-        // not decode and bytes from an unregistered peer are dropped.
+        // Takes everything that arrived at the peers' transports and passes it to receive(); entries that
+        // are not data, bytes that do not decode and bytes from an unregistered peer are dropped.
         void poll();
+        // poll() of the one transport `endpoint` only, for wiring where another reader owns the other
+        // transports the peers came through and feeds the host through receive() and peerLost().
+        void poll(net::Transport& endpoint);
 
-        // An Intent from a player peer goes to the scheduler under that peer's hand. Dropped: anything from
-        // an unregistered or a receive-only peer, a terrain edit (a local tool outside matches), and every
-        // message kind a peer does not send to the host.
+        // An Intent from a player peer goes to the scheduler under that peer's hand; a TickDone from a paced
+        // peer raises the ticks it reported, never lowers them. Dropped: anything from an unregistered or a
+        // lost peer, an Intent from a receive-only peer, a TickDone from a peer that is not paced, a terrain
+        // edit (a local tool outside matches), and every message kind a peer does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
+
+        // True when the tick that `tickCount` (the world's tickCount() now) starts may run: every paced peer
+        // that is not lost reported at least tickCount - D ticks done, D being the scheduler's delay. Always
+        // true while tickCount <= D and without paced peers (solo). Call it after seal(), never before: a
+        // gated host still seals the turns its peers wait for.
+        [[nodiscard]] bool mayRun(std::uint64_t tickCount) const noexcept;
+
+        // The peer `peer` left the match: it leaves the pacing, its later messages are dropped and no turn
+        // is sent to it any more. Its hand stays registered and idles without commands, still counted as a
+        // human for the pause and speed gates. Reported once through takeLostPeers(); false, with nothing
+        // reported, for an unregistered or already lost peer.
+        bool peerLost(net::PeerId peer);
+        // Takes the peers lost since the last call, in the order peerLost() was called.
+        [[nodiscard]] std::vector<LostPeer> takeLostPeers();
 
         // The match's AI controllers (docs/design/multiplayer.md: an AI is a player of the host); replaces
         // the ones set before.
@@ -78,6 +106,9 @@ namespace kr::host {
         // speed back to x1 when a second undefeated human makes the gate close; that needs a second human,
         // which no match has before remote peers exist. True when the speed is now `tenths`.
         bool requestSpeed(net::PeerId peer, int tenths, const sim::World& world);
+        // Sets the game speed to `tenths` without the owner and human gates of requestSpeed(), for the
+        // speed a match starts at; a value below 1 is ignored.
+        void setSpeed(int tenths) noexcept;
         // The game speed in tenths of a multiplier, kNormalSpeed until changed. It only decides how fast real
         // time turns into ticks; the world never sees it.
         [[nodiscard]] int speed() const noexcept { return m_speed; }
@@ -99,14 +130,20 @@ namespace kr::host {
             net::Transport* transport;
             net::PeerId id;
             std::uint8_t hand;
+            bool paced;
+            bool lost;
+            std::uint64_t ticksDone; // the highest TickDone a paced peer reported
         };
 
         [[nodiscard]] const Peer* findPeer(const net::Transport* transport, net::PeerId id) const noexcept;
+        [[nodiscard]] Peer* findPeer(net::PeerId id) noexcept;
+        void pollEndpoint(net::Transport& endpoint);
         // The peers that play a hand; with `world`, only those whose hand still plays on it.
         [[nodiscard]] std::size_t humanCount(const sim::World* world) const noexcept;
 
         TurnScheduler m_scheduler;
-        std::vector<Peer> m_peers; // in registration order, which is the order turns are sent in
+        std::vector<Peer> m_peers;    // in registration order, which is the order turns are sent in
+        std::vector<LostPeer> m_lost; // not yet taken
         ControllerSet m_controllers;
         std::size_t m_dropped = 0;
         std::optional<net::PeerId> m_owner;
