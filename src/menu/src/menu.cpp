@@ -322,7 +322,9 @@ namespace kr::menu {
                        .password = {}},
                       offlineLobby(m_serverList.playerName(m_tree), m_hostFlagSprite), m_externalLobby);
             if (m_externalLobby) {
-                return request(MenuRequest::Kind::LobbyOpened);
+                MenuRequest opened = request(MenuRequest::Kind::LobbyOpened);
+                opened.port = host.port;
+                return opened;
             }
             break;
         }

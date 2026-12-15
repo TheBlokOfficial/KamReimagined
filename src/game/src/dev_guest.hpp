@@ -39,6 +39,9 @@ namespace kr::game {
         // nothing. Call before the room polls, so its answers are handled the same frame.
         void step(const net::LobbyState& roomState);
 
+        // The room's end of the guest's pair, for a host::PeerRouter that reads it (PeerRouter::addLocal).
+        [[nodiscard]] net::Transport& roomEnd() noexcept { return *m_link.first; }
+
         // True once the room has removed the guest (kick or ban); the shell opens no new guest until the
         // lobby is reopened.
         [[nodiscard]] bool gone() const noexcept { return m_gone; }

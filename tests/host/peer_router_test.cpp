@@ -100,3 +100,16 @@ TEST_CASE("router drops messages from a peer that never registered on that endpo
     CHECK(room.state().slots[1].kind != LobbySlotKind::Human);
     CHECK(other.sent.empty());
 }
+
+TEST_CASE("router routes the lobby messages of a local peer the room already holds", "[host]") {
+    LobbyRoom room(kOwner, noMaps, 1);
+    FakeTransport local;
+    REQUIRE(room.addPeer(local, kOwner));
+    PeerRouter router(room, kOwner);
+    router.addLocal(local, kOwner);
+
+    local.feed(kOwner, ReceivedKind::Data, join("Owner"));
+    router.poll(0);
+    CHECK(room.state().slots[0].name == "Owner");
+    CHECK(sentTo(local, kOwner) > 0);
+}
