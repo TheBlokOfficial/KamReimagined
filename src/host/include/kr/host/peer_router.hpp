@@ -21,6 +21,10 @@ namespace kr::host {
     // and a lobby message goes to LobbyRoom::receive only when it came from a peer that registered through
     // the same endpoint. The room's own poll() must not be called for these endpoints. Deterministic for the
     // same entries in the same order.
+    //
+    // After routing it disconnects, with its reason, every peer the room dropped (a refused join, a kick, a
+    // ban); a peer that connects banned is refused the same way. A peer that holds no slot 60 s after it
+    // connected is disconnected too, the owner excepted.
     class PeerRouter {
     public:
         // `room` must outlive the router.
@@ -30,7 +34,7 @@ namespace kr::host {
         void addEndpoint(net::Transport& transport);
 
         // Polls each endpoint once, in registration order, and routes every entry. `nowMs` is the caller's
-        // clock reading, reserved for latency sampling.
+        // clock reading: it times the pending-peer limit and is reserved for latency sampling.
         void poll(std::uint64_t nowMs);
 
         // Takes the peers lost since the last call, in the order their endpoints reported them.
@@ -40,12 +44,15 @@ namespace kr::host {
         struct Member {
             net::Transport* transport;
             net::PeerId id;
+            std::uint64_t connectedMs = 0;
+            bool closing = false; // a disconnect was already issued for it
         };
 
         void route(net::Transport& transport, const net::Received& received);
         bool isMember(const net::Transport& transport, net::PeerId id) const;
 
         LobbyRoom& m_room;
+        std::uint64_t m_nowMs = 0;
         std::vector<net::Transport*> m_endpoints;
         std::vector<Member> m_members; // peers the room accepted, in registration order
         std::vector<PeerLoss> m_lost;

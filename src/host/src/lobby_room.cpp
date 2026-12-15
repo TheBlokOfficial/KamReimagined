@@ -2,6 +2,8 @@
 #include <kr/host/lobby_room.hpp>
 
 #include <algorithm>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace kr::host {
@@ -46,6 +48,12 @@ namespace kr::host {
         constexpr std::uint32_t kRandomizeBit = 2U;
         constexpr std::uint32_t kFlagBits = kHostSetsBit | kRandomizeBit;
 
+        // A label of a modified tree ("-dirty") or of a build made without git ("unknown").
+        bool labelUntrusted(std::string_view label) noexcept {
+            return label.find("-dirty") != std::string_view::npos ||
+                   label.find("unknown") != std::string_view::npos;
+        }
+
     }
 
     LobbyRoom::LobbyRoom(net::PeerId owner, LobbyMapLookup lookup, std::uint64_t entropy)
@@ -60,6 +68,14 @@ namespace kr::host {
         }
         m_peers.push_back({.transport = &transport, .id = peer});
         return true;
+    }
+
+    bool LobbyRoom::banned(net::PeerId peer) const noexcept {
+        return std::ranges::find(m_banned, peer) != m_banned.end();
+    }
+
+    std::vector<DroppedPeer> LobbyRoom::takeDropped() {
+        return std::exchange(m_dropped, {});
     }
 
     bool LobbyRoom::removePeer(net::PeerId peer) {
@@ -131,8 +147,31 @@ namespace kr::host {
         if (rowOf(peer) || joining.name.size() > net::kMaxLobbyText) {
             return false;
         }
+        if (peer != m_owner && !m_password.empty() && joining.password != m_password) {
+            send(peer, net::PasswordRequired{});
+            return false;
+        }
+        if (m_policy && peer != m_owner) {
+            if (joining.label != m_policy->label ||
+                (m_policy->playerBuild &&
+                 (labelUntrusted(m_policy->label) || labelUntrusted(joining.label)))) {
+                refuseJoin(peer, net::JoinRefusedReason::WrongVersion);
+                return false;
+            }
+            if (joining.rulesFingerprint != m_policy->rulesFingerprint) {
+                refuseJoin(peer, net::JoinRefusedReason::DataFiles);
+                return false;
+            }
+        }
         const auto open = std::ranges::find(m_state.slots, LobbySlotKind::Open, &LobbySlotState::kind);
         if (open == m_state.slots.end()) {
+            refuseJoin(peer, net::JoinRefusedReason::RoomFull);
+            return false;
+        }
+        if (std::ranges::any_of(m_state.slots, [&](const LobbySlotState& slot) {
+                return isHuman(slot) && slot.name == joining.name;
+            })) {
+            refuseJoin(peer, net::JoinRefusedReason::NameTaken);
             return false;
         }
         *open = LobbySlotState{.kind = LobbySlotKind::Human,
@@ -331,12 +370,20 @@ namespace kr::host {
                 m_state.owner = target;
                 return true;
             }
-            if (request.kind == net::LobbyRequestKind::Ban) {
+            const bool ban = request.kind == net::LobbyRequestKind::Ban;
+            if (ban) {
                 m_banned.push_back(target);
             }
-            dropPeer(target);
+            dropAndReport(target, ban ? net::DisconnectReason::Banned : net::DisconnectReason::Kicked);
             return true;
         }
+        case net::LobbyRequestKind::SetPassword:
+            if (request.text.size() > net::kMaxLobbyText || request.text == m_password) {
+                return false;
+            }
+            m_password = request.text;
+            m_state.locked = !m_password.empty();
+            return true;
         case net::LobbyRequestKind::Start:
             return start();
         default:
@@ -456,6 +503,15 @@ namespace kr::host {
             }
         }
         m_start = std::move(matchStart);
+        std::vector<net::PeerId> pending;
+        for (const Peer& registered : m_peers) {
+            if (!rowOf(registered.id)) {
+                pending.push_back(registered.id);
+            }
+        }
+        for (const net::PeerId peer : pending) {
+            dropAndReport(peer, net::DisconnectReason::GameInProgress);
+        }
         return true;
     }
 
@@ -496,6 +552,19 @@ namespace kr::host {
             m_state.slots[*row] = LobbySlotState{};
         }
         std::erase_if(m_peers, [peer](const Peer& registered) { return registered.id == peer; });
+    }
+
+    void LobbyRoom::dropAndReport(net::PeerId peer, net::DisconnectReason reason) {
+        if (const Peer* registered = findPeer(peer)) {
+            m_dropped.push_back({.transport = registered->transport, .peer = peer, .reason = reason});
+        }
+        dropPeer(peer);
+    }
+
+    void LobbyRoom::refuseJoin(net::PeerId peer, net::JoinRefusedReason reason) {
+        send(peer,
+             net::JoinRefused{.reason = reason, .hostLabel = m_policy ? m_policy->label : std::string{}});
+        dropAndReport(peer, net::DisconnectReason::Closed);
     }
 
     void LobbyRoom::unreadyGuests() {
