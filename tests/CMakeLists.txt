@@ -341,6 +341,7 @@ kr_add_tests(game
         game/viewpoint_test.cpp
         game/lobby_session_test.cpp
         game/dev_guest_test.cpp
+        game/join_flow_test.cpp
         game/fog_texture_test.cpp
         game/fog_animation_test.cpp
         game/house_panel_test.cpp
