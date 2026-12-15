@@ -287,6 +287,7 @@ kr_add_tests(content
         content/scenario_metrics_test.cpp
         content/save_file_test.cpp
         content/save_file_bounds_test.cpp
+        content/start_snapshot_test.cpp
     DEPS render ai host)
 target_compile_definitions(kr_content_tests PRIVATE
     KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"

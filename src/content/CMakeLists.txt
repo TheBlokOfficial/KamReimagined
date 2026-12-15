@@ -24,4 +24,5 @@ kr_add_module(content
         src/scenario_resolve.cpp
         src/scenario_run.cpp
         src/scenario_setup.cpp
+        src/start_snapshot.cpp
         src/world_assembly.cpp)

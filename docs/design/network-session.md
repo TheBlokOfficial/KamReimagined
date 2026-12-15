@@ -120,6 +120,10 @@ sets `enet_peer_timeout` explicitly on every peer at connect (maximum 30 s, near
 tile bytes (`src/sim/src/terrain.cpp:131-138`), jam meter 3 bytes (`jam_meter.cpp:52-54`), explored fog 1 bit per
 hand (`fog.cpp:833-835`), plus entities and mission events: about 12-14 bytes/tile, ~0.2 MB for 128x128, ~0.9 MB for
 256x256 (Remake's largest MP maps), uncompressed, mostly zero planes that deflate shrinks several times (inference).
+**Measured** (debug build, zlib default level, two Human locations, tick 0): Across the Desert 175x175, world 383 KB,
+deflated 39 KB (9.7x); E-Day 255x255 (the largest `MapsMP` file), 762 KB, deflated 85 KB (9.0x). E-Day's debug start
+on the host: assembly 139 ms, pack (save, hash, deflate) 35 ms, load (inflate, load, hash) 43 ms, ~0.2 s in all before
+the GPU upload, far below the 30 s peer timeout and the 16 MB packet cap.
 Compression lives in `data` (Review M5), a public `deflate`/`inflate` pair next to `zlib_inflater.cpp`: `deflate.c`
 is already in `kr_zlib` (`cmake/Dependencies.cmake:24-35`), which only `data` links. The inflate takes an output cap
 (64 MB, far above any map). ENet fragments a reliable packet itself (MTU 1392, 32 MB by default,
