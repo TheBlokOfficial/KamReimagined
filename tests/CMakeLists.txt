@@ -306,6 +306,7 @@ target_compile_definitions(kr_content_tests PRIVATE
     KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios"
     # The game's data dir with the mission events and unlocks generated at build time (src/app).
     KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+target_include_directories(kr_content_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 add_dependencies(kr_content_tests kam_reimagined_data)
 # scenario_files_test.cpp registers one case per scenario file at start-up; a new, removed or edited file
 # reconfigures or rebuilds the executable so test discovery runs again.
