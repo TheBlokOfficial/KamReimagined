@@ -37,7 +37,7 @@
           └──────────────────────────────────────────────────┘
 ```
 
-Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` (wiadomości i transport; na razie tylko pętla zwrotna w procesie) leży obok `content`, zależy od `core` i `sim`. Moduł `host` (planista tur: zamiary graczy w paczki komend) zależy od `core`, `sim` i `net`; `ai` dołączy w 7.4.
+Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` (wiadomości i transport: pętla zwrotna w procesie i prawdziwa sieć przez ENet) leży obok `content`, zależy od `core` i `sim`. Moduł `host` (planista tur, władza lobby i meczu) zależy od `core`, `data`, `sim`, `ai`, `content` i `net`.
 
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
@@ -48,7 +48,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |
 | `audio` | Dźwięki i muzyka (miniaudio), neutralne bufory PCM i własne słownictwo `Cue`/`Music`; nie zna `sim` ani `data`, [ADR-0028](../decisions/0028-sound.md) | core |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
-| `net` | Wiadomości sieciowe (zamiary i paczki komend tury, wiadomości lobby: dołączenie, żądania, stan, czat, start meczu), transport z pętlą zwrotną; później sumy kontrolne; prawdziwa sieć (ENet) w fazie 8, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, sim |
+| `net` | Wiadomości sieciowe (zamiary i paczki komend tury, wiadomości lobby: dołączenie, żądania, stan, czat, start meczu), transport z pętlą zwrotną w procesie i transport sieciowy ENet (`EnetTransport`); wersja protokołu w każdej wiadomości, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, sim |
 | `host` | Władza meczu nad komendami: przyjmuje zamiary od peerów, stempluje rękę z miejsca peera, odrzuca edycje terenu, pieczętuje tury bez luk (`TurnScheduler`, klucz `max(tickCount() + D - 1, S + 1)`) i rozsyła paczki; nie posiada świata; władza lobby (`LobbyRoom`: stan, prośby, czat, Start i `MatchStart`, przekazanie peerów do `Host`); zestaw kontrolerów AI (`ControllerSet`, ich tworzenie i zapis): sink kontrolera zasila `TurnScheduler` jak zamiar peera z ręki kontrolera; pauza i prędkość meczu (żądania właściciela, bramka: najwyżej jeden żywy człowiek), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, data, sim, ai, content, net |
 | `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md); pętla komend (`command_loop`) i kontener zapisu z częściami kontrolerów (`SavedController`) | core, data, sim |
 | `ai` | Gracze komputerowi: kontrolery czytające tylko `sim::PlayerView` swojej ręki i wydające zwykłe komendy gracza przez przypięty do ręki sink; nie włącza `kr/sim/world.hpp` (test `ai.boundary.no_world_include`), [ADR-0030](../decisions/0030-enemy-ai.md) | core, data, sim |
