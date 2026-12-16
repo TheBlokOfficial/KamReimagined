@@ -48,7 +48,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
-| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/5 | |
+| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 1/5 | w toku |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
 | 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
@@ -64,8 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.2a | 8.2 | Rozłączony gracz przegrywa od razu (DefeatHand), komunikat o wyjściu i porażce jak w Remake, limity ENet ponad 15 s ([plasterki](recon/phase8-recon/8.2-slices.md), [mapa](recon/phase8-recon/8.2-defeat-hand-map.md)) | 1200/250 | w toku | 193 | |
-| 8.2b | 8.2 | Odrzucanie komend przegranej ręki (B-092), sprzątanie duchów (B-089) | ? | | | |
+| 8.2b | 8.2 | Odrzucanie komend przegranej ręki (B-092), sprzątanie duchów (B-089) ([plasterki](recon/phase8-recon/8.2-slices.md)) | ? | | | |
 | 8.2c | 8.2 | Nakładka oczekiwania bez nazw, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim) | ? | | | |
 | 8.2d | 8.2 | Nazwy oczekiwanych, licznik 15 s, Wyrzuć tylko u hosta z potwierdzeniem | ? | | | |
 | 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa | ? | | | |

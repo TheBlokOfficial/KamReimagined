@@ -5,6 +5,10 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- A player whose connection is lost mid-match is defeated at once: his houses and units stay idle, the others play on and their message log shows "<name> has quit and is defeated".
+- When the host leaves a match, every guest gets "The host has quit" and returns to the menu instead of freezing.
+- Joining a server by an IPv4 address (the PC's LAN address or 127.0.0.1) works; before, it always failed with a connection error.
+
 ## [0.3.0] - 2026-12-14
 
 - Back to Multiplayer on the results of a lobby match returns to the same lobby: map, speed, slots, teams, colours and chosen locations stay, guests are not ready, and the next Start gets a new seed; Restart is hidden when the lobby had more than one human.
