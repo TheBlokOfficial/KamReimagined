@@ -75,9 +75,9 @@ namespace kr::game {
         // intents sent for it; the hold after the deciding tick must stop the ticks still due this frame.
         for (int i = 0; i < steps.ticks && !m_host.paused(); ++i) {
             deliverTurns(false);
-            // A tick run before its turn arrived would run without its commands, and the turn would then
-            // run them a tick late: every peer must apply a turn at the tick it was sealed for.
-            if (!m_inbox.ready(m_world.tickCount())) {
+            // Leaving the loop drops the frame time still due: a host waiting for a remote peer's report, or
+            // a turn that has not arrived, does not catch up afterwards.
+            if (!pacer().mayTick(m_world.tickCount())) {
                 break;
             }
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
@@ -115,27 +115,22 @@ namespace kr::game {
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
         // Every route a command takes (scenario script, player, terrain editor, controllers) ends in the
-        // world's queue, and the shared loop logs it before the tick that applies it. The player's turn goes
-        // in first, after the controllers' commands of the last tick and before the script's and the edit,
-        // the order the player's commands had when they went into the queue directly: the sim applies the
-        // queue sorted by hand only, so within a hand this order is the order commands run in.
-        content::runCommandTick(m_world,
-                                {.preTick =
-                                     [&](sim::World& world) {
-                                         enqueueDueTurn();
-                                         if (m_driver) {
-                                             m_driver->beforeTick(world);
-                                         }
-                                         beforeTick(world);
-                                     },
-                                 .log = &m_commandLog,
-                                 .observe =
-                                     [this](const sim::World& world) {
-                                         if (m_driver) {
-                                             m_driver->afterTick(world);
-                                         }
-                                     },
-                                 .controllers = [this](sim::World& world) { m_host.runControllers(world); }});
+        // world's queue, and the shared loop logs it before the tick that applies it.
+        pacer().runTick(m_world, {.beforeTick =
+                                      [&](sim::World& world) {
+                                          if (m_driver) {
+                                              m_driver->beforeTick(world);
+                                          }
+                                          beforeTick(world);
+                                      },
+                                  .observe =
+                                      [this](const sim::World& world) {
+                                          if (m_driver) {
+                                              m_driver->afterTick(world);
+                                          }
+                                      },
+                                  .log = &m_commandLog,
+                                  .acked = [this](std::uint32_t seq) { dropInFlight(seq); }});
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),
@@ -163,29 +158,15 @@ namespace kr::game {
     }
 
     void GameSession::deliverTurns(bool evenWhenPaused) {
-        // Only the player's own end: a remote player's endpoint belongs to the lobby's router, which feeds
-        // the host itself, and a second reader would take its messages away.
-        m_host.poll(*m_link.first);
-        if (evenWhenPaused) {
-            static_cast<void>(m_host.sealNow(m_world.tickCount()));
-        } else {
-            static_cast<void>(m_host.seal(m_world.tickCount()));
-        }
-        static_cast<void>(m_inbox.receive(*m_link.second)); // the host sends the player nothing else
+        pacer().deliverTurns(m_world.tickCount(), evenWhenPaused);
     }
 
-    void GameSession::enqueueDueTurn() {
-        const std::optional<net::TurnBundle> bundle = m_inbox.take(m_world.tickCount());
-        if (!bundle) {
-            return;
-        }
-        for (std::size_t i = 0; i < bundle->commands.size(); ++i) {
-            const sim::IssuedCommand& issued = bundle->commands[i];
-            m_world.enqueue(issued.hand, issued.command);
-            if (const std::uint32_t seq = bundle->ackSeqs[i]; seq != net::kNoSeq) {
-                std::erase_if(m_inFlight, [seq](const InFlight& sent) { return sent.clientSeq == seq; });
-            }
-        }
+    MatchPacer GameSession::pacer() {
+        return MatchPacer::forHost(m_host, m_inbox, *m_link.first, *m_link.second);
+    }
+
+    void GameSession::dropInFlight(std::uint32_t clientSeq) {
+        std::erase_if(m_inFlight, [clientSeq](const InFlight& sent) { return sent.clientSeq == clientSeq; });
     }
 
     void GameSession::enqueue(std::uint8_t hand, const sim::Command& command) {
@@ -207,7 +188,7 @@ namespace kr::game {
 
     void GameSession::sealForSave() {
         deliverTurns(true);
-        enqueueDueTurn();
+        pacer().enqueueDueTurn(m_world, [this](std::uint32_t seq) { dropInFlight(seq); });
     }
 
     content::SavedTurns GameSession::savedTurns() const {

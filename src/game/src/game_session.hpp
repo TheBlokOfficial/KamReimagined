@@ -4,6 +4,7 @@
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
 #include "map_view.hpp"
+#include "match_pacer.hpp"
 #include "notice_log.hpp"
 #include "seen_view.hpp"
 #include "viewpoint.hpp"
@@ -232,9 +233,10 @@ namespace kr::game {
         // client end keeps each turn it receives in m_inbox until its tick. A held host seals nothing unless
         // `evenWhenPaused` (sealForSave()).
         void deliverTurns(bool evenWhenPaused);
-        // Enqueues the turn sealed for tickCount() into the world, if the inbox still holds it, and drops
-        // the intents the turn acknowledges.
-        void enqueueDueTurn();
+        // The turn flow over this session's host, inbox and loopback ends.
+        [[nodiscard]] MatchPacer pacer();
+        // Drops the in-flight intent the host's turn acknowledged with `clientSeq`.
+        void dropInFlight(std::uint32_t clientSeq);
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
