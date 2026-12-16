@@ -1,3 +1,4 @@
+#include "delayed_wire.hpp"
 #include "scenario_support.hpp"
 
 #include <kr/content/command_loop.hpp>
@@ -26,6 +27,8 @@ namespace {
 
     using kr::content::CommandLogEntry;
     using kr::content::Scenario;
+    using kr::testing::Wire;
+    using kr::testing::WireEnd;
 
     constexpr std::uint64_t kEnd = 60;
     constexpr kr::net::PeerId kHostId = 0;
@@ -58,66 +61,6 @@ namespace {
             .controllers = {}};
         kr::content::runCommandTick(end.scenario.world, sources);
     }
-
-    // The messages between the host and one remote peer, in both directions. What is sent in a frame arrives
-    // at the first frame that is a multiple of `batch` at least `lag` frames later; a batch comes out newest
-    // first, so messages overtake each other. Nothing is lost.
-    struct Wire {
-        struct InFlight {
-            std::uint64_t due = 0;
-            kr::net::PeerId from = 0;
-            std::vector<std::byte> bytes;
-        };
-
-        std::uint64_t lag = 0;
-        std::uint64_t batch = 1;
-        std::uint64_t now = 0;
-        std::vector<InFlight> toHost;
-        std::vector<InFlight> toPeer;
-    };
-
-    class WireEnd final : public kr::net::Transport {
-    public:
-        WireEnd(Wire& wire, std::vector<Wire::InFlight>& out, std::vector<Wire::InFlight>& in,
-                kr::net::PeerId self, kr::net::PeerId remote)
-            : m_wire(wire), m_out(out), m_in(in), m_self(self), m_remote(remote) {}
-
-        bool send(kr::net::PeerId to, std::vector<std::byte> bytes,
-                  kr::net::Lane /*lane*/ = kr::net::Lane::Control) override {
-            if (to != m_remote) {
-                return false;
-            }
-            const std::uint64_t earliest = m_wire.now + m_wire.lag;
-            const std::uint64_t due = (earliest + m_wire.batch - 1) / m_wire.batch * m_wire.batch;
-            m_out.push_back({.due = due, .from = m_self, .bytes = std::move(bytes)});
-            return true;
-        }
-
-        std::vector<kr::net::Received> poll() override {
-            std::vector<kr::net::Received> arrived;
-            for (const Wire::InFlight& message : std::views::reverse(m_in)) {
-                if (message.due <= m_wire.now) {
-                    arrived.push_back({.from = message.from,
-                                       .bytes = message.bytes,
-                                       .kind = kr::net::ReceivedKind::Data,
-                                       .reason = kr::net::DisconnectReason::Closed,
-                                       .remoteVersion = 0});
-                }
-            }
-            std::erase_if(m_in, [this](const Wire::InFlight& message) { return message.due <= m_wire.now; });
-            return arrived;
-        }
-
-        void disconnect(kr::net::PeerId /*to*/, std::uint32_t /*data*/) override {}
-        [[nodiscard]] std::uint32_t roundTripMs(kr::net::PeerId /*to*/) const override { return 0; }
-
-    private:
-        Wire& m_wire;
-        std::vector<Wire::InFlight>& m_out;
-        std::vector<Wire::InFlight>& m_in;
-        kr::net::PeerId m_self;
-        kr::net::PeerId m_remote;
-    };
 
     // A remote human: its world, its two ends of the wire, and how many ticks it tries per frame.
     struct Remote {
