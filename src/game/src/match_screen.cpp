@@ -625,6 +625,9 @@ namespace kr::game {
                     m_notices.addOutcome(won->hand, kNoticeHandWonText);
                 } else if (const auto* lost = std::get_if<sim::HandLost>(&event)) {
                     m_notices.addOutcome(lost->hand, kNoticeHandLostText);
+                } else if (const auto* dropped = std::get_if<sim::HandDropped>(&event)) {
+                    m_notices.addOutcome(dropped->hand, dropped->defeated ? kNoticeHandQuitDefeatedText
+                                                                          : kNoticeHandQuitText);
                 }
             }
         }

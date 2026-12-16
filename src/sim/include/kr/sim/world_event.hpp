@@ -188,6 +188,14 @@ namespace kr::sim {
 
         friend bool operator==(const HandLost&, const HandLost&) = default;
     };
+    // A DefeatHand command named `hand`: its player left the match. `defeated` when it was still Playing
+    // and is Lost from this tick on; false when it had already Won or Lost and keeps that outcome.
+    struct HandDropped {
+        std::uint8_t hand = 0;
+        bool defeated = false;
+
+        friend bool operator==(const HandDropped&, const HandDropped&) = default;
+    };
     // A shot left its shooter (ADR-0028, the launch sound); `from` is the shooter's tile, `target` the
     // landing point's, both rounded.
     struct ProjectileFired {
@@ -292,6 +300,6 @@ namespace kr::sim {
                      HouseStruck, TreeFelled, HouseUnstaffed, HouseExhausted, PlanPlaced, PlanRejected,
                      PlanRemoved, WareOrderCompleted, UnitTrained, MarketTraded, GroupSplit, HandWon,
                      HandLost, ProjectileFired, ProjectileNear, HouseWorkSound, WorkerStepSound, HandAttacked,
-                     BeastNoise, MissionMessage, UnitAttacked, TroopHungry>;
+                     BeastNoise, MissionMessage, UnitAttacked, TroopHungry, HandDropped>;
 
 }
