@@ -262,6 +262,13 @@ namespace kr::sim {
         EntityId<Group> group;
         EntityId<Group> target;
     };
+    // docs/design/multiplayer.md (Remake gicGamePlayerDefeat): the player of `target` left the match, so the
+    // hand is Lost from this command's tick on, its houses and units left in place, and HandDropped tells
+    // it. No HandLost: nothing but its player's departure decided it. Only the match's host issues it, with
+    // kNoHand; a target outside kMaxPlayers is dropped, and a hand already Won or Lost keeps its outcome.
+    struct DefeatHand {
+        std::uint8_t target = 0;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -272,9 +279,9 @@ namespace kr::sim {
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
                      SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink>;
+                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink, DefeatHand>;
 
-    // The hand of a command enqueued without one (terrain edits); no player has it.
+    // The hand of a command enqueued without one (terrain edits, the host's DefeatHand); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;
 
     // A command with the hand that issued it, as queued, replayed and sent in lockstep.

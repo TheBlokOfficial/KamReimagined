@@ -25,7 +25,7 @@ namespace kr::host {
     struct LostPeer {
         net::PeerId peer = 0;
         std::uint8_t hand =
-            sim::kNoHand; // the hand that now idles; sim::kNoHand for a peer that only watched
+            sim::kNoHand; // the hand its loss defeats; sim::kNoHand for a peer that only watched
     };
 
     // The match's authority over commands (ADR-0041): takes the peers' intents, stamps each with the hand of
@@ -54,7 +54,8 @@ namespace kr::host {
         // An Intent from a player peer goes to the scheduler under that peer's hand; a TickDone from a paced
         // peer raises the ticks it reported, never lowers them. Dropped: anything from an unregistered or a
         // lost peer, an Intent from a receive-only peer, a TickDone from a peer that is not paced, a terrain
-        // edit (a local tool outside matches), and every message kind a peer does not send to the host.
+        // edit (a local tool outside matches), a DefeatHand (the host's own) and every message kind a peer
+        // does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
 
         // True when the tick that `tickCount` (the world's tickCount() now) starts may run: every paced peer
@@ -64,9 +65,12 @@ namespace kr::host {
         [[nodiscard]] bool mayRun(std::uint64_t tickCount) const noexcept;
 
         // The peer `peer` left the match: it leaves the pacing, its later messages are dropped and no turn
-        // is sent to it any more. Its hand stays registered and idles without commands, still counted as a
-        // human for the pause and speed gates. Reported once through takeLostPeers(); false, with nothing
-        // reported, for an unregistered or already lost peer.
+        // is sent to it any more. A player peer's hand is defeated (Remake defeats a player who drops out
+        // at once): a sim::DefeatHand{hand} with sim::kNoHand goes to the scheduler, so it is sealed into
+        // the next turn and every peer still in the match applies it in the same tick. Its houses and
+        // units stay, idle. Until that tick the hand counts as a human for the pause and speed gates; from
+        // it on, a single remaining human opens them. Reported once through takeLostPeers(); false, with
+        // nothing reported or sealed, for an unregistered or already lost peer.
         bool peerLost(net::PeerId peer);
         // Takes the peers lost since the last call, in the order peerLost() was called.
         [[nodiscard]] std::vector<LostPeer> takeLostPeers();
@@ -80,7 +84,7 @@ namespace kr::host {
         // The save container's parts of the controllers as they are now; empty for none.
         [[nodiscard]] std::vector<content::SavedController> savedControllers() const;
         // A controller's command goes to the scheduler under the controller's hand, like a peer's intent with
-        // no client number. A terrain edit is dropped, as from a peer.
+        // no client number. A terrain edit and a DefeatHand are dropped, as from a peer.
         void submitController(const sim::IssuedCommand& issued);
 
         // TurnScheduler::sealThrough(nextKey), each sealed turn sent to every peer as a TurnBundle whose

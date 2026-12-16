@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "description": "A player who leaves the match is defeated at once (Remake defeats a dropped player): the match host's DefeatHand for hand 1 on tick 10 makes it lost on that tick, and hand 0, whose victory goal needs hand 1 defeated, wins on the same tick. Hand 1's store and serf stay. A later DefeatHand for hand 0, already won, keeps its outcome.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [
+    { "hand": 0, "goals": [ { "kind": "victory", "condition": 3, "target": 1 } ] },
+    { "hand": 1, "goals": [ { "kind": "survive", "condition": 3, "target": 1 } ] }
+  ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [10, 10] } ],
+  "units": [
+    { "type": "serf", "owner": 0, "at": [3, 3] },
+    { "id": "serf1", "type": "serf", "owner": 1, "at": [12, 12] }
+  ],
+  "orders": [
+    { "tick": 10, "defeatHand": 1 },
+    { "tick": 20, "defeatHand": 0 }
+  ],
+  "expect": [
+    { "at": 10, "hand": 0, "outcome": "none" },
+    { "at": 10, "hand": 1, "outcome": "none" },
+    { "at": 11, "hand": 0, "outcome": "won" },
+    { "at": 11, "hand": 1, "outcome": "lost" },
+    { "at": 40, "hand": 0, "outcome": "won" },
+    { "at": 40, "hand": 1, "outcome": "lost" },
+    { "at": 40, "house": "store", "destroyed": false },
+    { "at": 40, "unit": "serf1", "alive": true }
+  ]
+}

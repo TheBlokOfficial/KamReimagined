@@ -168,6 +168,19 @@ namespace kr::sim {
         }
     }
 
+    // Applied with the tick's commands, before updateGoals, so the other hands' Outcome nodes on the target
+    // hold in this same tick; updateGoals then skips the target, as it skips every decided hand.
+    void World::apply(const DefeatHand& command, TerrainDirty& /*dirty*/) {
+        if (command.target >= kMaxPlayers) {
+            return;
+        }
+        const bool playing = m_outcomes[command.target] == HandOutcome::Playing;
+        if (playing) {
+            m_outcomes[command.target] = HandOutcome::Lost;
+        }
+        m_events.emplace_back(HandDropped{.hand = command.target, .defeated = playing});
+    }
+
     // g6-map.md R1, R2: Remake samples on tick 1 and every period-th tick. Citizens leave out the barracks'
     // residents (recruits), whose count swings with peacetime; houses are the finished ones.
     void World::sampleCharts() {

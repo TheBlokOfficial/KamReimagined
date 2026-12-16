@@ -267,7 +267,7 @@ namespace kr::game {
                 }
                 serviceRouter();
                 for (const host::LostPeer& lost : m_match->matchHost().takeLostPeers()) {
-                    m_log.log(core::LogLevel::Info, "player of hand {} left the match; the hand idles",
+                    m_log.log(core::LogLevel::Info, "player of hand {} left the match; the hand is defeated",
                               lost.hand);
                 }
             }

@@ -16,13 +16,21 @@ namespace kr::net {
     // for the message envelope (version, kind, ids, hands, hashes, length prefixes).
     inline constexpr std::size_t kMaxPacketBytes = kMaxSnapshotBytes + 4096;
 
+    // The least time a connected peer may stay silent before the transport reports it TimedOut. A peer that
+    // stalls but lives is the match host's to drop, by hand, 15 s after the waiting overlay shows (Remake's
+    // NET_DROP_PLAYER_MIN_WAIT), and the overlay itself needs about a second of missed ticks; ENet's own 5 s
+    // would defeat such a peer long before that choice. Remake's server likewise cuts a silent client only
+    // after 20 s.
+    inline constexpr std::uint32_t kPeerTimeoutMinimumMs = 20000;
+
     struct EnetOptions {
         // Protocol version offered at connect and demanded of every joiner; another one is refused.
         std::uint8_t protocolVersion = kProtocolVersion;
-        // ENet peer timeout in milliseconds, set on every peer; 0 keeps ENet's own default (limit 32 retries,
-        // minimum 5 s, maximum 30 s).
+        // ENet peer timeout in milliseconds, set on a peer once it is connected; 0 keeps ENet's own default
+        // (limit 32 retries, minimum 5 s, maximum 30 s). A connect still in progress always keeps ENet's
+        // defaults, so a connect to a dead address fails within about 5 s.
         std::uint32_t timeoutLimit = 0;
-        std::uint32_t timeoutMinimumMs = 0;
+        std::uint32_t timeoutMinimumMs = kPeerTimeoutMinimumMs;
         std::uint32_t timeoutMaximumMs = 30000;
     };
 

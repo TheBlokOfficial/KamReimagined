@@ -9,6 +9,7 @@
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 #include <kr/net/transport.hpp>
+#include <kr/sim/command_codec.hpp>
 #include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -77,11 +78,16 @@ namespace {
         PeerEnd end;
         bool stalled = false;      // it wanted to tick and had no turn
         bool arrivedAhead = false; // a bundle reached it before an earlier one
+        bool lost = false;         // the host lost it; it is never stepped again
     };
+
+    // The host tick at which a run with `lose` loses that remote.
+    constexpr std::uint64_t kLoseTick = 20;
 
     struct PacedRun {
         PeerEnd host; // the host's own player beside it
         std::vector<std::unique_ptr<Remote>> remotes;
+        std::optional<std::size_t> lose; // index of the remote the host loses before host tick kLoseTick
         std::vector<std::uint64_t> orderTicks; // the host ticks the scripted orders were sent at
         bool hostStalled = false;              // the gate held the host at least once
     };
@@ -89,7 +95,9 @@ namespace {
     // The scenario's orders go to a host at delay `delay` before the first frame of each of its ticks. Each
     // frame the host reads its endpoints, seals and runs at most one tick when mayRun() lets it; each remote
     // then takes what arrived, runs up to its ticks per frame whose turns it has and reports each with a
-    // TickDone. Remotes send no intents, so a run with them applies the same commands as one without.
+    // TickDone. Remotes send no intents, so a run with them applies the same commands as one without. With
+    // `run.lose`, that remote is lost (Host::peerLost) before host tick kLoseTick and never stepped again,
+    // as a peer whose game ended.
     void runPaced(PacedRun& run, std::uint32_t delay) {
         auto local = kr::net::makeLoopbackPair(kHostId, kLocalPeer);
         kr::host::Host host(kr::host::TurnScheduler(delay, 0));
@@ -104,7 +112,7 @@ namespace {
         kr::sim::World& hostWorld = run.host.scenario.world;
         const auto allDone = [&run, &hostWorld] {
             return hostWorld.tickCount() >= kEnd && std::ranges::all_of(run.remotes, [](const auto& remote) {
-                       return remote->end.scenario.world.tickCount() >= kEnd;
+                       return remote->lost || remote->end.scenario.world.tickCount() >= kEnd;
                    });
         };
         for (int frame = 0; !allDone(); ++frame) {
@@ -114,6 +122,10 @@ namespace {
                 host.poll(remote->hostEnd);
             }
             const std::uint64_t tick = hostWorld.tickCount();
+            if (run.lose && tick == kLoseTick && !run.remotes[*run.lose]->lost) {
+                REQUIRE(host.peerLost(run.remotes[*run.lose]->id));
+                run.remotes[*run.lose]->lost = true;
+            }
             if (tick < kEnd) {
                 for (const kr::sim::IssuedCommand& issued : kr::content::dueOrderCommands(
                          hostWorld, run.host.scenario.orders, run.host.scenario.ids, cursor)) {
@@ -125,7 +137,7 @@ namespace {
                 if (host.mayRun(tick)) {
                     for (const auto& remote : run.remotes) {
                         // Reports lag behind the remote's real progress, so this is weaker than the gate.
-                        REQUIRE(tick <= remote->end.scenario.world.tickCount() + delay);
+                        REQUIRE((remote->lost || tick <= remote->end.scenario.world.tickCount() + delay));
                     }
                     tickEnd(run.host);
                 } else {
@@ -134,6 +146,9 @@ namespace {
             }
 
             for (const auto& remote : run.remotes) {
+                if (remote->lost) {
+                    continue;
+                }
                 for (const kr::net::Received& received : remote->peerEnd.poll()) {
                     const auto decoded = kr::net::decodeMessage(received.bytes);
                     REQUIRE(decoded.has_value());
@@ -214,5 +229,49 @@ TEST_CASE("A paced host with remote peers runs the same ticks as alone and never
     }
     SECTION("D = 3") {
         checkPaced(3);
+    }
+}
+
+// A dropped player is defeated at once (Remake defeats a player who leaves): the host seals a DefeatHand for
+// the lost peer's hand into a turn like any command, so every end still in the match applies it in the same
+// tick, keeps the host's state hash after each tick and sees the hand lost.
+TEST_CASE("A peer the host loses is defeated in the same tick on every end still in the match",
+          "[content][host][pacing][determinism]") {
+    PacedRun run = makeRun(true);
+    run.remotes.push_back(std::make_unique<Remote>(4, 2, 1, 2));
+    run.lose = 1; // peer 3, the player of hand 2
+    static constexpr std::uint8_t kLostHand = 2;
+    runPaced(run, 3);
+
+    const auto defeatTicks = [](const std::vector<CommandLogEntry>& log) {
+        std::vector<std::uint64_t> ticks;
+        for (const CommandLogEntry& entry : log) {
+            const auto commands = kr::sim::decodeCommands(entry.commands);
+            REQUIRE(commands.has_value());
+            for (const kr::sim::IssuedCommand& issued : *commands) {
+                if (const auto* defeat = std::get_if<kr::sim::DefeatHand>(&issued.command)) {
+                    CHECK(issued.hand == kr::sim::kNoHand);
+                    CHECK(defeat->target == kLostHand);
+                    ticks.push_back(entry.tick);
+                }
+            }
+        }
+        return ticks;
+    };
+    REQUIRE(run.host.hashes.size() == kEnd);
+    const std::vector<std::uint64_t> hostDefeats = defeatTicks(run.host.log);
+    REQUIRE(hostDefeats.size() == 1);
+    CHECK(hostDefeats[0] >= kLoseTick);
+    CHECK(run.host.scenario.world.handOutcome(kLostHand) == kr::sim::HandOutcome::Lost);
+    for (std::size_t i = 0; i < run.remotes.size(); ++i) {
+        const PeerEnd& end = run.remotes[i]->end;
+        if (i == *run.lose) {
+            CHECK(end.scenario.world.tickCount() < kEnd);
+            continue;
+        }
+        CHECK(end.hashes == run.host.hashes);
+        CHECK(end.log == run.host.log);
+        CHECK(defeatTicks(end.log) == hostDefeats);
+        CHECK(end.scenario.world.handOutcome(kLostHand) == kr::sim::HandOutcome::Lost);
     }
 }

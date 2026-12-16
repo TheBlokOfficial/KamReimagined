@@ -31,11 +31,13 @@ namespace kr::content::scenario_parse {
         const OrderDescriptor& descriptor = table[kindIndex];
         const JsonValue groupValue = value.find("group");
         const JsonValue handValue = value.find("hand");
-        // A scripted kill is the scenario's own action, given to no group and no hand.
-        const bool scripted = descriptor.kind == ScenarioOrderKind::Kill;
+        // A scripted kill and a defeat are the scenario's own actions, given to no group and no hand.
+        const bool scripted =
+            descriptor.kind == ScenarioOrderKind::Kill || descriptor.kind == ScenarioOrderKind::DefeatHand;
         if (scripted ? (groupValue.valid() || handValue.valid()) : groupValue.valid() == handValue.valid()) {
             return fail(value, path,
-                        scripted ? std::string("a kill order is given with neither group nor hand")
+                        scripted ? "a " + std::string(descriptor.key) +
+                                       " order is given with neither group nor hand"
                                  : std::string("needs exactly one of group, hand (found ") +
                                        (groupValue.valid() ? "both" : "neither") + ")");
         }

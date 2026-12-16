@@ -528,6 +528,17 @@ namespace kr::content {
             return std::nullopt;
         }
 
+        bool parseDefeatHand(Parser& p, const JsonValue& body, const std::string& path,
+                             ScenarioOrder& order) {
+            return p.integer(body, path, order.defeatTarget, std::uint8_t{0}, std::uint8_t{255});
+        }
+
+        // Stands in for the match host losing the hand's peer, so it is issued with no hand, as the host
+        // does.
+        Cmd defeatHandCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
+            return sim::DefeatHand{.target = order.defeatTarget};
+        }
+
         // Resolve functions: the names in the order to ids; a failure names the order's member.
 
         std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
@@ -608,7 +619,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 30> kOrders{{
+        constexpr std::array<OrderDescriptor, 31> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -643,6 +654,7 @@ namespace kr::content {
             {"split", Kind::Split, false, parseSplit, splitCommand},
             {"link", Kind::Link, false, parseLink, linkCommand},
             {"kill", Kind::Kill, false, parseKill, killCommand},
+            {"defeatHand", Kind::DefeatHand, false, parseDefeatHand, defeatHandCommand},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -654,7 +666,7 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Kill) + 1);
+        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::DefeatHand) + 1);
 
     }
 

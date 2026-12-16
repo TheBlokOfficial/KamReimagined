@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -74,9 +75,10 @@ TEST_CASE("without paced peers mayRun never closes", "[host][pacing]") {
     CHECK(host.mayRun(1'000'000));
 }
 
-// docs/design/network-session.md section 6: a lost peer leaves the pacing, its hand idles and the others play
-// on; the host keeps counting the hand as a human, so the pause and speed gates do not open.
-TEST_CASE("a lost peer frees the gate, is reported once and its hand idles", "[host][pacing]") {
+// docs/design/network-session.md section 6: a lost peer leaves the pacing and the others play on; its hand is
+// defeated by one DefeatHand the host seals after the commands it already had, sent to every peer still in
+// the match. Until that runs the host counts the hand as a human, so the pause and speed gates stay shut.
+TEST_CASE("a lost peer frees the gate, is reported once and its hand is defeated once", "[host][pacing]") {
     const kr::sim::World world(kr::sim::Terrain(8, 8), 1);
     auto owner = kr::net::makeLoopbackPair(0, kOwner);
     auto red = kr::net::makeLoopbackPair(0, kRed);
@@ -109,7 +111,14 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand idles", "[h
 
     const std::vector<kr::host::SealedTurn> sealed = host.seal(0);
     REQUIRE(sealed.size() == 2);
-    CHECK(sealed[1].commands.size() == 1); // the intent from before the loss, none after
+    // The intent from before the loss, then the defeat; nothing the peer sent after it.
+    REQUIRE(sealed[1].commands.size() == 2);
+    CHECK(sealed[1].commands[0].issued.hand == 2);
+    const kr::sim::IssuedCommand& defeat = sealed[1].commands[1].issued;
+    CHECK(defeat.hand == kr::sim::kNoHand);
+    REQUIRE(std::holds_alternative<kr::sim::DefeatHand>(defeat.command));
+    CHECK(std::get<kr::sim::DefeatHand>(defeat.command).target == 2);
+    CHECK(sealed[1].commands[1].clientSeq == kr::net::kNoSeq);
     CHECK(owner.second->poll().size() == 2);
     CHECK(red.second->poll().size() == 2);
     CHECK(blue.second->poll().empty());
@@ -117,4 +126,20 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand idles", "[h
     CHECK(host.multiplayer());
     CHECK_FALSE(host.requestSpeed(kOwner, 20, world));
     CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Key, true, world));
+}
+
+// docs/design/multiplayer.md: only the host defeats a hand; a peer's or a controller's DefeatHand is dropped,
+// and losing a peer that only watched defeats nobody.
+TEST_CASE("a DefeatHand from a peer or a controller is dropped, a watcher's loss seals none", "[host]") {
+    auto red = kr::net::makeLoopbackPair(0, kRed);
+    auto watcher = kr::net::makeLoopbackPair(0, kWatcher);
+    Host host(kr::host::TurnScheduler(1, 0));
+    host.addPeer(*red.first, kRed, 1, true);
+    host.addPeer(*watcher.first, kWatcher, kr::sim::kNoHand);
+
+    host.receive(kRed, kr::net::Intent{.clientSeq = 1, .command = kr::sim::DefeatHand{.target = 0}});
+    host.submitController({.hand = 3, .command = kr::sim::DefeatHand{.target = 1}});
+    CHECK(host.dropped() == 2);
+    CHECK(host.peerLost(kWatcher));
+    CHECK(host.scheduler().waiting() == 0);
 }

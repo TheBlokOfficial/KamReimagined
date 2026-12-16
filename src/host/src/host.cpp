@@ -9,10 +9,13 @@ namespace kr::host {
 
     namespace {
 
-        bool isTerrainEdit(const sim::Command& command) {
+        // Commands no player or controller may send: the terrain edits are a local tool outside matches, and
+        // only the host defeats a hand, when it loses that hand's peer.
+        bool isHostOnly(const sim::Command& command) {
             return std::holds_alternative<sim::SetVertexHeight>(command) ||
                    std::holds_alternative<sim::AdjustVertexHeight>(command) ||
-                   std::holds_alternative<sim::SetVertexKind>(command);
+                   std::holds_alternative<sim::SetVertexKind>(command) ||
+                   std::holds_alternative<sim::DefeatHand>(command);
         }
 
     }
@@ -78,7 +81,7 @@ namespace kr::host {
                 return;
             }
             const auto* intent = std::get_if<net::Intent>(&message);
-            if (intent != nullptr && sender->hand != sim::kNoHand && !isTerrainEdit(intent->command)) {
+            if (intent != nullptr && sender->hand != sim::kNoHand && !isHostOnly(intent->command)) {
                 m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
                 return;
             }
@@ -100,6 +103,10 @@ namespace kr::host {
         }
         lost->lost = true;
         m_lost.push_back({.peer = lost->id, .hand = lost->hand});
+        if (lost->hand != sim::kNoHand) {
+            // Through the turns, so every peer still in the match applies it in the same tick.
+            m_scheduler.submit(sim::kNoHand, net::kNoSeq, sim::DefeatHand{.target = lost->hand});
+        }
         return true;
     }
 
@@ -121,7 +128,7 @@ namespace kr::host {
     }
 
     void Host::submitController(const sim::IssuedCommand& issued) {
-        if (isTerrainEdit(issued.command)) {
+        if (isHostOnly(issued.command)) {
             ++m_dropped;
             return;
         }
@@ -159,7 +166,7 @@ namespace kr::host {
     }
 
     std::size_t Host::humanCount(const sim::World* world) const noexcept {
-        // A lost peer still counts: its hand stays in the match, idle, so the gates stay as they were.
+        // A lost peer counts until its DefeatHand has run: only then is its hand no longer Playing.
         return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world](const Peer& peer) {
             return peer.hand != sim::kNoHand &&
                    (world == nullptr || world->handOutcome(peer.hand) == sim::HandOutcome::Playing);

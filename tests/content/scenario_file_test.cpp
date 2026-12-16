@@ -767,6 +767,25 @@ TEST_CASE("scenario file: a kill order takes a unit id and neither group nor han
     expectError(halt, R"({ "tick": 30, "kill": "serf1", "halt": true })", "needs exactly one of");
 }
 
+TEST_CASE("scenario file: a defeatHand order takes a hand number and neither group nor hand",
+          "[data][scenario]") {
+    const std::string halt = R"({ "tick": 30, "group": "west", "halt": true })";
+    const auto good = parseScenario(replaced(kExample, halt, R"({ "tick": 30, "defeatHand": 200 })"));
+    INFO(good.error.toString());
+    REQUIRE(good.ok());
+    const auto& order = good.scenario.orders[4];
+    CHECK(order.kind == ScenarioOrderKind::DefeatHand);
+    CHECK(order.defeatTarget == 200);
+    CHECK_FALSE(order.hand.has_value());
+    CHECK(order.group.empty());
+
+    expectError(halt, R"({ "tick": 30, "hand": 0, "defeatHand": 1 })",
+                "a defeatHand order is given with neither group nor hand");
+    expectError(halt, R"({ "tick": 30, "group": "west", "defeatHand": 1 })", "neither group nor hand");
+    expectError(halt, R"({ "tick": 30, "defeatHand": 256 })", "orders[4].defeatHand");
+    expectError(halt, R"({ "tick": 30, "defeatHand": "1" })", "orders[4].defeatHand");
+}
+
 TEST_CASE("scenario file: plan order errors name the JSON path", "[data][scenario]") {
     const std::string walk = R"({ "tick": 10, "group": "west", "walk": [20, 8], "facing": "E" })";
     expectError(walk, R"({ "tick": 10, "hand": 0, "fieldPlan": { "kind": "grain", "at": [1, 1] } })",

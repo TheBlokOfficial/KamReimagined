@@ -379,6 +379,7 @@ namespace {
         SaveVersion{89, 0x9ABC'3B23'7B69'E3D1ULL}, // FogState knowsAll (ADR-0030 S3f)
         SaveVersion{90, 0x7EAE'8099'EB18'B8D2ULL}, // event filter attacked, actions halt and attackUnit (E5b)
         SaveVersion{91, 0xA6CE'CEEE'B664'4582ULL}, // OrderGroupFeed hungryOnly (enemy-ai S4c)
+        SaveVersion{92, 0x0890'6CE3'928F'792BULL}, // DefeatHand command (8.2a)
     };
 }
 

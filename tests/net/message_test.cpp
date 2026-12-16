@@ -473,7 +473,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(MatchBegin{})[1] == std::byte{14});
     CHECK(bytesOf(TickDone{})[1] == std::byte{15});
     CHECK(bytesOf(JoinAccepted{})[1] == std::byte{16});
-    CHECK(kProtocolVersion == 6);
+    CHECK(kProtocolVersion == 7);
 }
 
 TEST_CASE("JoinAccepted round trips its peer id and refuses a short or long body", "[net]") {
