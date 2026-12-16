@@ -56,6 +56,10 @@ context-budget: opus 150k, sonnet 150k
 
 agent-model: default sonnet
 
+**Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and
+`## Workflow` give it. Without it the model hook rewrites the call after auto mode reviewed it, and auto mode refuses
+the call.
+
 **Knowledge documents.** Subsystem trees (D1–D9) are written only when a concrete slice needs one, never ahead.
 
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
