@@ -64,6 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| N1 | 8.1 | Naprawa: dwie instancje na jednym komputerze nie łączą się po IP („połączenie nie powiodło się, brak połączenia sieciowego”) ani przy serwerze lokalnym, ani internetowym; zgłoszenie i kroki w [handoff.md](handoff.md) | ? | | | |
 | 8.2p | 8.2 | Rozpisać etap 8.2 na plasterki ze specyfikacji ([network-session.md](design/network-session.md), ADR-0041/0043) i zmapować pierwszy | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
