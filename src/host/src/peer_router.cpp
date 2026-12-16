@@ -118,6 +118,25 @@ namespace kr::host {
         static_cast<void>(finishAbort(std::nullopt));
     }
 
+    void PeerRouter::endMatch() {
+        if (m_phase != RouterPhase::Match) {
+            return;
+        }
+        for (const net::PeerId peer : m_handedOver) {
+            for (Member& member : m_members) {
+                if (member.id == peer && !member.closing) {
+                    member.closing = true;
+                    member.transport->disconnect(peer, disconnectData(net::DisconnectReason::Closed));
+                }
+            }
+            // Before the reopen, so its broadcast neither seats nor reaches a peer that is on its way out.
+            static_cast<void>(m_room.removePeer(peer));
+        }
+        // The caller destroys the match's Host next; with nobody handed over, nothing is routed to it.
+        m_handedOver.clear();
+        m_host = nullptr;
+    }
+
     std::vector<PeerLoss> PeerRouter::takeLost() {
         return std::exchange(m_lost, {});
     }

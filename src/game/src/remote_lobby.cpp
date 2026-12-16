@@ -113,6 +113,9 @@ namespace kr::game {
                 return;
             }
             m_start = *start;
+            // The link is ordered and the host seals a match's first turn only after its MatchStart, so a
+            // bundle still held here belongs to an earlier match; its keys would read as this one's turns.
+            m_turns.clear();
             m_snapshot.reset();
             m_snapshotTaken = false;
             m_reported = false;

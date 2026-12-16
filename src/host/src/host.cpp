@@ -181,7 +181,11 @@ namespace kr::host {
     }
 
     bool Host::requestSpeed(net::PeerId peer, int tenths, const sim::World& world) {
-        if (tenths <= 0 || m_owner != peer || humanCount(&world) > 1) {
+        // A paced peer keeps the speed its match started at, as no message carries a change to it: the host
+        // would only run ahead of it in bursts, held back by the gate, even once every remote human lost.
+        const bool pacedPeer = std::ranges::any_of(
+            m_peers, [](const Peer& registered) { return registered.paced && !registered.lost; });
+        if (tenths <= 0 || m_owner != peer || humanCount(&world) > 1 || pacedPeer) {
             return m_speed == tenths;
         }
         m_speed = tenths;

@@ -378,12 +378,13 @@ TEST_CASE("a remote lobby keeps the turn bundles before MatchBegin and in its ba
     static_cast<void>(lobby.poll());
 
     // The host seals the first turns when it begins, so they can lead MatchBegin or follow it in one batch.
-    transport->feedMessage(kHost, net::TurnBundle{.key = 0, .commands = {}, .ackSeqs = {}});
     transport->feedMessage(kHost, guestStart(4));
     transport->feedMessage(kHost, net::MatchSnapshot{.startId = 4, .mapKey = "Map"});
     static_cast<void>(lobby.poll());
     REQUIRE(lobby.takeSnapshot().has_value());
     lobby.reportLoad(std::nullopt);
+    transport->feedMessage(kHost, net::TurnBundle{.key = 0, .commands = {}, .ackSeqs = {}});
+    static_cast<void>(lobby.poll());
     transport->feedMessage(kHost, net::MatchBegin{});
     transport->feedMessage(kHost, net::TurnBundle{.key = 1, .commands = {}, .ackSeqs = {}});
     static_cast<void>(lobby.poll());
@@ -404,4 +405,44 @@ TEST_CASE("a remote lobby keeps the turn bundles before MatchBegin and in its ba
     static_cast<void>(lobby.poll());
     REQUIRE(lobby.left().has_value());
     CHECK(*lobby.left() == game::JoinFailure::ServerStopped);
+}
+
+TEST_CASE("a remote lobby never hands a turn of an earlier match to the next one", "[game][join][lobby]") {
+    auto fake = std::make_unique<FakeTransport>();
+    FakeTransport* transport = fake.get();
+    game::RemoteLobby lobby = seatedLobby(std::move(fake));
+    const auto begin = [&](std::uint32_t startId) {
+        transport->feedMessage(kHost, guestStart(startId));
+        transport->feedMessage(kHost, net::MatchSnapshot{.startId = startId, .mapKey = "Map"});
+        static_cast<void>(lobby.poll());
+        REQUIRE(lobby.takeSnapshot().has_value());
+        lobby.reportLoad(std::nullopt);
+        transport->feedMessage(kHost, net::MatchBegin{});
+    };
+
+    // The first match closes with turns 5 and 6 still unread: they reached the guest after its match did.
+    begin(4);
+    transport->feedMessage(kHost, net::TurnBundle{.key = 5, .commands = {}, .ackSeqs = {}});
+    transport->feedMessage(kHost, net::TurnBundle{.key = 6, .commands = {}, .ackSeqs = {}});
+    static_cast<void>(lobby.poll());
+    REQUIRE(lobby.takeBegun());
+
+    begin(5);
+    transport->feedMessage(kHost, net::TurnBundle{.key = 0, .commands = {}, .ackSeqs = {}});
+    static_cast<void>(lobby.poll());
+    REQUIRE(lobby.takeBegun());
+
+    // A new match's inbox would take keys 5 and 6 as its own future turns.
+    host::TurnInbox inbox(0);
+    std::vector<net::TurnBundle> turns = lobby.takeTurns();
+    REQUIRE(turns.size() == 1);
+    CHECK(turns[0].key == 0);
+    for (net::TurnBundle& turn : turns) {
+        CHECK(inbox.push(std::move(turn)));
+    }
+    CHECK(inbox.ready(0));
+    CHECK(inbox.take(0).has_value());
+    for (std::uint64_t tick = 1; tick <= 6; ++tick) {
+        CHECK_FALSE(inbox.ready(tick));
+    }
 }

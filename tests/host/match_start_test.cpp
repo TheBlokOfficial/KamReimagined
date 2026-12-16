@@ -194,6 +194,48 @@ TEST_CASE(
     CHECK(fixture.router.phase() == RouterPhase::Lobby);
 }
 
+TEST_CASE("router ends the match for every guest when the host leaves it", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host(kr::host::TurnScheduler(fixture.room.matchStart()->inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    static_cast<void>(host.seal(0));
+    fixture.transport.disconnected.clear();
+    fixture.transport.sent.clear();
+
+    // Each guest is told the match is over (Closed reads as the host having quit), and none is seated in the
+    // room that reopens behind it.
+    fixture.router.endMatch();
+    const std::uint32_t closed = packDisconnectData(DisconnectReason::Closed, kProtocolVersion);
+    CHECK(fixture.transport.disconnected ==
+          std::vector<std::pair<PeerId, std::uint32_t>>{{kGuest, closed}, {kOther, closed}});
+    CHECK_FALSE(fixture.room.seated(kGuest));
+    CHECK_FALSE(fixture.room.seated(kOther));
+    fixture.router.endMatch();
+    CHECK(fixture.transport.disconnected.size() == 2);
+
+    // What the guests still send on their way out reaches neither the old match nor the reopened room.
+    fixture.room.reopen(5);
+    fixture.transport.feed(kGuest, TickDone{.ticks = 50});
+    fixture.transport.feed(kOther, Intent{.clientSeq = 3, .command = kr::sim::SetWareDistribution{}});
+    fixture.router.poll(4200);
+    CHECK(fixture.router.phase() == RouterPhase::Lobby);
+    CHECK(fixture.transport.sentTo<LobbyStateMsg>(kGuest).empty());
+    CHECK(fixture.transport.sentTo<LobbyStateMsg>(kOther).empty());
+    CHECK(host.scheduler().waiting() == 0);
+    CHECK_FALSE(host.mayRun(50));
+
+    fixture.transport.feed(kGuest, ReceivedKind::Disconnected);
+    fixture.transport.feed(kOther, ReceivedKind::Disconnected);
+    fixture.router.poll(4300);
+    CHECK(host.takeLostPeers().empty());
+    CHECK(fixture.router.takeLost().size() == 2);
+}
+
 TEST_CASE("router aborts a start for everyone when a joiner fails to load it", "[host]") {
     Fixture fixture;
     fixture.start();

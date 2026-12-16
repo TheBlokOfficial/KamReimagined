@@ -72,7 +72,8 @@ namespace kr::game {
 
         // The turn bundles poll() read since the last call, in arrival order: the host seals the first of
         // them before this guest hears MatchBegin, so they are kept whatever the start's state, and the
-        // caller hands them to its match (GameSession::pushTurn). This is the only reader of the link.
+        // caller hands them to its match (GameSession::pushTurn). A MatchStart that seats this guest drops
+        // the bundles not yet taken: they belong to an earlier match. This is the only reader of the link.
         [[nodiscard]] std::vector<net::TurnBundle> takeTurns() { return std::exchange(m_turns, {}); }
         // The link to the host, for the running match's intents and TickDone; valid until the lobby is
         // destroyed.

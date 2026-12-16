@@ -966,6 +966,10 @@ namespace kr::game {
     }
 
     void Shell::returnToLobby() {
+        // The host leaving ends the match for everyone: a guest left in it would wait for turns forever.
+        if (m_router) {
+            m_router->endMatch();
+        }
         closeMatch();
         m_matchFromLobby = false;
         m_lobby->reopen(roomEntropy());
@@ -1365,7 +1369,10 @@ namespace kr::game {
             session.setScenarioDriver(std::move(driver));
         }
         GameInput::Options inputOptions{.viewpoint = Viewpoint::of(localHand),
-                                        .terrainEditor = m_options.terrainEditor,
+                                        // An edit goes straight into the local world, past the host's
+                                        // turns, so with other machines in the match it would desync them;
+                                        // a D of 1 means none (a remote human raises it to at least 2).
+                                        .terrainEditor = m_options.terrainEditor && !guest && inputDelay == 1,
                                         .scrollSpeed = scrollSpeedOfPosition(m_settings.input.scrollSpeed),
                                         .wares = m_assets.sim.wares,
                                         .buildMenu = buildMenuHouses(m_assets.sim),
