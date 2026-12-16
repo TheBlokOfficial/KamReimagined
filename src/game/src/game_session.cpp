@@ -36,12 +36,16 @@ namespace kr::game {
 
     GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
-                             data::UnitDatFile unitDat, std::uint32_t inputDelay, int speedTenths)
+                             data::UnitDatFile unitDat, std::uint32_t inputDelay, int speedTenths,
+                             std::optional<GuestLink> guest)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
-          m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)),
-          m_host(host::TurnScheduler(inputDelay, m_world.tickCount())), m_inbox(m_world.tickCount()),
-          m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
-        m_host.setSpeed(speedTenths);
+          m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)), m_guest(guest), m_guestSpeed(speedTenths),
+          m_inbox(m_world.tickCount()), m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer),
+          m_sprites(sprites) {
+        if (!guest) {
+            m_host.emplace(host::TurnScheduler(inputDelay, m_world.tickCount()));
+            m_host->setSpeed(speedTenths);
+        }
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
         m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
@@ -62,18 +66,18 @@ namespace kr::game {
 
     bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                               const AfterTick& afterTick) {
-        if (m_ticksHeld || m_host.paused()) {
+        if (paused()) {
             holdFrame();
             return false;
         }
-        const FrameSteps steps = m_loop.advance(elapsedNs, m_host.speed());
+        const FrameSteps steps = m_loop.advance(elapsedNs, speed());
         m_alpha = steps.alpha;
         bool heightChanged = false;
         m_frameEvents.clear();
         m_frameEventTicks.clear();
         // A held host seals no turn, so a tick run while paused would run without its turn and lose the
         // intents sent for it; the hold after the deciding tick must stop the ticks still due this frame.
-        for (int i = 0; i < steps.ticks && !m_host.paused(); ++i) {
+        for (int i = 0; i < steps.ticks && !paused(); ++i) {
             deliverTurns(false);
             // Leaving the loop drops the frame time still due: a host waiting for a remote peer's report, or
             // a turn that has not arrived, does not catch up afterwards.
@@ -102,15 +106,18 @@ namespace kr::game {
     }
 
     void GameSession::setControllers(std::vector<ai::Assignment> controllers, bool newMatch) {
-        m_host.setControllers(std::move(controllers));
+        if (!m_host) {
+            return; // the host's controllers send their commands with its turns
+        }
+        m_host->setControllers(std::move(controllers));
         if (newMatch) {
             // The commands wait in the scheduler; the first tick's turn seals them.
-            m_host.runControllers(m_world);
+            m_host->runControllers(m_world);
         }
     }
 
     std::vector<content::SavedController> GameSession::savedControllers() const {
-        return m_host.savedControllers();
+        return m_host ? m_host->savedControllers() : std::vector<content::SavedController>{};
     }
 
     bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
@@ -162,7 +169,10 @@ namespace kr::game {
     }
 
     MatchPacer GameSession::pacer() {
-        return MatchPacer::forHost(m_host, m_inbox, *m_link.first, *m_link.second);
+        if (m_guest) {
+            return MatchPacer::forPeer(m_inbox, *m_guest->toHost, m_guest->hostPeer);
+        }
+        return MatchPacer::forHost(*m_host, m_inbox, *m_link.first, *m_link.second);
     }
 
     void GameSession::dropInFlight(std::uint32_t clientSeq) {
@@ -173,8 +183,16 @@ namespace kr::game {
         m_issued.push_back(command);
         const std::uint32_t seq = m_nextSeq++;
         m_inFlight.push_back({.clientSeq = seq, .issued = {.hand = hand, .command = command}});
-        static_cast<void>(m_link.second->send(
-            kHostPeer, net::encodeMessage(net::Intent{.clientSeq = seq, .command = command})));
+        const net::Message intent = net::Intent{.clientSeq = seq, .command = command};
+        if (m_guest) {
+            static_cast<void>(m_guest->toHost->send(m_guest->hostPeer, net::encodeMessage(intent)));
+        } else {
+            static_cast<void>(m_link.second->send(kHostPeer, net::encodeMessage(intent)));
+        }
+    }
+
+    bool GameSession::pushTurn(net::TurnBundle bundle) {
+        return m_guest && pacer().pushTurn(std::move(bundle));
     }
 
     std::vector<sim::IssuedCommand> GameSession::pendingQueue() const {
@@ -187,39 +205,48 @@ namespace kr::game {
     }
 
     void GameSession::sealForSave() {
+        if (!m_host) {
+            return; // a network match is not saved
+        }
         deliverTurns(true);
         pacer().enqueueDueTurn(m_world, [this](std::uint32_t seq) { dropInFlight(seq); });
     }
 
     content::SavedTurns GameSession::savedTurns() const {
-        return host::saveTurns(m_host.scheduler(), m_inbox, m_world.tickCount());
+        if (!m_host) {
+            return {};
+        }
+        return host::saveTurns(m_host->scheduler(), m_inbox, m_world.tickCount());
     }
 
     void GameSession::setViewpoint(const Viewpoint& viewpoint) {
         m_viewpoint = viewpoint;
         m_outcome = viewpoint.hand ? decidedOutcome(m_world, *viewpoint.hand) : std::nullopt;
-        if (!m_peerAdded) {
-            m_host.addPeer(*m_link.first, kPlayerPeer, viewpoint.hand.value_or(sim::kNoHand));
-            m_host.setOwner(kPlayerPeer);
+        if (m_host && !m_peerAdded) {
+            m_host->addPeer(*m_link.first, kPlayerPeer, viewpoint.hand.value_or(sim::kNoHand));
+            m_host->setOwner(kPlayerPeer);
             m_peerAdded = true;
         }
     }
 
     bool GameSession::requestPause(host::PauseSource source, bool on) {
-        return m_host.requestPause(kPlayerPeer, source, on, m_world);
+        return m_host && m_host->requestPause(kPlayerPeer, source, on, m_world);
     }
 
     bool GameSession::requestSpeed(int tenths) {
-        return m_host.requestSpeed(kPlayerPeer, tenths, m_world);
+        return m_host && m_host->requestSpeed(kPlayerPeer, tenths, m_world);
     }
 
     void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,
                                      std::vector<content::CommandLogEntry> commandLog,
                                      const content::SavedTurns& turns) {
+        if (!m_host) {
+            return;
+        }
         m_startSnapshot = std::move(startSnapshot);
         m_commandLog = std::move(commandLog);
         host::RestoredTurns restored = host::restoreTurns(turns, m_world.tickCount());
-        m_host.scheduler() = std::move(restored.scheduler);
+        m_host->scheduler() = std::move(restored.scheduler);
         m_inbox = std::move(restored.inbox);
     }
 

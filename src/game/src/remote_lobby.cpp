@@ -97,6 +97,8 @@ namespace kr::game {
             events.emplace_back(LobbyChat{.senderRow = line->senderRow,
                                           .mode = static_cast<menu::ChatMode>(line->mode),
                                           .text = line->text});
+        } else if (auto* turn = std::get_if<net::TurnBundle>(&*message)) {
+            m_turns.push_back(std::move(*turn));
         } else {
             handleStart(*message);
         }
