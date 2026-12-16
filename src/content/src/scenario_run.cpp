@@ -29,10 +29,12 @@ namespace kr::content {
             if (order.tick < world.tickCount() || order.kind == ScenarioOrderKind::Kill) {
                 continue; // a kill is applied by applyScriptedKills
             }
-            if (order.hand) {
+            // A defeat has no issuing hand: the match host issues it with none.
+            const bool defeat = order.kind == ScenarioOrderKind::DefeatHand;
+            if (order.hand || defeat) {
                 for (const auto& command : commandsFor(world, order, {}, ids)) {
                     if (command) {
-                        due.push_back({.hand = *order.hand, .command = *command});
+                        due.push_back({.hand = defeat ? sim::kNoHand : *order.hand, .command = *command});
                     }
                 }
                 continue;

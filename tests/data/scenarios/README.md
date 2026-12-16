@@ -184,7 +184,7 @@ z `terrain_kinds.json`. Liczby działają bez palety.
 
 ## Rozkazy
 
-Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątek: `kill`, niżej w tabeli).
+Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątki: `kill` i `defeatHand`, niżej w tabeli).
 
 | Rodzaj | Wartość | Dodatkowe pola | Uwagi | Odpowiednik w `.dat` |
 |---|---|---|---|---|
@@ -199,6 +199,7 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjąte
 | `link` | `{ "target": id oddziału }` | — | komenda `OrderGroupLink`: członkowie oddziału dochodzą na koniec oddziału `target`, który zachowuje lidera i liczbę w rzędzie i powtarza swój rozkaz; oddział rozkazu znika; świat pomija rozkaz dla tego samego oddziału, innego właściciela i innego typu oddziału (walczący wręcz, przeciw konnicy, strzelcy, konni) | — |
 
 | `kill` | id jednostki | — | bez `group` i bez `hand` (oba są błędem); runner woła wprost `World::kill(jednostka, kNoHand)` na początku ticku, przed `World::tick()`; to nie jest `sim::Command`, więc gracz ani sieć nie mają do tego dostępu i rozkaz nie trafia do logu komend (`replayLog` w `scenario_support.hpp` stosuje go ponownie); martwa lub umierająca jednostka: nic; zdarzenie `UnitDied` czyści kolejny tick (brak dźwięku i komunikatu) | — |
+| `defeatHand` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `DefeatHand` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: ręka grająca przegrywa od tego ticku (zdarzenie `HandDropped`, bez `HandLost`), jej domy i jednostki zostają; ręka już wygrana lub przegrana zostaje przy wyniku; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 

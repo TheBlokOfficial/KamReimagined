@@ -126,6 +126,7 @@ namespace {
             {.hand = 30,
              .command = kr::sim::OrderGroupLink{.group = EntityId<Group>{.slot = 318, .generation = 22},
                                                 .target = EntityId<Group>{.slot = 319, .generation = 23}}},
+            {.hand = kr::sim::kNoHand, .command = kr::sim::DefeatHand{.target = 26}},
         };
     }
 
@@ -213,6 +214,7 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
     const auto& link = std::get<kr::sim::OrderGroupLink>(decoded->at(34).command);
     CHECK((link.group == EntityId<Group>{.slot = 318, .generation = 22} &&
            link.target == EntityId<Group>{.slot = 319, .generation = 23}));
+    CHECK(std::get<kr::sim::DefeatHand>(decoded->at(35).command).target == 26);
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

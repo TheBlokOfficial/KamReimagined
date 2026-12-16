@@ -139,7 +139,12 @@ namespace {
                     [this](kr::sim::World& world) {
                         for (const auto& issued : kr::content::dueOrderCommands(world, m_scenario.orders,
                                                                                 m_scenario.ids, m_cursor)) {
-                            submit(issued.hand, issued.command);
+                            if (issued.hand == kr::sim::kNoHand) {
+                                // A defeat is the host's own, as Host::peerLost seals it; no client sends it.
+                                m_host.scheduler().submit(issued.hand, kr::net::kNoSeq, issued.command);
+                            } else {
+                                submit(issued.hand, issued.command);
+                            }
                         }
                         seal();
                         kr::content::applyScriptedKills(world, m_scenario.orders, m_scenario.ids);
