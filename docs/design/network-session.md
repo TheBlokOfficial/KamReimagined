@@ -15,7 +15,7 @@ fetched this session.
 ## 0. Decided (not reopened)
 
 - ENet alone, the `zpl-c` fork pinned at **v2.7.3**, commit **`0f2cd89ece8d2c626d5aaef3a748ea888de388d8`** (ADR-0041
-  decision 4, `0041-...md:27-28`); tech-note question 5 (a TCP lobby channel, `multiplayer-networking.md:138`) closes.
+  decision 4, `0041-...md:28`); tech-note question 5 (a TCP lobby channel, `multiplayer-networking.md:138`) closes.
 - Peers receive the host's start snapshot instead of assembling (B-066, the owner's decision, recorded by the
   addendum): a local `--hand` changes hashed state (controller type, fog). This supersedes Design collision 8
   (`multiplayer.md:170`) and "Each peer calls `assembleMatch`" in Design "Lobby: Start" (`:244-246`).
@@ -209,12 +209,11 @@ nickname (`TX_NET_SAME_NAME`), running game (`TX_NET_GAME_IN_PROGRESS`); a refus
       room never reads a `LobbyJoin` (`lobby_room.cpp:130`); its pending peers are disconnected at Start (section 1).
    Only the refusals of b and c disconnect, after the send is flushed (`enet_peer_disconnect_later`). The owner joins
    over loopback and is never asked for the password. When a remote peer passes the checks, the room sends it
-   `JoinAccepted{peer}` once, before the first `LobbyState` it receives (`lobby_room.cpp:141-145`), so the guest knows
+   `JoinAccepted{peer}` once, before the first `LobbyState` it receives (`lobby_room.cpp:142-144`), so the guest knows
    the id its own row carries (`JoinedLink::self`, `RemoteLobby::self()`); the `peer` of a lobby row is otherwise
    only a number to it.
-3. *Password.* The owner sets it in the existing Room settings popup (`room_settings.hpp:14-26`), which today keeps
-   it in the menu only (`lobby_page.cpp:211`). It now reaches the room as an owner-only `LobbyRequest` `SetPassword`
-   (Remake's `mkSetPassword`, `KM_NetServer.pas:884-889`), and `LobbyState` carries `locked` for the guests' lock icon
+3. *Password.* The owner sets it in the existing Room settings popup (`room_settings.hpp:14-26`). It reaches the room
+   as an owner-only `LobbyRequest` `SetPassword` (`lobby_page.cpp:222-227`; Remake's `mkSetPassword`, `KM_NetServer.pas:884-889`), and `LobbyState` carries `locked` for the guests' lock icon
    (`players_panel.cpp:250`). Guests get only `locked`, never the password.
 4. *Timeouts.* The joiner: 8 s from the connect and from each password sent, paused while the Password window is
    open, then `TX_NET_QUERY_TIMED_OUT` (`kJoinTimeoutMs`, `join_flow.hpp:15`). The host (**I**, a guard against stuck
@@ -226,7 +225,7 @@ nickname (`TX_NET_SAME_NAME`), running game (`TX_NET_GAME_IN_PROGRESS`); a refus
    download stays out (ADR-0041 9). The Find window's room field is ignored: a host has one room in 8.1.
 
 **Development builds (decided; Review m6).** Equal build labels join in development builds. A player build
-(`KR_PLAYER_BUILD`, set by the release package, `CMakeLists.txt:28`; `playerBuild`, `application.hpp:63-64`) refuses a
+(`KR_PLAYER_BUILD`, set by the release package, `CMakeLists.txt:32`; `playerBuild`, `application.hpp:63-64`) refuses a
 label with `-dirty` or `unknown` as in 2b, so a package from a dirty or git-less tree refuses every joiner, identical
 copies included (Review S-m6), and `tools/package.ps1` does not check the tree. Recommended: a separate `chore` makes
 it refuse a dirty tree (the alternative, player builds accepting equal dirty labels, is an owner choice). The label
@@ -257,7 +256,7 @@ the same steps.
 | 1 | Owner's Start: `LobbyRoom` checks all ready (so all hold the map), resolves Random locations, draws the seed (as today), takes D from its delay source and the speed from `speedStep` (section 5) and sends `MatchStart{..., owner, slot names, startId, inputDelay, speedTenths}`. The room stays started and keeps its peers; the router disconnects slotless ones (section 1); a `host::MatchStarter` takes the remote human peers | Leaves the lobby page for the loading page |
 | 2 | `game` assembles with `content::assembleMatch` (`shell.cpp:1129`), packs a `content::StartSnapshot` (`sim::saveWorld`, deflate, tick-0 state hash, `shell.cpp:1173`) and **replaces its world** by `content::loadStartSnapshot` into `content::makeRulesWorld(data)`, the function every peer runs (`shell.cpp:1175-1184`). AI controllers come from the assembly and live outside the world (`save_file.hpp:148-149`), so they stay. A failure here aborts the start for everyone (`PeerRouter::abortStart`). The same bytes are the replay's start snapshot (`game_session.cpp:52`) | Waits |
 | 3 | `GameSession` is built with the `MatchStart`'s D and speed; the shell calls `PeerRouter::startMatch(Host&, snapshot)`, and `MatchStarter` sends one `MatchSnapshot` to each remote human peer on the bulk lane | Receives it, in either order with `MatchStart` (`RemoteLobby::takeSnapshot`) |
-| 4 | Waits | `loadGuestStart` (`guest_start.hpp`) checks `rulesFingerprint` and the map hash; loads with `loadStartSnapshot` into its own `makeRulesWorld(data)`; compares the loaded world's state hash with the snapshot's; takes the terrain look from `content::assembleMatch` of the request the `MatchStart` gives this peer, because the mission lays the enabled hands' fields on the map file's look; uploads to the GPU; sends `MatchLoaded` (`reportLoad`, after the match is built, `shell.cpp:946`). Any failure: `StartFailed{reason}` |
+| 4 | Waits | `loadGuestStart` (`guest_start.hpp`) checks `rulesFingerprint` and the map hash; loads with `loadStartSnapshot` into its own `makeRulesWorld(data)`; compares the loaded world's state hash with the snapshot's; takes the terrain look from `content::assembleMatch` of the request the `MatchStart` gives this peer, because the mission lays the enabled hands' fields on the map file's look; uploads to the GPU; sends `MatchLoaded` (`reportLoad`, after the match is built, `shell.cpp:947`). Any failure: `StartFailed{reason}` |
 | 5 | Every remote human sent `MatchLoaded`: `MatchStarter` sends `MatchBegin` and the router hands the remote peers over (`LobbyRoom::handOver(host, local, standIns)`, at `MatchBegin`, not at Start; the stand-in is skipped) to the `Host` that `GameSession` built with `TurnScheduler(inputDelay, tick)` and `Host::setSpeed(speedTenths)` (section 5). With no remote human this happens at once. The host seals turns 0..D-1 (`turn_scheduler.hpp:44-47`) once `PeerRouter::phase()` is `Match` | On `MatchBegin`: starts its frame loop at tick 0 |
 
 **Abort.** A `StartFailed`, or a peer lost before `MatchBegin`: `StartAborted{row, reason}` to every peer, which
@@ -430,6 +429,10 @@ All within overview.md (`docs/architecture/overview.md:46-58`): `data` deps `cor
    `content`, the start, routing and pacing in `host`. The snapshot is one deflated message, packets capped at 16 MB,
    inflate at 64 MB, no own chunking; the 8.8 rejoin snapshot inherits these bounds.
 9. The remote player's extra lag of section 5, as the owner answers question 1 (recommended: a deviation in 8.1).
+10. Guest mode: a guest's `GameSession` has no `Host`; its `MatchPacer` has the peer role (`src/game/src/match_pacer.hpp`):
+    bundles are pushed in, `TurnInbox::ready` gates each tick, `TickDone` follows every tick. `RemoteLobby` is the only
+    reader of the guest's endpoint and queues the bundles, which the shell hands over by `takeTurns` and
+    `GameSession::pushTurn`. The speed is the `MatchStart`'s; pause and speed requests are refused; the match is not saved.
 
 ## 10. Slices for 8.1
 
