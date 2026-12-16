@@ -48,7 +48,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
-| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/? | |
+| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 0/5 | |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
 | 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
@@ -64,8 +64,14 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| N1 | 8.1 | Naprawa: dwie instancje na jednym komputerze nie łączą się po IP („połączenie nie powiodło się, brak połączenia sieciowego”) ani przy serwerze lokalnym, ani internetowym; zgłoszenie i kroki w [handoff.md](handoff.md) | ? | | | |
-| 8.2p | 8.2 | Rozpisać etap 8.2 na plasterki ze specyfikacji ([network-session.md](design/network-session.md), ADR-0041/0043) i zmapować pierwszy | ? | | | |
+| A1 | 8.1 | Audyt: utwardzenie protokołu (zakres `hand`, polityka dołączania w lobby, limit snapshotu, kontrola MatchStart, wersja formatu świata), `overview.md` ([raport](recon/phase8-audit-recon/protocol-snapshot.md)) | ~1000/200 | w toku | 193 | |
+| A2 | 8.1 | Audyt: test determinizmu startu ze snapshotu, host + 2 gości po sieci testowej ([raport](recon/phase8-audit-recon/sim-determinism.md)) | ~800/200 | w toku | 193 | |
+| A3 | 8.1 | Audyt: host wychodzący z meczu zamraża gości, tury przeciekają do kolejnego meczu ([raport](recon/phase8-audit-recon/turn-gate.md)) | ~1000/200 | w toku | 193 | |
+| 8.2a | 8.2 | Rozłączony gracz przegrywa od razu (DefeatHand), komunikat o wyjściu i porażce jak w Remake, limity ENet ponad 15 s ([plasterki](recon/phase8-recon/8.2-slices.md), [mapa](recon/phase8-recon/8.2-defeat-hand-map.md)) | 1200/250 | | | |
+| 8.2b | 8.2 | Odrzucanie komend przegranej ręki (B-092), sprzątanie duchów (B-089) | ? | | | |
+| 8.2c | 8.2 | Nakładka oczekiwania bez nazw, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim) | ? | | | |
+| 8.2d | 8.2 | Nazwy oczekiwanych, licznik 15 s, Wyrzuć tylko u hosta z potwierdzeniem | ? | | | |
+| 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
