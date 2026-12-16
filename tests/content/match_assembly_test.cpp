@@ -60,7 +60,7 @@ TEST_CASE("the same request and seed give the same world", "[content][match]") {
 
 TEST_CASE("a mission request builds the world the mission loader builds", "[content][match]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     const MatchRequest request{.mapPath = tsk04Path(),
@@ -94,7 +94,7 @@ TEST_CASE("a mission request builds the world the mission loader builds", "[cont
 // first `55 24 3 1 5 0`, and TROUP_PARAM 1 12 4.
 TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[content][match][ai]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     MatchRequest request;
@@ -146,7 +146,7 @@ TEST_CASE("a campaign mission's computer hands are Ai with their AI setups", "[c
 TEST_CASE("a campaign mission's AI hands walk idle groups to their defence positions",
           "[content][match][ai]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     MatchRequest request;
@@ -225,7 +225,7 @@ namespace {
 TEST_CASE("a lobby start gives allies no Victory goal on each other and none on a dropped location",
           "[content][match][lobby]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     using kr::content::SlotKind;
@@ -265,7 +265,7 @@ TEST_CASE("a lobby start gives allies no Victory goal on each other and none on 
 
 TEST_CASE("a lobby start gives every Human slot's hand its slot colour", "[content][match][lobby]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     using kr::content::SlotKind;
@@ -291,7 +291,7 @@ TEST_CASE("a lobby start gives every Human slot's hand its slot colour", "[conte
 // teams overwrite the pairs between slots, never the fixed AI's, which still plays and is a Victory target.
 TEST_CASE("a lobby start keeps a fixed AI hand as the script set it", "[content][match][lobby]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     using kr::content::SlotKind;
@@ -342,7 +342,7 @@ TEST_CASE("a map path that cannot be read is an error naming it", "[content][mat
 // 3) and beat hands 1 and 2 (conditions 3 and 4); the file order is kept.
 TEST_CASE("a campaign mission's ADD_GOAL and ADD_LOST_GOAL reach the map in file order", "[content][match]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     const kr::content::MissionTerrainRules rules = kr::content::makeMissionRules(data->sim, data->import);
@@ -365,7 +365,7 @@ TEST_CASE("a campaign mission's ADD_GOAL and ADD_LOST_GOAL reach the map in file
 // is 10 (mission-script-timing.md Q1).
 TEST_CASE("a campaign mission's events file reaches its world and fires in tick 10", "[content][match]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     const fs::path eventsDir = fs::temp_directory_path() / "kr_events_e2_test";
@@ -401,7 +401,7 @@ TEST_CASE("a campaign mission's events file reaches its world and fires in tick 
 // error, not a walk that silently does nothing (mission-events.md "References").
 TEST_CASE("an events file naming a group tile without a group fails the load", "[content][match]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     const fs::path eventsDir = fs::temp_directory_path() / "kr_events_e4_test";
@@ -428,7 +428,7 @@ TEST_CASE("an events file naming a group tile without a group fails the load", "
 TEST_CASE("an events file with an unknown house key fails the load without unit definitions",
           "[content][match]") {
     const auto* data = scenarioData();
-    if (data == nullptr) {
+    if (data == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     const fs::path eventsDir = fs::temp_directory_path() / "kr_events_nounits_test";
