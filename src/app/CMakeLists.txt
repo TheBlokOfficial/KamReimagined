@@ -1,4 +1,9 @@
 add_executable(kam_reimagined src/main.cpp)
+if(WIN32)
+    target_sources(kam_reimagined PRIVATE resources/app.rc)
+    set_source_files_properties(resources/app.rc PROPERTIES OBJECT_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/app_icon.ico")
+endif()
 target_link_libraries(kam_reimagined PRIVATE kr::game kr::platform)
 kr_set_warnings(kam_reimagined)
 
