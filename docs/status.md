@@ -66,7 +66,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.1g2 | 8.1 | Sieciowy mecz: gość bez lokalnego hosta, `TickDone` co tick, bramka ticków bez GL z testem haszu host/gość ([mapa](recon/net8-recon/8.1g2-map.md)) | 1150/350 | | | |
 | 8.1h | 8.1 | `network-session.md` zgodna z kodem 8.1 (doc-writer): API, protokół v5 z `JoinAccepted`, gość deweloperski jako stand-in, `Promote` odmawiany w sieci, wygląd terenu gościa z `assembleMatch` | ? | | | |
-| P3 | 8.1 | 11 testów `content` bez danych Remake kończy się segfaultem zamiast skipem; dodać im istniejącą osłonę | ? | w toku | 192 | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
