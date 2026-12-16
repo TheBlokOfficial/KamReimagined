@@ -144,10 +144,11 @@ namespace kr::net {
         }
         const std::string name(host);
         ENetAddress address{};
-        // An IPv4 literal comes back as an IPv4-mapped IPv6 address, the only form the dual-stack socket
-        // takes.
-        if (enet_address_set_host_ip(&address, name.c_str()) != 0 &&
-            enet_address_set_host(&address, name.c_str()) != 0) {
+        // The dual-stack socket takes only IPv6 addresses, so an IPv4 target must be the mapped form
+        // ::ffff:a.b.c.d. enet_address_set_host_ip would store the raw octets in the first four bytes of the
+        // address (a target nobody owns) and report success; enet_address_set_host maps IPv4 literals and
+        // names correctly and also parses IPv6 literals.
+        if (enet_address_set_host(&address, name.c_str()) != 0) {
             return nullptr;
         }
         address.port = port;

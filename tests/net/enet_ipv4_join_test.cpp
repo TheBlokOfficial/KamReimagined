@@ -28,11 +28,9 @@ namespace {
 
 }
 
-// Documents a known bug: EnetTransport::connect turns an IPv4 literal into a non-mapped IPv6 address, so a
-// guest that joins by IPv4 address never reaches the host. [!shouldfail] turns red once the bug is fixed;
-// then drop the tag.
-TEST_CASE("a host bound to any address accepts a guest that connects by IPv4 literal",
-          "[net][slow][!shouldfail]") {
+// The shell hosts with loopbackOnly = false and a guest joins by whatever address the player types, so an
+// IPv4 literal must reach a host bound to any address.
+TEST_CASE("a host bound to any address accepts a guest that connects by IPv4 literal", "[net]") {
     EnetLibrary library;
     REQUIRE(library.ok());
     auto server = EnetTransport::listen(library, 10, 0, 4, false);
