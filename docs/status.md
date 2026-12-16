@@ -64,10 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| A1 | 8.1 | Audyt: utwardzenie protokołu (zakres `hand`, polityka dołączania w lobby, limit snapshotu, kontrola MatchStart, wersja formatu świata), `overview.md` ([raport](recon/phase8-audit-recon/protocol-snapshot.md)) | ~1000/200 | w toku | 193 | |
-| A2 | 8.1 | Audyt: test determinizmu startu ze snapshotu, host + 2 gości po sieci testowej ([raport](recon/phase8-audit-recon/sim-determinism.md)) | ~800/200 | w toku | 193 | |
-| A3 | 8.1 | Audyt: host wychodzący z meczu zamraża gości, tury przeciekają do kolejnego meczu ([raport](recon/phase8-audit-recon/turn-gate.md)) | ~1000/200 | w toku | 193 | |
-| 8.2a | 8.2 | Rozłączony gracz przegrywa od razu (DefeatHand), komunikat o wyjściu i porażce jak w Remake, limity ENet ponad 15 s ([plasterki](recon/phase8-recon/8.2-slices.md), [mapa](recon/phase8-recon/8.2-defeat-hand-map.md)) | 1200/250 | | | |
+| 8.2a | 8.2 | Rozłączony gracz przegrywa od razu (DefeatHand), komunikat o wyjściu i porażce jak w Remake, limity ENet ponad 15 s ([plasterki](recon/phase8-recon/8.2-slices.md), [mapa](recon/phase8-recon/8.2-defeat-hand-map.md)) | 1200/250 | w toku | 193 | |
 | 8.2b | 8.2 | Odrzucanie komend przegranej ręki (B-092), sprzątanie duchów (B-089) | ? | | | |
 | 8.2c | 8.2 | Nakładka oczekiwania bez nazw, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim) | ? | | | |
 | 8.2d | 8.2 | Nazwy oczekiwanych, licznik 15 s, Wyrzuć tylko u hosta z potwierdzeniem | ? | | | |
@@ -78,8 +75,7 @@ Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego
 
 ## Audyt
 
-Ostatni audyt ryzyk: `40e0da2b` (14.12, zamknięcie fazy 7, sesje 188–189; raporty w historii gita, katalog
-`recon/phase7-audit-recon/`). Pokrył od `35e12fc3`, w zakresie zawężonym przez właściciela do fundamentów, na których
-stoją dalsze fazy: stan `sim` w zapisie i haszu, potok hosta (pieczętowanie tur, zapis tur), parsery zapisu i ścieżki
-map w zapisie, długi bieg misji z zapisem w połowie. Poza zakresem: render, menu, UI lobby. Nieaudytowane: wszystko
-od markera do `main`.
+Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
+[recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
+właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
+zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane: wszystko od markera do `main`.
