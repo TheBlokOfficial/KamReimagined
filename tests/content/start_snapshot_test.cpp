@@ -132,7 +132,7 @@ namespace {
 
 TEST_CASE("a loaded start snapshot runs like the assembled world, tick by tick",
           "[content][snapshot][lobby]") {
-    if (scenarioData() == nullptr) {
+    if (scenarioData() == nullptr || std::getenv("KR_KAM_REMAKE_DIR") == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set");
     }
     kr::content::MatchSetup assembled = assembleLobbyMatch();
