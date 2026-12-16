@@ -16,6 +16,10 @@ project(KamReimagined
     DESCRIPTION "Knights and Merchants remake with a modular C++ architecture"
     LANGUAGES CXX C) # C only for third-party sources (zlib, stb_image, glad, GLFW)
 
+if(WIN32)
+    enable_language(RC) # the game executable embeds its icon (src/app/resources/app.rc)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

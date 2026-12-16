@@ -1,0 +1,4 @@
+// Application icon. Resource ID 1 is the lowest, so Explorer and the taskbar shortcut use it; GLFW looks up the
+// resource named GLFW_ICON for the window class (title bar, taskbar, Alt+Tab).
+1 ICON "app_icon.ico"
+GLFW_ICON ICON "app_icon.ico"
