@@ -51,6 +51,12 @@ namespace kr::net {
             if (!commands || commands->size() != ackCount) {
                 return std::nullopt;
             }
+            // A hand outside the player range would index past the world's per-hand tables.
+            for (const sim::IssuedCommand& issued : *commands) {
+                if (issued.hand >= sim::kMaxPlayers && issued.hand != sim::kNoHand) {
+                    return std::nullopt;
+                }
+            }
             bundle.commands = std::move(*commands);
             return bundle;
         }
@@ -273,6 +279,8 @@ namespace kr::net {
             MatchSnapshot snapshot;
             snapshot.startId = reader.readU32();
             snapshot.rulesFingerprint = reader.readU64();
+            snapshot.worldVersion = reader.readU32();
+            snapshot.inputDelay = reader.readU8();
             snapshot.mapKey = readText(reader);
             snapshot.mapHash = reader.readU32();
             snapshot.mode = reader.readU8();
@@ -391,6 +399,8 @@ namespace kr::net {
         } else if (const auto* snapshot = std::get_if<MatchSnapshot>(&message)) {
             writer.writeU32(snapshot->startId);
             writer.writeU64(snapshot->rulesFingerprint);
+            writer.writeU32(snapshot->worldVersion);
+            writer.writeU8(snapshot->inputDelay);
             writer.writeString(snapshot->mapKey);
             writer.writeU32(snapshot->mapHash);
             writer.writeU8(snapshot->mode);

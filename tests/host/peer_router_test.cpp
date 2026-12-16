@@ -61,6 +61,7 @@ namespace {
 TEST_CASE("router registers a connecting peer, routes its lobby messages and removes it on disconnect",
           "[host]") {
     LobbyRoom room(kOwner, noMaps, 1);
+    room.acceptAnyBuild();
     FakeTransport transport;
     PeerRouter router(room);
     router.addEndpoint(transport);
@@ -85,6 +86,7 @@ TEST_CASE("router registers a connecting peer, routes its lobby messages and rem
 
 TEST_CASE("router drops messages from a peer that never registered on that endpoint", "[host]") {
     LobbyRoom room(kOwner, noMaps, 1);
+    room.acceptAnyBuild();
     FakeTransport registered;
     FakeTransport other;
     PeerRouter router(room);
@@ -103,6 +105,7 @@ TEST_CASE("router drops messages from a peer that never registered on that endpo
 
 TEST_CASE("router routes the lobby messages of a local peer the room already holds", "[host]") {
     LobbyRoom room(kOwner, noMaps, 1);
+    room.acceptAnyBuild();
     FakeTransport local;
     REQUIRE(room.addPeer(local, kOwner));
     PeerRouter router(room, kOwner);
@@ -116,6 +119,7 @@ TEST_CASE("router routes the lobby messages of a local peer the room already hol
 
 TEST_CASE("router's room refuses Promote, and allows it again once the router is gone", "[host]") {
     LobbyRoom room(kOwner, noMaps, 1);
+    room.acceptAnyBuild();
     FakeTransport transport;
     const Message promote = LobbyRequest{.kind = LobbyRequestKind::Promote, .row = 1, .value = 0, .text = {}};
     {

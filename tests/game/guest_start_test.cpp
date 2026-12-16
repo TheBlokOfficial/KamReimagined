@@ -111,7 +111,7 @@ namespace {
         REQUIRE(assembled.ok());
         kr::content::StartSnapshot snapshot =
             kr::content::packStartSnapshot(*assembled.setup, kFingerprint, start.mapKey, start.mapHash);
-        kr::net::MatchSnapshot wire = kr::host::toMatchSnapshot(snapshot, start.startId);
+        kr::net::MatchSnapshot wire = kr::host::toMatchSnapshot(snapshot, start.startId, start.inputDelay);
         return {std::move(*assembled.setup), std::move(snapshot), std::move(wire)};
     }
 

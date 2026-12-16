@@ -171,8 +171,21 @@ TEST_CASE("join check refuses in Remake's order and hands the refused peer to ta
         cleanHost.guestJoins(joinOf("Guest", "v0.1.0 (unknown)"));
         CHECK(cleanHost.refusal() == JoinRefusedReason::WrongVersion);
     }
-    SECTION("without a policy only the slot checks apply") {
+    SECTION("a room nobody configured refuses every joiner but the owner") {
         LobbyRoom room(kOwner, noMaps, 1);
+        FakeTransport transport;
+        REQUIRE(room.addPeer(transport, kOwner));
+        room.receive(kOwner, LobbyJoin{.name = "Owner"});
+        REQUIRE(room.seated(kOwner));
+        REQUIRE(room.addPeer(transport, kGuest));
+        room.receive(kGuest, joinOf("Guest"));
+        CHECK_FALSE(room.seated(kGuest));
+        REQUIRE(std::holds_alternative<JoinRefused>(*transport.lastTo(kGuest)));
+        CHECK(std::get<JoinRefused>(*transport.lastTo(kGuest)).reason == JoinRefusedReason::WrongVersion);
+    }
+    SECTION("acceptAnyBuild leaves only the slot checks") {
+        LobbyRoom room(kOwner, noMaps, 1);
+        room.acceptAnyBuild();
         FakeTransport transport;
         REQUIRE(room.addPeer(transport, kOwner));
         room.receive(kOwner, LobbyJoin{.name = "Owner"});

@@ -67,6 +67,7 @@ namespace {
     // The owner in row 0 and the guest in row 1, both joined, their join broadcasts taken.
     struct Room {
         explicit Room(std::uint64_t entropy = 42) : room(kOwner, lookup, entropy) {
+            room.acceptAnyBuild();
             REQUIRE(room.addPeer(*owner.link.first, kOwner));
             REQUIRE(room.addPeer(*guest.link.first, kGuest));
             owner.send(LobbyJoin{.name = "Owner", .flag = 1});

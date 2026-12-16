@@ -756,6 +756,9 @@ namespace kr::game {
             m_lobby->room().setJoinPolicy({.label = core::versionLabel(),
                                            .rulesFingerprint = *m_rulesFingerprint,
                                            .playerBuild = m_options.playerBuild});
+        } else {
+            // Reached only in a development build (a player build returned above without a fingerprint).
+            m_lobby->room().acceptAnyBuild();
         }
         m_router.emplace(m_lobby->room(), LobbySession::kOwnerPeer, [this] { return roomEntropy(); });
         m_router->addLocal(m_lobby->roomEnd(), LobbySession::kOwnerPeer);
@@ -1182,7 +1185,7 @@ namespace kr::game {
                 return true;
             }
             setup->world = std::move(*loaded.world);
-            wire = host::toMatchSnapshot(snapshot, netStart->startId);
+            wire = host::toMatchSnapshot(snapshot, netStart->startId, netStart->inputDelay);
         }
         std::vector<std::string> notes;
         std::string missionPath;

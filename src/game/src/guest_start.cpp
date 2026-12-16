@@ -1,7 +1,9 @@
 #include "guest_start.hpp"
 
 #include <kr/host/start_snapshot_wire.hpp>
+#include <kr/sim/world_save.hpp>
 
+#include <bitset>
 #include <utility>
 
 namespace kr::game {
@@ -34,9 +36,33 @@ namespace kr::game {
         if (snapshot.mapKey != start.mapKey) {
             return fail(net::StartFailedReason::MapHash, "the snapshot names another map than the start");
         }
+        if (snapshot.worldVersion != sim::kWorldSaveVersion) {
+            return fail(net::StartFailedReason::Decode, "the snapshot's world format is another version");
+        }
         const std::optional<content::StartSnapshot> unpacked = host::toStartSnapshot(snapshot);
         if (!unpacked) {
             return fail(net::StartFailedReason::Decode, "the snapshot names no mission mode");
+        }
+        if ((unpacked->mode == content::MissionMode::Fight) != start.fightMode) {
+            return fail(net::StartFailedReason::Decode, "the snapshot's mode differs from the start's");
+        }
+        if (snapshot.inputDelay != start.inputDelay) {
+            return fail(net::StartFailedReason::Decode,
+                        "the snapshot's input delay differs from the start's");
+        }
+        // The snapshot lists every hand by index; a seated hand it does not list, or one two slots share,
+        // means the host's assignment and the world disagree.
+        std::bitset<content::kMaxPlayers> seated;
+        for (const net::MatchStartSlot& slot : start.slots) {
+            if (slot.kind != net::LobbySlotKind::Human) {
+                continue;
+            }
+            if (slot.hand >= snapshot.hands.size() || slot.hand >= content::kMaxPlayers ||
+                seated[slot.hand]) {
+                return fail(net::StartFailedReason::Decode,
+                            "the start's hand assignment does not fit the snapshot");
+            }
+            seated[slot.hand] = true;
         }
         const content::MapEntry* map = findLobbyMap(maps, start.mapKey);
         // Read once: the lobby request below checks the same hash against the start's.

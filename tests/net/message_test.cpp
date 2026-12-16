@@ -77,6 +77,18 @@ TEST_CASE("a TurnBundle survives a round trip with hands and acks", "[net]") {
     }
 }
 
+TEST_CASE("a bundle command with a hand beyond the players is refused unless it is kNoHand", "[net]") {
+    TurnBundle bundle = sampleBundle();
+    bundle.commands[1].hand = kr::sim::kMaxPlayers;
+    CHECK_FALSE(kr::net::decodeMessage(bytesOf(bundle)).has_value());
+    bundle.commands[1].hand = 200;
+    CHECK_FALSE(kr::net::decodeMessage(bytesOf(bundle)).has_value());
+    bundle.commands[1].hand = kr::sim::kMaxPlayers - 1;
+    CHECK(kr::net::decodeMessage(bytesOf(bundle)).has_value());
+    bundle.commands[1].hand = kr::sim::kNoHand;
+    CHECK(kr::net::decodeMessage(bytesOf(bundle)).has_value());
+}
+
 TEST_CASE("an empty TurnBundle round trips", "[net]") {
     const auto decoded =
         kr::net::decodeMessage(bytesOf(TurnBundle{.key = 12, .commands = {}, .ackSeqs = {}}));
@@ -216,6 +228,8 @@ namespace {
     MatchSnapshot sampleSnapshot() {
         return {.startId = 5,
                 .rulesFingerprint = 0x1234'5678'9ABC'DEF0ULL,
+                .worldVersion = 0x0102'0304u,
+                .inputDelay = 6,
                 .mapKey = "Maps/Test",
                 .mapHash = 0xCAFE'F00Du,
                 .mode = 1,
@@ -268,6 +282,8 @@ namespace {
         writer.writeU8(10);
         writer.writeU32(1);
         writer.writeU64(0);
+        writer.writeU32(0);
+        writer.writeU8(0);
         writer.writeString("");
         writer.writeU32(0);
         writer.writeU8(0);
@@ -457,7 +473,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(MatchBegin{})[1] == std::byte{14});
     CHECK(bytesOf(TickDone{})[1] == std::byte{15});
     CHECK(bytesOf(JoinAccepted{})[1] == std::byte{16});
-    CHECK(kProtocolVersion == 5);
+    CHECK(kProtocolVersion == 6);
 }
 
 TEST_CASE("JoinAccepted round trips its peer id and refuses a short or long body", "[net]") {
@@ -498,6 +514,8 @@ TEST_CASE("v4 fields keep their values through a round trip", "[net]") {
     const auto snapshot = decodeMessage(bytesOf(sampleSnapshot()));
     REQUIRE(snapshot.has_value());
     const auto& backSnapshot = std::get<MatchSnapshot>(*snapshot);
+    CHECK(backSnapshot.worldVersion == 0x0102'0304u);
+    CHECK(backSnapshot.inputDelay == 6);
     CHECK(backSnapshot.hands.size() == 2);
     CHECK(backSnapshot.hands[0].tileY == -3);
     CHECK(backSnapshot.stateHash == 0xDEAD'BEEF'0000'0001ULL);
