@@ -48,6 +48,8 @@ namespace kr::host {
         constexpr std::uint32_t kRandomizeBit = 2U;
         constexpr std::uint32_t kFlagBits = kHostSetsBit | kRandomizeBit;
 
+        constexpr std::size_t kMaxRoomMessageBytes = 64 * 1024;
+
         // A label of a modified tree ("-dirty") or of a build made without git ("unknown").
         bool labelUntrusted(std::string_view label) noexcept {
             return label.find("-dirty") != std::string_view::npos ||
@@ -114,6 +116,12 @@ namespace kr::host {
             }
             polled.push_back(transport);
             for (const net::Received& received : transport->poll()) {
+                // The room only takes joins, requests and chat, all far below this; a larger packet is
+                // dropped before decoding so an unjoined stranger cannot make the host copy megabytes.
+                if (received.bytes.size() > kMaxRoomMessageBytes) {
+                    ++m_refused;
+                    continue;
+                }
                 const auto message = net::decodeMessage(received.bytes);
                 const Peer* sender = findPeer(received.from);
                 if (!message || sender == nullptr || sender->transport != transport) {
@@ -152,6 +160,10 @@ namespace kr::host {
         }
         if (peer != m_owner && !m_password.empty() && joining.password != m_password) {
             send(peer, net::PasswordRequired{});
+            return false;
+        }
+        if (!m_policy && !m_acceptAnyBuild && peer != m_owner) {
+            refuseJoin(peer, net::JoinRefusedReason::WrongVersion);
             return false;
         }
         if (m_policy && peer != m_owner) {

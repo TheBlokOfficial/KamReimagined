@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 5;
+    inline constexpr std::uint8_t kProtocolVersion = 6;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -57,7 +57,8 @@ namespace kr::net {
     inline constexpr std::uint8_t kMinSpeedTenths = 10;
     inline constexpr std::uint8_t kMaxSpeedTenths = 25;
 
-    // Largest deflated world a MatchSnapshot carries, in bytes.
+    // Largest deflated world a MatchSnapshot carries, in bytes. The transport's packet cap leaves room for
+    // the rest of the message.
     inline constexpr std::size_t kMaxSnapshotBytes = 16 * 1024 * 1024;
 
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
@@ -212,6 +213,8 @@ namespace kr::net {
     struct MatchSnapshot {
         std::uint32_t startId = 0;
         std::uint64_t rulesFingerprint = 0;
+        std::uint32_t worldVersion = 0; // the sim's world-save version the `world` bytes were written with
+        std::uint8_t inputDelay = 0; // the MatchStart's input delay, repeated so a guest can cross-check it
         std::string mapKey{};
         std::uint32_t mapHash = 0;
         std::uint8_t mode = 0;
@@ -273,7 +276,8 @@ namespace kr::net {
 
     // Empty for malformed input: wrong version, unknown kind, truncated, trailing bytes, a command block that
     // does not decode, an Intent whose block is not exactly one command, a bundle whose ack count differs
-    // from its command count, a lobby string or slot list over its bound, an enum or a team/colour/speed-step
+    // from its command count, a bundle command whose hand is neither below sim::kMaxPlayers nor sim::kNoHand,
+    // a lobby string or slot list over its bound, an enum or a team/colour/speed-step
     // value out of range, a slot location or hand not below sim::kMaxPlayers (a lobby slot's location may
     // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots, an inputDelay or
     // speedTenths outside its range, a snapshot with more than sim::kMaxPlayers hands or more than

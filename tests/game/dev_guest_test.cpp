@@ -28,6 +28,7 @@ namespace {
         std::vector<std::string> ownerChat; // the chat lines the owner has received
 
         Fixture() {
+            room.acceptAnyBuild();
             REQUIRE(room.addPeer(*owner.first, kOwnerPeer));
             ownerSend(net::LobbyJoin{.name = "Owner", .flag = 0});
         }

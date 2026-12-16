@@ -88,6 +88,7 @@ namespace {
     // peer 9 connects and the owner starts.
     struct Fixture {
         Fixture() {
+            room.acceptAnyBuild();
             for (const PeerId peer : {kOwner, kGuest, kOther}) {
                 transport.feed(peer, ReceivedKind::Connected);
             }
@@ -260,6 +261,7 @@ TEST_CASE("router aborts a start when a slot peer is lost, not when a slotless o
 
 TEST_CASE("router waits for a stand-in's load but never hands it over to the match", "[host]") {
     LobbyRoom room{kOwner, lookup, 1};
+    room.acceptAnyBuild();
     FakeTransport transport;
     FakeTransport standInEnd;
     PeerRouter router{room, kOwner, [] { return std::uint64_t{99}; }};
@@ -305,7 +307,7 @@ TEST_CASE("start snapshot survives the wire form", "[host]") {
                                         .world = {std::byte{1}, std::byte{2}}};
     snapshot.playerColors[2] = {.r = 0x12, .g = 0x34, .b = 0x56};
     snapshot.startTiles[2] = kr::sim::TilePos{.x = 0, .y = 17};
-    const auto decoded = decodeMessage(encodeMessage(kr::host::toMatchSnapshot(snapshot, 3)));
+    const auto decoded = decodeMessage(encodeMessage(kr::host::toMatchSnapshot(snapshot, 3, 2)));
     REQUIRE(decoded.has_value());
     const MatchSnapshot& message = std::get<MatchSnapshot>(*decoded);
     CHECK(message.startId == 3);

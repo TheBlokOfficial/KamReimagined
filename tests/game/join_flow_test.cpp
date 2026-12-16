@@ -179,6 +179,7 @@ TEST_CASE("a guest joins a room, finds its own row by the accepted id and mirror
     FakeTransport roomSide;
     host::LobbyRoom room(
         kOwner, [](std::string_view) -> std::optional<host::LobbyMap> { return std::nullopt; }, 1);
+    room.acceptAnyBuild();
     REQUIRE(room.addPeer(roomSide, kOwner));
     room.receive(kOwner, net::LobbyJoin{.name = "Owner"});
     REQUIRE(room.addPeer(roomSide, kGuestId));

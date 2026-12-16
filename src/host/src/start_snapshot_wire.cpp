@@ -1,4 +1,5 @@
 #include <kr/host/start_snapshot_wire.hpp>
+#include <kr/sim/world_save.hpp>
 
 namespace kr::host {
 
@@ -8,9 +9,12 @@ namespace kr::host {
 
     }
 
-    net::MatchSnapshot toMatchSnapshot(const content::StartSnapshot& snapshot, std::uint32_t startId) {
+    net::MatchSnapshot toMatchSnapshot(const content::StartSnapshot& snapshot, std::uint32_t startId,
+                                       std::uint8_t inputDelay) {
         net::MatchSnapshot message{.startId = startId,
                                    .rulesFingerprint = snapshot.rulesFingerprint,
+                                   .worldVersion = sim::kWorldSaveVersion,
+                                   .inputDelay = inputDelay,
                                    .mapKey = snapshot.mapKey,
                                    .mapHash = snapshot.mapHash,
                                    .mode = static_cast<std::uint8_t>(snapshot.mode),

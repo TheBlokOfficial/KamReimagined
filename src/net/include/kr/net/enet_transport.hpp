@@ -12,8 +12,9 @@
 
 namespace kr::net {
 
-    // Largest packet, and so largest message, either side sends or accepts.
-    inline constexpr std::size_t kMaxPacketBytes = 16 * 1024 * 1024;
+    // Largest packet, and so largest message, either side sends or accepts: a snapshot at its cap plus room
+    // for the message envelope (version, kind, ids, hands, hashes, length prefixes).
+    inline constexpr std::size_t kMaxPacketBytes = kMaxSnapshotBytes + 4096;
 
     struct EnetOptions {
         // Protocol version offered at connect and demanded of every joiner; another one is refused.

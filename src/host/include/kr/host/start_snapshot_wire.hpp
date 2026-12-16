@@ -8,11 +8,12 @@
 
 namespace kr::host {
 
-    // The wire form of `snapshot` for the start `startId`. Every one of the content::kMaxPlayers hands is
-    // sent, indexed by hand: its colour as 0xRRGGBB and its start tile, (-1, -1) for none (the map centre).
-    // The world bytes are copied as they are.
+    // The wire form of `snapshot` for the start `startId` whose input delay is `inputDelay`. Every one of the
+    // content::kMaxPlayers hands is sent, indexed by hand: its colour as 0xRRGGBB and its start tile, (-1,
+    // -1) for none (the map centre). The world bytes are copied as they are, stamped with the sim's
+    // world-save version.
     [[nodiscard]] net::MatchSnapshot toMatchSnapshot(const content::StartSnapshot& snapshot,
-                                                     std::uint32_t startId);
+                                                     std::uint32_t startId, std::uint8_t inputDelay);
 
     // The start snapshot `snapshot` carries; none when its mode names no mission mode. A hand the message
     // does not list gets colour 0 and no start tile, and a tile with a negative coordinate is none. The
