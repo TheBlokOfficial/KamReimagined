@@ -25,12 +25,19 @@ param(
     [switch]$Full,
     [switch]$NoTests,
     [string]$Filter = "",
-    [string]$MainCheckout = "D:/Projekty/KamReimagined"
+    [string]$MainCheckout = "D:/Projekty/KamReimagined",
+    [string]$RemakeDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 
+# Data directory of the tests: KR_KAM_REMAKE_DIR, else -RemakeDir, else the default of env.ps1 (applied there).
+if (-not $env:KR_KAM_REMAKE_DIR -and $RemakeDir) { $env:KR_KAM_REMAKE_DIR = $RemakeDir }
 . (Join-Path $PSScriptRoot "env.ps1")
+# A missing directory is unset for the run: the data tests then skip, whereas with a wrong path they would fail.
+$dataDir = $env:KR_KAM_REMAKE_DIR
+$dataDirMissing = -not (Test-Path -LiteralPath $dataDir)
+if ($dataDirMissing) { Remove-Item Env:KR_KAM_REMAKE_DIR }
 
 $cores = [Environment]::ProcessorCount
 $jobs = if ($env:KR_JOBS) { [int]$env:KR_JOBS } else { [Math]::Max(2, [int][Math]::Floor($cores / 2)) }
@@ -99,6 +106,12 @@ try {
         $code = $LASTEXITCODE
         Select-String -Path $log -Pattern "tests passed|\(Failed\)|\(Timeout\)|Total Test time" | ForEach-Object { $_.Line }
         Write-Host "check: full ctest log in $log"
+        # A skipped test counts as passed in the "tests passed" line, so it is reported on its own.
+        $skipped = @(Select-String -Path $log -Pattern "\*\*\*Skipped" | ForEach-Object { $_.Line }).Count
+        Write-Host "check: $skipped test(s) skipped"
+        if ($skipped -gt 0) {
+            Write-Warning "$skipped test(s) skipped, they never ran. Data dir: $dataDir $(if ($dataDirMissing) { '(MISSING)' } else { '(exists)' }). Set KR_KAM_REMAKE_DIR or -RemakeDir to the Remake installation."
+        }
         if ($code -ne 0) { throw "tests failed" }
     }
 } finally {
