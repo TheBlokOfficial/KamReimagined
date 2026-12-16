@@ -53,9 +53,14 @@ namespace kr::net {
         }
 
         PeerId add(ENetPeer* peer) {
-            enet_peer_timeout(peer, options.timeoutLimit, options.timeoutMinimumMs, options.timeoutMaximumMs);
             peers.push_back({.peer = peer, .id = nextId});
             return nextId++;
+        }
+
+        // Only now: before the connect completes ENet's 5 s default stands, so a dead address fails as
+        // fast as without the longer timeout of a connected peer.
+        void setConnectedTimeout(ENetPeer* peer) const {
+            enet_peer_timeout(peer, options.timeoutLimit, options.timeoutMinimumMs, options.timeoutMaximumMs);
         }
 
         void handle(const ENetEvent& event, std::vector<Received>& out) {
@@ -63,12 +68,14 @@ namespace kr::net {
             switch (event.type) {
             case ENET_EVENT_TYPE_CONNECT:
                 if (entry != nullptr) {
+                    setConnectedTimeout(event.peer);
                     out.push_back({.from = entry->id, .bytes = {}, .kind = ReceivedKind::Connected});
                 } else if (event.data != options.protocolVersion) {
                     // Refused here so no layer above ever sees a peer of another version.
                     enet_peer_disconnect(event.peer, packDisconnectData(DisconnectReason::WrongVersion,
                                                                         options.protocolVersion));
                 } else {
+                    setConnectedTimeout(event.peer);
                     out.push_back({.from = add(event.peer), .bytes = {}, .kind = ReceivedKind::Connected});
                 }
                 break;
