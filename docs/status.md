@@ -64,8 +64,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.2b | 8.2 | Odrzucanie komend przegranej ręki (B-092), sprzątanie duchów (B-089) ([plasterki](recon/phase8-recon/8.2-slices.md)) | ? | | | |
-| 8.2c | 8.2 | Nakładka oczekiwania bez nazw, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim) | ? | | | |
+| 8.2b | 8.2 | Odrzucanie komend przegranej ręki w sim (także solo, jak w Remake), sprzątanie duchów odrzuconych intencji ([mapa](recon/phase8-recon/8.2b-map.md)); równolegle z 8.2c | 600/120 | | | |
+| 8.2c | 8.2 | Nakładka oczekiwania bez nazw, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim) ([mapa](recon/phase8-recon/8.2c-map.md)); dwa pytania o wygląd w [handoff.md](handoff.md) | 850/250 | | | |
 | 8.2d | 8.2 | Nazwy oczekiwanych, licznik 15 s, Wyrzuć tylko u hosta z potwierdzeniem | ? | | | |
 | 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa | ? | | | |
 
