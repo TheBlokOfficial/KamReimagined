@@ -47,7 +47,8 @@ namespace kr::host {
     //
     // Match: Intent and TickDone of a handed-over peer go to Host::receive; its loss goes to Host::peerLost
     // and removes it from the room. In Start and Match a connecting peer is disconnected with GameInProgress.
-    // The router returns to Lobby when the room no longer is started (LobbyRoom::reopen).
+    // The host leaving the match ends it for every handed-over peer (endMatch). The router returns to Lobby
+    // when the room no longer is started (LobbyRoom::reopen).
     class PeerRouter {
     public:
         // `room` must outlive the router; the router sets the room's delay source and refuses its Promote
@@ -93,6 +94,13 @@ namespace kr::host {
         // player's row at fault (row 0 without a local player), as a peer's StartFailed would. Nothing
         // outside Start.
         void abortStart(net::StartFailedReason failure);
+
+        // In Match, the host's own player left the match: disconnects every handed-over peer with Closed
+        // and removes it from the room, so no guest waits on for turns that will never come and none is
+        // seated in the reopened room. A stand-in stays. From here on nothing reaches the match's Host, which
+        // may be destroyed; the caller then reopens the room (LobbyRoom::reopen), and the next poll() returns
+        // to Lobby. Nothing outside Match.
+        void endMatch();
 
         [[nodiscard]] RouterPhase phase() const noexcept { return m_phase; }
 
