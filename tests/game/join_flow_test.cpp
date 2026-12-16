@@ -3,6 +3,7 @@
 #include "remote_lobby.hpp"
 
 #include <kr/host/lobby_room.hpp>
+#include <kr/host/turn_inbox.hpp>
 #include <kr/net/message.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -366,4 +367,40 @@ TEST_CASE("a remote lobby reports its failed load and names the player of an aba
     CHECK(abort->message.failure == net::StartFailedReason::MapHash);
     CHECK_FALSE(lobby.takeAbort().has_value());
     CHECK(lobby.hostName() == "Owner");
+}
+
+TEST_CASE("a remote lobby keeps the turn bundles before MatchBegin and in its batch, and reads a lost host",
+          "[game][join][lobby]") {
+    auto fake = std::make_unique<FakeTransport>();
+    FakeTransport* transport = fake.get();
+    game::RemoteLobby lobby = seatedLobby(std::move(fake));
+    static_cast<void>(lobby.poll());
+
+    // The host seals the first turns when it begins, so they can lead MatchBegin or follow it in one batch.
+    transport->feedMessage(kHost, net::TurnBundle{.key = 0, .commands = {}, .ackSeqs = {}});
+    transport->feedMessage(kHost, guestStart(4));
+    transport->feedMessage(kHost, net::MatchSnapshot{.startId = 4, .mapKey = "Map"});
+    static_cast<void>(lobby.poll());
+    REQUIRE(lobby.takeSnapshot().has_value());
+    lobby.reportLoad(std::nullopt);
+    transport->feedMessage(kHost, net::MatchBegin{});
+    transport->feedMessage(kHost, net::TurnBundle{.key = 1, .commands = {}, .ackSeqs = {}});
+    static_cast<void>(lobby.poll());
+    CHECK(lobby.takeBegun());
+
+    host::TurnInbox inbox(0);
+    std::vector<net::TurnBundle> turns = lobby.takeTurns();
+    REQUIRE(turns.size() == 2);
+    for (net::TurnBundle& turn : turns) {
+        CHECK(inbox.push(std::move(turn)));
+    }
+    CHECK(inbox.ready(0));
+    CHECK(inbox.take(0).has_value());
+    CHECK(inbox.ready(1));
+    CHECK(lobby.takeTurns().empty());
+
+    transport->feed(kHost, net::ReceivedKind::Disconnected);
+    static_cast<void>(lobby.poll());
+    REQUIRE(lobby.left().has_value());
+    CHECK(*lobby.left() == game::JoinFailure::ServerStopped);
 }

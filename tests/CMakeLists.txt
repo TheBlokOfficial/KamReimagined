@@ -343,6 +343,7 @@ kr_add_tests(game
         game/dev_guest_test.cpp
         game/join_flow_test.cpp
         game/guest_start_test.cpp
+        game/match_pacer_test.cpp
         game/join_text_test.cpp
         game/fog_texture_test.cpp
         game/fog_animation_test.cpp

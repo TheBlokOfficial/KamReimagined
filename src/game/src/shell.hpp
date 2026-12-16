@@ -95,8 +95,14 @@ namespace kr::game {
         // the guest's side of a start: the loading page from MatchStart, the load of its snapshot, the return
         // to the lobby page on StartAborted and the match from MatchBegin.
         void remoteLobbyFrame();
-        // Loads the host's `snapshot` of the running start and builds its match, held at tick 0, then tells
-        // the host it loaded; a failure is logged and reported to the host instead, which abandons the start.
+        // During a guest's running match: reads the link to the host and gives the turns to the match. The
+        // transition that ends the match when the host is gone (its text), else empty.
+        [[nodiscard]] std::optional<Transition> serviceGuestMatch();
+        // Hands the turns the remote lobby read to the match, if one is built.
+        void passTurnsToMatch();
+        // Loads the host's `snapshot` of the running start and builds its match, which runs from MatchBegin
+        // on under the host's turns, then tells the host it loaded; a failure is logged and reported to the
+        // host instead, which abandons the start.
         void startGuestMatch(const net::MatchSnapshot& snapshot);
         // Listens for the freshly opened lobby on `port` and wires the router; on failure returns the reason
         // and leaves no router or listener.
@@ -121,14 +127,16 @@ namespace kr::game {
             NoticeLog notices;
         };
         // The part of starting a match both a new and a loaded one share: colours, session, input, screen.
-        // `inputDelay` and `speedTenths` go to the session's host (GameSession's constructor).
+        // `inputDelay` and `speedTenths` go to the session's host (GameSession's constructor); `guest`, for
+        // a network match whose host runs on another machine, makes it a host-less session.
         void enterMatch(sim::World world, data::SavedTerrainLook look,
                         const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                         std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                         const std::string& description, std::optional<RestoredStart> restored,
                         const std::string& missionPath, std::vector<ai::Assignment> controllers = {},
                         std::optional<sim::TilePos> startTile = std::nullopt, std::uint32_t inputDelay = 1,
-                        int speedTenths = host::kNormalSpeed);
+                        int speedTenths = host::kNormalSpeed,
+                        std::optional<GameSession::GuestLink> guest = std::nullopt);
         // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         void closeMatch();

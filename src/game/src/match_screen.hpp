@@ -94,8 +94,8 @@ namespace kr::game {
         void setFromLobby(bool fromLobby) noexcept { m_fromLobby = fromLobby; }
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
-        // The match never ticks (GameSession::holdTicks()): a guest's world waits for its host's turns.
-        void holdTicks() noexcept { m_session.holdTicks(); }
+        // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
+        bool pushTurn(net::TurnBundle bundle) { return m_session.pushTurn(std::move(bundle)); }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).

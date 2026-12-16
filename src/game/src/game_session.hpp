@@ -4,6 +4,7 @@
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
 #include "map_view.hpp"
+#include "match_pacer.hpp"
 #include "notice_log.hpp"
 #include "seen_view.hpp"
 #include "viewpoint.hpp"
@@ -58,10 +59,18 @@ namespace kr::game {
         // The renderers belong to the run and outlive the match; `sprites` null: object, house and unit files
         // missing. The host seals each turn `inputDelay` ticks ahead (1 for a match on this machine alone,
         // the MatchStart's D for a network match) and starts at `speedTenths` (host::Host::setSpeed).
+        // With `guest` the session has no host: the machine at the other end of `guest.toHost` (which must
+        // outlive the session) seals the turns, runs the match's pause and speed, and gets this player's
+        // intents and a TickDone after every tick; `inputDelay` is then unused and `speedTenths` is the
+        // speed the match was started with, fixed for its whole run.
+        struct GuestLink {
+            net::Transport* toHost = nullptr;
+            net::PeerId hostPeer = 0;
+        };
         GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                     const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                     data::UnitDatFile unitDat, std::uint32_t inputDelay = 1,
-                    int speedTenths = host::kNormalSpeed);
+                    int speedTenths = host::kNormalSpeed, std::optional<GuestLink> guest = std::nullopt);
 
         // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
         // observes the world at tick 0 and after every tick. Call before the first advance().
@@ -83,20 +92,22 @@ namespace kr::game {
         // `afterTick` (if set) after each, at the host's speed(). True when one of them changed the terrain's
         // heights. While paused() it runs no tick and drops the time (holdFrame()); a pause requested by a
         // tick (the hold after the result) stops the ticks still due in this frame, and so does a tick whose
-        // turn has not arrived from the host. After holdTicks() it runs no tick either, for good.
+        // turn has not arrived from the host. A guest runs each tick as its turn arrives.
         [[nodiscard]] bool advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                                    const AfterTick& afterTick = {});
-        // Stops the ticks for the session's lifetime: the world stays at its tick, drawn as it is. A guest's
-        // match runs only the turns another machine's host sends, so its own host must never seal one.
-        void holdTicks() noexcept { m_ticksHeld = true; }
+        // Guest only: keeps a turn bundle read from the host's endpoint until its tick; also before the
+        // match has begun. False when refused (the turn was already taken or kept) and in a match with a
+        // host of its own. The endpoint has one reader, which calls this; the session never reads it.
+        bool pushTurn(net::TurnBundle bundle);
 
         // The match's pause and speed, held by its host (host::Host::requestPause, requestSpeed) and
-        // requested as the local player, the room owner. A refused request changes nothing.
+        // requested as the local player, the room owner. A refused request changes nothing; a guest's are
+        // always refused.
         bool requestPause(host::PauseSource source, bool on);
-        [[nodiscard]] bool paused() const noexcept { return m_host.paused(); }
+        [[nodiscard]] bool paused() const noexcept { return m_host && m_host->paused(); }
         // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), x1 at every start.
         bool requestSpeed(int tenths);
-        [[nodiscard]] int speed() const noexcept { return m_host.speed(); }
+        [[nodiscard]] int speed() const noexcept { return m_host ? m_host->speed() : m_guestSpeed; }
 
         // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
@@ -166,10 +177,10 @@ namespace kr::game {
         // hand has no outcome and no intents. Call once, before the first enqueue().
         void setViewpoint(const Viewpoint& viewpoint);
         // True when the match has more than one human, whose host refuses the hold.
-        [[nodiscard]] bool multiplayer() const noexcept { return m_host.multiplayer(); }
+        [[nodiscard]] bool multiplayer() const noexcept { return !m_host || m_host->multiplayer(); }
         // The match's host, for a host::PeerRouter that hands the remote players over to it; it lives as
-        // long as the session and moves with it.
-        [[nodiscard]] host::Host& host() noexcept { return m_host; }
+        // long as the session and moves with it. Not for a guest session, which has none.
+        [[nodiscard]] host::Host& host() noexcept { return *m_host; }
         // Won or Lost once the local hand's outcome was decided, by a tick this session ran or before the
         // save it was loaded from; it stays so, and the decision is made only once. The world keeps a
         // decision for good, so a loaded match quits with it like the live match after Continue: a won
@@ -177,7 +188,9 @@ namespace kr::game {
         [[nodiscard]] std::optional<sim::HandOutcome> matchOutcome() const noexcept { return m_outcome; }
         // True from the deciding tick until requestPause(PauseSource::Hold, false): the host holds the match,
         // so advance() runs no tick meanwhile. Never with more than one human, whose host refuses the hold.
-        [[nodiscard]] bool outcomeHeld() const noexcept { return m_host.paused(host::PauseSource::Hold); }
+        [[nodiscard]] bool outcomeHeld() const noexcept {
+            return m_host && m_host->paused(host::PauseSource::Hold);
+        }
 
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
@@ -232,9 +245,10 @@ namespace kr::game {
         // client end keeps each turn it receives in m_inbox until its tick. A held host seals nothing unless
         // `evenWhenPaused` (sealForSave()).
         void deliverTurns(bool evenWhenPaused);
-        // Enqueues the turn sealed for tickCount() into the world, if the inbox still holds it, and drops
-        // the intents the turn acknowledges.
-        void enqueueDueTurn();
+        // The turn flow over this session's host, inbox and loopback ends, or a guest's link to its host.
+        [[nodiscard]] MatchPacer pacer();
+        // Drops the in-flight intent the host's turn acknowledged with `clientSeq`.
+        void dropInFlight(std::uint32_t clientSeq);
 
         void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
@@ -269,13 +283,15 @@ namespace kr::game {
         std::vector<content::CommandLogEntry> m_commandLog;
         // The solo match's host (ADR-0041): it shares this session's world and seals a turn before each
         // tick advance() runs, at D = 1. The pair's first end is the host's, the second the local player's;
-        // both live on the heap, so the host's pointer to its end survives a move of the session.
+        // both live on the heap, so the host's pointer to its end survives a move of the session. A guest
+        // has no host (empty) and sends its intents over m_guest instead of the pair's second end.
         net::LoopbackPair m_link;
-        host::Host m_host;
+        std::optional<host::Host> m_host;
+        std::optional<GuestLink> m_guest;
+        int m_guestSpeed = host::kNormalSpeed;
         // The local player's end of the turns: advance() runs a tick only once its turn is here.
         host::TurnInbox m_inbox;
         bool m_peerAdded = false;
-        bool m_ticksHeld = false; // holdTicks()
         // The local player's intents the host has not yet sealed into a turn that reached the world, in
         // issue order. Presentation only: neither saved nor hashed (sealForSave() empties it first).
         struct InFlight {

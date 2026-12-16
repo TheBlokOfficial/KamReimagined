@@ -70,6 +70,15 @@ namespace kr::game {
         // The name of the room owner's row in the last state; empty when it shows none.
         [[nodiscard]] std::string hostName() const;
 
+        // The turn bundles poll() read since the last call, in arrival order: the host seals the first of
+        // them before this guest hears MatchBegin, so they are kept whatever the start's state, and the
+        // caller hands them to its match (GameSession::pushTurn). This is the only reader of the link.
+        [[nodiscard]] std::vector<net::TurnBundle> takeTurns() { return std::exchange(m_turns, {}); }
+        // The link to the host, for the running match's intents and TickDone; valid until the lobby is
+        // destroyed.
+        [[nodiscard]] net::Transport& transport() noexcept { return *m_link.transport; }
+        [[nodiscard]] net::PeerId hostPeer() const noexcept { return m_link.host; }
+
     private:
         void handle(const net::Received& received, std::vector<LobbyEvent>& events);
         void handleStart(const net::Message& message);
@@ -89,6 +98,7 @@ namespace kr::game {
         bool m_loaded = false;   // what was sent is MatchLoaded
         bool m_begun = false;
         std::optional<GuestAbort> m_abort;
+        std::vector<net::TurnBundle> m_turns;
     };
 
 }

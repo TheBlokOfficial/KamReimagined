@@ -266,6 +266,15 @@ namespace kr::game {
                     m_devGuest->step(m_lobby->room().state());
                 }
                 serviceRouter();
+                for (const host::LostPeer& lost : m_match->matchHost().takeLostPeers()) {
+                    m_log.log(core::LogLevel::Info, "player of hand {} left the match; the hand idles",
+                              lost.hand);
+                }
+            }
+            if (m_remote) {
+                if (std::optional<Transition> ended = serviceGuestMatch()) {
+                    return *std::move(ended);
+                }
             }
         }
         Transition transition = m_match && !waiting ? m_match->frame() : menuFrame();
@@ -676,7 +685,9 @@ namespace kr::game {
     void Shell::serviceRouter() {
         m_router->poll(nowMs());
         for (const host::PeerLoss& loss : m_router->takeLost()) {
-            m_log.log(core::LogLevel::Debug, "lobby peer {} left", loss.peer);
+            if (!m_match) {
+                m_log.log(core::LogLevel::Debug, "lobby peer {} left", loss.peer);
+            }
         }
         if (const std::vector<host::StartAbort> aborts = m_router->takeAborts(); !aborts.empty()) {
             abortToLobby(aborts);
@@ -839,6 +850,27 @@ namespace kr::game {
         }
     }
 
+    std::optional<Transition> Shell::serviceGuestMatch() {
+        // The remote lobby is the only reader of the link to the host: the turns it reads go to the match.
+        static_cast<void>(m_remote->poll());
+        passTurnsToMatch();
+        if (!m_remote->left()) {
+            return std::nullopt;
+        }
+        std::string text = m_ui->texts().text(kHostQuitText, m_remote->hostName());
+        m_log.log(core::LogLevel::Info, "lost the host during the match: {}", text);
+        return Transition::showError(std::move(text));
+    }
+
+    void Shell::passTurnsToMatch() {
+        if (!m_match) {
+            return;
+        }
+        for (net::TurnBundle& bundle : m_remote->takeTurns()) {
+            static_cast<void>(m_match->pushTurn(std::move(bundle)));
+        }
+    }
+
     void Shell::remoteLobbyFrame() {
         if (!m_remote) {
             return;
@@ -850,6 +882,8 @@ namespace kr::game {
                 m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
             }
         }
+        // Turns that follow MatchBegin in the same batch, or precede it, wait in the match from here on.
+        passTurnsToMatch();
         if (m_remote->left()) {
             // A host that goes away during the start is named, as Remake names a host who quit.
             const bool inStart = m_remote->starting() || m_awaitingBegin;
@@ -905,10 +939,10 @@ namespace kr::game {
         // A match with players on other machines is not saved: its save could not be continued together.
         m_saveTemplate.reset();
         // No controllers: the host runs the computer hands and sends their commands with its turns.
-        enterMatch(std::move(match.world), std::move(match.look), match.playerColors, match.localHand,
-                   nullptr, {}, std::nullopt, match.mapPath, {}, match.startTile, match.inputDelay,
-                   match.speedTenths);
-        m_match->holdTicks();
+        enterMatch(
+            std::move(match.world), std::move(match.look), match.playerColors, match.localHand, nullptr, {},
+            std::nullopt, match.mapPath, {}, match.startTile, match.inputDelay, match.speedTenths,
+            GameSession::GuestLink{.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()});
         // Only now: the match is on the GPU, so MatchLoaded means this guest can draw tick 0 at once.
         m_remote->reportLoad(std::nullopt);
     }
@@ -1315,13 +1349,14 @@ namespace kr::game {
                            std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
                            const std::string& description, std::optional<RestoredStart> restored,
                            const std::string& missionPath, std::vector<ai::Assignment> controllers,
-                           std::optional<sim::TilePos> startTile, std::uint32_t inputDelay, int speedTenths) {
+                           std::optional<sim::TilePos> startTile, std::uint32_t inputDelay, int speedTenths,
+                           std::optional<GameSession::GuestLink> guest) {
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
         }
         GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
-                            std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths);
+                            std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths, guest);
         session.setPlayerColors(playerColors);
         if (driver) {
             session.setScenarioDriver(std::move(driver));
