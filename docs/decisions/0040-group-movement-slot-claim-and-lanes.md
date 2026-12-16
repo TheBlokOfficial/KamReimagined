@@ -36,7 +36,7 @@ have no route: they neither mark nor plan, and need no special case.
    - Cost O(n²), n up to the largest real group (about 200).
    - Remove the Hungarian and greedy solvers, the keys `exactAssignmentMax` and `greedySwapPasses` in
      `assets_src/units/movement.json` with their parser rows and tests; rewrite `formation_assignment_test.cpp` for the
-     claim; update `docs/architecture/movement/groups/formations.md`. No save change.
+     claim. No save change.
 2. **MV2, lanes (V1): withdrawn.** The congestion layer in route planning (a derived per-tile cost from the routes of
    walking units) is not built; route planning stays as Remake's plus the slot claim of point 1. Measured: with the rule
    that a unit ignores the marks of its own group, a single squad moves exactly as without lanes; between groups lanes

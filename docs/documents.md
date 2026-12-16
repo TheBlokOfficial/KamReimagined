@@ -16,12 +16,15 @@ read as current; write it anew only when something is in flight, a trap or an op
 decision; delete every document whose removal rule is met, repointing live links in the same commit. Committed
 straight to `main`.
 
-**Kept current on change.** The root `README.md`, `tools/README.md` and `architecture/`, including the subsystem
-knowledge documents (D1–D9): a slice that changes a mechanic updates its document, and the risk audit checks them
-against the code. They state rules and mechanisms and point to the data files for numbers instead of copying them.
-A subsystem too large for one short file becomes a directory (`architecture/<subsystem>/`) with a `README.md` table of
-contents and topical subdirectories, one file per mechanism of ~50–120 lines; each file carries its own invariants,
-deviations from Remake, gaps and test coverage, so a slice updates only the files of the mechanism it changes.
+**Kept current on change.** The root `README.md`, `tools/README.md` and the high-level architecture documents
+`architecture/overview.md`, `architecture/sim.md` (tick order, state ownership) and `architecture/saves.md` (save
+format): a slice that changes what they state updates them, and the risk audit checks them against the code.
+
+**No low-level code documentation.** Topical subsystem trees (maps of functions, call graphs and data layouts per
+mechanism) are not kept: they go stale faster than they can be maintained. The knowledge lives in readable modular code
+with self-explanatory comments, in the architecture documents above, in ADRs and in design notes. A short-lived note
+bound to one purpose (a slice map, a handover, a diagnosis) is allowed under `recon/`; it is pinned to a commit and
+never maintained.
 
 ## Map
 
@@ -33,7 +36,7 @@ Places are relative to `docs/` unless marked otherwise.
 | Backlog | `backlog.md` | Noticed but unscheduled items | when something is noticed and not planned | see Backlog item below | ~40 items, one line each, sub-bullets for detail |
 | Deviations | `design/deviations.md` | Player-visible deviations from Remake and product directions, proposed and decided | before any player-visible change | never; a rejected entry stays marked | one entry per deviation |
 | Game | `design/game.md` | The prototype gameplay loop | exists once | never | |
-| Architecture | `architecture/` | How the code is built now: modules (`overview.md`), sim, game map | with a new module or subsystem | when the code it describes is gone | kept current on change |
+| Architecture | `architecture/` (`README.md` index, `overview.md`, `sim.md`, `saves.md`) | How the code is built now: layers, modules and their allowed dependencies (`overview.md`), tick order and state ownership (`sim.md`), the save format (`saves.md`) | with a new high-level topic that is a contract, not a code map | when the code it describes is gone | kept current on change |
 | ADR | `decisions/NNNN-<topic>.md` | One decision and its reasons, from [0000-template.md](decisions/0000-template.md); index in [decisions/README.md](decisions/README.md) | when a design is reviewed and decided | never; an accepted ADR's content is frozen, a change is a new ADR and the old one only gets a line "Changed by ADR-XXXX" or "Superseded by ADR-XXXX" | no slice tables or progress (they go to `status.md`) |
 | Design note | `design/<topic>.md` | The design of a mechanic, derived from research, input to the review and ADR | before the review of a mechanic | when the ADR supersedes it and nothing links to it for detail | |
 | Design review | `design/reviews/<topic>-review.md` | The review of a design note | with the design review | when its topic closes | |

@@ -60,8 +60,6 @@ agent-model: default sonnet
 `## Workflow` give it. Without it the model hook rewrites the call after auto mode reviewed it, and auto mode refuses
 the call.
 
-**Knowledge documents.** Subsystem trees (D1–D9) are written only when a concrete slice needs one, never ahead.
-
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together, within the budget.
 

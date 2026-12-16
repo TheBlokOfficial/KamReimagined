@@ -66,9 +66,7 @@ once (above), and a goal they change is evaluated next tick.
 **`World` is a composition** of system-owned state structs plus two shared registries, units and houses. Every member
 has exactly one owner, the only system that writes it; others read it through the view or call the owner. Only
 `HandStats` and `FogState` exist as structs today; every other struct below, and `WorldBuilder` and `WorldView` in
-"System pattern", is a target, and its state is still flat members of `World`. Per-record fields are in
-[unit-record.md](movement/units/unit-record.md), [group-record.md](movement/groups/group-record.md) and
-[plans.md](economy/construction/plans.md).
+"System pattern", is a target, and its state is still flat members of `World`. Per-record fields are in the headers of the types.
 
 | Struct | Owner |
 |---|---|
@@ -76,9 +74,9 @@ has exactly one owner, the only system that writes it; others read it through th
 | `TerrainState` | Terrain; others change tiles through Terrain functions that grow the dirty rect, or update passability for their rect at once (`refreshFieldWork`) |
 | `GrowthState` | Terrain growth |
 | `MovementState` | Unit movement |
-| `GroupState` | Groups ([group-record.md](movement/groups/group-record.md)) |
+| `GroupState` | Groups |
 | `CombatState` | Combat |
-| `PlanState` | Construction ([plans.md](economy/construction/plans.md)) |
+| `PlanState` | Construction |
 | `LogisticsState` | Logistics; the due flag is set only through `markLogisticsDirty()` |
 | `HandSettings` | Hand settings |
 | `HandStats` (exists) | Hand statistics, changed only through record functions called where the counted thing happens |
@@ -100,7 +98,7 @@ no rule of its own, so it does not become a new hub. System fields keep one owne
 `progress` and `repair`; work owns `workState`, `order` and `exhausted`; logistics owns the economy core (`wareIn`,
 `wareOut`, `stock`, reservations, demand counters), and other systems move wares only through logistics functions,
 which also mark logistics due; combat owns `House::damage` and unit hit points; homes own `House::worker` and
-`Unit::home` (unit fields: [unit-record.md](movement/units/unit-record.md)). A unit's `task`, `action` and `tile` stay shared because a unit is one actor whose activity passes
+`Unit::home`. A unit's `task`, `action` and `tile` stay shared because a unit is one actor whose activity passes
 between systems: logistics gives a carrier its delivery, a group gives a member its order, combat interrupts, death
 and house destruction end any task, and movement advances the action and tile. They get no pretend owner. Instead a
 task kind is started and ended only through its owning system's functions, and a system that must end another's task

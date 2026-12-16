@@ -1,7 +1,7 @@
 # Architektura: przegląd
 
 > Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-12-06 (zgodny z `kr_add_module` w `src/*/CMakeLists.txt`). Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
-> Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md). Import map i misji, scenariusze, katalogi: [content/README.md](content/README.md).
+> Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md).
 
 ## Cele architektoniczne
 1. **Wierność obserwowalna:** rozgrywka i UI mają być tą samą grą w odczuciu (zasady, liczby, czasy, wygląd), a wnętrze zaprojektowane od zera, nowocześnie. Odstępstwa widoczne dla gracza: [deviations.md](../design/deviations.md).

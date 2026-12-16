@@ -18,7 +18,7 @@ Priority is competitive play. Phases, in order:
 
 | Phase | Scope |
 |---|---|
-| 6 Foundation | Zip package, maturity switch, risk audit, knowledge documentation D3-D9, asset importer stage 1: every runtime read of the Remake install moves into the importer, with provenance |
+| 6 Foundation | Zip package, maturity switch, risk audit, asset importer stage 1: every runtime read of the Remake install moves into the importer, with provenance |
 | 7 Match loop | Lobby: players, teams, AI slots, start presets (from zero, developed economy, armies only); match, victory, results, rematch. The same loop for solo and multiplayer |
 | 8 Lockstep multiplayer | LAN/IP: commands over the network, input delay, state-hash desync detection, replays from seed plus commands. Relay server later |
 | 9 Own map format and editor v1 | Terrain and deposit painting, objects, houses, units, players and teams, save/load, start a match from the editor. The editor is the AI's playground |
@@ -31,7 +31,6 @@ Later, outside the 1.0 path: import from the original game and replacements (onl
 
 Reasons for the order:
 - Risk audit before multiplayer: a hidden determinism bug becomes a desync under lockstep.
-- Knowledge documentation before the AI and generator designs, so they rest on facts about the mechanics, not guesses.
 - Match loop first: every other pillar plugs into it.
 - Multiplayer early: lockstep disciplines the command path and determinism; retrofitting it into a finished AI and UI
   costs more, and its replays become an AI test tool.
