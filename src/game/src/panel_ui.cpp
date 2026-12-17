@@ -449,19 +449,26 @@ namespace kr::game {
 
         if (state != HaltState::Waiting) {
             m_waitConfirming = false; // a wait that ends starts on the button page next time
+            m_waitDropping = false;
             ui::showHaltOverlay(m_tree, m_wait, false, true, {}, {});
             return;
         }
-        const std::string quit = m_texts.text(kWaitQuitText);
-        const std::string cancel = m_texts.text(kWaitCancelText);
-        const std::array<std::string_view, 2> buttons{quit, cancel};
+        const bool dropAllowed = wait.canDrop && wait.secondsLeft == 0;
+        if (m_waitConfirming && m_waitDropping && !dropAllowed) {
+            m_waitConfirming = false; // the right to drop went away while the question was up
+            m_waitDropping = false;
+        }
+        // One pair of buttons serves both pages: Quit and Drop, then the question's Yes and Cancel.
+        const std::string quit = m_texts.text(m_waitDropping ? kWaitDropText : kWaitQuitText);
+        const std::string second = m_texts.text(m_waitConfirming ? kWaitCancelText : kWaitDropText);
+        const std::array<std::string_view, 2> buttons{quit, second};
         std::string headline = m_texts.text(kWaitHeadlineText);
         if (!wait.names.empty()) {
             headline += ' ' + wait.names;
         }
         std::string question;
         if (m_waitConfirming) {
-            question = m_texts.text(kWaitConfirmText);
+            question = m_texts.text(m_waitDropping ? kWaitDropConfirmText : kWaitConfirmText);
         } else if (wait.secondsLeft > 0) {
             question = m_texts.text(kWaitCountdownText);
             const std::size_t at = question.find("%d");
@@ -472,7 +479,7 @@ namespace kr::game {
             question = m_texts.text(kWaitAllowedText);
         }
         ui::showHaltOverlay(m_tree, m_wait, true, true, headline, question, buttons);
-        m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming;
+        m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming || dropAllowed;
     }
 
     void PanelUi::attachSettings(data::Settings& settings) {
@@ -939,12 +946,20 @@ namespace kr::game {
                     m_menuChoice = MenuChoice::Quit;
                 }
                 if (click.control == m_wait.buttons[0]) {
-                    if (m_waitConfirming) {
-                        m_menuChoice = MenuChoice::Quit;
+                    if (m_waitConfirming && m_waitDropping) {
+                        m_dropRequested = true;
+                        m_waitConfirming = false;
+                        m_waitDropping = false;
+                    } else {
+                        if (m_waitConfirming) {
+                            m_menuChoice = MenuChoice::Quit;
+                        }
+                        m_waitConfirming = true;
                     }
-                    m_waitConfirming = true;
                 } else if (click.control == m_wait.buttons[1]) {
-                    m_waitConfirming = false;
+                    // Cancel on a question, Drop on the button page (shown only when it is allowed).
+                    m_waitDropping = !m_waitConfirming;
+                    m_waitConfirming = !m_waitConfirming;
                 }
                 for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
                     if (click.control == m_chartTabs[static_cast<std::size_t>(tab)]) {

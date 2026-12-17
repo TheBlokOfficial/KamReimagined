@@ -137,6 +137,23 @@ namespace kr::host {
         m_host = nullptr;
     }
 
+    bool PeerRouter::dropPeer(net::PeerId peer) {
+        if (m_phase != RouterPhase::Match || std::ranges::find(m_handedOver, peer) == m_handedOver.end()) {
+            return false;
+        }
+        for (Member& member : m_members) {
+            if (member.id == peer && !member.closing) {
+                member.closing = true;
+                member.transport->disconnect(peer, disconnectData(net::DisconnectReason::Kicked));
+            }
+        }
+        // The Host is told now, not when the transport reports the disconnect: a silent peer may take its
+        // whole timeout to do so, and the match must run on at once.
+        const bool unhooked = m_host->peerLost(peer);
+        static_cast<void>(m_room.removePeer(peer));
+        return unhooked;
+    }
+
     std::vector<PeerLoss> PeerRouter::takeLost() {
         return std::exchange(m_lost, {});
     }

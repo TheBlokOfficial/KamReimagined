@@ -54,6 +54,7 @@ namespace kr::game {
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
+        constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game", log only
         constexpr std::uint32_t kHostQuitText = 610;       // "The host (%s) has quit"
 
         // Why a player could not load a network start, for the lobby's chat line; Remake has no text for it.
@@ -291,6 +292,12 @@ namespace kr::game {
                 // and their losses reach the match's host only through the router.
                 if (m_devGuest) {
                     m_devGuest->step(m_lobby->room().state());
+                }
+                for (const host::LostPeer& dropped : m_match->takeDropped()) {
+                    if (m_router->dropPeer(dropped.peer)) {
+                        m_log.log(core::LogLevel::Info, "{}",
+                                  m_ui->texts().text(kHostDroppedText, m_match->playerName(dropped.hand)));
+                    }
                 }
                 serviceRouter();
                 for (const host::LostPeer& lost : m_match->matchHost().takeLostPeers()) {
@@ -894,7 +901,10 @@ namespace kr::game {
         if (!m_remote->left()) {
             return std::nullopt;
         }
-        std::string text = m_ui->texts().text(kHostQuitText, m_remote->hostName());
+        // Kicked by the host's player, not a host that went away.
+        std::string text = *m_remote->left() == JoinFailure::Kicked
+                               ? joinFailureText({.kind = JoinFailure::Kicked}, m_ui->texts(), {})
+                               : m_ui->texts().text(kHostQuitText, m_remote->hostName());
         m_log.log(core::LogLevel::Info, "lost the host during the match: {}", text);
         return Transition::showError(std::move(text));
     }

@@ -12,6 +12,7 @@ until the first complete public release; the version lives in the top-level `pro
 - A defeated player can no longer give orders: after choosing Continue, clicks still work but nothing happens in the game.
 - When a player's connection stalls, the others see a "waiting for players" overlay with a Quit button that asks first; the host's Quit ends the match for everyone. Pause, waiting and victory never stack: only one overlay shows.
 - The waiting overlay counts down 15 seconds, and on the host it names the players being waited for.
+- Once the countdown ends, the host of a stalled match gets a Drop button on the waiting overlay, behind a confirmation: it removes the awaited players, who see "You were kicked by the host", and the match goes on. Their hands leave like a disconnected player's, without being defeated.
 - In multiplayer, if the players' game states diverge, the match freezes with "Desync detected at tick N." instead of going on in different worlds.
 - A desync also writes a diagnostic save of that moment into the Saves folder (`desync_<tick>_<time>.krsave`) and shows its path under the message, or says the save failed.
 
