@@ -2,6 +2,7 @@
 #include <kr/net/message.hpp>
 
 #include <algorithm>
+#include <limits>
 
 namespace kr::host {
 
@@ -16,6 +17,17 @@ namespace kr::host {
         const std::uint64_t delay = (scaled + 1999) / 2000;
         return static_cast<std::uint8_t>(
             std::clamp<std::uint64_t>(delay, net::kMinInputDelay, net::kMaxInputDelay));
+    }
+
+    std::uint8_t adjustedInputDelay(std::uint32_t current, int speedTenths, std::uint32_t maxRttMs,
+                                    std::size_t humans) {
+        const std::uint8_t lowest = inputDelay(speedTenths, maxRttMs, humans);
+        const std::uint32_t padded = maxRttMs > std::numeric_limits<std::uint32_t>::max() - kDelayHysteresisMs
+                                         ? std::numeric_limits<std::uint32_t>::max()
+                                         : maxRttMs + kDelayHysteresisMs;
+        // inputDelay() never falls as the RTT grows, so lowest <= highest and the clamp is well formed.
+        const std::uint8_t highest = inputDelay(speedTenths, padded, humans);
+        return static_cast<std::uint8_t>(std::clamp<std::uint32_t>(current, lowest, highest));
     }
 
     void RttHistory::connected(net::PeerId peer, std::uint64_t nowMs) {

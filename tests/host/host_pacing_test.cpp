@@ -103,6 +103,28 @@ TEST_CASE("without paced peers mayRun never closes", "[host][pacing]") {
     CHECK(host.mayRun(1'000'000));
 }
 
+// A match with nobody remote keeps the D it was built with, the solo D of 1 included, whatever RTT or speed
+// comes; once a remote human was there, the last human alone falls back to the minimum.
+TEST_CASE("adjustDelay leaves a match without paced peers alone and follows the humans still in it",
+          "[host][pacing]") {
+    auto owner = kr::net::makeLoopbackPair(0, kOwner);
+    Host solo(kr::host::TurnScheduler(1, 0));
+    solo.addPeer(*owner.first, kOwner, 0);
+    solo.setSpeed(30);
+    CHECK_FALSE(solo.adjustDelay(5000));
+    CHECK(solo.scheduler().delay() == 1);
+
+    auto red = kr::net::makeLoopbackPair(0, kRed);
+    Host host(kr::host::TurnScheduler(2, 0));
+    host.addPeer(*owner.first, kOwner, 0);
+    host.addPeer(*red.first, kRed, 1, true);
+    CHECK(host.adjustDelay(1000));
+    CHECK(host.scheduler().delay() == 7);
+    REQUIRE(host.peerLost(kRed));
+    CHECK(host.adjustDelay(1000));
+    CHECK(host.scheduler().delay() == 2);
+}
+
 // docs/design/network-session.md section 6: a lost peer leaves the pacing and the others play on; its hand is
 // not defeated, only reported by one HandLeft the host seals after the commands it already had, sent to every
 // peer still in the match. The lost peer stops counting as a human at once, so the gates open for the last

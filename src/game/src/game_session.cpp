@@ -113,6 +113,10 @@ namespace kr::game {
             }
             m_missedTicks = 0;
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
+            // Between two ticks, so the next seal already uses the new D.
+            if (m_host && m_world.tickCount() % host::Host::kDelayAdjustTicks == 0) {
+                static_cast<void>(m_host->adjustDelay(m_peerRttMs));
+            }
             for (const sim::WorldEvent& event : m_world.lastEvents()) {
                 if (m_outcome) {
                     break; // decided once; a player who continued is not rechecked
@@ -281,7 +285,16 @@ namespace kr::game {
     }
 
     bool GameSession::requestSpeed(int tenths) {
-        return m_host && m_host->requestSpeed(kPlayerPeer, tenths);
+        if (!m_host) {
+            return false;
+        }
+        const int before = m_host->speed();
+        const bool accepted = m_host->requestSpeed(kPlayerPeer, tenths);
+        // D counts ticks and the RTT is real time, so the same RTT spans more ticks at a higher speed.
+        if (m_host->speed() != before) {
+            static_cast<void>(m_host->adjustDelay(m_peerRttMs));
+        }
+        return accepted;
     }
 
     void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,

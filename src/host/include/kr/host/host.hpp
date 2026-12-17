@@ -159,6 +159,19 @@ namespace kr::host {
         // more. Final for the match.
         [[nodiscard]] bool desynced() const noexcept { return m_frozen; }
 
+        // How many ticks apart whoever ticks the world calls adjustDelay(): every tick count divisible by it,
+        // Remake's 4 s at x1.
+        static constexpr std::uint64_t kDelayAdjustTicks = 40;
+
+        // Re-evaluates D, the scheduler's delay, the only place a match's D changes once it runs: it becomes
+        // adjustedInputDelay() of the D now, speed() and `maxRttMs` (the highest round-trip time of the
+        // remote peers still in the match, in milliseconds) over the humans still in the match. Call it
+        // every kDelayAdjustTicks ticks, between two ticks, and after every change of speed(). Peers agree
+        // without being told: a new D only moves how far ahead later turns are sealed, and every turn
+        // carries its key. Nothing when no paced peer was ever registered (solo, a developer stand-in), so
+        // such a match keeps the D it was built with. True when D changed.
+        bool adjustDelay(std::uint32_t maxRttMs);
+
         [[nodiscard]] TurnScheduler& scheduler() noexcept { return m_scheduler; }
         [[nodiscard]] const TurnScheduler& scheduler() const noexcept { return m_scheduler; }
         // True when more than one registered peer plays a hand, lost ones included: the match is a

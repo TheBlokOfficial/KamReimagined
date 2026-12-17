@@ -152,7 +152,8 @@ host seals, never a sealed bundle. In solo the host seals bundle k just before t
 next tick as today (m5).
 
 **Input delay.** Solo over loopback: D = 1, today's timing (`game_session.hpp:82-83`). Network: Remake's adaptive
-delay, 2 to 32 ticks, re-evaluated every 40 ticks (match-network.md §2). Controllers' commands take the same path and D
+delay, 2 to 32 ticks, re-evaluated every 40 ticks and on a speed change from the highest remote RTT, with a 50 ms
+band before it falls (network-session.md §5 "D in the match"). Controllers' commands take the same path and D
 (ADR-0030 `:43-44`). Remake's AI acts inside the tick with no delay (simulation.md:180); in solo ours lags one tick as
 ADR-0030 `:162` accepts, in network play D (Q2, M7).
 

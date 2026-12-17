@@ -290,16 +290,33 @@ graphics. The host's player sees the same page.
 ## 5. Input delay and the loop over a real network
 
 **D (decided).** `D = clamp(ceil(speed x (maxRTT/200 + 1.2)), 2, 32)`, and 2 with one human: Remake's formula
-(`ref:src/game/gip/KM_GameInputProcess_Multi.pas:276-285`, range `:12-13`, **O** as input lag), evaluated once at
-Start and fixed for the match; 8.4 adds Remake's re-evaluation. In integers it is
-`ceil(speedTenths x (maxRttMs + 240) / 2000)`, so no float enters. maxRTT: in the lobby `PeerRouter` samples
+(`ref:src/game/gip/KM_GameInputProcess_Multi.pas:276-285`, range `:12-13`, **O** as input lag), evaluated at Start
+and re-evaluated in the match. In integers it is
+`ceil(speedTenths x (maxRttMs + 240) / 2000)`, so no float enters. maxRTT: `PeerRouter` samples
 `roundTripMs` of every remote peer once a second (by a `nowMs` the game passes; `host` reads no clock) and keeps the
 last 20 (Remake's ping, `match-network.md:24-25`), skipping the first 2 s after a connect, while ENet's mean starts
-at 500 ms (`RttHistory`, `input_delay.hpp:23-27`; `enet_transport.hpp:63`). Only the lobby samples
-(`peer_router.cpp:84-92`). maxRTT is the highest kept sample of any remote human (a peer without one:
-its current value). A LAN gives D = 2 at x1, Remake's LAN value.
+at 500 ms (`RttHistory`, `input_delay.hpp`; `enet_transport.hpp:63`). It samples in the lobby and in the match, not
+during a start nor in the first 2 s after `MatchBegin`, since the frames the host's loading blocked read as latency;
+meanwhile the lobby's samples stand. maxRTT is the highest kept sample of any remote human still in the match (a peer
+without one: its current value), not Remake's sum of the two worst (`KM_NetRoom.pas:846-865`, **I**): in a star every
+command passes the host once each way. A LAN gives D = 2 at x1, Remake's LAN value.
 `host::inputDelay(speedTenths, maxRttMs, humans)` is pure, with a table test: (x1, 0) 2, (x1, 160) 2, (x1, 161) 3,
 (x1, 360) 3, (x2.5, 0) 3, a huge RTT 32, one human 2.
+
+**D in the match.** As Remake (`KM_GameInputProcess_Multi.pas:494-495`, `KM_Game.pas:1887-1889`), the host
+re-evaluates D every 40 ticks (`Host::kDelayAdjustTicks`, between two ticks of `GameSession::advance`) and at once when
+the host changes the speed (`GameSession::requestSpeed`), through `Host::adjustDelay(maxRttMs)`, the only place a
+running match's D changes; the shell passes `PeerRouter::matchRttMs()` to the session each frame. The new D is
+`host::adjustedInputDelay(D, speed, maxRtt, humans)`: the formula's D when that is higher (a worse link is followed at
+once), otherwise D lowered only as far as the formula gives for maxRTT + 50 ms (`kDelayHysteresisMs`), so an RTT
+hovering at a boundary does not flap D (Remake has no band; the 20-sample maximum already holds a spike for 20 s).
+One human left gives 2. A match without a paced peer ever registered (solo, the stand-in) keeps D = 1. No message
+carries D: `TurnScheduler::setDelay` only moves how far ahead later turns are sealed, every `TurnBundle` carries its
+key and the guests run each turn at its key, so a change needs no agreement. Growing, the next seal adds the empty
+turns up to the new horizon and puts the waiting intents into the last; shrinking, nothing is sealed until the horizon
+passes the last sealed key, and the gate (`mayRun`, live D) holds the host until the guests catch up. Test: a host and
+a lagging guest with D raised to 7 and lowered to 2 mid-run keep equal hashes at every tick
+(`match_pacer_test.cpp`).
 
 **How D and the speed reach the match (Review S-M1).** `MatchStart` carries `inputDelay` (u8, 2..32) and `speedTenths`
 (u8, 10 + `speedStep`, 10..25, `message.hpp:54-58`), decoder-bounded, under `kProtocolVersion` 5 (`message.hpp:16`).

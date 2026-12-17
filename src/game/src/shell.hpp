@@ -228,6 +228,8 @@ namespace kr::game {
         bool m_awaitingBegin = false;
         // The running match host's dropped() count already logged; the log reports only its growth.
         std::size_t m_hostDropped = 0;
+        // The running match host's D already logged; the log reports each change.
+        std::uint32_t m_hostDelay = 1;
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.
         std::optional<DevGuest> m_devGuest;

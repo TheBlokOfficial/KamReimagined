@@ -12,6 +12,7 @@ namespace kr::host {
     namespace {
 
         constexpr std::uint64_t kPendingLimitMs = 60000;
+        constexpr std::uint64_t kMatchRttWarmupMs = 2000;
 
         std::uint32_t disconnectData(net::DisconnectReason reason) {
             return net::packDisconnectData(reason, net::kProtocolVersion);
@@ -81,9 +82,11 @@ namespace kr::host {
                 member.transport->disconnect(member.id, disconnectData(net::DisconnectReason::TimedOut));
             }
         }
-        // Only the lobby samples: D is fixed at Start from what was measured before it, and the frames the
-        // host's own Start blocks would read as latency.
-        if (m_phase == RouterPhase::Lobby) {
+        // Not during a start, nor in the match's first moments: the frames the host's own loading blocked
+        // read as latency, and the transport's mean takes a moment to forget them; meanwhile the lobby's
+        // samples stand.
+        if (m_phase == RouterPhase::Lobby ||
+            (m_phase == RouterPhase::Match && nowMs >= m_matchSinceMs + kMatchRttWarmupMs)) {
             for (const Member& member : m_members) {
                 if (!member.closing) {
                     m_rtt.sample(member.id, nowMs, member.transport->roundTripMs(member.id));
@@ -194,7 +197,20 @@ namespace kr::host {
             }
         }
         m_starter.reset();
+        m_matchSinceMs = m_nowMs;
         m_phase = RouterPhase::Match;
+    }
+
+    std::uint32_t PeerRouter::matchRttMs() const {
+        std::vector<net::PeerId> inMatch;
+        if (m_phase == RouterPhase::Match) {
+            for (const net::PeerId peer : m_handedOver) {
+                if (const Member* member = findMember(peer); member != nullptr && !member->closing) {
+                    inMatch.push_back(peer);
+                }
+            }
+        }
+        return m_rtt.maxRttMs(inMatch);
     }
 
     bool PeerRouter::finishAbort(std::optional<net::PeerId> lost) {

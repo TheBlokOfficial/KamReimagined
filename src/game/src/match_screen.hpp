@@ -113,6 +113,8 @@ namespace kr::game {
         void setGuestWaited(std::vector<std::uint8_t> hands) { m_session.setGuestWaited(std::move(hands)); }
         // A guest's match: the speed the host announced (GameSession::setGuestSpeed()).
         void setGuestSpeed(int tenths) noexcept { m_session.setGuestSpeed(tenths); }
+        // A hosted network match: the remote players' highest RTT (GameSession::setPeerRtt()).
+        void setPeerRtt(std::uint32_t maxRttMs) noexcept { m_session.setPeerRtt(maxRttMs); }
         // Writes the frozen session as a diagnostic save, with the player's camera; the file's path, empty
         // when it could not be written. The shell's.
         using DiagnosticSave = std::function<std::string(const GameSession& session, const Camera& camera)>;
