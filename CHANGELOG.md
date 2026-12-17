@@ -8,6 +8,7 @@ until the first complete public release; the version lives in the top-level `pro
 - A player whose connection is lost mid-match is defeated at once: his houses and units stay idle, the others play on and their message log shows "<name> has quit and is defeated".
 - When the host leaves a match, every guest gets "The host has quit" and returns to the menu instead of freezing.
 - Joining a server by an IPv4 address (the PC's LAN address or 127.0.0.1) works; before, it always failed with a connection error.
+- The victory and defeat window dims the game view like the pause does, and the pause and that window share one look.
 
 ## [0.3.0] - 2026-12-14
 

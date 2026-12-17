@@ -173,19 +173,8 @@ namespace kr::game {
             icon.visible = false;
             icon.hint = m_texts.text(kNoticeIconHintText);
         }
-        m_pause =
-            ui::addPauseOverlay(m_tree, m_texts.text(kPauseTitleText), m_texts.text(kPauseHintText, "\"P\""));
-        m_holdRoot = m_tree.addPanel({});
-        m_tree.control(m_holdRoot).visible = false;
-        const ui::ControlId banner =
-            m_tree.addImage({0, 0, kHoldSize, kHoldSize}, m_tree.gui(556), m_holdRoot);
-        m_tree.control(banner).anchors = {false, false, false, false}; // centred in the panel
-        m_holdTitle = m_tree.addLabel({0, kHoldTitleY, kHoldSize, kHoldTitleHeight}, {}, ui::FontId::Outline,
-                                      m_holdRoot, ui::TextAlign::Center);
-        m_holdContinue =
-            m_tree.addGameButton({0, kHoldButtonY, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
-        m_holdResults = m_tree.addGameButton(
-            {0, kHoldButtonY + kHoldButtonStep, kHoldSize, kHoldButtonHeight}, {}, m_holdRoot);
+        m_pause = ui::addHaltOverlay(m_tree, ui::FontId::Antiqua, 0);
+        m_hold = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;
         m_resultsWall = m_tree.addImage({}, m_tree.guiMain(kResultsWallSprite), m_resultsRoot);
@@ -428,20 +417,17 @@ namespace kr::game {
     }
 
     void PanelUi::showHold(std::optional<bool> won, std::int32_t width, std::int32_t height) {
-        m_tree.control(m_holdRoot).visible = won.has_value();
+        ui::placeHaltOverlay(m_tree, m_hold, width, height, kPanelWidth);
         if (!won) {
-            if (m_tree.modal() == m_holdRoot) {
-                m_tree.clearModal();
-            }
+            ui::showHaltOverlay(m_tree, m_hold, false, true, {}, {});
             return;
         }
         const std::uint32_t first = *won ? kHoldWonText : kHoldLostText;
-        m_tree.control(m_holdRoot).box = {(width - kHoldSize) / 2, (height - kHoldSize) / 2, kHoldSize,
-                                          kHoldSize};
-        m_tree.control(m_holdTitle).text = m_texts.text(first);
-        m_tree.control(m_holdContinue).text = m_texts.text(first + 1);
-        m_tree.control(m_holdResults).text = m_texts.text(first + 2);
-        m_tree.setModal(m_holdRoot); // after showPause, which takes the modal while it blocks
+        const std::string title = m_texts.text(first);
+        const std::string continueText = m_texts.text(first + 1);
+        const std::string resultsText = m_texts.text(first + 2);
+        const std::array<std::string_view, 2> buttons{continueText, resultsText};
+        ui::showHaltOverlay(m_tree, m_hold, true, true, title, {}, buttons);
     }
 
     void PanelUi::attachSettings(data::Settings& settings) {
@@ -485,8 +471,9 @@ namespace kr::game {
     }
 
     void PanelUi::showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height) {
-        ui::placePauseOverlay(m_tree, m_pause, width, height, kPanelWidth);
-        ui::showPauseOverlay(m_tree, m_pause, paused, blocking);
+        ui::placeHaltOverlay(m_tree, m_pause, width, height, kPanelWidth);
+        ui::showHaltOverlay(m_tree, m_pause, paused, blocking, m_texts.text(kPauseTitleText),
+                            m_texts.text(kPauseHintText, "\"P\""));
     }
 
     void PanelUi::relayout(std::int32_t windowHeight) {
@@ -904,9 +891,9 @@ namespace kr::game {
                 } else if (click.control == m_trackPrevious) {
                     m_trackStep = -1;
                 }
-                if (click.control == m_holdContinue) {
+                if (click.control == m_hold.buttons[0]) {
                     m_holdChoice = HoldChoice::Continue;
-                } else if (click.control == m_holdResults) {
+                } else if (click.control == m_hold.buttons[1]) {
                     m_holdChoice = HoldChoice::Results;
                 }
                 for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
