@@ -175,6 +175,7 @@ namespace kr::game {
         }
         m_pause = ui::addHaltOverlay(m_tree, ui::FontId::Antiqua, 0);
         m_hold = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
+        m_wait = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;
         m_resultsWall = m_tree.addImage({}, m_tree.guiMain(kResultsWallSprite), m_resultsRoot);
@@ -416,18 +417,38 @@ namespace kr::game {
         }
     }
 
-    void PanelUi::showHold(std::optional<bool> won, std::int32_t width, std::int32_t height) {
+    void PanelUi::showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width,
+                           std::int32_t height) {
+        ui::placeHaltOverlay(m_tree, m_pause, width, height, kPanelWidth);
         ui::placeHaltOverlay(m_tree, m_hold, width, height, kPanelWidth);
-        if (!won) {
+        ui::placeHaltOverlay(m_tree, m_wait, width, height, kPanelWidth);
+        const bool pause = state == HaltState::Pause;
+        ui::showHaltOverlay(m_tree, m_pause, pause, pauseBlocking, pause ? m_texts.text(kPauseTitleText) : "",
+                            pause ? m_texts.text(kPauseHintText, "\"P\"") : "");
+
+        const bool hold = state == HaltState::Hold;
+        if (hold) {
+            const std::uint32_t first = won ? kHoldWonText : kHoldLostText;
+            const std::string title = m_texts.text(first);
+            const std::string continueText = m_texts.text(first + 1);
+            const std::string resultsText = m_texts.text(first + 2);
+            const std::array<std::string_view, 2> buttons{continueText, resultsText};
+            ui::showHaltOverlay(m_tree, m_hold, true, true, title, {}, buttons);
+        } else {
             ui::showHaltOverlay(m_tree, m_hold, false, true, {}, {});
+        }
+
+        if (state != HaltState::Waiting) {
+            m_waitConfirming = false; // a wait that ends starts on the button page next time
+            ui::showHaltOverlay(m_tree, m_wait, false, true, {}, {});
             return;
         }
-        const std::uint32_t first = *won ? kHoldWonText : kHoldLostText;
-        const std::string title = m_texts.text(first);
-        const std::string continueText = m_texts.text(first + 1);
-        const std::string resultsText = m_texts.text(first + 2);
-        const std::array<std::string_view, 2> buttons{continueText, resultsText};
-        ui::showHaltOverlay(m_tree, m_hold, true, true, title, {}, buttons);
+        const std::string quit = m_texts.text(kWaitQuitText);
+        const std::string cancel = m_texts.text(kWaitCancelText);
+        const std::array<std::string_view, 2> buttons{quit, cancel};
+        const std::string question = m_waitConfirming ? m_texts.text(kWaitConfirmText) : std::string();
+        ui::showHaltOverlay(m_tree, m_wait, true, true, m_texts.text(kWaitHeadlineText), question, buttons);
+        m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming;
     }
 
     void PanelUi::attachSettings(data::Settings& settings) {
@@ -468,12 +489,6 @@ namespace kr::game {
                                                menu::GameOptionsPage::kContentWidth,
                                                menu::GameOptionsPage::kContentHeight};
         m_tree.setModal(m_settingsRoot);
-    }
-
-    void PanelUi::showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height) {
-        ui::placeHaltOverlay(m_tree, m_pause, width, height, kPanelWidth);
-        ui::showHaltOverlay(m_tree, m_pause, paused, blocking, m_texts.text(kPauseTitleText),
-                            m_texts.text(kPauseHintText, "\"P\""));
     }
 
     void PanelUi::relayout(std::int32_t windowHeight) {
@@ -895,6 +910,14 @@ namespace kr::game {
                     m_holdChoice = HoldChoice::Continue;
                 } else if (click.control == m_hold.buttons[1]) {
                     m_holdChoice = HoldChoice::Results;
+                }
+                if (click.control == m_wait.buttons[0]) {
+                    if (m_waitConfirming) {
+                        m_menuChoice = MenuChoice::Quit;
+                    }
+                    m_waitConfirming = true;
+                } else if (click.control == m_wait.buttons[1]) {
+                    m_waitConfirming = false;
                 }
                 for (std::int32_t tab = 0; tab < kChartTabCount; ++tab) {
                     if (click.control == m_chartTabs[static_cast<std::size_t>(tab)]) {

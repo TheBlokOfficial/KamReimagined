@@ -124,7 +124,13 @@ namespace kr::game {
         // Requests the pause of `source` from the host and sets its bit; the Key bit only when the host
         // accepted, since it blocks nothing and would show a pause that is not there.
         void setPause(PauseSource source, bool on);
+        // The match waits for other players and no results screen is up; the wait overlay then freezes the
+        // player like a source that blocks input.
+        [[nodiscard]] bool waiting() const noexcept { return m_session.waitingForPeers() && !m_results; }
         [[nodiscard]] bool blocksInput() const noexcept {
+            if (waiting()) {
+                return true;
+            }
             for (std::size_t i = 0; i < m_pauseSources.size(); ++i) {
                 if (m_pauseSources.test(i) && blocksInput(static_cast<PauseSource>(i))) {
                     return true;
