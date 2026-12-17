@@ -102,6 +102,13 @@ namespace kr::game {
         void passTurnsToMatch();
         // Logs both hashes and the tick of a desync the host found.
         void logDesync(const net::DesyncNotice& notice);
+        // Logs the desync and freezes the match on it, which writes the diagnostic save of its first one.
+        void reportDesync(const net::DesyncNotice& notice);
+        // Writes the frozen match as the diagnostic save of the desync at `desyncTick` and logs where, or why
+        // it failed; the file's path, empty on failure. The world is saved as it stands, unsealed, so its
+        // state is the one the last tick's hash described.
+        [[nodiscard]] std::string writeDiagnostic(std::uint64_t desyncTick, const GameSession& session,
+                                                  const Camera& camera);
         // Loads the host's `snapshot` of the running start and builds its match, which runs from MatchBegin
         // on under the host's turns, then tells the host it loaded; a failure is logged and reported to the
         // host instead, which abandons the start.
@@ -244,6 +251,9 @@ namespace kr::game {
         // header and session as the match was built (look, colours, map name, mode, seed, hand), which
         // nothing else keeps. Empty: the match is not saved (command-line or silent start, no fingerprint).
         std::optional<content::SaveFile> m_saveTemplate;
+        // The header and session of a match without m_saveTemplate, built from what enterMatch() knows: its
+        // diagnostic save, written on a desync, carries them.
+        content::SaveFile m_diagnosticBase;
     };
 
 }

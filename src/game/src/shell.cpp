@@ -157,6 +157,33 @@ namespace kr::game {
                    std::to_string(version.patch);
         }
 
+        // `base` with the running match's world, history and session state as they are now, without its
+        // turns.
+        content::SaveFile matchSave(content::SaveFile base, const GameSession& session,
+                                    const Camera& camera) {
+            content::SaveFile save = std::move(base);
+            save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
+            save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
+                                       std::chrono::system_clock::now().time_since_epoch())
+                                       .count();
+            save.header.gameTicks = session.world().tickCount();
+            save.session.camera = {.centreX = camera.centreX, .centreY = camera.centreY, .zoom = camera.zoom};
+            save.startSnapshot = session.startSnapshot();
+            save.commandLog = session.commandLog();
+            save.world = sim::saveWorld(session.world());
+            save.controllers = session.savedControllers();
+            save.session.deletedMessages = session.deletedMessages();
+            for (const NoticeLog::Entry& entry : session.notices().entries()) {
+                save.session.notices.push_back({.group = entry.group,
+                                                .house = entry.house,
+                                                .tile = entry.tile,
+                                                .text = entry.text,
+                                                .read = entry.read});
+            }
+            save.session.noticesUnseen = session.notices().hasUnseen();
+            return save;
+        }
+
     }
 
     void applyAudioSettings(audio::Audio& audio, const data::AudioSettings& settings) {
@@ -271,8 +298,7 @@ namespace kr::game {
                               lost.hand);
                 }
                 for (const net::DesyncNotice& desync : m_match->matchHost().takeDesyncs()) {
-                    logDesync(desync);
-                    m_match->showDesync(desync);
+                    reportDesync(desync);
                 }
                 if (const std::size_t dropped = m_match->matchHost().dropped(); dropped > m_hostDropped) {
                     m_log.log(core::LogLevel::Debug, "host dropped {} messages", dropped - m_hostDropped);
@@ -881,8 +907,7 @@ namespace kr::game {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
         }
         if (const std::optional<net::DesyncNotice> desync = m_remote->takeDesync()) {
-            logDesync(*desync);
-            m_match->showDesync(*desync);
+            reportDesync(*desync);
         }
     }
 
@@ -891,6 +916,28 @@ namespace kr::game {
             core::LogLevel::Error,
             "desync detected at tick {}: host hash {:016x}, hash of peer {} {:016x}; the match is frozen",
             notice.ticks, notice.hostHash, notice.peer, notice.peerHash);
+    }
+
+    void Shell::reportDesync(const net::DesyncNotice& notice) {
+        logDesync(notice);
+        m_match->showDesync(notice,
+                            [this, tick = notice.ticks](const GameSession& session, const Camera& camera) {
+                                return writeDiagnostic(tick, session, camera);
+                            });
+    }
+
+    std::string Shell::writeDiagnostic(std::uint64_t desyncTick, const GameSession& session,
+                                       const Camera& camera) {
+        const DiagnosticSaveResult written = writeDiagnosticSave(
+            m_options.savesDir, desyncTick,
+            matchSave(m_saveTemplate ? *m_saveTemplate : m_diagnosticBase, session, camera));
+        if (!written.error.empty()) {
+            m_log.log(core::LogLevel::Error, "cannot write the diagnostic save {}: {}", written.path.string(),
+                      written.error);
+            return {};
+        }
+        m_log.log(core::LogLevel::Info, "diagnostic save of the desync written to {}", written.path.string());
+        return written.path.string();
     }
 
     void Shell::remoteLobbyFrame() {
@@ -1066,27 +1113,8 @@ namespace kr::game {
         // A click waiting for its turn is not in the world yet; sealed now, the saved queue holds it at D =
         // 1, and the saved turns hold it at a larger D or when an earlier save in this tick sealed its turn.
         session.sealForSave();
-        content::SaveFile save = *m_saveTemplate;
-        save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
-        save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
-                                   std::chrono::system_clock::now().time_since_epoch())
-                                   .count();
-        save.header.gameTicks = session.world().tickCount();
-        save.session.camera = {.centreX = camera.centreX, .centreY = camera.centreY, .zoom = camera.zoom};
-        save.startSnapshot = session.startSnapshot();
-        save.commandLog = session.commandLog();
-        save.world = sim::saveWorld(session.world());
-        save.controllers = session.savedControllers();
+        content::SaveFile save = matchSave(*m_saveTemplate, session, camera);
         save.turns = session.savedTurns();
-        save.session.deletedMessages = session.deletedMessages();
-        for (const NoticeLog::Entry& entry : session.notices().entries()) {
-            save.session.notices.push_back({.group = entry.group,
-                                            .house = entry.house,
-                                            .tile = entry.tile,
-                                            .text = entry.text,
-                                            .read = entry.read});
-        }
-        save.session.noticesUnseen = session.notices().hasUnseen();
         return save;
     }
 
@@ -1094,6 +1122,7 @@ namespace kr::game {
     void Shell::closeMatch() {
         m_match.reset();
         m_saveTemplate.reset();
+        m_diagnosticBase = {};
         m_window.setCursorConfined(std::nullopt);
         m_window.setTitle(engineTitle());
         m_ui->resetPanel();
@@ -1386,6 +1415,22 @@ namespace kr::game {
                            const std::string& missionPath, std::vector<ai::Assignment> controllers,
                            std::optional<sim::TilePos> startTile, std::uint32_t inputDelay, int speedTenths,
                            std::optional<GameSession::GuestLink> guest) {
+        m_diagnosticBase = {};
+        if (!m_saveTemplate) {
+            // Before the session takes the world and look. The mission mode is not known here and stays the
+            // default; it only labels the Load page's entry.
+            content::SaveHeader& header = m_diagnosticBase.header;
+            header.rulesFingerprint = m_rulesFingerprint.value_or(0);
+            header.mapName =
+                description.empty() ? std::filesystem::path(missionPath).stem().string() : description;
+            header.mapPath = storeMapPath(missionPath, mapRoots(m_options));
+            header.localHand = localHand;
+            content::SaveSession& saved = m_diagnosticBase.session;
+            saved.playerColors = playerColors;
+            saved.look = look;
+            saved.seed = world.seed();
+            saved.localHand = localHand;
+        }
         if (m_sprites) {
             // The two selection flag colours behind the players' (ADR-0010 point 9).
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));

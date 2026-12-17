@@ -1,5 +1,6 @@
 #include <kr/game/autosave.hpp>
 
+#include <exception>
 #include <string>
 #include <system_error>
 
@@ -50,6 +51,29 @@ namespace kr::game {
             }
         }
         return true;
+    }
+
+    std::string diagnosticSaveName(std::uint64_t tick, std::int64_t saveTime) {
+        return "desync_" + std::to_string(tick) + "_" + std::to_string(saveTime);
+    }
+
+    DiagnosticSaveResult writeDiagnosticSave(const std::filesystem::path& savesDir, std::uint64_t tick,
+                                             const content::SaveFile& save) {
+        DiagnosticSaveResult result;
+        // The match is already frozen when this runs, so nothing may escape and end the game.
+        try {
+            result.path = savesDir / (diagnosticSaveName(tick, save.header.saveTime) + kSaveExtension);
+            std::error_code error;
+            std::filesystem::create_directories(savesDir, error);
+            if (error) {
+                result.error = "cannot create the folder: " + error.message();
+            } else if (!content::writeSave(result.path, save)) {
+                result.error = "the file could not be written";
+            }
+        } catch (const std::exception& error) {
+            result.error = error.what();
+        }
+        return result;
     }
 
 }

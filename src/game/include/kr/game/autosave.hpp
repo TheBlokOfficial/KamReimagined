@@ -40,4 +40,20 @@ namespace kr::game {
     [[nodiscard]] bool writeAutosave(const std::filesystem::path& savesDir, const content::SaveFile& save,
                                      int count = kAutosaveCount);
 
+    // "desync_<tick>_<saveTime>": the stem of the diagnostic save a desync found at `tick` writes, with
+    // `saveTime` in seconds since the Unix epoch. No autosave stem has this shape, so the rotation never
+    // removes one; a match freezes at its first desync, so two of them never share a name.
+    [[nodiscard]] std::string diagnosticSaveName(std::uint64_t tick, std::int64_t saveTime);
+
+    // What writeDiagnosticSave() did.
+    struct DiagnosticSaveResult {
+        std::filesystem::path path; // the file meant, also when it could not be written
+        std::string error;          // why it could not be written; empty when it was
+    };
+
+    // Writes `save` as `<savesDir>/<diagnosticSaveName(tick, save.header.saveTime)>.krsave`, creating the
+    // directory. A failure is reported in the result, never thrown.
+    [[nodiscard]] DiagnosticSaveResult writeDiagnosticSave(const std::filesystem::path& savesDir,
+                                                           std::uint64_t tick, const content::SaveFile& save);
+
 }

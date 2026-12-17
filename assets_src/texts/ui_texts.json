@@ -16,5 +16,10 @@
     "pol": "Gra wielosobowa przez sieć nie jest jeszcze gotowa."
   },
   "10012": { "eng": "no network connection", "pol": "brak połączenia sieciowego" },
-  "10013": { "eng": "Desync detected at tick %d.", "pol": "Wykryto rozjazd stanu gry w ticku %d." }
+  "10013": { "eng": "Desync detected at tick %d.", "pol": "Wykryto rozjazd stanu gry w ticku %d." },
+  "10014": { "eng": "Diagnostic save: %s", "pol": "Zapis diagnostyczny: %s" },
+  "10015": {
+    "eng": "The diagnostic save could not be written.",
+    "pol": "Nie udało się utworzyć zapisu diagnostycznego."
+  }
 }

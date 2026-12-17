@@ -30,6 +30,10 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextNoNetwork = kOwnTextBase + 12;
     // "Desync detected at tick %d." the first sentence of the desync overlay; %d is the tick.
     inline constexpr std::uint32_t kTextDesync = kOwnTextBase + 13;
+    // "Diagnostic save: %s" the desync overlay's line under it; %s is the file's path.
+    inline constexpr std::uint32_t kTextDiagnosticSave = kOwnTextBase + 14;
+    // The same line when that file could not be written.
+    inline constexpr std::uint32_t kTextDiagnosticSaveFailed = kOwnTextBase + 15;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

@@ -101,9 +101,14 @@ namespace kr::game {
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
         bool pushTurn(net::TurnBundle bundle) { return m_session.pushTurn(std::move(bundle)); }
+        // Writes the frozen session as a diagnostic save, with the player's camera; the file's path, empty
+        // when it could not be written. The shell's.
+        using DiagnosticSave = std::function<std::string(const GameSession& session, const Camera& camera)>;
+
         // The host found a state hash mismatch: the match is frozen and the desync overlay, with only a Quit
-        // button, takes the screen and blocks all input. The first notice counts.
-        void showDesync(const net::DesyncNotice& notice) { m_session.setDesync(notice); }
+        // button, takes the screen and blocks all input. The first notice counts, and only it runs
+        // `writeSave` (if set) on the frozen session; the overlay then names the file or says it failed.
+        void showDesync(const net::DesyncNotice& notice, const DiagnosticSave& writeSave);
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).
@@ -137,7 +142,7 @@ namespace kr::game {
         [[nodiscard]] bool waiting() const noexcept { return m_session.waitingForPeers() && !m_results; }
         // The frozen match's overlay is up; the results screen opened by its Quit takes over from it.
         [[nodiscard]] bool desynced() const noexcept { return m_session.desync() && !m_results; }
-        // The desync overlay's message. The diagnostic save's path joins it here.
+        // The desync overlay's message, with the diagnostic save's line under it once one was tried.
         [[nodiscard]] std::string desyncText() const;
         [[nodiscard]] bool blocksInput() const noexcept {
             if (desynced() || waiting()) {
@@ -208,6 +213,8 @@ namespace kr::game {
         GameInput m_input;
         Autosave m_autosave; // empty: this match is never autosaved
         SaveAs m_saveAs;     // empty: no hand-made saves
+        // The desync's diagnostic save: its path, empty when it failed; unset until one was tried.
+        std::optional<std::string> m_diagnosticSave;
         std::int64_t m_previousNs;
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauseSources;
         bool m_verdictTitled = false;         // the scenario's expectation verdict is in the title
