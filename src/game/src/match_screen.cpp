@@ -573,7 +573,8 @@ namespace kr::game {
         for (const platform::Key key :
              {platform::Key::F5, platform::Key::F6, platform::Key::F7, platform::Key::F8}) {
             if (!blocksInput() && hotkeys.wasPressed(key)) {
-                static_cast<void>(m_session.requestSpeed(nextSpeed(m_session.speed(), key)));
+                static_cast<void>(
+                    m_session.requestSpeed(nextSpeed(m_session.speed(), key, m_session.startSpeed())));
             }
         }
     }
@@ -651,7 +652,8 @@ namespace kr::game {
         }
         // Paused: the game time stays, and the label follows the speed keys.
         if (m_ui && !blocksInput()) {
-            m_ui->panel().showSpeed(m_session.speed(), m_session.world().tickCount(), frame.nowNs);
+            m_ui->panel().showSpeed(m_session.speed(), m_session.startSpeed(), m_session.world().tickCount(),
+                                    frame.nowNs);
         }
     }
 

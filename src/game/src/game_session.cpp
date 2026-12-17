@@ -40,8 +40,8 @@ namespace kr::game {
                              std::optional<GuestLink> guest)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
           m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)), m_guest(guest), m_guestSpeed(speedTenths),
-          m_inbox(m_world.tickCount()), m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer),
-          m_sprites(sprites) {
+          m_startSpeed(speedTenths), m_inbox(m_world.tickCount()), m_unitDat(std::move(unitDat)),
+          m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
         if (!guest) {
             m_host.emplace(host::TurnScheduler(inputDelay, m_world.tickCount()));
             m_host->setSpeed(speedTenths);

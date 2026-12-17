@@ -109,6 +109,9 @@ namespace kr::game {
         // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), x1 at every start.
         bool requestSpeed(int tenths);
         [[nodiscard]] int speed() const noexcept { return m_host ? m_host->speed() : m_guestSpeed; }
+        // The speed the match started at (the lobby's in a network match, x1 in single player): the speed
+        // F5 returns to and the one the speed indicator stays hidden at.
+        [[nodiscard]] int startSpeed() const noexcept { return m_startSpeed; }
         // True while the match has waited for other players for longer than a moment: advance() found its
         // next tick not ready on more than max(10, speed multiplier) consecutive frames. Presentation only,
         // not hashed and not saved.
@@ -318,6 +321,7 @@ namespace kr::game {
         std::optional<host::Host> m_host;
         std::optional<GuestLink> m_guest;
         int m_guestSpeed = host::kNormalSpeed;
+        int m_startSpeed = host::kNormalSpeed;
         std::vector<std::uint8_t> m_guestWaited;     // a guest: the hands the host announced as late
         std::vector<std::uint8_t> m_announcedWaited; // a host: the set last sent to the guests
         // The local player's end of the turns: advance() runs a tick only once its turn is here.

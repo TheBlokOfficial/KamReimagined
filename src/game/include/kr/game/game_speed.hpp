@@ -30,14 +30,20 @@ namespace kr::game {
         }
     }
 
-    // The speed after `key` is pressed at speed `current`: the key's own speed, or back to x1 when it is the
-    // current one (as in KaM Remake). Keys other than F5..F8 leave the speed alone.
-    [[nodiscard]] constexpr int nextSpeed(int current, platform::Key key) noexcept {
+    // The speed after `key` is pressed at speed `current` in a match that started at `startSpeed` (the
+    // lobby's speed in a network match, kNormalSpeed in single player): F5 returns to `startSpeed`; F6..F8
+    // select their own speed, or return to `startSpeed` when it is the current one (as in KaM Remake). Other
+    // keys leave the speed alone.
+    [[nodiscard]] constexpr int nextSpeed(int current, platform::Key key,
+                                          int startSpeed = kNormalSpeed) noexcept {
         const int selected = speedForKey(key);
         if (selected == 0) {
             return current;
         }
-        return selected == current ? kNormalSpeed : selected;
+        if (key == platform::Key::F5) {
+            return startSpeed;
+        }
+        return selected == current ? startSpeed : selected;
     }
 
     // The speed indicator's clock turns one of its kSpeedClockFrames sprites every kSpeedClockStepNs of real

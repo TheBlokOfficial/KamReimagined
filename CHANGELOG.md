@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In a multiplayer match the speed clock shows only while the game speed differs from the speed set in the lobby. F5 returns to the lobby speed, and pressing F6-F8 again at its own speed returns to the lobby speed too (x1 in single player, as before).
 - A player whose connection is lost mid-match leaves without being defeated: his houses and units stay, without orders, the others play on and their message log shows "<name> has quit". Surrender is a command of the player's own hand, so every machine agrees when it defeats him. A guest who quits a multiplayer match through the menu surrenders first: the others see "<name> was defeated!" and then "<name> has quit".
 - When the host leaves a match, every guest gets "The host has quit" and returns to the menu instead of freezing.
 - Joining a server by an IPv4 address (the PC's LAN address or 127.0.0.1) works; before, it always failed with a connection error.

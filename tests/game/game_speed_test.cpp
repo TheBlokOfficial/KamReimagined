@@ -19,6 +19,15 @@ TEST_CASE("nextSpeed returns to x1 on the key of the current speed", "[game][spe
     CHECK(nextSpeed(100, Key::F6) == 15);
 }
 
+TEST_CASE("nextSpeed returns to the start speed of a match, not to x1", "[game][speed]") {
+    CHECK(nextSpeed(30, Key::F5, 15) == 15);
+    CHECK(nextSpeed(15, Key::F5, 15) == 15);
+    CHECK(nextSpeed(30, Key::F7, 15) == 15);
+    CHECK(nextSpeed(15, Key::F6, 15) == 15);
+    CHECK(nextSpeed(15, Key::F8, 15) == 100);
+    CHECK(nextSpeed(30, Key::F4, 15) == 30);
+}
+
 TEST_CASE("nextSpeed ignores other keys", "[game][speed]") {
     CHECK(nextSpeed(30, Key::F4) == 30);
 }
