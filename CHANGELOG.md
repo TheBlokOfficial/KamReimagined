@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The camera at match start (and after loading a save) no longer begins outside the map when the start position is near an edge or corner.
+
 - In a multiplayer match the host can change the game speed with F5-F8 and the guests follow it; the lobby speed stays the default and guests cannot change it.
 
 - In a multiplayer match the host can pause with P at any time and the pause stops the match for everyone; guests cannot pause and see the waiting window naming the host.

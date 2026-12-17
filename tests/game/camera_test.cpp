@@ -18,6 +18,7 @@ using kr::game::clampCamera;
 using kr::game::kMaxZoom;
 using kr::game::kMinZoomFloor;
 using kr::game::minZoom;
+using kr::game::placeCamera;
 using kr::game::scrollTilesPerSecond;
 using kr::game::updateCamera;
 using kr::game::visibleTiles;
@@ -199,6 +200,31 @@ TEST_CASE("clampCamera leaves the camera unchanged for an empty view", "[game][c
         CHECK(camera.centreX == -30.0F);
         CHECK(camera.centreY == 900.0F);
         CHECK(camera.zoom == 0.02F);
+    }
+}
+
+TEST_CASE("placeCamera brings a start near any edge or corner inside the bounds", "[game][camera]") {
+    for (const float zoom : {0.5F, 1.0F, 2.0F}) {
+        for (const float x : {0.5F, 32.0F, 63.5F}) {
+            for (const float y : {0.5F, 32.0F, 63.5F}) {
+                Camera camera;
+                camera.centreX = x;
+                camera.centreY = y;
+                camera.zoom = zoom;
+                placeCamera(camera, kMap64, kSmallView);
+                const VisibleTiles seen = visibleTiles(camera, kSmallView);
+                const bool fitsX = seen.x1 - seen.x0 <= 64.0F;
+                const bool fitsY = seen.y1 - seen.y0 <= 64.0F + 0.75F;
+                if (fitsX) {
+                    CHECK(seen.x0 >= -1e-3F);
+                    CHECK(seen.x1 <= 64.0F + 1e-3F);
+                }
+                if (fitsY) {
+                    CHECK(seen.y0 >= -0.75F - 1e-3F);
+                    CHECK(seen.y1 <= 64.0F + 1e-3F);
+                }
+            }
+        }
     }
 }
 

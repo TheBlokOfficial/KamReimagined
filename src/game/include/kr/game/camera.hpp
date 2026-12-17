@@ -77,6 +77,12 @@ namespace kr::game {
     void clampCamera(Camera& camera, const Camera& before, const CameraMap& map,
                      render::Viewport view) noexcept;
 
+    // The first placement of a camera (match start, loaded save): the zoom is clamped to
+    // kMinZoomFloor..kMaxZoom, then each axis is shifted the least that brings the view inside the bounds.
+    // clampCamera cannot do this, as it lets an edge already outside stay. An axis on which the view is
+    // longer than the bounds is left as it is. An empty view or map leaves the camera unchanged.
+    void placeCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
+
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into
     // view are not counted.
     struct VisibleTiles {

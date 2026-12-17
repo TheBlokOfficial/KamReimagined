@@ -227,6 +227,19 @@ namespace kr::game {
                   static_cast<float>(map.height));
     }
 
+    void placeCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept {
+        if (map.width <= 0 || map.height <= 0 || view.width <= 0 || view.height <= 0) {
+            return;
+        }
+        camera.zoom = std::clamp(camera.zoom, kMinZoomFloor, kMaxZoom);
+        const VisibleTiles now = visibleTiles(camera, view);
+        // The bounds themselves stand for the previous view, so no edge is allowed to stay outside.
+        const float right = static_cast<float>(map.width);
+        const float bottom = static_cast<float>(map.height);
+        clampAxis(camera.centreX, {0.0F, right}, {now.x0, now.x1}, 0.0F, right);
+        clampAxis(camera.centreY, {-map.topPad, bottom}, {now.y0, now.y1}, -map.topPad, bottom);
+    }
+
     float wheelZoomFactor(float notches, float scrollSpeed) noexcept {
         // KaM Remake: sqrt((S + 1) / 11) / 12 per notch, about 6 % at the default speed.
         const float step = std::sqrt((scrollSpeed + 1.0F) / 11.0F) / 12.0F;
