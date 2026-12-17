@@ -65,6 +65,12 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.4d | 8.4 | Adaptacyjne D: próbki RTT w meczu, co 40 ticków `setDelay`, przeliczenie po zmianie prędkości ([mapa](recon/phase8-recon/8.4-map.md)) | 1000/250 | w toku | 195 | |
+| 8.5a | 8.5 | Serwer: lobby przez ENet, gracz z gry dołącza ([mapa](recon/phase8-recon/8.5-map.md)) | ? | | | |
+| 8.5b | 8.5 | Serwer: mecz po sieci od startu do końca | ? | | | |
+| 8.5c | 8.5 | Serwer: właściciel pokoju przechodzi na następnego gracza | ? | | | |
+| 8.5d | 8.5 | Serwer: opcje, plik konfiguracji, zamykanie | ? | | | |
+| 8.5e | 8.5 | Linux: budowa samego serwera | ? | | | |
+| 8.5f | 8.5 | Bramka: ten sam mecz na Windows i Linuksie, porównanie hashy | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
