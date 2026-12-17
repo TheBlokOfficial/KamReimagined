@@ -50,7 +50,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041, 0044 | 9/9 | ✓ |
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
-| 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 3/4 | w toku |
+| 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 0/4 | |
 | 8.6 Beacon LAN | 0041 | 0/? | |
 | 8.7 Powtórki | 0041 | 0/? | |
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.4d | 8.4 | Adaptacyjne D: próbki RTT w meczu, co 40 ticków `setDelay`, przeliczenie po zmianie prędkości ([mapa](recon/phase8-recon/8.4-map.md)) | 1000/250 | w toku | 195 | |
 | 8.5a | 8.5 | Serwer: lobby przez ENet, gracz z gry dołącza ([mapa](recon/phase8-recon/8.5-map.md)) | ? | | | |
 | 8.5b | 8.5 | Serwer: mecz po sieci od startu do końca | ? | | | |
 | 8.5c | 8.5 | Serwer: właściciel pokoju przechodzi na następnego gracza | ? | | | |
