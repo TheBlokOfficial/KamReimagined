@@ -59,7 +59,8 @@ namespace kr::game {
 
         // The renderers belong to the run and outlive the match; `sprites` null: object, house and unit files
         // missing. The host seals each turn `inputDelay` ticks ahead (1 for a match on this machine alone,
-        // the MatchStart's D for a network match) and starts at `speedTenths` (host::Host::setSpeed).
+        // for good; the MatchStart's D for a network match, adjusted as it runs) and starts at `speedTenths`
+        // (host::Host::setSpeed).
         // With `guest` the session has no host: the machine at the other end of `guest.toHost` (which must
         // outlive the session) seals the turns, runs the match's pause and speed, and gets this player's
         // intents and a TickDone after every tick; `inputDelay` is then unused and `speedTenths` is the
@@ -106,8 +107,13 @@ namespace kr::game {
         // always refused.
         bool requestPause(host::PauseSource source, bool on);
         [[nodiscard]] bool paused() const noexcept { return m_host && m_host->paused(); }
-        // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), x1 at every start.
+        // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), startSpeed() at first. A
+        // changed speed re-evaluates the host's D at once (host::Host::adjustDelay).
         bool requestSpeed(int tenths);
+        // A host: the highest round-trip time in milliseconds of the remote players still in the match
+        // (host::PeerRouter::matchRttMs), which advance() and requestSpeed() re-evaluate D from every
+        // host::Host::kDelayAdjustTicks ticks and on a speed change. 0 until set. Ignored on a guest.
+        void setPeerRtt(std::uint32_t maxRttMs) noexcept { m_peerRttMs = maxRttMs; }
         [[nodiscard]] int speed() const noexcept { return m_host ? m_host->speed() : m_guestSpeed; }
         // A guest: the speed the host announced (net::GameSpeed); a value below 1 is ignored. Ignored on a
         // host.
@@ -333,6 +339,7 @@ namespace kr::game {
         std::optional<GuestLink> m_guest;
         int m_guestSpeed = host::kNormalSpeed;
         int m_startSpeed = host::kNormalSpeed;
+        std::uint32_t m_peerRttMs = 0;               // a host: the remote players' highest RTT (setPeerRtt())
         std::vector<std::uint8_t> m_guestWaited;     // a guest: the hands the host announced as late
         std::vector<std::uint8_t> m_announcedWaited; // a host: the set last sent to the guests
         // The local player's end of the turns: advance() runs a tick only once its turn is here.

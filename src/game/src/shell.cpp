@@ -300,6 +300,14 @@ namespace kr::game {
                     }
                 }
                 serviceRouter();
+                m_match->setPeerRtt(m_router->matchRttMs());
+                // The change the last frame's ticks or speed key made; a frame late in the log only.
+                if (const std::uint32_t delay = m_match->matchHost().scheduler().delay();
+                    delay != m_hostDelay) {
+                    m_log.log(core::LogLevel::Info, "input delay {} -> {} ticks (highest RTT {} ms)",
+                              m_hostDelay, delay, m_router->matchRttMs());
+                    m_hostDelay = delay;
+                }
                 for (const host::LostPeer& lost : m_match->matchHost().takeLostPeers()) {
                     m_log.log(core::LogLevel::Info, "player of hand {} left the match; the hand idles",
                               lost.hand);
@@ -1510,6 +1518,7 @@ namespace kr::game {
                                              const Camera& camera) { return saveAs(name, running, camera); })
                 : MatchScreen::SaveAs{});
         m_hostDropped = 0;
+        m_hostDelay = std::max<std::uint32_t>(inputDelay, 1);
     }
 
 }

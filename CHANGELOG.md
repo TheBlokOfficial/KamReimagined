@@ -6,6 +6,7 @@ until the first complete public release; the version lives in the top-level `pro
 ## [Unreleased]
 
 - The camera at match start (and after loading a save) no longer begins outside the map when the start position is near an edge or corner.
+- In a multiplayer match the input delay follows the players' connection: it grows at once when the ping gets worse or the host speeds the game up, and shrinks back after the ping improves or the speed drops, so commands lag less on a good connection and the match stalls less on a bad one.
 
 - In a multiplayer match the host can change the game speed with F5-F8 and the guests follow it; the lobby speed stays the default and guests cannot change it.
 

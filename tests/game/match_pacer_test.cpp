@@ -325,3 +325,106 @@ TEST_CASE("hashes that agree over several exchanges, with a lagging guest, never
     CHECK(run.hostSide.takeDesyncs().empty());
     CHECK_FALSE(run.guestNotice);
 }
+
+namespace {
+
+    // What a hand of the D-change run sends before its machine's tick `tick`: its group walks back and forth.
+    void sendWalk(kr::net::Transport& end, Machine& machine, const HandScript& script) {
+        const std::uint64_t tick = machine.world.tickCount();
+        if (machine.issuedFor == tick) {
+            return;
+        }
+        machine.issuedFor = tick;
+        if (tick % 5 == 1) {
+            const std::int32_t dx = (tick / 5) % 2 == 0 ? 3 : 0;
+            const kr::sim::Command walk = kr::sim::OrderGroupWalk{
+                script.group, kr::sim::TilePos{script.origin.x + dx, script.origin.y}, std::nullopt};
+            REQUIRE(end.send(kHostPeer, kr::net::encodeMessage(kr::net::Intent{.clientSeq = machine.nextSeq++,
+                                                                               .command = walk})));
+        }
+    }
+
+}
+
+TEST_CASE("a D raised and lowered mid-run keeps every turn on its tick and the host and the guest in step",
+          "[game][net][determinism]") {
+    constexpr std::uint64_t kRaiseAt = 40;
+    constexpr std::uint64_t kLowerAt = 80;
+    constexpr std::uint64_t kRun = 140;
+    Machine host(DesyncRun::worldOf(kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand")));
+    Machine guest(DesyncRun::worldOf(kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand")));
+    REQUIRE(stateHash(host.world) == stateHash(guest.world));
+    // The scenario's hands 1 and 2 each have a group: the host's player commands one, the guest the other.
+    const std::optional<HandScript> hostScript = scriptFor(host.world, 1);
+    const std::optional<HandScript> guestScript = scriptFor(guest.world, 2);
+    REQUIRE(hostScript);
+    REQUIRE(guestScript);
+
+    auto ownLink = kr::net::makeLoopbackPair(kHostPeer, kOwnPlayer);
+    auto guestLink = kr::net::makeLoopbackPair(kHostPeer, kGuestPeer);
+    kr::host::Host hostSide(kr::host::TurnScheduler(kDelay, host.world.tickCount()));
+    hostSide.addPeer(*ownLink.first, kOwnPlayer, 1);
+    hostSide.addPeer(*guestLink.first, kGuestPeer, 2, true);
+    MatchPacer hostPacer = MatchPacer::forHost(hostSide, host.inbox, *ownLink.first, *ownLink.second);
+    MatchPacer guestPacer = MatchPacer::forPeer(guest.inbox, *guestLink.second, kHostPeer);
+
+    std::vector<std::uint64_t> hostHashes{stateHash(host.world)};
+    std::uint64_t compared = 0;
+    for (std::uint64_t round = 0; guest.world.tickCount() < kRun; ++round) {
+        REQUIRE(round < kRun * 20);
+
+        sendWalk(*ownLink.second, host, *hostScript);
+        const std::uint64_t hostTick = host.world.tickCount();
+        hostPacer.deliverTurns(hostTick, false);
+        if (hostPacer.mayTick(hostTick)) {
+            // The gate holds with the D of the moment, also right after it shrank.
+            CHECK(hostTick <= guest.world.tickCount() + hostSide.scheduler().delay());
+            hostPacer.runTick(host.world, hooksLogging(host));
+            hostHashes.push_back(stateHash(host.world));
+            // Between two ticks, as the session does: 1000 ms gives ceil(10 x 1240 / 2000) = 7, 0 ms gives 2.
+            if (host.world.tickCount() == kRaiseAt) {
+                CHECK(hostSide.adjustDelay(1000));
+                CHECK(hostSide.scheduler().delay() == 7);
+            } else if (host.world.tickCount() == kLowerAt) {
+                CHECK(hostSide.adjustDelay(0));
+                CHECK(hostSide.scheduler().delay() == 2);
+            }
+        }
+        hostSide.poll(*guestLink.first);
+
+        // The guest lags, ticking every other round, so the gate and the sealed horizon both matter.
+        if (round % 2 != 0) {
+            continue;
+        }
+        for (const kr::net::Received& received : guestLink.second->poll()) {
+            const auto message = kr::net::decodeMessage(received.bytes);
+            REQUIRE(message);
+            if (auto* bundle = std::get_if<kr::net::TurnBundle>(&*message)) {
+                // Keys stay gapless and unique across both changes, so no turn is refused.
+                CHECK(guestPacer.pushTurn(*bundle));
+            }
+        }
+        sendWalk(*guestLink.second, guest, *guestScript);
+        const std::uint64_t guestTick = guest.world.tickCount();
+        if (guestPacer.mayTick(guestTick)) {
+            REQUIRE(guestTick < hostHashes.size());
+            guestPacer.runTick(guest.world, hooksLogging(guest));
+            CHECK(stateHash(guest.world) == hostHashes[guest.world.tickCount()]);
+            ++compared;
+        }
+    }
+
+    CHECK(compared == kRun);
+    CHECK(host.log.size() >= guest.log.size());
+    CHECK(std::equal(guest.log.begin(), guest.log.end(), host.log.begin()));
+    // Commands ran under each D: before the raise, at 7 and after the drop back to 2.
+    const auto ranBetween = [&](std::uint64_t from, std::uint64_t to) {
+        return std::ranges::any_of(guest.log, [&](const kr::content::CommandLogEntry& entry) {
+            return entry.tick >= from && entry.tick < to;
+        });
+    };
+    CHECK(ranBetween(0, kRaiseAt));
+    CHECK(ranBetween(kRaiseAt + 7, kLowerAt));
+    CHECK(ranBetween(kLowerAt + 7, kRun));
+    CHECK_FALSE(hostSide.adjustDelay(0)); // already 2: nothing changes
+}

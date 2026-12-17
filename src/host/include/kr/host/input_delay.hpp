@@ -16,10 +16,22 @@ namespace kr::host {
     // nobody's commands travel. `speedTenths` below 1 counts as 0. Pure; any input is valid.
     [[nodiscard]] std::uint8_t inputDelay(int speedTenths, std::uint32_t maxRttMs, std::size_t humans);
 
-    // The round-trip times kept per remote peer to choose D at Start: at most one sample a second, the last
-    // kRttSamples of them, none in the first kRttWarmupMs after the connect, while the transport's mean still
-    // starts from its default. Times are the caller's clock in milliseconds; it reads no clock itself. Not
-    // sim state; deterministic for the same calls.
+    // How far below a D boundary, in milliseconds of RTT, the highest RTT must fall before a running match
+    // lowers D: an RTT that hovers at a boundary would otherwise move D up and down at every evaluation.
+    inline constexpr std::uint32_t kDelayHysteresisMs = 50;
+
+    // The D a running match moves to from its `current` D: inputDelay() of the same inputs when that is
+    // higher, so a worse connection is followed at once; otherwise `current`, lowered only as far as
+    // inputDelay() of `maxRttMs` + kDelayHysteresisMs, never raised by it. With at most one human both
+    // bounds are the minimum. Always within [net::kMinInputDelay, net::kMaxInputDelay]. Pure; any input is
+    // valid.
+    [[nodiscard]] std::uint8_t adjustedInputDelay(std::uint32_t current, int speedTenths,
+                                                  std::uint32_t maxRttMs, std::size_t humans);
+
+    // The round-trip times kept per remote peer to choose D at Start and to adjust it in the match: at most
+    // one sample a second, the last kRttSamples of them, none in the first kRttWarmupMs after the connect,
+    // while the transport's mean still starts from its default. Times are the caller's clock in milliseconds;
+    // it reads no clock itself. Not sim state; deterministic for the same calls.
     class RttHistory {
     public:
         static constexpr std::size_t kRttSamples = 20;

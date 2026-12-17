@@ -1,4 +1,5 @@
 #include <kr/host/host.hpp>
+#include <kr/host/input_delay.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -289,6 +290,19 @@ namespace kr::host {
                 }
             }
         }
+        return true;
+    }
+
+    bool Host::adjustDelay(std::uint32_t maxRttMs) {
+        if (!hasPacedPeers()) {
+            return false;
+        }
+        const std::uint32_t delay =
+            adjustedInputDelay(m_scheduler.delay(), m_speed, maxRttMs, humanCount(nullptr));
+        if (delay == m_scheduler.delay()) {
+            return false;
+        }
+        m_scheduler.setDelay(delay);
         return true;
     }
 

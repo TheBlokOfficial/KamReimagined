@@ -45,7 +45,8 @@ namespace kr::host {
     // reopens the room, back to Lobby. Once every remote human loaded, MatchBegin goes out and they are
     // handed over, paced, to the match's Host (Match), a stand-in excepted. Lobby messages are dropped.
     //
-    // Match: Intent, TickDone and StateHash of a handed-over peer go to Host::receive; its loss goes to
+    // Match: the RTT sampling goes on 2 s after MatchBegin, for the D the match adjusts (matchRttMs()).
+    // Intent, TickDone and StateHash of a handed-over peer go to Host::receive; its loss goes to
     // Host::peerLost and removes it from the room. In Start and Match a connecting peer is disconnected with
     // GameInProgress. The host leaving the match ends it for every handed-over peer (endMatch). The router
     // returns to Lobby when the room no longer is started (LobbyRoom::reopen).
@@ -111,6 +112,10 @@ namespace kr::host {
 
         [[nodiscard]] RouterPhase phase() const noexcept { return m_phase; }
 
+        // In Match, the highest round-trip time in milliseconds of the handed-over peers still in the match
+        // (RttHistory::maxRttMs), for Host::adjustDelay(); 0 outside Match or with none left.
+        [[nodiscard]] std::uint32_t matchRttMs() const;
+
         // Takes the peers lost since the last call, in the order their endpoints reported them.
         [[nodiscard]] std::vector<PeerLoss> takeLost();
 
@@ -143,6 +148,7 @@ namespace kr::host {
         std::optional<net::PeerId> m_local;
         std::function<std::uint64_t()> m_entropy;
         std::uint64_t m_nowMs = 0;
+        std::uint64_t m_matchSinceMs = 0; // the clock reading at which the router entered Match
         RouterPhase m_phase = RouterPhase::Lobby;
         std::vector<net::Transport*> m_endpoints;
         std::vector<Member> m_members; // peers the room accepted, in registration order
