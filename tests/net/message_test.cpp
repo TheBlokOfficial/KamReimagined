@@ -475,7 +475,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(JoinAccepted{})[1] == std::byte{16});
     CHECK(bytesOf(StateHash{})[1] == std::byte{17});
     CHECK(bytesOf(DesyncNotice{})[1] == std::byte{18});
-    CHECK(kProtocolVersion == 8);
+    CHECK(kProtocolVersion == 9);
 }
 
 TEST_CASE("StateHash and DesyncNotice round trip and refuse a short or long body", "[net]") {

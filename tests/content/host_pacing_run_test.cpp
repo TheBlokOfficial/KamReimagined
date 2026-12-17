@@ -232,10 +232,10 @@ TEST_CASE("A paced host with remote peers runs the same ticks as alone and never
     }
 }
 
-// A dropped player is defeated at once (Remake defeats a player who leaves): the host seals a DefeatHand for
-// the lost peer's hand into a turn like any command, so every end still in the match applies it in the same
-// tick, keeps the host's state hash after each tick and sees the hand lost.
-TEST_CASE("A peer the host loses is defeated in the same tick on every end still in the match",
+// A dropped player leaves without being defeated (the network never decides an outcome): the host seals a
+// HandLeft for the lost peer's hand into a turn like any command, so every end still in the match reports it
+// in the same tick, keeps the host's state hash after each tick and still sees the hand Playing.
+TEST_CASE("A peer the host loses is reported as left in the same tick on every end still in the match",
           "[content][host][pacing][determinism]") {
     PacedRun run = makeRun(true);
     run.remotes.push_back(std::make_unique<Remote>(4, 2, 1, 2));
@@ -243,15 +243,15 @@ TEST_CASE("A peer the host loses is defeated in the same tick on every end still
     static constexpr std::uint8_t kLostHand = 2;
     runPaced(run, 3);
 
-    const auto defeatTicks = [](const std::vector<CommandLogEntry>& log) {
+    const auto leftTicks = [](const std::vector<CommandLogEntry>& log) {
         std::vector<std::uint64_t> ticks;
         for (const CommandLogEntry& entry : log) {
             const auto commands = kr::sim::decodeCommands(entry.commands);
             REQUIRE(commands.has_value());
             for (const kr::sim::IssuedCommand& issued : *commands) {
-                if (const auto* defeat = std::get_if<kr::sim::DefeatHand>(&issued.command)) {
+                if (const auto* left = std::get_if<kr::sim::HandLeft>(&issued.command)) {
                     CHECK(issued.hand == kr::sim::kNoHand);
-                    CHECK(defeat->target == kLostHand);
+                    CHECK(left->target == kLostHand);
                     ticks.push_back(entry.tick);
                 }
             }
@@ -259,10 +259,10 @@ TEST_CASE("A peer the host loses is defeated in the same tick on every end still
         return ticks;
     };
     REQUIRE(run.host.hashes.size() == kEnd);
-    const std::vector<std::uint64_t> hostDefeats = defeatTicks(run.host.log);
-    REQUIRE(hostDefeats.size() == 1);
-    CHECK(hostDefeats[0] >= kLoseTick);
-    CHECK(run.host.scenario.world.handOutcome(kLostHand) == kr::sim::HandOutcome::Lost);
+    const std::vector<std::uint64_t> hostLefts = leftTicks(run.host.log);
+    REQUIRE(hostLefts.size() == 1);
+    CHECK(hostLefts[0] >= kLoseTick);
+    CHECK(run.host.scenario.world.handOutcome(kLostHand) == kr::sim::HandOutcome::Playing);
     for (std::size_t i = 0; i < run.remotes.size(); ++i) {
         const PeerEnd& end = run.remotes[i]->end;
         if (i == *run.lose) {
@@ -271,7 +271,7 @@ TEST_CASE("A peer the host loses is defeated in the same tick on every end still
         }
         CHECK(end.hashes == run.host.hashes);
         CHECK(end.log == run.host.log);
-        CHECK(defeatTicks(end.log) == hostDefeats);
-        CHECK(end.scenario.world.handOutcome(kLostHand) == kr::sim::HandOutcome::Lost);
+        CHECK(leftTicks(end.log) == hostLefts);
+        CHECK(end.scenario.world.handOutcome(kLostHand) == kr::sim::HandOutcome::Playing);
     }
 }

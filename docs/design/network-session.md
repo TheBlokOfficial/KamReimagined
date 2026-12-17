@@ -111,8 +111,11 @@ Client side (`game`, one endpoint: the host): `JoinFlow` reads the link until th
 `TurnInbox::push` (`turn_inbox.hpp:28`); `Disconnected` ends the lobby or the match with a message (section 6).
 `Host::peerLost(PeerId)` takes the peer out of the pacing set (section 5), sends it no more turns and reports it once
 through `Host::takeLostPeers()`; the shell logs one line, "player of hand N left the match; the hand idles"
-(`shell.cpp:269-272`). Its hand stands idle, without commands, until 8.2 defeats it, still counted as a human for the
-pause and speed gates (`host.cpp:161-167`), and the others play on.
+(`shell.cpp:269-272`). The host seals `HandLeft{hand}` (hand `kNoHand`) into the next turn, so every machine shows
+"<name> has quit" on the same tick; the hand is not defeated (the network never decides an outcome, ADR-0044): it keeps
+its outcome, houses and units and stands idle, without commands. The lost peer stops counting as a human for the pause
+and speed gates at once (`Host::humanCount`), and the others play on. A player is defeated by his own choice only through
+the hand command `Surrender{}`, which goes through the turns like any intent.
 
 ## 2. ENet use
 
@@ -242,7 +245,7 @@ would refuse one commit built on two machines, the owner's likely test setup.
 | `MatchStart` has no room owner | 8.1 | `MatchStart.owner` (the room's owner peer), for peers and the 8.5 server's `setOwner`; the host-from-game's owner is its local player (section 1) |
 | MP outcome lines lack nicknames | 8.1 (wire), text change with it | `MatchStartSlot.name` |
 | Silent refusal of a start on map-hash mismatch | 8.1 | The peer refuses a *snapshot* (fingerprint, map hash, tick-0 hash, decode error) by `StartFailed{reason}`; the start aborts for everyone (section 4) with a system line naming the peer and the reason |
-| Commands from a Lost hand not refused | 8.2 | With `DefeatHand` and the drop policy |
+| Commands from a Lost hand not refused | 8.2 | Refused at execution; a lost peer's hand leaves undefeated (`HandLeft`), surrender is the hand's `Surrender` |
 
 ## 4. Start sequence
 
@@ -423,7 +426,7 @@ All within overview.md (`docs/architecture/overview.md:46-58`): `data` deps `cor
    `StartAborted` (remove, then reopen); handover of the remote peers to `Host` at `MatchBegin`, the owner registered
    once by its own session.
 6. Pacing: `TickDone` every tick; the host runs only while every remote human reported `tickCount - D`; a lost peer
-   leaves the pacing set and its hand idles until 8.2; a stall drops time.
+   leaves the pacing set and its hand idles, undefeated (`HandLeft`); a stall drops time.
 7. D: Remake's formula once at Start from the lobby's RTT samples, fixed for the match, 2 with one human; adaptive
    in 8.4. `MatchStart` carries D and the lobby's speed; the match's `Host` is built with that D and set to that speed
    (`Host::setSpeed`).

@@ -11,7 +11,7 @@ namespace kr::host {
         return std::holds_alternative<sim::SetVertexHeight>(command) ||
                std::holds_alternative<sim::AdjustVertexHeight>(command) ||
                std::holds_alternative<sim::SetVertexKind>(command) ||
-               std::holds_alternative<sim::DefeatHand>(command);
+               std::holds_alternative<sim::HandLeft>(command);
     }
 
     void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced) {
@@ -173,8 +173,8 @@ namespace kr::host {
         lost->lost = true;
         m_lost.push_back({.peer = lost->id, .hand = lost->hand});
         if (lost->hand != sim::kNoHand) {
-            // Through the turns, so every peer still in the match applies it in the same tick.
-            m_scheduler.submit(sim::kNoHand, net::kNoSeq, sim::DefeatHand{.target = lost->hand});
+            // Through the turns, so every peer still in the match reports the departure in the same tick.
+            m_scheduler.submit(sim::kNoHand, net::kNoSeq, sim::HandLeft{.target = lost->hand});
         }
         return true;
     }
@@ -238,9 +238,10 @@ namespace kr::host {
     }
 
     std::size_t Host::humanCount(const sim::World* world) const noexcept {
-        // A lost peer counts until its DefeatHand has run: only then is its hand no longer Playing.
+        // A lost peer's hand stays Playing (leaving decides no outcome), so the peer itself is what stops it
+        // from counting.
         return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world](const Peer& peer) {
-            return peer.hand != sim::kNoHand &&
+            return peer.hand != sim::kNoHand && !peer.lost &&
                    (world == nullptr || world->handOutcome(peer.hand) == sim::HandOutcome::Playing);
         }));
     }

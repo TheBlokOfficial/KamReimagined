@@ -380,6 +380,7 @@ namespace {
         SaveVersion{90, 0x7EAE'8099'EB18'B8D2ULL}, // event filter attacked, actions halt and attackUnit (E5b)
         SaveVersion{91, 0xA6CE'CEEE'B664'4582ULL}, // OrderGroupFeed hungryOnly (enemy-ai S4c)
         SaveVersion{92, 0x0890'6CE3'928F'792BULL}, // DefeatHand command (8.2a)
+        SaveVersion{93, 0x0056'B746'F021'A20FULL}, // HandLeft (was DefeatHand) and Surrender commands (8.2r1)
     };
 }
 

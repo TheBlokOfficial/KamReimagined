@@ -183,16 +183,15 @@ namespace kr::sim {
 
         friend bool operator==(const HandWon&, const HandWon&) = default;
     };
+    // As HandWon, or the hand's own Surrender command decided it in that command's tick.
     struct HandLost {
         std::uint8_t hand = 0;
 
         friend bool operator==(const HandLost&, const HandLost&) = default;
     };
-    // A DefeatHand command named `hand`: its player left the match. `defeated` when it was still Playing
-    // and is Lost from this tick on; false when it had already Won or Lost and keeps that outcome.
+    // A HandLeft command named `hand`: its player left the match. The hand keeps its outcome.
     struct HandDropped {
         std::uint8_t hand = 0;
-        bool defeated = false;
 
         friend bool operator==(const HandDropped&, const HandDropped&) = default;
     };

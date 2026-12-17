@@ -360,9 +360,8 @@ namespace kr::game {
     inline constexpr std::uint32_t kNoticeOrderDoneText = 829;
     inline constexpr std::uint32_t kNoticeHandWonText = 1024; // "%s has won!"
     inline constexpr std::uint32_t kNoticeHandLostText = 606; // "%s was defeated!"
-    // Remake TX_NET_HAS_QUIT_AND_DEFEATED and TX_NET_HAS_QUIT: a player left the match.
-    inline constexpr std::uint32_t kNoticeHandQuitDefeatedText = 989; // "%s has quit and is defeated"
-    inline constexpr std::uint32_t kNoticeHandQuitText = 740;         // "%s has quit"
+    // Remake TX_NET_HAS_QUIT: a player left the match; leaving never defeats the hand.
+    inline constexpr std::uint32_t kNoticeHandQuitText = 740; // "%s has quit"
     inline constexpr std::uint32_t kNoticeIconHintText = 354;
     inline constexpr std::uint32_t kNoticeUnreadColor = 0xFF00B0FFU;
     inline constexpr std::uint32_t kNoticeUnreadHoverColor = 0xFF4AC7FFU;
