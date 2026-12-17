@@ -78,6 +78,11 @@ namespace kr::game {
 
     bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                               const AfterTick& afterTick) {
+        if (m_desync) {
+            m_missedTicks = 0;
+            holdFrame();
+            return false;
+        }
         if (paused()) {
             m_missedTicks = 0;
             holdFrame();
@@ -152,7 +157,8 @@ namespace kr::game {
                                           }
                                       },
                                   .log = &m_commandLog,
-                                  .acked = [this](std::uint32_t seq) { dropInFlight(seq); }});
+                                  .acked = [this](std::uint32_t seq) { dropInFlight(seq); },
+                                  .hashOverride = {}});
         const std::span<const sim::WorldEvent> events = m_world.lastEvents();
         m_frameEvents.insert(m_frameEvents.end(), events.begin(), events.end());
         m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),

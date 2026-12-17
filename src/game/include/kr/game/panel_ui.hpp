@@ -166,11 +166,15 @@ namespace kr::game {
     }
 
     // The states that halt the game and draw the shared overlay.
-    enum class HaltState : std::uint8_t { None, Pause, Waiting, Hold };
+    enum class HaltState : std::uint8_t { None, Pause, Waiting, Hold, Desync };
 
-    // The one halt state to show when several are on: the mission-end popup wins over the wait for players,
-    // which wins over the P pause, so there is a single dim and a single banner.
-    [[nodiscard]] constexpr HaltState chooseHalt(bool pause, bool waiting, bool hold) noexcept {
+    // The one halt state to show when several are on: the desync of a frozen match wins over the mission-end
+    // popup, which wins over the wait for players, which wins over the P pause, so there is a single dim and
+    // a single banner.
+    [[nodiscard]] constexpr HaltState chooseHalt(bool desync, bool pause, bool waiting, bool hold) noexcept {
+        if (desync) {
+            return HaltState::Desync;
+        }
         if (hold) {
             return HaltState::Hold;
         }
@@ -433,9 +437,11 @@ namespace kr::game {
         // it blocks the pointer, message icons included. Hold: the popup for a won (true) or lost (false)
         // match, which is the modal. `won` matters only for Hold. `width` and `height` are the window's;
         // the overlays are fitted to them. `wait` matters only for Waiting: the names go after the headline,
-        // the countdown line takes the place of the Quit question while that is not up.
+        // the countdown line takes the place of the Quit question while that is not up. Desync: the match is
+        // frozen for good; `desync` is its message, under a single Quit button that quits at once; it blocks
+        // the pointer, message icons included.
         void showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width, std::int32_t height,
-                      const WaitInfo& wait = {});
+                      const WaitInfo& wait = {}, std::string_view desync = {});
 
         // The popup button clicked since the last call, once. update() records it, so a frozen frame that
         // drops the page's other results still delivers it.
@@ -665,6 +671,7 @@ namespace kr::game {
         ui::HaltOverlay m_hold; // made after the pause, so it draws over it
         HoldChoice m_holdChoice = HoldChoice::None;
         ui::HaltOverlay m_wait;
+        ui::HaltOverlay m_desync;
         bool m_waitConfirming = false;                // the Quit question is up instead of the Quit button
         ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
         ui::ControlId m_resultsWall = ui::kNoControl;

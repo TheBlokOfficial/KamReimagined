@@ -100,6 +100,8 @@ namespace kr::game {
         [[nodiscard]] std::optional<Transition> serviceGuestMatch();
         // Hands the turns the remote lobby read to the match, if one is built.
         void passTurnsToMatch();
+        // Logs both hashes and the tick of a desync the host found.
+        void logDesync(const net::DesyncNotice& notice);
         // Loads the host's `snapshot` of the running start and builds its match, which runs from MatchBegin
         // on under the host's turns, then tells the host it loaded; a failure is logged and reported to the
         // host instead, which abandons the start.

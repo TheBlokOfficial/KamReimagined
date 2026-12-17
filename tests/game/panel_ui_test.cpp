@@ -175,16 +175,18 @@ TEST_CASE("the hint bar is empty while a troop direction is being chosen", "[gam
     CHECK(panel.tree().hintText() == "hint 102");
 }
 
-TEST_CASE("the mission-end popup wins over the wait for players, which wins over the pause",
+TEST_CASE("a desync wins over the mission-end popup, which wins over the wait for players and the pause",
           "[game][panel]") {
     using kr::game::chooseHalt;
     using kr::game::HaltState;
-    CHECK(chooseHalt(true, true, true) == HaltState::Hold);
-    CHECK(chooseHalt(true, false, true) == HaltState::Hold);
-    CHECK(chooseHalt(true, true, false) == HaltState::Waiting);
-    CHECK(chooseHalt(false, true, false) == HaltState::Waiting);
-    CHECK(chooseHalt(true, false, false) == HaltState::Pause);
-    CHECK(chooseHalt(false, false, false) == HaltState::None);
+    CHECK(chooseHalt(true, true, true, true) == HaltState::Desync);
+    CHECK(chooseHalt(true, false, false, false) == HaltState::Desync);
+    CHECK(chooseHalt(false, true, true, true) == HaltState::Hold);
+    CHECK(chooseHalt(false, true, false, true) == HaltState::Hold);
+    CHECK(chooseHalt(false, true, true, false) == HaltState::Waiting);
+    CHECK(chooseHalt(false, false, true, false) == HaltState::Waiting);
+    CHECK(chooseHalt(false, true, false, false) == HaltState::Pause);
+    CHECK(chooseHalt(false, false, false, false) == HaltState::None);
 }
 
 TEST_CASE("the waiting overlay names the awaited hands that have a nickname", "[game][panel]") {

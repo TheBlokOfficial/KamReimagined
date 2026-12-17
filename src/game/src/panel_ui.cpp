@@ -176,6 +176,7 @@ namespace kr::game {
         m_pause = ui::addHaltOverlay(m_tree, ui::FontId::Antiqua, 0);
         m_hold = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
         m_wait = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
+        m_desync = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 1);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;
         m_resultsWall = m_tree.addImage({}, m_tree.guiMain(kResultsWallSprite), m_resultsRoot);
@@ -418,7 +419,15 @@ namespace kr::game {
     }
 
     void PanelUi::showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width,
-                           std::int32_t height, const WaitInfo& wait) {
+                           std::int32_t height, const WaitInfo& wait, std::string_view desync) {
+        ui::placeHaltOverlay(m_tree, m_desync, width, height, kPanelWidth);
+        if (state == HaltState::Desync) {
+            const std::string quit = m_texts.text(kWaitQuitText);
+            const std::array<std::string_view, 1> buttons{quit};
+            ui::showHaltOverlay(m_tree, m_desync, true, true, desync, {}, buttons);
+        } else {
+            ui::showHaltOverlay(m_tree, m_desync, false, true, {}, {});
+        }
         ui::placeHaltOverlay(m_tree, m_pause, width, height, kPanelWidth);
         ui::placeHaltOverlay(m_tree, m_hold, width, height, kPanelWidth);
         ui::placeHaltOverlay(m_tree, m_wait, width, height, kPanelWidth);
@@ -925,6 +934,9 @@ namespace kr::game {
                     m_holdChoice = HoldChoice::Continue;
                 } else if (click.control == m_hold.buttons[1]) {
                     m_holdChoice = HoldChoice::Results;
+                }
+                if (click.control == m_desync.buttons[0]) {
+                    m_menuChoice = MenuChoice::Quit;
                 }
                 if (click.control == m_wait.buttons[0]) {
                     if (m_waitConfirming) {

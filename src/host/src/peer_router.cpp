@@ -288,7 +288,8 @@ namespace kr::host {
             break;
         case RouterPhase::Match:
             if ((std::holds_alternative<net::Intent>(message) ||
-                 std::holds_alternative<net::TickDone>(message)) &&
+                 std::holds_alternative<net::TickDone>(message) ||
+                 std::holds_alternative<net::StateHash>(message)) &&
                 std::ranges::find(m_handedOver, from) != m_handedOver.end()) {
                 m_host->receive(from, message);
             }

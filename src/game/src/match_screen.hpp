@@ -101,6 +101,9 @@ namespace kr::game {
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
         bool pushTurn(net::TurnBundle bundle) { return m_session.pushTurn(std::move(bundle)); }
+        // The host found a state hash mismatch: the match is frozen and the desync overlay, with only a Quit
+        // button, takes the screen and blocks all input. The first notice counts.
+        void showDesync(const net::DesyncNotice& notice) { m_session.setDesync(notice); }
         // The camera speed (GameInput::setScrollSpeed), set live from the settings form.
         void setScrollSpeed(float speed) noexcept { m_input.setScrollSpeed(speed); }
         // The mission's texts: a script message's text id resolves here (ADR-0031).
@@ -132,8 +135,12 @@ namespace kr::game {
         // The match waits for other players and no results screen is up; the wait overlay then freezes the
         // player like a source that blocks input.
         [[nodiscard]] bool waiting() const noexcept { return m_session.waitingForPeers() && !m_results; }
+        // The frozen match's overlay is up; the results screen opened by its Quit takes over from it.
+        [[nodiscard]] bool desynced() const noexcept { return m_session.desync() && !m_results; }
+        // The desync overlay's message. The diagnostic save's path joins it here.
+        [[nodiscard]] std::string desyncText() const;
         [[nodiscard]] bool blocksInput() const noexcept {
-            if (waiting()) {
+            if (desynced() || waiting()) {
                 return true;
             }
             for (std::size_t i = 0; i < m_pauseSources.size(); ++i) {

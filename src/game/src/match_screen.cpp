@@ -2,6 +2,7 @@
 
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/game/autosave.hpp>
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
@@ -441,9 +442,10 @@ namespace kr::game {
             } else {
                 m_waitStartNs.reset();
             }
-            m_ui->panel().showHalt(chooseHalt(paused(PauseSource::Key), waiting(), paused(PauseSource::Hold)),
-                                   blocksInput(), m_session.matchOutcome() == sim::HandOutcome::Won,
-                                   size.width, size.height, wait);
+            m_ui->panel().showHalt(
+                chooseHalt(desynced(), paused(PauseSource::Key), waiting(), paused(PauseSource::Hold)),
+                blocksInput(), m_session.matchOutcome() == sim::HandOutcome::Won, size.width, size.height,
+                wait, desynced() ? desyncText() : std::string());
             m_ui->panel().showSettings(size.width, size.height);
             ResultsCharts charts;
             charts.world = &m_session.world();
@@ -599,6 +601,14 @@ namespace kr::game {
 
     MatchResult MatchScreen::endResult() const {
         return *m_session.matchOutcome() == sim::HandOutcome::Won ? MatchResult::Won : MatchResult::Lost;
+    }
+
+    std::string MatchScreen::desyncText() const {
+        std::string text = m_ui->panel().texts().text(data::kTextDesync);
+        if (const std::size_t at = text.find("%d"); at != std::string::npos) {
+            text.replace(at, 2, std::to_string(m_session.desync()->ticks));
+        }
+        return text;
     }
 
     // After the ticks: it shows the verdict and the tick count they produced.

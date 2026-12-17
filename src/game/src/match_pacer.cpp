@@ -1,5 +1,7 @@
 #include "match_pacer.hpp"
 
+#include <kr/core/state_hasher.hpp>
+
 #include <optional>
 #include <utility>
 
@@ -61,6 +63,25 @@ namespace kr::game {
         }
     }
 
+    void MatchPacer::reportHash(const sim::World& world, const TickHooks& hooks) {
+        const std::uint64_t ticks = world.tickCount();
+        if (ticks % kHashEveryTicks != 0 || (m_host != nullptr && !m_host->hasPacedPeers())) {
+            return;
+        }
+        core::StateHasher hasher;
+        world.hashState(hasher);
+        std::uint64_t hash = hasher.value();
+        if (hooks.hashOverride) {
+            hash = hooks.hashOverride(ticks, hash);
+        }
+        if (m_host != nullptr) {
+            m_host->recordHash(ticks, hash);
+        } else {
+            static_cast<void>(
+                m_toHost->send(m_hostPeer, net::encodeMessage(net::StateHash{.ticks = ticks, .hash = hash})));
+        }
+    }
+
     void MatchPacer::runTick(sim::World& world, const TickHooks& hooks) {
         // The player's turn goes in first, after the controllers' commands of the last tick and before the
         // script's and the edit: within a hand the sim runs commands in the order they were queued.
@@ -72,7 +93,13 @@ namespace kr::game {
                                              }
                                          },
                                      .log = hooks.log,
-                                     .observe = hooks.observe,
+                                     .observe =
+                                         [&](sim::World& ticked) {
+                                             if (hooks.observe) {
+                                                 hooks.observe(ticked);
+                                             }
+                                             reportHash(ticked, hooks);
+                                         },
                                      .controllers = {}};
         if (m_host != nullptr) {
             sources.controllers = [this](sim::World& target) { m_host->runControllers(target); };
