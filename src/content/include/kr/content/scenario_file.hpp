@@ -170,7 +170,7 @@ namespace kr::content {
         std::vector<std::int32_t> conditions;
     };
 
-    // The first seven, Split and Link are group orders (`group`), Kill and DefeatHand are the scenario's own
+    // The first seven, Split and Link are group orders (`group`), Kill and HandLeft are the scenario's own
     // actions (neither `group` nor `hand`), the rest hand orders (`hand`).
     enum class ScenarioOrderKind : std::uint8_t {
         Walk,
@@ -203,7 +203,8 @@ namespace kr::content {
         Split,
         Link,
         Kill,
-        DefeatHand
+        HandLeft,
+        Surrender
     };
 
     // Names in sim::PlanKind order after House.
@@ -262,9 +263,9 @@ namespace kr::content {
         // the command's drop of values above the cap.
         std::uint8_t row = 0;
         std::uint8_t value = 0;
-        // DefeatHand: the hand whose player leaves, 0..255 (not checked against players, so a scenario can
-        // pin the command's drop of a hand outside the match).
-        std::uint8_t defeatTarget = 0;
+        // HandLeft: the hand whose player leaves, 0..255 (not checked against players, so a scenario can pin
+        // the command's drop of a hand outside the match).
+        std::uint8_t leftTarget = 0;
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the

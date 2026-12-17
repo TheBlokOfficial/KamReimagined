@@ -262,13 +262,17 @@ namespace kr::sim {
         EntityId<Group> group;
         EntityId<Group> target;
     };
-    // docs/design/multiplayer.md (Remake gicGamePlayerDefeat): the player of `target` left the match, so the
-    // hand is Lost from this command's tick on, its houses and units left in place, and HandDropped tells
-    // it. No HandLost: nothing but its player's departure decided it. Only the match's host issues it, with
-    // kNoHand; a target outside kMaxPlayers is dropped, and a hand already Won or Lost keeps its outcome.
-    struct DefeatHand {
+    // docs/design/multiplayer.md: the player of `target` left the match. It only reports the departure
+    // (HandDropped in this command's tick, so every machine shows it on the same tick); the hand keeps its
+    // outcome, houses and units, because the network never decides an outcome. Only the match's host
+    // issues it, with kNoHand; a target outside kMaxPlayers is dropped.
+    struct HandLeft {
         std::uint8_t target = 0;
     };
+    // The issuing hand gives up: a Playing hand is Lost from this command's tick on (HandLost), its houses
+    // and units left in place; a hand already Won or Lost keeps its outcome. The only outcome a player
+    // decides himself; it names no hand, so a peer can surrender only the hand the host stamps on it.
+    struct Surrender {};
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -279,9 +283,10 @@ namespace kr::sim {
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
                      SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink, DefeatHand>;
+                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink, HandLeft,
+                     Surrender>;
 
-    // The hand of a command enqueued without one (terrain edits, the host's DefeatHand); no player has it.
+    // The hand of a command enqueued without one (terrain edits, the host's HandLeft); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;
 
     // A command with the hand that issued it, as queued, replayed and sent in lockstep.

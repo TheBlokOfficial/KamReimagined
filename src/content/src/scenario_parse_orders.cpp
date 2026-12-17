@@ -31,9 +31,9 @@ namespace kr::content::scenario_parse {
         const OrderDescriptor& descriptor = table[kindIndex];
         const JsonValue groupValue = value.find("group");
         const JsonValue handValue = value.find("hand");
-        // A scripted kill and a defeat are the scenario's own actions, given to no group and no hand.
+        // A scripted kill and a departure are the scenario's own actions, given to no group and no hand.
         const bool scripted =
-            descriptor.kind == ScenarioOrderKind::Kill || descriptor.kind == ScenarioOrderKind::DefeatHand;
+            descriptor.kind == ScenarioOrderKind::Kill || descriptor.kind == ScenarioOrderKind::HandLeft;
         if (scripted ? (groupValue.valid() || handValue.valid()) : groupValue.valid() == handValue.valid()) {
             return fail(value, path,
                         scripted ? "a " + std::string(descriptor.key) +

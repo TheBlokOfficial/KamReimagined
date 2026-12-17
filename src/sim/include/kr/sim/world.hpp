@@ -204,8 +204,9 @@ namespace kr::sim {
         // Empty for a hand >= kMaxPlayers.
         [[nodiscard]] std::span<const Goal> goals(std::uint8_t hand) const noexcept;
         // Playing until `hand`'s goals decide it, then Won or Lost for good (HandWon / HandLost in that
-        // tick), or Lost by a DefeatHand command (HandDropped); Playing for a hand >= kMaxPlayers. A Lost
-        // hand's commands are refused from the next tick on. State: saved and hashed.
+        // tick), or Lost by the hand's own Surrender command (HandLost); Playing for a hand >= kMaxPlayers.
+        // A hand whose player left (HandLeft) keeps its outcome. A Lost hand's commands are refused from the
+        // next tick on, after a Surrender from its next command on. State: saved and hashed.
         [[nodiscard]] HandOutcome handOutcome(std::uint8_t hand) const noexcept;
 
         // Replaces the mission events (ADR-0031), judged in file order right after the goals every tick, and
@@ -758,7 +759,8 @@ namespace kr::sim {
         void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
         void apply(const SetVertexKind& command, TerrainDirty& dirty) noexcept;
         // goal.cpp, beside the goals that otherwise decide an outcome; touches no terrain.
-        void apply(const DefeatHand& command, TerrainDirty& dirty);
+        void apply(const HandLeft& command, TerrainDirty& dirty);
+        void apply(std::uint8_t hand, const Surrender& command);
         // Group orders (group_order.cpp): checked by mayOrderGroup, then run.
         void apply(std::uint8_t hand, const OrderGroupWalk& command);
         void apply(std::uint8_t hand, const OrderGroupHalt& command);

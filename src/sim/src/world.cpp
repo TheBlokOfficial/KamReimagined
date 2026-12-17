@@ -40,7 +40,7 @@ namespace kr::sim {
             std::is_same_v<T, SetBarracksRecruitAccept> || std::is_same_v<T, SetWareDistribution> ||
             std::is_same_v<T, SetClosedForWorker> || std::is_same_v<T, SetHouseTakeOut> ||
             std::is_same_v<T, SetWoodcutterMode> || std::is_same_v<T, OrderGroupSplit> ||
-            std::is_same_v<T, OrderGroupLink>;
+            std::is_same_v<T, OrderGroupLink> || std::is_same_v<T, Surrender>;
 
         // L5: Z, the pieces of an input a house wants in stock, queued and on their way together.
         constexpr std::int32_t kInputDemandCap = 5;
@@ -1013,8 +1013,9 @@ namespace kr::sim {
                         // original: its commands are dropped here, at execution, so every machine drops the
                         // same ones whatever its UI let through. The original's exceptions (speed, saves,
                         // beacons, message reads) are not world commands, and the hand-less ones (terrain
-                        // edits, DefeatHand) ignore the hand. A hand that lost this tick refuses from the
-                        // next one, as outcomes change only after this loop.
+                        // edits, HandLeft) ignore the hand. A hand its goals defeat this tick refuses from
+                        // the next one, as goals are judged after this loop; a Surrender takes effect at
+                        // once, so the hand's later commands of the same tick are refused too.
                         if (handOutcome(hand) == HandOutcome::Lost) {
                             return;
                         }

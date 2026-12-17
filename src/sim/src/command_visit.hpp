@@ -150,8 +150,10 @@ namespace kr::sim {
         } else if constexpr (std::is_same_v<T, OrderGroupLink>) {
             EntityId<Group>::visit(ar, command.group);
             EntityId<Group>::visit(ar, command.target);
-        } else if constexpr (std::is_same_v<T, DefeatHand>) {
+        } else if constexpr (std::is_same_v<T, HandLeft>) {
             ar.value(command.target);
+        } else if constexpr (std::is_same_v<T, Surrender>) {
+            // No fields: the alternative index is the whole command.
         } else {
             static_assert(command_visit_detail::kAlwaysFalse<T>,
                           "visitCommand: a Command alternative without an encoding");

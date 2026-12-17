@@ -24,15 +24,14 @@ namespace kr::host {
     inline constexpr int kNormalSpeed = 10;
 
     // Whether `command` is one no player or controller may send, so the host drops it when one does: the
-    // terrain edits are a local tool outside matches, and only the host defeats a hand, when it loses that
-    // hand's peer.
+    // terrain edits are a local tool outside matches, and only the host reports a hand as left (HandLeft),
+    // when it loses that hand's peer. A Surrender is not: a player sends it for his own hand.
     [[nodiscard]] bool isHostOnly(const sim::Command& command) noexcept;
 
     // A registered peer the host lost in the match, as Host::peerLost() reported it.
     struct LostPeer {
         net::PeerId peer = 0;
-        std::uint8_t hand =
-            sim::kNoHand; // the hand its loss defeats; sim::kNoHand for a peer that only watched
+        std::uint8_t hand = sim::kNoHand; // the hand it played; sim::kNoHand for a peer that only watched
     };
 
     // The match's authority over commands (ADR-0041): takes the peers' intents, stamps each with the hand of
@@ -63,7 +62,7 @@ namespace kr::host {
         // with the host's own hash of that tick, or kept until recordHash() gives it (never more than
         // kMaxPendingHashes, oldest dropped) and ignored when the tick is older than the ring. Dropped:
         // anything from an unregistered or a lost peer, an Intent from a receive-only peer, a TickDone from a
-        // peer that is not paced, a terrain edit (a local tool outside matches), a DefeatHand (the host's
+        // peer that is not paced, a terrain edit (a local tool outside matches), a HandLeft (the host's
         // own) and every message kind a peer does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
 
@@ -78,12 +77,12 @@ namespace kr::host {
         [[nodiscard]] std::vector<LostPeer> waitedPeers(std::uint64_t tickCount) const;
 
         // The peer `peer` left the match: it leaves the pacing, its later messages are dropped and no turn
-        // is sent to it any more. A player peer's hand is defeated (Remake defeats a player who drops out
-        // at once): a sim::DefeatHand{hand} with sim::kNoHand goes to the scheduler, so it is sealed into
-        // the next turn and every peer still in the match applies it in the same tick. Its houses and
-        // units stay, idle. Until that tick the hand counts as a human for the pause and speed gates; from
-        // it on, a single remaining human opens them. Reported once through takeLostPeers(); false, with
-        // nothing reported or sealed, for an unregistered or already lost peer.
+        // is sent to it any more. A player peer's hand is not defeated (the network never decides an
+        // outcome): a sim::HandLeft{hand} with sim::kNoHand goes to the scheduler, so it is sealed into the
+        // next turn and every peer still in the match reports the departure in the same tick. The hand keeps
+        // its outcome, houses and units, without orders. From this call on the peer no longer counts as a
+        // human for the pause and speed gates, so a single remaining human opens them. Reported once through
+        // takeLostPeers(); false, with nothing reported or sealed, for an unregistered or already lost peer.
         bool peerLost(net::PeerId peer);
         // Takes the peers lost since the last call, in the order peerLost() was called.
         [[nodiscard]] std::vector<LostPeer> takeLostPeers();
@@ -97,7 +96,7 @@ namespace kr::host {
         // The save container's parts of the controllers as they are now; empty for none.
         [[nodiscard]] std::vector<content::SavedController> savedControllers() const;
         // A controller's command goes to the scheduler under the controller's hand, like a peer's intent with
-        // no client number. A terrain edit and a DefeatHand are dropped, as from a peer.
+        // no client number. A terrain edit and a HandLeft are dropped, as from a peer.
         void submitController(const sim::IssuedCommand& issued);
 
         // TurnScheduler::sealThrough(nextKey), each sealed turn sent to every peer as a TurnBundle whose
@@ -115,14 +114,16 @@ namespace kr::host {
         // Sets (`on`) or clears the pause of `source`; the scheduler is held while any source is set, so no
         // turn is sealed and whoever ticks the world must not tick it. Clearing is never refused. Setting is
         // refused unless `peer` is the owner and the gate holds on `world`: for Key and Results at most one
-        // undefeated human peer (Remake pauses a multiplayer game only then); for Hold, the stop after the
-        // local result, exactly one registered human peer. True when the source is now as asked.
+        // undefeated human peer still in the match (Remake pauses a multiplayer game only then); for Hold,
+        // the stop after the local result, exactly one human peer still in the match. A lost peer never
+        // counts. True when the source is now as asked.
         bool requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world);
         // Sets the game speed to `tenths` of a multiplier (10 = x1), any positive value. Refused unless
-        // `peer` is the owner, at most one human peer is undefeated on `world` and no paced peer is still in
-        // the match (nothing tells a remote peer of the change, defeated or not). Remake also forces the
-        // speed back to x1 when a second undefeated human makes the gate close; that needs a second human,
-        // which no match has before remote peers exist. True when the speed is now `tenths`.
+        // `peer` is the owner, at most one human peer still in the match is undefeated on `world` and no
+        // paced peer is still in the match (nothing tells a remote peer of the change, defeated or not).
+        // Remake also forces the speed back to x1 when a second undefeated human makes the gate close; that
+        // needs a second human, which no match has before remote peers exist. True when the speed is now
+        // `tenths`.
         bool requestSpeed(net::PeerId peer, int tenths, const sim::World& world);
         // Sets the game speed to `tenths` without the owner and human gates of requestSpeed(), for the
         // speed a match starts at; a value below 1 is ignored.
@@ -156,9 +157,13 @@ namespace kr::host {
 
         [[nodiscard]] TurnScheduler& scheduler() noexcept { return m_scheduler; }
         [[nodiscard]] const TurnScheduler& scheduler() const noexcept { return m_scheduler; }
-        // True when more than one registered peer plays a hand: the match is a multiplayer one, in which a
-        // hold is refused.
-        [[nodiscard]] bool multiplayer() const noexcept { return humanCount(nullptr) > 1; }
+        // True when more than one registered peer plays a hand, lost ones included: the match is a
+        // multiplayer one for good, so the hands' outcomes and departures are still reported after the
+        // others left.
+        [[nodiscard]] bool multiplayer() const noexcept {
+            return std::ranges::count_if(m_peers,
+                                         [](const Peer& peer) { return peer.hand != sim::kNoHand; }) > 1;
+        }
         // The messages and intents dropped so far.
         [[nodiscard]] std::size_t dropped() const noexcept { return m_dropped; }
 
@@ -175,7 +180,8 @@ namespace kr::host {
         [[nodiscard]] const Peer* findPeer(const net::Transport* transport, net::PeerId id) const noexcept;
         [[nodiscard]] Peer* findPeer(net::PeerId id) noexcept;
         void pollEndpoint(net::Transport& endpoint);
-        // The peers that play a hand; with `world`, only those whose hand still plays on it.
+        // The peers still in the match that play a hand; with `world`, only those whose hand still plays on
+        // it.
         [[nodiscard]] std::size_t humanCount(const sim::World* world) const noexcept;
 
         struct OwnHash {

@@ -528,15 +528,18 @@ namespace kr::content {
             return std::nullopt;
         }
 
-        bool parseDefeatHand(Parser& p, const JsonValue& body, const std::string& path,
-                             ScenarioOrder& order) {
-            return p.integer(body, path, order.defeatTarget, std::uint8_t{0}, std::uint8_t{255});
+        bool parseHandLeft(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
+            return p.integer(body, path, order.leftTarget, std::uint8_t{0}, std::uint8_t{255});
         }
 
         // Stands in for the match host losing the hand's peer, so it is issued with no hand, as the host
         // does.
-        Cmd defeatHandCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
-            return sim::DefeatHand{.target = order.defeatTarget};
+        Cmd handLeftCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
+            return sim::HandLeft{.target = order.leftTarget};
+        }
+
+        Cmd surrenderCommand(const sim::World&, const ScenarioOrder&, GroupId, const ScenarioIds&) {
+            return sim::Surrender{};
         }
 
         // Resolve functions: the names in the order to ids; a failure names the order's member.
@@ -619,7 +622,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 31> kOrders{{
+        constexpr std::array<OrderDescriptor, 32> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -654,7 +657,8 @@ namespace kr::content {
             {"split", Kind::Split, false, parseSplit, splitCommand},
             {"link", Kind::Link, false, parseLink, linkCommand},
             {"kill", Kind::Kill, false, parseKill, killCommand},
-            {"defeatHand", Kind::DefeatHand, false, parseDefeatHand, defeatHandCommand},
+            {"handLeft", Kind::HandLeft, false, parseHandLeft, handLeftCommand},
+            {"surrender", Kind::Surrender, true, parseFlag, surrenderCommand},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -666,7 +670,7 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::DefeatHand) + 1);
+        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Surrender) + 1);
 
     }
 

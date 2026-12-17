@@ -184,7 +184,7 @@ z `terrain_kinds.json`. Liczby działają bez palety.
 
 ## Rozkazy
 
-Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątki: `kill` i `defeatHand`, niżej w tabeli).
+Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątki: `kill` i `handLeft`, niżej w tabeli).
 
 | Rodzaj | Wartość | Dodatkowe pola | Uwagi | Odpowiednik w `.dat` |
 |---|---|---|---|---|
@@ -199,14 +199,14 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątk
 | `link` | `{ "target": id oddziału }` | — | komenda `OrderGroupLink`: członkowie oddziału dochodzą na koniec oddziału `target`, który zachowuje lidera i liczbę w rzędzie i powtarza swój rozkaz; oddział rozkazu znika; świat pomija rozkaz dla tego samego oddziału, innego właściciela i innego typu oddziału (walczący wręcz, przeciw konnicy, strzelcy, konni) | — |
 
 | `kill` | id jednostki | — | bez `group` i bez `hand` (oba są błędem); runner woła wprost `World::kill(jednostka, kNoHand)` na początku ticku, przed `World::tick()`; to nie jest `sim::Command`, więc gracz ani sieć nie mają do tego dostępu i rozkaz nie trafia do logu komend (`replayLog` w `scenario_support.hpp` stosuje go ponownie); martwa lub umierająca jednostka: nic; zdarzenie `UnitDied` czyści kolejny tick (brak dźwięku i komunikatu) | — |
-| `defeatHand` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `DefeatHand` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: ręka grająca przegrywa od tego ticku (zdarzenie `HandDropped`, bez `HandLost`), jej domy i jednostki zostają; ręka już wygrana lub przegrana zostaje przy wyniku; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
+| `handLeft` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandLeft` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: tylko zdarzenie `HandDropped` w tym ticku; ręka zachowuje wynik (gra dalej bez rozkazów), domy i jednostki; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 
 **Rozkazy ręki.** Rozkaz z `hand` (liczba 0–255, ręka musi być w `players`, < 27) zamiast `group`: dokładnie jedno z
 nich. Rodzaj ręki z `group` i rodzaj oddziału z `hand` są błędem parsera. Idzie przez `World::enqueue(hand, …)`; ticki
 liczą się do długości biegu i punktu zapisu jak inne rozkazy. Rozkaz ręki lub oddziału ręki przegranej (`lost`) świat
-pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki (`defeatHand`) działają dalej.
+pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki (`handLeft`) działają dalej.
 
 | Rodzaj | Wartość | Komenda `sim` | Uwagi |
 |---|---|---|---|
@@ -230,6 +230,7 @@ pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki 
 | `setClosedForWorker` | `{ "house": "<id domu>" }` | `SetClosedForWorker` | przełącza `closedForWorker` domu (bez wartości, jak przycisk panelu); dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla domu bez przycisku zamknięcia |
 | `setWoodcutterMode` | `{ "house": "<id domu>", "mode": "plantAndFell" \| "fellOnly" \| "plantOnly" }` | `SetWoodcutterMode` | tryb działa od razu i czyta go następny plan pracownika (plan w drodze zachowuje swoją czynność); przełączenie na `fellOnly` lub `plantOnly` kasuje `exhausted`; dom nieistniejący: rozkaz pominięty; świat pomija rozkaz dla nieukończonego domu i domu, który nie ścina i nie sadzi |
 | `setWareDistribution` | `{ "ware": "<towar>", "house": "<typ domu>", "value": 0–255 }` | `SetWareDistribution` | ustawia wartość tabeli rozdziału ręki rozkazu dla pary towar/typ domu (bez id domu: tabela jest na rękę i typ domu); para spoza `ware_distribution.json` jest błędem przekładu („no distribution for ...”); wartość powyżej 5 przechodzi do świata, który ją odrzuca |
+| `surrender` | `true` | `Surrender` | `false` jest błędem; ręka rozkazu się poddaje: grająca przegrywa od tego ticku (zdarzenie `HandLost`), jej domy i jednostki zostają, jej późniejsze komendy tego samego ticku i następnych świat pomija; ręka już wygrana lub przegrana zostaje przy wyniku |
 
 Bramka świata może odrzucić rozkaz planu bez śladu, jak klik gracza; `at` nie jest sprawdzane względem mapy.
 

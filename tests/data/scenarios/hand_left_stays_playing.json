@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A player who leaves the match is defeated at once (Remake defeats a dropped player): the match host's DefeatHand for hand 1 on tick 10 makes it lost on that tick, and hand 0, whose victory goal needs hand 1 defeated, wins on the same tick. Hand 1's store and serf stay. A later DefeatHand for hand 0, already won, keeps its outcome.",
+  "description": "A player who leaves the match is not defeated (the network never decides an outcome): the match host's HandLeft for hand 1 on tick 10 only reports the departure. Hand 1 keeps playing without orders, so hand 0, whose victory goal needs hand 1 defeated, does not win. Hand 1's store and serf stay.",
   "seed": 1,
   "localHand": 0,
   "terrain": {
@@ -34,16 +34,13 @@
     { "id": "serf1", "type": "serf", "owner": 1, "at": [12, 12] }
   ],
   "orders": [
-    { "tick": 10, "defeatHand": 1 },
-    { "tick": 20, "defeatHand": 0 }
+    { "tick": 10, "handLeft": 1 }
   ],
   "expect": [
-    { "at": 10, "hand": 0, "outcome": "none" },
-    { "at": 10, "hand": 1, "outcome": "none" },
-    { "at": 11, "hand": 0, "outcome": "won" },
-    { "at": 11, "hand": 1, "outcome": "lost" },
-    { "at": 40, "hand": 0, "outcome": "won" },
-    { "at": 40, "hand": 1, "outcome": "lost" },
+    { "at": 11, "hand": 0, "outcome": "none" },
+    { "at": 11, "hand": 1, "outcome": "none" },
+    { "at": 40, "hand": 0, "outcome": "none" },
+    { "at": 40, "hand": 1, "outcome": "none" },
     { "at": 40, "house": "store", "destroyed": false },
     { "at": 40, "unit": "serf1", "alive": true }
   ]

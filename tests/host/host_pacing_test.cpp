@@ -104,9 +104,10 @@ TEST_CASE("without paced peers mayRun never closes", "[host][pacing]") {
 }
 
 // docs/design/network-session.md section 6: a lost peer leaves the pacing and the others play on; its hand is
-// defeated by one DefeatHand the host seals after the commands it already had, sent to every peer still in
-// the match. Until that runs the host counts the hand as a human, so the pause and speed gates stay shut.
-TEST_CASE("a lost peer frees the gate, is reported once and its hand is defeated once", "[host][pacing]") {
+// not defeated, only reported by one HandLeft the host seals after the commands it already had, sent to every
+// peer still in the match. The lost peer stops counting as a human at once, so the gates open for the last
+// human still in the match, though its hand stays Playing.
+TEST_CASE("a lost peer frees the gate, is reported once and its hand is left once", "[host][pacing]") {
     const kr::sim::World world(kr::sim::Terrain(8, 8), 1);
     auto owner = kr::net::makeLoopbackPair(0, kOwner);
     auto red = kr::net::makeLoopbackPair(0, kRed);
@@ -139,35 +140,58 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand is defeated
 
     const std::vector<kr::host::SealedTurn> sealed = host.seal(0);
     REQUIRE(sealed.size() == 2);
-    // The intent from before the loss, then the defeat; nothing the peer sent after it.
+    // The intent from before the loss, then the departure; nothing the peer sent after it.
     REQUIRE(sealed[1].commands.size() == 2);
     CHECK(sealed[1].commands[0].issued.hand == 2);
-    const kr::sim::IssuedCommand& defeat = sealed[1].commands[1].issued;
-    CHECK(defeat.hand == kr::sim::kNoHand);
-    REQUIRE(std::holds_alternative<kr::sim::DefeatHand>(defeat.command));
-    CHECK(std::get<kr::sim::DefeatHand>(defeat.command).target == 2);
+    const kr::sim::IssuedCommand& left = sealed[1].commands[1].issued;
+    CHECK(left.hand == kr::sim::kNoHand);
+    REQUIRE(std::holds_alternative<kr::sim::HandLeft>(left.command));
+    CHECK(std::get<kr::sim::HandLeft>(left.command).target == 2);
     CHECK(sealed[1].commands[1].clientSeq == kr::net::kNoSeq);
     CHECK(owner.second->poll().size() == 2);
     CHECK(red.second->poll().size() == 2);
     CHECK(blue.second->poll().empty());
 
+    // Red still plays, so the owner is not the last human.
     CHECK(host.multiplayer());
     CHECK_FALSE(host.requestSpeed(kOwner, 20, world));
     CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Key, true, world));
+    CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Hold, true, world));
+
+    // Red leaves too: both hands stay Playing, yet the owner is the last human in the match. The match stays
+    // a multiplayer one, so the departures are still shown.
+    CHECK(host.peerLost(kRed));
+    REQUIRE(world.handOutcome(1) == kr::sim::HandOutcome::Playing);
+    REQUIRE(world.handOutcome(2) == kr::sim::HandOutcome::Playing);
+    CHECK(host.multiplayer());
+    CHECK(host.requestSpeed(kOwner, 20, world));
+    CHECK(host.requestPause(kOwner, kr::host::PauseSource::Key, true, world));
+    CHECK(host.requestPause(kOwner, kr::host::PauseSource::Hold, true, world));
 }
 
-// docs/design/multiplayer.md: only the host defeats a hand; a peer's or a controller's DefeatHand is dropped,
-// and losing a peer that only watched defeats nobody.
-TEST_CASE("a DefeatHand from a peer or a controller is dropped, a watcher's loss seals none", "[host]") {
+// docs/design/multiplayer.md: only the host reports a hand as left; a peer's or a controller's HandLeft is
+// dropped, and losing a peer that only watched seals nothing. A Surrender is the player's own: sealed under
+// the hand the host stamps on the peer, never one the message could name.
+TEST_CASE("a HandLeft from a peer or a controller is dropped, a peer's Surrender is sealed with its hand",
+          "[host]") {
     auto red = kr::net::makeLoopbackPair(0, kRed);
     auto watcher = kr::net::makeLoopbackPair(0, kWatcher);
     Host host(kr::host::TurnScheduler(1, 0));
     host.addPeer(*red.first, kRed, 1, true);
     host.addPeer(*watcher.first, kWatcher, kr::sim::kNoHand);
 
-    host.receive(kRed, kr::net::Intent{.clientSeq = 1, .command = kr::sim::DefeatHand{.target = 0}});
-    host.submitController({.hand = 3, .command = kr::sim::DefeatHand{.target = 1}});
+    host.receive(kRed, kr::net::Intent{.clientSeq = 1, .command = kr::sim::HandLeft{.target = 0}});
+    host.submitController({.hand = 3, .command = kr::sim::HandLeft{.target = 1}});
     CHECK(host.dropped() == 2);
     CHECK(host.peerLost(kWatcher));
     CHECK(host.scheduler().waiting() == 0);
+
+    host.receive(kRed, kr::net::Intent{.clientSeq = 2, .command = kr::sim::Surrender{}});
+    CHECK(host.dropped() == 2);
+    const std::vector<kr::host::SealedTurn> sealed = host.seal(0);
+    REQUIRE(sealed.size() == 1);
+    REQUIRE(sealed[0].commands.size() == 1);
+    CHECK(sealed[0].commands[0].issued.hand == 1);
+    CHECK(sealed[0].commands[0].clientSeq == 2);
+    CHECK(std::holds_alternative<kr::sim::Surrender>(sealed[0].commands[0].issued.command));
 }

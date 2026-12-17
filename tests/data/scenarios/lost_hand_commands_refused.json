@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "A Lost hand gives no more orders (Remake drops every command of a defeated player at execution, in single player too): hand 1 is defeated by the match host's DefeatHand on tick 10. Its orders up to tick 10 run (the world applies the hand-less defeat after the hands' commands of that tick, whatever the file order, which here follows the host's: its own defeat first, then the intents): the walk of tick 0, the road plans of ticks 0 and 10. From tick 11 its walk, its new road plan and its removal of a plan change nothing. Hand 0, which won on tick 10, still obeys its walk of tick 20.",
+  "description": "A Lost hand gives no more orders (Remake drops every command of a defeated player at execution, in single player too): hand 1 surrenders on tick 10, after its road plan of that tick. Its orders up to the surrender run (a hand's commands of a tick apply in issue order, and the surrender refuses the ones after it at once): the walk of tick 0, the road plans of ticks 0 and 10. From tick 11 its walk, its new road plan and its removal of a plan change nothing. Hand 0, which won on tick 10, still obeys its walk of tick 20.",
   "seed": 1,
   "explored": "all",
   "localHand": 0,
@@ -38,8 +38,8 @@
   "orders": [
     { "tick": 0, "group": "east", "walk": [33, 3] },
     { "tick": 0, "hand": 1, "fieldPlan": { "kind": "road", "at": [24, 8] } },
-    { "tick": 10, "defeatHand": 1 },
     { "tick": 10, "hand": 1, "fieldPlan": { "kind": "road", "at": [22, 8] } },
+    { "tick": 10, "hand": 1, "surrender": true },
     { "tick": 11, "hand": 1, "fieldPlan": { "kind": "road", "at": [20, 8] } },
     { "tick": 20, "group": "east", "walk": [33, 10] },
     { "tick": 20, "hand": 1, "removeFieldPlan": { "at": [24, 8] } },
