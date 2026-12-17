@@ -46,3 +46,20 @@ TEST_CASE("NoticeLog restore keeps the newest rows and accepts a forged outcome 
     CHECK(log.entries().front().tile.x == 300);
     CHECK_FALSE(log.hasUnseen());
 }
+
+TEST_CASE("Saving a log over a session that already holds notices replaces them", "[game][notices][save]") {
+    NoticeLog log;
+    log.add(kGroup, {.x = 3, .y = 4}, 11);
+    log.addOutcome(2, 22);
+
+    // Save, load (the saved session stays as the save template), save again: the second save equals the
+    // first.
+    kr::content::SaveSession first;
+    kr::game::storeNotices(log, first);
+    kr::content::SaveSession second = first;
+    kr::game::storeNotices(log, second);
+
+    REQUIRE(first.notices.size() == 2);
+    CHECK(second.notices == first.notices);
+    CHECK(second.noticesUnseen == first.noticesUnseen);
+}

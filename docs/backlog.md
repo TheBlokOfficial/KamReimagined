@@ -96,7 +96,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - (a) The peer keys its intent `p + D`: cheap (about one `host` slice), but D grows to about RTT/100 + margin for everyone, the host included, more than Remake.
   - (b) Remake's per-hand input streams: equal and small lag, but it undoes ADR-0041 decision 1 and rewrites `TurnScheduler`, `TurnInbox`, `TurnBundle`, `SavedTurns`: 2-3 opus slices and a new ADR. D would then use Remake's sum of the two worst pings.
   - Whichever is chosen, `Host::adjustDelay` (8.4d) stays the single place D is set.
-- **B-094** (2026-12-17) Possibly every save made after loading a save carries the notices twice: `Shell::loadMatch` copies `save.session.notices` into the NoticeLog but leaves them in `m_saveTemplate`, and `matchSave` appends the live entries on top. Not reproduced yet.
 - **B-092** (2026-12-14) Phase 8 network gaps left by the phase 7 audit (report `docs/recon/phase7-audit-recon/host-pipeline.md` in git at `50a4190c`); planned for stages 8.1-8.2.
   - `MatchStart` has no room owner, so pause and speed ownership cannot follow it.
   - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player.
