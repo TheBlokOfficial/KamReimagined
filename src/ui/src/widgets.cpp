@@ -696,6 +696,9 @@ namespace kr::ui {
             if (listPress) {
                 m_pressed = m_hovered;
                 m_pressedButton = MouseButton::Left;
+                if (m_controls[m_hovered].kind == ControlKind::Memo) {
+                    m_keyList = kNoControl; // a pressed memo takes the focus: the list greys out
+                }
             }
             if (scrolls(m_pressed) && (listPress || input.isDown(MouseButton::Left))) {
                 pointColumnList(m_pressed, pointerX, pointerY, listPress, result);

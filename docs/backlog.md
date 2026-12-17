@@ -84,7 +84,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-053** (2026-11-21) `scenario_palette` still lives in `data`, against ADR-0022. [ADR-0022](decisions/0022-content-module.md)
 - **B-058** (2026-12-04) Fog test gap: no scenario pins that a house plan on grey ground follows remembered heights (S10).
   - Scenario vocabulary cannot change terrain heights without a plan check, so it needs a key that sets heights at a tick (or houses placed as construction sites) first.
-- **B-059** (2026-12-06) The campaigns page memo (B-022b) should take `m_keyList` off the campaign list when pressed, so its selection turns grey as in Remake.
 - **B-068** (2026-12-07) Fog test gaps left by the AU audit, all partly covered: a house-source mid-match save (only via the `seen_house` scenario), a reject of seen-house rows in Classic fog (the seen-tile-in-Classic reject checks the same thing), and a scenario-level check that an event fires after a load (only the long mission run checks it).
   - Scenario vocabulary `saveAt`/reload would turn the C++ fog-memory cases in `tests/content/fog_hunger_save_test.cpp` into scenario files; the generic runner already saves mid-run.
 - **B-093** (2026-12-14) No rule says when a save version must go up because a saved field changes meaning while the layout stays (phase 7 audit, finding m3). The version test needs a new layout per version, so the rule needs a small decision first.
