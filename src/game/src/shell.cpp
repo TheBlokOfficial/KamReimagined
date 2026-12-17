@@ -270,6 +270,10 @@ namespace kr::game {
                     m_log.log(core::LogLevel::Info, "player of hand {} left the match; the hand is defeated",
                               lost.hand);
                 }
+                if (const std::size_t dropped = m_match->matchHost().dropped(); dropped > m_hostDropped) {
+                    m_log.log(core::LogLevel::Debug, "host dropped {} messages", dropped - m_hostDropped);
+                    m_hostDropped = dropped;
+                }
             }
             if (m_remote) {
                 if (std::optional<Transition> ended = serviceGuestMatch()) {
@@ -1415,6 +1419,7 @@ namespace kr::game {
                 ? MatchScreen::SaveAs([this](const std::string& name, GameSession& running,
                                              const Camera& camera) { return saveAs(name, running, camera); })
                 : MatchScreen::SaveAs{});
+        m_hostDropped = 0;
     }
 
 }

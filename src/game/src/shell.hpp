@@ -217,6 +217,8 @@ namespace kr::game {
         // A network start waits for MatchBegin: the menu's loading page shows instead of the match, built or
         // not (a guest shows it from MatchStart on, before its snapshot arrives).
         bool m_awaitingBegin = false;
+        // The running match host's dropped() count already logged; the log reports only its growth.
+        std::size_t m_hostDropped = 0;
         // The test guest of the open lobby (developer mode only); declared after the lobby so it is destroyed
         // first, while the room still exists.
         std::optional<DevGuest> m_devGuest;

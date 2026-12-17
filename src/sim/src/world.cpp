@@ -1009,6 +1009,15 @@ namespace kr::sim {
             std::visit(
                 [this, &dirty, hand = issued.hand](const auto& c) {
                     if constexpr (kNeedsHand<std::remove_cvref_t<decltype(c)>>) {
+                        // A Lost hand gives no more orders, in solo and multiplayer alike, as in the
+                        // original: its commands are dropped here, at execution, so every machine drops the
+                        // same ones whatever its UI let through. The original's exceptions (speed, saves,
+                        // beacons, message reads) are not world commands, and the hand-less ones (terrain
+                        // edits, DefeatHand) ignore the hand. A hand that lost this tick refuses from the
+                        // next one, as outcomes change only after this loop.
+                        if (handOutcome(hand) == HandOutcome::Lost) {
+                            return;
+                        }
                         apply(hand, c);
                     } else {
                         apply(c, dirty);

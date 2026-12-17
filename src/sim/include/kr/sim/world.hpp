@@ -118,7 +118,8 @@ namespace kr::sim {
         // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
         // enqueued this way is rejected.
         void enqueue(const Command& command);
-        // Collected for the next tick() as issued by `hand`. A group order runs only for a living group owned
+        // Collected for the next tick() as issued by `hand`; a command that needs a hand changes nothing when
+        // `hand` is Lost as the tick runs (handOutcome). A group order runs only for a living group owned
         // by `hand` that acceptsGroupOrder() lets through for the source of the hand's controller (and with
         // the arguments orderGroupWalk() accepts); otherwise it changes nothing. Terrain edits ignore the
         // hand.
@@ -203,8 +204,8 @@ namespace kr::sim {
         // Empty for a hand >= kMaxPlayers.
         [[nodiscard]] std::span<const Goal> goals(std::uint8_t hand) const noexcept;
         // Playing until `hand`'s goals decide it, then Won or Lost for good (HandWon / HandLost in that
-        // tick), or Lost by a DefeatHand command (HandDropped); Playing for a hand >= kMaxPlayers. State:
-        // saved and hashed.
+        // tick), or Lost by a DefeatHand command (HandDropped); Playing for a hand >= kMaxPlayers. A Lost
+        // hand's commands are refused from the next tick on. State: saved and hashed.
         [[nodiscard]] HandOutcome handOutcome(std::uint8_t hand) const noexcept;
 
         // Replaces the mission events (ADR-0031), judged in file order right after the goals every tick, and
