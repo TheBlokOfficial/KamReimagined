@@ -199,6 +199,8 @@ namespace kr::game {
         // hand has no outcome and no intents. Call once, before the first enqueue().
         void setViewpoint(const Viewpoint& viewpoint);
         // True when the match has more than one human, whose host refuses the hold.
+        // True for a remote player's session, which has no host of its own.
+        [[nodiscard]] bool isGuest() const noexcept { return m_guest.has_value(); }
         [[nodiscard]] bool multiplayer() const noexcept { return !m_host || m_host->multiplayer(); }
         // The match's host, for a host::PeerRouter that hands the remote players over to it; it lives as
         // long as the session and moves with it. Not for a guest session, which has none.

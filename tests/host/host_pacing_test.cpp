@@ -169,6 +169,24 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand is left onc
     CHECK(host.requestPause(kOwner, kr::host::PauseSource::Hold, true, world));
 }
 
+// ADR-0044: a quitting guest sends Surrender, then its link closes; both land in one turn, the surrender
+// first, so every machine shows "was defeated!" before "has quit".
+TEST_CASE("a Surrender sent before the link closes is sealed before the hand's departure", "[host]") {
+    auto red = kr::net::makeLoopbackPair(0, kRed);
+    Host host(kr::host::TurnScheduler(1, 0));
+    host.addPeer(*red.first, kRed, 1, true);
+
+    host.receive(kRed, kr::net::Intent{.clientSeq = 1, .command = kr::sim::Surrender{}});
+    CHECK(host.peerLost(kRed));
+    const std::vector<kr::host::SealedTurn> sealed = host.seal(0);
+    REQUIRE(sealed.size() == 1);
+    REQUIRE(sealed[0].commands.size() == 2);
+    CHECK(std::holds_alternative<kr::sim::Surrender>(sealed[0].commands[0].issued.command));
+    CHECK(sealed[0].commands[0].issued.hand == 1);
+    REQUIRE(std::holds_alternative<kr::sim::HandLeft>(sealed[0].commands[1].issued.command));
+    CHECK(std::get<kr::sim::HandLeft>(sealed[0].commands[1].issued.command).target == 1);
+}
+
 // docs/design/multiplayer.md: only the host reports a hand as left; a peer's or a controller's HandLeft is
 // dropped, and losing a peer that only watched seals nothing. A Surrender is the player's own: sealed under
 // the hand the host stamps on the peer, never one the message could name.
