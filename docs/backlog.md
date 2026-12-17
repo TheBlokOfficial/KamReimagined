@@ -92,6 +92,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-091** (2026-12-14) ccache hits only ~40% between agent slots because test sources embed absolute `__FILE__` paths; `-ffile-prefix-map` did not help. [measurements](research/tech-stack/build-speed.md)
 - **B-083** (2026-12-09) HD animations: instead of importing Remake's `.rxa`/`interp.dat` sub-frames (blocked by ADR-0003 pt 6), generate our own in-between frames procedurally at import time from the original sprites (owner: Remake's were generated, not hand-drawn). Needs research on how Remake made them and a method that fits the palette and the import pipeline. [cost study](recon/smooth-anim-recon/research.md)
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
+- **B-094** (2026-12-17) Possibly every save made after loading a save carries the notices twice: `Shell::loadMatch` copies `save.session.notices` into the NoticeLog but leaves them in `m_saveTemplate`, and `matchSave` appends the live entries on top. Not reproduced yet.
 - **B-092** (2026-12-14) Phase 8 network gaps left by the phase 7 audit (report `docs/recon/phase7-audit-recon/host-pipeline.md` in git at `50a4190c`); planned for stages 8.1-8.2.
   - `MatchStart` has no room owner, so pause and speed ownership cannot follow it.
   - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player.
