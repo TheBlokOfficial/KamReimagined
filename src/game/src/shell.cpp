@@ -917,6 +917,9 @@ namespace kr::game {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
         }
         m_match->setGuestWaited(m_remote->waitedHands());
+        if (const std::optional<int> speed = m_remote->hostSpeed()) {
+            m_match->setGuestSpeed(*speed);
+        }
         if (const std::optional<net::DesyncNotice> desync = m_remote->takeDesync()) {
             reportDesync(*desync);
         }

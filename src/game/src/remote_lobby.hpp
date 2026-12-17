@@ -83,6 +83,9 @@ namespace kr::game {
         // The hands the host last said it waits for (net::Waiting); empty: nobody, or none said yet. A
         // MatchStart that seats this guest clears it.
         [[nodiscard]] const std::vector<std::uint8_t>& waitedHands() const noexcept { return m_waited; }
+        // The speed in tenths the host last announced (net::GameSpeed); empty until it announces one, so the
+        // match keeps the speed it started at.
+        [[nodiscard]] std::optional<int> hostSpeed() const noexcept { return m_hostSpeed; }
         [[nodiscard]] net::Transport& transport() noexcept { return *m_link.transport; }
         [[nodiscard]] net::PeerId hostPeer() const noexcept { return m_link.host; }
 
@@ -108,6 +111,7 @@ namespace kr::game {
         std::vector<net::TurnBundle> m_turns;
         std::optional<net::DesyncNotice> m_desync;
         std::vector<std::uint8_t> m_waited;
+        std::optional<int> m_hostSpeed;
     };
 
 }

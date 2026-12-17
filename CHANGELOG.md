@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In a multiplayer match the host can change the game speed with F5-F8 and the guests follow it; the lobby speed stays the default and guests cannot change it.
+
 - In a multiplayer match the host can pause with P at any time and the pause stops the match for everyone; guests cannot pause and see the waiting window naming the host.
 
 - In a multiplayer match the speed clock shows only while the game speed differs from the speed set in the lobby. F5 returns to the lobby speed, and pressing F6-F8 again at its own speed returns to the lobby speed too (x1 in single player, as before).

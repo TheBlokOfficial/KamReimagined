@@ -154,7 +154,7 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand is left onc
 
     // Red still plays, so the owner is not the last human.
     CHECK(host.multiplayer());
-    CHECK_FALSE(host.requestSpeed(kOwner, 20, world));
+    CHECK(host.requestSpeed(kOwner, 20)); // the speed has no human gate
     CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Results, true, world));
     CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Hold, true, world));
 
@@ -164,7 +164,7 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand is left onc
     REQUIRE(world.handOutcome(1) == kr::sim::HandOutcome::Playing);
     REQUIRE(world.handOutcome(2) == kr::sim::HandOutcome::Playing);
     CHECK(host.multiplayer());
-    CHECK(host.requestSpeed(kOwner, 20, world));
+    CHECK(host.requestSpeed(kOwner, 20));
     CHECK(host.requestPause(kOwner, kr::host::PauseSource::Key, true, world));
     CHECK(host.requestPause(kOwner, kr::host::PauseSource::Hold, true, world));
 }

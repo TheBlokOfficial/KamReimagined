@@ -281,7 +281,7 @@ namespace kr::game {
     }
 
     bool GameSession::requestSpeed(int tenths) {
-        return m_host && m_host->requestSpeed(kPlayerPeer, tenths, m_world);
+        return m_host && m_host->requestSpeed(kPlayerPeer, tenths);
     }
 
     void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,
