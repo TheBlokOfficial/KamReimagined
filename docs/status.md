@@ -68,7 +68,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa: komunikat `Waiting{hands}`, protokół 8 | 650/200 | | | |
 | 8.3d | 8.3 | Koszt `hashState` na największej mapie, decyzja o kadencji ([mapa](recon/phase8-recon/8.3-map.md)) | 2000/150 | w toku | 194 | |
 | 8.3a | 8.3 | Komunikaty `StateHash` i `DesyncNotice`, pierścień hashy i porównanie u hosta | 3000/700 | | | |
-| 8.3b | 8.3 | Hash co 10 tików u każdego, zamrożenie i komunikat o rozjeździe w nakładce zatrzymania; tekst do akceptacji właściciela | 6000/600 | | | |
+| 8.3b | 8.3 | Hash co 10 tików u każdego, zamrożenie i komunikat o rozjeździe w nakładce zatrzymania, tylko Wyjście; tekst „Desync detected at tick N. Diagnostic save: <path>” (właściciel 17.12) | 6000/600 | | | |
 | 8.3c | 8.3 | Zapis diagnostyczny przy rozjeździe, ścieżka w komunikacie i logu | 4000/300 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
