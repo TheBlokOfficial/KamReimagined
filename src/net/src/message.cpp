@@ -454,6 +454,8 @@ namespace kr::net {
             for (const std::uint8_t hand : waiting->hands) {
                 writer.writeU8(hand);
             }
+        } else if (const auto* speed = std::get_if<GameSpeed>(&message)) {
+            writer.writeU8(speed->tenths);
         }
         return writer.takeBuffer();
     }
@@ -525,6 +527,14 @@ namespace kr::net {
         }
         case 19:
             return decodeWaiting(reader);
+        case 20: {
+            GameSpeed speed;
+            speed.tenths = reader.readU8();
+            if (speed.tenths == 0) {
+                return std::nullopt;
+            }
+            return finish(reader, speed);
+        }
         default:
             return std::nullopt;
         }

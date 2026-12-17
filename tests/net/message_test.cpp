@@ -476,7 +476,24 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(StateHash{})[1] == std::byte{17});
     CHECK(bytesOf(DesyncNotice{})[1] == std::byte{18});
     CHECK(bytesOf(Waiting{})[1] == std::byte{19});
-    CHECK(kProtocolVersion == 10);
+    CHECK(bytesOf(GameSpeed{})[1] == std::byte{20});
+    CHECK(kProtocolVersion == 11);
+}
+
+TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
+    for (const std::uint8_t tenths : {std::uint8_t{1}, std::uint8_t{100}, std::uint8_t{255}}) {
+        const auto decoded = decodeMessage(bytesOf(GameSpeed{.tenths = tenths}));
+        REQUIRE(decoded.has_value());
+        const auto* speed = std::get_if<GameSpeed>(&*decoded);
+        REQUIRE(speed != nullptr);
+        CHECK(speed->tenths == tenths);
+    }
+    CHECK_FALSE(decodeMessage(bytesOf(GameSpeed{.tenths = 0})).has_value());
+    std::vector<std::byte> bytes = bytesOf(GameSpeed{.tenths = 15});
+    bytes.push_back(std::byte{0});
+    CHECK_FALSE(decodeMessage(bytes).has_value());
+    bytes.resize(bytes.size() - 2);
+    CHECK_FALSE(decodeMessage(bytes).has_value());
 }
 
 TEST_CASE("Waiting round trips its hands and refuses a bad hand or count", "[net]") {

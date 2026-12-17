@@ -101,6 +101,8 @@ namespace kr::game {
             m_turns.push_back(std::move(*turn));
         } else if (auto* waiting = std::get_if<net::Waiting>(&*message)) {
             m_waited = std::move(waiting->hands);
+        } else if (const auto* speed = std::get_if<net::GameSpeed>(&*message)) {
+            m_hostSpeed = static_cast<int>(speed->tenths);
         } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
             if (!m_desync) {
                 m_desync = *desync;

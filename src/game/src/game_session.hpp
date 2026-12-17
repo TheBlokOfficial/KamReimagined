@@ -109,6 +109,13 @@ namespace kr::game {
         // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), x1 at every start.
         bool requestSpeed(int tenths);
         [[nodiscard]] int speed() const noexcept { return m_host ? m_host->speed() : m_guestSpeed; }
+        // A guest: the speed the host announced (net::GameSpeed); a value below 1 is ignored. Ignored on a
+        // host.
+        void setGuestSpeed(int tenths) noexcept {
+            if (tenths > 0) {
+                m_guestSpeed = tenths;
+            }
+        }
         // The speed the match started at (the lobby's in a network match, x1 in single player): the speed
         // F5 returns to and the one the speed indicator stays hidden at.
         [[nodiscard]] int startSpeed() const noexcept { return m_startSpeed; }

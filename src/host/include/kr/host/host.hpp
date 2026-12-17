@@ -124,13 +124,11 @@ namespace kr::host {
         // Hold, the stop after the local result, needs exactly one human peer still in the match. A lost peer
         // never counts. True when the source is now as asked.
         bool requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world);
-        // Sets the game speed to `tenths` of a multiplier (10 = x1), any positive value. Refused unless
-        // `peer` is the owner, at most one human peer still in the match is undefeated on `world` and no
-        // paced peer is still in the match (nothing tells a remote peer of the change, defeated or not).
-        // Remake also forces the speed back to x1 when a second undefeated human makes the gate close; that
-        // needs a second human, which no match has before remote peers exist. True when the speed is now
-        // `tenths`.
-        bool requestSpeed(net::PeerId peer, int tenths, const sim::World& world);
+        // Sets the game speed to `tenths` of a multiplier (10 = x1), 1..255. Refused unless `peer` is the
+        // owner, so a guest cannot change it; the host's change holds with any number of humans. A changed
+        // speed is sent to every peer that is not lost (net::GameSpeed), so each paces its loop by it. True
+        // when the speed is now `tenths`.
+        bool requestSpeed(net::PeerId peer, int tenths);
         // Sets the game speed to `tenths` without the owner and human gates of requestSpeed(), for the
         // speed a match starts at; a value below 1 is ignored.
         void setSpeed(int tenths) noexcept;

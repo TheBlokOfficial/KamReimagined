@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 10;
+    inline constexpr std::uint8_t kProtocolVersion = 11;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -284,11 +284,18 @@ namespace kr::net {
         std::vector<std::uint8_t> hands;
     };
 
+    // The host tells the guests the game speed it now runs the match at, in tenths of normal (1..255; the
+    // fastest key is 100, so this is not the lobby's kMaxSpeedTenths). It paces only the guest's loop and
+    // never enters a turn, so it needs no tick to take effect at.
+    struct GameSpeed {
+        std::uint8_t tenths = 10;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
-    using Message =
-        std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
-                     MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
-                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice, Waiting>;
+    using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
+                                 LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
+                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone, JoinAccepted,
+                                 StateHash, DesyncNotice, Waiting, GameSpeed>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).

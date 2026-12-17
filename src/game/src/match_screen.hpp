@@ -111,6 +111,8 @@ namespace kr::game {
         bool pushTurn(net::TurnBundle bundle) { return m_session.pushTurn(std::move(bundle)); }
         // A guest's match: the hands the host says it waits for (GameSession::setGuestWaited()).
         void setGuestWaited(std::vector<std::uint8_t> hands) { m_session.setGuestWaited(std::move(hands)); }
+        // A guest's match: the speed the host announced (GameSession::setGuestSpeed()).
+        void setGuestSpeed(int tenths) noexcept { m_session.setGuestSpeed(tenths); }
         // Writes the frozen session as a diagnostic save, with the player's camera; the file's path, empty
         // when it could not be written. The shell's.
         using DiagnosticSave = std::function<std::string(const GameSession& session, const Camera& camera)>;

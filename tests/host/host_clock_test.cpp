@@ -54,24 +54,23 @@ TEST_CASE("only the owner pauses or changes the speed; clearing a pause is never
     CHECK_FALSE(host.requestPause(kOwner, PauseSource::Key, true, world)); // no owner yet
     host.setOwner(kOwner);
     CHECK_FALSE(host.requestPause(kOther, PauseSource::Key, true, world));
-    CHECK_FALSE(host.requestSpeed(kOther, 30, world));
+    CHECK_FALSE(host.requestSpeed(kOther, 30));
     CHECK(host.speed() == kr::host::kNormalSpeed);
     CHECK_FALSE(host.paused());
 
     REQUIRE(host.requestPause(kOwner, PauseSource::Key, true, world));
     CHECK(host.paused(PauseSource::Key));
     CHECK(host.scheduler().held());
-    CHECK(host.requestSpeed(kOwner, 30, world)); // also during the pause
+    CHECK(host.requestSpeed(kOwner, 30)); // also during the pause
     CHECK(host.speed() == 30);
     CHECK(host.requestPause(kOther, PauseSource::Key, false, world));
     CHECK_FALSE(host.paused());
     CHECK_FALSE(host.scheduler().held());
 }
 
-TEST_CASE(
-    "the owner's key pause is ungated; results pause and speed need at most one undefeated human, the hold "
-    "exactly one human",
-    "[host]") {
+TEST_CASE("the owner's key pause is ungated; results pause needs at most one undefeated human, the hold "
+          "exactly one human",
+          "[host]") {
     const kr::sim::World world = playingWorld();
     auto red = kr::net::makeLoopbackPair(0, kOwner);
     auto blue = kr::net::makeLoopbackPair(0, kOther);
@@ -84,7 +83,7 @@ TEST_CASE(
         host.setOwner(kOwner);
         CHECK(host.requestPause(kOwner, PauseSource::Hold, true, world));
         CHECK(host.requestPause(kOwner, PauseSource::Results, true, world));
-        CHECK(host.requestSpeed(kOwner, 20, world));
+        CHECK(host.requestSpeed(kOwner, 20));
         CHECK(host.requestPause(kOwner, PauseSource::Hold, false, world));
         CHECK(host.scheduler().held()); // Results still pauses
         CHECK(host.requestPause(kOwner, PauseSource::Results, false, world));
@@ -97,8 +96,21 @@ TEST_CASE(
         host.setOwner(kOwner);
         CHECK_FALSE(host.requestPause(kOwner, PauseSource::Results, true, world));
         CHECK_FALSE(host.requestPause(kOwner, PauseSource::Hold, true, world));
-        CHECK_FALSE(host.requestSpeed(kOwner, 20, world));
-        CHECK(host.speed() == kr::host::kNormalSpeed);
+        CHECK(host.requestSpeed(kOwner, 20)); // the speed has no human gate
+        CHECK(host.speed() == 20);
+        CHECK_FALSE(host.requestSpeed(kOther, 30));
+        CHECK(host.speed() == 20);
+        // Every peer is told of the change once, and of nothing refused or unchanged.
+        CHECK(host.requestSpeed(kOwner, 20));
+        for (kr::net::Transport* end : {red.second.get(), blue.second.get()}) {
+            const auto received = end->poll();
+            REQUIRE(received.size() == 1);
+            const auto decoded = kr::net::decodeMessage(received[0].bytes);
+            REQUIRE(decoded.has_value());
+            const auto* speed = std::get_if<kr::net::GameSpeed>(&*decoded);
+            REQUIRE(speed != nullptr);
+            CHECK(speed->tenths == 20);
+        }
         CHECK_FALSE(host.paused());
         CHECK_FALSE(host.scheduler().held());
     }
