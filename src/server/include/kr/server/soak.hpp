@@ -23,6 +23,8 @@ namespace kr::server {
         std::uint64_t hashEvery = 10;  // a hash line at every tick count divisible by this; 0 = none
         std::filesystem::path logFile; // the log file, truncated per run; empty = console only
         bool dynamicFog = false;
+        bool benchHash =
+            false; // time the state hash against the tick on every tick and log a summary at the end
     };
 
     struct ParsedOptions {
@@ -35,9 +37,9 @@ namespace kr::server {
     [[nodiscard]] std::string_view usage() noexcept;
 
     // Parses the arguments after the program name: --data-dir <dir>, --map <file>, --seed <u64>,
-    // --ticks <u64>, --hash-every <u64 >= 1>, --log <file>, --dynamic-fog, --help. A flag left out keeps its
-    // value from `defaults`. An unknown flag, a missing or malformed value, or a zero --hash-every is an
-    // error naming the argument.
+    // --ticks <u64>, --hash-every <u64 >= 1>, --log <file>, --dynamic-fog, --bench-hash, --help. A flag left
+    // out keeps its value from `defaults`. An unknown flag, a missing or malformed value, or a zero
+    // --hash-every is an error naming the argument.
     [[nodiscard]] ParsedOptions parseOptions(std::span<const std::string_view> args,
                                              const SoakOptions& defaults);
 
@@ -54,7 +56,9 @@ namespace kr::server {
     // Loads the data, assembles the mission of `options` and ticks it to options.ticks: a start line, a hash
     // line every options.hashEvery ticks, an end line, and the assembly's notes as warnings, all to `log`.
     // A load or assembly failure is logged as an error and returns ok = false. Deterministic: the same
-    // options and data give the same lines.
+    // options and data give the same lines. With benchHash, every tick is also timed with the wall clock (the
+    // tick without its hash, and the hash alone), and two "event=bench" lines at the end give the median and
+    // maximum in microseconds over all ticks and over the last quarter; those lines vary from run to run.
     [[nodiscard]] SoakResult runSoak(const SoakOptions& options, core::Logger& log);
 
 }
