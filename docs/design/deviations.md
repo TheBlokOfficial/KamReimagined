@@ -101,6 +101,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#99 Pauza w multiplayerze: tylko host, zatrzymuje wszystkich:** w multiplayerze klawisz P działa tylko u hosta i zatrzymuje mecz u wszystkich graczy, także gdy jest kilku żywych ludzi; goście nie mogą pauzować i widzą ekran oczekiwania z imieniem hosta. W Remake'u pauza działa tylko przy najwyżej jednym niepokonanym graczu-człowieku. Pauza na ekranie wyników (po własnym zwycięstwie lub porażce) działa jak w Remake'u: tylko przy najwyżej jednym niepokonanym człowieku, więc czytanie statystyk nie zatrzymuje trwającego meczu. Decyzja właściciela 17.12.
 <a id="d100"></a>
 - **#100 Prędkość gry w multiplayerze zmienia host:** w multiplayerze host może zmieniać prędkość gry w trakcie meczu (F5-F8), także gdy jest kilku żywych ludzi, a goście przejmują ją od hosta i sami jej nie zmieniają. Domyślna jest prędkość ustawiona w lobby i przy niej zegar prędkości się nie pokazuje; zegar pojawia się tylko, gdy prędkość różni się od lobbyjnej (u wszystkich graczy), a F5 oraz ponowne F6-F8 wracają do prędkości z lobby. W Remake'u prędkość ustala lobby, a w meczu zmienia ją tylko host przy najwyżej jednym niepokonanym graczu-człowieku. Decyzja właściciela 17.12.
+<a id="d101"></a>
+- **#101 Serwer dedykowany bez pokoi:** jeden proces serwera prowadzi jedno lobby i jeden mecz; w Remake'u serwer ma do 16 pokoi. Pokoje znikają także z miejsc, które je dziś oferują. Serwer i gry utworzone lokalnie ogłaszają się na liście serwerów w grze (beacon LAN, etap 8.6). Kod serwera nie blokuje późniejszej budowy na Linuksie i w Dockerze (B-096): bez API tylko pod Windows poza modułem `platform`, cel serwera bez renderera, UI i dźwięku. Decyzja właściciela 17.12.
 
 ## Gospodarka
 
