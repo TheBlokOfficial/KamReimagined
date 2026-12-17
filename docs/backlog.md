@@ -96,9 +96,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - (b) Remake's per-hand input streams: equal and small lag, but it undoes ADR-0041 decision 1 and rewrites `TurnScheduler`, `TurnInbox`, `TurnBundle`, `SavedTurns`: 2-3 opus slices and a new ADR. D would then use Remake's sum of the two worst pings.
   - Whichever is chosen, `Host::adjustDelay` (8.4d) stays the single place D is set.
 - **B-092** (2026-12-14) Phase 8 network gaps left by the phase 7 audit (report `docs/recon/phase7-audit-recon/host-pipeline.md` in git at `50a4190c`); planned for stages 8.1-8.2.
-  - `MatchStart` has no room owner, so pause and speed ownership cannot follow it.
   - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player.
-  - MP outcome lines name hands by `handOwnerName`, not nicknames, because `MatchStart` carries none.
+  - MP outcome lines name hands by `handOwnerName`, not nicknames (e.g. `match_screen.cpp` ~422); `MatchStart` slots now carry the nickname, so this is unblocked.
 
 ## Campaigns and events
 
