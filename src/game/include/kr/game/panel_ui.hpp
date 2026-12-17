@@ -131,15 +131,20 @@ namespace kr::game {
     // acted on now.
     inline constexpr std::uint32_t kWaitCountdownText = 608;
     inline constexpr std::uint32_t kWaitAllowedText = 609;
+    // The host's Drop button (also the Yes of its question) and the question.
+    inline constexpr std::uint32_t kWaitDropText = 607;
+    inline constexpr std::uint32_t kWaitDropConfirmText = 613;
 
     // Seconds the countdown line counts from, the time after which the host may act on a wait.
     inline constexpr std::int32_t kWaitCountdownSeconds = 15;
 
     // What the waiting overlay shows besides its fixed texts: the nicknames of the awaited players, joined
-    // with ", " (empty: none known), and the countdown's whole seconds left (0: the time has passed).
+    // with ", " (empty: none known), the countdown's whole seconds left (0: the time has passed) and whether
+    // this machine may drop the awaited players (the host's; the button shows once the time has passed).
     struct WaitInfo {
         std::string names;
         std::int32_t secondsLeft = kWaitCountdownSeconds;
+        bool canDrop = false;
     };
 
     // The nicknames of `hands`, in that order, joined with ", "; `names` is indexed by hand. A hand with no
@@ -555,6 +560,9 @@ namespace kr::game {
             return choice;
         }
 
+        // The waiting overlay's Drop question answered with Yes since the last call, once.
+        [[nodiscard]] bool takeDropRequest() noexcept { return std::exchange(m_dropRequested, false); }
+
         // The track name on the menu page; blank shows "-" (no music), as Remake does.
         void setTrackTitle(const std::string& title);
         // The track buttons since the last call, once: +1 next, -1 previous, 0 none.
@@ -671,7 +679,9 @@ namespace kr::game {
         HoldChoice m_holdChoice = HoldChoice::None;
         ui::HaltOverlay m_wait;
         ui::HaltOverlay m_desync;
-        bool m_waitConfirming = false;                // the Quit question is up instead of the Quit button
+        bool m_waitConfirming = false; // a question is up instead of the Quit and Drop buttons
+        bool m_waitDropping = false;   // the question up is the Drop one, not the Quit one
+        bool m_dropRequested = false;
         ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
         ui::ControlId m_resultsWall = ui::kNoControl;
         ui::ControlId m_resultsBackground = ui::kNoControl;

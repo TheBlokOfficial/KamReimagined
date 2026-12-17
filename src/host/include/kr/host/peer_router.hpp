@@ -102,6 +102,13 @@ namespace kr::host {
         // to Lobby. Nothing outside Match.
         void endMatch();
 
+        // In Match, the host's player drops a handed-over peer that stalls the match: disconnects it with
+        // Kicked, removes it from the room and unhooks it from the match's Host (Host::peerLost), so the
+        // turn gate no longer waits for it and its hand leaves like a disconnected one's; the outcome of the
+        // hand comes from the simulation alone. The transport's later Disconnected for it changes nothing
+        // more. False, doing nothing, outside Match, for a peer that was not handed over or already lost.
+        bool dropPeer(net::PeerId peer);
+
         [[nodiscard]] RouterPhase phase() const noexcept { return m_phase; }
 
         // Takes the peers lost since the last call, in the order their endpoints reported them.

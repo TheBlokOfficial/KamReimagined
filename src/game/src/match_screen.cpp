@@ -439,6 +439,7 @@ namespace kr::game {
                 const std::vector<std::uint8_t> hands = m_session.waitedHands();
                 wait.names = joinWaitNames(hands, m_playerNames);
                 wait.secondsLeft = waitSecondsLeft(frame.nowNs - *m_waitStartNs);
+                wait.canDrop = !m_session.isGuest();
             } else {
                 m_waitStartNs.reset();
             }
@@ -482,6 +483,12 @@ namespace kr::game {
         // GameResult).
         if (m_ui != nullptr && m_loadPath.empty()) {
             m_loadPath = m_ui->panel().takeLoadRequest();
+        }
+        // The players awaited at the moment of the Yes, not of the question (Remake's behaviour).
+        if (m_ui != nullptr && m_ui->panel().takeDropRequest() && !m_session.isGuest()) {
+            const std::vector<host::LostPeer> waited =
+                m_session.host().waitedPeers(m_session.world().tickCount());
+            m_dropped.insert(m_dropped.end(), waited.begin(), waited.end());
         }
         const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
         if (menuChoice == MenuChoice::Quit) {

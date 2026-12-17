@@ -97,6 +97,14 @@ namespace kr::game {
         void setPlayerNames(std::array<std::string, sim::kMaxPlayers> names) {
             m_playerNames = std::move(names);
         }
+        // The peers the host's player confirmed dropping from the waiting overlay since the last call; the
+        // shell hands them to PeerRouter::dropPeer.
+        [[nodiscard]] std::vector<host::LostPeer> takeDropped() { return std::exchange(m_dropped, {}); }
+        // The nickname of `hand`'s human, empty when unknown (setPlayerNames()).
+        [[nodiscard]] const std::string& playerName(std::uint8_t hand) const {
+            static const std::string kNone;
+            return hand < m_playerNames.size() ? m_playerNames[hand] : kNone;
+        }
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
@@ -228,6 +236,7 @@ namespace kr::game {
         bool m_continued = false;             // Continue (not Back to Menu) ended the match
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
         std::array<std::string, sim::kMaxPlayers> m_playerNames; // nickname per hand; empty: unknown
+        std::vector<host::LostPeer> m_dropped;                   // confirmed drops not yet taken by the shell
         std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
         std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave
         std::optional<MatchResult> m_ended; // Back (or no UI to show the popup) ended the match

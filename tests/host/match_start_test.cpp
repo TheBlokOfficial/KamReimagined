@@ -236,6 +236,40 @@ TEST_CASE("router ends the match for every guest when the host leaves it", "[hos
     CHECK(fixture.router.takeLost().size() == 2);
 }
 
+TEST_CASE("router drops a stalling peer: kicked, unhooked from the gate once, its hand leaves", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host(kr::host::TurnScheduler(fixture.room.matchStart()->inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    static_cast<void>(host.seal(0));
+    fixture.transport.feed(kGuest, TickDone{.ticks = 1});
+    fixture.router.poll(4200);
+    REQUIRE_FALSE(host.mayRun(5));
+    REQUIRE(host.waitedPeers(5).size() == 1);
+    fixture.transport.disconnected.clear();
+
+    CHECK(fixture.router.dropPeer(kOther));
+    CHECK(fixture.transport.disconnected ==
+          std::vector<std::pair<PeerId, std::uint32_t>>{
+              {kOther, packDisconnectData(DisconnectReason::Kicked, kProtocolVersion)}});
+    CHECK(host.mayRun(5));
+    CHECK(host.waitedPeers(5).empty());
+    CHECK_FALSE(fixture.room.seated(kOther));
+    CHECK(host.takeLostPeers().size() == 1);
+    CHECK_FALSE(fixture.router.dropPeer(kOther));
+    CHECK_FALSE(fixture.router.dropPeer(kOwner));
+
+    // The transport's own report adds no second loss, so the hand is sealed out of the match only once.
+    fixture.transport.feed(kOther, ReceivedKind::Disconnected);
+    fixture.router.poll(4300);
+    CHECK(host.takeLostPeers().empty());
+    CHECK(fixture.router.takeLost().size() == 1);
+}
+
 TEST_CASE("router aborts a start for everyone when a joiner fails to load it", "[host]") {
     Fixture fixture;
     fixture.start();
