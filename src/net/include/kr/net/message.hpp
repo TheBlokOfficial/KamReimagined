@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 9;
+    inline constexpr std::uint8_t kProtocolVersion = 10;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -278,11 +278,17 @@ namespace kr::net {
         std::uint64_t peerHash = 0;
     };
 
+    // The host tells the guests which players it waits for before it may run the next tick, as hands (each
+    // below sim::kMaxPlayers, at most that many); empty: nobody is late. Sent when the set changes.
+    struct Waiting {
+        std::vector<std::uint8_t> hands;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
     using Message =
         std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
                      MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
-                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice>;
+                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice, Waiting>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).

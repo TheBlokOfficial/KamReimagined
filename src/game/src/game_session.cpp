@@ -72,6 +72,8 @@ namespace kr::game {
                     hands.push_back(peer.hand);
                 }
             }
+        } else {
+            hands = m_guestWaited;
         }
         return hands;
     }
@@ -120,6 +122,15 @@ namespace kr::game {
                     // Refused with more than one human: the result is kept and the match goes on.
                     static_cast<void>(requestPause(host::PauseSource::Hold, true));
                 }
+            }
+        }
+        if (m_host) {
+            // Every frame, not only while the overlay shows: the empty set that ends the wait must go out
+            // too.
+            std::vector<std::uint8_t> waited = waitedHands();
+            if (waited != m_announcedWaited) {
+                m_host->announceWaiting(waited);
+                m_announcedWaited = std::move(waited);
             }
         }
         return heightChanged;

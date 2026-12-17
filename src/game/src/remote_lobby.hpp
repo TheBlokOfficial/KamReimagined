@@ -80,6 +80,9 @@ namespace kr::game {
         // The host's DesyncNotice of the running match, once: the match is frozen and the caller hands the
         // notice to it. A MatchStart that seats this guest drops one not yet taken.
         [[nodiscard]] std::optional<net::DesyncNotice> takeDesync() { return std::exchange(m_desync, {}); }
+        // The hands the host last said it waits for (net::Waiting); empty: nobody, or none said yet. A
+        // MatchStart that seats this guest clears it.
+        [[nodiscard]] const std::vector<std::uint8_t>& waitedHands() const noexcept { return m_waited; }
         [[nodiscard]] net::Transport& transport() noexcept { return *m_link.transport; }
         [[nodiscard]] net::PeerId hostPeer() const noexcept { return m_link.host; }
 
@@ -104,6 +107,7 @@ namespace kr::game {
         std::optional<GuestAbort> m_abort;
         std::vector<net::TurnBundle> m_turns;
         std::optional<net::DesyncNotice> m_desync;
+        std::vector<std::uint8_t> m_waited;
     };
 
 }

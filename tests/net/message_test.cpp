@@ -475,7 +475,29 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(JoinAccepted{})[1] == std::byte{16});
     CHECK(bytesOf(StateHash{})[1] == std::byte{17});
     CHECK(bytesOf(DesyncNotice{})[1] == std::byte{18});
-    CHECK(kProtocolVersion == 9);
+    CHECK(bytesOf(Waiting{})[1] == std::byte{19});
+    CHECK(kProtocolVersion == 10);
+}
+
+TEST_CASE("Waiting round trips its hands and refuses a bad hand or count", "[net]") {
+    for (const std::vector<std::uint8_t>& hands :
+         {std::vector<std::uint8_t>{}, std::vector<std::uint8_t>{2, 0}}) {
+        const auto decoded = decodeMessage(bytesOf(Waiting{.hands = hands}));
+        REQUIRE(decoded.has_value());
+        const auto* waiting = std::get_if<Waiting>(&*decoded);
+        REQUIRE(waiting != nullptr);
+        CHECK(waiting->hands == hands);
+    }
+    CHECK_FALSE(decodeMessage(bytesOf(Waiting{.hands = {static_cast<std::uint8_t>(kr::sim::kMaxPlayers)}}))
+                    .has_value());
+    CHECK_FALSE(
+        decodeMessage(bytesOf(Waiting{.hands = std::vector<std::uint8_t>(kr::sim::kMaxPlayers + 1, 0)}))
+            .has_value());
+    std::vector<std::byte> bytes = bytesOf(Waiting{.hands = {1}});
+    bytes.push_back(std::byte{0});
+    CHECK_FALSE(decodeMessage(bytes).has_value());
+    bytes.resize(bytes.size() - 2);
+    CHECK_FALSE(decodeMessage(bytes).has_value());
 }
 
 TEST_CASE("StateHash and DesyncNotice round trip and refuse a short or long body", "[net]") {
