@@ -148,9 +148,9 @@ needs a locked queue before a non-thread-safe interface and buys nothing at 10 t
 **Blocking frames and timeouts (Review m4).** The host's Start blocks frames (assembly, save, deflate, its own load,
 section 4); so do a debugger break and, on Windows, dragging the window. ENet drops a peer that acknowledges nothing
 for between its minimum and maximum timeout (5 s and 30 s, the fork's defaults). `EnetTransport` sets
-`enet_peer_timeout` explicitly on every peer once it is connected: minimum 20 s (`kPeerTimeoutMinimumMs`, above the
-15 s the host waits before it may drop a silent peer, near Remake's server `AutoKickTimeout` 20 s,
-`match-network.md:107`) and maximum 30 s (`EnetOptions`); a connect in progress keeps the 5 s default, so a dead address
+`enet_peer_timeout` explicitly on every peer once it is connected: minimum 30 s (`kPeerTimeoutMinimumMs`, well above the
+15 s the host waits before it may drop a silent peer, so the host has about 14 s to do it; Remake's server
+`AutoKickTimeout` is 20 s, `match-network.md:107`) and maximum 30 s (`EnetOptions`); a connect in progress keeps the 5 s default, so a dead address
 fails as fast as before. The debug-build start of
 the largest `MapsMP` map is measured below.
 
