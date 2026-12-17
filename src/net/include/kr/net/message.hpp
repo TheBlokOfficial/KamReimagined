@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 7;
+    inline constexpr std::uint8_t kProtocolVersion = 8;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -262,10 +262,27 @@ namespace kr::net {
         std::uint32_t peer = 0;
     };
 
+    // A peer reports the state hash of its world after a tick: `ticks` is the world's tickCount() after that
+    // tick, `hash` the FNV-1a 64 of the whole saved state at that moment.
+    struct StateHash {
+        std::uint64_t ticks = 0;
+        std::uint64_t hash = 0;
+    };
+
+    // The host tells the peers that the hash `peerHash` of peer `peer` for the world at `ticks` differs from
+    // its own `hostHash`.
+    struct DesyncNotice {
+        std::uint64_t ticks = 0;
+        std::uint64_t hostHash = 0;
+        std::uint32_t peer = 0;
+        std::uint64_t peerHash = 0;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
-    using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
-                                 LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
-                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone, JoinAccepted>;
+    using Message =
+        std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
+                     MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
+                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).
