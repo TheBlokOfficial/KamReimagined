@@ -45,7 +45,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d87"></a>
 - **#87 Brak migracji hosta i pobierania map:** gdy host wyjdzie z gry, każdy klient dostaje automatyczny zapis meczu w uzgodnionym punkcie, z którego mecz można wznowić wczytaniem pod nowym hostem (Remake przekazuje hosta pierwszemu klientowi; nowy host za NAT bywa nieosiągalny z internetu). Mapy muszą być te same u wszystkich; pobieranie mapy od hosta (jest w Remake'u) później, poza fazami 7–8. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d88"></a>
-- **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+- **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Ponieważ rozłączony gracz nie przegrywa (#98), jego gracz czeka bez rozkazów i powrót nie ma czego odwracać. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d89"></a>
 - **#89 Bez czasu pokoju:** czasu pokoju z multiplayera Remake'a nie ma; start wyznacza mapa (bez presetów startu). Poza zakresem, backlog B-088; zamiennik na mapach ze strefami proponuje [#90](#d90). W lobby kontrolka czasu pokoju jest widoczna, ale wyłączona i ustawiona na 0, a suwak prędkości w czasie pokoju wyłączony razem z nią (12.12). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 
@@ -95,6 +95,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#96 Opóźnienie komend gracza zdalnego:** w etapie 8.1 komenda gracza zdalnego wchodzi do gry o ok. jeden RTT później niż komenda gracza na hoście, bo najpierw musi dojść do hosta; w Remake'u opóźnienie jest równe dla wszystkich. Wyrównanie w etapie 8.4 (adaptacyjne D). Decyzja właściciela 14.12 ([ADR-0043](../decisions/0043-network-session-stage-8-1.md)).
 <a id="d97"></a>
 - **#97 Ikony komunikatów pod ekranem zatrzymania:** gdy stan zatrzymujący grę ma przyciski (zwycięstwo, porażka, oczekiwanie na graczy), ikony komunikatów są zablokowane; w Remake'u pozostają klikalne. Pauza klawiszem P nie blokuje niczego. Decyzja właściciela 17.12.
+<a id="d98"></a>
+- **#98 Odejście gracza nie jest porażką, poddanie to jego własna komenda:** gracz, którego połączenie zginęło (limit 20 s) albo którego host wyrzucił, opuszcza blokadę kroków, a mecz toczy się dalej; jego gracz zostaje w świecie bez rozkazów i nie przegrywa, a wszyscy widzą „<nazwa> has quit” (bez „and is defeated”). Wynik meczu pochodzi tylko z symulacji (cele misji) i z komendy `Surrender` wydanej przez rękę gracza; Wyjście z meczu w multiplayerze ją wysyła, więc w dzienniku jest „X was defeated!”, potem „X has quit”. Gracz, którego cel wymaga pokonania odeszłego, wygrywa dopiero po zniszczeniu go albo po jego poddaniu. W Remake'u rozłączenie kończy się porażką nadaną przez hosta. Decyzja właściciela 17.12 ([ADR-0044](../decisions/0044-match-outcome-only-from-sim.md)).
 
 ## Gospodarka
 

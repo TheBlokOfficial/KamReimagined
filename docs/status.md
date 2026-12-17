@@ -48,7 +48,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
-| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 5/7 | w toku |
+| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041, 0044 | 5/9 | w toku |
 | 8.3 Wykrywanie rozjazdu | 0041 | 2/4 | w toku |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
 | 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
@@ -64,8 +64,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.2d2 | 8.2 | Wyrzuć tylko u hosta z potwierdzeniem, `PeerRouter::dropPeer`, wyrzucony gość widzi TX 759, TX 752 tylko w logu; limit czasu 20 s bez zmian (jak w Remake) | 550/170 | | | |
-| 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa: komunikat `Waiting{hands}`, protokół 9 (8 zajęte przez 8.3a) | 650/200 | | | |
+| 8.2r1 | 8.2 | Wynik tylko z sim: `DefeatHand` → `HandLeft` (bez porażki), komenda ręki `Surrender`, `Host::peerLost` bez porażki, `humanCount` bez utraconych; zapis 93, protokół 9; po 8.3b ([mapa](recon/phase8-recon/8.2-surrender-map.md)) | 2000/350 | | | |
+| 8.2r2 | 8.2 | Wyjście w MP wysyła `Surrender`, potem wychodzi | ? | | | |
+| 8.2d2 | 8.2 | Wyrzuć tylko u hosta z potwierdzeniem (wypięcie z bramki, bez porażki), `PeerRouter::dropPeer`, wyrzucony gość widzi TX 759, TX 752 tylko w logu ([mapa](recon/phase8-recon/8.2de-map.md)) | 550/170 | | | |
+| 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa: komunikat `Waiting{hands}`, protokół o jeden wyżej | 650/200 | | | |
 | 8.3b | 8.3 | Hash co 10 tików u każdego ([pomiar](research/tech-stack/state-hash-cost.md)), zamrożenie i komunikat o rozjeździe w nakładce zatrzymania, tylko Wyjście; tekst „Desync detected at tick N. Diagnostic save: <path>” (właściciel 17.12) ([mapa](recon/phase8-recon/8.3-map.md)) | 6000/600 | w toku | 194 | |
 | 8.3c | 8.3 | Zapis diagnostyczny przy rozjeździe, ścieżka w komunikacie i logu | 4000/300 | | | |
 

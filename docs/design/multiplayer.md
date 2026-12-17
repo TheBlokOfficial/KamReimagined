@@ -262,11 +262,14 @@ has no free-placement starts, so we have no such gate. After defeat: "Continue w
 hold; a system line "X was defeated / won" for everyone. Results: the existing results page for the viewpoint's hand in
 phase 7; Remake's MP results tabs later. Rematch: "Back to lobby" from results keeps the lobby state with all slots, map and
 speed, and the start location each player chose before Start (Random stays Random, so the new seed reshuffles it),
-guests not ready, and draws a new seed at the next start (Remake has no rematch button; its MP route back is the vote save). A dropped player
-is defeated (Remake `gicGamePlayerDefeat`, match-end.md:57-62) by a new command `DefeatHand{target}` appended to the
-variant (append-only, `command.hpp:266-267`) with hand `kNoHand`, so it applies after every hand's commands
-(`world.cpp:1001-1003`); only the host issues it. It sets the outcome Lost, stops other hands' goals waiting on the
-target and, as Remake's `AI.Defeat(False)`, shows no defeat line (m4).
+guests not ready, and draws a new seed at the next start (Remake has no rematch button; its MP route back is the vote save).
+The network never decides an outcome ([ADR-0044](../decisions/0044-match-outcome-only-from-sim.md); Remake defeats a
+dropped player with `gicGamePlayerDefeat`, match-end.md:57-62, we do not). A player lost by the timeout or dropped by the
+host leaves the turn gate; his hand stays in the world without orders and keeps its outcome. The host reports it with
+`HandLeft{target}` (index 34, host-only, hand `kNoHand`, so it applies after every hand's commands), which only emits the
+"has quit" event, on the same tick on every machine. Surrender is `Surrender{}` (index 35, no fields), issued by the
+player's own hand: it sets Lost and shows "X was defeated!". Quit in multiplayer sends it, then leaves, so the log reads
+"was defeated" then "has quit".
 
 ## Reconnect
 
@@ -288,7 +291,7 @@ copyable from a Windows build.
 
 ## Security basics
 
-The hand is stamped by the host from the connection; terrain edits and `DefeatHand` from peers are dropped; intents
+The hand is stamped by the host from the connection; terrain edits and `HandLeft` from peers are dropped; intents
 decode through the existing codec that rejects malformed input; a different protocol version or build label refuses
 the join (M6); the sim still validates ownership at apply (`group_order.cpp:471-475`, `world_commands.cpp:25-31`).
 Rate limit per peer and a chat cooldown (Remake 500 ms). No encryption in phase 8 (LAN and IP); tech note §6 for later.
@@ -302,7 +305,7 @@ host in-process over loopback with intents, bundles and the controller set; shar
 end with continue watching and back to lobby; logger; headless host runner (determinism soak on missions, logs).
 
 **Phase 8 (network).** ENet transport and lobby protocol over it, join by IP, LAN beacon, room owner, adaptive delay,
-waiting overlay and drop after 15 s, drop → defeat, hash compare and desync handling, chat, dedicated server executable
+waiting overlay and drop after 15 s, drop → the hand leaves without being defeated (`HandLeft`; surrender is `Surrender`), hash compare and desync handling, chat, dedicated server executable
 (Q3), Linux gate, MP save and return to lobby, replay viewer, reconnect, spectators.
 
 **Phase 10.** The `AI` slot kind with our AI as a controller in the host's set; no host change.
