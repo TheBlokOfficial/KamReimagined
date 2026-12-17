@@ -609,7 +609,8 @@ namespace kr::ui {
         [[nodiscard]] std::int64_t nowMs() const noexcept { return m_nowMs; }
 
         // The list the keyboard drives (Up, Down, PgUp, PgDn, Home, End move the selection, Enter activates
-        // it); kNoControl for none. The owner sets it while its page is shown.
+        // it); kNoControl for none. The owner sets it while its page is shown; pressing a memo clears it, as
+        // the memo takes the focus.
         void setKeyList(ControlId id) noexcept { m_keyList = id; }
 
         // A modal popup: `root` is a panel. While it is set and shown, only its subtree is hit-tested, the
