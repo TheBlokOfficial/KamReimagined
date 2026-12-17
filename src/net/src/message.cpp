@@ -425,6 +425,14 @@ namespace kr::net {
             writer.writeU64(done->ticks);
         } else if (const auto* accepted = std::get_if<JoinAccepted>(&message)) {
             writer.writeU32(accepted->peer);
+        } else if (const auto* state = std::get_if<StateHash>(&message)) {
+            writer.writeU64(state->ticks);
+            writer.writeU64(state->hash);
+        } else if (const auto* notice = std::get_if<DesyncNotice>(&message)) {
+            writer.writeU64(notice->ticks);
+            writer.writeU64(notice->hostHash);
+            writer.writeU32(notice->peer);
+            writer.writeU64(notice->peerHash);
         }
         return writer.takeBuffer();
     }
@@ -479,6 +487,20 @@ namespace kr::net {
             JoinAccepted accepted;
             accepted.peer = reader.readU32();
             return finish(reader, accepted);
+        }
+        case 17: {
+            StateHash state;
+            state.ticks = reader.readU64();
+            state.hash = reader.readU64();
+            return finish(reader, state);
+        }
+        case 18: {
+            DesyncNotice notice;
+            notice.ticks = reader.readU64();
+            notice.hostHash = reader.readU64();
+            notice.peer = reader.readU32();
+            notice.peerHash = reader.readU64();
+            return finish(reader, notice);
         }
         default:
             return std::nullopt;

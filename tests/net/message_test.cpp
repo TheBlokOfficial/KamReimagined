@@ -473,7 +473,40 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(MatchBegin{})[1] == std::byte{14});
     CHECK(bytesOf(TickDone{})[1] == std::byte{15});
     CHECK(bytesOf(JoinAccepted{})[1] == std::byte{16});
-    CHECK(kProtocolVersion == 7);
+    CHECK(bytesOf(StateHash{})[1] == std::byte{17});
+    CHECK(bytesOf(DesyncNotice{})[1] == std::byte{18});
+    CHECK(kProtocolVersion == 8);
+}
+
+TEST_CASE("StateHash and DesyncNotice round trip and refuse a short or long body", "[net]") {
+    const auto hash = decodeMessage(bytesOf(StateHash{.ticks = 0x0102'0304'0506'0708, .hash = ~0ULL - 5}));
+    REQUIRE(hash.has_value());
+    const auto* state = std::get_if<StateHash>(&*hash);
+    REQUIRE(state != nullptr);
+    CHECK(state->ticks == 0x0102'0304'0506'0708);
+    CHECK(state->hash == ~0ULL - 5);
+
+    const auto notice = decodeMessage(
+        bytesOf(DesyncNotice{.ticks = 90, .hostHash = 11, .peer = 0x0A0B'0C0D, .peerHash = 22}));
+    REQUIRE(notice.has_value());
+    const auto* desync = std::get_if<DesyncNotice>(&*notice);
+    REQUIRE(desync != nullptr);
+    CHECK(desync->ticks == 90);
+    CHECK(desync->hostHash == 11);
+    CHECK(desync->peer == 0x0A0B'0C0D);
+    CHECK(desync->peerHash == 22);
+
+    for (const Message& message :
+         {Message{StateHash{.ticks = 1, .hash = 2}},
+          Message{DesyncNotice{.ticks = 1, .hostHash = 2, .peer = 3, .peerHash = 4}}}) {
+        const std::vector<std::byte> bytes = bytesOf(message);
+        for (std::size_t length = 0; length < bytes.size(); ++length) {
+            CHECK_FALSE(decodeMessage(std::span(bytes).first(length)).has_value());
+        }
+        std::vector<std::byte> longer = bytes;
+        longer.push_back(std::byte{0});
+        CHECK_FALSE(decodeMessage(longer).has_value());
+    }
 }
 
 TEST_CASE("JoinAccepted round trips its peer id and refuses a short or long body", "[net]") {

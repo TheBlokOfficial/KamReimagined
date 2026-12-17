@@ -74,6 +74,21 @@ namespace kr::host {
                 sender->ticksDone = std::max(sender->ticksDone, done->ticks);
                 return;
             }
+            if (const auto* state = std::get_if<net::StateHash>(&message);
+                state != nullptr && sender->paced) {
+                const auto own = std::ranges::find(m_ownHashes, state->ticks, &OwnHash::ticks);
+                if (own != m_ownHashes.end()) {
+                    compareHash(peer, *own, state->hash);
+                } else if (m_ownHashes.empty() || state->ticks > m_ownHashes.back().ticks) {
+                    if (m_pendingHashes.size() == kMaxPendingHashes) {
+                        m_pendingHashes.erase(m_pendingHashes.begin());
+                    }
+                    m_pendingHashes.push_back({.peer = peer, .ticks = state->ticks, .hash = state->hash});
+                } else {
+                    ++m_dropped; // older than the ring, or a tick the host never recorded
+                }
+                return;
+            }
             const auto* intent = std::get_if<net::Intent>(&message);
             if (intent != nullptr && sender->hand != sim::kNoHand && !isHostOnly(intent->command)) {
                 m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
@@ -81,6 +96,37 @@ namespace kr::host {
             }
         }
         ++m_dropped;
+    }
+
+    void Host::compareHash(net::PeerId peer, const OwnHash& own, std::uint64_t peerHash) {
+        if (own.hash != peerHash) {
+            m_desyncs.push_back(
+                {.ticks = own.ticks, .hostHash = own.hash, .peer = peer, .peerHash = peerHash});
+        }
+    }
+
+    void Host::recordHash(std::uint64_t ticks, std::uint64_t hash) {
+        if (!m_ownHashes.empty() && ticks <= m_ownHashes.back().ticks) {
+            return;
+        }
+        m_ownHashes.push_back({.ticks = ticks, .hash = hash});
+        if (m_ownHashes.size() > kHashRing) {
+            m_ownHashes.pop_front();
+        }
+        // A pending hash is for a tick at or after the previous newest one; it is either this tick (compare),
+        // a later one (keep) or a tick the host skipped (drop).
+        const OwnHash& own = m_ownHashes.back();
+        std::erase_if(m_pendingHashes, [&](const PendingHash& pending) {
+            if (pending.ticks == own.ticks) {
+                compareHash(pending.peer, own, pending.hash);
+                return true;
+            }
+            return pending.ticks < own.ticks;
+        });
+    }
+
+    std::vector<net::DesyncNotice> Host::takeDesyncs() {
+        return std::exchange(m_desyncs, {});
     }
 
     bool Host::mayRun(std::uint64_t tickCount) const noexcept {
