@@ -174,14 +174,7 @@ namespace kr::game {
             save.world = sim::saveWorld(session.world());
             save.controllers = session.savedControllers();
             save.session.deletedMessages = session.deletedMessages();
-            for (const NoticeLog::Entry& entry : session.notices().entries()) {
-                save.session.notices.push_back({.group = entry.group,
-                                                .house = entry.house,
-                                                .tile = entry.tile,
-                                                .text = entry.text,
-                                                .read = entry.read});
-            }
-            save.session.noticesUnseen = session.notices().hasUnseen();
+            storeNotices(session.notices(), save.session);
             return save;
         }
 

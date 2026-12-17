@@ -33,6 +33,18 @@ namespace kr::game {
         m_unseen = unseen;
     }
 
+    void storeNotices(const NoticeLog& log, content::SaveSession& session) {
+        session.notices.clear();
+        for (const NoticeLog::Entry& entry : log.entries()) {
+            session.notices.push_back({.group = entry.group,
+                                       .house = entry.house,
+                                       .tile = entry.tile,
+                                       .text = entry.text,
+                                       .read = entry.read});
+        }
+        session.noticesUnseen = log.hasUnseen();
+    }
+
     void NoticeLog::markRead(std::size_t row) noexcept {
         if (row < m_entries.size()) {
             m_entries[row].read = true;

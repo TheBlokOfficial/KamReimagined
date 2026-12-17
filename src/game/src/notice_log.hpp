@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/save_file.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/group.hpp>
@@ -62,5 +63,9 @@ namespace kr::game {
         std::vector<Entry> m_entries;
         bool m_unseen = false;
     };
+
+    // Writes `log` into `session` as its message log, replacing whatever the session held: a save template
+    // that came from a loaded file still carries the notices it was loaded with.
+    void storeNotices(const NoticeLog& log, content::SaveSession& session);
 
 }
