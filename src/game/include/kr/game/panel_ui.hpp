@@ -430,10 +430,10 @@ namespace kr::game {
         // Shows the ratios page for `model`, or hides it for none; otherwise as showStats().
         void showRatios(const ui::RatiosPanelModel* model);
 
-        // The speed indicator: the clock, the speed label and the game time, shown while `speed` is not x1.
-        // `realNs` is a monotonic real-time clock (not scaled by the speed) that turns the clock and paces
-        // the time label.
-        void showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs);
+        // The speed indicator: the clock, the speed label and the game time, shown while `speed` is not
+        // `quietSpeed` (the speed the match started at). `realNs` is a monotonic real-time clock (not scaled
+        // by the speed) that turns the clock and paces the time label.
+        void showSpeed(int speed, int quietSpeed, std::int64_t tickCount, std::int64_t realNs);
 
         // Shows the overlay of `state` and hides the other two, so one dim and one banner are ever on screen.
         // Pause: `pauseBlocking` dims the window and takes the pointer from everything below it, without it

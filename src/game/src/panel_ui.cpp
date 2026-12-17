@@ -779,8 +779,8 @@ namespace kr::game {
         m_house.apply(m_tree, m_texts, model, m_flagFrame);
     }
 
-    void PanelUi::showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs) {
-        const bool shown = speed != kNormalSpeed;
+    void PanelUi::showSpeed(int speed, int quietSpeed, std::int64_t tickCount, std::int64_t realNs) {
+        const bool shown = speed != quietSpeed;
         for (const ui::ControlId id : {m_speedClock, m_speedLabel, m_timeLabel}) {
             m_tree.control(id).visible = shown;
         }
