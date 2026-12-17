@@ -11,6 +11,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The victory and defeat window dims the game view like the pause does, and the pause and that window share one look.
 - A defeated player can no longer give orders: after choosing Continue, clicks still work but nothing happens in the game.
 - When a player's connection stalls, the others see a "waiting for players" overlay with a Quit button that asks first; the host's Quit ends the match for everyone. Pause, waiting and victory never stack: only one overlay shows.
+- The waiting overlay counts down 15 seconds, and on the host it names the players being waited for.
 
 ## [0.3.0] - 2026-12-14
 

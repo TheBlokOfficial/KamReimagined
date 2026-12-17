@@ -48,7 +48,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
-| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 4/7 | w toku |
+| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 5/7 | w toku |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/4 | w toku |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
 | 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.2d1 | 8.2 | Nazwy oczekiwanych u hosta i licznik 15 s na każdej maszynie ([mapa](recon/phase8-recon/8.2de-map.md)) | 500/150 | w toku | 194 | |
 | 8.2d2 | 8.2 | Wyrzuć tylko u hosta z potwierdzeniem, `PeerRouter::dropPeer`, wyrzucony gość widzi TX 759, TX 752 tylko w logu; limit czasu 20 s bez zmian (jak w Remake) | 550/170 | | | |
 | 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa: komunikat `Waiting{hands}`, protokół 8 | 650/200 | | | |
 | 8.3d | 8.3 | Koszt `hashState` na największej mapie, decyzja o kadencji ([mapa](recon/phase8-recon/8.3-map.md)) | 2000/150 | w toku | 194 | |
