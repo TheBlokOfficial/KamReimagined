@@ -113,7 +113,7 @@ namespace kr::game {
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
         // the end of that tick. `hand` must be the viewpoint's hand (setViewpoint()): the host stamps the
         // hand of the peer, never the one passed here. Until its turn reaches the world it is in flight, and
-        // pendingQueue() shows it.
+        // pendingQueue() shows it. A command host::isHostOnly() names is not sent and changes nothing.
         void enqueue(std::uint8_t hand, const sim::Command& command);
         // The world's queue followed by the intents in flight, in issue order: the queue the pending views
         // (pending_view.hpp) fold, so a click shows at once, also during the active pause.

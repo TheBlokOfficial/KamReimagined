@@ -205,7 +205,8 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątk
 
 **Rozkazy ręki.** Rozkaz z `hand` (liczba 0–255, ręka musi być w `players`, < 27) zamiast `group`: dokładnie jedno z
 nich. Rodzaj ręki z `group` i rodzaj oddziału z `hand` są błędem parsera. Idzie przez `World::enqueue(hand, …)`; ticki
-liczą się do długości biegu i punktu zapisu jak inne rozkazy.
+liczą się do długości biegu i punktu zapisu jak inne rozkazy. Rozkaz ręki lub oddziału ręki przegranej (`lost`) świat
+pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki (`defeatHand`) działają dalej.
 
 | Rodzaj | Wartość | Komenda `sim` | Uwagi |
 |---|---|---|---|

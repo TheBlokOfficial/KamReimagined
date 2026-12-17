@@ -21,6 +21,11 @@ namespace kr::host {
     // The game speed of x1, in tenths of a multiplier.
     inline constexpr int kNormalSpeed = 10;
 
+    // Whether `command` is one no player or controller may send, so the host drops it when one does: the
+    // terrain edits are a local tool outside matches, and only the host defeats a hand, when it loses that
+    // hand's peer.
+    [[nodiscard]] bool isHostOnly(const sim::Command& command) noexcept;
+
     // A registered peer the host lost in the match, as Host::peerLost() reported it.
     struct LostPeer {
         net::PeerId peer = 0;

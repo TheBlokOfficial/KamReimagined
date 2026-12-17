@@ -7,17 +7,11 @@
 
 namespace kr::host {
 
-    namespace {
-
-        // Commands no player or controller may send: the terrain edits are a local tool outside matches, and
-        // only the host defeats a hand, when it loses that hand's peer.
-        bool isHostOnly(const sim::Command& command) {
-            return std::holds_alternative<sim::SetVertexHeight>(command) ||
-                   std::holds_alternative<sim::AdjustVertexHeight>(command) ||
-                   std::holds_alternative<sim::SetVertexKind>(command) ||
-                   std::holds_alternative<sim::DefeatHand>(command);
-        }
-
+    bool isHostOnly(const sim::Command& command) noexcept {
+        return std::holds_alternative<sim::SetVertexHeight>(command) ||
+               std::holds_alternative<sim::AdjustVertexHeight>(command) ||
+               std::holds_alternative<sim::SetVertexKind>(command) ||
+               std::holds_alternative<sim::DefeatHand>(command);
     }
 
     void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced) {

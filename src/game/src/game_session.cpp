@@ -180,6 +180,11 @@ namespace kr::game {
     }
 
     void GameSession::enqueue(std::uint8_t hand, const sim::Command& command) {
+        // The host drops a host-only command without an ack, so sending one would leave it in flight, shown
+        // as pending, for good.
+        if (host::isHostOnly(command)) {
+            return;
+        }
         m_issued.push_back(command);
         const std::uint32_t seq = m_nextSeq++;
         m_inFlight.push_back({.clientSeq = seq, .issued = {.hand = hand, .command = command}});

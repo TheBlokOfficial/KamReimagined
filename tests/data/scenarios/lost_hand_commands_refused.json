@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "description": "A Lost hand gives no more orders (Remake drops every command of a defeated player at execution, in single player too): hand 1 is defeated by the match host's DefeatHand on tick 10. Its orders up to tick 10 run (the world applies the hand-less defeat after the hands' commands of that tick, whatever the file order, which here follows the host's: its own defeat first, then the intents): the walk of tick 0, the road plans of ticks 0 and 10. From tick 11 its walk, its new road plan and its removal of a plan change nothing. Hand 0, which won on tick 10, still obeys its walk of tick 20.",
+  "seed": 1,
+  "explored": "all",
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [
+    { "hand": 0, "goals": [ { "kind": "victory", "condition": 3, "target": 1 } ] },
+    { "hand": 1, "goals": [ { "kind": "survive", "condition": 3, "target": 1 } ] }
+  ],
+  "houses": [ { "id": "store", "type": "store", "owner": 1, "at": [30, 13] } ],
+  "units": [ { "id": "serf1", "type": "serf", "owner": 1, "at": [33, 14] } ],
+  "groups": [
+    { "id": "west", "type": "sword_fighter", "owner": 0, "at": [3, 3], "count": 1, "columns": 1, "facing": "S" },
+    { "id": "east", "type": "sword_fighter", "owner": 1, "at": [36, 3], "count": 1, "columns": 1, "facing": "S" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "east", "walk": [33, 3] },
+    { "tick": 0, "hand": 1, "fieldPlan": { "kind": "road", "at": [24, 8] } },
+    { "tick": 10, "defeatHand": 1 },
+    { "tick": 10, "hand": 1, "fieldPlan": { "kind": "road", "at": [22, 8] } },
+    { "tick": 11, "hand": 1, "fieldPlan": { "kind": "road", "at": [20, 8] } },
+    { "tick": 20, "group": "east", "walk": [33, 10] },
+    { "tick": 20, "hand": 1, "removeFieldPlan": { "at": [24, 8] } },
+    { "tick": 20, "group": "west", "walk": [3, 10] }
+  ],
+  "expect": [
+    { "at": 11, "hand": 0, "outcome": "won" },
+    { "at": 11, "hand": 1, "outcome": "lost" },
+    { "at": 300, "group": "east", "alive": 1, "orderDone": true, "inside": [33, 3, 33, 3] },
+    { "at": 300, "group": "west", "alive": 1, "orderDone": true, "inside": [3, 10, 3, 10] },
+    { "at": 300, "tile": [24, 8], "plan": "road" },
+    { "at": 300, "tile": [22, 8], "plan": "road" },
+    { "at": 300, "tile": [20, 8], "plan": "none" }
+  ]
+}
