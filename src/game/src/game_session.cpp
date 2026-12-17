@@ -67,6 +67,7 @@ namespace kr::game {
     bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                               const AfterTick& afterTick) {
         if (paused()) {
+            m_missedTicks = 0;
             holdFrame();
             return false;
         }
@@ -82,8 +83,10 @@ namespace kr::game {
             // Leaving the loop drops the frame time still due: a host waiting for a remote peer's report, or
             // a turn that has not arrived, does not catch up afterwards.
             if (!pacer().mayTick(m_world.tickCount())) {
+                ++m_missedTicks;
                 break;
             }
+            m_missedTicks = 0;
             heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
             for (const sim::WorldEvent& event : m_world.lastEvents()) {
                 if (m_outcome) {

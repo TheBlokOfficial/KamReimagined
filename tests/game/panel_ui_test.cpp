@@ -175,6 +175,18 @@ TEST_CASE("the hint bar is empty while a troop direction is being chosen", "[gam
     CHECK(panel.tree().hintText() == "hint 102");
 }
 
+TEST_CASE("the mission-end popup wins over the wait for players, which wins over the pause",
+          "[game][panel]") {
+    using kr::game::chooseHalt;
+    using kr::game::HaltState;
+    CHECK(chooseHalt(true, true, true) == HaltState::Hold);
+    CHECK(chooseHalt(true, false, true) == HaltState::Hold);
+    CHECK(chooseHalt(true, true, false) == HaltState::Waiting);
+    CHECK(chooseHalt(false, true, false) == HaltState::Waiting);
+    CHECK(chooseHalt(true, false, false) == HaltState::Pause);
+    CHECK(chooseHalt(false, false, false) == HaltState::None);
+}
+
 TEST_CASE("a tab is clicked with either button and an empty part of the panel is not a tab",
           "[game][panel]") {
     PanelUi panel = makePanel();

@@ -121,6 +121,28 @@ namespace kr::game {
     // The button of the hold popup the player clicked.
     enum class HoldChoice : std::uint8_t { None, Continue, Results };
 
+    // The waiting-for-players overlay (Remake's texts): the headline, the Quit button (the same text as the
+    // menu's quit-to-menu), the question that follows a click on it and the button that takes it back.
+    inline constexpr std::uint32_t kWaitHeadlineText = 577;
+    inline constexpr std::uint32_t kWaitQuitText = 336;
+    inline constexpr std::uint32_t kWaitConfirmText = 612;
+    inline constexpr std::uint32_t kWaitCancelText = 614;
+
+    // The states that halt the game and draw the shared overlay.
+    enum class HaltState : std::uint8_t { None, Pause, Waiting, Hold };
+
+    // The one halt state to show when several are on: the mission-end popup wins over the wait for players,
+    // which wins over the P pause, so there is a single dim and a single banner.
+    [[nodiscard]] constexpr HaltState chooseHalt(bool pause, bool waiting, bool hold) noexcept {
+        if (hold) {
+            return HaltState::Hold;
+        }
+        if (waiting) {
+            return HaltState::Waiting;
+        }
+        return pause ? HaltState::Pause : HaltState::None;
+    }
+
     // The results screen (mission-goals-end.md): a 1024 x 768 layout centred in the window over a dimmed
     // rxGuiMain 7. Texts 243, 244 and 280 head it; Restart (239, y 620) and Back to Menu (232, y 670) are
     // 280 x 30 buttons at x 30. The rows and charts of G5 and G6 go in the empty area.
@@ -368,14 +390,13 @@ namespace kr::game {
         // the time label.
         void showSpeed(int speed, std::int64_t tickCount, std::int64_t realNs);
 
-        // Shows or hides the pause overlay. `blocking` dims the window and takes the pointer from everything
-        // below it; without it the label only floats over the live game. `width` and `height` are the
-        // window's; the overlay is fitted to them.
-        void showPause(bool paused, bool blocking, std::int32_t width, std::int32_t height);
-
-        // Shows the hold popup for a won (true) or lost (false) match and makes it the modal, or hides it for
-        // none. It is centred in a window `width` x `height`.
-        void showHold(std::optional<bool> won, std::int32_t width, std::int32_t height);
+        // Shows the overlay of `state` and hides the other two, so one dim and one banner are ever on screen.
+        // Pause: `pauseBlocking` dims the window and takes the pointer from everything below it, without it
+        // the label only floats over the live game. Waiting: the headline and a Quit button that asks first;
+        // it blocks the pointer, message icons included. Hold: the popup for a won (true) or lost (false)
+        // match, which is the modal. `won` matters only for Hold. `width` and `height` are the window's;
+        // the overlays are fitted to them.
+        void showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width, std::int32_t height);
 
         // The popup button clicked since the last call, once. update() records it, so a frozen frame that
         // drops the page's other results still delivers it.
@@ -604,6 +625,8 @@ namespace kr::game {
         ui::HaltOverlay m_pause;
         ui::HaltOverlay m_hold; // made after the pause, so it draws over it
         HoldChoice m_holdChoice = HoldChoice::None;
+        ui::HaltOverlay m_wait;
+        bool m_waitConfirming = false;                // the Quit question is up instead of the Quit button
         ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
         ui::ControlId m_resultsWall = ui::kNoControl;
         ui::ControlId m_resultsBackground = ui::kNoControl;

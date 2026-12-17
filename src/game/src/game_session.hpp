@@ -29,6 +29,7 @@
 #include <kr/sim/command.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -108,6 +109,12 @@ namespace kr::game {
         // In tenths of a multiplier (10 = x1, 15 = x1.5; FixedStepLoop::advance), x1 at every start.
         bool requestSpeed(int tenths);
         [[nodiscard]] int speed() const noexcept { return m_host ? m_host->speed() : m_guestSpeed; }
+        // True while the match has waited for other players for longer than a moment: advance() found its
+        // next tick not ready on more than max(10, speed multiplier) consecutive frames. Presentation only,
+        // not hashed and not saved.
+        [[nodiscard]] bool waitingForPeers() const noexcept {
+            return m_missedTicks > std::max(10, speed() / 10);
+        }
 
         // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
@@ -276,6 +283,7 @@ namespace kr::game {
         // How far the frame is from the last tick to the next, moving units with --smooth-units; the terrain
         // is static between ticks.
         float m_alpha = 0.0F;
+        int m_missedTicks = 0; // consecutive frames whose due tick could not run (waitingForPeers())
         sim::World m_world;
         // Not world state: what a save carries so the match replays (ADR-0024), kept in memory for the
         // autosave and saves (m13-map D5).

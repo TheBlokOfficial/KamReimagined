@@ -431,13 +431,9 @@ namespace kr::game {
                 m_notices.hasUnseen() && !m_noticesOpen && frame.nowNs / kFlashUpdateNs % 10 >= 5;
             m_ui->panel().showNoticeLog(std::span<const NoticeRow>(rows.data(), m_notices.entries().size()),
                                         m_noticesOpen, flash, size.height);
-            m_ui->panel().showPause(paused(PauseSource::Key), blocksInput(), size.width, size.height);
-            // After showPause: the popup takes the modal from the pause overlay.
-            std::optional<bool> won;
-            if (paused(PauseSource::Hold)) {
-                won = m_session.matchOutcome() == sim::HandOutcome::Won;
-            }
-            m_ui->panel().showHold(won, size.width, size.height);
+            m_ui->panel().showHalt(chooseHalt(paused(PauseSource::Key), waiting(), paused(PauseSource::Hold)),
+                                   blocksInput(), m_session.matchOutcome() == sim::HandOutcome::Won,
+                                   size.width, size.height);
             m_ui->panel().showSettings(size.width, size.height);
             ResultsCharts charts;
             charts.world = &m_session.world();
