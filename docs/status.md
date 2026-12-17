@@ -48,7 +48,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
-| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 1/6 | w toku |
+| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041 | 3/6 | w toku |
 | 8.3 Wykrywanie rozjazdu | 0041 | 0/? | |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
 | 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
@@ -64,9 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.2b | 8.2 | Odrzucanie komend przegranej ręki w sim (także solo, jak w Remake), sprzątanie duchów odrzuconych intencji ([mapa](recon/phase8-recon/8.2b-map.md)); równolegle z 8.2c0 | 600/120 | w toku | 194 | |
-| 8.2c0 | 8.2 | Wspólna nakładka zatrzymania (`HaltOverlay`) z pauzy P, wygrana/przegrana na niej, przyciemnienie 0.27 widoku gry, baner 40 px, blokada ikon wiadomości pod stanami z przyciskami ([mapa](recon/phase8-recon/halt-overlay-map.md)) | 450/160 | w toku | 194 | |
-| 8.2c | 8.2 | Nakładka oczekiwania bez nazw na `HaltOverlay`, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim) ([mapa](recon/phase8-recon/8.2c-map.md), [nakładka](recon/phase8-recon/halt-overlay-map.md)); po 8.2b i 8.2c0 | 850/210 | | | |
+| 8.2c | 8.2 | Nakładka oczekiwania bez nazw na `HaltOverlay`, Wyjście z potwierdzeniem (Wyjście hosta kończy mecz wszystkim); przy kilku stanach zatrzymania naraz jedno przyciemnienie ([mapa](recon/phase8-recon/8.2c-map.md), [nakładka](recon/phase8-recon/halt-overlay-map.md)) | 850/210 | w toku | 194 | |
 | 8.2d | 8.2 | Nazwy oczekiwanych, licznik 15 s, Wyrzuć tylko u hosta z potwierdzeniem | ? | | | |
 | 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa | ? | | | |
 

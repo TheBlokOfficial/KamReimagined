@@ -9,6 +9,7 @@ until the first complete public release; the version lives in the top-level `pro
 - When the host leaves a match, every guest gets "The host has quit" and returns to the menu instead of freezing.
 - Joining a server by an IPv4 address (the PC's LAN address or 127.0.0.1) works; before, it always failed with a connection error.
 - The victory and defeat window dims the game view like the pause does, and the pause and that window share one look.
+- A defeated player can no longer give orders: after choosing Continue, clicks still work but nothing happens in the game.
 
 ## [0.3.0] - 2026-12-14
 
