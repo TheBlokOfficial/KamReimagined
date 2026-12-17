@@ -45,10 +45,10 @@ namespace kr::host {
     // reopens the room, back to Lobby. Once every remote human loaded, MatchBegin goes out and they are
     // handed over, paced, to the match's Host (Match), a stand-in excepted. Lobby messages are dropped.
     //
-    // Match: Intent and TickDone of a handed-over peer go to Host::receive; its loss goes to Host::peerLost
-    // and removes it from the room. In Start and Match a connecting peer is disconnected with GameInProgress.
-    // The host leaving the match ends it for every handed-over peer (endMatch). The router returns to Lobby
-    // when the room no longer is started (LobbyRoom::reopen).
+    // Match: Intent, TickDone and StateHash of a handed-over peer go to Host::receive; its loss goes to
+    // Host::peerLost and removes it from the room. In Start and Match a connecting peer is disconnected with
+    // GameInProgress. The host leaving the match ends it for every handed-over peer (endMatch). The router
+    // returns to Lobby when the room no longer is started (LobbyRoom::reopen).
     class PeerRouter {
     public:
         // `room` must outlive the router; the router sets the room's delay source and refuses its Promote

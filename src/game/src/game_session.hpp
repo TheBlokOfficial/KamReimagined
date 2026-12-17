@@ -116,6 +116,16 @@ namespace kr::game {
             return m_missedTicks > std::max(10, speed() / 10);
         }
 
+        // Freezes the match for good because the host found a state hash mismatch: advance() runs no tick
+        // from now on. The first notice is kept, later ones are ignored.
+        void setDesync(const net::DesyncNotice& notice) {
+            if (!m_desync) {
+                m_desync = notice;
+            }
+        }
+        // The notice that froze the match; empty while it runs.
+        [[nodiscard]] const std::optional<net::DesyncNotice>& desync() const noexcept { return m_desync; }
+
         // The hands of the remote players this machine's host waits for before it may run the next tick, in
         // peer order (host::Host::waitedPeers); empty for a guest, which cannot tell who is late.
         // Presentation only.
@@ -289,6 +299,7 @@ namespace kr::game {
         // is static between ticks.
         float m_alpha = 0.0F;
         int m_missedTicks = 0; // consecutive frames whose due tick could not run (waitingForPeers())
+        std::optional<net::DesyncNotice> m_desync; // set: the match is frozen
         sim::World m_world;
         // Not world state: what a save carries so the match replays (ADR-0024), kept in memory for the
         // autosave and saves (m13-map D5).

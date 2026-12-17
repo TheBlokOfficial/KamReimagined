@@ -28,6 +28,8 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextMasterServerOffline = kOwnTextBase + 10;
     inline constexpr std::uint32_t kTextNetworkUnavailable = kOwnTextBase + 11;
     inline constexpr std::uint32_t kTextNoNetwork = kOwnTextBase + 12;
+    // "Desync detected at tick %d." the first sentence of the desync overlay; %d is the tick.
+    inline constexpr std::uint32_t kTextDesync = kOwnTextBase + 13;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

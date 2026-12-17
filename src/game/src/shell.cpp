@@ -270,6 +270,10 @@ namespace kr::game {
                     m_log.log(core::LogLevel::Info, "player of hand {} left the match; the hand is defeated",
                               lost.hand);
                 }
+                for (const net::DesyncNotice& desync : m_match->matchHost().takeDesyncs()) {
+                    logDesync(desync);
+                    m_match->showDesync(desync);
+                }
                 if (const std::size_t dropped = m_match->matchHost().dropped(); dropped > m_hostDropped) {
                     m_log.log(core::LogLevel::Debug, "host dropped {} messages", dropped - m_hostDropped);
                     m_hostDropped = dropped;
@@ -876,6 +880,17 @@ namespace kr::game {
         for (net::TurnBundle& bundle : m_remote->takeTurns()) {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
         }
+        if (const std::optional<net::DesyncNotice> desync = m_remote->takeDesync()) {
+            logDesync(*desync);
+            m_match->showDesync(*desync);
+        }
+    }
+
+    void Shell::logDesync(const net::DesyncNotice& notice) {
+        m_log.log(
+            core::LogLevel::Error,
+            "desync detected at tick {}: host hash {:016x}, hash of peer {} {:016x}; the match is frozen",
+            notice.ticks, notice.hostHash, notice.peer, notice.peerHash);
     }
 
     void Shell::remoteLobbyFrame() {

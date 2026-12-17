@@ -99,6 +99,10 @@ namespace kr::game {
                                           .text = line->text});
         } else if (auto* turn = std::get_if<net::TurnBundle>(&*message)) {
             m_turns.push_back(std::move(*turn));
+        } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
+            if (!m_desync) {
+                m_desync = *desync;
+            }
         } else {
             handleStart(*message);
         }
@@ -116,6 +120,7 @@ namespace kr::game {
             // The link is ordered and the host seals a match's first turn only after its MatchStart, so a
             // bundle still held here belongs to an earlier match; its keys would read as this one's turns.
             m_turns.clear();
+            m_desync.reset();
             m_snapshot.reset();
             m_snapshotTaken = false;
             m_reported = false;

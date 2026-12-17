@@ -77,6 +77,9 @@ namespace kr::game {
         [[nodiscard]] std::vector<net::TurnBundle> takeTurns() { return std::exchange(m_turns, {}); }
         // The link to the host, for the running match's intents and TickDone; valid until the lobby is
         // destroyed.
+        // The host's DesyncNotice of the running match, once: the match is frozen and the caller hands the
+        // notice to it. A MatchStart that seats this guest drops one not yet taken.
+        [[nodiscard]] std::optional<net::DesyncNotice> takeDesync() { return std::exchange(m_desync, {}); }
         [[nodiscard]] net::Transport& transport() noexcept { return *m_link.transport; }
         [[nodiscard]] net::PeerId hostPeer() const noexcept { return m_link.host; }
 
@@ -100,6 +103,7 @@ namespace kr::game {
         bool m_begun = false;
         std::optional<GuestAbort> m_abort;
         std::vector<net::TurnBundle> m_turns;
+        std::optional<net::DesyncNotice> m_desync;
     };
 
 }

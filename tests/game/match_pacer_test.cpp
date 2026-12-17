@@ -223,3 +223,105 @@ TEST_CASE("a host with an AI hand and a guest hold the same state at every tick 
         CHECK(gated > 0); // the lagging guest did hold the host back
     }
 }
+
+namespace {
+
+    // A host and one paced guest over loopback, both worlds from the same scenario file; the guest ticks
+    // once every `guestPeriod` rounds and stops ticking when the host's DesyncNotice reaches it.
+    struct DesyncRun {
+        Machine host;
+        Machine guest;
+        kr::net::LoopbackPair ownLink = kr::net::makeLoopbackPair(kHostPeer, kOwnPlayer);
+        kr::net::LoopbackPair guestLink = kr::net::makeLoopbackPair(kHostPeer, kGuestPeer);
+        kr::host::Host hostSide;
+        MatchPacer hostPacer;
+        MatchPacer guestPacer;
+        std::optional<kr::net::DesyncNotice> guestNotice;
+        std::uint64_t guestHashes = 0;
+
+        static kr::sim::World worldOf(kr::content::Scenario&& scenario) { return std::move(scenario.world); }
+
+        DesyncRun()
+            : host(worldOf(kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand"))),
+              guest(worldOf(kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand"))),
+              hostSide(kr::host::TurnScheduler(kDelay, host.world.tickCount())),
+              hostPacer(MatchPacer::forHost(hostSide, host.inbox, *ownLink.first, *ownLink.second)),
+              guestPacer(MatchPacer::forPeer(guest.inbox, *guestLink.second, kHostPeer)) {
+            REQUIRE(stateHash(host.world) == stateHash(guest.world));
+            hostSide.addPeer(*ownLink.first, kOwnPlayer, 0);
+            hostSide.addPeer(*guestLink.first, kGuestPeer, 1, true);
+        }
+
+        // One round: the host first, then, every `guestPeriod`-th round, the guest.
+        void round(std::uint64_t index, std::uint64_t guestPeriod, std::uint64_t forgedTick) {
+            const std::uint64_t hostTick = host.world.tickCount();
+            hostPacer.deliverTurns(hostTick, false);
+            if (hostPacer.mayTick(hostTick)) {
+                hostPacer.runTick(host.world, {});
+            }
+            hostSide.poll(*guestLink.first);
+            if (index % guestPeriod != 0) {
+                return;
+            }
+            for (const kr::net::Received& received : guestLink.second->poll()) {
+                const auto message = kr::net::decodeMessage(received.bytes);
+                REQUIRE(message);
+                if (auto* bundle = std::get_if<kr::net::TurnBundle>(&*message)) {
+                    static_cast<void>(guestPacer.pushTurn(*bundle));
+                } else if (const auto* notice = std::get_if<kr::net::DesyncNotice>(&*message)) {
+                    guestNotice = *notice;
+                }
+            }
+            if (guestNotice || !guestPacer.mayTick(guest.world.tickCount())) {
+                return;
+            }
+            MatchPacer::TickHooks hooks;
+            hooks.hashOverride = [&](std::uint64_t ticks, std::uint64_t hash) {
+                ++guestHashes;
+                return ticks == forgedTick ? hash ^ 1U : hash;
+            };
+            guestPacer.runTick(guest.world, hooks);
+        }
+    };
+
+}
+
+TEST_CASE("a guest hash that differs at one tick freezes the host and the guest at that tick",
+          "[game][net][determinism]") {
+    DesyncRun run;
+    constexpr std::uint64_t kForged = 30;
+    for (std::uint64_t index = 0; index < 400; ++index) {
+        run.round(index, 1, kForged);
+    }
+    REQUIRE(run.hostSide.desynced());
+    const std::vector<kr::net::DesyncNotice> found = run.hostSide.takeDesyncs();
+    REQUIRE(found.size() == 1);
+    CHECK(found.front().ticks == kForged);
+    CHECK(found.front().peer == kGuestPeer);
+    CHECK(found.front().hostHash != found.front().peerHash);
+    CHECK(found.front().peerHash == (found.front().hostHash ^ 1U));
+
+    // The guest was told the same and stopped; neither world ran on, though rounds went by.
+    REQUIRE(run.guestNotice);
+    CHECK(run.guestNotice->ticks == kForged);
+    CHECK(run.guestNotice->hostHash == found.front().hostHash);
+    CHECK(run.guestNotice->peerHash == found.front().peerHash);
+    CHECK_FALSE(run.hostPacer.mayTick(run.host.world.tickCount()));
+    CHECK(run.host.world.tickCount() >= kForged);
+    CHECK(run.host.world.tickCount() <= kForged + kDelay + 1);
+    CHECK(run.guest.world.tickCount() >= kForged);
+    CHECK(run.guest.world.tickCount() <= run.host.world.tickCount());
+}
+
+TEST_CASE("hashes that agree over several exchanges, with a lagging guest, never raise a desync",
+          "[game][net][determinism]") {
+    DesyncRun run;
+    for (std::uint64_t index = 0; run.guest.world.tickCount() < 100; ++index) {
+        REQUIRE(index < 2000);
+        run.round(index, 2, ~std::uint64_t{0});
+    }
+    CHECK(run.guestHashes == 10);
+    CHECK_FALSE(run.hostSide.desynced());
+    CHECK(run.hostSide.takeDesyncs().empty());
+    CHECK_FALSE(run.guestNotice);
+}

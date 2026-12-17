@@ -6,6 +6,7 @@
 #include <kr/net/transport.hpp>
 #include <kr/sim/world.hpp>
 
+#include <algorithm>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -144,6 +145,14 @@ namespace kr::host {
         // The mismatches found since the last call, in the order found, each as the notice the host would
         // send: the host's hash, the guest's and the guest's peer id.
         [[nodiscard]] std::vector<net::DesyncNotice> takeDesyncs();
+        // True when a paced peer is registered, so hashes have someone to be compared with.
+        [[nodiscard]] bool hasPacedPeers() const noexcept {
+            return std::ranges::any_of(m_peers, [](const Peer& peer) { return peer.paced; });
+        }
+        // True from the first mismatch on: that mismatch was sent to every peer that is not lost as a
+        // DesyncNotice, and the host seals no turn (seal(), sealNow()) and lets no tick run (mayRun()) any
+        // more. Final for the match.
+        [[nodiscard]] bool desynced() const noexcept { return m_frozen; }
 
         [[nodiscard]] TurnScheduler& scheduler() noexcept { return m_scheduler; }
         [[nodiscard]] const TurnScheduler& scheduler() const noexcept { return m_scheduler; }
@@ -187,6 +196,7 @@ namespace kr::host {
         std::deque<OwnHash> m_ownHashes; // oldest first
         std::vector<PendingHash> m_pendingHashes;
         std::vector<net::DesyncNotice> m_desyncs;
+        bool m_frozen = false;
         std::vector<Peer> m_peers;    // in registration order, which is the order turns are sent in
         std::vector<LostPeer> m_lost; // not yet taken
         ControllerSet m_controllers;

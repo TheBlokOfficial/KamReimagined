@@ -99,9 +99,21 @@ namespace kr::host {
     }
 
     void Host::compareHash(net::PeerId peer, const OwnHash& own, std::uint64_t peerHash) {
-        if (own.hash != peerHash) {
-            m_desyncs.push_back(
-                {.ticks = own.ticks, .hostHash = own.hash, .peer = peer, .peerHash = peerHash});
+        if (own.hash == peerHash) {
+            return;
+        }
+        const net::DesyncNotice notice{
+            .ticks = own.ticks, .hostHash = own.hash, .peer = peer, .peerHash = peerHash};
+        m_desyncs.push_back(notice);
+        if (m_frozen) {
+            return; // the peers were told of the first mismatch; a later one only goes to the log
+        }
+        m_frozen = true;
+        const std::vector<std::byte> bytes = net::encodeMessage(notice);
+        for (const Peer& target : m_peers) {
+            if (!target.lost) {
+                static_cast<void>(target.transport->send(target.id, bytes));
+            }
         }
     }
 
@@ -130,6 +142,9 @@ namespace kr::host {
     }
 
     bool Host::mayRun(std::uint64_t tickCount) const noexcept {
+        if (m_frozen) {
+            return false;
+        }
         const std::uint64_t delay = m_scheduler.delay();
         return tickCount <= delay || std::ranges::all_of(m_peers, [&](const Peer& peer) {
                    return !peer.paced || peer.lost || peer.ticksDone >= tickCount - delay;
@@ -190,6 +205,9 @@ namespace kr::host {
     }
 
     std::vector<SealedTurn> Host::seal(std::uint64_t nextKey) {
+        if (m_frozen) {
+            return {};
+        }
         std::vector<SealedTurn> sealed = m_scheduler.sealThrough(nextKey);
         for (const SealedTurn& turn : sealed) {
             net::TurnBundle bundle{.key = turn.key, .commands = {}, .ackSeqs = {}};

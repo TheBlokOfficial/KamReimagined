@@ -15,5 +15,6 @@
     "eng": "Multiplayer over a network is not built yet.",
     "pol": "Gra wielosobowa przez sieć nie jest jeszcze gotowa."
   },
-  "10012": { "eng": "no network connection", "pol": "brak połączenia sieciowego" }
+  "10012": { "eng": "no network connection", "pol": "brak połączenia sieciowego" },
+  "10013": { "eng": "Desync detected at tick %d.", "pol": "Wykryto rozjazd stanu gry w ticku %d." }
 }

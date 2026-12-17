@@ -37,7 +37,13 @@ namespace kr::game {
             std::vector<content::CommandLogEntry>* log = nullptr;
             // Called with the client number of every intent the due turn acknowledges.
             std::function<void(std::uint32_t clientSeq)> acked;
+            // Test seam: maps the state hash of the world at `ticks` before it is reported; empty reports
+            // it unchanged.
+            std::function<std::uint64_t(std::uint64_t ticks, std::uint64_t hash)> hashOverride;
         };
+
+        // The state hash is taken after every kHashEveryTicks-th tick.
+        static constexpr std::uint64_t kHashEveryTicks = 10;
 
         // The host's own end `hostEnd` is the only endpoint polled; `playerEnd` is the local player's end of
         // that link, from which the player's inbox takes the turns the host sends it. All must outlive the
@@ -67,9 +73,14 @@ namespace kr::game {
         // One tick of `world`: the due turn, the hooks, then World::tick(); the host also runs its
         // controllers after the tick. A peer then sends TickDone with the world's new tickCount(), once per
         // tick and never repeated (the host only raises its mark). Call it only when mayTick() was true.
+        // After every kHashEveryTicks-th tick (the world's tickCount() after the tick is the label) the
+        // hash of the whole world state is taken in the observe step, outside the simulation: a host records
+        // it (Host::recordHash), a peer sends it as StateHash. The world is not changed by it.
         void runTick(sim::World& world, const TickHooks& hooks);
 
     private:
+        void reportHash(const sim::World& world, const TickHooks& hooks);
+
         host::Host* m_host = nullptr; // null: peer role
         host::TurnInbox* m_inbox = nullptr;
         net::Transport* m_hostEnd = nullptr;
