@@ -51,7 +51,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041, 0044 | 9/9 | ✓ |
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 3/4 | w toku |
-| 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
+| 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 0/4 | |
 | 8.6 Beacon LAN | 0041 | 0/? | |
 | 8.7 Powtórki | 0041 | 0/? | |
 | 8.8 Powrót do gry | 0041 | 0/? | |
@@ -69,8 +69,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8.5b | 8.5 | Serwer: mecz po sieci od startu do końca | ? | | | |
 | 8.5c | 8.5 | Serwer: właściciel pokoju przechodzi na następnego gracza | ? | | | |
 | 8.5d | 8.5 | Serwer: opcje, plik konfiguracji, zamykanie | ? | | | |
-| 8.5e | 8.5 | Linux: budowa samego serwera | ? | | | |
-| 8.5f | 8.5 | Bramka: ten sam mecz na Windows i Linuksie, porównanie hashy | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
