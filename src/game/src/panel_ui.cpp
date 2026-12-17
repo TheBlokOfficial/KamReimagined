@@ -418,7 +418,7 @@ namespace kr::game {
     }
 
     void PanelUi::showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width,
-                           std::int32_t height) {
+                           std::int32_t height, const WaitInfo& wait) {
         ui::placeHaltOverlay(m_tree, m_pause, width, height, kPanelWidth);
         ui::placeHaltOverlay(m_tree, m_hold, width, height, kPanelWidth);
         ui::placeHaltOverlay(m_tree, m_wait, width, height, kPanelWidth);
@@ -446,8 +446,23 @@ namespace kr::game {
         const std::string quit = m_texts.text(kWaitQuitText);
         const std::string cancel = m_texts.text(kWaitCancelText);
         const std::array<std::string_view, 2> buttons{quit, cancel};
-        const std::string question = m_waitConfirming ? m_texts.text(kWaitConfirmText) : std::string();
-        ui::showHaltOverlay(m_tree, m_wait, true, true, m_texts.text(kWaitHeadlineText), question, buttons);
+        std::string headline = m_texts.text(kWaitHeadlineText);
+        if (!wait.names.empty()) {
+            headline += ' ' + wait.names;
+        }
+        std::string question;
+        if (m_waitConfirming) {
+            question = m_texts.text(kWaitConfirmText);
+        } else if (wait.secondsLeft > 0) {
+            question = m_texts.text(kWaitCountdownText);
+            const std::size_t at = question.find("%d");
+            if (at != std::string::npos) {
+                question.replace(at, 2, std::to_string(wait.secondsLeft));
+            }
+        } else {
+            question = m_texts.text(kWaitAllowedText);
+        }
+        ui::showHaltOverlay(m_tree, m_wait, true, true, headline, question, buttons);
         m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming;
     }
 

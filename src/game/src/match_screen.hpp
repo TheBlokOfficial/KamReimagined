@@ -16,6 +16,7 @@
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
 
+#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -92,6 +93,10 @@ namespace kr::game {
         // The match is a campaign mission: its results screen has Continue (to the campaign map).
         void setCampaign(bool campaign) noexcept { m_campaign = campaign; }
         void setFromLobby(bool fromLobby) noexcept { m_fromLobby = fromLobby; }
+        // The nickname of each hand's human, which the waiting overlay lists on the host machine.
+        void setPlayerNames(std::array<std::string, sim::kMaxPlayers> names) {
+            m_playerNames = std::move(names);
+        }
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
@@ -206,6 +211,8 @@ namespace kr::game {
         bool m_decisionShown = false;         // the hold popup of a multiplayer decision was raised
         bool m_continued = false;             // Continue (not Back to Menu) ended the match
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
+        std::array<std::string, sim::kMaxPlayers> m_playerNames; // nickname per hand; empty: unknown
+        std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
         std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave
         std::optional<MatchResult> m_ended; // Back (or no UI to show the popup) ended the match
     };

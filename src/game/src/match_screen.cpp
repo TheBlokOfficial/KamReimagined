@@ -431,9 +431,19 @@ namespace kr::game {
                 m_notices.hasUnseen() && !m_noticesOpen && frame.nowNs / kFlashUpdateNs % 10 >= 5;
             m_ui->panel().showNoticeLog(std::span<const NoticeRow>(rows.data(), m_notices.entries().size()),
                                         m_noticesOpen, flash, size.height);
+            WaitInfo wait;
+            if (waiting()) {
+                // Wall clock from the frame the overlay first showed, restarted by the next wait.
+                m_waitStartNs = m_waitStartNs.value_or(frame.nowNs);
+                const std::vector<std::uint8_t> hands = m_session.waitedHands();
+                wait.names = joinWaitNames(hands, m_playerNames);
+                wait.secondsLeft = waitSecondsLeft(frame.nowNs - *m_waitStartNs);
+            } else {
+                m_waitStartNs.reset();
+            }
             m_ui->panel().showHalt(chooseHalt(paused(PauseSource::Key), waiting(), paused(PauseSource::Hold)),
                                    blocksInput(), m_session.matchOutcome() == sim::HandOutcome::Won,
-                                   size.width, size.height);
+                                   size.width, size.height, wait);
             m_ui->panel().showSettings(size.width, size.height);
             ResultsCharts charts;
             charts.world = &m_session.world();
