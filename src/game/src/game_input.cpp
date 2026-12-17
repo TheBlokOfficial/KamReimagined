@@ -95,8 +95,7 @@ namespace kr::game {
             m_camera.centreY = options.startCamera->centreY;
             m_camera.zoom = options.startCamera->zoom;
         }
-        // A start or loaded camera outside the area stays where it is; only the zoom range applies.
-        clampCamera(m_camera, m_camera, m_cameraMap, map.size);
+        placeCamera(m_camera, m_cameraMap, map.size);
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
