@@ -14,7 +14,7 @@ block them: no Windows-only APIs outside `platform`, and the server target build
 Defaults taken from the map's recommendations: own `key=value` log lines, owner handoff as in Remake (first human,
 passed on) in 8.5c; master-server announce, HTML status and address bans stay out of 8.5.
 
-**Start with.** Record the decisions above in the design (a `multiplayer.md` section or an ADR; B-092's "no room owner" bullet is stale per the 8.5 map), remeasure
+**Start with.** Record the decisions above in the design (a `multiplayer.md` section or an ADR), remeasure
 and resize 8.5a–8.5d, then 8.5a (opus).
 
 Resume phrase: `ruszaj z 8.5`
