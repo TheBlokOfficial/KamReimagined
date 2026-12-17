@@ -9,6 +9,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <vector>
 
@@ -57,10 +58,12 @@ namespace kr::host {
         void poll(net::Transport& endpoint);
 
         // An Intent from a player peer goes to the scheduler under that peer's hand; a TickDone from a paced
-        // peer raises the ticks it reported, never lowers them. Dropped: anything from an unregistered or a
-        // lost peer, an Intent from a receive-only peer, a TickDone from a peer that is not paced, a terrain
-        // edit (a local tool outside matches), a DefeatHand (the host's own) and every message kind a peer
-        // does not send to the host.
+        // peer raises the ticks it reported, never lowers them; a StateHash from a paced peer is compared
+        // with the host's own hash of that tick, or kept until recordHash() gives it (never more than
+        // kMaxPendingHashes, oldest dropped) and ignored when the tick is older than the ring. Dropped:
+        // anything from an unregistered or a lost peer, an Intent from a receive-only peer, a TickDone from a
+        // peer that is not paced, a terrain edit (a local tool outside matches), a DefeatHand (the host's
+        // own) and every message kind a peer does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
 
         // True when the tick that `tickCount` (the world's tickCount() now) starts may run: every paced peer
@@ -131,6 +134,17 @@ namespace kr::host {
             return m_pauses.test(static_cast<std::size_t>(source));
         }
 
+        // How many of the host's own hashes recordHash() keeps; a guest hash for an older tick is ignored.
+        static constexpr std::size_t kHashRing = 16;
+
+        // Records the state hash of the host's own world at `ticks` (its tickCount() after a tick; strictly
+        // rising across calls, else ignored). Guest hashes that arrived earlier for that tick are compared
+        // now.
+        void recordHash(std::uint64_t ticks, std::uint64_t hash);
+        // The mismatches found since the last call, in the order found, each as the notice the host would
+        // send: the host's hash, the guest's and the guest's peer id.
+        [[nodiscard]] std::vector<net::DesyncNotice> takeDesyncs();
+
         [[nodiscard]] TurnScheduler& scheduler() noexcept { return m_scheduler; }
         [[nodiscard]] const TurnScheduler& scheduler() const noexcept { return m_scheduler; }
         // True when more than one registered peer plays a hand: the match is a multiplayer one, in which a
@@ -155,7 +169,24 @@ namespace kr::host {
         // The peers that play a hand; with `world`, only those whose hand still plays on it.
         [[nodiscard]] std::size_t humanCount(const sim::World* world) const noexcept;
 
+        struct OwnHash {
+            std::uint64_t ticks;
+            std::uint64_t hash;
+        };
+
+        // A guest's hash for a tick the host has not recorded yet (the guest ran ahead of the host's world).
+        struct PendingHash {
+            net::PeerId peer;
+            std::uint64_t ticks;
+            std::uint64_t hash;
+        };
+        static constexpr std::size_t kMaxPendingHashes = 64;
+        void compareHash(net::PeerId peer, const OwnHash& own, std::uint64_t peerHash);
+
         TurnScheduler m_scheduler;
+        std::deque<OwnHash> m_ownHashes; // oldest first
+        std::vector<PendingHash> m_pendingHashes;
+        std::vector<net::DesyncNotice> m_desyncs;
         std::vector<Peer> m_peers;    // in registration order, which is the order turns are sent in
         std::vector<LostPeer> m_lost; // not yet taken
         ControllerSet m_controllers;
