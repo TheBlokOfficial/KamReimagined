@@ -48,7 +48,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | Etap | ADR | Plasterki | Status |
 |---|---|:---:|:---:|
 | 8.1 ENet i dwa komputery: dołączenie po IP, lobby, start ze snapshotem hosta, stałe D | [0041](decisions/0041-match-loop-and-multiplayer.md) | 18/18 | ✓ |
-| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041, 0044 | 6/9 | w toku |
+| 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041, 0044 | 7/9 | w toku |
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 0/? | |
 | 8.5 Serwer dedykowany, bramka Linux | 0041 | 0/? | |
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.2r2 | 8.2 | Wyjście w MP wysyła `Surrender`, potem wychodzi | 900/150 | w toku | 195 | |
 | 8.2d2 | 8.2 | Wyrzuć tylko u hosta z potwierdzeniem (wypięcie z bramki, bez porażki), `PeerRouter::dropPeer`, wyrzucony gość widzi TX 759, TX 752 tylko w logu ([mapa](recon/phase8-recon/8.2de-map.md)) | 550/170 | | | |
 | 8.2e | 8.2 | Nazwy oczekiwanych w nakładce gościa: komunikat `Waiting{hands}`, protokół o jeden wyżej | 650/200 | | | |
 
