@@ -99,6 +99,8 @@ namespace kr::game {
                                           .text = line->text});
         } else if (auto* turn = std::get_if<net::TurnBundle>(&*message)) {
             m_turns.push_back(std::move(*turn));
+        } else if (auto* waiting = std::get_if<net::Waiting>(&*message)) {
+            m_waited = std::move(waiting->hands);
         } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
             if (!m_desync) {
                 m_desync = *desync;
@@ -121,6 +123,7 @@ namespace kr::game {
             // bundle still held here belongs to an earlier match; its keys would read as this one's turns.
             m_turns.clear();
             m_desync.reset();
+            m_waited.clear();
             m_snapshot.reset();
             m_snapshotTaken = false;
             m_reported = false;

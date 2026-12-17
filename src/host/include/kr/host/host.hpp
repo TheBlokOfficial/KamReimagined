@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace kr::host {
@@ -75,6 +76,10 @@ namespace kr::host {
         // The peers mayRun(tickCount) waits for: paced, not lost and behind tickCount - D, in registration
         // order; empty exactly when mayRun() holds.
         [[nodiscard]] std::vector<LostPeer> waitedPeers(std::uint64_t tickCount) const;
+
+        // Tells every peer that is not lost which hands this host waits for (net::Waiting); empty ends the
+        // wait. Each hand must be below sim::kMaxPlayers. Not simulation state.
+        void announceWaiting(std::span<const std::uint8_t> hands);
 
         // The peer `peer` left the match: it leaves the pacing, its later messages are dropped and no turn
         // is sent to it any more. A player peer's hand is not defeated (the network never decides an

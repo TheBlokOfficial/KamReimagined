@@ -127,9 +127,12 @@ namespace kr::game {
         [[nodiscard]] const std::optional<net::DesyncNotice>& desync() const noexcept { return m_desync; }
 
         // The hands of the remote players this machine's host waits for before it may run the next tick, in
-        // peer order (host::Host::waitedPeers); empty for a guest, which cannot tell who is late.
-        // Presentation only.
+        // peer order (host::Host::waitedPeers); on a guest, the hands the host last announced
+        // (setGuestWaited()). Presentation only.
         [[nodiscard]] std::vector<std::uint8_t> waitedHands() const;
+
+        // A guest: the hands the host said it waits for (net::Waiting). Ignored on a host.
+        void setGuestWaited(std::vector<std::uint8_t> hands) { m_guestWaited = std::move(hands); }
 
         // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
@@ -315,6 +318,8 @@ namespace kr::game {
         std::optional<host::Host> m_host;
         std::optional<GuestLink> m_guest;
         int m_guestSpeed = host::kNormalSpeed;
+        std::vector<std::uint8_t> m_guestWaited;     // a guest: the hands the host announced as late
+        std::vector<std::uint8_t> m_announcedWaited; // a host: the set last sent to the guests
         // The local player's end of the turns: advance() runs a tick only once its turn is here.
         host::TurnInbox m_inbox;
         bool m_peerAdded = false;

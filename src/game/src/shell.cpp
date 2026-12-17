@@ -906,6 +906,7 @@ namespace kr::game {
         for (net::TurnBundle& bundle : m_remote->takeTurns()) {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
         }
+        m_match->setGuestWaited(m_remote->waitedHands());
         if (const std::optional<net::DesyncNotice> desync = m_remote->takeDesync()) {
             reportDesync(*desync);
         }
@@ -1012,6 +1013,13 @@ namespace kr::game {
             std::move(match.world), std::move(match.look), match.playerColors, match.localHand, nullptr, {},
             std::nullopt, match.mapPath, {}, match.startTile, match.inputDelay, match.speedTenths,
             GameSession::GuestLink{.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()});
+        std::array<std::string, sim::kMaxPlayers> names;
+        for (const net::MatchStartSlot& slot : m_remote->start()->slots) {
+            if (slot.hand < names.size()) {
+                names[slot.hand] = slot.name;
+            }
+        }
+        m_match->setPlayerNames(std::move(names));
         // Only now: the match is on the GPU, so MatchLoaded means this guest can draw tick 0 at once.
         m_remote->reportLoad(std::nullopt);
     }

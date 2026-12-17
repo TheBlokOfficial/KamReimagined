@@ -165,6 +165,16 @@ namespace kr::host {
         return waited;
     }
 
+    void Host::announceWaiting(std::span<const std::uint8_t> hands) {
+        const std::vector<std::byte> bytes =
+            net::encodeMessage(net::Waiting{.hands = std::vector<std::uint8_t>(hands.begin(), hands.end())});
+        for (const Peer& peer : m_peers) {
+            if (!peer.lost) {
+                static_cast<void>(peer.transport->send(peer.id, bytes));
+            }
+        }
+    }
+
     bool Host::peerLost(net::PeerId peer) {
         Peer* lost = findPeer(peer);
         if (lost == nullptr || lost->lost) {

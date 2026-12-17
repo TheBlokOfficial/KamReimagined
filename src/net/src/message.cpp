@@ -264,6 +264,22 @@ namespace kr::net {
             return message;
         }
 
+        std::optional<Message> decodeWaiting(core::BinaryReader& reader) {
+            Waiting waiting;
+            const std::uint8_t count = reader.readU8();
+            if (!reader.ok() || count > sim::kMaxPlayers) {
+                return std::nullopt;
+            }
+            for (std::uint8_t i = 0; i < count; ++i) {
+                const std::uint8_t hand = reader.readU8();
+                if (hand >= sim::kMaxPlayers) {
+                    return std::nullopt;
+                }
+                waiting.hands.push_back(hand);
+            }
+            return finish(reader, waiting);
+        }
+
         template <typename Empty> std::optional<Message> decodeEmpty(const core::BinaryReader& reader) {
             return finish(reader, Empty{});
         }
@@ -433,6 +449,11 @@ namespace kr::net {
             writer.writeU64(notice->hostHash);
             writer.writeU32(notice->peer);
             writer.writeU64(notice->peerHash);
+        } else if (const auto* waiting = std::get_if<Waiting>(&message)) {
+            writer.writeU8(static_cast<std::uint8_t>(waiting->hands.size()));
+            for (const std::uint8_t hand : waiting->hands) {
+                writer.writeU8(hand);
+            }
         }
         return writer.takeBuffer();
     }
@@ -502,6 +523,8 @@ namespace kr::net {
             notice.peerHash = reader.readU64();
             return finish(reader, notice);
         }
+        case 19:
+            return decodeWaiting(reader);
         default:
             return std::nullopt;
         }
