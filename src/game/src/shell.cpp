@@ -1267,6 +1267,15 @@ namespace kr::game {
                    netStart ? netStart->speedTenths : host::kNormalSpeed);
         m_match->setCampaign(m_matchCampaign.has_value());
         m_match->setFromLobby(m_matchFromLobby);
+        if (netStart) {
+            std::array<std::string, sim::kMaxPlayers> names;
+            for (const net::MatchStartSlot& slot : netStart->slots) {
+                if (slot.hand < names.size()) {
+                    names[slot.hand] = slot.name;
+                }
+            }
+            m_match->setPlayerNames(std::move(names));
+        }
         if (restart) {
             m_match->setRestart(std::move(*restart));
         }

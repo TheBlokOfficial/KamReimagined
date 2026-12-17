@@ -69,6 +69,10 @@ namespace kr::host {
         // gated host still seals the turns its peers wait for.
         [[nodiscard]] bool mayRun(std::uint64_t tickCount) const noexcept;
 
+        // The peers mayRun(tickCount) waits for: paced, not lost and behind tickCount - D, in registration
+        // order; empty exactly when mayRun() holds.
+        [[nodiscard]] std::vector<LostPeer> waitedPeers(std::uint64_t tickCount) const;
+
         // The peer `peer` left the match: it leaves the pacing, its later messages are dropped and no turn
         // is sent to it any more. A player peer's hand is defeated (Remake defeats a player who drops out
         // at once): a sim::DefeatHand{hand} with sim::kNoHand goes to the scheduler, so it is sealed into

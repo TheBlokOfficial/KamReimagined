@@ -67,6 +67,34 @@ TEST_CASE("mayRun waits for the TickDone of every paced peer and of no other", "
     CHECK(host.dropped() == 2);
 }
 
+TEST_CASE("waitedPeers lists the paced peers behind, exactly when mayRun is closed", "[host][pacing]") {
+    auto owner = kr::net::makeLoopbackPair(0, kOwner);
+    auto red = kr::net::makeLoopbackPair(0, kRed);
+    auto blue = kr::net::makeLoopbackPair(0, kBlue);
+    auto watcher = kr::net::makeLoopbackPair(0, kWatcher);
+    Host host(kr::host::TurnScheduler(2, 0));
+    host.addPeer(*owner.first, kOwner, 0);
+    host.addPeer(*red.first, kRed, 1, true);
+    host.addPeer(*blue.first, kBlue, 2, true);
+    host.addPeer(*watcher.first, kWatcher, kr::sim::kNoHand);
+
+    CHECK(host.waitedPeers(2).empty());
+    auto waited = host.waitedPeers(3);
+    REQUIRE(waited.size() == 2);
+    CHECK(waited[0].hand == 1);
+    CHECK(waited[1].hand == 2);
+
+    host.receive(kRed, tickDone(1));
+    waited = host.waitedPeers(3);
+    REQUIRE(waited.size() == 1);
+    CHECK(waited[0].peer == kBlue);
+    CHECK_FALSE(host.mayRun(3));
+
+    CHECK(host.peerLost(kBlue));
+    CHECK(host.waitedPeers(3).empty());
+    CHECK(host.mayRun(3));
+}
+
 TEST_CASE("without paced peers mayRun never closes", "[host][pacing]") {
     auto owner = kr::net::makeLoopbackPair(0, kOwner);
     Host host(kr::host::TurnScheduler(2, 0));

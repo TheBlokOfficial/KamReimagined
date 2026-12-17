@@ -187,6 +187,17 @@ TEST_CASE("the mission-end popup wins over the wait for players, which wins over
     CHECK(chooseHalt(false, false, false) == HaltState::None);
 }
 
+TEST_CASE("the waiting overlay names the awaited hands that have a nickname", "[game][panel]") {
+    using kr::game::joinWaitNames;
+    const std::vector<std::string> names{"Ann", "", "Bob", "Cy"};
+    const std::vector<std::uint8_t> hands{3, 1, 0, 9};
+    CHECK(joinWaitNames(hands, names) == "Cy, Ann");
+    CHECK(joinWaitNames({}, names).empty());
+    CHECK(kr::game::waitSecondsLeft(0) == 15);
+    CHECK(kr::game::waitSecondsLeft(1'999'999'999) == 14);
+    CHECK(kr::game::waitSecondsLeft(15'000'000'000) == 0);
+}
+
 TEST_CASE("a tab is clicked with either button and an empty part of the panel is not a tab",
           "[game][panel]") {
     PanelUi panel = makePanel();

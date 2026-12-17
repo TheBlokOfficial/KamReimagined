@@ -127,6 +127,43 @@ namespace kr::game {
     inline constexpr std::uint32_t kWaitQuitText = 336;
     inline constexpr std::uint32_t kWaitConfirmText = 612;
     inline constexpr std::uint32_t kWaitCancelText = 614;
+    // The countdown line under the headline: "... after %d seconds", then the sentence that the wait may be
+    // acted on now.
+    inline constexpr std::uint32_t kWaitCountdownText = 608;
+    inline constexpr std::uint32_t kWaitAllowedText = 609;
+
+    // Seconds the countdown line counts from, the time after which the host may act on a wait.
+    inline constexpr std::int32_t kWaitCountdownSeconds = 15;
+
+    // What the waiting overlay shows besides its fixed texts: the nicknames of the awaited players, joined
+    // with ", " (empty: none known), and the countdown's whole seconds left (0: the time has passed).
+    struct WaitInfo {
+        std::string names;
+        std::int32_t secondsLeft = kWaitCountdownSeconds;
+    };
+
+    // The nicknames of `hands`, in that order, joined with ", "; `names` is indexed by hand. A hand with no
+    // name (out of range or empty: an AI, or a machine that was not told) is left out.
+    [[nodiscard]] inline std::string joinWaitNames(std::span<const std::uint8_t> hands,
+                                                   std::span<const std::string> names) {
+        std::string joined;
+        for (const std::uint8_t hand : hands) {
+            if (hand >= names.size() || names[hand].empty()) {
+                continue;
+            }
+            joined += joined.empty() ? "" : ", ";
+            joined += names[hand];
+        }
+        return joined;
+    }
+
+    // The countdown's whole seconds left after `elapsedNs` of waiting: kWaitCountdownSeconds, one less each
+    // second, 0 from the 15th on. Wall-clock presentation only, never sim state.
+    [[nodiscard]] constexpr std::int32_t waitSecondsLeft(std::int64_t elapsedNs) noexcept {
+        const std::int64_t elapsed = elapsedNs < 0 ? 0 : elapsedNs / 1'000'000'000;
+        return elapsed >= kWaitCountdownSeconds ? 0
+                                                : static_cast<std::int32_t>(kWaitCountdownSeconds - elapsed);
+    }
 
     // The states that halt the game and draw the shared overlay.
     enum class HaltState : std::uint8_t { None, Pause, Waiting, Hold };
@@ -395,8 +432,10 @@ namespace kr::game {
         // the label only floats over the live game. Waiting: the headline and a Quit button that asks first;
         // it blocks the pointer, message icons included. Hold: the popup for a won (true) or lost (false)
         // match, which is the modal. `won` matters only for Hold. `width` and `height` are the window's;
-        // the overlays are fitted to them.
-        void showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width, std::int32_t height);
+        // the overlays are fitted to them. `wait` matters only for Waiting: the names go after the headline,
+        // the countdown line takes the place of the Quit question while that is not up.
+        void showHalt(HaltState state, bool pauseBlocking, bool won, std::int32_t width, std::int32_t height,
+                      const WaitInfo& wait = {});
 
         // The popup button clicked since the last call, once. update() records it, so a frozen frame that
         // drops the page's other results still delivers it.

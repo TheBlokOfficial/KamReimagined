@@ -116,6 +116,11 @@ namespace kr::game {
             return m_missedTicks > std::max(10, speed() / 10);
         }
 
+        // The hands of the remote players this machine's host waits for before it may run the next tick, in
+        // peer order (host::Host::waitedPeers); empty for a guest, which cannot tell who is late.
+        // Presentation only.
+        [[nodiscard]] std::vector<std::uint8_t> waitedHands() const;
+
         // Sends `command` to the match's host as an intent of the local hand, for the player's actions right
         // after they happen (ADR-0010 pkt 2); the host seals it into the turn of the next tick, so it runs at
         // the end of that tick. `hand` must be the viewpoint's hand (setViewpoint()): the host stamps the

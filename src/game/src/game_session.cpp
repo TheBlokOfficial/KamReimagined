@@ -64,6 +64,18 @@ namespace kr::game {
         return m_driver ? m_driver->verdict() : kNone;
     }
 
+    std::vector<std::uint8_t> GameSession::waitedHands() const {
+        std::vector<std::uint8_t> hands;
+        if (m_host) {
+            for (const host::LostPeer& peer : m_host->waitedPeers(m_world.tickCount())) {
+                if (peer.hand != sim::kNoHand) {
+                    hands.push_back(peer.hand);
+                }
+            }
+        }
+        return hands;
+    }
+
     bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
                               const AfterTick& afterTick) {
         if (paused()) {

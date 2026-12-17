@@ -90,6 +90,20 @@ namespace kr::host {
                });
     }
 
+    std::vector<LostPeer> Host::waitedPeers(std::uint64_t tickCount) const {
+        std::vector<LostPeer> waited;
+        const std::uint64_t delay = m_scheduler.delay();
+        if (tickCount <= delay) {
+            return waited;
+        }
+        for (const Peer& peer : m_peers) {
+            if (peer.paced && !peer.lost && peer.ticksDone < tickCount - delay) {
+                waited.push_back({.peer = peer.id, .hand = peer.hand});
+            }
+        }
+        return waited;
+    }
+
     bool Host::peerLost(net::PeerId peer) {
         Peer* lost = findPeer(peer);
         if (lost == nullptr || lost->lost) {
