@@ -485,6 +485,14 @@ namespace kr::game {
         }
         const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
         if (menuChoice == MenuChoice::Quit) {
+            // A guest's explicit quit is a surrender, so every simulation defeats the hand; the host's quit
+            // ends the match for everyone and needs none. The intent goes out before the link closes (the
+            // transport closes only after everything queued was delivered).
+            const std::uint8_t hand = viewHand();
+            if (m_session.isGuest() && m_session.multiplayer() && hand < sim::kMaxPlayers &&
+                m_session.world().handOutcome(hand) == sim::HandOutcome::Playing) {
+                m_session.enqueue(hand, sim::Surrender{});
+            }
             const std::optional<sim::HandOutcome> outcome = m_session.matchOutcome();
             openResults(outcome == sim::HandOutcome::Won    ? ResultsKind::Won
                         : outcome == sim::HandOutcome::Lost ? ResultsKind::Lost
@@ -591,9 +599,10 @@ namespace kr::game {
             } else { // no popup to show: the match ends at the decision, as before
                 m_ended = endResult();
             }
-        } else if (m_ui != nullptr && !m_decisionShown && m_session.matchOutcome() &&
+        } else if (m_ui != nullptr && !m_decisionShown && !m_results && m_session.matchOutcome() &&
                    m_session.multiplayer()) {
-            // The host refused the hold: the others play on, so only the popup shows, once.
+            // The host refused the hold: the others play on, so only the popup shows, once. Not over the
+            // results page: a quitting player's own surrender turns his hand Lost a few ticks after he left.
             m_decisionShown = true;
             m_pauseSources.set(static_cast<std::size_t>(PauseSource::Hold));
         }
