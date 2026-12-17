@@ -608,7 +608,23 @@ namespace kr::game {
         if (const std::size_t at = text.find("%d"); at != std::string::npos) {
             text.replace(at, 2, std::to_string(m_session.desync()->ticks));
         }
+        if (m_diagnosticSave) {
+            const data::LocalizedTexts& texts = m_ui->panel().texts();
+            text += '|';
+            text += m_diagnosticSave->empty() ? texts.text(data::kTextDiagnosticSaveFailed)
+                                              : texts.text(data::kTextDiagnosticSave, *m_diagnosticSave);
+        }
         return text;
+    }
+
+    void MatchScreen::showDesync(const net::DesyncNotice& notice, const DiagnosticSave& writeSave) {
+        if (m_session.desync()) {
+            return;
+        }
+        m_session.setDesync(notice);
+        if (writeSave) {
+            m_diagnosticSave = writeSave(m_session, m_input.camera());
+        }
     }
 
     // After the ticks: it shows the verdict and the tick count they produced.

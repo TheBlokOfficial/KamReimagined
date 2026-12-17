@@ -13,6 +13,7 @@ until the first complete public release; the version lives in the top-level `pro
 - When a player's connection stalls, the others see a "waiting for players" overlay with a Quit button that asks first; the host's Quit ends the match for everyone. Pause, waiting and victory never stack: only one overlay shows.
 - The waiting overlay counts down 15 seconds, and on the host it names the players being waited for.
 - In multiplayer, if the players' game states diverge, the match freezes with "Desync detected at tick N." instead of going on in different worlds.
+- A desync also writes a diagnostic save of that moment into the Saves folder (`desync_<tick>_<time>.krsave`) and shows its path under the message, or says the save failed.
 
 ## [0.3.0] - 2026-12-14
 
