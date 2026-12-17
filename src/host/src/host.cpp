@@ -259,8 +259,12 @@ namespace kr::host {
     bool Host::requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world) {
         const auto bit = static_cast<std::size_t>(source);
         if (on && !m_pauses.test(bit)) {
-            const bool gate =
-                source == PauseSource::Hold ? humanCount(nullptr) == 1 : humanCount(&world) <= 1;
+            bool gate = true;
+            if (source == PauseSource::Hold) {
+                gate = humanCount(nullptr) == 1;
+            } else if (source == PauseSource::Results) {
+                gate = humanCount(&world) <= 1;
+            }
             if (m_owner != peer || !gate) {
                 return false;
             }

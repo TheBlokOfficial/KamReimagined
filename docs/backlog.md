@@ -50,7 +50,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
 - **B-081** (2026-12-09) Script messages are missing from the message log; they arrive with the mission scripts in phase 12.
 - **B-080** (2026-12-09) Order rows (house order -/+ rows) change the amount only by click; add the mouse wheel and press-and-hold repeat.
-- **B-017** (2026-11-03) Phase 8: in multiplayer, scroll and zoom are blocked on pause unless speed changes are allowed (Remake `KM_InterfaceGamePlay.pas:3107-3111`); single player keeps them. Planned for stage 8.4.
 - **B-020** (2026-11-23) Single Map page: minimap preview of the selected map and the win/lose goal icons are missing, the space stays empty for now.
   - Preview in Remake: at 4,332, 191x191, sepia, start-location markers that pick the location.
   - Goal icons come from the `.dat`; goals need phase 4 research.

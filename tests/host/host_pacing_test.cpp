@@ -155,7 +155,7 @@ TEST_CASE("a lost peer frees the gate, is reported once and its hand is left onc
     // Red still plays, so the owner is not the last human.
     CHECK(host.multiplayer());
     CHECK_FALSE(host.requestSpeed(kOwner, 20, world));
-    CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Key, true, world));
+    CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Results, true, world));
     CHECK_FALSE(host.requestPause(kOwner, kr::host::PauseSource::Hold, true, world));
 
     // Red leaves too: both hands stay Playing, yet the owner is the last human in the match. The match stays

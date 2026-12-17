@@ -131,7 +131,8 @@ namespace kr::game {
 
         // The hands of the remote players this machine's host waits for before it may run the next tick, in
         // peer order (host::Host::waitedPeers); on a guest, the hands the host last announced
-        // (setGuestWaited()). Presentation only.
+        // (setGuestWaited()). A host in a multiplayer match whose own pause is set also lists its own hand,
+        // so the guests' overlay names the host. Presentation only.
         [[nodiscard]] std::vector<std::uint8_t> waitedHands() const;
 
         // A guest: the hands the host said it waits for (net::Waiting). Ignored on a host.
@@ -251,6 +252,9 @@ namespace kr::game {
         // A frame that runs no tick (the match is paused): drops the events of the last advance() so the
         // frame's readers do not see them again. The loop's accumulator and the drawing alpha stay, so
         // resuming picks up where it stopped.
+        // A host: sends the guests the waited set when it changed since the last send.
+        void announceWaited();
+
         void holdFrame() noexcept {
             m_frameEvents.clear();
             m_frameEventTicks.clear();

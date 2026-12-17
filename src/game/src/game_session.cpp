@@ -75,6 +75,10 @@ namespace kr::game {
         } else {
             hands = m_guestWaited;
         }
+        // The host's own pause stalls the guests like a missing report; the overlay names the host's hand.
+        if (m_host && m_host->multiplayer() && m_host->paused(host::PauseSource::Key) && m_viewpoint.hand) {
+            hands.push_back(*m_viewpoint.hand);
+        }
         return hands;
     }
 
@@ -88,6 +92,8 @@ namespace kr::game {
         if (paused()) {
             m_missedTicks = 0;
             holdFrame();
+            // The guests learn of the host's own pause only from this set; the tick loop below never runs.
+            announceWaited();
             return false;
         }
         const FrameSteps steps = m_loop.advance(elapsedNs, speed());
@@ -124,6 +130,11 @@ namespace kr::game {
                 }
             }
         }
+        announceWaited();
+        return heightChanged;
+    }
+
+    void GameSession::announceWaited() {
         if (m_host) {
             // Every frame, not only while the overlay shows: the empty set that ends the wait must go out
             // too.
@@ -133,7 +144,6 @@ namespace kr::game {
                 m_announcedWaited = std::move(waited);
             }
         }
-        return heightChanged;
     }
 
     void GameSession::setControllers(std::vector<ai::Assignment> controllers, bool newMatch) {

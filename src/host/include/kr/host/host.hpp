@@ -118,10 +118,11 @@ namespace kr::host {
 
         // Sets (`on`) or clears the pause of `source`; the scheduler is held while any source is set, so no
         // turn is sealed and whoever ticks the world must not tick it. Clearing is never refused. Setting is
-        // refused unless `peer` is the owner and the gate holds on `world`: for Key and Results at most one
-        // undefeated human peer still in the match (Remake pauses a multiplayer game only then); for Hold,
-        // the stop after the local result, exactly one human peer still in the match. A lost peer never
-        // counts. True when the source is now as asked.
+        // refused unless `peer` is the owner and the gate holds on `world`: Key has none, so the owner's
+        // pause stops the match for every peer (a guest has no Host and cannot pause); Results needs at most
+        // one undefeated human peer still in the match, so reading statistics never freezes a live match;
+        // Hold, the stop after the local result, needs exactly one human peer still in the match. A lost peer
+        // never counts. True when the source is now as asked.
         bool requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world);
         // Sets the game speed to `tenths` of a multiplier (10 = x1), any positive value. Refused unless
         // `peer` is the owner, at most one human peer still in the match is undefeated on `world` and no
