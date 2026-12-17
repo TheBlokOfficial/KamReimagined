@@ -12,8 +12,8 @@
 #include <kr/sim/world.hpp>
 #include <kr/ui/army_panel.hpp>
 #include <kr/ui/build_panel.hpp>
+#include <kr/ui/halt_overlay.hpp>
 #include <kr/ui/house_panel.hpp>
-#include <kr/ui/pause_overlay.hpp>
 #include <kr/ui/ratios_panel.hpp>
 #include <kr/ui/stats_panel.hpp>
 #include <kr/ui/widgets.hpp>
@@ -113,17 +113,10 @@ namespace kr::game {
     inline constexpr std::int32_t kSettingsTitleY = -30;
     inline constexpr std::int32_t kSettingsDimExtent = 5000; // the modal bevel reaches far past any window
     inline constexpr std::uint32_t kPauseHintText = 338;
-    // The mission-end hold popup: a 200 x 200 panel with the pause banner (GUI 556), a headline and two
-    // 200 x 30 buttons. Texts 328 to 330 are the victory set (headline, continue, results), 331 to 333 the
-    // defeat set.
+    // The mission-end hold popup, a halt overlay with a headline and two buttons. Texts 328 to 330 are the
+    // victory set (headline, continue, results), 331 to 333 the defeat set.
     inline constexpr std::uint32_t kHoldWonText = 328;
     inline constexpr std::uint32_t kHoldLostText = 331;
-    inline constexpr std::int32_t kHoldSize = 200;
-    inline constexpr std::int32_t kHoldTitleY = 50;
-    inline constexpr std::int32_t kHoldTitleHeight = 20;
-    inline constexpr std::int32_t kHoldButtonY = 100;
-    inline constexpr std::int32_t kHoldButtonHeight = 30;
-    inline constexpr std::int32_t kHoldButtonStep = 40;
 
     // The button of the hold popup the player clicked.
     enum class HoldChoice : std::uint8_t { None, Continue, Results };
@@ -608,11 +601,8 @@ namespace kr::game {
         std::array<ui::ControlId, kNoticeRows> m_noticeRowIcons{};
         std::array<ui::ControlId, kNoticeRows> m_noticeRowTexts{};
         std::vector<NoticeAction> m_noticeActions;
-        ui::PauseOverlay m_pause;
-        ui::ControlId m_holdRoot = ui::kNoControl; // the last controls made, so they draw over the rest
-        ui::ControlId m_holdTitle = ui::kNoControl;
-        ui::ControlId m_holdContinue = ui::kNoControl;
-        ui::ControlId m_holdResults = ui::kNoControl;
+        ui::HaltOverlay m_pause;
+        ui::HaltOverlay m_hold; // made after the pause, so it draws over it
         HoldChoice m_holdChoice = HoldChoice::None;
         ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
         ui::ControlId m_resultsWall = ui::kNoControl;

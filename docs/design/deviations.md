@@ -27,7 +27,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d58"></a>
 - **#58 Wynik misji:** cele sprawdzane co tick, nie co 27 ticków.
 <a id="d59"></a>
-- **#59 Aktywna pauza:** kamera, panele i rozkazy działają, rozkazy czekają w kolejce do wznowienia i są widoczne jako „duchy”.
+- **#59 Aktywna pauza:** kamera, panele i rozkazy działają, rozkazy czekają w kolejce do wznowienia i są widoczne jako „duchy”. Każdy stan zatrzymujący grę (pauza, oczekiwanie na graczy, zwycięstwo i porażka) ma to samo wspólne przyciemnienie 0,27, tylko widoku gry (panel boczny zostaje jasny), z tym samym banerem 40 px nad środkiem; Remake przyciemnia całe okno z 0,4 (a w wielu graczach okno zwycięstwa tylko własne pole). Decyzja właściciela 17.12.
 <a id="d66"></a>
 - **#66 Minimapa:** drogi w neutralnym kolorze, cywile pominięci ([ADR-0032](../decisions/0032-minimap.md)). Dynamiczny widok (minimapa i kamera przycięte do odkrytego obszaru) wycofany 09.12.2026 ([ADR-0039](../decisions/0039-classic-minimap-only.md)): obszar kamery i kadr minimapy to cała mapa jak w Remake'u; krawędzie widoku są blokowane na granicy mapy, nigdy popychane, a oddalanie kończy się, gdy obie osie oprą się o granicę.
 <a id="d67"></a>
@@ -93,6 +93,8 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#95 Powrót do lobby zachowuje wybrane miejsca startu:** po wynikach każdy slot zachowuje miejsce startu wybrane przed Startem („Losowe” zostaje losowe i nowe ziarno tasuje je od nowa); sloty, kolory, drużyny, mapa i prędkość też zostają, goście nie są gotowi. Remake przy powrocie zeruje miejsca startu i gotowość. Przycisk wyników ma tekst „Back to Multiplayer” (274 z Remake'a; osobnego tekstu „wróć do lobby” nie ma), a Restart na wynikach jest ukryty, gdy w lobby było więcej niż jeden człowiek (Remake nie ma Restartu w MP), zostaje przy lobby jednoosobowym. Rozszerza [#86](#d86). Decyzja właściciela 14.12.
 <a id="d96"></a>
 - **#96 Opóźnienie komend gracza zdalnego:** w etapie 8.1 komenda gracza zdalnego wchodzi do gry o ok. jeden RTT później niż komenda gracza na hoście, bo najpierw musi dojść do hosta; w Remake'u opóźnienie jest równe dla wszystkich. Wyrównanie w etapie 8.4 (adaptacyjne D). Decyzja właściciela 14.12 ([ADR-0043](../decisions/0043-network-session-stage-8-1.md)).
+<a id="d97"></a>
+- **#97 Ikony komunikatów pod ekranem zatrzymania:** gdy stan zatrzymujący grę ma przyciski (zwycięstwo, porażka, oczekiwanie na graczy), ikony komunikatów są zablokowane; w Remake'u pozostają klikalne. Pauza klawiszem P nie blokuje niczego. Decyzja właściciela 17.12.
 
 ## Gospodarka
 
