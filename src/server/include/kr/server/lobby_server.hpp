@@ -9,12 +9,14 @@
 #include <kr/server/serve_options.hpp>
 #include <kr/server/server_match.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -30,6 +32,9 @@ namespace kr::server {
         std::vector<content::MapEntry> maps; // the maps the owner may pick; their names are the map keys
         std::uint64_t entropy = 0;           // seeds the room's Random locations and match seed
         MatchData data; // the game data matches are built from; without `sim` every Start is aborted
+        // How many peers may be connected at once, besides the few that wait without a slot; at most
+        // net::kMaxLobbySlots. A connection beyond that is not accepted.
+        std::size_t maxPlayers = net::kMaxLobbySlots;
     };
 
     // Holds one LobbyRoom behind a PeerRouter with no local player, fed by an ENet listener. The room starts
@@ -66,6 +71,11 @@ namespace kr::server {
 
         [[nodiscard]] const net::LobbyState& state() const noexcept { return m_room.state(); }
 
+        // Closes every connected peer's link (reason Closed, which a game client shows as "server stopped")
+        // and services the socket briefly so the notices leave. Logs "event=stopped". The server is not
+        // stepped afterwards.
+        void shutdown();
+
     private:
         // Passes every call to the listener and keeps a copy of what poll() returned, for the log.
         class Tap final : public net::Transport {
@@ -99,6 +109,7 @@ namespace kr::server {
         MatchData m_data;
         std::uint64_t m_entropy = 0;
         std::unique_ptr<net::EnetTransport> m_listener;
+        std::set<net::PeerId> m_connected; // peers whose link is up, for shutdown
         Tap m_tap;
         // Before the router, so the router, which points at the match's Host in Match, goes first.
         std::unique_ptr<ServerMatch> m_match;
@@ -106,9 +117,15 @@ namespace kr::server {
         host::PeerRouter m_router; // after the room: it must be destroyed first
     };
 
+    // Steps `server` every few milliseconds, lobby and matches in turn, until `stop` is set; the step in
+    // progress finishes, then the server is shut down (LobbyServer::shutdown). `stop` may be set from a
+    // signal handler or another thread.
+    void serveUntilStopped(LobbyServer& server, const std::atomic<bool>& stop);
+
     // Runs `serve`: reads the game data of options.dataDir and the maps of options.mapsDir, listens on
-    // options.port and steps a LobbyServer every few milliseconds, lobby and matches in turn, with no end.
-    // Returns false, after an error line, when the data, the network or the port is unavailable.
-    [[nodiscard]] bool runServe(const ServeOptions& options, core::Logger& log);
+    // options.port and serves until `stop` is set (serveUntilStopped). Returns false, after an error line,
+    // when the data, the network or the port is unavailable; true after a stop.
+    [[nodiscard]] bool runServe(const ServeOptions& options, core::Logger& log,
+                                const std::atomic<bool>& stop);
 
 }

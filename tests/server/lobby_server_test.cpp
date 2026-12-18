@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
@@ -225,6 +226,91 @@ TEST_CASE("serve options keep the defaults and read every flag", "[server]") {
     CHECK_FALSE(server::parseServeOptions(unknown, defaults).error.empty());
     const std::array<std::string_view, 1> help{"--help"};
     CHECK(server::parseServeOptions(help, defaults).help);
+
+    const std::array<std::string_view, 4> extra{"--name", "My room", "--max-players", "4"};
+    const server::ParsedServeOptions named = server::parseServeOptions(extra, defaults);
+    REQUIRE(named.options);
+    CHECK(named.options->name == "My room");
+    CHECK(named.options->maxPlayers == 4);
+    for (const std::string_view bad : {"0", "13", "x"}) {
+        const std::array<std::string_view, 2> args{"--max-players", bad};
+        CHECK_FALSE(server::parseServeOptions(args, defaults).options);
+    }
+    const std::array<std::string_view, 3> other{"--port", "1", "--config"};
+    CHECK_FALSE(server::parseServeOptions(other, defaults).options);
+    const std::array<std::string_view, 2> config{"--config", "a.cfg"};
+    CHECK(server::findConfigPath(config) == "a.cfg");
+}
+
+TEST_CASE("the serve config file is key=value, flags override it and mistakes are named", "[server]") {
+    server::ServeOptions defaults;
+    defaults.mapsDir = "maps";
+
+    const server::ParsedServeOptions parsed = server::applyServeConfig(
+        "# a comment\n\n  port = 4000 \nname=Room one\r\nmax-players=6\nlog=s.log", defaults);
+    REQUIRE(parsed.options);
+    CHECK(parsed.options->port == 4000);
+    CHECK(parsed.options->name == "Room one");
+    CHECK(parsed.options->maxPlayers == 6);
+    CHECK(parsed.options->logFile == "s.log");
+    CHECK(parsed.options->mapsDir == "maps");
+
+    // The command line wins over the file.
+    const std::array<std::string_view, 2> args{"--port", "5000"};
+    const server::ParsedServeOptions merged = server::parseServeOptions(args, *parsed.options);
+    REQUIRE(merged.options);
+    CHECK(merged.options->port == 5000);
+    CHECK(merged.options->maxPlayers == 6);
+
+    const server::ParsedServeOptions unknown = server::applyServeConfig("port=1\nspeed=3\n", defaults);
+    CHECK_FALSE(unknown.options);
+    CHECK(unknown.error.find("line 2") != std::string::npos);
+    CHECK(unknown.error.find("speed") != std::string::npos);
+    const server::ParsedServeOptions badValue = server::applyServeConfig("port=99999\n", defaults);
+    CHECK_FALSE(badValue.options);
+    CHECK(badValue.error.find("line 1") != std::string::npos);
+    CHECK_FALSE(server::applyServeConfig("port 80\n", defaults).options);
+    CHECK_FALSE(server::loadServeConfig("no/such/server.properties", defaults).options);
+
+    // The file the server writes on the first start reads back to the same options.
+    server::ServeOptions known;
+    known.dataDir = "some/data";
+    known.mapsDir = "some/maps";
+    known.logFile = "server.log";
+    const server::ParsedServeOptions back = server::applyServeConfig(server::serveConfigText(known), {});
+    REQUIRE(back.options);
+    CHECK(back.options->port == known.port);
+    CHECK(back.options->name == known.name);
+    CHECK(back.options->maxPlayers == known.maxPlayers);
+    CHECK(back.options->dataDir == known.dataDir);
+    CHECK(back.options->mapsDir == known.mapsDir);
+    CHECK(back.options->logFile == known.logFile);
+}
+
+TEST_CASE("a stop flag ends the serve loop and tells the connected peers", "[server]") {
+    net::EnetLibrary library;
+    REQUIRE(library.ok());
+    std::vector<std::string> lines;
+    std::vector<std::unique_ptr<core::LogSink>> sinks;
+    sinks.push_back(std::make_unique<MemorySink>(lines));
+    core::Logger log(core::LogLevel::Info, std::move(sinks));
+
+    server::LobbyServerSetup setup;
+    setup.loopbackOnly = true;
+    setup.policy = {.label = "label", .rulesFingerprint = 7, .playerBuild = false};
+    auto lobby = server::LobbyServer::listen(library, std::move(setup), log);
+    REQUIRE(lobby != nullptr);
+    Client owner = connectClient(library, lobby->port(), "Owner", 7);
+    REQUIRE(pump(*lobby, {&owner}, [&] { return owner.find<net::LobbyStateMsg>() != nullptr; }));
+
+    const std::atomic<bool> stop{true};
+    server::serveUntilStopped(*lobby, stop);
+    CHECK(hasLine(lines, "event=stopped peers=1"));
+    for (int round = 0; round < 500 && !owner.disconnected; ++round) {
+        owner.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(owner.disconnected);
 }
 
 TEST_CASE("the lobby server seats a matching client and refuses another build's data", "[server]") {

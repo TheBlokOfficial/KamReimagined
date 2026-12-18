@@ -4,6 +4,7 @@
 #include <kr/host/lobby_maps.hpp>
 #include <kr/server/lobby_server.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <thread>
@@ -93,8 +94,9 @@ namespace kr::server {
 
     std::unique_ptr<LobbyServer> LobbyServer::listen(const net::EnetLibrary& library, LobbyServerSetup setup,
                                                      core::Logger& log) {
-        auto listener = net::EnetTransport::listen(library, kFirstPeer, setup.port,
-                                                   net::kMaxLobbySlots + kPendingPeers, setup.loopbackOnly);
+        auto listener = net::EnetTransport::listen(
+            library, kFirstPeer, setup.port, std::min(setup.maxPlayers, net::kMaxLobbySlots) + kPendingPeers,
+            setup.loopbackOnly);
         if (!listener) {
             return nullptr;
         }
@@ -167,6 +169,20 @@ namespace kr::server {
         }
     }
 
+    void LobbyServer::shutdown() {
+        for (const net::PeerId peer : m_connected) {
+            m_listener->disconnect(
+                peer, net::packDisconnectData(net::DisconnectReason::Closed, net::kProtocolVersion));
+        }
+        // ENet sends a delayed disconnect from inside a service call, so the notices need a few rounds.
+        for (int round = 0; round < 10; ++round) {
+            static_cast<void>(m_listener->poll());
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        m_log.log(core::LogLevel::Info, "event=stopped peers={}", m_connected.size());
+        m_connected.clear();
+    }
+
     void LobbyServer::beginMatch() {
         const net::MatchStart& start = *m_room.matchStart();
         m_log.log(core::LogLevel::Info, "event=start start_id={} map={}", start.startId,
@@ -214,9 +230,11 @@ namespace kr::server {
     void LobbyServer::logEntry(const net::Received& received) {
         switch (received.kind) {
         case net::ReceivedKind::Connected:
+            m_connected.insert(received.from);
             m_log.log(core::LogLevel::Info, "event=connect peer={}", received.from);
             return;
         case net::ReceivedKind::Disconnected:
+            m_connected.erase(received.from);
             m_log.log(core::LogLevel::Info, "event=disconnect peer={} reason={}", received.from,
                       reasonName(received.reason));
             return;
@@ -258,7 +276,18 @@ namespace kr::server {
         }
     }
 
-    bool runServe(const ServeOptions& options, core::Logger& log) {
+    void serveUntilStopped(LobbyServer& server, const std::atomic<bool>& stop) {
+        const auto begin = std::chrono::steady_clock::now();
+        do {
+            const auto elapsed = std::chrono::steady_clock::now() - begin;
+            server.step(static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        } while (!stop.load());
+        server.shutdown();
+    }
+
+    bool runServe(const ServeOptions& options, core::Logger& log, const std::atomic<bool>& stop) {
         const std::optional<std::uint64_t> fingerprint =
             content::rulesFingerprint(options.dataDir, options.dataDir / "packs");
         if (!fingerprint) {
@@ -293,6 +322,7 @@ namespace kr::server {
         }
         LobbyServerSetup setup;
         setup.port = options.port;
+        setup.maxPlayers = options.maxPlayers;
         setup.policy = {.label = core::versionLabel(), .rulesFingerprint = *fingerprint, .playerBuild = true};
         setup.maps = catalog.maps();
         setup.data = {.sim = &*sim.data, .importData = &*imported.data, .rulesFingerprint = *fingerprint};
@@ -304,15 +334,11 @@ namespace kr::server {
             log.log(core::LogLevel::Error, "event=error what=port port={}", options.port);
             return false;
         }
-        log.log(core::LogLevel::Info, "event=listening port={} maps={} version={}", server->port(),
-                catalog.maps().size(), logValue(core::versionLabel()));
-        const auto begin = std::chrono::steady_clock::now();
-        for (;;) {
-            const auto elapsed = std::chrono::steady_clock::now() - begin;
-            server->step(static_cast<std::uint64_t>(
-                std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
+        log.log(core::LogLevel::Info, "event=listening port={} name={} max_players={} maps={} version={}",
+                server->port(), logValue(options.name), options.maxPlayers, catalog.maps().size(),
+                logValue(core::versionLabel()));
+        serveUntilStopped(*server, stop);
+        return true;
     }
 
 }
