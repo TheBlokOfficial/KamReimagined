@@ -51,7 +51,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.2 Rozłączenie: nakładka oczekiwania, 15 s, porażka | 0041, 0044 | 9/9 | ✓ |
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
-| 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 6/6 | ✓ |
+| 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 6/7 | w toku |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md) | 0/6 | |
 | 8.7 Powtórki | 0041 | 0/? | |
 | 8.8 Powrót do gry | 0041 | 0/? | |
@@ -64,6 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| 8.5e | 8.5 | Osobna paczka serwera z tego samego commita co gra (własny katalog, dane bez grafiki, `MapsMP`, ścieżki względem exe) | ~600/200 | | | |
 | 8.6a | 8.6 | Beacon: kodek, gniazdo UDP (dual-stack), test na pętli zwrotnej ([projekt](design/lan-beacon.md), [mapa](recon/phase8-recon/8.6-map.md)) | 400/500 | | | |
 | 8.6b | 8.6 | Beacon: nadawca, słuchacz, `BeaconSnapshot`, wygasanie, limity (wstrzyknięty zegar) | 500/450 | | | |
 | 8.6c | 8.6 | Serwer ogłasza się w `runServe`, klucz `beacon`, logi | 1700/300 | | | |

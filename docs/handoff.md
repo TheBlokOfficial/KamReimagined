@@ -10,6 +10,10 @@ split at once if a slice must read much existing code. The owner's game locks `b
 `V6ONLY=0` and the broadcast leaving through the right adapter, ideally on a PC with a VPN, Hyper-V or WSL adapter):
 ask the owner to run it when 8.6b is merged.
 
-**Start with.** 8.6a (opus), from `docs/design/lan-beacon.md` and ADR-0045.
+**Start with.** 8.5e (sonnet): `tools/package.ps1` builds a second zip, `KamReimagined-Server-<version>-win64.zip`,
+from the same commit as the game zip, in its own directory (server exe, MinGW DLLs, the data the simulation needs
+without graphics and sound, `MapsMP`); the server finds data and maps relative to its exe instead of the baked
+build-dir paths; README states that game and server must have the same version (owner, 18.12: like Minecraft, two
+installs of one release). Then 8.6a (opus), from `docs/design/lan-beacon.md` and ADR-0045.
 
-Resume phrase: `ruszaj z 8.6`
+Resume phrase: `ruszaj z 8.5e`
