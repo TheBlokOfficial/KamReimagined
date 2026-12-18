@@ -65,6 +65,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.5a | 8.5 | Serwer: tryb `serve`, lobby przez ENet, gracz z gry dołącza po IP, log `key=value` ([rozmiary](recon/phase8-recon/8.5-sizes.md)) | 1330/700 | | | |
+| 8.5a3 | 8.5 | Gra: właściciel pokoju na serwerze dostaje sterowanie hosta (mapa, Start), goście zgłaszają gotowość ([mapa](recon/phase8-recon/8.5a3-map.md)) | 1500/170 | | | |
 | 8.5c | 8.5 | Serwer: właściciel pokoju przechodzi na następnego gracza | 1480/270 | | | |
 | 8.5b1 | 8.5 | Serwer: mecz po sieci od startu do końca, log hashy, powrót do lobby | 2000/650 | | | |
 | 8.5b2 | 8.5 | Serwer: tempo i awarie (D, oczekiwanie, wyrzucenie, rozjazd), drugi mecz w procesie | 1150/250 | | | |
