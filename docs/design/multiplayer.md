@@ -125,8 +125,8 @@ drawing, interpolation, presentation events and the local intent list; the tick 
 controllers go to `host`.
 
 **Logging.** No logger exists (`src/core/CMakeLists.txt:1-6`; `overview.md:44` claims one). An own logger in `core`:
-levels, `std::format` (GCC 15.2.0, above), sinks to stdout and a file, passed explicitly. Server log lines carry tick,
-peer id and event (join, slot change, start, bundle stalls, drop, hash mismatch with tick and both hashes, end).
+levels, `std::format` (GCC 15.2.0, above), sinks to stdout and a file, passed explicitly. Server log lines are `key=value`
+pairs carrying tick, peer id and event (join, slot change, start, bundle stalls, drop, hash mismatch with tick and both hashes, end).
 
 ## Command path
 
@@ -280,6 +280,24 @@ a rules world (`makeRulesWorld`, no `assembleMatch`; `world_save.cpp:529-550`), 
 [network-session.md](network-session.md) section 9). There is no host migration (Q11; Remake passes the host to the first
 client, ADR-0030 checkpoint `:102-107`). When the host inside a game client leaves, every client writes an automatic
 save of the match at a drained point (as the MP save above); the match resumes by loading it under a new host.
+
+## Dedicated server
+
+Deviation [#101](deviations.md#d101). The server is a build of the host (see Architecture) with no window.
+
+- **One match per process, no rooms.** A server process holds one lobby and one match. Remake's multi-room server (up
+  to 16 rooms) is not reproduced, and rooms are removed from every place that offers them today. Several matches mean
+  several processes.
+- **Room owner.** As described under Architecture: the first human is the owner; when they leave, ownership passes to
+  the next human.
+- **Announcing.** The server announces itself in the in-game server list. Games created locally by a player announce
+  there too. The list has no source today; the LAN beacon (net module) is that source and is best built right after
+  the server.
+- **Logging.** The server writes its own log lines as `key=value` pairs, with the events listed under Logging.
+- **Portability.** Linux and Docker builds are low priority (backlog B-096) but must stay possible: no Windows-only
+  API outside the `platform` module, and the server target builds without renderer, UI and audio (see Linux server and
+  determinism gate).
+- **Out of scope.** Master-server announce, an HTML status page and address bans.
 
 ## Linux server and determinism gate
 
