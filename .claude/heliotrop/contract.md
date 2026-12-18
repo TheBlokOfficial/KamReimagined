@@ -2,13 +2,16 @@
 
 ## Project
 
-- Goal, layout, conventions, language, prohibitions: [CLAUDE.md](../../CLAUDE.md)
+- Goal, layout, conventions, language of documents, code and commits, prohibitions: [CLAUDE.md](../../CLAUDE.md)
 - Modules and their dependencies: [overview.md](../../docs/architecture/overview.md)
 - Building and running: [README.md](../../README.md); tools and manual check steps: [tools/README.md](../../tools/README.md)
 - State of work: [status.md](../../docs/status.md); handover note: [docs/handoff.md](../../docs/handoff.md) (absent
   means nothing carries over)
 - Behaviour reference: `D:\Projekty\kam_remake_ref`; game install with the frozen assets: `D:\Gry\KaM Remake Beta r16397`
-- Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
+
+## Language
+
+Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
 
 ## Workflow
 
@@ -23,8 +26,15 @@ and splits the slice when it does not fit the agent's budget. Any other slice ge
 estimate from the spec, and its implementer reads the code itself. The fit counts a fixed ~40k for instructions,
 building, testing and fixing on top of the lines.
 
+**Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
+along a seam. Small fixes in one module go to one agent together, within the budget.
+
 **Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module).
 A slice is small and stays in one subsystem.
+
+**Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and
+`## Workflow` give it. Without it the model hook rewrites the call after auto mode reviewed it, and auto mode refuses
+the call.
 
 **Where implementers work.** In the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a
 persistent slot `.claude/slots/slotN` in the project (N = 1–3), which the orchestrator prepares with
@@ -50,19 +60,6 @@ marker in `## Audyt` of `status.md` to `main`: every `sim` state field saved and
 save and load, open review fixes. One `reviewer` per risk, `test-writer` for missing critical tests, one `implementer`
 per area for fixes, a full check, then the marker moves. Every end report states the unaudited scope.
 
-## Overrides
-
-context-budget: opus 150k, sonnet 150k
-
-agent-model: default sonnet
-
-**Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and
-`## Workflow` give it. Without it the model hook rewrites the call after auto mode reviewed it, and auto mode refuses
-the call.
-
-**Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
-along a seam. Small fixes in one module go to one agent together, within the budget.
-
 ## Checks
 
 Every build and test run goes through `tools/check.ps1`, which lets at most three runs build at once machine-wide;
@@ -86,7 +83,11 @@ recommendation for each. The orchestrator decides alone only low-risk and cosmet
 report. Where an open question has an answer consistent with Remake, that answer is the default without asking.
 Commits and pushes to `origin` (branches, `main` and tags) need no asking; never force-push `main`.
 
-## Research and review
+## Overrides
+
+agent-model: default sonnet
+
+## Notes
 
 **Remake research.** Tag every finding **Observable** (visible to the player) or **Internal** (how Remake does it:
 context, not spec). Cite `path:line`. Describe the r16397 behaviour and mark findings touched by a later changelog
