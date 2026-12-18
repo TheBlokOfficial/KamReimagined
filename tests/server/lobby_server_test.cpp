@@ -24,6 +24,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <map>
 #include <memory>
 #include <optional>
@@ -368,4 +369,216 @@ TEST_CASE("the lobby server runs a match in step with its guest and reopens the 
         *lobby, {&next}, [&] { return next.find<net::JoinAccepted>() != nullptr; }, nowMs, 3000, 1));
     CHECK(lobby->state().owner == next.find<net::JoinAccepted>()->peer);
     fs::remove_all(mapsDir);
+}
+
+namespace {
+
+    // A lobby server on one map of the Remake install, for tests that play whole matches against it.
+    struct MatchRig {
+        std::string mapName = "Across the Desert";
+        std::filesystem::path mapsDir;
+        content::SimDataResult sim;
+        content::ImportDataResult imported;
+        std::uint64_t fingerprint = 0;
+        content::MapCatalog catalog;
+        std::uint32_t mapHash = 0;
+        net::EnetLibrary library;
+        std::vector<std::string> lines;
+        core::Logger log;
+        std::unique_ptr<server::LobbyServer> lobby;
+        std::uint64_t nowMs = 0;
+
+        static std::filesystem::path copyMap(const std::string& name) {
+            namespace fs = std::filesystem;
+            const fs::path dir = fs::temp_directory_path() / "kr_server_faults_test_maps";
+            fs::remove_all(dir);
+            fs::create_directories(dir);
+            fs::copy(fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "MapsMP" / name, dir / name,
+                     fs::copy_options::recursive);
+            return dir;
+        }
+
+        static std::filesystem::path dataDir() { return std::filesystem::path(KR_GAME_DATA_DIR); }
+
+        core::Logger makeLog() {
+            std::vector<std::unique_ptr<core::LogSink>> sinks;
+            sinks.push_back(std::make_unique<MemorySink>(lines));
+            return core::Logger(core::LogLevel::Info, std::move(sinks));
+        }
+
+        MatchRig()
+            : mapsDir(copyMap(mapName)), sim(content::loadSimData(dataDir(), dataDir() / "packs")),
+              imported(content::loadImportData(dataDir(), dataDir() / "packs", *sim.data)),
+              catalog(content::MapCatalog::scan(mapsDir, std::vector<std::string>{"eng"})), log(makeLog()) {
+            REQUIRE(sim.ok());
+            REQUIRE(imported.ok());
+            const std::optional<std::uint64_t> rules =
+                content::rulesFingerprint(dataDir(), dataDir() / "packs");
+            REQUIRE(rules.has_value());
+            fingerprint = *rules;
+            REQUIRE(catalog.maps().size() == 1);
+            const std::optional<std::uint32_t> hash = content::mapContentHash(catalog.maps()[0]);
+            REQUIRE(hash.has_value());
+            mapHash = *hash;
+            REQUIRE(library.ok());
+            server::LobbyServerSetup setup;
+            setup.loopbackOnly = true;
+            setup.policy = {.label = "label", .rulesFingerprint = fingerprint, .playerBuild = false};
+            setup.maps = catalog.maps();
+            setup.entropy = 20261218;
+            setup.data = {.sim = &*sim.data, .importData = &*imported.data, .rulesFingerprint = fingerprint};
+            lobby = server::LobbyServer::listen(library, std::move(setup), log);
+            REQUIRE(lobby != nullptr);
+        }
+
+        ~MatchRig() { std::filesystem::remove_all(mapsDir); }
+        MatchRig(const MatchRig&) = delete;
+        MatchRig& operator=(const MatchRig&) = delete;
+
+        // Connects a client and pumps until the room accepted it.
+        Client join(const std::string& name) {
+            Client client = connectClient(library, lobby->port(), name, fingerprint);
+            REQUIRE(pumpSteps(
+                *lobby, {&client}, [&] { return client.find<net::JoinAccepted>() != nullptr; }, nowMs, 3000,
+                1));
+            return client;
+        }
+
+        void request(Client& client, net::LobbyRequestKind kind, std::uint8_t row, std::uint32_t value,
+                     std::string text = {}) {
+            REQUIRE(client.link->send(
+                kServerAtClient, net::encodeMessage(net::LobbyRequest{
+                                     .kind = kind, .row = row, .value = value, .text = std::move(text)})));
+        }
+
+        // The owner picks the map, `guests` ready up and the owner starts; pumps until the room started.
+        void start(Client& owner, const std::vector<Client*>& guests) {
+            std::vector<Client*> all{&owner};
+            all.insert(all.end(), guests.begin(), guests.end());
+            request(owner, net::LobbyRequestKind::SetMap, 0, mapHash, mapName);
+            REQUIRE(pumpSteps(*lobby, all, [&] { return lobby->state().mapKey == mapName; }, nowMs, 3000, 1));
+            for (Client* guest : guests) {
+                const std::uint32_t peer = guest->find<net::JoinAccepted>()->peer;
+                const auto& slots = lobby->state().slots;
+                const auto row = static_cast<std::uint8_t>(
+                    std::ranges::find_if(slots,
+                                         [peer](const net::LobbySlotState& slot) {
+                                             return slot.kind == net::LobbySlotKind::Human &&
+                                                    slot.peer == peer;
+                                         }) -
+                    slots.begin());
+                request(*guest, net::LobbyRequestKind::SetReady, row, 1);
+                REQUIRE(
+                    pumpSteps(*lobby, all, [&] { return lobby->state().slots[row].ready; }, nowMs, 3000, 1));
+            }
+            request(owner, net::LobbyRequestKind::Start, 0, 0);
+        }
+
+        Guest guestOf(Client& client, std::uint64_t stopAt) {
+            return Guest{.client = client,
+                         .sim = *sim.data,
+                         .fingerprint = fingerprint,
+                         .mapHash = mapHash,
+                         .stopAt = stopAt};
+        }
+
+        std::size_t lineCount(std::string_view part) const {
+            return static_cast<std::size_t>(std::ranges::count_if(
+                lines, [&](const std::string& line) { return line.find(part) != std::string::npos; }));
+        }
+
+        // How many hashes the guest computed equal the server's logged ones, over the log lines from
+        // `fromLine` on; every one that both have must be equal.
+        std::size_t matchingHashes(const Guest& guest, std::size_t fromLine) {
+            std::size_t compared = 0;
+            for (std::size_t at = fromLine; at < lines.size(); ++at) {
+                const std::string& line = lines[at];
+                const std::size_t tickAt = line.find("tick=");
+                if (tickAt == std::string::npos || line.find(" event=hash ") == std::string::npos) {
+                    continue;
+                }
+                std::uint64_t tick = 0;
+                const std::string_view text = std::string_view(line).substr(tickAt + 5);
+                static_cast<void>(std::from_chars(text.data(), text.data() + text.size(), tick));
+                if (const auto own = guest.hashes.find(tick); own != guest.hashes.end()) {
+                    CHECK(line.ends_with(server::hashLineText(tick, own->second)));
+                    ++compared;
+                }
+            }
+            return compared;
+        }
+    };
+
+    bool kamDataAvailable() {
+        return std::getenv("KR_KAM_REMAKE_DIR") != nullptr && packsBuilt();
+    }
+
+}
+
+// A guest that never reports a tick holds the match back; after the wait limit of the server clock the
+// server drops it and the match goes on for the guest that keeps up.
+TEST_CASE("the lobby server drops a stalled guest and the match goes on for the others",
+          "[server][kam][slow]") {
+    if (!kamDataAvailable()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    MatchRig rig;
+    Client owner = rig.join("Owner");
+    Client idle = rig.join("Idle");
+    rig.start(owner, {&idle});
+    Guest ownerGuest = rig.guestOf(owner, 120);
+    Guest idleGuest = rig.guestOf(idle, 0);
+    const std::uint32_t idlePeer = idle.find<net::JoinAccepted>()->peer;
+
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&owner, &idle},
+        [&] {
+            ownerGuest.update();
+            idleGuest.update();
+            return ownerGuest.world && ownerGuest.world->tickCount() == ownerGuest.stopAt;
+        },
+        rig.nowMs, 6000, 100));
+
+    CHECK(rig.lineCount(std::format("event=peer_stalled peer={} ", idlePeer)) == 1);
+    CHECK(rig.lineCount(std::format("event=peer_lost peer={} ", idlePeer)) == 1);
+    CHECK_FALSE(ownerGuest.desync);
+    // The owner was told whom the match waited for, and the wait ended.
+    const net::Waiting* waiting = owner.find<net::Waiting>();
+    REQUIRE(waiting != nullptr);
+    CHECK(waiting->hands.size() == 1);
+    CHECK(std::ranges::count_if(owner.inbox, [](const net::Message& message) {
+              const auto* sent = std::get_if<net::Waiting>(&message);
+              return sent != nullptr && sent->hands.empty();
+          }) >= 1);
+    REQUIRE(pumpSteps(*rig.lobby, {&owner, &idle}, [&] { return idle.disconnected; }, rig.nowMs, 3000, 1));
+}
+
+// Two matches in a row on one lobby server: the second one starts from its own snapshot, with its own
+// ticks and hashes, which a guest of that match computes the same.
+TEST_CASE("the lobby server runs a second match from a clean state", "[server][kam][determinism][slow]") {
+    if (!kamDataAvailable()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    MatchRig rig;
+    for (std::size_t round = 1; round <= 2; ++round) {
+        const std::string name = round == 1 ? "First" : "Second";
+        const std::size_t fromLine = rig.lines.size();
+        Client owner = rig.join(name);
+        rig.start(owner, {});
+        Guest guest = rig.guestOf(owner, 60);
+        REQUIRE(pumpSteps(
+            *rig.lobby, {&owner},
+            [&] {
+                guest.update();
+                return guest.world && guest.world->tickCount() == guest.stopAt;
+            },
+            rig.nowMs, 5000, 100));
+        owner.link->disconnect(kServerAtClient, 0);
+        REQUIRE(pumpSteps(
+            *rig.lobby, {&owner}, [&] { return rig.lineCount("event=lobby_reopened") == round; }, rig.nowMs,
+            5000, 100));
+        CHECK_FALSE(guest.desync);
+        CHECK(rig.matchingHashes(guest, fromLine) >= 5);
+        CHECK(rig.lineCount("event=start start_id=") == round);
+    }
 }

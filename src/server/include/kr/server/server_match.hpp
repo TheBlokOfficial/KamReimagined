@@ -6,6 +6,7 @@
 #include <kr/host/host.hpp>
 #include <kr/host/lobby_maps.hpp>
 #include <kr/host/turn_inbox.hpp>
+#include <kr/host/wait_timing.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/world.hpp>
@@ -15,6 +16,8 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace kr::server {
 
@@ -85,8 +88,17 @@ namespace kr::server {
 
         // Once the router is in Match: seals the turns due and runs the ticks `nowMs` makes due at the
         // Host's speed, each only while the Host lets it run (every guest close enough behind) and its turn
-        // is here; a tick that may not run ends the step, and the time it had is dropped.
-        void step(std::uint64_t nowMs);
+        // is here; a tick that may not run ends the step, and the time it had is dropped. `maxRttMs` is the
+        // highest round-trip time of the guests (PeerRouter::matchRttMs()), from which the Host re-evaluates
+        // its input delay every Host::kDelayAdjustTicks ticks. The guests held back are announced to every
+        // guest (the waiting overlay), and one held back for host::kWaitDropSeconds is put in takeStalled().
+        // The mismatches, lost peers, delay changes and stalls are logged as "event=<name> key=value ..."
+        // lines: desync, peer_lost, input_delay, peer_stalled.
+        void step(std::uint64_t nowMs, std::uint32_t maxRttMs);
+
+        // The peers that held the match back for host::kWaitDropSeconds and were not taken yet: the caller
+        // drops them through PeerRouter::dropPeer, as the in-game host does for a wait the player confirms.
+        [[nodiscard]] std::vector<host::LostPeer> takeStalled() { return std::exchange(m_stalled, {}); }
 
         // True once every human of the start left the match: nobody plays it any more.
         [[nodiscard]] bool deserted() const noexcept { return m_humansLeft == 0; }
@@ -96,6 +108,15 @@ namespace kr::server {
         ServerMatch(sim::World world, net::MatchSnapshot snapshot, const net::MatchStart& start,
                     core::Logger& log);
         void runTick();
+        void watchWaited(std::uint64_t nowMs);
+        void logFaults();
+
+        // A guest the Host waits for, and since when on the server clock.
+        struct Waited {
+            host::LostPeer peer;
+            std::uint64_t sinceMs = 0;
+            bool stalled = false; // already handed to takeStalled()
+        };
 
         core::Logger& m_log;
         sim::World m_world;
@@ -105,6 +126,9 @@ namespace kr::server {
         TickClock m_clock;
         net::MatchSnapshot m_snapshot;
         std::size_t m_humansLeft = 0;
+        std::vector<Waited> m_waited;
+        std::vector<std::uint8_t> m_announced; // the hands last announced as waited for
+        std::vector<host::LostPeer> m_stalled;
     };
 
 }

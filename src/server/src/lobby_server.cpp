@@ -196,7 +196,10 @@ namespace kr::server {
     }
 
     void LobbyServer::runMatch(std::uint64_t nowMs) {
-        m_match->step(nowMs);
+        m_match->step(nowMs, m_router.matchRttMs());
+        for (const host::LostPeer& stalled : m_match->takeStalled()) {
+            static_cast<void>(m_router.dropPeer(stalled.peer));
+        }
         if (!m_match->deserted()) {
             return;
         }
