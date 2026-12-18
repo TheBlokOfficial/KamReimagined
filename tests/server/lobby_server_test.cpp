@@ -1,19 +1,35 @@
+#include <kr/content/command_loop.hpp>
+#include <kr/content/map_catalog.hpp>
+#include <kr/content/save_file.hpp>
+#include <kr/content/start_snapshot.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/logger.hpp>
+#include <kr/core/state_hasher.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
+#include <kr/host/turn_inbox.hpp>
 #include <kr/net/enet_library.hpp>
 #include <kr/net/enet_transport.hpp>
 #include <kr/net/message.hpp>
 #include <kr/server/lobby_server.hpp>
 #include <kr/server/serve_options.hpp>
+#include <kr/server/server_match.hpp>
+#include <kr/server/soak.hpp>
+#include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <variant>
@@ -65,10 +81,13 @@ namespace {
         }
     };
 
-    // Steps the server and services the clients until `done` holds, at most ~3 s.
-    template <typename Done> bool pump(server::LobbyServer& lobby, std::vector<Client*> clients, Done done) {
-        for (std::uint64_t ms = 0; ms < 3000; ++ms) {
-            lobby.step(ms);
+    // Steps the server at the server clock `nowMs`, which moves `stepMs` per step, and services the clients
+    // until `done` holds, at most `steps` steps of about 1 ms of real time each.
+    template <typename Done>
+    bool pumpSteps(server::LobbyServer& lobby, const std::vector<Client*>& clients, Done done,
+                   std::uint64_t& nowMs, std::uint64_t steps, std::uint64_t stepMs) {
+        for (std::uint64_t step = 0; step < steps; ++step, nowMs += stepMs) {
+            lobby.step(nowMs);
             for (Client* client : clients) {
                 client->service();
             }
@@ -78,6 +97,12 @@ namespace {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         return false;
+    }
+
+    // Steps the server and services the clients until `done` holds, at most ~3 s.
+    template <typename Done> bool pump(server::LobbyServer& lobby, std::vector<Client*> clients, Done done) {
+        std::uint64_t nowMs = 0;
+        return pumpSteps(lobby, clients, done, nowMs, 3000, 1);
     }
 
     Client connectClient(const net::EnetLibrary& library, std::uint16_t port, std::string name,
@@ -93,6 +118,77 @@ namespace {
         return std::ranges::any_of(
             lines, [&](const std::string& line) { return line.find(part) != std::string::npos; });
     }
+
+    bool packsBuilt() {
+        std::error_code error;
+        return std::filesystem::is_regular_file(
+            std::filesystem::path(KR_GAME_DATA_DIR) / "packs" / "manifest.json", error);
+    }
+
+    // A guest's side of the match over `client`: loads the start snapshot, then runs every tick whose turn
+    // arrived, reporting TickDone after each and its state hash every 10 ticks, as the game's guest does.
+    struct Guest {
+        Client& client;
+        const content::SimData& sim;
+        std::uint64_t fingerprint = 0;
+        std::uint32_t mapHash = 0;
+        std::uint64_t stopAt = 0; // the guest runs no tick past this count
+        std::size_t seen = 0;     // client.inbox messages handled so far
+        std::optional<sim::World> world{};
+        host::TurnInbox turns{0};
+        bool begun = false;
+        bool desync = false;
+        std::map<std::uint64_t, std::uint64_t> hashes{}; // by tick count
+
+        void send(const net::Message& message) const {
+            REQUIRE(client.link->send(kServerAtClient, net::encodeMessage(message)));
+        }
+
+        void update() {
+            for (; seen < client.inbox.size(); ++seen) {
+                const net::Message& message = client.inbox[seen];
+                if (const auto* snapshot = std::get_if<net::MatchSnapshot>(&message)) {
+                    const std::optional<content::StartSnapshot> start = host::toStartSnapshot(*snapshot);
+                    REQUIRE(start.has_value());
+                    content::LoadStartSnapshotResult loaded =
+                        content::loadStartSnapshot(*start, sim, fingerprint, mapHash);
+                    REQUIRE(loaded.ok());
+                    world = std::move(*loaded.world);
+                    turns = host::TurnInbox(world->tickCount());
+                    send(net::MatchLoaded{.startId = snapshot->startId});
+                } else if (std::holds_alternative<net::MatchBegin>(message)) {
+                    begun = true;
+                } else if (const auto* bundle = std::get_if<net::TurnBundle>(&message)) {
+                    REQUIRE(turns.push(*bundle));
+                } else if (std::holds_alternative<net::DesyncNotice>(message)) {
+                    desync = true;
+                }
+            }
+            while (begun && world && world->tickCount() < stopAt && turns.ready(world->tickCount())) {
+                const content::CommandTick sources{
+                    .preTick =
+                        [&](sim::World& ticking) {
+                            if (const auto due = turns.take(ticking.tickCount())) {
+                                for (const sim::IssuedCommand& issued : due->commands) {
+                                    ticking.enqueue(issued.hand, issued.command);
+                                }
+                            }
+                        },
+                    .log = nullptr,
+                    .observe = {},
+                    .controllers = {}};
+                content::runCommandTick(*world, sources);
+                const std::uint64_t ticks = world->tickCount();
+                send(net::TickDone{.ticks = ticks});
+                if (ticks % server::ServerMatch::kHashEveryTicks == 0) {
+                    core::StateHasher hasher;
+                    world->hashState(hasher);
+                    hashes[ticks] = hasher.value();
+                    send(net::StateHash{.ticks = ticks, .hash = hasher.value()});
+                }
+            }
+        }
+    };
 
 }
 
@@ -167,4 +263,109 @@ TEST_CASE("the lobby server seats a matching client and refuses another build's 
         CHECK(owner.find<net::JoinRefused>()->reason == net::JoinRefusedReason::DataFiles);
         CHECK(lobby->state().slots[0].kind == net::LobbySlotKind::Open);
     }
+}
+
+// The server plays the match it starts in step with its guest: every state hash both computed is the same,
+// and once the only human leaves, the match ends and the room takes joiners again.
+TEST_CASE("the lobby server runs a match in step with its guest and reopens the lobby after it",
+          "[server][kam][determinism][slow]") {
+    const char* remakeDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (remakeDir == nullptr || !packsBuilt()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    namespace fs = std::filesystem;
+    const fs::path dataDir = KR_GAME_DATA_DIR;
+    const content::SimDataResult sim = content::loadSimData(dataDir, dataDir / "packs");
+    REQUIRE(sim.ok());
+    const content::ImportDataResult imported = content::loadImportData(dataDir, dataDir / "packs", *sim.data);
+    REQUIRE(imported.ok());
+    const std::optional<std::uint64_t> fingerprint = content::rulesFingerprint(dataDir, dataDir / "packs");
+    REQUIRE(fingerprint.has_value());
+
+    // The server's only map, copied alone so the catalogue scan stays short.
+    const std::string mapName = "Across the Desert";
+    const fs::path mapsDir = fs::temp_directory_path() / "kr_server_match_test_maps";
+    fs::remove_all(mapsDir);
+    fs::create_directories(mapsDir);
+    fs::copy(fs::path(remakeDir) / "MapsMP" / mapName, mapsDir / mapName, fs::copy_options::recursive);
+    const std::vector<std::string> languages{"eng"};
+    const content::MapCatalog catalog = content::MapCatalog::scan(mapsDir, languages);
+    REQUIRE(catalog.maps().size() == 1);
+    const std::optional<std::uint32_t> mapHash = content::mapContentHash(catalog.maps()[0]);
+    REQUIRE(mapHash.has_value());
+
+    net::EnetLibrary library;
+    REQUIRE(library.ok());
+    std::vector<std::string> lines;
+    std::vector<std::unique_ptr<core::LogSink>> sinks;
+    sinks.push_back(std::make_unique<MemorySink>(lines));
+    core::Logger log(core::LogLevel::Info, std::move(sinks));
+
+    server::LobbyServerSetup setup;
+    setup.loopbackOnly = true;
+    setup.policy = {.label = "label", .rulesFingerprint = *fingerprint, .playerBuild = false};
+    setup.maps = catalog.maps();
+    setup.entropy = 20261218;
+    setup.data = {.sim = &*sim.data, .importData = &*imported.data, .rulesFingerprint = *fingerprint};
+    auto lobby = server::LobbyServer::listen(library, std::move(setup), log);
+    REQUIRE(lobby != nullptr);
+
+    std::uint64_t nowMs = 0;
+    Client owner = connectClient(library, lobby->port(), "Owner", *fingerprint);
+    REQUIRE(pumpSteps(
+        *lobby, {&owner}, [&] { return owner.find<net::LobbyStateMsg>() != nullptr; }, nowMs, 3000, 1));
+    const auto request = [&](net::LobbyRequestKind kind, std::uint32_t value, std::string text) {
+        REQUIRE(owner.link->send(kServerAtClient,
+                                 net::encodeMessage(net::LobbyRequest{
+                                     .kind = kind, .row = 0, .value = value, .text = std::move(text)})));
+    };
+    request(net::LobbyRequestKind::SetMap, *mapHash, mapName);
+    REQUIRE(pumpSteps(*lobby, {&owner}, [&] { return lobby->state().mapKey == mapName; }, nowMs, 3000, 1));
+    request(net::LobbyRequestKind::Start, 0, {});
+
+    // About 100 ticks at x1: the server clock moves one tick per step.
+    Guest guest{
+        .client = owner, .sim = *sim.data, .fingerprint = *fingerprint, .mapHash = *mapHash, .stopAt = 100};
+    REQUIRE(pumpSteps(
+        *lobby, {&owner},
+        [&] {
+            guest.update();
+            return guest.world && guest.world->tickCount() == guest.stopAt;
+        },
+        nowMs, 5000, 100));
+    CHECK(hasLine(lines, "event=start start_id="));
+    CHECK_FALSE(hasLine(lines, "event=start_aborted"));
+
+    owner.link->disconnect(kServerAtClient, 0);
+    REQUIRE(pumpSteps(
+        *lobby, {&owner}, [&] { return hasLine(lines, "event=lobby_reopened"); }, nowMs, 5000, 100));
+    guest.update();
+    CHECK_FALSE(guest.desync);
+    CHECK(hasLine(lines, "event=match_end tick="));
+
+    // Every hash the server logged for a tick the guest also ran is the guest's.
+    std::size_t compared = 0;
+    for (const std::string& line : lines) {
+        const std::size_t at = line.find("tick=");
+        if (at == std::string::npos || line.find(" event=hash ") == std::string::npos) {
+            continue;
+        }
+        std::uint64_t tick = 0;
+        const std::string_view text = std::string_view(line).substr(at + 5);
+        static_cast<void>(std::from_chars(text.data(), text.data() + text.size(), tick));
+        if (const auto own = guest.hashes.find(tick); own != guest.hashes.end()) {
+            CHECK(line.ends_with(server::hashLineText(tick, own->second)));
+            ++compared;
+        }
+    }
+    CHECK(compared >= 9);
+
+    CHECK(std::ranges::none_of(lobby->state().slots, [](const net::LobbySlotState& slot) {
+        return slot.kind == net::LobbySlotKind::Human;
+    }));
+    Client next = connectClient(library, lobby->port(), "Next", *fingerprint);
+    REQUIRE(pumpSteps(
+        *lobby, {&next}, [&] { return next.find<net::JoinAccepted>() != nullptr; }, nowMs, 3000, 1));
+    CHECK(lobby->state().owner == next.find<net::JoinAccepted>()->peer);
+    fs::remove_all(mapsDir);
 }

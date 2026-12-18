@@ -10,6 +10,7 @@
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/host/host.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/world.hpp>
 
@@ -21,8 +22,7 @@
 
 namespace kr::game {
 
-    // The reason a start snapshot that did not load is reported with (StartFailed); Other for Ok.
-    [[nodiscard]] net::StartFailedReason startFailure(content::StartSnapshotStatus status) noexcept;
+    using host::startFailure;
 
     // What a guest's load of a network start gives its match: the world loaded from the host's snapshot
     // (deterministic state, at tick 0) and what this machine adds to it for the screen.

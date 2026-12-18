@@ -20,4 +20,7 @@ namespace kr::host {
     // world bytes are not checked here: content::loadStartSnapshot checks them.
     [[nodiscard]] std::optional<content::StartSnapshot> toStartSnapshot(const net::MatchSnapshot& snapshot);
 
+    // The reason a start snapshot that did not load is reported with (StartFailed); Other for Ok.
+    [[nodiscard]] net::StartFailedReason startFailure(content::StartSnapshotStatus status) noexcept;
+
 }

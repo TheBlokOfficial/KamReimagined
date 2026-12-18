@@ -8,23 +8,6 @@
 
 namespace kr::game {
 
-    net::StartFailedReason startFailure(content::StartSnapshotStatus status) noexcept {
-        switch (status) {
-        case content::StartSnapshotStatus::RulesMismatch:
-            return net::StartFailedReason::Fingerprint;
-        case content::StartSnapshotStatus::MapMismatch:
-            return net::StartFailedReason::MapHash;
-        case content::StartSnapshotStatus::HashMismatch:
-            return net::StartFailedReason::StateHash;
-        case content::StartSnapshotStatus::Corrupt:
-        case content::StartSnapshotStatus::TooLarge:
-            return net::StartFailedReason::Decode;
-        case content::StartSnapshotStatus::Ok:
-            break;
-        }
-        return net::StartFailedReason::Other;
-    }
-
     GuestLoad loadGuestStart(const net::MatchStart& start, const net::MatchSnapshot& snapshot,
                              net::PeerId self, std::span<const content::MapEntry> maps,
                              const MapHashLookup& mapHash, const content::SimData& sim,

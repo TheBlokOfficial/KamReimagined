@@ -1,0 +1,150 @@
+#include <kr/content/command_loop.hpp>
+#include <kr/content/match_assembly.hpp>
+#include <kr/content/start_snapshot.hpp>
+#include <kr/core/state_hasher.hpp>
+#include <kr/host/controller_set.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
+#include <kr/server/server_match.hpp>
+#include <kr/server/soak.hpp>
+
+#include <algorithm>
+#include <optional>
+#include <utility>
+
+namespace kr::server {
+
+    namespace {
+
+        // The id the Host's end of the loopback has at the observer's end; the observer never sends.
+        constexpr net::PeerId kHostEnd = 1;
+
+    }
+
+    int TickClock::advance(std::uint64_t nowMs, int speedTenths) noexcept {
+        if (!m_lastMs) {
+            m_lastMs = nowMs;
+            return 0;
+        }
+        const std::uint64_t elapsed = nowMs > *m_lastMs ? nowMs - *m_lastMs : 0;
+        m_lastMs = nowMs;
+        m_pendingTenthMs += elapsed * static_cast<std::uint64_t>(std::max(speedTenths, 1));
+        constexpr std::uint64_t kTickTenthMs = kTickMs * 10;
+        const std::uint64_t due = m_pendingTenthMs / kTickTenthMs;
+        m_pendingTenthMs %= kTickTenthMs;
+        return static_cast<int>(std::min<std::uint64_t>(due, kMaxTicksPerStep));
+    }
+
+    MatchBuild ServerMatch::build(const net::MatchStart& start, std::span<const content::MapEntry> maps,
+                                  const host::MapHashLookup& mapHash, const MatchData& data,
+                                  core::Logger& log) {
+        MatchBuild result;
+        // The server holds no slot of its own: peer 0 is never a listener's peer, so no Human slot is it.
+        const std::optional<content::MatchRequest> request =
+            host::lobbyMatchRequest(start, kObserverPeer, maps, mapHash);
+        if (!request) {
+            result.failure = net::StartFailedReason::MapHash;
+            result.detail = "the map is missing or differs";
+            return result;
+        }
+        content::AssembleResult assembled =
+            content::assembleMatch(*request, *data.sim, *data.importData, log);
+        if (!assembled.ok()) {
+            result.failure = net::StartFailedReason::Other;
+            result.detail = std::move(assembled.error);
+            return result;
+        }
+        const content::MatchSetup& setup = *assembled.setup;
+        // The server plays the world it sends, loaded back by the function every guest loads it with, so all
+        // start from one world and a packing fault shows here first.
+        const content::StartSnapshot snapshot =
+            content::packStartSnapshot(setup, data.rulesFingerprint, start.mapKey, start.mapHash);
+        content::LoadStartSnapshotResult loaded =
+            content::loadStartSnapshot(snapshot, *data.sim, data.rulesFingerprint, start.mapHash);
+        if (!loaded.ok()) {
+            result.failure = host::startFailure(loaded.status);
+            result.detail = "the start snapshot does not load back";
+            return result;
+        }
+        result.match = std::unique_ptr<ServerMatch>(
+            new ServerMatch(std::move(*loaded.world),
+                            host::toMatchSnapshot(snapshot, start.startId, start.inputDelay), start, log));
+        ServerMatch& match = *result.match;
+        match.m_host.setControllers(host::makeControllers(setup.aiSetups, data.sim->aiTactics));
+        // The controllers' first commands wait in the scheduler until the first turn is sealed.
+        content::startCommandLoop(match.m_world,
+                                  [&match](sim::World& world) { match.m_host.runControllers(world); });
+        return result;
+    }
+
+    ServerMatch::ServerMatch(sim::World world, net::MatchSnapshot snapshot, const net::MatchStart& start,
+                             core::Logger& log)
+        : m_log(log), m_world(std::move(world)), m_link(net::makeLoopbackPair(kHostEnd, kObserverPeer)),
+          m_host(host::TurnScheduler(start.inputDelay, m_world.tickCount())), m_inbox(m_world.tickCount()),
+          m_snapshot(std::move(snapshot)),
+          m_humansLeft(static_cast<std::size_t>(std::ranges::count_if(
+              start.slots, [](const auto& slot) { return slot.kind == net::LobbySlotKind::Human; }))) {
+        m_host.setSpeed(start.speedTenths);
+        m_host.setOwner(start.owner);
+        // Receive-only and not paced: the server's own world never holds the guests back.
+        m_host.addPeer(*m_link.first, kObserverPeer, sim::kNoHand);
+    }
+
+    ServerMatch::~ServerMatch() = default;
+
+    net::MatchSnapshot ServerMatch::takeSnapshot() {
+        return std::exchange(m_snapshot, {});
+    }
+
+    void ServerMatch::step(std::uint64_t nowMs) {
+        for (const host::LostPeer& lost : m_host.takeLostPeers()) {
+            if (lost.hand != sim::kNoHand && m_humansLeft > 0) {
+                --m_humansLeft;
+            }
+        }
+        if (deserted()) {
+            return;
+        }
+        const int due = m_clock.advance(nowMs, m_host.speed());
+        for (int i = 0; i < due; ++i) {
+            const std::uint64_t tick = m_world.tickCount();
+            static_cast<void>(m_host.seal(tick));
+            static_cast<void>(m_inbox.receive(*m_link.second)); // the Host sends its observer nothing else
+            // A tick run before its turn arrived would run without its commands; one the Host holds back
+            // waits for a guest that is too far behind.
+            if (!m_host.mayRun(tick) || !m_inbox.ready(tick)) {
+                break;
+            }
+            runTick();
+        }
+    }
+
+    void ServerMatch::runTick() {
+        const content::CommandTick sources{
+            .preTick =
+                [this](sim::World& ticking) {
+                    if (const std::optional<net::TurnBundle> bundle = m_inbox.take(ticking.tickCount())) {
+                        for (const sim::IssuedCommand& issued : bundle->commands) {
+                            ticking.enqueue(issued.hand, issued.command);
+                        }
+                    }
+                },
+            .log = nullptr,
+            .observe =
+                [this](const sim::World& ticked) {
+                    const std::uint64_t ticks = ticked.tickCount();
+                    if (ticks % kHashEveryTicks != 0) {
+                        return;
+                    }
+                    core::StateHasher hasher;
+                    ticked.hashState(hasher);
+                    const std::uint64_t hash = hasher.value();
+                    if (m_host.hasPacedPeers()) {
+                        m_host.recordHash(ticks, hash);
+                    }
+                    m_log.log(core::LogLevel::Info, "{}", hashLineText(ticks, hash));
+                },
+            .controllers = [this](const sim::World& ticked) { m_host.runControllers(ticked); }};
+        content::runCommandTick(m_world, sources);
+    }
+
+}

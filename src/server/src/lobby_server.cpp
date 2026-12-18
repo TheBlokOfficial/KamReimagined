@@ -1,4 +1,5 @@
 #include <kr/content/save_file.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/host/lobby_maps.hpp>
 #include <kr/server/lobby_server.hpp>
@@ -102,7 +103,8 @@ namespace kr::server {
 
     LobbyServer::LobbyServer(std::unique_ptr<net::EnetTransport> listener, LobbyServerSetup setup,
                              core::Logger& log)
-        : m_log(log), m_maps(std::move(setup.maps)), m_listener(std::move(listener)), m_tap(*m_listener),
+        : m_log(log), m_maps(std::move(setup.maps)), m_data(setup.data), m_entropy(setup.entropy),
+          m_listener(std::move(listener)), m_tap(*m_listener),
           m_room(
               std::nullopt, [this](std::string_view key) { return lookup(key); }, setup.entropy),
           m_router(m_room) {
@@ -120,15 +122,23 @@ namespace kr::server {
         if (map == nullptr) {
             return std::nullopt;
         }
-        auto cached = m_mapHashes.find(key);
+        const std::optional<std::uint32_t> hash = mapHash(*map);
+        if (!hash) {
+            return std::nullopt;
+        }
+        return host::lobbyMap(*map, *hash);
+    }
+
+    std::optional<std::uint32_t> LobbyServer::mapHash(const content::MapEntry& map) {
+        auto cached = m_mapHashes.find(map.name);
         if (cached == m_mapHashes.end()) {
-            const std::optional<std::uint32_t> hash = content::mapContentHash(*map);
+            const std::optional<std::uint32_t> hash = content::mapContentHash(map);
             if (!hash) {
                 return std::nullopt;
             }
-            cached = m_mapHashes.emplace(std::string(key), *hash).first;
+            cached = m_mapHashes.emplace(map.name, *hash).first;
         }
-        return host::lobbyMap(*map, cached->second);
+        return cached->second;
     }
 
     void LobbyServer::step(std::uint64_t nowMs) {
@@ -143,15 +153,59 @@ namespace kr::server {
             // Peer ids start at kFirstPeer, so 0 stands for "no owner" on either side.
             m_log.log(core::LogLevel::Info, "event=owner from={} to={}", before.owner, state().owner);
         }
-        if (m_room.started() && m_router.phase() == host::RouterPhase::Start) {
-            const net::MatchStart& start = *m_room.matchStart();
-            m_log.log(core::LogLevel::Info, "event=start start_id={} map={}", start.startId,
-                      logValue(start.mapKey));
-            // This server does not run matches yet: the start is abandoned at once and the room reopens.
-            m_router.abortStart(net::StartFailedReason::Other);
-            static_cast<void>(m_router.takeAborts());
-            m_log.log(core::LogLevel::Info, "event=start_aborted reason=not_supported");
+        // A guest that failed or left while loading aborted the start, and the router reopened the room; a
+        // Start in the same poll would otherwise find the stale match built.
+        for (const host::StartAbort& abort : m_router.takeAborts()) {
+            m_log.log(core::LogLevel::Info, "event=start_aborted reason=peer peer={}", abort.peer);
+            m_match.reset();
         }
+        if (m_room.started() && m_router.phase() == host::RouterPhase::Start && !m_match) {
+            beginMatch();
+        }
+        if (m_match && m_router.phase() == host::RouterPhase::Match) {
+            runMatch(nowMs);
+        }
+    }
+
+    void LobbyServer::beginMatch() {
+        const net::MatchStart& start = *m_room.matchStart();
+        m_log.log(core::LogLevel::Info, "event=start start_id={} map={}", start.startId,
+                  logValue(start.mapKey));
+        const auto abort = [this](net::StartFailedReason reason, std::string_view name,
+                                  std::string_view detail) {
+            m_router.abortStart(reason);
+            static_cast<void>(m_router.takeAborts());
+            m_match.reset();
+            m_log.log(core::LogLevel::Info, "event=start_aborted reason={} detail={}", name,
+                      logValue(detail));
+        };
+        if (m_data.sim == nullptr || m_data.importData == nullptr) {
+            abort(net::StartFailedReason::Other, "no_data", "the server has no game data");
+            return;
+        }
+        MatchBuild build = ServerMatch::build(
+            start, m_maps, [this](const content::MapEntry& map) { return mapHash(map); }, m_data, m_log);
+        if (!build.match) {
+            abort(build.failure, "build", build.detail);
+            return;
+        }
+        m_match = std::move(build.match);
+        if (!m_router.startMatch(m_match->matchHost(), m_match->takeSnapshot())) {
+            abort(net::StartFailedReason::Other, "router", "the router refused the match");
+        }
+    }
+
+    void LobbyServer::runMatch(std::uint64_t nowMs) {
+        m_match->step(nowMs);
+        if (!m_match->deserted()) {
+            return;
+        }
+        m_log.log(core::LogLevel::Info, "event=match_end tick={}", m_match->world().tickCount());
+        // The router lets go of the match's Host here, so the match may go after it.
+        m_router.endMatch();
+        m_room.reopen(m_entropy + nowMs);
+        m_match.reset();
+        m_log.log(core::LogLevel::Info, "event=lobby_reopened");
     }
 
     void LobbyServer::logEntry(const net::Received& received) {
@@ -209,6 +263,24 @@ namespace kr::server {
                     logValue(options.dataDir.string()));
             return false;
         }
+        // Loaded once and kept for every match of the process.
+        const content::SimDataResult sim = content::loadSimData(options.dataDir, options.dataDir / "packs");
+        if (!sim.ok()) {
+            log.log(core::LogLevel::Error, "event=error what=data error={}", logValue(sim.error));
+            return false;
+        }
+        for (const std::string& warning : sim.warnings) {
+            log.log(core::LogLevel::Warning, "event=load note={}", logValue(warning));
+        }
+        const content::ImportDataResult imported =
+            content::loadImportData(options.dataDir, options.dataDir / "packs", *sim.data);
+        if (!imported.ok()) {
+            log.log(core::LogLevel::Error, "event=error what=data error={}", logValue(imported.error));
+            return false;
+        }
+        for (const std::string& warning : imported.warnings) {
+            log.log(core::LogLevel::Warning, "event=load note={}", logValue(warning));
+        }
         const std::vector<std::string> languages{"eng"};
         const content::MapCatalog catalog = content::MapCatalog::scan(options.mapsDir, languages);
         const net::EnetLibrary library;
@@ -220,6 +292,7 @@ namespace kr::server {
         setup.port = options.port;
         setup.policy = {.label = core::versionLabel(), .rulesFingerprint = *fingerprint, .playerBuild = true};
         setup.maps = catalog.maps();
+        setup.data = {.sim = &*sim.data, .importData = &*imported.data, .rulesFingerprint = *fingerprint};
         // The room's draws need only differ between runs; they are not replayed.
         setup.entropy =
             static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count());

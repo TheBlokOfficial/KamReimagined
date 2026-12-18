@@ -233,46 +233,6 @@ namespace kr::game {
         return out;
     }
 
-    std::optional<content::MatchRequest> lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,
-                                                           std::span<const content::MapEntry> maps,
-                                                           const MapHashLookup& mapHash) {
-        const content::MapEntry* map = findLobbyMap(maps, start.mapKey);
-        if (map == nullptr) {
-            return std::nullopt;
-        }
-        // A map of the same name with other content would build another world from tick 0.
-        if (const std::optional<std::uint32_t> hash = mapHash(*map); !hash || *hash != start.mapHash) {
-            return std::nullopt;
-        }
-        content::MatchRequest request{.mapPath = map->mapPath,
-                                      .seed = start.seed,
-                                      .hand = std::nullopt,
-                                      .color = std::nullopt,
-                                      .fightMode = map->fightMode,
-                                      .dynamicFog = start.fog,
-                                      .slots = {}};
-        for (const net::MatchStartSlot& slot : start.slots) {
-            if (slot.kind != net::LobbySlotKind::Human) {
-                continue;
-            }
-            std::optional<data::Rgb8> color;
-            if (const std::uint32_t abgr = menuColor(slot.color); abgr != 0) {
-                color = data::Rgb8{.r = static_cast<std::uint8_t>(abgr & 0xFFU),
-                                   .g = static_cast<std::uint8_t>((abgr >> 8U) & 0xFFU),
-                                   .b = static_cast<std::uint8_t>((abgr >> 16U) & 0xFFU)};
-            }
-            request.slots.push_back({.kind = content::SlotKind::Human,
-                                     .location = slot.location,
-                                     .team = slot.team,
-                                     .color = color});
-            if (slot.peer == self) {
-                request.hand = slot.hand;
-                request.color = color;
-            }
-        }
-        return request;
-    }
-
     LobbySession::LobbySession(std::span<const content::MapEntry> maps, std::string locationFormat,
                                std::uint64_t entropy, std::string name, std::uint32_t flag)
         : m_maps(maps), m_locationFormat(std::move(locationFormat)),

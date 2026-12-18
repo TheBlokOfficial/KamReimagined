@@ -3,6 +3,7 @@ kr_add_module(server
         SOURCES
         src/lobby_server.cpp
         src/serve_options.cpp
+        src/server_match.cpp
         src/soak.cpp)
 
 # The headless host: the module's runner behind a command line, no window and no platform layer.

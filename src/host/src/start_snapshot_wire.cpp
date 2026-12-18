@@ -9,6 +9,23 @@ namespace kr::host {
 
     }
 
+    net::StartFailedReason startFailure(content::StartSnapshotStatus status) noexcept {
+        switch (status) {
+        case content::StartSnapshotStatus::RulesMismatch:
+            return net::StartFailedReason::Fingerprint;
+        case content::StartSnapshotStatus::MapMismatch:
+            return net::StartFailedReason::MapHash;
+        case content::StartSnapshotStatus::HashMismatch:
+            return net::StartFailedReason::StateHash;
+        case content::StartSnapshotStatus::Corrupt:
+        case content::StartSnapshotStatus::TooLarge:
+            return net::StartFailedReason::Decode;
+        case content::StartSnapshotStatus::Ok:
+            break;
+        }
+        return net::StartFailedReason::Other;
+    }
+
     net::MatchSnapshot toMatchSnapshot(const content::StartSnapshot& snapshot, std::uint32_t startId,
                                        std::uint8_t inputDelay) {
         net::MatchSnapshot message{.startId = startId,

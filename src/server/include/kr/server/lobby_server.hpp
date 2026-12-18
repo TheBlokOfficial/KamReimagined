@@ -7,6 +7,7 @@
 #include <kr/net/enet_library.hpp>
 #include <kr/net/enet_transport.hpp>
 #include <kr/server/serve_options.hpp>
+#include <kr/server/server_match.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -28,15 +29,20 @@ namespace kr::server {
         host::JoinPolicy policy;   // what every joiner, the room's owner included, is checked against
         std::vector<content::MapEntry> maps; // the maps the owner may pick; their names are the map keys
         std::uint64_t entropy = 0;           // seeds the room's Random locations and match seed
+        MatchData data; // the game data matches are built from; without `sim` every Start is aborted
     };
 
     // Holds one LobbyRoom behind a PeerRouter with no local player, fed by an ENet listener. The room starts
     // without an owner: the first human to join owns it, the owner may promote another human, and when the
     // owner leaves the room passes to the human who joined earliest of those left (none left: ownerless
-    // until the next join). A Start is aborted at once (StartFailed Other), because this server does not run
-    // matches yet; the room reopens. Every lobby event is logged as one "event=<name> key=value ..." line:
-    // connect, disconnect, join, leave, map, ready, chat, owner (from= and to= peer ids, 0 for none), start
-    // and start_aborted. Not simulation state.
+    // until the next join). On Start the server builds the match (ServerMatch) and sends its snapshot to
+    // every human; once all loaded it runs the match headless, paced by the slowest guest. A start it cannot
+    // build is aborted (StartFailed with the reason), as is one a guest fails or leaves. The match ends once
+    // every human has left it; the room then reopens in the same process for the next match. Every event is
+    // logged as one "event=<name> key=value ..." line: connect, disconnect, join, leave, map, ready, chat,
+    // owner (from= and to= peer ids, 0 for none), start, start_aborted, match_end and lobby_reopened, and
+    // the match's "tick=N event=hash hash=<16 hex>" every ServerMatch::kHashEveryTicks ticks. Not simulation
+    // state.
     class LobbyServer {
     public:
         // The id of the first peer to connect; later peers count up from it, ids are never reused.
@@ -53,8 +59,9 @@ namespace kr::server {
         // The bound UDP port.
         [[nodiscard]] std::uint16_t port() const;
 
-        // Services the socket once and routes, logs and answers everything that arrived. `nowMs` is a
-        // never-decreasing clock reading in milliseconds (it times the pending-peer limit).
+        // Services the socket once and routes, logs and answers everything that arrived, then builds, runs
+        // or ends the match. `nowMs` is a never-decreasing clock reading in milliseconds (it times the
+        // pending-peer limit and paces the match's ticks).
         void step(std::uint64_t nowMs);
 
         [[nodiscard]] const net::LobbyState& state() const noexcept { return m_room.state(); }
@@ -82,19 +89,26 @@ namespace kr::server {
         [[nodiscard]] std::optional<host::LobbyMap> lookup(std::string_view key);
         void logEntry(const net::Received& received);
         void logChanges(const net::LobbyState& before);
+        [[nodiscard]] std::optional<std::uint32_t> mapHash(const content::MapEntry& map);
+        void beginMatch();
+        void runMatch(std::uint64_t nowMs);
 
         core::Logger& m_log;
         std::vector<content::MapEntry> m_maps;
         std::map<std::string, std::uint32_t, std::less<>> m_mapHashes; // content hashes computed so far
+        MatchData m_data;
+        std::uint64_t m_entropy = 0;
         std::unique_ptr<net::EnetTransport> m_listener;
         Tap m_tap;
+        // Before the router, so the router, which points at the match's Host in Match, goes first.
+        std::unique_ptr<ServerMatch> m_match;
         host::LobbyRoom m_room;
         host::PeerRouter m_router; // after the room: it must be destroyed first
     };
 
-    // Runs `serve`: reads the rules fingerprint of options.dataDir and the maps of options.mapsDir, listens
-    // on options.port and steps a LobbyServer every few milliseconds, with no end yet. Returns false, after
-    // an error line, when the data, the network or the port is unavailable.
+    // Runs `serve`: reads the game data of options.dataDir and the maps of options.mapsDir, listens on
+    // options.port and steps a LobbyServer every few milliseconds, lobby and matches in turn, with no end.
+    // Returns false, after an error line, when the data, the network or the port is unavailable.
     [[nodiscard]] bool runServe(const ServeOptions& options, core::Logger& log);
 
 }

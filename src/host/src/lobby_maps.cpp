@@ -1,3 +1,4 @@
+#include <kr/content/mp_colors.hpp>
 #include <kr/host/lobby_maps.hpp>
 #include <kr/net/message.hpp>
 
@@ -31,6 +32,41 @@ namespace kr::host {
                 .humanLocations = humanLocations(map),
                 .blockTeams = map.texts.blockTeamSelection,
                 .blockColors = map.texts.blockColorSelection};
+    }
+
+    std::optional<content::MatchRequest> lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,
+                                                           std::span<const content::MapEntry> maps,
+                                                           const MapHashLookup& mapHash) {
+        const content::MapEntry* map = findLobbyMap(maps, start.mapKey);
+        if (map == nullptr) {
+            return std::nullopt;
+        }
+        // A map of the same name with other content would build another world from tick 0.
+        if (const std::optional<std::uint32_t> hash = mapHash(*map); !hash || *hash != start.mapHash) {
+            return std::nullopt;
+        }
+        content::MatchRequest request{.mapPath = map->mapPath,
+                                      .seed = start.seed,
+                                      .hand = std::nullopt,
+                                      .color = std::nullopt,
+                                      .fightMode = map->fightMode,
+                                      .dynamicFog = start.fog,
+                                      .slots = {}};
+        for (const net::MatchStartSlot& slot : start.slots) {
+            if (slot.kind != net::LobbySlotKind::Human) {
+                continue;
+            }
+            const std::optional<data::Rgb8> color = content::mpColor(slot.color);
+            request.slots.push_back({.kind = content::SlotKind::Human,
+                                     .location = slot.location,
+                                     .team = slot.team,
+                                     .color = color});
+            if (slot.peer == self) {
+                request.hand = slot.hand;
+                request.color = color;
+            }
+        }
+        return request;
     }
 
 }

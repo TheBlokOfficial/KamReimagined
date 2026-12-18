@@ -35,9 +35,8 @@ namespace kr::game {
     using host::findLobbyMap;
     using host::humanLocations;
     using host::lobbyMap;
-
-    // The content hash of a map, None when its files cannot be read.
-    using MapHashLookup = std::function<std::optional<std::uint32_t>(const content::MapEntry&)>;
+    using host::lobbyMatchRequest;
+    using host::MapHashLookup;
 
     // The room's state as the Players panel of `self` shows it: the rows in the room's order, the owner's row
     // as the host row, `self`'s row as the viewer's own. `map` is the state's map (null without one): its
@@ -56,14 +55,6 @@ namespace kr::game {
                                                          const net::LobbyState& state,
                                                          std::span<const content::MapEntry> maps,
                                                          const MapHashLookup& mapHash);
-
-    // The match `start` orders, as the player `self` builds it: the map of `start.mapKey` from `maps`, the
-    // Human slots with their locations and teams, `self`'s hand and colour, the room's seed (never 0, so the
-    // shell keeps it) and fog. None when the map is not in `maps`, or when its content hash (`mapHash`)
-    // differs from the host's `start.mapHash` or cannot be read: the start is refused.
-    [[nodiscard]] std::optional<content::MatchRequest>
-    lobbyMatchRequest(const net::MatchStart& start, net::PeerId self, std::span<const content::MapEntry> maps,
-                      const MapHashLookup& mapHash);
 
     // A chat line the room relayed, in the menu's terms.
     struct LobbyChat {

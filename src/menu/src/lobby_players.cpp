@@ -37,13 +37,6 @@ namespace kr::menu {
 
     }
 
-    // The values are the colours of the original's multiplayer list.
-    const std::array<std::uint32_t, kMpColorCount> kMpColors = {
-        0xFF0000EBU, 0xFF076CF8U, 0xFF00B5FFU, 0xFF07FFFFU, 0xFF0EC5A2U, 0xFF88FF88U, 0xFF07FF07U,
-        0xFF00A100U, 0xFF134B00U, 0xFF7A9E00U, 0xFFFACE64U, 0xFFFB886DU, 0xFFCC6600U, 0xFF581F00U,
-        0xFFCB3972U, 0xFF720468U, 0xFFDE8FFBU, 0xFFFF07FFU, 0xFF4A00A8U, 0xFF00005EU, 0xFF666690U,
-        0xFF103C52U, 0xFF519EC9U, 0xFFFFFFFFU, 0xFF838383U, 0xFF1B1B1BU};
-
     LobbyPlayers offlineLobby(std::string hostName, int hostFlagSprite) {
         LobbyPlayers players;
         LobbySlot& host = players.slots[0];

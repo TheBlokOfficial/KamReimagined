@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/content/mp_colors.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -60,8 +62,8 @@ namespace kr::menu {
     [[nodiscard]] LobbyPlayers offlineLobby(std::string hostName, int hostFlagSprite);
 
     // The 26 colours a multiplayer player can pick (ABGR), in the colour list's order after its random row.
-    inline constexpr std::size_t kMpColorCount = 26;
-    extern const std::array<std::uint32_t, kMpColorCount> kMpColors;
+    using content::kMpColorCount;
+    using content::kMpColors;
 
     // The 1-based index of `colorAbgr` in kMpColors, 0 for an unset or unknown colour.
     [[nodiscard]] int mpColorIndex(std::uint32_t colorAbgr) noexcept;
