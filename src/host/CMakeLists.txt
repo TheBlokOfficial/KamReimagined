@@ -4,6 +4,7 @@ kr_add_module(host
         src/controller_set.cpp
         src/host.cpp
         src/input_delay.cpp
+        src/lobby_maps.cpp
         src/lobby_room.cpp
         src/match_starter.cpp
         src/peer_router.cpp

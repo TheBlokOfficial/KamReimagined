@@ -69,7 +69,7 @@ namespace kr::server {
     }
 
     std::string_view usage() noexcept {
-        return "usage: kam_reimagined_server [options]\n"
+        return "usage: kam_reimagined_server [options]   (soak run; 'serve --help' for the lobby server)\n"
                "  --data-dir <dir>     the game's data dir (with packs/)\n"
                "  --map <file.map>     the mission to run\n"
                "  --seed <n>           the match seed\n"
