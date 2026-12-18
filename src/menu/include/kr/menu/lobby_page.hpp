@@ -62,7 +62,8 @@ namespace kr::menu {
         // With `external` the room lives outside the page: the picks of the Players panel, the Setup panel,
         // the chat edit and the Start or Ready button are not applied to the model but queued as
         // LobbyRequests (takeRequests), and the model changes only through setPlayers(). Without it the page
-        // is its own loopback room.
+        // is its own loopback room. With `external` the role follows the model instead of `role`: Host while
+        // the owner row is the viewer's own row, re-derived on every setPlayers().
         void open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players,
                   bool external = false);
 
@@ -115,6 +116,11 @@ namespace kr::menu {
     private:
         // Enables the host's Start button by canStartMatch.
         void refreshStart(ui::UiTree& tree);
+        // The role an external page takes from its model: the host when the room's owner row is the viewer's.
+        [[nodiscard]] static LobbyRole roleOf(const LobbyPlayers& players) noexcept;
+        // Sets m_role and the controls that depend on it (Start or Ready, Room settings, Setup panel,
+        // Players).
+        void applyRole(ui::UiTree& tree, LobbyRole role);
         // External mode: the Setup panel shows the map and speed of the current model, the room's state.
         void showRoomSetup(ui::UiTree& tree);
         // Shows the Setup panel's transfer panel while the viewer's own slot lacks the map, or while the
@@ -150,6 +156,7 @@ namespace kr::menu {
         std::string m_kickedText;
         std::string m_bannedText;
         std::string m_promoteRefusedText;
+        std::string m_hostRightsText;
         std::set<std::uint32_t> m_muted; // ids of the muted humans; kept until the lobby is left
         std::string m_lastPassword;
         // Developer mode: F9 pretends the viewer lacks the map (kSimMapBytes) so the transfer panel can be
