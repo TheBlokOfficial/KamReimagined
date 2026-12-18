@@ -23,9 +23,9 @@
 namespace kr::server {
 
     struct LobbyServerSetup {
-        std::uint16_t port = 0;              // 0 lets the OS choose (see LobbyServer::port())
-        bool loopbackOnly = false;           // listen on the IPv6 loopback only, for tests
-        host::JoinPolicy policy;             // what every joiner but the room's owner is checked against
+        std::uint16_t port = 0;    // 0 lets the OS choose (see LobbyServer::port())
+        bool loopbackOnly = false; // listen on the IPv6 loopback only, for tests
+        host::JoinPolicy policy;   // what every joiner, the room's owner included, is checked against
         std::vector<content::MapEntry> maps; // the maps the owner may pick; their names are the map keys
         std::uint64_t entropy = 0;           // seeds the room's Random locations and match seed
     };

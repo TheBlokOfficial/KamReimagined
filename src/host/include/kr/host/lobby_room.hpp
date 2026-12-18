@@ -76,12 +76,12 @@ namespace kr::host {
     // changes and sends nothing.
     //
     // Join check, in Remake's order, for a peer that is not the owner's (the owner is exempt from the
-    // password): a locked room (SetPassword) answers PasswordRequired to a missing or wrong password and
-    // keeps the peer registered but unseated; then, with a JoinPolicy (without one, and without
-    // acceptAnyBuild(), every joiner is refused as WrongVersion), a different build label or a player
-    // build with a dirty or unknown label is JoinRefused{WrongVersion}, a different fingerprint
-    // JoinRefused{DataFiles}; then a full room is RoomFull and a name already seated NameTaken. A refused
-    // peer is sent the refusal and handed to takeDropped().
+    // password, and from the build check unless setRemoteOwner()): a locked room (SetPassword) answers
+    // PasswordRequired to a missing or wrong password and keeps the peer registered but unseated; then, with
+    // a JoinPolicy (without one, and without acceptAnyBuild(), every joiner is refused as WrongVersion), a
+    // different build label or a player build with a dirty or unknown label is JoinRefused{WrongVersion}, a
+    // different fingerprint JoinRefused{DataFiles}; then a full room is RoomFull and a name already seated
+    // NameTaken. A refused peer is sent the refusal and handed to takeDropped().
     class LobbyRoom {
     public:
         // `owner` is the peer that owns the room; it still has to be added and join. `entropy` seeds the
@@ -96,6 +96,11 @@ namespace kr::host {
         // Opts the room out of the build and fingerprint check: only the password and the slot checks apply.
         // For a room whose joiners are all in-process, and for tests. A policy set later takes over.
         void acceptAnyBuild() noexcept { m_acceptAnyBuild = true; }
+
+        // Makes the owner a remote player like any other, as on a dedicated server: its join goes through
+        // the build and fingerprint check and is answered with JoinAccepted. By default the owner is the
+        // host's own player, exempt from both. The owner stays exempt from the password, which it sets.
+        void setRemoteOwner() noexcept { m_remoteOwner = true; }
 
         // Sets what chooses D at Start; an empty source stamps net::kMinInputDelay.
         void setDelaySource(LobbyDelaySource source) { m_delaySource = std::move(source); }
@@ -185,6 +190,7 @@ namespace kr::host {
         std::vector<DroppedPeer> m_dropped;
         std::optional<JoinPolicy> m_policy;
         bool m_acceptAnyBuild = false;
+        bool m_remoteOwner = false;
         std::string m_password;
         std::optional<net::MatchStart> m_start;
         LobbyDelaySource m_delaySource;

@@ -147,7 +147,7 @@ namespace kr::host {
         if (!accepted) {
             ++m_refused;
         } else if (!started() && !std::holds_alternative<net::LobbyChatPost>(message)) {
-            if (peer != m_owner && std::holds_alternative<net::LobbyJoin>(message)) {
+            if ((peer != m_owner || m_remoteOwner) && std::holds_alternative<net::LobbyJoin>(message)) {
                 send(peer, net::JoinAccepted{.peer = peer});
             }
             broadcast();
@@ -162,11 +162,12 @@ namespace kr::host {
             send(peer, net::PasswordRequired{});
             return false;
         }
-        if (!m_policy && !m_acceptAnyBuild && peer != m_owner) {
+        const bool checkBuild = peer != m_owner || m_remoteOwner;
+        if (!m_policy && !m_acceptAnyBuild && checkBuild) {
             refuseJoin(peer, net::JoinRefusedReason::WrongVersion);
             return false;
         }
-        if (m_policy && peer != m_owner) {
+        if (m_policy && checkBuild) {
             if (joining.label != m_policy->label ||
                 (m_policy->playerBuild &&
                  (labelUntrusted(m_policy->label) || labelUntrusted(joining.label)))) {

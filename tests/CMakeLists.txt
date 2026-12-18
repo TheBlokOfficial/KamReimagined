@@ -317,6 +317,7 @@ set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DE
 
 kr_add_tests(server
     SOURCES
+        server/lobby_server_test.cpp
         server/soak_test.cpp)
 target_compile_definitions(kr_server_tests PRIVATE KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
 add_dependencies(kr_server_tests kam_reimagined_data)
