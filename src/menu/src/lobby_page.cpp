@@ -130,7 +130,11 @@ namespace kr::menu {
             }
             return false;
         case PlayersEventKind::Promote:
-            // The room runs in the host's own client, where Remake refuses to hand the host over.
+            // A server's room goes to the room; one in the host's own client refuses, as Remake refuses to
+            // hand the host over.
+            if (m_external && !m_hostedHere) {
+                return false;
+            }
             if (m_external) {
                 m_chat->addSystemLine(tree, m_promoteRefusedText);
             }
@@ -143,6 +147,7 @@ namespace kr::menu {
     void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players,
                          bool external) {
         m_external = external;
+        m_hostedHere = role == LobbyRole::Host;
         m_requests.clear();
         m_chat->setExternal(external);
         m_room = std::move(room);

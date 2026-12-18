@@ -30,11 +30,13 @@ namespace kr::server {
         std::uint64_t entropy = 0;           // seeds the room's Random locations and match seed
     };
 
-    // Holds one LobbyRoom behind a PeerRouter with no local player, fed by an ENet listener. The first peer
-    // to connect (kFirstPeer) owns the room; when it leaves, the room stays without an owner. A Start is
-    // aborted at once (StartFailed Other), because this server does not run matches yet; the room reopens.
-    // Every lobby event is logged as one "event=<name> key=value ..." line: connect, disconnect, join, leave,
-    // map, ready, chat, start and start_aborted; an owner that leaves is a warning. Not simulation state.
+    // Holds one LobbyRoom behind a PeerRouter with no local player, fed by an ENet listener. The room starts
+    // without an owner: the first human to join owns it, the owner may promote another human, and when the
+    // owner leaves the room passes to the human who joined earliest of those left (none left: ownerless
+    // until the next join). A Start is aborted at once (StartFailed Other), because this server does not run
+    // matches yet; the room reopens. Every lobby event is logged as one "event=<name> key=value ..." line:
+    // connect, disconnect, join, leave, map, ready, chat, owner (from= and to= peer ids, 0 for none), start
+    // and start_aborted. Not simulation state.
     class LobbyServer {
     public:
         // The id of the first peer to connect; later peers count up from it, ids are never reused.

@@ -6,6 +6,7 @@ until the first complete public release; the version lives in the top-level `pro
 ## [Unreleased]
 
 - A dedicated server (`kam_reimagined_server serve`) holds a lobby that a game can join by IP address.
+- On a dedicated server the first player to join hosts the lobby and can promote another player to host; when the host leaves, the player who joined earliest of those left becomes host.
 - The camera at match start (and after loading a save) no longer begins outside the map when the start position is near an edge or corner.
 - In a multiplayer match the input delay follows the players' connection: it grows at once when the ping gets worse or the host speeds the game up, and shrinks back after the ping improves or the speed drops, so commands lag less on a good connection and the match stalls less on a bad one.
 

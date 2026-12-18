@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -534,4 +535,44 @@ TEST_CASE("lobby room fills unset colours at Start with distinct free palette en
         // A map that fixes the colours keeps them unset: each player shows the map's own colour.
         CHECK(colorsOf(entropy, 0, "Maps/Fixed") == std::vector<std::uint32_t>{0, 0});
     }
+}
+
+TEST_CASE("lobby room without an owner gives it to the first joiner and hands it on in join order",
+          "[host]") {
+    LobbyRoom room(std::nullopt, lookup, 42);
+    room.acceptAnyBuild();
+    room.setRemoteOwner();
+    CHECK(room.state().owner == 0);
+    std::vector<std::unique_ptr<Client>> clients;
+    const auto joinAs = [&](PeerId id) -> Client& {
+        Client& client = *clients.emplace_back(std::make_unique<Client>(id));
+        REQUIRE(room.addPeer(*client.link.first, id));
+        client.send(LobbyJoin{.name = "P" + std::to_string(id), .flag = 1});
+        room.poll();
+        return client;
+    };
+    joinAs(3);
+    CHECK(room.state().owner == 3);
+    CHECK(room.state().slots[0].ready);
+    joinAs(4);
+    Client& third = joinAs(5);
+    REQUIRE(room.removePeer(4));
+    joinAs(6); // takes row 1, the row 4 left, but joined after 5
+    REQUIRE(room.state().slots[1].peer == 6);
+    static_cast<void>(third.received());
+
+    // The owner leaves: the earliest joiner left (5, row 2) owns the room, not the lowest row (6, row 1).
+    REQUIRE(room.removePeer(3));
+    CHECK(room.owner() == PeerId{5});
+    const LobbyState seen = lastState(third.received());
+    CHECK(seen.owner == 5);
+    CHECK(seen.slots[2].ready);
+
+    REQUIRE(room.removePeer(5));
+    CHECK(room.state().owner == 6);
+    REQUIRE(room.removePeer(6));
+    CHECK(room.state().owner == 0);
+    CHECK_FALSE(room.owner().has_value());
+    joinAs(7);
+    CHECK(room.state().owner == 7);
 }

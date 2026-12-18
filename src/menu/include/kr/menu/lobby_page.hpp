@@ -72,6 +72,11 @@ namespace kr::menu {
         void setPlayers(ui::UiTree& tree, LobbyPlayers players);
 
         [[nodiscard]] bool external() const noexcept { return m_external; }
+        // True when the page was opened as the host, its room on this machine; false for a room joined on
+        // another machine, whatever role its owner field gives the viewer since.
+        [[nodiscard]] bool hostedHere() const noexcept { return m_hostedHere; }
+        // Keeps what hostedHere() said before a reopen whose role came from the room's owner field.
+        void setHostedHere(bool hostedHere) noexcept { m_hostedHere = hostedHere; }
 
         // External mode: a chat line the room relayed, sent by the human in `senderRow` of the current
         // model (call setPlayers first when the state changed with it).
@@ -128,8 +133,9 @@ namespace kr::menu {
         void refreshDownload(ui::UiTree& tree);
         // Sets LobbySlot::muted of the model from m_muted.
         void applyMutes();
-        // Handles a player-menu event here when it is not for the room: Mute toggles the mute, Promote is
-        // refused with a system line. Kick and Ban post their system line (external mode) and go on.
+        // Handles a player-menu event here when it is not for the room: Mute toggles the mute, Promote in a
+        // room hosted here is refused with a system line (a joined room's Promote goes on). Kick and Ban
+        // post their system line (external mode) and go on.
         // Returns true when the event is consumed.
         [[nodiscard]] bool handlePlayerMenu(ui::UiTree& tree, const PlayersEvent& event);
 
@@ -143,6 +149,7 @@ namespace kr::menu {
         ui::ControlId m_start = ui::kNoControl;
         LobbyRole m_role = LobbyRole::Host;
         bool m_external = false;
+        bool m_hostedHere = true;
         std::vector<LobbyRequest> m_requests;
         LobbyRoom m_room;
         LobbyPlayers m_playersModel;

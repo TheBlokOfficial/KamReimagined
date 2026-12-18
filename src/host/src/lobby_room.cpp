@@ -58,9 +58,9 @@ namespace kr::host {
 
     }
 
-    LobbyRoom::LobbyRoom(net::PeerId owner, LobbyMapLookup lookup, std::uint64_t entropy)
+    LobbyRoom::LobbyRoom(std::optional<net::PeerId> owner, LobbyMapLookup lookup, std::uint64_t entropy)
         : m_owner(owner), m_lookup(std::move(lookup)), m_entropy(entropy) {
-        m_state.owner = owner;
+        m_state.owner = owner.value_or(0);
         m_state.slots.resize(net::kMaxLobbySlots);
     }
 
@@ -81,11 +81,15 @@ namespace kr::host {
     }
 
     bool LobbyRoom::removePeer(net::PeerId peer) {
-        if (peer == m_owner || findPeer(peer) == nullptr) {
+        if (findPeer(peer) == nullptr) {
             return false;
         }
         const bool hadSlot = rowOf(peer).has_value();
         dropPeer(peer);
+        if (peer == m_owner) {
+            // Remake hands the room to the human who joined earliest of those left, in every phase.
+            setOwner(m_joinOrder.empty() ? std::nullopt : std::optional{m_joinOrder.front()});
+        }
         if (hadSlot && !started()) {
             broadcast();
         }
@@ -195,6 +199,10 @@ namespace kr::host {
                                .name = joining.name,
                                .flag = joining.flag,
                                .ready = peer == m_owner};
+        m_joinOrder.push_back(peer);
+        if (!m_owner) {
+            setOwner(peer);
+        }
         return true;
     }
 
@@ -381,10 +389,8 @@ namespace kr::host {
             const net::PeerId target = m_state.slots[request.row].peer;
             if (request.kind == net::LobbyRequestKind::Promote) {
                 // The owner's slot is always ready; the old owner becomes a guest who has to ready again.
-                m_state.slots[*rowOf(m_owner)].ready = false;
-                m_state.slots[request.row].ready = true;
-                m_owner = target;
-                m_state.owner = target;
+                m_state.slots[*rowOf(*m_owner)].ready = false;
+                setOwner(target);
                 return true;
             }
             const bool ban = request.kind == net::LobbyRequestKind::Ban;
@@ -512,7 +518,7 @@ namespace kr::host {
                                    .seed = seed,
                                    .fightMode = m_state.fightMode,
                                    .fog = m_state.fog,
-                                   .owner = m_owner,
+                                   .owner = m_owner.value_or(0),
                                    .startId = ++m_startId,
                                    .inputDelay = delay,
                                    .speedTenths = static_cast<std::uint8_t>(speedTenths),
@@ -582,6 +588,7 @@ namespace kr::host {
             m_state.slots[*row] = LobbySlotState{};
         }
         std::erase_if(m_peers, [peer](const Peer& registered) { return registered.id == peer; });
+        std::erase(m_joinOrder, peer);
     }
 
     void LobbyRoom::dropAndReport(net::PeerId peer, net::DisconnectReason reason) {
@@ -602,6 +609,14 @@ namespace kr::host {
             if (isHuman(slot) && slot.peer != m_owner) {
                 slot.ready = false;
             }
+        }
+    }
+
+    void LobbyRoom::setOwner(std::optional<net::PeerId> peer) {
+        m_owner = peer;
+        m_state.owner = peer.value_or(0);
+        if (const std::optional<std::size_t> row = peer ? rowOf(*peer) : std::nullopt) {
+            m_state.slots[*row].ready = true;
         }
     }
 

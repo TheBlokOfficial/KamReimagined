@@ -36,7 +36,9 @@ namespace kr::host {
         m_room.setDelaySource([this](int speedTenths, std::span<const net::PeerId> humans) {
             return inputDelay(speedTenths, m_rtt.maxRttMs(humans), humans.size());
         });
-        m_room.setPromoteAllowed(false);
+        // A match runs on the machine of the room's host, so a host's own player has to stay the owner; a
+        // server runs every player's match alike, so its owner may hand the room on.
+        m_room.setPromoteAllowed(!m_local.has_value());
     }
 
     PeerRouter::~PeerRouter() {
@@ -246,7 +248,14 @@ namespace kr::host {
             break;
         }
         // In Match too, so the slot is open when the room reopens after the match.
-        return m_room.removePeer(peer);
+        const bool removed = m_room.removePeer(peer);
+        // The match's pause and speed rights follow the room's ownership to its next owner.
+        if (m_phase == RouterPhase::Match && m_host != nullptr) {
+            if (const std::optional<net::PeerId> owner = m_room.owner()) {
+                m_host->setOwner(*owner);
+            }
+        }
+        return removed;
     }
 
     bool PeerRouter::isMember(const net::Transport& transport, net::PeerId id) const {

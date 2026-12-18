@@ -141,3 +141,32 @@ TEST_CASE("router's room refuses Promote, and allows it again once the router is
     room.receive(kOwner, promote);
     CHECK(room.state().owner == kGuest);
 }
+
+TEST_CASE("server router's room lets the owner promote and hands the room on when the owner leaves",
+          "[host]") {
+    LobbyRoom room(std::nullopt, noMaps, 1);
+    room.acceptAnyBuild();
+    room.setRemoteOwner();
+    FakeTransport transport;
+    PeerRouter router(room);
+    router.addEndpoint(transport);
+    transport.feed(kOwner, ReceivedKind::Connected);
+    transport.feed(kGuest, ReceivedKind::Connected);
+    transport.feed(kOwner, ReceivedKind::Data, join("Owner"));
+    transport.feed(kGuest, ReceivedKind::Data, join("Guest"));
+    router.poll(0);
+    REQUIRE(room.state().owner == kOwner);
+
+    transport.feed(
+        kOwner, ReceivedKind::Data,
+        encodeMessage(LobbyRequest{.kind = LobbyRequestKind::Promote, .row = 1, .value = 0, .text = {}}));
+    router.poll(0);
+    CHECK(room.state().owner == kGuest);
+    CHECK(room.state().slots[1].ready);
+    CHECK_FALSE(room.state().slots[0].ready);
+
+    transport.feed(kGuest, ReceivedKind::Disconnected);
+    router.poll(0);
+    CHECK(room.state().owner == kOwner);
+    CHECK(room.state().slots[0].ready);
+}

@@ -167,10 +167,12 @@ namespace kr::menu {
             m_serverList.showMessage(m_tree, text);
         }
 
-        // After a match started from the external lobby: shows that lobby again, as its host in the room it
-        // had, with `players` (the reopened room's state).
+        // After a match started from the external lobby: shows that lobby again, in the room it had and as
+        // it was opened (host here or joined), with `players` (the reopened room's state).
         void returnToLobby(LobbyPlayers players) {
+            const bool hostedHere = m_lobby.hostedHere();
             showLobby(m_lobby.role(), m_lobby.room(), std::move(players), true);
+            m_lobby.setHostedHere(hostedHere);
         }
 
         // The menu outlives a match: when one ends the player lands on the single player page.

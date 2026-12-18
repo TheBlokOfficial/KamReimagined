@@ -104,7 +104,7 @@ namespace kr::server {
                              core::Logger& log)
         : m_log(log), m_maps(std::move(setup.maps)), m_listener(std::move(listener)), m_tap(*m_listener),
           m_room(
-              kFirstPeer, [this](std::string_view key) { return lookup(key); }, setup.entropy),
+              std::nullopt, [this](std::string_view key) { return lookup(key); }, setup.entropy),
           m_router(m_room) {
         m_room.setJoinPolicy(std::move(setup.policy));
         m_room.setRemoteOwner();
@@ -137,14 +137,12 @@ namespace kr::server {
         for (const net::Received& received : m_tap.take()) {
             logEntry(received);
         }
-        for (const host::PeerLoss& loss : m_router.takeLost()) {
-            if (loss.peer == state().owner) {
-                // The room cannot hand its ownership over yet, so nobody can pick a map or start until the
-                // server restarts.
-                m_log.log(core::LogLevel::Warning, "event=owner_left peer={} room=ownerless", loss.peer);
-            }
-        }
+        static_cast<void>(m_router.takeLost());
         logChanges(before);
+        if (state().owner != before.owner) {
+            // Peer ids start at kFirstPeer, so 0 stands for "no owner" on either side.
+            m_log.log(core::LogLevel::Info, "event=owner from={} to={}", before.owner, state().owner);
+        }
         if (m_room.started() && m_router.phase() == host::RouterPhase::Start) {
             const net::MatchStart& start = *m_room.matchStart();
             m_log.log(core::LogLevel::Info, "event=start start_id={} map={}", start.startId,

@@ -84,9 +84,13 @@ namespace kr::host {
     // NameTaken. A refused peer is sent the refusal and handed to takeDropped().
     class LobbyRoom {
     public:
-        // `owner` is the peer that owns the room; it still has to be added and join. `entropy` seeds the
-        // Random locations and the match seed drawn at Start (the caller draws it, e.g. from the clock).
-        LobbyRoom(net::PeerId owner, LobbyMapLookup lookup, std::uint64_t entropy);
+        // `owner` is the peer that owns the room; it still has to be added and join. Without one (a server
+        // before anybody joined) the first peer to join becomes the owner, and the state's owner reads 0
+        // while the room has none. When the owner leaves (removePeer), ownership passes to the human who
+        // joined earliest of those left, as in Remake; with no human left the room is ownerless again.
+        // `entropy` seeds the Random locations and the match seed drawn at Start (the caller draws it, e.g.
+        // from the clock).
+        LobbyRoom(std::optional<net::PeerId> owner, LobbyMapLookup lookup, std::uint64_t entropy);
 
         // Sets what a joiner's build label and fingerprint are checked against. Until this or
         // acceptAnyBuild() is called, every joiner but the owner is refused as WrongVersion, so a room
@@ -105,8 +109,8 @@ namespace kr::host {
         // Sets what chooses D at Start; an empty source stamps net::kMinInputDelay.
         void setDelaySource(LobbyDelaySource source) { m_delaySource = std::move(source); }
 
-        // Allows or refuses the owner's Promote (allowed until set). A network room refuses it: the match
-        // runs on the machine that hosts the room, so its owner has to stay the host's own player.
+        // Allows or refuses the owner's Promote (allowed until set). A room hosted in a player's game refuses
+        // it: the match runs on that machine, so its owner has to stay the host's own player.
         void setPromoteAllowed(bool allowed) noexcept { m_promoteAllowed = allowed; }
 
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
@@ -124,9 +128,12 @@ namespace kr::host {
         // at Start), in order. The room only forgets them: the caller disconnects each with its reason.
         [[nodiscard]] std::vector<DroppedPeer> takeDropped();
 
-        // The peer leaves: its slot opens and it no longer receives anything. Returns false for the owner
-        // (the owner closes the room by dropping it) and for an unknown peer.
+        // The peer leaves: its slot opens and it no longer receives anything. The owner's leaving hands the
+        // ownership on (see the constructor); the new owner is ready. Returns false for an unknown peer.
         bool removePeer(net::PeerId peer);
+
+        // The peer that owns the room; none while the room has no owner.
+        [[nodiscard]] std::optional<net::PeerId> owner() const noexcept { return m_owner; }
 
         // Takes everything that arrived at the peers' transports and passes it to receive(). Does nothing
         // once the room has started: from then on the transports belong to the match's Host, and a second
@@ -177,15 +184,18 @@ namespace kr::host {
         void dropAndReport(net::PeerId peer, net::DisconnectReason reason);
         void refuseJoin(net::PeerId peer, net::JoinRefusedReason reason);
         void unreadyGuests();
+        // Makes `peer` the owner (none: the room has no owner); the new owner's slot is ready.
+        void setOwner(std::optional<net::PeerId> peer);
         void send(net::PeerId peer, const net::Message& message) const;
         void broadcast();
 
-        net::PeerId m_owner;
+        std::optional<net::PeerId> m_owner;
         LobbyMapLookup m_lookup;
         std::uint64_t m_entropy;
         std::optional<LobbyMap> m_map;
         net::LobbyState m_state;
-        std::vector<Peer> m_peers; // in registration order
+        std::vector<Peer> m_peers;            // in registration order
+        std::vector<net::PeerId> m_joinOrder; // the seated peers, in the order they joined
         std::vector<net::PeerId> m_banned;
         std::vector<DroppedPeer> m_dropped;
         std::optional<JoinPolicy> m_policy;
