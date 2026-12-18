@@ -81,3 +81,8 @@ Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane: wszystko od markera do `main`.
+
+Przegląd pracy z innego narzędzia: commity na `main` po `58e7a6c8` (8.5e i etap 8.6 robione poza Claude Code,
+bezpośrednio na `main`). Następna sesja Claude zaczyna od `reviewer` tego zakresu względem kontraktu, CLAUDE.md,
+ADR-0045 i `design/lan-beacon.md` (zgodność z kontraktem i specyfikacją, prawdziwość raportów testów: przebieg
+`check.ps1`), zanim weźmie kolejkę; poprawki jako plasterki na górze kolejki. Tę notatkę usuwa sesja, która zrobi przegląd.
