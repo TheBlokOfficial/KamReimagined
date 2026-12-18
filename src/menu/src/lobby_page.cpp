@@ -27,6 +27,7 @@ namespace kr::menu {
 
         // Texts of the game's libx.
         constexpr std::uint32_t kDisconnectText = 352;
+        constexpr std::uint32_t kHostRightsText = 567;
         constexpr std::uint32_t kBackText = 544;
         constexpr std::uint32_t kReadyText = 545;
         constexpr std::uint32_t kStartText = 547;
@@ -63,7 +64,8 @@ namespace kr::menu {
           m_disconnectText(texts.text(kDisconnectText)),
           m_spectatorsRefusedText(texts.text(kSpectatorsRefusedText)), m_kickedText(texts.text(kKickedText)),
           m_bannedText(texts.text(kBannedText)), m_promoteRefusedText(texts.text(kPromoteRefusedText)),
-          m_lastPassword(memory.lastPassword), m_developerMode(developerMode) {
+          m_hostRightsText(texts.text(kHostRightsText)), m_lastPassword(memory.lastPassword),
+          m_developerMode(developerMode) {
         const ui::ControlId bar = tree.addPanel({kTitleX, kTitleY, kTitleWidth, kTitleHeight}, page);
         tree.addBevel({0, 0, kTitleWidth, kTitleHeight}, bar);
         m_title = tree.addLabel({10, 7, kTitleWidth - 20, 20}, "", ui::FontId::Metal, bar);
@@ -140,7 +142,6 @@ namespace kr::menu {
 
     void LobbyPage::open(ui::UiTree& tree, LobbyRole role, LobbyRoom room, LobbyPlayers players,
                          bool external) {
-        m_role = role;
         m_external = external;
         m_requests.clear();
         m_chat->setExternal(external);
@@ -152,18 +153,31 @@ namespace kr::menu {
             m_playersModel.passwordSet = !m_room.password.empty();
         }
         applyMutes();
-        m_playersView->show(tree, m_playersModel, role == LobbyRole::Host);
         tree.control(m_title).text = lobbyTitle(m_room);
+        const LobbyRole opened = m_external ? roleOf(m_playersModel) : role;
+        applyRole(tree, opened);
+        if (opened == LobbyRole::Host && role != LobbyRole::Host) {
+            m_chat->addSystemLine(tree, m_hostRightsText);
+        }
+        showRoomSetup(tree);
+        m_chat->showLatest(tree);
+        refreshStart(tree);
+        refreshDownload(tree);
+    }
+
+    LobbyRole LobbyPage::roleOf(const LobbyPlayers& players) noexcept {
+        return players.hostRow >= 0 && players.hostRow == players.myRow ? LobbyRole::Host : LobbyRole::Guest;
+    }
+
+    void LobbyPage::applyRole(ui::UiTree& tree, LobbyRole role) {
+        m_role = role;
         const bool host = role == LobbyRole::Host;
         ui::Control& start = tree.control(m_start);
         start.text = host ? m_startText : m_readyText;
         start.enabled = !host;
         tree.control(m_settings).visible = host;
         m_setupPanel->setHost(tree, host);
-        showRoomSetup(tree);
-        m_chat->showLatest(tree);
-        refreshStart(tree);
-        refreshDownload(tree);
+        m_playersView->show(tree, m_playersModel, host);
     }
 
     void LobbyPage::showRoomSetup(ui::UiTree& tree) {
@@ -207,7 +221,15 @@ namespace kr::menu {
             m_playersModel.passwordSet = !m_room.password.empty();
         }
         applyMutes();
-        m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+        const LobbyRole derived = m_external ? roleOf(m_playersModel) : m_role;
+        if (derived != m_role) {
+            applyRole(tree, derived);
+            if (derived == LobbyRole::Host) {
+                m_chat->addSystemLine(tree, m_hostRightsText);
+            }
+        } else {
+            m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
+        }
         showRoomSetup(tree);
         refreshStart(tree);
         refreshDownload(tree);
