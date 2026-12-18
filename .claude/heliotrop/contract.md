@@ -29,7 +29,8 @@ building, testing and fixing on top of the lines.
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together, within the budget.
 
-**Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module).
+**Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module),
+and for the design note and design review of a new mechanism, where a mistake costs the most.
 A slice is small and stays in one subsystem.
 
 **Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and

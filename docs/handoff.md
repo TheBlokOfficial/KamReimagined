@@ -1,19 +1,15 @@
-# Session 195 handover: stage 8.5 dedicated server
+# Session 196 handover: stage 8.6 LAN beacon
 
-**Traps.** The 8.5 map (`recon/phase8-recon/8.5-map.md`) gives sizes like "14k/9k", which are not line counts (8.5a
-is ~450 lines of code); its 8.5e/8.5f slices left for backlog B-096. Remeasure 8.5a–8.5d in lines and split what does
-not fit before 8.5a may head the queue. After a merge inside a slot, detach it. The owner's game locks `build/debug`:
-agents use `-BuildDir build/slotN`.
+**Traps.** Opus slices in `host` and `server` ran far past their mapped size even after the contract's doubling: 8.5b1
+(mapped 2000/650) used ~172k before its main code was written. Keep 8.6 opus slices to new code in one module, and
+split at once if a slice must read much existing code. The owner's game locks `build/debug`: agents use
+`-BuildDir build/slotN`, and slots are released after each merge. The quick suite sometimes skips the net
+"IPv4 literal" test or a Remake-data test; neither is a failure.
 
-**Decided by the owner (17.12), recorded only as deviation #101, not yet in a design note or ADR.** Stage 8.5 is a dedicated server build that runs one
-match per process, without rooms; rooms are cut out of every place that offers them today (Remake has up to 16). The
-server announces itself in the in-game server list, and locally created games announce there too (the list is empty
-today; the LAN beacon is 8.6, best right after 8.5). Linux and Docker are low priority (B-096), but the server must not
-block them: no Windows-only APIs outside `platform`, and the server target builds without renderer, UI and audio.
-Defaults taken from the map's recommendations: own `key=value` log lines, owner handoff as in Remake (first human,
-passed on) in 8.5c; master-server announce, HTML status and address bans stay out of 8.5.
+**Open decisions.** None. Before 8.6c, ADR-0045 asks for a two-machine LAN run of the 8.6a loopback build (dual-stack
+`V6ONLY=0` and the broadcast leaving through the right adapter, ideally on a PC with a VPN, Hyper-V or WSL adapter):
+ask the owner to run it when 8.6b is merged.
 
-**Start with.** Record the decisions above in the design (a `multiplayer.md` section or an ADR), remeasure
-and resize 8.5a–8.5d, then 8.5a (opus).
+**Start with.** 8.6a (opus), from `docs/design/lan-beacon.md` and ADR-0045.
 
-Resume phrase: `ruszaj z 8.5`
+Resume phrase: `ruszaj z 8.6`
