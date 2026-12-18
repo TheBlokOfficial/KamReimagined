@@ -46,7 +46,13 @@ names the prepared slot, and to run `tools/kr.ps1 format` before committing. A U
 table from research (per visible widget: type, style, background sprite or panel, font, colour, alignment, margins,
 anchors, position, size), and the implementer ticks every row before `done`. A `partial` return's handover file is
 `docs/recon/<area>-recon/<slice>-handover.md`, committed on the implementer's branch (a researcher writes into its
-note).
+note). An implementer past its budget whose code and tests are written finishes the mechanical rest itself (build,
+test runs, fixes the failures point to, formatting, documentation lines, the final suite) instead of returning
+`partial`: a successor would reread everything to do it. It returns `partial` only when design or code is still
+unwritten.
+
+**Sizing for opus.** The mapping's `read/write` estimate is doubled for an opus slice before the fit check: opus
+slices in `host` and `server` ran about twice their mapped size.
 
 **Bug fixes.** A fix return states, per bug, in a sentence or two of plain words, why the bug happened (the cause,
 not the symptom) and why the fix removes that cause rather than covering it; the orchestrator passes it to the owner.
@@ -86,6 +92,7 @@ Commits and pushes to `origin` (branches, `main` and tags) need no asking; never
 ## Overrides
 
 agent-model: default sonnet
+context-budget: opus 160k, sonnet 100k
 
 ## Notes
 
