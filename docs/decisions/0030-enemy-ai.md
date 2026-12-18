@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Changed by:** ADR-0041
 - **Date:** 2026-12-04
-- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after
+- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions), after
   design reviews (session 141; [0030-ai-as-player-review.md](../design/reviews/0030-ai-as-player-review.md)); the
   player-visible direction (one AI, posture from mission data, smarter tactics, no difficulty levels) and the
   AI-as-player model (exchangeable controllers, session 147; outside the sim, session 152) are the owner's decisions in

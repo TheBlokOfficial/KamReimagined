@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-15
-- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
 
 ## Context
 Stage G5 of phase 3 gives the economy its trade and its tuning: the market exchanges wares, the player sets how wares

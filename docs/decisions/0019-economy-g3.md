@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-10
-- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
 
 ## Context
 Stage G3 of phase 3 makes every remaining production house work: the indoor cycles of the food and war houses, ware

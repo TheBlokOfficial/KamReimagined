@@ -83,7 +83,7 @@ is on PATH is unverified (neither is in CLion's MinGW or under `D:\Programy`). W
 
 ## 4. Worktrees today
 
-- Fresh worktree per agent, removed after merge (`.claude/heliotrop/contract.md:31-33`). It starts at an old commit, so
+- Fresh worktree per agent, removed after merge (`.heliotrop/contract.md:31-33`). It starts at an old commit, so
   briefs say `git checkout -b <branch> main`. A fresh worktree rebuilds from zero, 12-15 min for a small fix
   (`contract.md:61-62`). Trial since 2026-12-14: one building agent in the main checkout (`contract.md:61-66`).
   The contract allows at most two building agents (`contract.md:77-78`). No `.claude/worktrees` exists now, and nothing in `settings*.json` mentions worktrees.
@@ -148,7 +148,7 @@ is on PATH is unverified (neither is in CLion's MinGW or under `D:\Programy`). W
    that is not `$MainCheckout`, not only for non-preset build dirs. `-Target` and `-Filter` already exist. Add `-j` to
    the `cmake --build` call if the cap is wanted.
 4. `tools/` slot script (new, e.g. `tools/slot.ps1`): create, claim, release and clean a slot, per section 4.
-5. `.claude/heliotrop/contract.md` (`## Checks` and `## Overrides`): drop "at most two building agents" for the
+5. `.heliotrop/contract.md` (`## Checks` and `## Overrides`): drop "at most two building agents" for the
    pool and state area-only builds while working, full suite once at the end. This is the orchestrator's file, so
    flag it rather than edit it in the slice.
 6. `tools/README.md` (Polish): short entry for the ccache and lld setup and the slots.

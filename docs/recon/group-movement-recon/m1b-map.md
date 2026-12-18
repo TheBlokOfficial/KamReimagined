@@ -169,7 +169,7 @@ Scenario run time: 20 units, run to ~600-800 ticks, four whole runs per file; a 
 (`README.md:426`), decided from the first test run.
 
 Model: **sonnet** for both. Nothing touches `sim` or the save format; the work is parser, test harness and JSON, which
-the contract assigns to the default model (`.claude/heliotrop/contract.md:24`). Use opus only if M1b1's V1 meets an
+the contract assigns to the default model (`.heliotrop/contract.md:24`). Use opus only if M1b1's V1 meets an
 unexpected `UnitWatch` interaction twice.
 
 ## 7. Traps for the implementer

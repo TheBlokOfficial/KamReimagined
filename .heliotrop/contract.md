@@ -2,10 +2,10 @@
 
 ## Project
 
-- Goal, layout, conventions, language, prohibitions: [CLAUDE.md](../../CLAUDE.md)
-- Modules and their dependencies: [overview.md](../../docs/architecture/overview.md)
-- Building and running: [README.md](../../README.md); tools and manual check steps: [tools/README.md](../../tools/README.md)
-- State of work: [status.md](../../docs/status.md); handover note: [docs/handoff.md](../../docs/handoff.md) (absent
+- Goal, layout, conventions, language, prohibitions: [CLAUDE.md](../CLAUDE.md)
+- Modules and their dependencies: [overview.md](../docs/architecture/overview.md)
+- Building and running: [README.md](../README.md); tools and manual check steps: [tools/README.md](../tools/README.md)
+- State of work: [status.md](../docs/status.md); handover note: [docs/handoff.md](../docs/handoff.md) (absent
   means nothing carries over)
 - Behaviour reference: `D:\Projekty\kam_remake_ref`; game install with the frozen assets: `D:\Gry\KaM Remake Beta r16397`
 - Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
@@ -14,7 +14,7 @@
 
 **Pipeline of a new mechanism** (gameplay, UI or infrastructure): research (`researcher`), design note comparing 2–3
 variants with mature engines' practice, not only Remake, design review (`reviewer`), ADR, slices in
-[status.md](../../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
+[status.md](../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
 
 **Mapping.** A slice in `sim` or save, one that adds a module, or one whose size the spec does not show is mapped
 before it may head the queue. The mapping writes verbatim excerpts with path and line range plus the spec rows to
@@ -76,7 +76,7 @@ suite, and the CLAUDE.md code and test rules met.
 ## Documents
 
 Types, places, templates and rules, including session start and end, are in
-[docs/documents.md](../../docs/documents.md). Owner in-game checks go in no document: the end report says what to
+[docs/documents.md](../docs/documents.md). Owner in-game checks go in no document: the end report says what to
 check, and silence means acceptance. Only a brief changes an ADR's status.
 
 ## User decisions

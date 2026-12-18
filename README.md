@@ -94,4 +94,4 @@ Code lives in `src/<module>/` (public API in `include/kr/<module>/`), tests in `
 data in `assets_src/`. Start with [status and plan](docs/status.md), the [document map](docs/documents.md) and the
 [architecture overview](docs/architecture/overview.md). The rest: [decisions (ADR)](docs/decisions/),
 [design notes](docs/design/), [KaM Remake research](docs/research/kam-remake/), [project rules](CLAUDE.md) and the
-[agents' working contract](.claude/heliotrop/contract.md).
+[agents' working contract](.heliotrop/contract.md).
