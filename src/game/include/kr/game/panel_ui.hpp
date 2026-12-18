@@ -3,6 +3,7 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/game/goal_text.hpp>
 #include <kr/game/panel_layout.hpp>
+#include <kr/host/wait_timing.hpp>
 #include <kr/menu/game_options_page.hpp>
 #include <kr/menu/ingame_load.hpp>
 #include <kr/menu/ingame_save.hpp>
@@ -136,7 +137,7 @@ namespace kr::game {
     inline constexpr std::uint32_t kWaitDropConfirmText = 613;
 
     // Seconds the countdown line counts from, the time after which the host may act on a wait.
-    inline constexpr std::int32_t kWaitCountdownSeconds = 15;
+    inline constexpr std::int32_t kWaitCountdownSeconds = host::kWaitDropSeconds;
 
     // What the waiting overlay shows besides its fixed texts: the nicknames of the awaited players, joined
     // with ", " (empty: none known), the countdown's whole seconds left (0: the time has passed) and whether

@@ -95,12 +95,8 @@ namespace kr::server {
         return std::exchange(m_snapshot, {});
     }
 
-    void ServerMatch::step(std::uint64_t nowMs) {
-        for (const host::LostPeer& lost : m_host.takeLostPeers()) {
-            if (lost.hand != sim::kNoHand && m_humansLeft > 0) {
-                --m_humansLeft;
-            }
-        }
+    void ServerMatch::step(std::uint64_t nowMs, std::uint32_t maxRttMs) {
+        logFaults();
         if (deserted()) {
             return;
         }
@@ -115,6 +111,57 @@ namespace kr::server {
                 break;
             }
             runTick();
+            // Between two ticks, so the next seal already uses the new D.
+            if (m_world.tickCount() % host::Host::kDelayAdjustTicks == 0 && m_host.adjustDelay(maxRttMs)) {
+                m_log.log(core::LogLevel::Info, "event=input_delay tick={} delay={} rtt_ms={}",
+                          m_world.tickCount(), m_host.scheduler().delay(), maxRttMs);
+            }
+        }
+        watchWaited(nowMs);
+    }
+
+    void ServerMatch::logFaults() {
+        for (const host::LostPeer& lost : m_host.takeLostPeers()) {
+            m_log.log(core::LogLevel::Info, "event=peer_lost peer={} hand={}", lost.peer, lost.hand);
+            if (lost.hand != sim::kNoHand && m_humansLeft > 0) {
+                --m_humansLeft;
+            }
+        }
+        for (const net::DesyncNotice& desync : m_host.takeDesyncs()) {
+            m_log.log(core::LogLevel::Info,
+                      "event=desync tick={} peer={} host_hash={:016x} peer_hash={:016x}", desync.ticks,
+                      desync.peer, desync.hostHash, desync.peerHash);
+        }
+    }
+
+    void ServerMatch::watchWaited(std::uint64_t nowMs) {
+        const std::vector<host::LostPeer> waited = m_host.waitedPeers(m_world.tickCount());
+        std::erase_if(m_waited, [&waited](const Waited& known) {
+            return std::ranges::none_of(
+                waited, [&known](const host::LostPeer& now) { return now.peer == known.peer.peer; });
+        });
+        std::vector<std::uint8_t> hands;
+        for (const host::LostPeer& now : waited) {
+            if (std::ranges::none_of(m_waited,
+                                     [&now](const Waited& known) { return known.peer.peer == now.peer; })) {
+                m_waited.push_back({.peer = now, .sinceMs = nowMs});
+            }
+            if (now.hand != sim::kNoHand) {
+                hands.push_back(now.hand);
+            }
+        }
+        // Sent when the set changes only; the empty set that ends a wait goes out too.
+        if (hands != m_announced) {
+            m_host.announceWaiting(hands);
+            m_announced = std::move(hands);
+        }
+        for (Waited& known : m_waited) {
+            if (!known.stalled && nowMs - known.sinceMs >= std::uint64_t{host::kWaitDropSeconds} * 1000) {
+                known.stalled = true;
+                m_stalled.push_back(known.peer);
+                m_log.log(core::LogLevel::Info, "event=peer_stalled peer={} hand={} waited_ms={}",
+                          known.peer.peer, known.peer.hand, nowMs - known.sinceMs);
+            }
         }
     }
 
