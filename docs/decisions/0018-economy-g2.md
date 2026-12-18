@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 Stage G2 of phase 3 adds construction: the player plans houses, roads, corn and wine fields, builders dig and build

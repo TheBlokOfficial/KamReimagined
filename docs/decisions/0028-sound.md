@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions); the
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions); the
   library is the owner's choice, consent given
 
 ## Context

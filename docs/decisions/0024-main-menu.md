@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-22
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 Phase 4 turns the start of the game into a menu: main page, single map list, loading a save, options. Today

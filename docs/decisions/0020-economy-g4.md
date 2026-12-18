@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-14
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 Stage G4 of phase 3 makes the economy produce and keep its people: the school trains workers, the barracks turns

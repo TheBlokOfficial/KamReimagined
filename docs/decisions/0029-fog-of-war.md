@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions), after two
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after two
   design reviews (session 141); the player-visible rules are the owner's decisions in
   [deviation #12](../design/deviations.md#d12)
 

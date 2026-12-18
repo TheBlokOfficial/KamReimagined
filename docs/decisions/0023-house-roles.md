@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-21
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 `House` has about 45 fields. About 22 of them belong to one role (store, barracks, market, school, inn) but sit on

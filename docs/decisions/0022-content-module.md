@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-20
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 Mission import, the scenario runner and the scenario vocabulary live in `game`. The recon in

@@ -74,7 +74,7 @@ log." (Six questions; none is a phase 8 topic.)
   table goes too."
 - "At every phase close, and at once when the list passes ~40 items, a review gives each item one verdict: plan, keep or
   delete; an item kept through two reviews and still unplanned is deleted (git keeps it)."
-- Contract (`.heliotrop/contract.md:44-49`): a risk audit at the end of each phase, from the `## Audyt` marker to
+- Contract (`.claude/heliotrop/contract.md:44-49`): a risk audit at the end of each phase, from the `## Audyt` marker to
   `main`, then the marker moves; every end report states the unaudited scope. Status table says phase 7 is "audyt w
   toku" (`status.md:47`).
 

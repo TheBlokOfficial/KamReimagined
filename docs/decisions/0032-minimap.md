@@ -2,7 +2,7 @@
 
 - **Status:** Superseded in part by [ADR-0037](0037-dynamic-view.md) (camera bound, minimap frame, classic option)
 - **Date:** 2026-12-04
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions), after the
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after the
   design review (session 149); the cropped frame, neutral roads and fog behaviour are the owner's decision in
   [#66](../design/deviations.md#d66), the margin and minimum are tuned by the owner in game
 

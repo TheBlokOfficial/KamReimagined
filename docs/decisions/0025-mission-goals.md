@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 Phase 4 needs matches that end: a mission declares goals, the game decides won or lost, shows the hold popup and the results screen, and returns to the menu. Behaviour is pinned by the Remake research and the design note [mission-goals-end.md](../design/mission-goals-end.md); its review is reviews/mission-goals-end-review.md. Two owner decisions changed observable behaviour: results appear on the tick the condition is met ([#58](../design/deviations.md#d58)) and goals are general conditions in mission data, visible in game later ([#57](../design/deviations.md#d57)). The house-unlock rules and the phase-5 mission events need the same kind of condition.

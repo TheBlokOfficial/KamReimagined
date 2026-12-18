@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions), after the
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions), after the
   design review (session 141); no difficulty levels, no PascalScript port and the TSK/TPR-only scope are the owner's
   decisions
 

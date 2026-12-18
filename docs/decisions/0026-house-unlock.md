@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
-- **Decided by:** orchestrator (see [contract](../../.heliotrop/contract.md), section User decisions)
+- **Decided by:** orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 Only the Store is buildable at the start and a completed house opens its children. The scripted TSK and TPR missions change that tree for their human hand, and today TSK20 shows the defect: Barracks, Watch tower and Woodcutters are buildable at once and the Inn never. Behaviour is pinned by the Remake research ([house-unlock.md](../research/kam-remake/house-unlock.md), [campaign-house-locks.md](../research/kam-remake/campaign-house-locks.md)) and the design note [house-unlock.md](../design/house-unlock.md); its two reviews are in reviews/house-unlock-review.md. The runtime game does not read Remake files ([ADR-0003](0003-asset-pipeline.md) point 8) and the plan (docs/status.md) wants campaign scripts as a small declarative format made at import.
