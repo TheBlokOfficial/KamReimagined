@@ -18,7 +18,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md), [0042](0042-menu-navigation.md) |
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 | Mapa drogowa do 1.0 (fazy 6–12) | [0034](0034-roadmap-to-1-0.md) |
-| Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md), [0044](0044-match-outcome-only-from-sim.md) |
+| Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md), [0044](0044-match-outcome-only-from-sim.md), [0045](0045-lan-beacon.md) |
 | Paczki zasobów i pochodzenie (A1) | [0035](0035-runtime-packs-and-provenance-manifest.md) |
 | Numeracja wersji do 1.0 | [0036](0036-version-numbering-to-1-0.md) |
 
@@ -70,3 +70,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0042](0042-menu-navigation.md) | Nawigacja menu: `switch` z małym rdzeniem (tabela celów Wstecz, wspólna ścieżka Wstecz, jedna reguła Esc), bez stosu historii i interfejsu stron | Accepted (2026-12-13) |
 | [0043](0043-network-session-stage-8-1.md) | Sesja sieciowa, etap 8.1: migawka startowa hosta, transport ENet, dołączanie, start, tempo, opóźnienie D (zmienia 0041) | Accepted (2026-12-14) |
 | [0044](0044-match-outcome-only-from-sim.md) | Wynik meczu tylko z symulacji i z własnej komendy gracza: utrata połączenia nie jest porażką, `Surrender`, `HandLeft` (zmienia 0041) | Accepted (2026-12-17) |
+| [0045](0045-lan-beacon.md) | Wykrywanie serwerów w sieci lokalnej: beacon UDP wysyłany co ~2 s na port 56790, wygasanie po 6 s, zamiast zapytania i odpowiedzi jak w Remake'u | Accepted (2026-12-18) |
