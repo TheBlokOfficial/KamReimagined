@@ -89,6 +89,44 @@ menu; any of the four skips the menu and starts that match.
 - `--terrain-editor`: enables the terrain editor (see Controls)
 - `--frames <number>`: closes the game after the given number of frames (tests); without a match option those are menu frames
 
+## Dedicated server
+`kam_reimagined_server serve [options]` (next to the game in the build output) holds one lobby and one match at a time
+on a UDP port; game clients join it by IP address. Run `kam_reimagined_server serve --help` for the usage text.
+- `--port <n>`: UDP port, 1-65535 (default 56789)
+- `--data-dir <dir>`, `--maps-dir <dir>`: the game's data dir and the multiplayer maps the room offers (defaults point
+  at the build output)
+- `--log <file>`: log file, truncated per run (default `server.log`), lines are also written to the console
+- `--name <text>`: the server's name, written to the log (default `KaM Reimagined server`)
+- `--max-players <n>`: connections accepted at once, 1-12 (default 12)
+- `--config <file>`: read the options from this file instead of `server.properties`; the file must exist
+
+The options live in `server.properties` next to the executable. When it is missing at start, the server writes it with
+every option at its default (logging `event=config_created`; if the folder is read-only it logs
+`event=config_not_written` and runs on the defaults) and never overwrites an existing one. The file is plain
+`key=value` lines with the long option names (without `--`); blank lines and lines starting with `#` are skipped, and
+options on the command line override the file. An unknown key or a bad value stops the server with a message naming
+the line. The generated file (the paths point at the build output):
+
+```
+# The UDP port to listen on, 1..65535.
+port=56789
+# The server's name, written to the log.
+name=KaM Reimagined server
+# How many players may be connected at once, 1..12.
+max-players=12
+# The game's data dir (with packs/), which fixes the rules joiners must match.
+data-dir=<build>/data
+# The multiplayer maps the room offers.
+maps-dir=<build>/MapsMP
+# The log file, truncated at every start; empty = console only.
+log=server.log
+```
+
+Stop it with Ctrl+C or SIGTERM: the current step finishes, the connected players are told the server stopped, the log
+gets `event=stopped` and the exit code is 0. Exit codes: 0 stopped cleanly (or `--help`); 1 the data, the network or
+the port is unavailable (the log has an `event=error` line); 2 bad options, a bad or unreadable config file, or the log
+file cannot be opened.
+
 ## Documentation
 Code lives in `src/<module>/` (public API in `include/kr/<module>/`), tests in `tests/`, helper tools in `tools/`, game
 data in `assets_src/`. Start with [status and plan](docs/status.md), the [document map](docs/documents.md) and the
