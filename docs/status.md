@@ -64,7 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.5e | 8.5 | Osobna paczka serwera z tego samego commita co gra (własny katalog, dane bez grafiki, `MapsMP`, ścieżki względem exe) | ~600/200 | | | |
+| 8.5e | 8.5 | Osobna paczka serwera z tego samego commita co gra (własny katalog, dane bez grafiki, `MapsMP`, ścieżki względem exe, `KamReimagined-Server.exe` startuje `serve` bez argumentów) | ~600/250 | | | |
 | 8.6a | 8.6 | Beacon: kodek, gniazdo UDP (dual-stack), test na pętli zwrotnej ([projekt](design/lan-beacon.md), [mapa](recon/phase8-recon/8.6-map.md)) | 400/500 | | | |
 | 8.6b | 8.6 | Beacon: nadawca, słuchacz, `BeaconSnapshot`, wygasanie, limity (wstrzyknięty zegar) | 500/450 | | | |
 | 8.6c | 8.6 | Serwer ogłasza się w `runServe`, klucz `beacon`, logi | 1700/300 | | | |

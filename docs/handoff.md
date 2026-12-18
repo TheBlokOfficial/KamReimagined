@@ -14,6 +14,8 @@ ask the owner to run it when 8.6b is merged.
 from the same commit as the game zip, in its own directory (server exe, MinGW DLLs, the data the simulation needs
 without graphics and sound, `MapsMP`); the server finds data and maps relative to its exe instead of the baked
 build-dir paths; README states that game and server must have the same version (owner, 18.12: like Minecraft, two
-installs of one release). Then 8.6a (opus), from `docs/design/lan-beacon.md` and ADR-0045.
+installs of one release). Also decided 18.12: the packaged exe is named `KamReimagined-Server.exe`, and started with
+no arguments (double-click) it runs `serve` in its console window; the soak mode stays behind an explicit command.
+Closing the console window is not handled (needs `platform` code); Ctrl+C is the documented stop. Then 8.6a (opus), from `docs/design/lan-beacon.md` and ADR-0045.
 
 Resume phrase: `ruszaj z 8.5e`
