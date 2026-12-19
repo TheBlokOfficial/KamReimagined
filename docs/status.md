@@ -64,7 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.8p | 8.8 | Notatka projektowa, przegląd i ADR powrotu do gry w wariancie A: automatyczny powrót po chwilowej utracie sieci jak w Remake, bez przesyłania stanu; crash przez lobby w 8.9 ([Remake](research/kam-remake/match-reconnect.md), [silniki](research/tech-stack/reconnect.md), [luki](recon/phase8-recon/8.8-reconnect-gap.md)) | | | | |
-| 8.9r | 8.9 | Research zapisu MP i głosowania o powrót do lobby; czy Remake zapisuje bieżący stan przy powrocie do lobby | | | | |
+| 8.9r | 8.9 | Research, notatka projektowa, przegląd i ADR zapisu MP i głosowania o powrót do lobby; czy Remake zapisuje bieżący stan przy powrocie do lobby | | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.

@@ -9,6 +9,10 @@ rejoin with a snapshot (variant B), so only its identity, slot-holding, wait-ove
 `research/kam-remake/match-reconnect.md` is 11.2 KB, over the 10 KB limit: trim it while writing the design note.
 The two-PC LAN test is still deferred by the owner.
 
-**Start with.** Queue item 8.8p in `status.md`, then 8.9r.
+**Start with.** A design-only session: queue item 8.8p in `status.md`, then 8.9r and the 8.9 design, each through
+the design pipeline (design note, review, ADR) and cut into slices written to the queue with goal, sources and size.
+The owner will have the slices implemented by another tool, then a later Claude session reviews them as session 198
+did. So write each slice self-contained (spec links, files, tests, done criteria), and at the end replace the
+`## Audyt` paragraph about the external tool with the new review range: from the last design commit to `main`.
 
-Resume phrase: `projekt 8.8 w wariancie A`
+Resume phrase: `projekt 8.8 i 8.9 do plasterków`
