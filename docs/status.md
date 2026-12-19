@@ -52,7 +52,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
-| 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md) | 0/6 | |
+| 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md) | 2/6 | w toku |
 | 8.7 Powtórki | 0041 | 0/? | |
 | 8.8 Powrót do gry | 0041 | 0/? | |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | 0041 | 0/? | |
@@ -64,9 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.6a | 8.6 | Beacon: kodek, gniazdo UDP (dual-stack), test na pętli zwrotnej ([projekt](design/lan-beacon.md), [mapa](recon/phase8-recon/8.6-map.md)) | 400/500 | | | |
-| 8.6b | 8.6 | Beacon: nadawca, słuchacz, `BeaconSnapshot`, wygasanie, limity (wstrzyknięty zegar) | 500/450 | | | |
-| 8.6c | 8.6 | Serwer ogłasza się w `runServe`, klucz `beacon`, logi | 1700/300 | | | |
+| 8.6c | 8.6 | Serwer ogłasza się w `runServe`, klucz `beacon`, logi ([projekt](design/lan-beacon.md), [mapa](recon/phase8-recon/8.6-map.md)) | 1700/300 | | | |
 | 8.6d | 8.6 | Gra: lista serwerów z beaconu, kliknięcie dołącza | 1300/200 | | | |
 | 8.6e | 8.6 | Gra hostowana lokalnie się ogłasza | 900/150 | | | |
 | 8.6f | 8.6 | Panel szczegółów i ping zaznaczonego wpisu | 900/250 | | | |
@@ -79,7 +77,8 @@ Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego
 Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
-zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane: wszystko od markera do `main`.
+zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
+rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką oraz wykrywanie serwerów LAN w `net`.
 
 Przegląd pracy z innego narzędzia: commity na `main` po `58e7a6c8` (8.5e i etap 8.6 robione poza Claude Code).
 Następna sesja Claude zaczyna od `reviewer` tego zakresu względem kontraktu, CLAUDE.md,

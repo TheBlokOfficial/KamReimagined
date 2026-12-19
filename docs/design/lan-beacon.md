@@ -142,8 +142,8 @@ The game listens on UDP 56790 only while the server list page is open. The socke
 leaving the page.
 
 - Key. An entry is identified by (sender address, instance id). A datagram from a known key updates its fields and its
-  last-heard time; it never adds a second row. Several servers on one machine differ by instance id, and a server
-  restarted on the same port updates one row instead of racing the expiry.
+  last-heard time. Several servers on one machine differ by instance id. A restart with a new instance id creates
+  a separate row even on the same port. The old row expires after 6 s of silence.
 - Expiry. An entry not heard for 6 s of the listener clock is removed. A server that returns after expiry appears again.
   The clock is the loop's monotonic millisecond time passed in by the caller; the listener reads no wall clock.
 - Selection. The set is handed to `ServerListPage::setRooms`, which keeps the selection by identity, so a repaint as
