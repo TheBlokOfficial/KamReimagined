@@ -63,6 +63,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| 8.8p | 8.8 | Notatka projektowa, przegląd i ADR powrotu do gry w wariancie A: automatyczny powrót po chwilowej utracie sieci jak w Remake, bez przesyłania stanu; crash przez lobby w 8.9 ([Remake](research/kam-remake/match-reconnect.md), [silniki](research/tech-stack/reconnect.md), [luki](recon/phase8-recon/8.8-reconnect-gap.md)) | | | | |
+| 8.9r | 8.9 | Research zapisu MP i głosowania o powrót do lobby; czy Remake zapisuje bieżący stan przy powrocie do lobby | | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
@@ -73,7 +75,7 @@ Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
-rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką oraz ogłoszenia i lista serwerów LAN.
+rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN oraz prędkości x1/x3/x6/x10.
 
 Praca z innego narzędzia (`58e7a6c8..cc79c7df`, 8.5e i 8.6 do 8.6e) przejrzana w sesji 198: LGTM, pełna szybka
 paczka zielona ([raport](recon/phase8-audit-recon/ext-tool-review.md)); obcinanie nazwy i ścieżkę exe serwera

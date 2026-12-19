@@ -325,7 +325,8 @@ end with continue watching and back to lobby; logger; headless host runner (dete
 
 **Phase 8 (network).** ENet transport and lobby protocol over it, join by IP, LAN beacon, room owner, adaptive delay,
 waiting overlay and drop after 15 s, drop → the hand leaves without being defeated (`HandLeft`; surrender is `Surrender`), hash compare and desync handling, chat, dedicated server executable
-(Q3), Linux gate, MP save and return to lobby, replay viewer, reconnect, spectators.
+(Q3), Linux gate, MP save and return to lobby, reconnect, spectators. The replay viewer moved to phase 10
+([replays.md](replays.md)).
 
 **Phase 10.** The `AI` slot kind with our AI as a controller in the host's set; no host change.
 
