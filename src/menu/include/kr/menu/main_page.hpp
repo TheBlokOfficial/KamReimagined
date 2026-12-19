@@ -21,8 +21,8 @@ namespace kr::menu {
         // DeveloperModeChanged: settings.developerMode changed; the shell rebuilds the menu.
         // LobbyRequests: the lobby page in external mode asks the room for `lobby`, in the order asked.
         // LobbyOpened / LobbyLeft: an external lobby was entered as its host (Menu::lobbyPlayers() holds the
-        // host's own row; `port` is the one typed in the Create window) / left by Back; the shell opens and
-        // drops the room.
+        // host's own row; `serverName` and `port` are from the Create window) / left by Back; the shell
+        // opens and drops the room.
         // JoinRequested: the server list asks to join the room at address, port, roomId (-1 any room).
         // JoinPassword: the Password window's Join, password may be empty. JoinCancelled: its Cancel.
         // RefreshServers: the server list cleared its rows and asks the discovery source to refresh.
@@ -54,6 +54,7 @@ namespace kr::menu {
         std::string playerName;            // for JoinRequested: the name typed on the server list
         int flagSprite = 0;                // for JoinRequested: the player's flag, guiMain sprite
         std::string password;              // for JoinPassword
+        std::string serverName;            // for LobbyOpened
     };
 
     inline constexpr int kPageWidth = 1024;

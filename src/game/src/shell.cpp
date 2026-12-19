@@ -336,6 +336,7 @@ namespace kr::game {
             m_awaitingBegin = false;
             m_netStart.reset();
         }
+        serviceHostBeacon();
         if (m_match && m_ui && m_ui->panel().takeSettingsClosed()) {
             saveSettings(); // the form closed: written once, as when the Options page closes
         }
@@ -503,8 +504,7 @@ namespace kr::game {
                         returnToLobby();
                     } else {
                         endMatch();
-                        if (m_remote) {
-                            // A guest that quit its match leaves the room rather than keep a stale link.
+                        if (m_remote || m_lobby) {
                             dropLobby();
                         }
                     }
@@ -622,11 +622,12 @@ namespace kr::game {
             m_menu->place({size.width * 100 / scale, size.height * 100 / scale});
             break;
         case menu::MenuRequest::Kind::LobbyOpened: {
+            dropLobby();
             const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
             m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
                             static_cast<std::uint32_t>(own.flagSprite));
-            if (const std::optional<std::string> failure = startHosting(request.port)) {
+            if (const std::optional<std::string> failure = startHosting(request.port, request.serverName)) {
                 m_log.log(core::LogLevel::Warning, "cannot host the lobby: {}", *failure);
                 dropLobby();
                 m_menu->showHostFailure(*failure);
@@ -709,7 +710,7 @@ namespace kr::game {
                           net::kBeaconPort);
             }
         }
-        if (!m_discovery->poll(nowMs())) {
+        if (!m_discovery->poll(nowMs(), m_hostBeacon ? m_hostBeacon->instanceId() : std::nullopt)) {
             return;
         }
         std::vector<menu::ServerRoom> rooms;
@@ -727,6 +728,36 @@ namespace kr::game {
             rooms.push_back(std::move(room));
         }
         m_menu->setServerRooms(std::move(rooms));
+    }
+
+    void Shell::serviceHostBeacon() {
+        if (!m_hostBeacon) {
+            return;
+        }
+        switch (m_router->phase()) {
+        case host::RouterPhase::Lobby:
+            m_hostBeaconSnapshot.state = net::BeaconState::Lobby;
+            break;
+        case host::RouterPhase::Start:
+            m_hostBeaconSnapshot.state = net::BeaconState::Loading;
+            break;
+        case host::RouterPhase::Match:
+            m_hostBeaconSnapshot.state =
+                m_pendingStart || m_pendingLoad ? net::BeaconState::Loading : net::BeaconState::Game;
+            break;
+        }
+        const net::LobbyState& lobby = m_lobby->room().state();
+        m_hostBeaconSnapshot.players =
+            static_cast<std::uint8_t>(std::ranges::count_if(lobby.slots, [](const net::LobbySlotState& slot) {
+                return slot.kind == net::LobbySlotKind::Human && slot.peer != DevGuest::kGuestPeer;
+            }));
+        m_hostBeaconSnapshot.maxPlayers = static_cast<std::uint8_t>(lobby.slots.size());
+        m_hostBeaconSnapshot.locked = lobby.locked;
+        if (!m_hostBeacon->tick(nowMs(), m_hostBeaconSnapshot) && !m_hostBeaconWarned) {
+            m_log.log(core::LogLevel::Warning, "cannot send LAN announcement on UDP port {}",
+                      net::kBeaconPort);
+            m_hostBeaconWarned = true;
+        }
     }
 
     bool Shell::lobbyFrame() {
@@ -827,7 +858,7 @@ namespace kr::game {
         return m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
     }
 
-    std::optional<std::string> Shell::startHosting(int port) {
+    std::optional<std::string> Shell::startHosting(int port, std::string_view name) {
         // The listener's peers count up from here, above the local peers (room 0, owner 1, test guest 2).
         constexpr net::PeerId kFirstRemotePeer = 3;
         constexpr std::size_t kPendingPeers = 4;
@@ -865,6 +896,22 @@ namespace kr::game {
             m_router->addStandIn(m_devGuest->roomEnd(), DevGuest::kGuestPeer);
         }
         m_router->addEndpoint(*m_listener);
+        m_hostBeacon.emplace(net::openBeaconSender());
+        if (!m_hostBeacon->instanceId()) {
+            m_log.log(core::LogLevel::Warning, "cannot open LAN announcement on UDP port {}",
+                      net::kBeaconPort);
+            m_hostBeacon.reset();
+        } else {
+            // A name restored from settings can contain UTF-8. End the prefix before a split character.
+            std::size_t length = std::min(name.size(), net::kMaxBeaconNameBytes);
+            while (length > 0 && length < name.size() &&
+                   (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) {
+                --length;
+            }
+            m_hostBeaconSnapshot.name = name.substr(0, length);
+            m_hostBeaconSnapshot.gamePort = m_listener->port();
+            m_hostBeaconWarned = false;
+        }
         return std::nullopt;
     }
 
@@ -873,9 +920,7 @@ namespace kr::game {
     }
 
     void Shell::startJoin(const menu::MenuRequest& request) {
-        m_join.reset();
-        m_remote.reset();
-        m_passwordShown = false;
+        dropLobby();
         if (!m_rulesFingerprint && playerMode()) {
             m_menu->showJoinFailure("game data unavailable");
             return;
@@ -1094,6 +1139,7 @@ namespace kr::game {
     }
 
     void Shell::dropLobby() {
+        m_hostBeacon.reset();
         m_join.reset();
         m_passwordShown = false;
         if (m_remote) {

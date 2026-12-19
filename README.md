@@ -89,6 +89,17 @@ menu; any of the four skips the menu and starts that match.
 - `--terrain-editor`: enables the terrain editor (see Controls)
 - `--frames <number>`: closes the game after the given number of frames (tests); without a match option those are menu frames
 
+## LAN multiplayer
+
+Open Multiplayer to find hosted games and dedicated servers on your local network. The list shows each room's name,
+phase and connected player count. Select a room to join it, or use Find to enter its address and game port. Refresh
+clears the list and lets it refill from fresh announcements.
+
+Use Create Server to host a room. It announces the name you enter while in the lobby, loading and playing a match.
+Allow incoming UDP 56790 on the PC browsing the list and the chosen UDP game port on the hosting PC. Use the private
+network profile on Windows. The list fills in about two seconds, and a room disappears six seconds after its last
+announcement.
+
 ## Dedicated server
 Use the game and server from the same release and build. `tools/package.ps1` creates both archives together.
 Extract `KamReimagined-Server-<version>-win64.zip` into its own folder and double-click
@@ -96,7 +107,8 @@ Extract `KamReimagined-Server-<version>-win64.zip` into its own folder and doubl
 The diagnostic command `KamReimagined-Server.exe soak` needs a separate campaign map (`--map`).
 
 `KamReimagined-Server.exe serve [options]` holds one lobby and one match at a time
-on a UDP port; game clients join it by IP address. Run `KamReimagined-Server.exe serve --help` for the usage text.
+on a UDP port. Game clients can join it from the LAN server list or by IP address. Run
+`KamReimagined-Server.exe serve --help` for the usage text.
 - `--port <n>`: UDP port, 1-65535 (default 56789)
 - `--data-dir <dir>`, `--maps-dir <dir>`: the game's data dir and the multiplayer maps the room offers (relative paths in
   the config resolve from the executable directory, command-line paths from the working directory)
@@ -131,8 +143,7 @@ log=server.log
 ```
 
 By default the server broadcasts its name, game port, phase and player counts to UDP port 56790 every two seconds.
-Allow incoming UDP 56790 on the listening PC's private network for LAN discovery. Set `beacon=false` to stop
-announcements and keep joining by address. The log shows `event=beacon_started` on startup or
+Set `beacon=false` to stop announcements and keep joining by address. The log shows `event=beacon_started` on startup or
 `event=beacon_failed` on a problem. The server stays available by address even if the name cannot be advertised
 (invalid UTF-8, control characters or more than 64 bytes) or the broadcast fails.
 

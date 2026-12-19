@@ -34,6 +34,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace kr::game {
@@ -72,6 +73,8 @@ namespace kr::game {
         Transition menuFrame();
         // Keeps a discovery socket for the current server-list visit and publishes changed rooms.
         void serviceDiscovery();
+        // Advertises the hosted room's current phase and connected players on the LAN.
+        void serviceHostBeacon();
         // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
         // request is then in m_menuRequest and its MatchStart in m_netStart; the room stays for the match.
         [[nodiscard]] bool lobbyFrame();
@@ -116,9 +119,9 @@ namespace kr::game {
         // on under the host's turns, then tells the host it loaded; a failure is logged and reported to the
         // host instead, which abandons the start.
         void startGuestMatch(const net::MatchSnapshot& snapshot);
-        // Listens for the freshly opened lobby on `port` and wires the router; on failure returns the reason
-        // and leaves no router or listener.
-        [[nodiscard]] std::optional<std::string> startHosting(int port);
+        // Listens for the freshly opened lobby on `port`, wires the router and advertises the room as
+        // `name`. On hosting failure returns the reason and leaves no router or listener.
+        [[nodiscard]] std::optional<std::string> startHosting(int port, std::string_view name);
         // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy.
         void returnToLobby();
         // Builds the match from the menu's request or the options; false with the error on stderr when the
@@ -214,6 +217,9 @@ namespace kr::game {
         // The library is created on first network use and must outlive every transport and beacon socket.
         std::optional<net::EnetLibrary> m_enet;
         std::optional<net::BeaconListener> m_discovery;
+        std::optional<net::BeaconAnnouncer> m_hostBeacon;
+        net::BeaconSnapshot m_hostBeaconSnapshot;
+        bool m_hostBeaconWarned = false;
         // The hosted lobby's listener outlives the room.
         std::unique_ptr<net::EnetTransport> m_listener;
         // The lobby room the player hosts while the lobby page is shown and while a match started from it

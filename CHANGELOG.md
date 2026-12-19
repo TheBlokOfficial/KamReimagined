@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The Multiplayer server list shows compatible LAN rooms with their name, phase and connected player count. Select a room to join it.
+- Games hosted through Create Server appear in the LAN list under the chosen name while in the lobby, loading or playing a match.
 - Dedicated servers now announce their name, port, phase and player counts on the LAN every two seconds. Set `beacon=false` in `server.properties` to disable announcements.
 - The dedicated server ships in its own ZIP alongside each game build. Double-click `KamReimagined-Server.exe` to host a lobby that players on the same build can join by IP address.
 - A match can be played on the dedicated server: on Start every player loads the server's world, the server runs the match and checks every player's state against its own, and once all players have left the match the lobby opens again for the next one.

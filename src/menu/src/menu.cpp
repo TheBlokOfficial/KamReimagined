@@ -310,8 +310,6 @@ namespace kr::menu {
         case ServerListAction::Back:
             return back();
         case ServerListAction::Host: {
-            // No network yet: the lobby opens as a host of a room on this machine, the shell's when
-            // external, else the page's own.
             const HostRequest& host = m_serverList.hostRequest();
             showLobby(LobbyRole::Host,
                       {.serverName = host.name,
@@ -324,6 +322,7 @@ namespace kr::menu {
             if (m_externalLobby) {
                 MenuRequest opened = request(MenuRequest::Kind::LobbyOpened);
                 opened.port = host.port;
+                opened.serverName = host.name;
                 return opened;
             }
             break;
