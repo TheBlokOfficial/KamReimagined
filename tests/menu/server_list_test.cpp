@@ -87,6 +87,47 @@ TEST_CASE("Rooms sort per column and direction, LAN rooms stay on top", "[menu][
     CHECK(sortedRoomOrder(rooms, 0, false) == Order{2, 1, 0, 3});
 }
 
+TEST_CASE("Discovered server selection follows the beacon instance through list updates", "[menu][server]") {
+    kr::ui::UiTree tree{kr::ui::UiAssets{}};
+    const auto root = tree.addPanel({0, 0, 1024, 768}, kr::ui::kNoControl);
+    kr::data::MenuMemory memory;
+    memory.playerName = "Guest";
+    kr::menu::ServerListPage page(tree, root, kr::data::LocalizedTexts{}, memory);
+    page.open(tree);
+
+    ServerRoom original = room("Original", ServerType::Local);
+    original.address = "192.0.2.1";
+    original.port = 56789;
+    original.beaconInstanceId = 0;
+    ServerRoom replacement = original;
+    replacement.name = "Restarted";
+    replacement.beaconInstanceId = 1;
+    page.setRooms(tree, {original, replacement});
+    const auto& list = tree.columnList(page.list());
+    const int originalKey = list.rows().front().key;
+    REQUIRE(originalKey != list.rows().back().key);
+
+    kr::ui::UiUpdate selection;
+    selection.selections.push_back({page.list(), originalKey});
+    CHECK(page.update(tree, selection, kr::platform::Input{}) == kr::menu::ServerListAction::None);
+
+    original.port = 56791;
+    page.setRooms(tree, {replacement, original});
+    REQUIRE(page.selectedRoom() != nullptr);
+    CHECK(page.selectedRoom()->beaconInstanceId == original.beaconInstanceId);
+    CHECK(list.selectedKey() == originalKey);
+
+    kr::ui::UiUpdate activate;
+    activate.activations.push_back({page.list(), originalKey});
+    CHECK(page.update(tree, activate, kr::platform::Input{}) == kr::menu::ServerListAction::Join);
+    CHECK(page.joinTarget().address == original.address);
+    CHECK(page.joinTarget().port == original.port);
+
+    page.setRooms(tree, {replacement});
+    CHECK(page.selectedRoom() == nullptr);
+    CHECK(list.rows().front().key != originalKey);
+}
+
 TEST_CASE("details text helpers follow Remake's formats", "[menu]") {
     using namespace kr::menu;
     CHECK(peaceText(10, 1.5F, 2.0F) == "10pt x1.5 x2");

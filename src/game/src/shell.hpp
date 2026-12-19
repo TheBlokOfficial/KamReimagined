@@ -18,6 +18,7 @@
 #include <kr/game/application.hpp>
 #include <kr/host/peer_router.hpp>
 #include <kr/menu/menu.hpp>
+#include <kr/net/beacon.hpp>
 #include <kr/net/enet_library.hpp>
 #include <kr/net/enet_transport.hpp>
 #include <kr/platform/clock.hpp>
@@ -69,6 +70,8 @@ namespace kr::game {
         void applyLive();
         // The menu's frame: the page the player sees until they start a match.
         Transition menuFrame();
+        // Keeps a discovery socket for the current server-list visit and publishes changed rooms.
+        void serviceDiscovery();
         // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
         // request is then in m_menuRequest and its MatchStart in m_netStart; the room stays for the match.
         [[nodiscard]] bool lobbyFrame();
@@ -85,7 +88,7 @@ namespace kr::game {
         [[nodiscard]] std::uint64_t roomEntropy() const;
         // Drops the lobby room and its test guest, or the guest's remote lobby and a join under way.
         void dropLobby();
-        // The monotonic clock in milliseconds, for the join's timeout.
+        // The monotonic clock in milliseconds, for discovery and join timeouts.
         [[nodiscard]] std::uint64_t nowMs() const;
         // Starts joining the room the server list asked for; a failure to even start is shown on the list.
         void startJoin(const menu::MenuRequest& request);
@@ -208,10 +211,10 @@ namespace kr::game {
         std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
         // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
         content::MapCatalog m_mpMaps;
-        // The networking of the hosted lobby: the library is created on the first host and stays; the
-        // listener lives with the lobby. Declared before the lobby so the room is destroyed first, then the
-        // listener, then the library, which every transport must outlive.
+        // The library is created on first network use and must outlive every transport and beacon socket.
         std::optional<net::EnetLibrary> m_enet;
+        std::optional<net::BeaconListener> m_discovery;
+        // The hosted lobby's listener outlives the room.
         std::unique_ptr<net::EnetTransport> m_listener;
         // The lobby room the player hosts while the lobby page is shown and while a match started from it
         // runs; dropped on Back and when that match ends elsewhere than at the lobby.

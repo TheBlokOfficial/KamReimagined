@@ -345,6 +345,8 @@ namespace kr::menu {
         }
         case ServerListAction::PasswordCancel:
             return request(MenuRequest::Kind::JoinCancelled);
+        case ServerListAction::Refresh:
+            return request(MenuRequest::Kind::RefreshServers);
         case ServerListAction::None:
             break;
         }

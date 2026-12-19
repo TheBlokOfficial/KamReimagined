@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -51,8 +52,9 @@ namespace kr::menu {
 
     // One game room of a multiplayer server as the list shows it. A UI model, not simulation state: the
     // network layer or a test fills it. `roomId` counts from 0 within the server (`roomCount` rooms);
-    // `ping` is in milliseconds. A room is identified by address, port and roomId. The details panel shows
-    // `info` only when it lists players.
+    // `ping` is in milliseconds. A discovered room is identified by address and beaconInstanceId.
+    // Other rooms are identified by address, port and roomId. The details panel shows `info` only when
+    // it lists players.
     struct ServerRoom {
         std::string address;
         int port = 0;
@@ -66,6 +68,7 @@ namespace kr::menu {
         int ping = 0;
         int revision = 0; // the game revision the server runs; the source filters foreign ones
         GameInfo info;
+        std::optional<std::uint32_t> beaconInstanceId;
     };
 
     // The text colour (ABGR) of a player's name from the flag colour: saturation capped at 0.93 and
@@ -120,12 +123,21 @@ namespace kr::menu {
     // Join: a join passed the name check and the page is busy "Connecting"; read joinTarget().
     // PasswordJoin: the Password window's Join (or Enter); read joinPassword(), empty is valid.
     // PasswordCancel: the Password window was cancelled (or Esc); the pending join must be dropped.
-    enum class ServerListAction : std::uint8_t { None, Back, Host, Join, PasswordJoin, PasswordCancel };
+    // Refresh: the displayed rows were cleared, and their source should refresh as well.
+    enum class ServerListAction : std::uint8_t {
+        None,
+        Back,
+        Host,
+        Join,
+        PasswordJoin,
+        PasswordCancel,
+        Refresh
+    };
 
     // The multiplayer server list page: announcements, the player's name and status, the list of rooms,
     // its buttons and the Create Server, Find Server and Password windows. The page only reports a join;
     // the owner of the connection answers with showJoinFailure, showPassword or by leaving the page.
-    // Rooms come from setRooms; a refresh finds none until a source exists.
+    // Rooms come from setRooms.
     class ServerListPage {
     public:
         // The player name and the Create and Find fields start from memory.
@@ -169,8 +181,7 @@ namespace kr::menu {
         // Entering the page: status "Ready" and a fresh refresh.
         void open(ui::UiTree& tree);
 
-        // Clears the list and shows the status "Refreshing...", then finishes with the rooms found, none
-        // without a network.
+        // Clears the list and resets selection and scrolling until the source supplies new rooms.
         void refresh(ui::UiTree& tree);
 
         // Replaces the rooms. The selection stays on the same room (by identity) when it is still there,
@@ -232,7 +243,9 @@ namespace kr::menu {
         std::string m_classicAiText;
         std::string m_advancedAiText;
         std::string m_closedText;
-        std::vector<ServerRoom> m_rooms;       // in source order; a row's key is its index here
+        std::vector<ServerRoom> m_rooms; // in source order
+        std::vector<int> m_roomKeys;     // parallel to m_rooms; keys survive redraws
+        int m_nextRoomKey = 0;
         std::vector<std::string> m_stateTexts; // by GameState
         std::string m_readyText;
         std::string m_refreshingText;
