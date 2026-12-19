@@ -18,6 +18,7 @@ namespace {
         std::string address;
         std::vector<std::byte> bytes;
         int error{};
+        std::uint16_t port{50000};
     };
 
     struct Network {
@@ -46,7 +47,9 @@ namespace {
             return true;
         }
 
-        int receive(std::span<std::byte> buffer, std::string& sender) override {
+        bool send(std::span<const std::byte>, const BeaconEndpoint&) override { return false; }
+
+        int receive(std::span<std::byte> buffer, BeaconEndpoint& sender) override {
             if (m_network.queue.empty()) {
                 return 0;
             }
@@ -59,7 +62,7 @@ namespace {
                 return -2;
             }
             std::ranges::copy(datagram.bytes, buffer.begin());
-            sender = std::move(datagram.address);
+            sender = {std::move(datagram.address), datagram.port};
             return static_cast<int>(datagram.bytes.size());
         }
 

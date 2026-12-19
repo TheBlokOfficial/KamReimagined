@@ -9,45 +9,46 @@ namespace kr::net {
         constexpr std::uint32_t kMagic = 0x4342524b; // KRBC in little endian
         constexpr std::uint8_t kBeaconVersion = 1;
 
-        bool validName(std::string_view text) {
-            if (text.size() > kMaxBeaconNameBytes) {
+    }
+
+    bool validLanText(std::string_view text) noexcept {
+        for (std::size_t i = 0; i < text.size();) {
+            const auto lead = static_cast<unsigned char>(text[i++]);
+            if (lead < 0x20 || lead == 0x7f) {
                 return false;
             }
-            for (std::size_t i = 0; i < text.size();) {
-                const auto lead = static_cast<unsigned char>(text[i++]);
-                if (lead < 0x20 || lead == 0x7f) {
+            if (lead < 0x80) {
+                continue;
+            }
+            if (lead < 0xc2 || lead > 0xf4) {
+                return false;
+            }
+            const int count = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
+            for (int j = 0; j < count; ++j) {
+                if (i == text.size()) {
                     return false;
                 }
-                if (lead < 0x80) {
-                    continue;
-                }
-                if (lead < 0xc2 || lead > 0xf4) {
+                const auto byte = static_cast<unsigned char>(text[i++]);
+                if ((byte & 0xc0) != 0x80) {
                     return false;
                 }
-                const int count = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
-                for (int j = 0; j < count; ++j) {
-                    if (i == text.size()) {
-                        return false;
-                    }
-                    const auto byte = static_cast<unsigned char>(text[i++]);
-                    if ((byte & 0xc0) != 0x80) {
-                        return false;
-                    }
-                    // First continuation excludes C1 controls, overlong forms, surrogates and values above
-                    // U+10FFFF.
-                    if (j == 0 && ((lead == 0xc2 && byte < 0xa0) || (lead == 0xe0 && byte < 0xa0) ||
-                                   (lead == 0xed && byte >= 0xa0) || (lead == 0xf0 && byte < 0x90) ||
-                                   (lead == 0xf4 && byte >= 0x90))) {
-                        return false;
-                    }
+                // First continuation excludes C1 controls, overlong forms, surrogates and values above
+                // U+10FFFF.
+                if (j == 0 && ((lead == 0xc2 && byte < 0xa0) || (lead == 0xe0 && byte < 0xa0) ||
+                               (lead == 0xed && byte >= 0xa0) || (lead == 0xf0 && byte < 0x90) ||
+                               (lead == 0xf4 && byte >= 0x90))) {
+                    return false;
                 }
             }
-            return true;
         }
+        return true;
+    }
 
+    namespace {
         bool valid(const BeaconSnapshot& s) {
             return s.gamePort != 0 && s.state <= BeaconState::Game && s.maxPlayers != 0 &&
-                   s.maxPlayers <= kMaxLobbySlots && s.players <= s.maxPlayers && validName(s.name);
+                   s.maxPlayers <= kMaxLobbySlots && s.players <= s.maxPlayers &&
+                   s.name.size() <= kMaxBeaconNameBytes && validLanText(s.name);
         }
     }
 

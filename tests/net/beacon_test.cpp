@@ -87,12 +87,14 @@ namespace {
                          std::chrono::milliseconds timeout) {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         std::array<std::byte, kMaxBeaconBytes + 1> buffer{};
-        std::string address;
+        BeaconEndpoint source;
         while (std::chrono::steady_clock::now() < deadline) {
-            const auto count = listener.receive(buffer, address);
+            const auto count = listener.receive(buffer, source);
             REQUIRE(count != -1);
             if (count > 0 &&
                 std::ranges::equal(expected, std::span(buffer).first(static_cast<std::size_t>(count)))) {
+                const auto& address = source.address;
+                REQUIRE(source.port != 0);
                 std::cout << "Beacon received from " << address << std::endl;
                 REQUIRE(std::ranges::count(address, '.') == 3);
                 REQUIRE(address.find(':') == std::string::npos);

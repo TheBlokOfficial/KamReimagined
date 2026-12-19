@@ -6,6 +6,8 @@ kr_add_module(net
         src/beacon_socket.cpp
         src/enet_library.cpp
         src/enet_transport.cpp
+        src/lan_client.cpp
+        src/lan_details.cpp
         src/loopback.cpp
         src/message.cpp)
 
