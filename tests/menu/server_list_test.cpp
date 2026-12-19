@@ -87,6 +87,31 @@ TEST_CASE("Rooms sort per column and direction, LAN rooms stay on top", "[menu][
     CHECK(sortedRoomOrder(rooms, 0, false) == Order{2, 1, 0, 3});
 }
 
+TEST_CASE("Unknown ping is blank and sorts after measured ping in either direction", "[menu][server]") {
+    kr::ui::UiTree tree{kr::ui::UiAssets{}};
+    const auto root = tree.addPanel({0, 0, 1024, 768}, kr::ui::kNoControl);
+    kr::menu::ServerListPage page(tree, root, kr::data::LocalizedTexts{}, kr::data::MenuMemory{});
+    page.open(tree);
+
+    ServerRoom unknown;
+    unknown.type = ServerType::Local;
+    unknown.state = GameState::Lobby;
+    unknown.beaconInstanceId = 0;
+    const std::vector<ServerRoom> rooms = {unknown, room("Zero", ServerType::Local),
+                                           room("Measured", ServerType::Local, 30), room("Remote")};
+    page.setRooms(tree, rooms);
+
+    const auto& rows = tree.columnList(page.list()).rows();
+    REQUIRE(rows.size() == 4);
+    CHECK(rows[0].cells[5].empty());
+    CHECK(rows[1].cells[5] == "0");
+    CHECK(rows[1].cellColor(5) == kr::menu::pingColor(0));
+    CHECK(rows[2].cells[5] == "30");
+    using Order = std::vector<std::size_t>;
+    CHECK(kr::menu::sortedRoomOrder(rooms, 5, true) == Order{1, 2, 0, 3});
+    CHECK(kr::menu::sortedRoomOrder(rooms, 5, false) == Order{2, 1, 0, 3});
+}
+
 TEST_CASE("Discovered server selection follows the beacon instance through list updates", "[menu][server]") {
     kr::ui::UiTree tree{kr::ui::UiAssets{}};
     const auto root = tree.addPanel({0, 0, 1024, 768}, kr::ui::kNoControl);

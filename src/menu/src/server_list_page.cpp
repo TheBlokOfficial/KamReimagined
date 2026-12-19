@@ -106,6 +106,7 @@ namespace kr::menu {
 
         constexpr std::size_t kColumnCount = 6;
         constexpr int kStateColumn = 3; // the order before any header click
+        constexpr int kPingColumn = 5;
         constexpr std::array<int, kColumnCount> kColumnOffsets = {0, 20, 40, 350, 480, 565};
 
         std::string lowerAscii(std::string text) {
@@ -133,7 +134,7 @@ namespace kr::menu {
                 return three(stateKey(a.state), stateKey(b.state));
             case 4:
                 return three(b.playerCount, a.playerCount); // most first
-            case 5:
+            case kPingColumn:
                 return three(a.ping, b.ping);
             default:
                 return 0;
@@ -263,6 +264,9 @@ namespace kr::menu {
             const bool bLocal = rooms[b].type == ServerType::Local;
             if (aLocal != bLocal) {
                 return aLocal;
+            }
+            if (column == kPingColumn && rooms[a].ping.has_value() != rooms[b].ping.has_value()) {
+                return rooms[a].ping.has_value();
             }
             const int c = compareKey(rooms[a], rooms[b], column);
             return down ? c < 0 : c > 0;
@@ -659,9 +663,10 @@ namespace kr::menu {
                                                                       : kClientIcon;
             list.addRow(m_roomKeys[index],
                         {"", "", roomNameText(room), m_stateTexts[static_cast<std::size_t>(room.state)],
-                         std::to_string(room.playerCount), std::to_string(room.ping)},
+                         std::to_string(room.playerCount),
+                         room.ping ? std::to_string(*room.ping) : std::string{}},
                         {tree.guiMain(typeIcon), room.locked ? tree.guiMain(kLockIcon) : render::kNoUiSprite},
-                        {}, {0, 0, 0, 0, 0, pingColor(room.ping)});
+                        {}, {0, 0, 0, 0, 0, room.ping ? pingColor(*room.ping) : 0U});
         }
         list.sortColumn = m_sortColumn;
         list.sortDescending = m_sortDown;

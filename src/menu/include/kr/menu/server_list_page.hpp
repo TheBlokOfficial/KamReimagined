@@ -52,7 +52,8 @@ namespace kr::menu {
 
     // One game room of a multiplayer server as the list shows it. A UI model, not simulation state: the
     // network layer or a test fills it. `roomId` counts from 0 within the server (`roomCount` rooms);
-    // `ping` is in milliseconds. A discovered room is identified by address and beaconInstanceId.
+    // `ping` holds the measured latency in milliseconds and is empty until measured. A discovered
+    // room is identified by address and beaconInstanceId.
     // Other rooms are identified by address, port and roomId. The details panel shows `info` only when
     // it lists players.
     struct ServerRoom {
@@ -65,7 +66,7 @@ namespace kr::menu {
         bool locked = false; // needs a password
         GameState state = GameState::None;
         int playerCount = 0;
-        int ping = 0;
+        std::optional<int> ping;
         int revision = 0; // the game revision the server runs; the source filters foreign ones
         GameInfo info;
         std::optional<std::uint32_t> beaconInstanceId;
@@ -99,7 +100,8 @@ namespace kr::menu {
     // The order the rooms are shown in, as indices into `rooms`. `column` is the list column clicked (0 type,
     // 1 password, 2 name, 3 state, 4 players, 5 ping); `down` is the first-click direction (type
     // client first, locked first, A-Z, Lobby/Loading/Game/None, most players, lowest ping) and false
-    // reverses it. LAN rooms stay on top whatever the sort, and equal keys keep their source order.
+    // reverses it. LAN rooms stay on top whatever the sort. Within each group, ping sorting places
+    // unmeasured rooms last in both directions. Equal keys keep their source order.
     [[nodiscard]] std::vector<std::size_t> sortedRoomOrder(const std::vector<ServerRoom>& rooms, int column,
                                                            bool down);
 
