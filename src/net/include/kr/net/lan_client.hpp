@@ -24,6 +24,8 @@ namespace kr::net {
     struct LanProbe {
         std::uint32_t pingMs{};
         LanDetails details;
+
+        bool operator==(const LanProbe&) const = default;
     };
 
     // Queries only the selected server. Sends on selection and then every 2000 ms with one request

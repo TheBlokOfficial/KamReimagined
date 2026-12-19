@@ -54,8 +54,8 @@ namespace kr::menu {
     // network layer or a test fills it. `roomId` counts from 0 within the server (`roomCount` rooms);
     // `ping` holds the measured latency in milliseconds and is empty until measured. A discovered
     // room is identified by address and beaconInstanceId.
-    // Other rooms are identified by address, port and roomId. The details panel shows `info` only when
-    // it lists players.
+    // Other rooms are identified by address, port and roomId. The details panel shows `info` when it lists
+    // players or when `detailsKnown` says the source answered, even with a known map and no players.
     struct ServerRoom {
         std::string address;
         int port = 0;
@@ -69,6 +69,7 @@ namespace kr::menu {
         std::optional<int> ping;
         int revision = 0; // the game revision the server runs; the source filters foreign ones
         GameInfo info;
+        bool detailsKnown = false;
         std::optional<std::uint32_t> beaconInstanceId;
     };
 

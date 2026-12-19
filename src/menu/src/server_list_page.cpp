@@ -393,7 +393,7 @@ namespace kr::menu {
 
     void ServerListPage::showDetails(ui::UiTree& tree) {
         const ServerRoom* room = selectedRoom();
-        const bool shown = room != nullptr && !room->info.players.empty();
+        const bool shown = room != nullptr && (room->detailsKnown || !room->info.players.empty());
         const GameInfo empty;
         const GameInfo& info = shown ? room->info : empty;
         const auto setText = [&](ui::ControlId id, std::string text) {
