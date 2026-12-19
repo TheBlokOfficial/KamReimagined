@@ -242,6 +242,7 @@ add_test(NAME ai.boundary.no_world_include
 
 kr_add_tests(net
     SOURCES
+        net/beacon_discovery_test.cpp
         net/beacon_test.cpp
         net/message_test.cpp
         net/loopback_test.cpp
