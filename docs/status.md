@@ -65,7 +65,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 8.6f1 | 8.6 | Zapytanie o szczegóły, odpowiedź i pomiar RTT w `net` ([projekt](design/lan-details.md), [mapa](recon/phase8-recon/8.6f-map.md)) | 460/380 | w toku | 197 | |
-| 8.6f2 | 8.6 | Publiczne dane serwera dedykowanego i lokalnego hosta | 360/140 | | | |
+| 8.6f2 | 8.6 | Publiczne dane serwera dedykowanego i lokalnego hosta; serwer obcina nazwę jak Shell i znajduje swój katalog przy starcie z PATH ([przegląd](recon/phase8-audit-recon/ext-tool-review.md) 2, 3) | 360/140 | | | |
 | 8.6f3 | 8.6 | Szczegóły i ping zaznaczonego serwera | 350/130 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
@@ -79,7 +79,6 @@ właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determi
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
 rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką oraz ogłoszenia i lista serwerów LAN.
 
-Przegląd pracy z innego narzędzia: commity na `main` po `58e7a6c8` (8.5e i etap 8.6 robione poza Claude Code).
-Następna sesja Claude zaczyna od `reviewer` tego zakresu względem kontraktu, CLAUDE.md,
-ADR-0045 i `design/lan-beacon.md` (zgodność z kontraktem i specyfikacją, prawdziwość raportów testów: przebieg
-`check.ps1`), zanim weźmie kolejkę; poprawki jako plasterki na górze kolejki. Tę notatkę usuwa sesja, która zrobi przegląd.
+Praca z innego narzędzia (`58e7a6c8..cc79c7df`, 8.5e i 8.6 do 8.6e) przejrzana w sesji 198: LGTM, pełna szybka
+paczka zielona ([raport](recon/phase8-audit-recon/ext-tool-review.md)); obcinanie nazwy i ścieżka exe serwera idą w
+8.6f2.
