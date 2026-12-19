@@ -668,6 +668,7 @@ namespace kr::game {
             if (m_discovery) {
                 m_discovery->refresh();
             }
+            m_lanDetails.reset();
             break;
         case menu::MenuRequest::Kind::None:
             break;
@@ -698,6 +699,7 @@ namespace kr::game {
     void Shell::serviceDiscovery() {
         if (!m_menu->serverListOpen()) {
             m_discovery.reset();
+            m_lanDetails.reset();
             return;
         }
         if (!m_discovery) {
@@ -710,7 +712,15 @@ namespace kr::game {
                           net::kBeaconPort);
             }
         }
-        if (!m_discovery->poll(nowMs(), m_hostBeacon ? m_hostBeacon->instanceId() : std::nullopt)) {
+        const bool listChanged =
+            m_discovery->poll(nowMs(), m_hostBeacon ? m_hostBeacon->instanceId() : std::nullopt);
+        if (!m_lanDetails) {
+            m_lanDetails.emplace(m_enet->ok() ? net::openBeaconSender() : nullptr);
+        }
+        // Polled every frame: replies and the request timer do not depend on the beacon table changing.
+        const bool detailsChanged =
+            m_lanDetails->update(nowMs(), m_menu->selectedServerRoom(), m_discovery->entries());
+        if (!listChanged && !detailsChanged) {
             return;
         }
         std::vector<menu::ServerRoom> rooms;
@@ -727,6 +737,7 @@ namespace kr::game {
             room.beaconInstanceId = entry.instanceId;
             rooms.push_back(std::move(room));
         }
+        m_lanDetails->apply(rooms, m_ui->languages());
         m_menu->setServerRooms(std::move(rooms));
     }
 

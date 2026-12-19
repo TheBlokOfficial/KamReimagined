@@ -3,6 +3,7 @@
 #include "dev_guest.hpp"
 #include "game_ui.hpp"
 #include "join_flow.hpp"
+#include "lan_room.hpp"
 #include "lobby_session.hpp"
 #include "match_screen.hpp"
 #include "remote_lobby.hpp"
@@ -217,6 +218,8 @@ namespace kr::game {
         // The library is created on first network use and must outlive every transport and beacon socket.
         std::optional<net::EnetLibrary> m_enet;
         std::optional<net::BeaconListener> m_discovery;
+        // Details and ping of the selected LAN row; lives with m_discovery.
+        std::optional<LanRoomDetails> m_lanDetails;
         std::optional<net::BeaconAnnouncer> m_hostBeacon;
         net::BeaconSnapshot m_hostBeaconSnapshot;
         bool m_hostBeaconWarned = false;

@@ -88,6 +88,12 @@ namespace kr::menu {
             m_serverList.setRooms(m_tree, std::move(rooms));
         }
 
+        // The room selected in the open server list; null without a selection or when another page is shown.
+        // Valid until the next setServerRooms or update.
+        [[nodiscard]] const ServerRoom* selectedServerRoom() const noexcept {
+            return serverListOpen() ? m_serverList.selectedRoom() : nullptr;
+        }
+
         // Only the placement of update(): a menu rebuilt and drawn in the same frame needs it, or its pages
         // show for one frame at their unplaced origin.
         void place(platform::FramebufferSize framebuffer);

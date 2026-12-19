@@ -25,6 +25,7 @@ kr_add_module(game
         src/hand_name.cpp
         src/join_flow.cpp
         src/join_text.cpp
+        src/lan_room.cpp
         src/lobby_session.cpp
         src/map_path.cpp
         src/match_pacer.cpp
