@@ -77,6 +77,29 @@ namespace kr::net {
         return std::string(text.substr(0, maxBytes));
     }
 
+    LanDetails lanDetailsFromLobby(const LobbyState& state, std::optional<PeerId> excludedPeer) {
+        LanDetails details;
+        if (state.locked) {
+            return details;
+        }
+        details.mapName = lanLabel(state.mapKey, kMaxLobbyText);
+        details.speedStep = std::min(state.speedStep, kMaxLobbySpeedStep);
+        for (const LobbySlotState& slot : state.slots) {
+            if (slot.kind != LobbySlotKind::Human || (excludedPeer && slot.peer == *excludedPeer)) {
+                continue;
+            }
+            if (details.players.size() == kMaxLobbySlots) {
+                break;
+            }
+            details.players.push_back({.name = lanLabel(slot.name, kMaxLanPlayerNameBytes),
+                                       .team = std::min(slot.team, kMaxLobbyTeam),
+                                       .color = std::min(slot.color, kMaxLobbyColor),
+                                       .host = slot.peer == state.owner,
+                                       .flag = slot.flag});
+        }
+        return details;
+    }
+
     std::vector<std::byte> encodeLanRequest(const LanRequest& request) {
         if (request.gamePort == 0) {
             return {};

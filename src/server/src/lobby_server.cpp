@@ -139,8 +139,8 @@ namespace kr::server {
         return {.state = phase,
                 .players = players,
                 .maxPlayers = std::max(players, options.maxPlayers),
-                .locked = false,
-                .name = options.name,
+                .locked = state().locked,
+                .name = net::lanLabel(options.name, net::kMaxBeaconNameBytes),
                 .gamePort = port()};
     }
 
@@ -378,7 +378,8 @@ namespace kr::server {
         } else if (options.beacon) {
             log.log(core::LogLevel::Info, "event=beacon_started port={}", net::kBeaconPort);
             announce = [&](std::uint64_t nowMs) {
-                if (!beacon.tick(nowMs, server->beaconSnapshot(options)) && !warned) {
+                const auto details = [&] { return net::lanDetailsFromLobby(server->state()); };
+                if (!beacon.tick(nowMs, server->beaconSnapshot(options), details) && !warned) {
                     log.log(core::LogLevel::Warning, "event=beacon_failed what=send port={}",
                             net::kBeaconPort);
                     warned = true;

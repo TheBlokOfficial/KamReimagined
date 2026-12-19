@@ -15,6 +15,10 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace {
 
     std::unique_ptr<kr::core::Logger> openLog(const std::filesystem::path& logFile) {
@@ -29,6 +33,27 @@ namespace {
             sinks.push_back(std::move(file));
         }
         return std::make_unique<kr::core::Logger>(kr::core::LogLevel::Info, std::move(sinks));
+    }
+
+    // The directory of the running executable as an absolute path. argv[0] alone has no directory when the
+    // program is started through PATH, so the operating system's answer comes first.
+    std::filesystem::path executableDir(const char* argv0) {
+        std::error_code ec;
+#ifdef _WIN32
+        std::wstring buffer(32768, L'\0');
+        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (length > 0 && length < buffer.size()) {
+            buffer.resize(length);
+            return std::filesystem::path(buffer).parent_path();
+        }
+#else
+        const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
+        if (!ec && !self.empty()) {
+            return self.parent_path();
+        }
+#endif
+        const std::filesystem::path absolute = std::filesystem::absolute(argv0, ec);
+        return ec ? std::filesystem::path(argv0).parent_path() : absolute.parent_path();
     }
 
     // Set by SIGINT and SIGTERM; the serve loop polls it. A lock-free atomic is safe to set in a handler.
@@ -107,7 +132,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         args.emplace_back(argv[i]);
     }
-    const auto exeDir = std::filesystem::path(argv[0]).parent_path();
+    const std::filesystem::path exeDir = executableDir(argv[0]);
     if (args.empty() || args.front() == "serve") {
         return serve(std::span<const std::string_view>(args).subspan(args.empty() ? 0 : 1), exeDir);
     }
