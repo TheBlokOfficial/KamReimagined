@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Dedicated servers now announce their name, port, phase and player counts on the LAN every two seconds. Set `beacon=false` in `server.properties` to disable announcements.
 - The dedicated server ships in its own ZIP alongside each game build. Double-click `KamReimagined-Server.exe` to host a lobby that players on the same build can join by IP address.
 - A match can be played on the dedicated server: on Start every player loads the server's world, the server runs the match and checks every player's state against its own, and once all players have left the match the lobby opens again for the next one.
 - On a dedicated server a player whose game stops reporting and holds the match back for 15 seconds is removed from it, so the others play on; the other players are shown who the match waits for meanwhile, and the server keeps its input delay in step with the players' connection.

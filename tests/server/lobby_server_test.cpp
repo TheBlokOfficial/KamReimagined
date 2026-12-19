@@ -7,6 +7,7 @@
 #include <kr/core/state_hasher.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/host/turn_inbox.hpp>
+#include <kr/net/beacon.hpp>
 #include <kr/net/enet_library.hpp>
 #include <kr/net/enet_transport.hpp>
 #include <kr/net/message.hpp>
@@ -203,6 +204,7 @@ TEST_CASE("serve options keep the defaults and read every flag", "[server]") {
     const server::ParsedServeOptions none = server::parseServeOptions({}, defaults);
     REQUIRE(none.options);
     CHECK(none.options->port == 56789);
+    CHECK(none.options->beacon);
     CHECK(none.options->mapsDir == "maps");
 
     const std::array<std::string_view, 8> all{"--port",     "1234", "--data-dir", "d",
@@ -247,19 +249,22 @@ TEST_CASE("the serve config file is key=value, flags override it and mistakes ar
     defaults.mapsDir = "maps";
 
     const server::ParsedServeOptions parsed = server::applyServeConfig(
-        "# a comment\n\n  port = 4000 \nname=Room one\r\nmax-players=6\nlog=s.log", defaults);
+        "# a comment\n\n  port = 4000 \nname=Room one\r\nmax-players=6\nbeacon=false\nlog=s.log", defaults);
     REQUIRE(parsed.options);
     CHECK(parsed.options->port == 4000);
     CHECK(parsed.options->name == "Room one");
     CHECK(parsed.options->maxPlayers == 6);
+    CHECK_FALSE(parsed.options->beacon);
     CHECK(parsed.options->logFile == "s.log");
     CHECK(parsed.options->mapsDir == "maps");
 
     // The command line wins over the file.
-    const std::array<std::string_view, 2> args{"--port", "5000"};
+    const std::array<std::string_view, 4> args{"--port", "5000", "--beacon", "true"};
     const server::ParsedServeOptions merged = server::parseServeOptions(args, *parsed.options);
     REQUIRE(merged.options);
     CHECK(merged.options->port == 5000);
+    CHECK(merged.options->beacon);
+    CHECK_FALSE(server::applyServeConfig("beacon=off", defaults).options);
     CHECK(merged.options->maxPlayers == 6);
 
     const server::ParsedServeOptions unknown = server::applyServeConfig("port=1\nspeed=3\n", defaults);
@@ -277,14 +282,59 @@ TEST_CASE("the serve config file is key=value, flags override it and mistakes ar
     known.dataDir = "some/data";
     known.mapsDir = "some/maps";
     known.logFile = "server.log";
+    known.beacon = false;
     const server::ParsedServeOptions back = server::applyServeConfig(server::serveConfigText(known), {});
     REQUIRE(back.options);
     CHECK(back.options->port == known.port);
     CHECK(back.options->name == known.name);
+    CHECK_FALSE(back.options->beacon);
     CHECK(back.options->maxPlayers == known.maxPlayers);
     CHECK(back.options->dataDir == known.dataDir);
     CHECK(back.options->mapsDir == known.mapsDir);
     CHECK(back.options->logFile == known.logFile);
+}
+
+TEST_CASE("serve advertises separate LAN instances and honours beacon=false", "[server][kam][slow]") {
+    if (!packsBuilt()) {
+        SKIP("the packs are not built");
+    }
+    net::EnetLibrary library;
+    REQUIRE(library.ok());
+    net::BeaconListener listener(net::openBeaconReceiver());
+    REQUIRE(listener.listening());
+    std::vector<std::string> lines;
+    std::vector<std::unique_ptr<core::LogSink>> sinks;
+    sinks.push_back(std::make_unique<MemorySink>(lines));
+    core::Logger log(core::LogLevel::Info, std::move(sinks));
+    server::ServeOptions options;
+    options.port = 0;
+    options.dataDir = KR_GAME_DATA_DIR;
+    options.mapsDir = options.dataDir / "no-maps";
+    options.maxPlayers = 5;
+    // Even with a stop already requested the server runs one complete step, including the first send.
+    const std::atomic<bool> stop{true};
+    for (const std::string_view name : {"KR test silent", "KR test A", "KR test B"}) {
+        lines.clear();
+        options.name = name;
+        options.beacon = name != "KR test silent";
+        REQUIRE(server::runServe(options, log, stop));
+        CHECK(hasLine(lines, "event=beacon_started") == options.beacon);
+        CHECK_FALSE(hasLine(lines, "event=beacon_failed"));
+        listener.poll(0);
+    }
+    const auto entries = listener.entries();
+    const auto byName = [](const net::BeaconEntry& row) { return row.snapshot.name; };
+    CHECK(std::ranges::find(entries, "KR test silent", byName) == entries.end());
+    const auto a = std::ranges::find(entries, "KR test A", byName);
+    const auto b = std::ranges::find(entries, "KR test B", byName);
+    REQUIRE(a != entries.end());
+    REQUIRE(b != entries.end());
+    CHECK(a->instanceId != b->instanceId);
+    CHECK(a->snapshot.maxPlayers == 5);
+    CHECK(a->snapshot.gamePort != 0);
+    CHECK(a->snapshot.state == net::BeaconState::Lobby);
+    CHECK(a->snapshot.players == 0);
+    CHECK_FALSE(a->snapshot.locked);
 }
 
 TEST_CASE("a stop flag ends the serve loop and tells the connected peers", "[server]") {
@@ -342,6 +392,7 @@ TEST_CASE("the lobby server seats a matching client and refuses another build's 
             pump(*lobby, {&owner, &stranger}, [&] { return stranger.find<net::JoinRefused>() != nullptr; }));
         CHECK(stranger.find<net::JoinRefused>()->reason == net::JoinRefusedReason::DataFiles);
         CHECK(lobby->state().slots[1].kind == net::LobbySlotKind::Open);
+        CHECK(lobby->beaconSnapshot({}).players == 1);
     }
 
     SECTION("the owner itself goes through the check") {
@@ -476,9 +527,10 @@ namespace {
 
         static std::filesystem::path copyMap(const std::string& name) {
             namespace fs = std::filesystem;
-            const fs::path dir = fs::temp_directory_path() / "kr_server_faults_test_maps";
-            fs::remove_all(dir);
-            fs::create_directories(dir);
+            // CTest can run several match cases at once, each cleaning up its own map at the end.
+            const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+            const fs::path dir = fs::temp_directory_path() / std::format("kr_server_match_{}", stamp);
+            REQUIRE(fs::create_directory(dir));
             fs::copy(fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "MapsMP" / name, dir / name,
                      fs::copy_options::recursive);
             return dir;
@@ -599,6 +651,43 @@ namespace {
         return std::getenv("KR_KAM_REMAKE_DIR") != nullptr && packsBuilt();
     }
 
+}
+
+TEST_CASE("LAN announcements leave a dedicated match's hashes unchanged",
+          "[server][kam][determinism][slow]") {
+    if (!kamDataAvailable()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const auto play = [](bool enabled) {
+        MatchRig rig;
+        server::ServeOptions options;
+        net::BeaconAnnouncer beacon(enabled ? net::openBeaconSender() : nullptr);
+        Client owner = rig.join("Owner");
+        rig.start(owner, {});
+        Guest guest = rig.guestOf(owner, 60);
+        bool loading = false;
+        REQUIRE(pumpSteps(
+            *rig.lobby, {&owner},
+            [&] {
+                if (enabled) {
+                    const auto snapshot = rig.lobby->beaconSnapshot(options);
+                    CHECK(snapshot.players == 1);
+                    loading |= snapshot.state == net::BeaconState::Loading;
+                    REQUIRE(beacon.tick(rig.nowMs, snapshot));
+                }
+                guest.update();
+                return guest.world && guest.world->tickCount() == guest.stopAt;
+            },
+            rig.nowMs, 5000, 100));
+        if (enabled) {
+            CHECK(loading);
+            CHECK(rig.lobby->beaconSnapshot(options).state == net::BeaconState::Game);
+        }
+        REQUIRE(rig.matchingHashes(guest, 0) >= 5);
+        return guest.hashes;
+    };
+    const auto without = play(false);
+    CHECK(play(true) == without);
 }
 
 // A guest that never reports a tick holds the match back; after the wait limit of the server clock the

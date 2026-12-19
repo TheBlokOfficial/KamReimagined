@@ -30,6 +30,11 @@ namespace kr::server {
                 options.logFile = value;
             } else if (key == "name") {
                 options.name = value;
+            } else if (key == "beacon") {
+                if (value != "true" && value != "false") {
+                    return std::format("'{}' is a bad value for beacon (expected true or false)", value);
+                }
+                options.beacon = value == "true";
             } else if (key == "port" || key == "max-players") {
                 const bool isPort = key == "port";
                 const std::optional<std::uint32_t> parsed = isPort ? number(1, 65535) : number(1, 12);
@@ -68,7 +73,8 @@ namespace kr::server {
                "  --data-dir <dir>     the game's data dir (with packs/)\n"
                "  --maps-dir <dir>     the multiplayer maps the room offers\n"
                "  --log <file>         the log file, truncated per run\n"
-               "  --name <text>        the server's name, written to the log\n"
+               "  --name <text>        the server's name in the log and LAN announcements\n"
+               "  --beacon <true|false> announce this server on the LAN (default true)\n"
                "  --max-players <n>    how many players may be connected at once (1..12, default 12)\n"
                "  --config <file>      read options from a key=value file (default: server.properties next\n"
                "                       to the executable, written with the defaults if missing);\n"
@@ -141,8 +147,10 @@ namespace kr::server {
     std::string serveConfigText(const ServeOptions& options) {
         return std::format("# The UDP port to listen on, 1..65535.\n"
                            "port={}\n"
-                           "# The server's name, written to the log.\n"
+                           "# The server's name in the log and LAN announcements (up to 64 UTF-8 bytes).\n"
                            "name={}\n"
+                           "# Announce this server on the LAN, true or false.\n"
+                           "beacon={}\n"
                            "# How many players may be connected at once, 1..12.\n"
                            "max-players={}\n"
                            "# The game's data dir (with packs/), which fixes the rules joiners must match.\n"
@@ -151,8 +159,8 @@ namespace kr::server {
                            "maps-dir={}\n"
                            "# The log file, truncated at every start; empty = console only.\n"
                            "log={}\n",
-                           options.port, options.name, options.maxPlayers, options.dataDir.string(),
-                           options.mapsDir.string(), options.logFile.string());
+                           options.port, options.name, options.beacon, options.maxPlayers,
+                           options.dataDir.string(), options.mapsDir.string(), options.logFile.string());
     }
 
     ParsedServeOptions loadServeConfig(const std::filesystem::path& path, const ServeOptions& base) {
