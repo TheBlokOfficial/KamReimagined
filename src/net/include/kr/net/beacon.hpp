@@ -2,8 +2,10 @@
 
 #include <kr/net/beacon_codec.hpp>
 #include <kr/net/beacon_socket.hpp>
+#include <kr/net/lan_details.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -21,24 +23,41 @@ namespace kr::net {
         // Random id for this lifetime, absent when disabled. Pass it to the local listener.
         [[nodiscard]] std::optional<std::uint32_t> instanceId() const noexcept;
 
+        // Current public details for a details reply. Called once per accepted request, so it reads the
+        // live lobby. Return an empty value while the room is locked: only the ping is then answered.
+        using DetailsSource = std::function<LanDetails()>;
+
         // Supply monotonic milliseconds. Sends immediately, then at most once every 2000 ms,
         // always from the current snapshot. False if disabled or this attempt failed (including
         // invalid metadata). Failures on an open socket are retried at the usual interval.
-        bool tick(std::uint64_t nowMs, const BeaconSnapshot& snapshot);
+        // On every call, after the first successful broadcast, answers details requests that name
+        // this instance and snapshot.gamePort: at most 8 datagrams are read, and at most 32
+        // replies are sent per second, each to the request's source and smaller than the request.
+        // Without a source the requests are ignored.
+        bool tick(std::uint64_t nowMs, const BeaconSnapshot& snapshot, const DetailsSource& details = {});
 
     private:
+        void answer(std::uint64_t nowMs, std::uint16_t gamePort, const DetailsSource& details);
+
         std::unique_ptr<BeaconSocket> m_sender;
         std::uint32_t m_instanceId{};
         std::optional<std::uint64_t> m_lastAttemptMs;
+        bool m_broadcastOnce{};
+        std::uint64_t m_windowStartMs{};
+        int m_windowReplies{};
     };
 
     // One compatible server, identified by numeric UDP source address and instanceId.
-    // lastHeardMs uses the listener's clock. Join at address and snapshot.gamePort.
+    // lastHeardMs and firstHeardMs use the listener's clock; firstHeardMs changes when the row
+    // is created again after expiry or refresh. Join at address and snapshot.gamePort. Details
+    // queries go to address and sourcePort, the latest UDP source port of its beacon.
     struct BeaconEntry {
         std::string address;
         std::uint32_t instanceId{};
         BeaconSnapshot snapshot;
         std::uint64_t lastHeardMs{};
+        std::uint16_t sourcePort{};
+        std::uint64_t firstHeardMs{};
     };
 
     // Owns the receiving socket and transient list for one visit to the server list page.
@@ -63,7 +82,7 @@ namespace kr::net {
         [[nodiscard]] std::span<const BeaconEntry> entries() const noexcept;
 
     private:
-        bool record(std::uint64_t nowMs, std::string address, BeaconPacket packet);
+        bool record(std::uint64_t nowMs, BeaconEndpoint source, BeaconPacket packet);
 
         std::unique_ptr<BeaconSocket> m_receiver;
         std::vector<BeaconEntry> m_entries;

@@ -9,20 +9,33 @@
 namespace kr::net {
     inline constexpr std::uint16_t kBeaconPort = 56790;
 
-    // A non-blocking UDP endpoint used in one direction only.
+    // Numeric address (plain IPv4 for mapped addresses) and UDP port in host order.
+    struct BeaconEndpoint {
+        std::string address;
+        std::uint16_t port{};
+
+        bool operator==(const BeaconEndpoint&) const = default;
+        [[nodiscard]] bool unicast() const noexcept;
+    };
+
+    // Non-blocking UDP socket for discovery and details. No ENet peer is allocated.
     class BeaconSocket {
     public:
         virtual ~BeaconSocket() = default;
 
-        // Sender only. True if the full datagram was sent to the IPv4 broadcast address.
+        // True if sent in full to the IPv4 broadcast address and broadcast permission cleared.
         virtual bool broadcast(std::span<const std::byte> bytes) = 0;
 
-        // Receiver only. Returns byte count and numeric sender (plain IPv4 for mapped addresses),
-        // 0 if idle, -2 for a discarded datagram or -1 on failure. Use a buffer larger than kMaxBeaconBytes.
-        virtual int receive(std::span<std::byte> buffer, std::string& sender) = 0;
+        // Only numeric unicast destinations with a nonzero port. False on failure.
+        virtual bool send(std::span<const std::byte> bytes, const BeaconEndpoint& destination) = 0;
+
+        // Returns byte count and source endpoint, 0 if idle, -2 for a discarded datagram
+        // or -1 on failure. Use a buffer one byte larger than the largest allowed packet.
+        virtual int receive(std::span<std::byte> buffer, BeaconEndpoint& sender) = 0;
     };
 
-    // Open a broadcaster or a shared listener on kBeaconPort. Both require an active EnetLibrary
+    // Open an ephemeral sender (announcer or details client) or a shared listener on kBeaconPort.
+    // Both require an active EnetLibrary
     // outliving the returned endpoint and return nullptr if any setup step fails.
     [[nodiscard]] std::unique_ptr<BeaconSocket> openBeaconSender();
     [[nodiscard]] std::unique_ptr<BeaconSocket> openBeaconReceiver();

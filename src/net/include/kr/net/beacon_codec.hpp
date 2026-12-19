@@ -5,11 +5,15 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace kr::net {
     inline constexpr std::size_t kMaxBeaconNameBytes = 64;
     inline constexpr std::size_t kMaxBeaconBytes = 17 + kMaxBeaconNameBytes;
+
+    // True for valid UTF-8 excluding C0, DEL and C1 controls. Empty labels are allowed.
+    [[nodiscard]] bool validLanText(std::string_view text) noexcept;
 
     // Advertised phase, with stable wire values.
     enum class BeaconState : std::uint8_t { Lobby, Loading, Game };
