@@ -8,24 +8,24 @@ using kr::platform::Key;
 
 // The F5..F8 speed keys and their scaling, as the scenario-tests spec E5 sets them.
 TEST_CASE("nextSpeed selects the speed of F5..F8", "[game][speed]") {
-    CHECK(nextSpeed(kNormalSpeed, Key::F6) == 15);
-    CHECK(nextSpeed(kNormalSpeed, Key::F7) == 30);
-    CHECK(nextSpeed(30, Key::F8) == 100);
+    CHECK(nextSpeed(kNormalSpeed, Key::F6) == 30);
+    CHECK(nextSpeed(kNormalSpeed, Key::F7) == 60);
+    CHECK(nextSpeed(60, Key::F8) == 100);
 }
 
 TEST_CASE("nextSpeed returns to x1 on the key of the current speed", "[game][speed]") {
-    CHECK(nextSpeed(30, Key::F7) == kNormalSpeed);
+    CHECK(nextSpeed(60, Key::F7) == kNormalSpeed);
     CHECK(nextSpeed(kNormalSpeed, Key::F5) == kNormalSpeed);
-    CHECK(nextSpeed(100, Key::F6) == 15);
+    CHECK(nextSpeed(100, Key::F6) == 30);
 }
 
 TEST_CASE("nextSpeed returns to the start speed of a match, not to x1", "[game][speed]") {
-    CHECK(nextSpeed(30, Key::F5, 15) == 15);
-    CHECK(nextSpeed(15, Key::F5, 15) == 15);
-    CHECK(nextSpeed(30, Key::F7, 15) == 15);
-    CHECK(nextSpeed(15, Key::F6, 15) == 15);
-    CHECK(nextSpeed(15, Key::F8, 15) == 100);
-    CHECK(nextSpeed(30, Key::F4, 15) == 30);
+    CHECK(nextSpeed(60, Key::F5, 20) == 20);
+    CHECK(nextSpeed(20, Key::F5, 20) == 20);
+    CHECK(nextSpeed(60, Key::F7, 60) == 60);
+    CHECK(nextSpeed(30, Key::F6, 30) == 30);
+    CHECK(nextSpeed(20, Key::F8, 20) == 100);
+    CHECK(nextSpeed(30, Key::F4, 20) == 30);
 }
 
 TEST_CASE("nextSpeed ignores other keys", "[game][speed]") {

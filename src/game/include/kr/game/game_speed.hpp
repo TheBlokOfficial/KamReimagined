@@ -9,20 +9,19 @@
 namespace kr::game {
 
     // Game speed in tenths of a multiplier of simulation time per real time (FixedStepLoop::kSpeedScale):
-    // 15 is x1.5. It only scales the time handed to the fixed-step loop, which runs whole ticks; the
+    // 30 is x3. It only scales the time handed to the fixed-step loop, which runs whole ticks; the
     // simulation never sees it, so it cannot change the state hash.
     inline constexpr int kNormalSpeed = FixedStepLoop::kSpeedScale;
 
-    // The speed F5..F8 select (x1, x1.5, x3, x10, the owner's set rather than KaM Remake's x1, x3, x6,
-    // x10); 0 for any other key.
+    // The speed F5..F8 select (x1, x3, x6, x10, as in KaM Remake); 0 for any other key.
     [[nodiscard]] constexpr int speedForKey(platform::Key key) noexcept {
         switch (key) {
         case platform::Key::F5:
             return 10;
         case platform::Key::F6:
-            return 15;
-        case platform::Key::F7:
             return 30;
+        case platform::Key::F7:
+            return 60;
         case platform::Key::F8:
             return 100;
         default:

@@ -163,13 +163,13 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d78"></a>
 - **#78 Grunt po wydobytym kamieniu:** odsłonięty grunt ma rodzaj kafla pod spodem także wtedy, gdy to losowa odmiana piasku, ziemi lub śniegu; Remake rozpoznaje tylko kafle podstawowe i w pozostałych przypadkach daje trawę. Decyzja właściciela (09.12): grunt pasuje do otoczenia. Rozwiązanie doraźne dla map z Remake'a; własne mapy dostaną teren wielowarstwowy (#42).
 <a id="d79"></a>
-- **#79 Prędkości gry:** F5–F8 ustawiają x1, x1,5, x3, x10 zamiast 1, 3, 6, 10 z Remake'a; wybór właściciela. Symulacja dostaje zawsze całe ticki, ułamek czasu gry zostaje w pętli gry.
+- **#79 Prędkości gry:** wycofane przez właściciela (19.12): F5–F8 ustawiają x1, x3, x6, x10 jak w Remake'u (wcześniej x1, x1,5, x3, x10). Pętla gry nadal obsługuje ułamkowe prędkości, symulacja dostaje zawsze całe ticki.
 
 ## Zachowane jak w r16397, bez numeru odstępstwa
 
 - Friendly fire: pociski ranią własne i sojusznicze jednostki oraz domy (`projectiles.friendlyFire`); [friendly-fire.md](friendly-fire.md).
 - Szturm nieprzerywalny: rozkazy wydane w trakcie biegu czekają do jego końca.
-- Woda jak w Remake'u (#9 wycofane); UI 1:1 (#15 wycofane); poprawki wojska #17–#19, #21–#24, #28 wycofane, a tryby ruchu #25 i #26 usunięte.
+- Woda jak w Remake'u (#9 wycofane); UI 1:1 (#15 wycofane); poprawki wojska #17–#19, #21–#24, #28 wycofane; prędkości gry x1, x3, x6, x10 (#79 wycofane), a tryby ruchu #25 i #26 usunięte.
 
 ## Kierunki przyjęte, jeszcze niezrealizowane
 
