@@ -11,7 +11,9 @@ The two-PC LAN test is still deferred by the owner.
 
 **Start with.** A design-only session: queue item 8.8p in `status.md`, then 8.9r and the 8.9 design, each through
 the design pipeline (design note, review, ADR) and cut into slices written to the queue with goal, sources and size.
-The owner will have the slices implemented by another tool, then a later Claude session reviews them as session 198
+The two designs are independent and can run in parallel; their one seam is the
+wait overlay and drop state from 8.2 (reconnect waits on it, the return-to-lobby vote likely starts from it), so the
+reviews check both notes agree there and the slices touching it are ordered. The owner will have the slices implemented by another tool, then a later Claude session reviews them as session 198
 did. So write each slice self-contained (spec links, files, tests, done criteria), and at the end replace the
 `## Audyt` paragraph about the external tool with the new review range: from the last design commit to `main`.
 
