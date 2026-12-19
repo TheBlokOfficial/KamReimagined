@@ -112,6 +112,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [menu-single-map.md](menu-single-map.md) | Menu | Single-player map list screen |
 | [match-end.md](match-end.md) | Match | Match end: victory and defeat in skirmish and MP, results screens, return to lobby, disconnect (P7-R(b)) |
 | [match-network.md](match-network.md) | Match | In-match MP features: chat, pause and speed, ping, desync, disconnect and reconnect, host migration, replays, spectators, server (P7-R(c), partial) |
+| [match-reconnect.md](match-reconnect.md) | Match | Return to a running MP match: auto-reconnect sequence, command resync, wait overlay, drop by host, limits, failures, widget list (stage 8.8) |
 | [replays.md](replays.md) | Match | Replays: recording as saves, log and checkpoint files, replays menu, viewer controls, seek by checkpoints, end of log, desync (stage 8.7) |
 | [replays-ui.md](replays-ui.md) | Match | Replays: widget lists for the replay bar, bar drawing, end-of-log panel and the Replays menu page (stage 8.7) |
 | [map-file.md](map-file.md) | Map | `.map` file read byte by byte |
