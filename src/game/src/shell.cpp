@@ -753,7 +753,10 @@ namespace kr::game {
             }));
         m_hostBeaconSnapshot.maxPlayers = static_cast<std::uint8_t>(lobby.slots.size());
         m_hostBeaconSnapshot.locked = lobby.locked;
-        if (!m_hostBeacon->tick(nowMs(), m_hostBeaconSnapshot) && !m_hostBeaconWarned) {
+        const auto details = [this] {
+            return net::lanDetailsFromLobby(m_lobby->room().state(), DevGuest::kGuestPeer);
+        };
+        if (!m_hostBeacon->tick(nowMs(), m_hostBeaconSnapshot, details) && !m_hostBeaconWarned) {
             m_log.log(core::LogLevel::Warning, "cannot send LAN announcement on UDP port {}",
                       net::kBeaconPort);
             m_hostBeaconWarned = true;
@@ -902,13 +905,7 @@ namespace kr::game {
                       net::kBeaconPort);
             m_hostBeacon.reset();
         } else {
-            // A name restored from settings can contain UTF-8. End the prefix before a split character.
-            std::size_t length = std::min(name.size(), net::kMaxBeaconNameBytes);
-            while (length > 0 && length < name.size() &&
-                   (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) {
-                --length;
-            }
-            m_hostBeaconSnapshot.name = name.substr(0, length);
+            m_hostBeaconSnapshot.name = net::lanLabel(name, net::kMaxBeaconNameBytes);
             m_hostBeaconSnapshot.gamePort = m_listener->port();
             m_hostBeaconWarned = false;
         }

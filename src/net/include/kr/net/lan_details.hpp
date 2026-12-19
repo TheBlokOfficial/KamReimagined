@@ -1,5 +1,8 @@
 #pragma once
 
+#include <kr/net/message.hpp>
+#include <kr/net/transport.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -37,6 +40,13 @@ namespace kr::net {
 
     // Cap a public label at a UTF-8 boundary. Invalid UTF-8 or any control makes the label empty.
     [[nodiscard]] std::string lanLabel(std::string_view text, std::size_t maxBytes);
+
+    // The public projection of the live lobby for a details reply: map key, speed step and the human slots
+    // in slot order, each text capped by lanLabel. A locked room yields the empty value (ping only). A human
+    // whose peer equals `excludedPeer` (the hosted developer stand-in) is left out; at most 12 humans are
+    // kept. The host bit is set for the slot of `state.owner`.
+    [[nodiscard]] LanDetails lanDetailsFromLobby(const LobbyState& state,
+                                                 std::optional<PeerId> excludedPeer = std::nullopt);
 
     // Transient correlation fields. gamePort is the nonzero advertised Join port.
     struct LanRequest {

@@ -326,6 +326,52 @@ namespace {
         CHECK(last->details == LanDetails{});
     }
 
+    TEST_CASE("Lobby projection follows the live lock between broadcasts and sanitises names") {
+        LobbyState state;
+        state.owner = 5;
+        state.mapKey = "Map";
+        state.speedStep = 2;
+        state.slots.resize(4);
+        state.slots[0] = {.kind = LobbySlotKind::Human, .peer = 5, .name = "Ann", .team = 1, .color = 3};
+        state.slots[1] = {.kind = LobbySlotKind::Closed};
+        state.slots[2] = {.kind = LobbySlotKind::Human, .peer = 2, .name = "Stand-in"};
+        state.slots[3] = {.kind = LobbySlotKind::Human, .peer = 7, .name = "bad\nname"};
+
+        Host host;
+        const auto source = [&] { return lanDetailsFromLobby(state, 2); };
+        REQUIRE(host.announcer.tick(0, kSnapshot, source));
+        host.push(encodeLanRequest(host.request(1)));
+        host.announcer.tick(1, kSnapshot, source);
+        state.locked = true;
+        host.push(encodeLanRequest(host.request(2)));
+        host.announcer.tick(2, kSnapshot, source);
+        state.locked = false;
+        host.push(encodeLanRequest(host.request(3)));
+        host.announcer.tick(3, kSnapshot, source);
+        REQUIRE(host.network.sent.size() == 3);
+
+        const auto open = decodeLanReply(host.network.sent[0].bytes);
+        REQUIRE(open);
+        CHECK(open->details.mapName == "Map");
+        REQUIRE(open->details.players.size() == 2);
+        CHECK(open->details.players[0].name == "Ann");
+        CHECK(open->details.players[0].host);
+        CHECK(open->details.players[1].name.empty());
+        CHECK_FALSE(open->details.players[1].host);
+        CHECK(decodeLanReply(host.network.sent[1].bytes)->details == LanDetails{});
+        CHECK(decodeLanReply(host.network.sent[2].bytes)->details == open->details);
+    }
+
+    TEST_CASE("Lobby projection caps a long multibyte name on a character boundary") {
+        LobbyState state;
+        state.slots.resize(1);
+        state.slots[0] = {.kind = LobbySlotKind::Human, .peer = 1, .name = std::string(63, 'a') + "Ł"};
+        const LanDetails details = lanDetailsFromLobby(state);
+        REQUIRE(details.players.size() == 1);
+        CHECK(details.players[0].name == std::string(63, 'a'));
+        CHECK(lanLabel(std::string(70, 'x'), kMaxBeaconNameBytes).size() == kMaxBeaconNameBytes);
+    }
+
     TEST_CASE("Listener keeps the latest source port and the first-heard time of a row") {
         Network network;
         BeaconListener listener(std::make_unique<FakeSocket>(network));
