@@ -52,7 +52,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
-| 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 6/9 | w toku |
+| 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 7/9 | w toku |
 | 8.7 Powtórki | 0041 | 0/? | |
 | 8.8 Powrót do gry | 0041 | 0/? | |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | 0041 | 0/? | |
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.6f1 | 8.6 | Zapytanie o szczegóły, odpowiedź i pomiar RTT w `net` ([projekt](design/lan-details.md), [mapa](recon/phase8-recon/8.6f-map.md)) | 460/380 | w toku | 197 | |
 | 8.6f2 | 8.6 | Publiczne dane serwera dedykowanego i lokalnego hosta; serwer obcina nazwę jak Shell i znajduje swój katalog przy starcie z PATH ([przegląd](recon/phase8-audit-recon/ext-tool-review.md) 2, 3) | 360/140 | | | |
 | 8.6f3 | 8.6 | Szczegóły i ping zaznaczonego serwera | 350/130 | | | |
 
