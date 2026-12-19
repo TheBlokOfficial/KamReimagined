@@ -2,6 +2,7 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/host/lobby_maps.hpp>
+#include <kr/net/beacon.hpp>
 #include <kr/server/lobby_server.hpp>
 
 #include <algorithm>
@@ -117,6 +118,30 @@ namespace kr::server {
 
     std::uint16_t LobbyServer::port() const {
         return m_listener->port();
+    }
+
+    net::BeaconSnapshot LobbyServer::beaconSnapshot(const ServeOptions& options) const {
+        net::BeaconState phase = net::BeaconState::Lobby;
+        switch (m_router.phase()) {
+        case host::RouterPhase::Lobby:
+            break;
+        case host::RouterPhase::Start:
+            phase = net::BeaconState::Loading;
+            break;
+        case host::RouterPhase::Match:
+            phase = net::BeaconState::Game;
+            break;
+        }
+        const auto players = static_cast<std::uint8_t>(
+            std::ranges::count(state().slots, net::LobbySlotKind::Human, &net::LobbySlotState::kind));
+        // Pending connection slots can become seated players beyond the configured limit. Advertise
+        // a full room in that case, since the wire format cannot represent more players than seats.
+        return {.state = phase,
+                .players = players,
+                .maxPlayers = std::max(players, options.maxPlayers),
+                .locked = false,
+                .name = options.name,
+                .gamePort = port()};
     }
 
     std::optional<host::LobbyMap> LobbyServer::lookup(std::string_view key) {
@@ -276,12 +301,17 @@ namespace kr::server {
         }
     }
 
-    void serveUntilStopped(LobbyServer& server, const std::atomic<bool>& stop) {
+    void serveUntilStopped(LobbyServer& server, const std::atomic<bool>& stop,
+                           const std::function<void(std::uint64_t)>& afterStep) {
         const auto begin = std::chrono::steady_clock::now();
         do {
             const auto elapsed = std::chrono::steady_clock::now() - begin;
-            server.step(static_cast<std::uint64_t>(
-                std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
+            const auto nowMs = static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
+            server.step(nowMs);
+            if (afterStep) {
+                afterStep(nowMs);
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         } while (!stop.load());
         server.shutdown();
@@ -337,7 +367,25 @@ namespace kr::server {
         log.log(core::LogLevel::Info, "event=listening port={} name={} max_players={} maps={} version={}",
                 server->port(), logValue(options.name), options.maxPlayers, catalog.maps().size(),
                 logValue(core::versionLabel()));
-        serveUntilStopped(*server, stop);
+        net::BeaconAnnouncer beacon(options.beacon ? net::openBeaconSender() : nullptr);
+        std::function<void(std::uint64_t)> announce;
+        bool warned = false;
+        if (options.beacon && !beacon.instanceId()) {
+            log.log(core::LogLevel::Warning, "event=beacon_failed what=setup port={}", net::kBeaconPort);
+        } else if (options.beacon &&
+                   net::encodeBeacon(*beacon.instanceId(), server->beaconSnapshot(options)).empty()) {
+            log.log(core::LogLevel::Warning, "event=beacon_failed what=name");
+        } else if (options.beacon) {
+            log.log(core::LogLevel::Info, "event=beacon_started port={}", net::kBeaconPort);
+            announce = [&](std::uint64_t nowMs) {
+                if (!beacon.tick(nowMs, server->beaconSnapshot(options)) && !warned) {
+                    log.log(core::LogLevel::Warning, "event=beacon_failed what=send port={}",
+                            net::kBeaconPort);
+                    warned = true;
+                }
+            };
+        }
+        serveUntilStopped(*server, stop, announce);
         return true;
     }
 

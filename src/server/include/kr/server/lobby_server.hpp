@@ -4,6 +4,7 @@
 #include <kr/core/logger.hpp>
 #include <kr/host/lobby_room.hpp>
 #include <kr/host/peer_router.hpp>
+#include <kr/net/beacon_codec.hpp>
 #include <kr/net/enet_library.hpp>
 #include <kr/net/enet_transport.hpp>
 #include <kr/server/serve_options.hpp>
@@ -71,6 +72,10 @@ namespace kr::server {
 
         [[nodiscard]] const net::LobbyState& state() const noexcept { return m_room.state(); }
 
+        // Public LAN metadata for this step, using the configured name and capacity. Only seated humans
+        // count, including the owner. The snapshot owns its name and is outside simulation state.
+        [[nodiscard]] net::BeaconSnapshot beaconSnapshot(const ServeOptions& options) const;
+
         // Closes every connected peer's link (reason Closed, which a game client shows as "server stopped")
         // and services the socket briefly so the notices leave. Logs "event=stopped". The server is not
         // stepped afterwards.
@@ -119,12 +124,15 @@ namespace kr::server {
 
     // Steps `server` every few milliseconds, lobby and matches in turn, until `stop` is set; the step in
     // progress finishes, then the server is shut down (LobbyServer::shutdown). `stop` may be set from a
-    // signal handler or another thread.
-    void serveUntilStopped(LobbyServer& server, const std::atomic<bool>& stop);
+    // signal handler or another thread. An optional observer receives the same monotonic milliseconds
+    // as the server after each step.
+    void serveUntilStopped(LobbyServer& server, const std::atomic<bool>& stop,
+                           const std::function<void(std::uint64_t)>& afterStep = {});
 
     // Runs `serve`: reads the game data of options.dataDir and the maps of options.mapsDir, listens on
     // options.port and serves until `stop` is set (serveUntilStopped). Returns false, after an error line,
-    // when the data, the network or the port is unavailable; true after a stop.
+    // when the data, the network or the port is unavailable; true after a stop. A failure to announce
+    // on the LAN logs a warning and leaves the server running.
     [[nodiscard]] bool runServe(const ServeOptions& options, core::Logger& log,
                                 const std::atomic<bool>& stop);
 

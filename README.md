@@ -101,7 +101,8 @@ on a UDP port; game clients join it by IP address. Run `KamReimagined-Server.exe
 - `--data-dir <dir>`, `--maps-dir <dir>`: the game's data dir and the multiplayer maps the room offers (relative paths in
   the config resolve from the executable directory, command-line paths from the working directory)
 - `--log <file>`: log file, truncated per run (default `server.log`), lines are also written to the console
-- `--name <text>`: the server's name, written to the log (default `KaM Reimagined server`)
+- `--name <text>`: the server's name in the log and LAN announcements (default `KaM Reimagined server`)
+- `--beacon <true|false>`: announce the server on the LAN (default `true`)
 - `--max-players <n>`: connections accepted at once, 1-12 (default 12)
 - `--config <file>`: read the options from this file instead of `server.properties`; the file must exist
 
@@ -115,8 +116,10 @@ the line. The generated file (the paths point at the build output):
 ```
 # The UDP port to listen on, 1..65535.
 port=56789
-# The server's name, written to the log.
+# The server's name in the log and LAN announcements (up to 64 UTF-8 bytes).
 name=KaM Reimagined server
+# Announce this server on the LAN, true or false.
+beacon=true
 # How many players may be connected at once, 1..12.
 max-players=12
 # The game's data dir (with packs/), which fixes the rules joiners must match.
@@ -126,6 +129,12 @@ maps-dir=MapsMP
 # The log file, truncated at every start; empty = console only.
 log=server.log
 ```
+
+By default the server broadcasts its name, game port, phase and player counts to UDP port 56790 every two seconds.
+Allow incoming UDP 56790 on the listening PC's private network for LAN discovery. Set `beacon=false` to stop
+announcements and keep joining by address. The log shows `event=beacon_started` on startup or
+`event=beacon_failed` on a problem. The server stays available by address even if the name cannot be advertised
+(invalid UTF-8, control characters or more than 64 bytes) or the broadcast fails.
 
 Stop it with Ctrl+C or SIGTERM: the current step finishes, the connected players are told the server stopped, the log
 gets `event=stopped` and the exit code is 0. Exit codes: 0 stopped cleanly (or `--help`); 1 the data, the network or
