@@ -8,7 +8,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
-#include <optional>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -141,7 +141,13 @@ namespace kr::menu {
         }
 
         bool sameRoom(const ServerRoom& a, const ServerRoom& b) {
-            return a.address == b.address && a.port == b.port && a.roomId == b.roomId;
+            if (a.address != b.address) {
+                return false;
+            }
+            if (a.beaconInstanceId || b.beaconInstanceId) {
+                return a.beaconInstanceId == b.beaconInstanceId;
+            }
+            return a.port == b.port && a.roomId == b.roomId;
         }
 
     }
@@ -476,29 +482,36 @@ namespace kr::menu {
     }
 
     void ServerListPage::refresh(ui::UiTree& tree) {
-        m_rooms.clear();
-        m_selected = ui::kNoListKey;
         tree.columnList(m_list).topRow = 0;
-        fillList(tree);
         ui::Control& status = tree.control(m_listStatus);
         status.text = m_refreshingText;
         status.visible = true;
-        updateButtons(tree);
-        setRooms(tree, {}); // no network: the poll ends at once with nothing
+        setRooms(tree, {});
     }
 
     void ServerListPage::setRooms(ui::UiTree& tree, std::vector<ServerRoom> rooms) {
-        const ServerRoom* previous = selectedRoom();
-        const std::optional<ServerRoom> kept = previous != nullptr ? std::optional(*previous) : std::nullopt;
-        m_rooms = std::move(rooms);
-        m_selected = ui::kNoListKey;
-        if (kept) {
-            for (std::size_t i = 0; i < m_rooms.size(); ++i) {
-                if (sameRoom(m_rooms[i], *kept)) {
-                    m_selected = static_cast<int>(i);
-                    break;
-                }
+        std::vector<int> keys;
+        keys.reserve(rooms.size());
+        // The widget also uses the key for double-clicks. Reusing an index after a row disappears
+        // could turn a click on its replacement into a join.
+        for (const ServerRoom& room : rooms) {
+            const auto previous = std::ranges::find_if(
+                m_rooms, [&](const ServerRoom& candidate) { return sameRoom(candidate, room); });
+            if (previous != m_rooms.end()) {
+                keys.push_back(m_roomKeys[static_cast<std::size_t>(previous - m_rooms.begin())]);
+                continue;
             }
+            int key;
+            do {
+                key = m_nextRoomKey;
+                m_nextRoomKey = key == std::numeric_limits<int>::max() ? 0 : key + 1;
+            } while (std::ranges::find(m_roomKeys, key) != m_roomKeys.end());
+            keys.push_back(key);
+        }
+        m_rooms = std::move(rooms);
+        m_roomKeys = std::move(keys);
+        if (selectedRoom() == nullptr) {
+            m_selected = ui::kNoListKey;
         }
         fillList(tree);
         ui::Control& status = tree.control(m_listStatus);
@@ -513,9 +526,9 @@ namespace kr::menu {
     }
 
     const ServerRoom* ServerListPage::selectedRoom() const noexcept {
-        return m_selected >= 0 && static_cast<std::size_t>(m_selected) < m_rooms.size()
-                   ? &m_rooms[static_cast<std::size_t>(m_selected)]
-                   : nullptr;
+        const auto key = std::ranges::find(m_roomKeys, m_selected);
+        return key == m_roomKeys.end() ? nullptr
+                                       : &m_rooms[static_cast<std::size_t>(key - m_roomKeys.begin())];
     }
 
     void ServerListPage::setStatus(ui::UiTree& tree, const std::string& text, std::uint32_t color,
@@ -644,7 +657,7 @@ namespace kr::menu {
             const int typeIcon = room.type == ServerType::Local       ? kLocalIcon
                                  : room.type == ServerType::Dedicated ? kDedicatedIcon
                                                                       : kClientIcon;
-            list.addRow(static_cast<int>(index),
+            list.addRow(m_roomKeys[index],
                         {"", "", roomNameText(room), m_stateTexts[static_cast<std::size_t>(room.state)],
                          std::to_string(room.playerCount), std::to_string(room.ping)},
                         {tree.guiMain(typeIcon), room.locked ? tree.guiMain(kLockIcon) : render::kNoUiSprite},
@@ -689,6 +702,7 @@ namespace kr::menu {
         }
         if (input.wasPressed(platform::Key::F5)) {
             refresh(tree);
+            return ServerListAction::Refresh;
         }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
@@ -696,6 +710,7 @@ namespace kr::menu {
             }
             if (click.control == m_refresh) {
                 refresh(tree);
+                return ServerListAction::Refresh;
             } else if (click.control == m_back) {
                 remember(tree);
                 return ServerListAction::Back;

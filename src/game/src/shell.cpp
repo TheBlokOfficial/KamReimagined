@@ -50,6 +50,18 @@ namespace kr::game {
 
     namespace {
 
+        menu::GameState beaconGameState(net::BeaconState state) {
+            switch (state) {
+            case net::BeaconState::Lobby:
+                return menu::GameState::Lobby;
+            case net::BeaconState::Loading:
+                return menu::GameState::Loading;
+            case net::BeaconState::Game:
+                return menu::GameState::Game;
+            }
+            return menu::GameState::None;
+        }
+
         constexpr std::size_t kClickOrdinal = 9;     // sfxClick in sounds.dat
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
@@ -651,12 +663,20 @@ namespace kr::game {
                 m_passwordShown = false;
             }
             break;
+        case menu::MenuRequest::Kind::RefreshServers:
+            if (m_discovery) {
+                m_discovery->refresh();
+            }
+            break;
         case menu::MenuRequest::Kind::None:
             break;
         }
         joinFrame();
         remoteLobbyFrame();
-        if (lobbyFrame()) {
+        const bool startLobbyMatch = lobbyFrame();
+        // Read clicks against the list drawn on the previous frame before applying discovery updates.
+        serviceDiscovery();
+        if (startLobbyMatch) {
             m_menuCampaign.reset();
             return Transition::startMission();
         }
@@ -672,6 +692,41 @@ namespace kr::game {
         }
         m_window.swapBuffers();
         return Transition::none();
+    }
+
+    void Shell::serviceDiscovery() {
+        if (!m_menu->serverListOpen()) {
+            m_discovery.reset();
+            return;
+        }
+        if (!m_discovery) {
+            if (!m_enet) {
+                m_enet.emplace();
+            }
+            m_discovery.emplace(m_enet->ok() ? net::openBeaconReceiver() : nullptr);
+            if (!m_discovery->listening()) {
+                m_log.log(core::LogLevel::Warning, "cannot listen for LAN servers on UDP port {}",
+                          net::kBeaconPort);
+            }
+        }
+        if (!m_discovery->poll(nowMs())) {
+            return;
+        }
+        std::vector<menu::ServerRoom> rooms;
+        rooms.reserve(m_discovery->entries().size());
+        for (const net::BeaconEntry& entry : m_discovery->entries()) {
+            menu::ServerRoom room;
+            room.address = entry.address;
+            room.port = entry.snapshot.gamePort;
+            room.name = entry.snapshot.name;
+            room.type = menu::ServerType::Local;
+            room.locked = entry.snapshot.locked;
+            room.state = beaconGameState(entry.snapshot.state);
+            room.playerCount = entry.snapshot.players;
+            room.beaconInstanceId = entry.instanceId;
+            rooms.push_back(std::move(room));
+        }
+        m_menu->setServerRooms(std::move(rooms));
     }
 
     bool Shell::lobbyFrame() {
@@ -1065,6 +1120,7 @@ namespace kr::game {
     }
 
     void Shell::openMenu() {
+        m_discovery.reset();
         dropLobby(); // it reads the catalogue rescanned below
         m_mpMaps = content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain());
         m_menu.emplace(m_ui->assets(), m_ui->texts(),

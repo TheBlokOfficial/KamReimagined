@@ -80,6 +80,14 @@ namespace kr::menu {
         [[nodiscard]] MenuRequest update(const platform::Input& input, platform::FramebufferSize framebuffer,
                                          int scale = 100);
 
+        // Whether the server list page is current, including while its dialogs are open.
+        [[nodiscard]] bool serverListOpen() const noexcept { return m_current == Page::ServerList; }
+
+        // Supplies the discovery results for the open server list.
+        void setServerRooms(std::vector<ServerRoom> rooms) {
+            m_serverList.setRooms(m_tree, std::move(rooms));
+        }
+
         // Only the placement of update(): a menu rebuilt and drawn in the same frame needs it, or its pages
         // show for one frame at their unplaced origin.
         void place(platform::FramebufferSize framebuffer);
