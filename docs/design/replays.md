@@ -1,4 +1,12 @@
-# Replays (phase 8, stage 8.7)
+# Replays (phase 10)
+
+**State (19.12).** Moved by the owner from stage 8.7 to phase 10; nothing depends on it before then. Owner decisions:
+the recommendations in section 10 are accepted, and seeking must work like a film (a slider to any moment in about a
+second), replacing Remake's few checkpoint marks: a background headless run builds in-memory keyframes and a seek loads
+the nearest one and re-simulates the rest. Measured cost: [8.7-seek-measure.md](../recon/phase8-recon/8.7-seek-measure.md).
+Not yet applied: that seek design in section 6, and the findings of
+[the review](reviews/replays-review.md) (verdict: adopt with changes), including Remake's AI playing on after the end of
+the log.
 
 Design note for recording matches and playing them back. Remake's behaviour is in
 [replays.md](../research/kam-remake/replays.md) and its widget lists in
