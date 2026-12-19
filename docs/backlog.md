@@ -67,6 +67,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Infrastructure
 
+- **B-098** (2026-12-19) Enforce the dedicated server's [`max-players` limit](../src/server/include/kr/server/serve_options.hpp) on admission. [The transport](../src/server/src/lobby_server.cpp) reserves four extra connections for pending handshakes, but [the room](../src/host/src/lobby_room.cpp) can admit players into those slots up to the room capacity.
+
 - **B-040** (2026-12-01) Phase 4 risk audit leftovers (session 139).
   - The pending-command view replays the queue in insertion order while `World::tick` stable-sorts by hand first, and computes `SetDeliveryMode` with the pre-tick `m_tick` (display only).
   - A match saved after it was decided does not reopen its results screen on load.

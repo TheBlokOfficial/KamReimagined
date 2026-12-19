@@ -1,6 +1,7 @@
 # ADR-0045: LAN server discovery by a push beacon
 
 - **Status:** Accepted
+- **Changed by:** [ADR-0046](0046-lan-details.md)
 - **Date:** 2026-12-18
 - **Decided by:** user (owner, 2026-12-18)
 - **Design:** [lan-beacon.md](../design/lan-beacon.md), [deviations.md](../design/deviations.md#d102) #102,

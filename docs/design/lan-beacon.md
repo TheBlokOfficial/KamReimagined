@@ -1,12 +1,9 @@
 # LAN beacon (phase 8, stage 8.6)
 
-Design note for the source of the in-game server list: how a game finds dedicated servers and locally hosted games on the
-local network. Reviewed in [lan-beacon-review.md](reviews/lan-beacon-review.md); the decision is
-[ADR-0045](../decisions/0045-lan-beacon.md). Based on the mapping note
-[8.6-map.md](../recon/phase8-recon/8.6-map.md) (main `b94f033b`, Remake excerpts and our hooks; "map" below) and on
-[multiplayer.md](multiplayer.md) (Dedicated server) and [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md). The
-owner decided the points marked "decided" on 2026-12-18; the player-visible differences from Remake are
-[deviation #102](deviations.md#d102). Practice of other engines is from knowledge, not fetched.
+Design note for the source of the in-game server list. The network design is in
+[multiplayer.md](multiplayer.md) and [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+[ADR-0045](../decisions/0045-lan-beacon.md) covers discovery, and [ADR-0046](../decisions/0046-lan-details.md)
+covers selected-row details. Player-visible differences are in [deviation #102](deviations.md#d102).
 
 ## 1. Goal
 
@@ -18,7 +15,8 @@ that makes announcers answer at once.
 
 ## 2. What Remake does (r16397)
 
-Detail and citations in map section 1.
+Reference points are `KM_NetUDP.pas:94–190`, `KM_NetServerPoller.pas:380–393,453–488,551–557` and
+`KM_GUIMenuMultiplayer.pas:513–561,691–717`.
 
 - Request/response. Every server and locally hosted game listens on UDP 56789; the game opens a scan port, broadcasts one
   datagram to 255.255.255.255:56789 when the page opens or Refresh is pressed, and each announcer answers by unicast
@@ -38,7 +36,7 @@ All variants stay outside `sim` (no state, no hash), use no Windows-only API out
 | Variant | How it works | For | Against |
 |---|---|---|---|
 | A. Request/response broadcast (Remake) | Servers listen on a fixed port; the game broadcasts a scan; servers answer by unicast | Same behaviour as Remake; the list fills at once | Every announcer needs a listening socket on the shared port, so a second server or hosted game on a machine fails to bind; no expiry model; our design runs one match per process, so several per machine is normal |
-| B. Push beacon | Every announcer broadcasts a small datagram every ~2 s to a fixed port; the game listens only while the list page is open | Announcers only send, so any number per machine; expiry follows from silence; state and player count stay fresh without a query | The list fills over ~2 s, not at once; constant ~100 B per 2 s per announcer |
+| B. Push beacon | Every announcer broadcasts a small datagram every ~2 s to a fixed port; the game listens only while the list page is open | Announcers need no shared bind, so any number per machine; expiry follows from silence; state and player count stay fresh without a query | The list fills over ~2 s, not at once; constant ~100 B per 2 s per announcer |
 | C. Multicast or ENet intercept | Multicast group with TTL 1, or answering scans through ENet's intercept hook on the game port | Multicast avoids the broadcast address | Multicast needs IGMP and some Wi-Fi and virtual adapters drop it; a scan to the game port must know a port that varies per host |
 
 Other engines: Unreal's LAN sessions (`OnlineSubsystemNull`) use a broadcast beacon answering a query; the Quake 2/3 and
@@ -57,13 +55,12 @@ their beacon at once can be added later if the owner wants an instant fill, with
 2. **Port.** UDP 56790, fixed. Our ENet game port 56789 is UDP and would collide with Remake's announce port number.
 3. **Expiry.** An entry disappears after 6 s without an announce (3 intervals). Refresh clears the list; the listener
    keeps listening (section 7).
-4. **List first, details last.** The list shows columns (name, state, player count); the details panel (map, players,
-   ping) comes in the last slice.
+4. **List contents.** Beacons supply name, state and player count.
 5. **Opt-out.** `beacon=true` in `server.properties`, on by default; `false` makes the server silent. A hosted game
    always announces.
 6. **Sockets.** ENet's socket calls inside `net` (section 5), no platform-specific code.
 7. **Foreign protocol hidden.** The listener drops a beacon whose protocol version differs from the game's.
-8. **Ping** only for the selected row (details slice).
+8. **Selected row.** The existing panel and ping column use the unicast exchange in [lan-details.md](lan-details.md).
 
 The announcer lives as long as the lobby or match it announces (Remake: as long as the in-process server) and sends in
 lobby, loading and game, so the list shows a game in progress with its state. It is owned by one object (the server's
@@ -204,10 +201,11 @@ Nothing touches `sim` or the save, so no slice changes a save version.
 - **8.6d.** Game: the listener in the Shell feeding `setRooms`, a click joins. The first end-to-end path: the server
   announces, the list shows it, a click joins.
 - **8.6e.** A hosted game announces (name passed from `HostRequest` into `startHosting`).
-- **8.6f.** Details panel and ping for the selected row; owner-gated.
+- **8.6f.** Details panel and ping for the selected row ([lan-details.md](lan-details.md)).
 
 ## 11. Remaining notes
 
 - **Firewall.** The first server or hosted game opens a UDP socket and Windows may ask permission; the broadcast may also
   be blocked on a public network profile. A line in the manual, nothing in code.
-- **Ping.** A short ENet connect per row costs a connection each, so it runs for the selected row only, in the last slice.
+- **Details reachability.** A firewall can allow broadcast discovery while blocking the unicast exchange on the
+  announcer's ephemeral port. The row stays available for Join.

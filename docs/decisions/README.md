@@ -70,4 +70,5 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0042](0042-menu-navigation.md) | Nawigacja menu: `switch` z małym rdzeniem (tabela celów Wstecz, wspólna ścieżka Wstecz, jedna reguła Esc), bez stosu historii i interfejsu stron | Accepted (2026-12-13) |
 | [0043](0043-network-session-stage-8-1.md) | Sesja sieciowa, etap 8.1: migawka startowa hosta, transport ENet, dołączanie, start, tempo, opóźnienie D (zmienia 0041) | Accepted (2026-12-14) |
 | [0044](0044-match-outcome-only-from-sim.md) | Wynik meczu tylko z symulacji i z własnej komendy gracza: utrata połączenia nie jest porażką, `Surrender`, `HandLeft` (zmienia 0041) | Accepted (2026-12-17) |
-| [0045](0045-lan-beacon.md) | Wykrywanie serwerów w sieci lokalnej: beacon UDP wysyłany co ~2 s na port 56790, wygasanie po 6 s, zamiast zapytania i odpowiedzi jak w Remake'u | Accepted (2026-12-18) |
+| [0045](0045-lan-beacon.md) | Wykrywanie serwerów w sieci lokalnej: beacon UDP wysyłany co ~2 s na port 56790, wygasanie po 6 s, zamiast zapytania i odpowiedzi jak w Remake'u | Accepted (2026-12-18), changed by 0046 |
+| [0046](0046-lan-details.md) | Szczegóły i rzeczywisty ping wybranego serwera LAN przez unicast UDP na port źródłowy ogłoszenia (zmienia 0045) | Accepted (2026-12-19) |
