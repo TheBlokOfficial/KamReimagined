@@ -52,7 +52,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.3 Wykrywanie rozjazdu | 0041 | 4/4 | ✓ |
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
-| 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 7/9 | w toku |
+| 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 8/9 | w toku |
 | 8.7 Powtórki | 0041 | 0/? | |
 | 8.8 Powrót do gry | 0041 | 0/? | |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | 0041 | 0/? | |
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.6f2 | 8.6 | Publiczne dane serwera dedykowanego i lokalnego hosta; serwer obcina nazwę jak Shell i znajduje swój katalog przy starcie z PATH ([przegląd](recon/phase8-audit-recon/ext-tool-review.md) 2, 3) | 360/140 | | | |
 | 8.6f3 | 8.6 | Szczegóły i ping zaznaczonego serwera | 350/130 | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
@@ -79,5 +78,5 @@ zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do 
 rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką oraz ogłoszenia i lista serwerów LAN.
 
 Praca z innego narzędzia (`58e7a6c8..cc79c7df`, 8.5e i 8.6 do 8.6e) przejrzana w sesji 198: LGTM, pełna szybka
-paczka zielona ([raport](recon/phase8-audit-recon/ext-tool-review.md)); obcinanie nazwy i ścieżka exe serwera idą w
-8.6f2.
+paczka zielona ([raport](recon/phase8-audit-recon/ext-tool-review.md)); obcinanie nazwy i ścieżkę exe serwera
+poprawiło 8.6f2.
