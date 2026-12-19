@@ -1,6 +1,6 @@
-# Builds the portable zip package KamReimagined-<version>-win64.zip (ADR-0033), one caller at a time like check.ps1.
+# Builds the portable game and server zips (ADR-0033), one caller at a time like check.ps1.
 #
-# Configures build/package as Release without tests, builds, and runs cpack; the zip lands in build/package. The
+# Configures build/package as Release without tests, builds, and runs cpack; both zips land in build/package. The
 # package carries the runtime packs the importer builds from the Remake installation (KR_KAM_REMAKE_DIR, see
 # tools/env.ps1), so that installation must be present at build time; the game itself never reads it.
 #
@@ -49,7 +49,7 @@ try {
     Write-Host "package: running in $BuildDir"
 
     # Dependency sources from the main checkout when it has them (FetchContent can hang without a timeout).
-    $deps = @("ZLIB", "GLFW", "YYJSON", "MINIAUDIO") | ForEach-Object {
+    $deps = @("ZLIB", "GLFW", "YYJSON", "MINIAUDIO", "ENET") | ForEach-Object {
         $source = "$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
         if (Test-Path $source) { "-DFETCHCONTENT_SOURCE_DIR_$_=$source" }
     }
@@ -59,15 +59,21 @@ try {
     cmake --build $BuildDir
     if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
-    # Stale zips would hide a failed run.
-    Get-ChildItem $BuildDir -Filter "KamReimagined-*-win64.zip" | Remove-Item
     Push-Location $BuildDir
-    try { cpack -G ZIP | Select-Object -Last 3 } finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { throw "cpack failed" }
-
-    $zip = Get-ChildItem $BuildDir -Filter "KamReimagined-*-win64.zip" | Select-Object -First 1
-    if (-not $zip) { throw "cpack produced no zip" }
-    Write-Host "package: $($zip.FullName) ($([math]::Round($zip.Length / 1MB)) MB)"
+    try {
+        $root = (Get-Location).Path.Replace("\", "/")
+        $versionLine = Select-String -Path CMakeCache.txt -Pattern '^CMAKE_PROJECT_VERSION:STATIC=(.+)$'
+        if (-not $versionLine) { throw "missing CMake project version" }
+        $version = $versionLine.Matches[0].Groups[1].Value
+        foreach ($component in "Unspecified", "Server") {
+            $prefix = if ($component -eq "Server") { "KamReimagined-Server" } else { "KamReimagined" }
+            $name = "$prefix-$version-win64"
+            if (Test-Path -LiteralPath "$name.zip") { Remove-Item -LiteralPath "$name.zip" }
+            cpack -G ZIP -D "CPACK_INSTALL_CMAKE_PROJECTS=$root;KamReimagined;$component;/" -D "CPACK_PACKAGE_FILE_NAME=$name" | Select-Object -Last 3
+            if ($LASTEXITCODE -ne 0) { throw "cpack failed for $component" }
+            if (-not (Test-Path -LiteralPath "$name.zip")) { throw "cpack produced no $name.zip" }
+        }
+    } finally { Pop-Location }
 } finally {
     (Get-Process -Id $PID).PriorityClass = $priority
     $mutex.ReleaseMutex()

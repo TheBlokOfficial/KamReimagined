@@ -90,11 +90,16 @@ menu; any of the four skips the menu and starts that match.
 - `--frames <number>`: closes the game after the given number of frames (tests); without a match option those are menu frames
 
 ## Dedicated server
-`kam_reimagined_server serve [options]` (next to the game in the build output) holds one lobby and one match at a time
-on a UDP port; game clients join it by IP address. Run `kam_reimagined_server serve --help` for the usage text.
+Use the game and server from the same release and build. `tools/package.ps1` creates both archives together.
+Extract `KamReimagined-Server-<version>-win64.zip` into its own folder and double-click
+`KamReimagined-Server.exe` to start hosting. Stop it with Ctrl+C before closing the window.
+The diagnostic command `KamReimagined-Server.exe soak` needs a separate campaign map (`--map`).
+
+`KamReimagined-Server.exe serve [options]` holds one lobby and one match at a time
+on a UDP port; game clients join it by IP address. Run `KamReimagined-Server.exe serve --help` for the usage text.
 - `--port <n>`: UDP port, 1-65535 (default 56789)
-- `--data-dir <dir>`, `--maps-dir <dir>`: the game's data dir and the multiplayer maps the room offers (defaults point
-  at the build output)
+- `--data-dir <dir>`, `--maps-dir <dir>`: the game's data dir and the multiplayer maps the room offers (relative paths in
+  the config resolve from the executable directory, command-line paths from the working directory)
 - `--log <file>`: log file, truncated per run (default `server.log`), lines are also written to the console
 - `--name <text>`: the server's name, written to the log (default `KaM Reimagined server`)
 - `--max-players <n>`: connections accepted at once, 1-12 (default 12)
@@ -115,9 +120,9 @@ name=KaM Reimagined server
 # How many players may be connected at once, 1..12.
 max-players=12
 # The game's data dir (with packs/), which fixes the rules joiners must match.
-data-dir=<build>/data
+data-dir=data
 # The multiplayer maps the room offers.
-maps-dir=<build>/MapsMP
+maps-dir=MapsMP
 # The log file, truncated at every start; empty = console only.
 log=server.log
 ```

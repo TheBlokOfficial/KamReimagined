@@ -43,8 +43,8 @@ namespace {
     // is written with the defaults when missing, never overwritten), then the flags.
     int serve(std::span<const std::string_view> args, const std::filesystem::path& exeDir) {
         kr::server::ServeOptions defaults;
-        defaults.dataDir = KR_SERVER_DATA_DIR;
-        defaults.mapsDir = KR_SERVER_MAPS_DIR;
+        defaults.dataDir = "data";
+        defaults.mapsDir = "MapsMP";
         defaults.logFile = "server.log";
 
         for (const std::string_view arg : args) {
@@ -75,6 +75,9 @@ namespace {
             }
             base = *fromFile.options;
         }
+        // Keep generated paths portable when the server directory moves. CLI overrides use the caller's cwd.
+        base.dataDir = exeDir / base.dataDir;
+        base.mapsDir = exeDir / base.mapsDir;
         const kr::server::ParsedServeOptions parsed = kr::server::parseServeOptions(args, base);
         if (!parsed.options) {
             std::fprintf(stderr, "error: %s\n%s", parsed.error.c_str(), kr::server::serveUsage().data());
@@ -104,18 +107,22 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         args.emplace_back(argv[i]);
     }
-    if (!args.empty() && args.front() == "serve") {
-        return serve(std::span<const std::string_view>(args).subspan(1),
-                     std::filesystem::path(argv[0]).parent_path());
+    const auto exeDir = std::filesystem::path(argv[0]).parent_path();
+    if (args.empty() || args.front() == "serve") {
+        return serve(std::span<const std::string_view>(args).subspan(args.empty() ? 0 : 1), exeDir);
+    }
+    if (args.front() != "soak") {
+        std::fputs(kr::server::serveUsage().data(), stdout);
+        std::fputs(kr::server::usage().data(), stdout);
+        return args.front() == "--help" ? 0 : 2;
     }
 
-    // The defaults point at the game's build output (data dir and copied campaigns), so a plain run soaks
-    // TSK08 from the build tree.
     kr::server::SoakOptions defaults;
-    defaults.dataDir = KR_SERVER_DATA_DIR;
-    defaults.mapPath = KR_SERVER_MAP;
+    defaults.dataDir = exeDir / "data";
+    defaults.mapPath = exeDir / "Campaigns/The Shattered Kingdom/TSK08/TSK08.map";
     defaults.logFile = "server.log";
-    const kr::server::ParsedOptions parsed = kr::server::parseOptions(args, defaults);
+    const kr::server::ParsedOptions parsed =
+        kr::server::parseOptions(std::span<const std::string_view>(args).subspan(1), defaults);
     if (parsed.help) {
         std::fputs(kr::server::usage().data(), stdout);
         return 0;

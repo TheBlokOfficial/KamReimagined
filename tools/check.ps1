@@ -53,7 +53,7 @@ try {
     Write-Host "check: running in $BuildDir"
     $usePreset = ($BuildDir -eq "build/$Config")
     $inMain = ((Get-Location).ProviderPath.TrimEnd('\', '/') -ieq ($MainCheckout -replace '/', '\').TrimEnd('\'))
-    $deps = @("ZLIB", "GLFW", "STB", "YYJSON", "MINIAUDIO", "CATCH2") | ForEach-Object {
+    $deps = @("ZLIB", "GLFW", "STB", "YYJSON", "MINIAUDIO", "ENET", "CATCH2") | ForEach-Object {
         "-DFETCHCONTENT_SOURCE_DIR_$_=$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
     }
     if (-not $inMain -and -not (Test-Path "$MainCheckout/build/debug/_deps/zlib-src")) {

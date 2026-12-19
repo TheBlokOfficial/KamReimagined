@@ -63,7 +63,7 @@ namespace kr::server {
     }
 
     std::string_view serveUsage() noexcept {
-        return "usage: kam_reimagined_server serve [options]\n"
+        return "usage: KamReimagined-Server serve [options]\n"
                "  --port <n>           the UDP port to listen on (1..65535, default 56789)\n"
                "  --data-dir <dir>     the game's data dir (with packs/)\n"
                "  --maps-dir <dir>     the multiplayer maps the room offers\n"

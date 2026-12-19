@@ -17,3 +17,18 @@ function(kr_install_game target)
     endif ()
 
 endfunction()
+
+function(kr_install_server target)
+    set(root "${CMAKE_CURRENT_BINARY_DIR}")
+    install(TARGETS ${target} RUNTIME DESTINATION . COMPONENT Server)
+    if (MINGW)
+        install(FILES "${root}/libwinpthread-1.dll" DESTINATION . COMPONENT Server OPTIONAL)
+    endif ()
+    install(DIRECTORY "${root}/MapsMP" DESTINATION . COMPONENT Server)
+    # The rules fingerprint includes sound timing tables. Only defines supplies pack entries to the loader.
+    foreach (dir IN ITEMS ai houses missions objects players sound terrain units wares)
+        install(DIRECTORY "${root}/data/${dir}" DESTINATION data COMPONENT Server
+                FILES_MATCHING PATTERN "*.json" PATTERN "voices.json" EXCLUDE PATTERN "overlays.json" EXCLUDE)
+    endforeach ()
+    install(FILES "${root}/data/packs/defines.krpk" DESTINATION data/packs COMPONENT Server)
+endfunction()
