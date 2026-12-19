@@ -64,7 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.6f1 | 8.6 | Zapytanie o szczegóły, odpowiedź i pomiar RTT w `net` ([projekt](design/lan-details.md), [mapa](recon/phase8-recon/8.6f-map.md)) | 460/380 | | | |
+| 8.6f1 | 8.6 | Zapytanie o szczegóły, odpowiedź i pomiar RTT w `net` ([projekt](design/lan-details.md), [mapa](recon/phase8-recon/8.6f-map.md)) | 460/380 | w toku | 197 | |
 | 8.6f2 | 8.6 | Publiczne dane serwera dedykowanego i lokalnego hosta | 360/140 | | | |
 | 8.6f3 | 8.6 | Szczegóły i ping zaznaczonego serwera | 350/130 | | | |
 
@@ -77,7 +77,7 @@ Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
-rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką oraz wykrywanie serwerów LAN w `net`.
+rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką oraz ogłoszenia i lista serwerów LAN.
 
 Przegląd pracy z innego narzędzia: commity na `main` po `58e7a6c8` (8.5e i etap 8.6 robione poza Claude Code).
 Następna sesja Claude zaczyna od `reviewer` tego zakresu względem kontraktu, CLAUDE.md,

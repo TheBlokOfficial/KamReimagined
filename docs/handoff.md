@@ -1,21 +1,21 @@
-# Session 196 handover: stage 8.6 LAN beacon
+# Session 197 handover: selected LAN server details
 
-**Traps.** Opus slices in `host` and `server` ran far past their mapped size even after the contract's doubling: 8.5b1
-(mapped 2000/650) used ~172k before its main code was written. Keep 8.6 opus slices to new code in one module, and
-split at once if a slice must read much existing code. The owner's game locks `build/debug`: agents use
-`-BuildDir build/slotN`, and slots are released after each merge. The quick suite sometimes skips the net
-"IPv4 literal" test or a Remake-data test; neither is a failure.
+**In flight.** Resume 8.6f1 in the occupied worktree `.claude/slots/slot1`, branch `feat/net-lan-details`
+based on `b31c99fe`. Do not reset or release it. Work stopped at the owner's request. Inspect `git status`
+there, including the untracked `lan_details.hpp` and `lan_details.cpp`. Socket and codec edits are partial,
+uncommitted, unbuilt and untested. Finish the endpoint tracking, bounded responder, selected-row client,
+clock and nonce matching, tests and checks. Read [ADR-0046](decisions/0046-lan-details.md),
+[design](design/lan-details.md) and [review](design/reviews/lan-details-review.md) on main, newer than the slot.
+The design supersedes the mapping's tentative 512-byte limit. Use 1200-byte requests.
 
-**Open decisions.** None. Before 8.6c, ADR-0045 asks for a two-machine LAN run of the 8.6a loopback build (dual-stack
-`V6ONLY=0` and the broadcast leaving through the right adapter, ideally on a PC with a VPN, Hyper-V or WSL adapter):
-ask the owner to run it when 8.6b is merged.
+**Traps.** Real ping is required. Only query the selected row. The dedicated beacon still hardcodes unlocked.
+For 8.6f2 read the live lock in both hosts before sending any roster, including between broadcasts.
+The owner deferred the two-PC test. Both manual probes ran on the same PC. The portable probes are in
+`build/lan-test.zip`. The Release server archive under `build/verify-85e-release` predates server announcements.
+Avoid the locked `build/debug`. Use `tools/check.ps1 -BuildDir build/slot1` in the slot with
+`CCACHE_DISABLE=1` if ccache hangs and `KR_TEST_LAN_IPV4` set to the current LAN address (was 192.168.0.67).
+The untracked root `AGENTS.md` is pre-existing. Leave it alone.
 
-**Start with.** 8.5e (sonnet): `tools/package.ps1` builds a second zip, `KamReimagined-Server-<version>-win64.zip`,
-from the same commit as the game zip, in its own directory (server exe, MinGW DLLs, the data the simulation needs
-without graphics and sound, `MapsMP`); the server finds data and maps relative to its exe instead of the baked
-build-dir paths; README states that game and server must have the same version (owner, 18.12: like Minecraft, two
-installs of one release). Also decided 18.12: the packaged exe is named `KamReimagined-Server.exe`, and started with
-no arguments (double-click) it runs `serve` in its console window; the soak mode stays behind an explicit command.
-Closing the console window is not handled (needs `platform` code); Ctrl+C is the documented stop. Then 8.6a (opus), from `docs/design/lan-beacon.md` and ADR-0045.
+**Start with.** Continue 8.6f1, then 8.6f2 and 8.6f3. Stop after 8.6. No work on 8.7.
 
-Resume phrase: `ruszaj z 8.5e`
+Resume phrase: `dokończ 8.6 od 8.6f1 w slocie 1`
