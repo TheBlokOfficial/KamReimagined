@@ -1,7 +1,9 @@
 #include <kr/core/random.hpp>
 #include <kr/host/lobby_room.hpp>
+#include <kr/sim/house.hpp>
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,7 +19,7 @@ namespace kr::host {
             return slot.kind == LobbySlotKind::Human;
         }
 
-        // True when a Human slot other than `row` holds `location` / `color`.
+        // A location or saved hand is available only if no other human holds it.
         bool locationHeld(const net::LobbyState& state, std::size_t row, std::uint32_t location) noexcept {
             for (std::size_t i = 0; i < state.slots.size(); ++i) {
                 if (i != row && isHuman(state.slots[i]) && state.slots[i].location == location) {
@@ -25,6 +27,12 @@ namespace kr::host {
                 }
             }
             return false;
+        }
+
+        void setSavedHand(LobbySlotState& slot, const net::LobbySavedHand* hand) {
+            slot.location = hand ? hand->hand : net::kRandomLocation;
+            slot.team = hand ? hand->team : 0;
+            slot.color = hand ? hand->color : 0;
         }
 
         bool colorHeld(const net::LobbyState& state, std::size_t row, std::uint32_t color) noexcept {
@@ -63,6 +71,96 @@ namespace kr::host {
         : m_owner(owner), m_lookup(std::move(lookup)), m_entropy(entropy), m_keySource(std::move(keySource)) {
         m_state.owner = owner.value_or(0);
         m_state.slots.resize(net::kMaxLobbySlots);
+    }
+
+    void LobbyRoom::setOfferedSaves(std::vector<std::string> names) {
+        std::erase_if(
+            names, [](const std::string& name) { return name.empty() || name.size() > net::kMaxLobbyText; });
+        if (names.size() > net::kMaxOfferedSaves) {
+            names.resize(net::kMaxOfferedSaves);
+        }
+        if (m_state.offeredSaves != names) {
+            if (m_saveRequest && std::ranges::find(names, *m_saveRequest) == names.end()) {
+                m_saveRequest.reset();
+            }
+            m_state.offeredSaves = std::move(names);
+            broadcast();
+        }
+    }
+
+    std::optional<std::string> LobbyRoom::takeSaveRequest() {
+        return std::exchange(m_saveRequest, std::nullopt);
+    }
+
+    bool LobbyRoom::enterSaveMode(LobbySave save) {
+        const std::size_t handCount = save.hands.size();
+        if (started() || save.name.empty() || save.name.size() > net::kMaxLobbyText || save.mapKey.empty() ||
+            save.mapKey.size() > net::kMaxLobbyText || handCount == 0 || handCount > m_state.slots.size() ||
+            m_joinOrder.size() > handCount || save.speedTenths < net::kMinSpeedTenths ||
+            save.speedTenths > net::kMaxSpeedTenths || save.inputDelay == 0 ||
+            save.inputDelay > net::kMaxInputDelay) {
+            return false;
+        }
+        std::array<bool, sim::kMaxPlayers> seen{};
+        for (const net::LobbySavedHand& hand : save.hands) {
+            if (hand.hand >= seen.size() || seen[hand.hand] || hand.location >= sim::kMaxPlayers ||
+                hand.name.size() > net::kMaxLobbyText || hand.team > net::kMaxLobbyTeam ||
+                hand.color > net::kMaxLobbyColor) {
+                return false;
+            }
+            seen[hand.hand] = true;
+        }
+
+        std::ranges::stable_partition(m_state.slots, isHuman);
+        for (std::size_t row = 0; row < m_state.slots.size(); ++row) {
+            LobbySlotState& slot = m_state.slots[row];
+            if (isHuman(slot)) {
+                setSavedHand(slot, nullptr);
+                slot.mapBytesDone = 0;
+                slot.mapBytesTotal = 0;
+            } else {
+                slot = LobbySlotState{.kind = row < handCount ? LobbySlotKind::Open : LobbySlotKind::Closed};
+            }
+        }
+
+        m_map.reset();
+        m_saveRequest.reset();
+        m_save = std::move(save);
+        m_state.saveName = m_save->name;
+        m_state.saveTick = m_save->tick;
+        m_state.savedHands = m_save->hands;
+        m_state.mapKey = m_save->mapKey;
+        m_state.mapHash = m_save->mapHash;
+        m_state.fightMode = m_save->fightMode;
+        m_state.fog = false;
+        m_state.speedStep = static_cast<std::uint8_t>(m_save->speedTenths - net::kMinSpeedTenths);
+        m_state.hostDoesSetup = false;
+        m_state.randomizeTeamLocations = false;
+        for (std::size_t row = 0; row < m_joinOrder.size(); ++row) {
+            seatOnNamedHand(row);
+        }
+        unreadyGuests();
+        broadcast();
+        return true;
+    }
+
+    void LobbyRoom::refuseSave(std::string name) {
+        if (std::erase(m_state.offeredSaves, name) != 0) {
+            if (m_saveRequest == name) {
+                m_saveRequest.reset();
+            }
+            broadcast();
+        }
+    }
+
+    void LobbyRoom::seatOnNamedHand(std::size_t row) {
+        LobbySlotState& slot = m_state.slots[row];
+        const auto hand = std::ranges::find_if(m_state.savedHands, [&](const net::LobbySavedHand& saved) {
+            return saved.name == slot.name && !locationHeld(m_state, row, saved.hand);
+        });
+        if (hand != m_state.savedHands.end()) {
+            setSavedHand(slot, &*hand);
+        }
     }
 
     bool LobbyRoom::addPeer(net::Transport& transport, net::PeerId peer) {
@@ -167,6 +265,10 @@ namespace kr::host {
                 accepted = join(peer, *joining);
             } else if (const auto* request = std::get_if<net::LobbyRequest>(&message)) {
                 accepted = apply(peer, *request);
+                // The caller supplies the save metadata before any visible lobby change.
+                if (accepted && request->kind == net::LobbyRequestKind::SetSave) {
+                    return;
+                }
             } else if (const auto* post = std::get_if<net::LobbyChatPost>(&message)) {
                 accepted = relay(peer, *post);
             }
@@ -227,6 +329,9 @@ namespace kr::host {
                                .name = joining.name,
                                .flag = joining.flag,
                                .ready = peer == m_owner};
+        if (m_save) {
+            seatOnNamedHand(static_cast<std::size_t>(open - m_state.slots.begin()));
+        }
         m_joinOrder.push_back(peer);
         if (!m_owner) {
             setOwner(peer);
@@ -272,14 +377,14 @@ namespace kr::host {
         case net::LobbyRequestKind::SetReady: {
             const bool ready = request.value == 1;
             if (owner || request.value > 1 || slot.ready == ready ||
-                (ready && (!m_map || slot.mapBytesTotal != 0))) {
+                (ready && ((!m_map && !m_save) || slot.mapBytesTotal != 0))) {
                 return false;
             }
             slot.ready = ready;
             return true;
         }
         case net::LobbyRequestKind::MapMissing:
-            if (owner || !m_map || request.value == 0 ||
+            if (owner || (!m_map && !m_save) || request.value == 0 ||
                 (slot.mapBytesTotal == request.value && slot.mapBytesDone == 0)) {
                 return false;
             }
@@ -304,6 +409,18 @@ namespace kr::host {
     bool LobbyRoom::applyRowEdit(std::size_t row, const net::LobbyRequest& request, bool byOwner) {
         LobbySlotState& slot = m_state.slots[row];
         const std::uint32_t value = request.value;
+        if (m_save) {
+            if (request.kind != net::LobbyRequestKind::SetLocation || value == slot.location) {
+                return false;
+            }
+            const auto hand = std::ranges::find(m_state.savedHands, value, &net::LobbySavedHand::hand);
+            if (value != net::kRandomLocation &&
+                (hand == m_state.savedHands.end() || locationHeld(m_state, row, value))) {
+                return false;
+            }
+            setSavedHand(slot, hand != m_state.savedHands.end() ? &*hand : nullptr);
+            return true;
+        }
         switch (request.kind) {
         case net::LobbyRequestKind::SetLocation: {
             const bool onMap = m_map && value <= 0xFFU &&
@@ -348,7 +465,7 @@ namespace kr::host {
         switch (request.kind) {
         case net::LobbyRequestKind::SetSlotKind: {
             // Open and Closed only: a Human row is made by a join, and the room has no computer slots.
-            if (!rowValid || isHuman(m_state.slots[request.row]) ||
+            if (m_save || !rowValid || isHuman(m_state.slots[request.row]) ||
                 request.value > static_cast<std::uint32_t>(LobbySlotKind::Closed) ||
                 m_state.slots[request.row].kind == static_cast<LobbySlotKind>(request.value)) {
                 return false;
@@ -356,6 +473,12 @@ namespace kr::host {
             m_state.slots[request.row] = LobbySlotState{.kind = static_cast<LobbySlotKind>(request.value)};
             return true;
         }
+        case net::LobbyRequestKind::SetSave:
+            if (std::ranges::find(m_state.offeredSaves, request.text) == m_state.offeredSaves.end()) {
+                return false;
+            }
+            m_saveRequest = request.text;
+            return true;
         case net::LobbyRequestKind::SetMap: {
             std::optional<LobbyMap> map;
             if (!request.text.empty()) {
@@ -364,9 +487,26 @@ namespace kr::host {
                     return false;
                 }
             }
-            if (request.text == m_state.mapKey && (!map || map->hash == m_state.mapHash)) {
+            if (!m_save && !m_saveRequest && request.text == m_state.mapKey &&
+                (!map || map->hash == m_state.mapHash)) {
                 return false;
             }
+            if (m_save) {
+                m_save.reset();
+                m_state.saveName.clear();
+                m_state.saveTick = 0;
+                m_state.savedHands.clear();
+                m_state.fightMode = false;
+                m_state.speedStep = 0;
+                for (LobbySlotState& slot : m_state.slots) {
+                    if (isHuman(slot)) {
+                        setSavedHand(slot, nullptr);
+                    } else {
+                        slot = LobbySlotState{};
+                    }
+                }
+            }
+            m_saveRequest.reset();
             m_map = std::move(map);
             m_state.mapKey = request.text;
             m_state.mapHash = m_map ? m_map->hash : 0;
@@ -385,7 +525,7 @@ namespace kr::host {
             const bool fight = (request.value & kFightBit) != 0;
             const bool fog = (request.value & kFogBit) != 0;
             const auto speed = static_cast<std::uint8_t>(request.value >> kSpeedShift);
-            if ((request.value & ~kOptionBits) != 0 || speed > net::kMaxLobbySpeedStep ||
+            if (m_save || (request.value & ~kOptionBits) != 0 || speed > net::kMaxLobbySpeedStep ||
                 (fight == m_state.fightMode && fog == m_state.fog && speed == m_state.speedStep)) {
                 return false;
             }
@@ -398,7 +538,7 @@ namespace kr::host {
         case net::LobbyRequestKind::SetFlags: {
             const bool hostSets = (request.value & kHostSetsBit) != 0;
             const bool randomize = (request.value & kRandomizeBit) != 0;
-            if ((request.value & ~kFlagBits) != 0 ||
+            if (m_save || (request.value & ~kFlagBits) != 0 ||
                 (hostSets == m_state.hostDoesSetup && randomize == m_state.randomizeTeamLocations)) {
                 return false;
             }
@@ -443,7 +583,8 @@ namespace kr::host {
     }
 
     bool LobbyRoom::start() {
-        if (!m_map) {
+        // A pending selection may replace this map, and a saved match needs its original world and turns.
+        if (m_saveRequest || m_save || !m_map) {
             return false;
         }
         std::vector<std::uint8_t> free = m_map->humanLocations;
@@ -641,6 +782,9 @@ namespace kr::host {
     }
 
     void LobbyRoom::setOwner(std::optional<net::PeerId> peer) {
+        if (m_owner != peer) {
+            m_saveRequest.reset();
+        }
         m_owner = peer;
         m_state.owner = peer.value_or(0);
         if (const std::optional<std::size_t> row = peer ? rowOf(*peer) : std::nullopt) {
@@ -661,6 +805,9 @@ namespace kr::host {
     }
 
     void LobbyRoom::broadcast() {
+        if (started()) {
+            return;
+        }
         ++m_state.version;
         const net::Message message = net::LobbyStateMsg{.state = m_state};
         for (const LobbySlotState& slot : m_state.slots) {

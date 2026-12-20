@@ -28,6 +28,20 @@ namespace kr::host {
     // Finds a map by the key a SetMap request names; none for an unknown key.
     using LobbyMapLookup = std::function<std::optional<LobbyMap>(std::string_view key)>;
 
+    // Parsed network save metadata supplied by the caller, with the original match seed, speed in tenths
+    // of normal speed, and input delay in ticks. Hands are the saved humans in file order.
+    struct LobbySave {
+        std::string name{};
+        std::uint64_t tick = 0;
+        std::string mapKey{};
+        std::uint32_t mapHash = 0;
+        bool fightMode = false;
+        std::uint8_t speedTenths = net::kMinSpeedTenths;
+        std::uint8_t inputDelay = net::kMinInputDelay;
+        std::uint64_t seed = 0;
+        std::vector<net::LobbySavedHand> hands{};
+    };
+
     // Chooses the input delay D of a match at Start, in ticks, for the speed it starts at (tenths of a
     // multiplier) and its human peers in row order. A value outside [net::kMinInputDelay,
     // net::kMaxInputDelay] is clamped into it.
@@ -74,7 +88,8 @@ namespace kr::host {
     // from the entropy. Start also gives every human who chose no colour a distinct palette index nobody
     // holds (none on a map that blocks colours: each shows the map's own). Owner only: map, options, slot
     // kinds (Open or Closed, never Human: the room has no computer slots), kick, ban, promote, start. A new
-    // map or new options take back every guest's ready, a new map puts every location back to Random. Chat:
+    // map or new options take back every guest's ready, a new map puts every location back to Random.
+    // In save mode the save fixes the setup and the room seats humans on saved hands. Chat:
     // All to every joined peer, Team to the sender's team (team 0: the sender only), Whisper to the target
     // and the sender, Spectators to the sender only (the room has no spectator seats). A refused request
     // changes and sends nothing.
@@ -118,6 +133,26 @@ namespace kr::host {
         // Allows or refuses the owner's Promote (allowed until set). A room hosted in a player's game refuses
         // it: the match runs on that machine, so its owner has to stay the host's own player.
         void setPromoteAllowed(bool allowed) noexcept { m_promoteAllowed = allowed; }
+
+        // Replaces the offered names in display order and broadcasts changes while the room is open.
+        // Empty and overlong names are ignored, and only the first net::kMaxOfferedSaves valid names are
+        // kept.
+        void setOfferedSaves(std::vector<std::string> names);
+
+        // Takes the latest pending SetSave name once. The caller reads the save and answers with
+        // enterSaveMode or refuseSave.
+        [[nodiscard]] std::optional<std::string> takeSaveRequest();
+
+        // Enters save mode and broadcasts the new state. Returns false without changing the state for a
+        // started room, invalid metadata, too many saved hands for the room, or too many seated humans.
+        [[nodiscard]] bool enterSaveMode(LobbySave save);
+
+        // Drops an unreadable save from the offerings and broadcasts while the room is open if it was
+        // offered.
+        void refuseSave(std::string name);
+
+        // The metadata of the chosen save, if in save mode.
+        [[nodiscard]] const std::optional<LobbySave>& saveDescription() const noexcept { return m_save; }
 
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
         // across all transports. `transport` must outlive the room and the Host it is handed over to. Returns
@@ -199,6 +234,7 @@ namespace kr::host {
         [[nodiscard]] bool applyRowEdit(std::size_t row, const net::LobbyRequest& request, bool byOwner);
         [[nodiscard]] bool applyOwnerOnly(const net::LobbyRequest& request);
         [[nodiscard]] bool start();
+        void seatOnNamedHand(std::size_t row);
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
         void dropPeer(net::PeerId peer);
         void dropAndReport(net::PeerId peer, net::DisconnectReason reason);
@@ -215,6 +251,8 @@ namespace kr::host {
         std::uint64_t m_entropy;
         RejoinKeySource m_keySource;
         std::optional<LobbyMap> m_map;
+        std::optional<LobbySave> m_save;
+        std::optional<std::string> m_saveRequest;
         net::LobbyState m_state;
         std::vector<Peer> m_peers;            // in registration order
         std::vector<net::PeerId> m_joinOrder; // the seated peers, in the order they joined

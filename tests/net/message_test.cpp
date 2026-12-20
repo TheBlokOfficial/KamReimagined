@@ -238,6 +238,26 @@ namespace {
                 .world = {std::byte{1}, std::byte{2}, std::byte{3}}};
     }
 
+    LobbyState savedLobbyState() {
+        LobbyState state = sampleLobbyState();
+        state.saveName = std::string(kMaxLobbyText, 's');
+        state.saveTick = 0x1'0000'0002ULL;
+        for (std::uint8_t hand = 0; hand < kr::sim::kMaxPlayers; ++hand) {
+            state.savedHands.push_back(
+                {.hand = hand,
+                 .location = static_cast<std::uint8_t>(kr::sim::kMaxPlayers - 1 - hand),
+                 .name = std::string(kMaxLobbyText, 'h')});
+        }
+        state.savedHands.back().team = kMaxLobbyTeam;
+        state.savedHands.back().color = kMaxLobbyColor;
+        state.savedHands.back().inMatch = true;
+        for (std::size_t i = 0; i < kMaxOfferedSaves; ++i) {
+            const std::string prefix = std::to_string(i);
+            state.offeredSaves.push_back(prefix + std::string(kMaxLobbyText - prefix.size(), 'o'));
+        }
+        return state;
+    }
+
     std::vector<Message> lobbyMessages() {
         MatchStart lowest = sampleMatchStart();
         lowest.inputDelay = kMinInputDelay;
@@ -267,6 +287,7 @@ namespace {
                 LobbyRequest{.kind = LobbyRequestKind::MapMissing, .value = 786432},
                 LobbyRequest{.kind = LobbyRequestKind::MapProgress, .value = 3072},
                 LobbyRequest{.kind = LobbyRequestKind::SetFlags, .value = 3},
+                LobbyRequest{.kind = LobbyRequestKind::SetSave, .text = "Saved match"},
                 LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 2, .text = "hello"},
                 LobbyStateMsg{.state = sampleLobbyState()},
                 LobbyStateMsg{},
@@ -323,6 +344,10 @@ namespace {
             writer.writeU32(0);
             writer.writeU32(0);
         }
+        writer.writeString("");
+        writer.writeU64(0);
+        writer.writeU8(0);
+        writer.writeU8(0);
         return writer.takeBuffer();
     }
 
@@ -362,6 +387,59 @@ TEST_CASE("lobby fields keep their values through a round trip", "[net]") {
     CHECK(backStart.slots[0].peer == 4);
 }
 
+TEST_CASE("lobby save requests and lobby save fields round trip at their bounds", "[net]") {
+    const LobbyState state = savedLobbyState();
+    const auto request =
+        decodeMessage(bytesOf(LobbyRequest{.kind = LobbyRequestKind::SetSave, .text = state.saveName}));
+    REQUIRE(request.has_value());
+    CHECK(std::get<LobbyRequest>(*request).kind == LobbyRequestKind::SetSave);
+    CHECK(std::get<LobbyRequest>(*request).text == state.saveName);
+
+    const auto decoded = decodeMessage(bytesOf(LobbyStateMsg{.state = state}));
+    REQUIRE(decoded.has_value());
+    const LobbyState& back = std::get<LobbyStateMsg>(*decoded).state;
+    CHECK(back.saveName == state.saveName);
+    CHECK(back.saveTick == state.saveTick);
+    CHECK(back.offeredSaves == state.offeredSaves);
+    REQUIRE(back.savedHands.size() == kr::sim::kMaxPlayers);
+    for (std::size_t i = 0; i < back.savedHands.size(); ++i) {
+        const auto& expected = state.savedHands[i];
+        const auto& hand = back.savedHands[i];
+        CHECK(hand.hand == expected.hand);
+        CHECK(hand.location == expected.location);
+        CHECK(hand.name == expected.name);
+        CHECK(hand.team == expected.team);
+        CHECK(hand.color == expected.color);
+        CHECK(hand.inMatch == expected.inMatch);
+    }
+}
+
+TEST_CASE("lobby save lists over their bounds are refused", "[net]") {
+    LobbyState state = savedLobbyState();
+    SECTION("too many saved hands") {
+        state.savedHands.push_back({});
+    }
+    SECTION("too many offered saves") {
+        state.offeredSaves.push_back("one more");
+    }
+    SECTION("save name too long") {
+        state.saveName.push_back('x');
+    }
+    SECTION("saved owner name too long") {
+        state.savedHands.back().name.push_back('x');
+    }
+    SECTION("offered save name too long") {
+        state.offeredSaves.back().push_back('x');
+    }
+    SECTION("saved hand id out of range") {
+        state.savedHands.back().hand = kr::sim::kMaxPlayers;
+    }
+    SECTION("saved map location out of range") {
+        state.savedHands.back().location = kr::sim::kMaxPlayers;
+    }
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyStateMsg{.state = state})).has_value());
+}
+
 TEST_CASE("every strict prefix and a trailing byte of a lobby message are refused", "[net]") {
     for (const Message& message : lobbyMessages()) {
         std::vector<std::byte> bytes = bytesOf(message);
@@ -399,7 +477,7 @@ TEST_CASE("a lobby text over the bound is refused", "[net]") {
 }
 
 TEST_CASE("a lobby enum or a team or colour out of range is refused", "[net]") {
-    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(16)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyRequest{.kind = static_cast<LobbyRequestKind>(17)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatPost{.mode = static_cast<LobbyChatMode>(4)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.mode = static_cast<LobbyChatMode>(4)})).has_value());
 
@@ -482,7 +560,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(RejoinRefused{})[1] == std::byte{23});
     CHECK(bytesOf(PeerStatus{})[1] == std::byte{24});
     CHECK(bytesOf(DropRequest{})[1] == std::byte{25});
-    CHECK(kProtocolVersion == 12);
+    CHECK(kProtocolVersion == 13);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {

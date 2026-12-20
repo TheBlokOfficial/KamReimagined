@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 12;
+    inline constexpr std::uint8_t kProtocolVersion = 13;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -39,6 +39,7 @@ namespace kr::net {
     // Lobby limits enforced on decode; a longer string or a larger count is malformed input.
     inline constexpr std::size_t kMaxLobbySlots = 12;
     inline constexpr std::size_t kMaxLobbyText = 255;
+    inline constexpr std::size_t kMaxOfferedSaves = 64;
 
     // The start location of a slot the host has not resolved yet.
     inline constexpr std::uint8_t kRandomLocation = 0xFF;
@@ -64,8 +65,9 @@ namespace kr::net {
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
 
     // One row of the lobby as the host broadcasts it. `peer` is meaningful for Human rows only. `location` is
-    // a 0-based map location (the hand it plays) or kRandomLocation. `mapBytesDone` / `mapBytesTotal`
-    // describe a map download in progress; a total of 0 means the peer has the map.
+    // a 0-based map location in map mode (kRandomLocation to leave it to Start), or a saved hand id in save
+    // mode (kRandomLocation for no hand). `mapBytesDone` / `mapBytesTotal` describe a map download in
+    // progress; a total of 0 means the peer has the map.
     struct LobbySlotState {
         LobbySlotKind kind = LobbySlotKind::Open;
         std::uint32_t peer = 0;
@@ -77,6 +79,17 @@ namespace kr::net {
         bool ready = false;
         std::uint32_t mapBytesDone = 0;
         std::uint32_t mapBytesTotal = 0;
+    };
+
+    // One saved human hand, with its zero-based map location, saved owner name and fixed team and colour.
+    // `inMatch` marks a hand that still had a participating human at the saved tick.
+    struct LobbySavedHand {
+        std::uint8_t hand = 0;
+        std::uint8_t location = 0;
+        std::string name{};
+        std::uint8_t team = 0;
+        std::uint8_t color = 0;
+        bool inMatch = false;
     };
 
     // The host-owned lobby snapshot, rebroadcast on every change; `version` grows with each change so a peer
@@ -94,6 +107,10 @@ namespace kr::net {
         bool randomizeTeamLocations = false;
         bool locked = false; // the room asks for a password
         std::vector<LobbySlotState> slots{};
+        std::string saveName{}; // empty in map mode
+        std::uint64_t saveTick = 0;
+        std::vector<LobbySavedHand> savedHands{}; // at most sim::kMaxPlayers
+        std::vector<std::string> offeredSaves{};  // at most kMaxOfferedSaves, in host display order
     };
 
     // A new peer introduces itself to the lobby. `label` is the peer's build label, `rulesFingerprint` the
@@ -108,7 +125,7 @@ namespace kr::net {
 
     enum class LobbyRequestKind : std::uint8_t {
         TakeSlot,    // the sender takes row `row`
-        SetLocation, // value = location number or kRandomLocation
+        SetLocation, // value = map location or saved hand id, or kRandomLocation
         SetTeam,     // value = team
         SetColor,    // value = colour
         SetReady,    // value = 0 or 1
@@ -125,10 +142,11 @@ namespace kr::net {
         SetFlags,    // owner only; value bit 0 = the host configures the players, bit 1 = random locations
                      // within teams
         SetPassword, // owner only; text = the password, "" unlocks the room
+        SetSave,     // owner only; text = an offered save name
     };
 
     // A peer's request to the host, validated against the state there. `row` and `value` are read per kind;
-    // `text` is used by SetMap only.
+    // `text` is read by SetMap, SetPassword and SetSave.
     struct LobbyRequest {
         LobbyRequestKind kind = LobbyRequestKind::TakeSlot;
         std::uint8_t row = 0;
@@ -342,7 +360,7 @@ namespace kr::net {
     // Empty for malformed input: wrong version, unknown kind, truncated, trailing bytes, a command block that
     // does not decode, an Intent whose block is not exactly one command, a bundle whose ack count differs
     // from its command count, a bundle command whose hand is neither below sim::kMaxPlayers nor sim::kNoHand,
-    // a lobby string or slot list over its bound, an enum or a team/colour/speed-step
+    // a lobby string or list over its bound, an enum or a team/colour/speed-step
     // value out of range, a slot location or hand not below sim::kMaxPlayers (a lobby slot's location may
     // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots, an inputDelay or
     // speedTenths outside its range, a snapshot with more than sim::kMaxPlayers hands or more than

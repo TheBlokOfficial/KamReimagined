@@ -23,6 +23,7 @@ namespace {
 
     using kr::host::LobbyMap;
     using kr::host::LobbyRoom;
+    using kr::host::LobbySave;
     using namespace kr::net;
 
     constexpr PeerId kRoomId = 100;
@@ -101,6 +102,21 @@ namespace {
         Client guest{kGuest};
         LobbyRoom room;
     };
+
+    LobbySave savedMatch() {
+        return {
+            .name = "Saved match",
+            .tick = 0x1'0000'0002ULL,
+            .mapKey = "Maps/Two",
+            .mapHash = kTwoHash,
+            .fightMode = true,
+            .speedTenths = 17,
+            .inputDelay = 5,
+            .seed = 0xA'1234'5678ULL,
+            .hands = {{.hand = 0, .location = 1, .name = "Owner", .team = 2, .color = 7, .inMatch = true},
+                      {.hand = 4, .location = 0, .name = "Returning", .team = 3, .color = 9, .inMatch = true},
+                      {.hand = 9, .location = 2, .name = "Departed", .team = 3, .color = 10}}};
+    }
 
     LobbyState lastState(const std::vector<Message>& messages) {
         REQUIRE(!messages.empty());
@@ -198,6 +214,109 @@ TEST_CASE("lobby room refuses owner-only requests from a guest and sends nothing
     CHECK_FALSE(fixture.room.started());
     CHECK(fixture.owner.received().empty());
     CHECK(fixture.guest.received().empty());
+}
+
+TEST_CASE("a lobby save fixes the setup and seats humans by saved owner name", "[host]") {
+    Room fixture;
+    const LobbySave save = savedMatch();
+    fixture.readyGuestOnMap();
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 3)));
+    fixture.room.setOfferedSaves({save.name});
+    CHECK(lastState(fixture.guest.received()).offeredSaves == std::vector{save.name});
+
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSave, 0, 0, save.name)));
+    CHECK(fixture.room.takeSaveRequest() == save.name);
+    CHECK_FALSE(fixture.room.takeSaveRequest().has_value());
+    REQUIRE(fixture.room.enterSaveMode(save));
+    const LobbyState state = lastState(fixture.guest.received());
+    CHECK(state.saveName == save.name);
+    CHECK(state.saveTick == save.tick);
+    CHECK(state.mapKey == save.mapKey);
+    CHECK(state.mapHash == save.mapHash);
+    CHECK(state.fightMode);
+    CHECK(state.speedStep == 7);
+    REQUIRE(fixture.room.saveDescription().has_value());
+    CHECK(fixture.room.saveDescription()->inputDelay == save.inputDelay);
+    CHECK(fixture.room.saveDescription()->seed == save.seed);
+    CHECK_FALSE(state.hostDoesSetup);
+    CHECK_FALSE(state.randomizeTeamLocations);
+    REQUIRE(state.savedHands.size() == 3);
+    CHECK(state.savedHands[0].location == 1);
+    CHECK_FALSE(state.savedHands[2].inMatch);
+    CHECK(state.slots[0].location == 0);
+    CHECK(state.slots[0].team == 2);
+    CHECK(state.slots[0].color == 7);
+    CHECK(state.slots[0].ready);
+    CHECK(state.slots[1].location == kRandomLocation);
+    CHECK_FALSE(state.slots[1].ready);
+    CHECK(state.slots[2].kind == LobbySlotKind::Open);
+    CHECK(std::ranges::all_of(std::span(state.slots).subspan(3),
+                              [](const LobbySlotState& slot) { return slot.kind == LobbySlotKind::Closed; }));
+
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 0)));
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 1)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 9)));
+    CHECK(fixture.room.state().slots[1].location == 9);
+    CHECK(fixture.room.state().slots[1].team == 3);
+    CHECK(fixture.room.state().slots[1].color == 10);
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 0, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetColor, 0, 5)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 0)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 3)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSlotKind, 3)));
+
+    constexpr PeerId returning = 3;
+    Client joiner(returning);
+    REQUIRE(fixture.room.addPeer(*joiner.link.first, returning));
+    REQUIRE(fixture.ask(joiner, LobbyJoin{.name = "Returning"}));
+    CHECK(lastState(joiner.received()).slots[2].location == 4);
+    REQUIRE(fixture.ask(joiner, request(LobbyRequestKind::SetReady, 2, 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
+    CHECK_FALSE(fixture.room.started());
+
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    const LobbyState& map = fixture.room.state();
+    CHECK(map.saveName.empty());
+    CHECK(map.saveTick == 0);
+    CHECK(map.savedHands.empty());
+    CHECK(map.offeredSaves == std::vector{save.name});
+    CHECK(map.slots[0].location == kRandomLocation);
+    CHECK(map.slots[0].color == 0);
+    CHECK(map.slots[3].kind == LobbySlotKind::Open);
+    CHECK_FALSE(fixture.room.saveDescription().has_value());
+}
+
+TEST_CASE("the room refuses unavailable saves and saves with too few seats", "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    const LobbySave save = savedMatch();
+    fixture.room.setOfferedSaves({save.name, "Unreadable"});
+    const auto refusedBefore = fixture.room.refused();
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetSave, 0, 0, save.name)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSave, 0, 0, "Not offered")));
+    CHECK(fixture.room.refused() == refusedBefore + 2);
+    CHECK_FALSE(fixture.room.takeSaveRequest().has_value());
+
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSave, 0, 0, "Unreadable")));
+    CHECK(fixture.room.takeSaveRequest() == "Unreadable");
+    fixture.room.refuseSave("Unreadable");
+    CHECK(lastState(fixture.guest.received()).offeredSaves == std::vector{save.name});
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSave, 0, 0, "Unreadable")));
+
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSave, 0, 0, save.name)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
+    CHECK_FALSE(fixture.room.started());
+    CHECK(fixture.room.takeSaveRequest() == save.name);
+    LobbySave tooSmall = save;
+    tooSmall.hands.resize(1);
+    const auto version = fixture.room.state().version;
+    CHECK_FALSE(fixture.room.enterSaveMode(std::move(tooSmall)));
+    CHECK(fixture.room.state().version == version);
+    CHECK(fixture.room.state().saveName.empty());
+    CHECK(fixture.room.state().offeredSaves == std::vector{save.name});
 }
 
 TEST_CASE("lobby room lets a peer edit only its own row, a guest only while not ready", "[host]") {
