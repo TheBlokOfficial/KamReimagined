@@ -29,6 +29,26 @@ namespace kr::host {
         return turns;
     }
 
+    content::SavedTurns saveGuestTurns(const TurnInbox& inbox, std::uint32_t delay, std::uint64_t tick) {
+        content::SavedTurns turns{.delay = delay, .sealedAhead = 0, .sealed = {}, .waiting = {}};
+        // The host sends its turns in key order, so a kept turn after a gap can only follow a broken link;
+        // it is left out with the missing one, and the loaded match's host seals the keys from the gap on.
+        for (const auto& [key, bundle] : inbox.keptBundles()) {
+            if (key <= tick) {
+                continue;
+            }
+            if (key != tick + 1 + turns.sealedAhead ||
+                turns.sealedAhead + 1 >= content::kMaxSavedTurnsAhead) {
+                break;
+            }
+            ++turns.sealedAhead;
+            if (!bundle.commands.empty()) {
+                turns.sealed.push_back({.tick = key, .commands = sim::encodeCommands(bundle.commands)});
+            }
+        }
+        return turns;
+    }
+
     RestoredTurns restoreTurns(const content::SavedTurns& turns, std::uint64_t tick) {
         RestoredTurns restored{.scheduler = TurnScheduler(turns.delay, tick + 1 + turns.sealedAhead),
                                .inbox = TurnInbox(tick + 1)};

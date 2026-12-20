@@ -35,6 +35,8 @@ namespace kr::game {
         std::uint8_t localHand = 0;                                  // the hand of this guest's slot
         std::optional<sim::TilePos> startTile;                       // that hand's camera start
         std::string mapPath;                                         // this machine's copy of the map
+        std::string mapName;                                         // its file name, for a save's header
+        content::MissionMode mode = content::MissionMode::Build;     // the snapshot's
         std::uint32_t inputDelay = 1;                                // the MatchStart's D
         int speedTenths = host::kNormalSpeed;                        // the MatchStart's speed
     };

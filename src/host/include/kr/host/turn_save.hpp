@@ -17,6 +17,16 @@ namespace kr::host {
     [[nodiscard]] content::SavedTurns saveTurns(const TurnScheduler& scheduler, const TurnInbox& inbox,
                                                 std::uint64_t tick);
 
+    // The turns a guest's save carries beside its world at tick `tick`, the world's tickCount(), from the
+    // guest's inbox alone: a guest has no scheduler, so the D is `delay` (its MatchStart's, 1 to
+    // content::kMaxSavedTurnDelay) and no intent is waiting. Call it after the inbox took turn `tick` into
+    // the world's queue when it held that turn (nextKey() then tick + 1, so the key never reaches the
+    // sealed list); a guest without it (nextKey() == tick) saves the world as is, and the loaded match runs
+    // tick `tick` with no commands. sealedAhead counts the turns kept for tick + 1 onward without a gap,
+    // at most content::kMaxSavedTurnsAhead - 1; a turn after a gap or past that bound is left out.
+    [[nodiscard]] content::SavedTurns saveGuestTurns(const TurnInbox& inbox, std::uint32_t delay,
+                                                     std::uint64_t tick);
+
     struct RestoredTurns {
         TurnScheduler scheduler;
         TurnInbox inbox;

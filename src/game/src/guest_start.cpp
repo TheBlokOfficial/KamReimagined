@@ -94,6 +94,8 @@ namespace kr::game {
                                              .localHand = hand,
                                              .startTile = unpacked->startTiles[hand],
                                              .mapPath = std::move(setup.mapPath),
+                                             .mapName = std::move(setup.mapName),
+                                             .mode = unpacked->mode,
                                              .inputDelay = start.inputDelay,
                                              .speedTenths = start.speedTenths},
                          .failure = net::StartFailedReason::Other,

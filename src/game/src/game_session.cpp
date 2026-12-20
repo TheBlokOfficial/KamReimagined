@@ -260,15 +260,20 @@ namespace kr::game {
     }
 
     void GameSession::sealForSave() {
+        const auto acked = [this](std::uint32_t seq) { dropInFlight(seq); };
         if (!m_host) {
+            // A guest seals nothing, but turn T must go into the world: the save's turns block starts after
+            // T, so a held turn T left in the inbox would be lost.
+            pacer().enqueueDueTurn(m_world, acked);
             return;
         }
-        pacer().sealForSave(m_world, [this](std::uint32_t seq) { dropInFlight(seq); });
+        pacer().sealForSave(m_world, acked);
     }
 
     content::SavedTurns GameSession::savedTurns() const {
         if (!m_host) {
-            return {};
+            return host::saveGuestTurns(m_inbox, m_networkStart ? m_networkStart->inputDelay : 1U,
+                                        m_world.tickCount());
         }
         return host::saveTurns(m_host->scheduler(), m_inbox, m_world.tickCount());
     }

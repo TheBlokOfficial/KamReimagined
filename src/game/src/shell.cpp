@@ -1119,17 +1119,31 @@ namespace kr::game {
         if (m_remote->takeReturn()) {
             // The host's room state follows on this link and reaches the lobby page through remoteLobbyFrame.
             m_log.log(core::LogLevel::Info, "the host returned the match to the lobby");
+            // The guest's own paused, at its own tick; the lobby loads the host's.
+            if (const std::string name(kPausedSaveName); !m_match->saveNamed(name)) {
+                m_log.log(core::LogLevel::Warning, "cannot write the save {}", name);
+            }
             closeMatch();
             m_menu->returnToLobby(m_remote->players());
             return Transition::none();
         }
         passTurnsToMatch();
-        if (const auto* error = std::get_if<GuestMatchError>(&update)) {
+        const auto* wait = std::get_if<WaitMode>(&update);
+        // The host-lost autosave, from which a guest can host the match on: once when the link is lost
+        // (before a reconnect, which may still succeed) and when the host quit on purpose (610). A refusal
+        // writes none: this player was put out of the match. A link that cannot come back after a
+        // Reconnecting wait was saved when the wait began.
+        const bool linkLost = wait != nullptr && *wait == WaitMode::Reconnecting &&
+                              m_match->waitMode() != WaitMode::Reconnecting;
+        const auto* error = std::get_if<GuestMatchError>(&update);
+        if (linkLost || (error != nullptr && *error == GuestMatchError::HostQuit)) {
+            m_match->autosaveNow();
+        }
+        if (error != nullptr) {
             std::string text = guestMatchErrorText(m_ui->texts(), *error, m_remote->hostName());
             m_log.log(core::LogLevel::Info, "lost the host during the match: {}", text);
             return Transition::showError(std::move(text));
         }
-        const auto* wait = std::get_if<WaitMode>(&update);
         m_match->setWaitMode(wait != nullptr ? *wait : WaitMode::Others);
         for (const std::uint8_t hand : m_match->takeGuestDrops()) {
             m_remote->requestDrop(hand);
@@ -1256,12 +1270,26 @@ namespace kr::game {
         m_matchFromLobby = false;
         m_matchCampaign.reset();
         m_saveTemplate.reset();
+        // A guest saves its own match too, so that after a lost host one of the guests can host it on.
+        if (m_rulesFingerprint) {
+            content::SaveFile& save = m_saveTemplate.emplace();
+            save.header.rulesFingerprint = *m_rulesFingerprint;
+            save.header.mapName = match.mapName;
+            save.header.mapPath = storeMapPath(match.mapPath, mapRoots(m_options));
+            save.header.mode = match.mode;
+            save.header.localHand = match.localHand;
+            save.session.playerColors = match.playerColors;
+            save.session.look = match.look; // before the session takes it
+            save.session.seed = match.world.seed();
+            save.session.localHand = match.localHand;
+            save.session.mode = match.mode;
+        }
         // No controllers: the host runs the computer hands and sends their commands with its turns.
         enterMatch(std::move(match.world), std::move(match.look), match.playerColors, match.localHand,
                    nullptr, {}, std::nullopt, match.mapPath, {}, match.startTile, match.inputDelay,
                    match.speedTenths,
                    GameSession::GuestLink{.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
-                   std::nullopt, std::move(match.inbox));
+                   *m_remote->start(), std::move(match.inbox));
         std::array<std::string, sim::kMaxPlayers> names;
         for (const net::MatchStartSlot& slot : m_remote->start()->slots) {
             if (slot.hand < names.size()) {
