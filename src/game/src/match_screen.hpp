@@ -105,6 +105,9 @@ namespace kr::game {
             static const std::string kNone;
             return hand < m_playerNames.size() ? m_playerNames[hand] : kNone;
         }
+        // Appends a UI notice for the hand. The game text id must take one %s for the player's name.
+        // The row is part of the saved session UI and stays outside deterministic world state.
+        void postPlayerNotice(std::uint8_t hand, std::uint32_t text);
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).

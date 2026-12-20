@@ -200,6 +200,8 @@ namespace kr::game {
             m_waited = std::move(waiting->hands);
         } else if (const auto* speed = std::get_if<net::GameSpeed>(&*message)) {
             m_hostSpeed = static_cast<int>(speed->tenths);
+        } else if (const auto* status = std::get_if<net::PeerStatus>(&*message)) {
+            m_status.push_back(*status);
         } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
             if (!m_desync) {
                 m_desync = *desync;
@@ -222,6 +224,7 @@ namespace kr::game {
             // bundle still held here belongs to an earlier match; its keys would read as this one's turns.
             m_turns.clear();
             m_desync.reset();
+            m_status.clear();
             m_waited.clear();
             m_snapshot.reset();
             m_snapshotTaken = false;

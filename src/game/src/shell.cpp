@@ -66,7 +66,24 @@ namespace kr::game {
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
+        constexpr std::uint32_t kReconnectedText = 741;    // "%s has reconnected"
         constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game", log only
+
+        void postPeerNotices(MatchScreen& match, const std::vector<net::PeerStatus>& statuses) {
+            for (const net::PeerStatus& status : statuses) {
+                switch (status.status) {
+                case net::PeerPresence::Lost:
+                    match.postPlayerNotice(status.hand, kLostConnectionText);
+                    break;
+                case net::PeerPresence::Returned:
+                    match.postPlayerNotice(status.hand, kReconnectedText);
+                    break;
+                case net::PeerPresence::Left:
+                    // The turn that removes the hand from the match supplies the quit notice.
+                    break;
+                }
+            }
+        }
 
         // Why a player could not load a network start, for the lobby's chat line; Remake has no text for it.
         std::string_view startFailureText(net::StartFailedReason reason) {
@@ -302,6 +319,7 @@ namespace kr::game {
                     }
                 }
                 serviceRouter();
+                postPeerNotices(*m_match, m_router->takeStatus());
                 m_match->setPeerRtt(m_router->matchRttMs());
                 // The change the last frame's ticks or speed key made; a frame late in the log only.
                 if (const std::uint32_t delay = m_match->matchHost().scheduler().delay();
@@ -1032,6 +1050,7 @@ namespace kr::game {
         for (net::TurnBundle& bundle : m_remote->takeTurns()) {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
         }
+        postPeerNotices(*m_match, m_remote->takeStatus());
         m_match->setGuestWaited(m_remote->waitedHands());
         if (const std::optional<int> speed = m_remote->hostSpeed()) {
             m_match->setGuestSpeed(*speed);

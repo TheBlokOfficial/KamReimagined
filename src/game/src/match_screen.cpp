@@ -417,11 +417,16 @@ namespace kr::game {
             std::array<NoticeRow, NoticeLog::kCapacity> rows{};
             for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
                 const NoticeLog::Entry& entry = m_notices.entries()[i];
+                std::string argument;
+                if (entry.isOutcome()) {
+                    const auto hand = static_cast<std::uint8_t>(entry.tile.x);
+                    argument = playerName(hand);
+                    if (argument.empty()) {
+                        argument = handOwnerName(hand, viewHand(), m_ui->panel().texts());
+                    }
+                }
                 rows[i] = {.text = entry.text,
-                           .argument = entry.isOutcome()
-                                           ? handOwnerName(static_cast<std::uint8_t>(entry.tile.x),
-                                                           viewHand(), m_ui->panel().texts())
-                                           : std::string(),
+                           .argument = std::move(argument),
                            .group = entry.house.empty(),
                            .read = entry.read};
             }
@@ -662,6 +667,10 @@ namespace kr::game {
         }
     }
 
+    void MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text) {
+        m_notices.addOutcome(hand, text);
+    }
+
     // After the ticks, whose events it takes; the selection is validated only after the events
     // that may have removed its units.
     void MatchScreen::phaseEvents() {
@@ -677,11 +686,11 @@ namespace kr::game {
         if (m_ui != nullptr && m_session.multiplayer()) {
             for (const sim::WorldEvent& event : m_session.frameEvents()) {
                 if (const auto* won = std::get_if<sim::HandWon>(&event)) {
-                    m_notices.addOutcome(won->hand, kNoticeHandWonText);
+                    postPlayerNotice(won->hand, kNoticeHandWonText);
                 } else if (const auto* lost = std::get_if<sim::HandLost>(&event)) {
-                    m_notices.addOutcome(lost->hand, kNoticeHandLostText);
+                    postPlayerNotice(lost->hand, kNoticeHandLostText);
                 } else if (const auto* dropped = std::get_if<sim::HandDropped>(&event)) {
-                    m_notices.addOutcome(dropped->hand, kNoticeHandQuitText);
+                    postPlayerNotice(dropped->hand, kNoticeHandQuitText);
                 }
             }
         }

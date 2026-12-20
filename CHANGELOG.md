@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The multiplayer notice log shows when a player loses their connection and when they reconnect.
 - If a guest loses the connection during a multiplayer match, the game automatically tries to reconnect so the guest can resume playing. The match waits until the guest returns or is dropped.
 - The Multiplayer server list shows compatible LAN rooms with their name, phase and connected player count. Select a room to join it.
 - Games hosted through Create Server appear in the LAN list under the chosen name while in the lobby, loading or playing a match.
