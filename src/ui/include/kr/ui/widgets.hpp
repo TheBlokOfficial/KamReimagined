@@ -548,10 +548,12 @@ namespace kr::ui {
         // +3), clipped to the box width less 8, in Control::textColor, grey while disabled. At most
         // kEditDefaultMax characters of the Text set until setEditLimits. A left press on an enabled edit
         // focuses it, a left press anywhere else unfocuses it; only one edit is focused. The focused edit
-        // takes the frame's typed text, Backspace, Delete, Left, Right, Home and End; Enter, Esc, Tab and the
-        // F keys are left to the page or the modal. Focus ends when the edit is hidden or disabled. The caret
-        // is a 3 px bar that blinks every kEditBlinkMs while focused, restarting on focus and on every change
-        // of text or caret. The setters do not report; the box is at least 20 high.
+        // takes the frame's typed text, Backspace, Delete, the arrows (Ctrl: by word), Home and End (Shift
+        // extends the selection) and Ctrl+A, C, X and V on the clipboard of Input; a press places the caret,
+        // a drag selects, Shift+press extends, and the selection is a steel blue bar behind the text; Enter,
+        // Esc, Tab and the F keys are left to the page or the modal. Focus ends when the edit is hidden or
+        // disabled. The caret is a 3 px bar that blinks every kEditBlinkMs while focused, restarting on focus
+        // and on every change of text or caret. The setters do not report; the box is at least 20 high.
         static constexpr std::size_t kEditDefaultMax = 256;
         static constexpr std::int64_t kEditBlinkMs = 500;
         ControlId addEdit(Box box, ControlId parent = kNoControl);
@@ -685,6 +687,7 @@ namespace kr::ui {
         [[nodiscard]] Box dropListBox(ControlId id) const;
         void closeStaleDropdown();
         void updateEdit(const platform::Input& input);
+        [[nodiscard]] std::size_t editCaretAt(ControlId id, int x) const;
         void drawEdit(render::UiDrawList& list, const Control& c, const EditBox& edit, bool focused,
                       Box abs) const;
         void updatePopUp(const platform::Input& input, int x, int y, UiUpdate& result);
@@ -719,7 +722,8 @@ namespace kr::ui {
         std::map<ControlId, std::vector<Box>> m_minimapEdges;
         std::map<ControlId, EditBox> m_edits;
         ControlId m_focusEdit = kNoControl;
-        std::int64_t m_blinkStartMs = 0; // the caret is on at the start of every blink cycle
+        ControlId m_dragEdit = kNoControl; // the edit whose text a held left button is selecting
+        std::int64_t m_blinkStartMs = 0;   // the caret is on at the start of every blink cycle
         std::map<ControlId, PopUpState> m_popups;
         ControlId m_openDrop = kNoControl;  // at most one list is open
         ControlId m_openPopUp = kNoControl; // at most one pop-up menu is open
