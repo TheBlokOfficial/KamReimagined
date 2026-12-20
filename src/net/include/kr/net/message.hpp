@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 15;
+    inline constexpr std::uint8_t kProtocolVersion = 16;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -373,12 +373,21 @@ namespace kr::net {
         VoteOutcome outcome = VoteOutcome::Open;
     };
 
+    // The match ended into the lobby and this peer stays in the room; the room state follows. Host to every
+    // Connected handed-over peer. `saveName` names the save the host wrote for the return, empty when there
+    // is none (at most kMaxLobbyText bytes); `tick` is its tick, 0 without a save.
+    struct ReturnToLobby {
+        std::string saveName{};
+        std::uint64_t tick = 0;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
-    using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
-                                 LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
-                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone, JoinAccepted,
-                                 StateHash, DesyncNotice, Waiting, GameSpeed, Rejoin, RejoinAccepted,
-                                 RejoinRefused, PeerStatus, DropRequest, VoteReturn, VoteState>;
+    using Message =
+        std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
+                     MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
+                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice, Waiting,
+                     GameSpeed, Rejoin, RejoinAccepted, RejoinRefused, PeerStatus, DropRequest, VoteReturn,
+                     VoteState, ReturnToLobby>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).

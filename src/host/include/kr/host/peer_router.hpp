@@ -25,6 +25,9 @@ namespace kr::host {
     // MatchBegin; the match, from MatchBegin until the room reopens.
     enum class RouterPhase : std::uint8_t { Lobby, Start, Match };
 
+    // Selects PeerRouter::endMatch's variant that keeps the handed-over peers in the room.
+    struct KeepPeers {};
+
     // A peer that left an endpoint of the router.
     struct PeerLoss {
         net::PeerId peer = 0;
@@ -113,6 +116,14 @@ namespace kr::host {
         // may be destroyed; the caller then reopens the room (LobbyRoom::reopen), and the next poll() returns
         // to Lobby. Nothing outside Match.
         void endMatch();
+
+        // In Match, the match ends into the lobby with its peers kept: every Connected handed-over peer gets
+        // `notice` and stays a member of the room, seated and linked; a handed-over peer that is Away is
+        // disconnected with Closed and removed from the room, which empties its row. Nothing is handed to
+        // the match's Host from here on, as with endMatch(). The caller then reopens the room
+        // (LobbyRoom::reopen), which unreadies the guests and keeps the owner, and the next poll() returns
+        // to Lobby. Nothing outside Match.
+        void endMatch(KeepPeers, const net::ReturnToLobby& notice = {});
 
         // In Match, the host's player drops a handed-over peer that stalls the match: disconnects it with
         // Kicked, removes it from the room and unhooks it from the match's Host (Host::peerLost), so the

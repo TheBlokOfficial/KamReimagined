@@ -118,6 +118,9 @@ namespace kr::game {
         void postVoteState(const net::VoteState& state);
         // The local player clicked the vote button since the last call, once; the shell sends the vote.
         [[nodiscard]] bool takeReturnVote() noexcept { return std::exchange(m_returnVoteRequested, false); }
+        // F12 was pressed since the last call, once; the shell acts on it in developer mode only, to send a
+        // running network match back to the lobby without a vote.
+        [[nodiscard]] bool takeDevReturn() noexcept { return std::exchange(m_devReturnRequested, false); }
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
@@ -270,6 +273,7 @@ namespace kr::game {
         std::vector<std::uint8_t> m_guestDrops;
         bool m_guestCanDrop = false;
         bool m_returnVoteRequested = false;        // the vote button was clicked, not yet taken
+        bool m_devReturnRequested = false;         // F12 was pressed, not yet taken
         std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
         WaitMode m_waitMode = WaitMode::Others;
         bool m_quitDuringLinkLoss = false;

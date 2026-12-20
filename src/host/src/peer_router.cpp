@@ -132,6 +132,32 @@ namespace kr::host {
         static_cast<void>(finishAbort(std::nullopt));
     }
 
+    void PeerRouter::endMatch(KeepPeers, const net::ReturnToLobby& notice) {
+        if (m_phase != RouterPhase::Match) {
+            return;
+        }
+        const auto bytes = net::encodeMessage(notice);
+        for (const MatchSlot& slot : m_matchSlots) {
+            if (m_host->slotState(slot.hand) == SlotState::Connected) {
+                static_cast<void>(slot.transport->send(slot.peer, bytes));
+                continue;
+            }
+            // An Away peer's link is dead or dying and its row is emptied: its player joins the reopened room
+            // like a new one.
+            if (Member* member = findMember(slot.peer); member != nullptr && !member->closing) {
+                member->closing = true;
+                member->transport->disconnect(slot.peer, disconnectData(net::DisconnectReason::Closed));
+            }
+            static_cast<void>(m_room.removePeer(slot.peer));
+        }
+        // The kept peers stay members of the room with their links; only the match's own state goes.
+        m_matchSlots.clear();
+        m_status.clear();
+        m_votes.clear();
+        m_dropRequests.clear();
+        m_host = nullptr;
+    }
+
     void PeerRouter::endMatch() {
         if (m_phase != RouterPhase::Match) {
             return;

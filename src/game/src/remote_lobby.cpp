@@ -210,6 +210,16 @@ namespace kr::game {
             m_status.push_back(*status);
         } else if (const auto* vote = std::get_if<net::VoteState>(&*message)) {
             m_votes.push_back(*vote);
+        } else if (std::holds_alternative<net::ReturnToLobby>(*message)) {
+            m_returned = true;
+            m_turns.clear();
+            m_desync.reset();
+            m_status.clear();
+            m_votes.clear();
+            m_localHand = sim::kNoHand;
+            m_matchOwner = sim::kNoHand;
+            m_waited.clear();
+            m_hostSpeed.reset();
         } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
             if (!m_desync) {
                 m_desync = *desync;
