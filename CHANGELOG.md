@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The multiplayer lobby's Saved list shows the host's saves and seats players by their saved names. Once the required hands are taken and everyone is ready, Start resumes the match from the saved tick.
 - Hosts can save multiplayer matches from the in-game menu. Manual saves and autosaves go to `SavesMP`, and the first periodic autosave is at tick 600.
 - The save format is now v9. The Load list marks v8 saves as incompatible.
 - The multiplayer notice log shows when a player loses their connection and when they reconnect.

@@ -179,8 +179,13 @@ namespace kr::game {
         if (received.kind != net::ReceivedKind::Data) {
             return;
         }
-        const std::optional<net::Message> message = net::decodeMessage(received.bytes);
+        std::optional<std::uint32_t> failedSnapshot;
+        const std::optional<net::Message> message = net::decodeMessage(received.bytes, &failedSnapshot);
         if (!message) {
+            if (m_start && failedSnapshot == m_start->startId && !m_snapshot && !m_snapshotTaken) {
+                m_snapshotTaken = true;
+                reportLoad(net::StartFailedReason::Decode);
+            }
             return;
         }
         if (const auto* state = std::get_if<net::LobbyStateMsg>(&*message)) {

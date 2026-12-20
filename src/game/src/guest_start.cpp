@@ -55,6 +55,22 @@ namespace kr::game {
         if (!loaded.ok()) {
             return fail(startFailure(loaded.status), "the snapshot did not load");
         }
+        if (loaded.world->tickCount() != snapshot.tick || snapshot.turns.size() > net::kMaxSnapshotTurns) {
+            return fail(net::StartFailedReason::Decode, "the snapshot's turn range does not fit the world");
+        }
+        // A resumed world already has its due turn queued. Only a save can start at D = 1, so a save taken
+        // at tick 0 with that delay starts at turn 1 even though it has no turns sealed ahead.
+        const bool resumed = snapshot.tick != 0 || !snapshot.turns.empty() || start.inputDelay == 1;
+        host::TurnInbox inbox(snapshot.tick + (resumed ? 1U : 0U));
+        std::uint64_t nextKey = snapshot.tick + 1;
+        for (const net::SnapshotTurn& turn : snapshot.turns) {
+            if (turn.key != nextKey++) {
+                return fail(net::StartFailedReason::Decode, "the snapshot's turns are not consecutive");
+            }
+            static_cast<void>(inbox.push({.key = turn.key,
+                                          .commands = turn.commands,
+                                          .ackSeqs = std::vector(turn.commands.size(), net::kNoSeq)}));
+        }
         const std::optional<content::MatchRequest> request =
             lobbyMatchRequest(start, self, maps, [hash](const content::MapEntry&) { return hash; });
         if (!request) {
@@ -70,14 +86,13 @@ namespace kr::game {
             return fail(net::StartFailedReason::Other, std::move(assembled.error));
         }
         content::MatchSetup& setup = *assembled.setup;
-        if (setup.localHand >= content::kMaxPlayers) {
-            return fail(net::StartFailedReason::Other, "the start seats this player on no hand");
-        }
+        const std::uint8_t hand = *request->hand;
         return GuestLoad{.match = GuestMatch{.world = std::move(*loaded.world),
+                                             .inbox = std::move(inbox),
                                              .look = std::move(setup.look),
                                              .playerColors = unpacked->playerColors,
-                                             .localHand = setup.localHand,
-                                             .startTile = unpacked->startTiles[setup.localHand],
+                                             .localHand = hand,
+                                             .startTile = unpacked->startTiles[hand],
                                              .mapPath = std::move(setup.mapPath),
                                              .inputDelay = start.inputDelay,
                                              .speedTenths = start.speedTenths},

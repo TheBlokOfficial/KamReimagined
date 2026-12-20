@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 13;
+    inline constexpr std::uint8_t kProtocolVersion = 14;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -52,7 +52,8 @@ namespace kr::net {
     // Highest game speed step of a lobby (the multiplier is 1 + step / 10).
     inline constexpr std::uint8_t kMaxLobbySpeedStep = 15;
 
-    // Bounds of a started match's input delay (ticks) and speed (tenths of the normal speed: 10 = 1.0x).
+    // Bounds of a fresh network match's input delay (ticks) and the lobby speed (tenths of normal speed).
+    // A resumed save can have an input delay of 1.
     inline constexpr std::uint8_t kMinInputDelay = 2;
     inline constexpr std::uint8_t kMaxInputDelay = 32;
     inline constexpr std::uint8_t kMinSpeedTenths = 10;
@@ -90,6 +91,8 @@ namespace kr::net {
         std::uint8_t team = 0;
         std::uint8_t color = 0;
         bool inMatch = false;
+
+        friend bool operator==(const LobbySavedHand&, const LobbySavedHand&) = default;
     };
 
     // The host-owned lobby snapshot, rebroadcast on every change; `version` grows with each change so a peer
@@ -190,7 +193,7 @@ namespace kr::net {
     // The host's order to every peer to start the match. `mapHash` is the content hash of the host's map: a
     // peer whose map of that key hashes differently must refuse the start. `owner` is the room's owner peer.
     // `startId` names this start attempt; replies and the snapshot repeat it. `inputDelay` is in
-    // [kMinInputDelay, kMaxInputDelay] ticks, `speedTenths` in [kMinSpeedTenths, kMaxSpeedTenths]. At most
+    // [1, kMaxInputDelay] ticks, `speedTenths` in [kMinSpeedTenths, kMaxSpeedTenths]. At most
     // kMaxLobbySlots slots.
     struct MatchStart {
         std::string mapKey{};
@@ -225,9 +228,20 @@ namespace kr::net {
         std::int32_t tileY = 0;
     };
 
+    // A turn sealed after the snapshot's tick. Empty commands still mark a sealed turn.
+    struct SnapshotTurn {
+        std::uint64_t key = 0;
+        std::vector<sim::IssuedCommand> commands{};
+    };
+
+    // A guest saving up to D ticks behind can hold this many sealed turns after its tick.
+    inline constexpr std::size_t kMaxSnapshotTurns = 2 * kMaxInputDelay - 1;
+
     // The world a start begins from, sent on the bulk lane to every remote human peer. The fields repeat the
     // content start snapshot; `mode` is its mode value, `hands` has at most sim::kMaxPlayers entries,
-    // `stateHash` is the state hash at tick 0, `world` the deflated world of at most kMaxSnapshotBytes.
+    // `stateHash` is the hash at `tick`, `world` the deflated world of at most kMaxSnapshotBytes.
+    // `turns` holds at most kMaxSnapshotTurns consecutive keys from tick + 1, including empty turns.
+    // The world already holds any commands due at `tick` on a resumed start.
     struct MatchSnapshot {
         std::uint32_t startId = 0;
         std::uint64_t rulesFingerprint = 0;
@@ -239,6 +253,8 @@ namespace kr::net {
         std::vector<SnapshotHand> hands{};
         std::uint64_t stateHash = 0;
         std::vector<std::byte> world{};
+        std::uint64_t tick = 0;
+        std::vector<SnapshotTurn> turns{};
     };
 
     // A peer finished loading the start `startId`.
@@ -363,9 +379,10 @@ namespace kr::net {
     // a lobby string or list over its bound, an enum or a team/colour/speed-step
     // value out of range, a slot location or hand not below sim::kMaxPlayers (a lobby slot's location may
     // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots, an inputDelay or
-    // speedTenths outside its range, a snapshot with more than sim::kMaxPlayers hands or more than
-    // kMaxSnapshotBytes of world. Allocates at most in
-    // proportion to `bytes`.
-    [[nodiscard]] std::optional<Message> decodeMessage(std::span<const std::byte> bytes);
+    // speedTenths outside its range, or a snapshot exceeding its bounds or missing a sealed turn key.
+    // `failedSnapshot` receives the start id of a malformed MatchSnapshot with a readable id, or is cleared
+    // for other results. Allocates at most in proportion to `bytes`.
+    [[nodiscard]] std::optional<Message>
+    decodeMessage(std::span<const std::byte> bytes, std::optional<std::uint32_t>* failedSnapshot = nullptr);
 
 }

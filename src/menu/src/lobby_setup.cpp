@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <ranges>
 
 namespace kr::menu {
 
@@ -66,8 +67,17 @@ namespace kr::menu {
     }
 
     bool canStartMatch(const LobbyPlayers& players, const content::MapEntry* map) {
-        if (map == nullptr || !players.saveName.empty()) {
+        if (map == nullptr) {
             return false;
+        }
+        if (!players.saveName.empty()) {
+            const auto isHuman = [](const LobbySlot& slot) { return slot.kind == LobbySlotKind::Human; };
+            auto humans = players.slots | std::views::filter(isHuman);
+            return !humans.empty() && std::ranges::all_of(humans, [](const LobbySlot& slot) {
+                return slot.ready && slot.hasMap && slot.location > 0;
+            }) && std::ranges::all_of(players.requiredSavedHands, [&](int hand) {
+                return std::ranges::find(humans, hand, &LobbySlot::location) != humans.end();
+            });
         }
         bool anyPlayer = false;
         for (const LobbySlot& slot : players.slots) {

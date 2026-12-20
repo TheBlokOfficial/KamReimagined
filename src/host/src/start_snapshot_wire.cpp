@@ -1,11 +1,19 @@
+#include <kr/data/deflate.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/sim/world_save.hpp>
+
+#include <algorithm>
+#include <utility>
 
 namespace kr::host {
 
     namespace {
 
         constexpr std::int32_t kNoTile = -1;
+
+        bool invalidHand(const sim::IssuedCommand& issued) {
+            return issued.hand >= sim::kMaxPlayers && issued.hand != sim::kNoHand;
+        }
 
     }
 
@@ -71,6 +79,83 @@ namespace kr::host {
             }
         }
         return result;
+    }
+
+    LobbySave describeSave(std::string name, const content::SaveFile& save) {
+        const content::SaveNetMatch& match = save.session.netMatch;
+        LobbySave description{.name = std::move(name),
+                              .tick = save.header.gameTicks,
+                              .mapKey = match.mapKey,
+                              .mapHash = match.mapHash,
+                              .fightMode = save.session.mode == content::MissionMode::Fight,
+                              .speedTenths = match.speedTenths,
+                              .inputDelay = static_cast<std::uint8_t>(save.turns.delay),
+                              .seed = save.session.seed};
+        for (const content::SaveNetHand& hand : match.hands) {
+            description.hands.push_back({.hand = hand.hand,
+                                         .location = hand.location,
+                                         .name = hand.name,
+                                         .team = hand.team,
+                                         .color = hand.color,
+                                         .inMatch = hand.inMatch});
+        }
+        return description;
+    }
+
+    LoadSavedMatchStartResult
+    loadSavedMatchStart(const std::filesystem::path& path, const LobbySave& description,
+                        const net::MatchStart& start,
+                        const std::array<std::optional<sim::TilePos>, content::kMaxPlayers>& mapTiles,
+                        const content::SimData& sim, std::uint64_t rulesFingerprint) {
+        content::ReadSaveResult read = content::readSave(path, rulesFingerprint);
+        const LoadSavedMatchStartResult corrupt{.match = std::nullopt,
+                                                .failure = net::StartFailedReason::Decode};
+        if (!read.save || describeSave(description.name, *read.save) != description ||
+            description.inputDelay != start.inputDelay) {
+            return corrupt;
+        }
+        content::SaveFile& save = *read.save;
+        if (save.world.size() > content::kMaxStartSnapshotWorldBytes) {
+            return corrupt;
+        }
+        content::StartSnapshot snapshot{.rulesFingerprint = rulesFingerprint,
+                                        .mapKey = description.mapKey,
+                                        .mapHash = description.mapHash,
+                                        .mode = save.session.mode,
+                                        .playerColors = save.session.playerColors,
+                                        .stateHash = save.session.netMatch.stateHash,
+                                        .world = data::deflate(save.world)};
+        for (const net::LobbySavedHand& hand : description.hands) {
+            snapshot.startTiles[hand.hand] = mapTiles[hand.location];
+        }
+        content::LoadStartSnapshotResult loaded =
+            content::loadStartSnapshot(snapshot, sim, rulesFingerprint, start.mapHash);
+        if (!loaded.ok()) {
+            return {.match = std::nullopt, .failure = startFailure(loaded.status)};
+        }
+        const std::uint64_t tick = loaded.world->tickCount();
+        const content::SavedTurns& turns = save.turns;
+        if (tick != description.tick || (!save.commandLog.empty() && save.commandLog.back().tick >= tick) ||
+            (!turns.sealed.empty() &&
+             (turns.sealed.front().tick <= tick || turns.sealed.back().tick > tick + turns.sealedAhead))) {
+            return corrupt;
+        }
+        RestoredTurns restored = restoreTurns(turns, tick);
+        if (std::ranges::any_of(restored.scheduler.waitingCommands(), invalidHand, &SealedCommand::issued)) {
+            return corrupt;
+        }
+        net::MatchSnapshot wire = toMatchSnapshot(snapshot, start.startId, start.inputDelay);
+        wire.tick = tick;
+        for (const auto& [key, bundle] : restored.inbox.keptBundles()) {
+            if (std::ranges::any_of(bundle.commands, invalidHand)) {
+                return corrupt;
+            }
+            wire.turns.push_back({.key = key, .commands = bundle.commands});
+        }
+        return {.match = SavedMatchStart{.world = std::move(*loaded.world),
+                                         .save = std::move(save),
+                                         .turns = std::move(restored),
+                                         .snapshot = std::move(wire)}};
     }
 
 }

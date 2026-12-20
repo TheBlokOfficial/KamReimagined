@@ -1,6 +1,8 @@
 #pragma once
 
 #include <kr/content/start_snapshot.hpp>
+#include <kr/host/lobby_room.hpp>
+#include <kr/host/turn_save.hpp>
 #include <kr/net/message.hpp>
 
 #include <cstdint>
@@ -19,6 +21,31 @@ namespace kr::host {
     // does not list gets colour 0 and no start tile, and a tile with a negative coordinate is none. The
     // world bytes are not checked here: content::loadStartSnapshot checks them.
     [[nodiscard]] std::optional<content::StartSnapshot> toStartSnapshot(const net::MatchSnapshot& snapshot);
+
+    // The lobby setup stored in `save`. Its metadata must remain the same between selection and Start.
+    [[nodiscard]] LobbySave describeSave(std::string name, const content::SaveFile& save);
+
+    // Verified world and history of a saved start, with its restored host turns and outgoing snapshot.
+    struct SavedMatchStart {
+        sim::World world;
+        content::SaveFile save;
+        RestoredTurns turns;
+        net::MatchSnapshot snapshot;
+    };
+
+    struct LoadSavedMatchStartResult {
+        std::optional<SavedMatchStart> match;
+        net::StartFailedReason failure = net::StartFailedReason::Other;
+    };
+
+    // Rereads the chosen save and checks the lobby description, tick, rules and world hash before returning
+    // a start. `mapTiles` are the original map's centre screens, indexed by map location. Failed reads and
+    // validation return no match with a reason for StartAborted.
+    [[nodiscard]] LoadSavedMatchStartResult
+    loadSavedMatchStart(const std::filesystem::path& path, const LobbySave& description,
+                        const net::MatchStart& start,
+                        const std::array<std::optional<sim::TilePos>, content::kMaxPlayers>& mapTiles,
+                        const content::SimData& sim, std::uint64_t rulesFingerprint);
 
     // The reason a start snapshot that did not load is reported with (StartFailed); Other for Ok.
     [[nodiscard]] net::StartFailedReason startFailure(content::StartSnapshotStatus status) noexcept;

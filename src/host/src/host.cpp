@@ -1,5 +1,6 @@
 #include <kr/host/host.hpp>
 #include <kr/host/input_delay.hpp>
+#include <kr/host/turn_inbox.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -16,9 +17,10 @@ namespace kr::host {
                std::holds_alternative<sim::HandLeft>(command);
     }
 
-    void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced) {
+    void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced,
+                       std::uint64_t ticksDone) {
         m_peers.push_back(
-            {.transport = &transport, .id = peer, .hand = hand, .paced = paced, .ticksDone = 0});
+            {.transport = &transport, .id = peer, .hand = hand, .paced = paced, .ticksDone = ticksDone});
     }
 
     const Host::Peer* Host::findPeer(const net::Transport* transport, net::PeerId id) const noexcept {
@@ -279,6 +281,17 @@ namespace kr::host {
 
     std::uint64_t Host::ringLowKey() const noexcept {
         return m_turnRing.empty() ? m_scheduler.firstOpenKey() : m_turnRing.front().key;
+    }
+
+    void Host::restoreTurnHistory(const TurnInbox& inbox) {
+        m_turnRing.clear();
+        for (const auto& [key, bundle] : inbox.keptBundles()) {
+            SealedTurn turn{.key = key, .commands = {}};
+            for (const sim::IssuedCommand& issued : bundle.commands) {
+                turn.commands.push_back({.issued = issued});
+            }
+            m_turnRing.push_back(std::move(turn));
+        }
     }
 
     std::uint64_t Host::pruneTurnRing() {

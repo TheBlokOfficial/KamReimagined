@@ -17,6 +17,8 @@
 
 namespace kr::host {
 
+    class TurnInbox;
+
     // Why the match is paused; any set source pauses it. Key: the player's pause key. Hold: the stop after
     // the local hand's mission result. Results: the results page opened from the match.
     enum class PauseSource : std::uint8_t { Key, Hold, Results, Count };
@@ -51,8 +53,9 @@ namespace kr::host {
         // the turns with sim::kNoHand. A `paced` peer reports TickDone after each of its ticks and the host
         // runs no further than D ticks ahead of it (mayRun()); the caller decides it, because only it knows
         // which peers are remote: the host's own player beside it is never paced. Peer ids are unique across
-        // all transports. `transport` must outlive the host.
-        void addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced = false);
+        // all transports. `transport` must outlive the host. `ticksDone` is the starting world tick count.
+        void addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced = false,
+                     std::uint64_t ticksDone = 0);
 
         // Takes everything that arrived at the peers' transports and passes it to receive(); entries that
         // are not data, bytes that do not decode and bytes from an unregistered peer are dropped.
@@ -196,6 +199,8 @@ namespace kr::host {
 
         [[nodiscard]] TurnScheduler& scheduler() noexcept { return m_scheduler; }
         [[nodiscard]] const TurnScheduler& scheduler() const noexcept { return m_scheduler; }
+        // Seeds the resend history from a save's restored inbox, before any live turns are sealed.
+        void restoreTurnHistory(const TurnInbox& inbox);
         // True when more than one registered peer plays a hand, lost ones included: the match is a
         // multiplayer one for good, so the hands' outcomes and departures are still reported after the
         // others left.

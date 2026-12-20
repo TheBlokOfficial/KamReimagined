@@ -312,7 +312,7 @@ namespace {
         writer.writeU64(0);
         writer.writeU32(declared);
         std::vector<std::byte> bytes = writer.takeBuffer();
-        bytes.resize(bytes.size() + actual);
+        bytes.resize(bytes.size() + actual + sizeof(std::uint64_t) + sizeof(std::uint32_t));
         return bytes;
     }
 
@@ -560,7 +560,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(RejoinRefused{})[1] == std::byte{23});
     CHECK(bytesOf(PeerStatus{})[1] == std::byte{24});
     CHECK(bytesOf(DropRequest{})[1] == std::byte{25});
-    CHECK(kProtocolVersion == 13);
+    CHECK(kProtocolVersion == 14);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -718,12 +718,11 @@ TEST_CASE("v4 fields keep their values through a round trip", "[net]") {
 
 TEST_CASE("a MatchStart input delay or speed outside its range is refused", "[net]") {
     MatchStart start = sampleMatchStart();
-    for (const std::uint8_t delay : {kMinInputDelay, kMaxInputDelay}) {
+    for (const std::uint8_t delay : {std::uint8_t{1}, kMinInputDelay, kMaxInputDelay}) {
         start.inputDelay = delay;
         CHECK(decodeMessage(bytesOf(start)).has_value());
     }
-    for (const std::uint8_t delay : {static_cast<std::uint8_t>(kMinInputDelay - 1),
-                                     static_cast<std::uint8_t>(kMaxInputDelay + 1), std::uint8_t{0}}) {
+    for (const std::uint8_t delay : {static_cast<std::uint8_t>(kMaxInputDelay + 1), std::uint8_t{0}}) {
         start.inputDelay = delay;
         CHECK_FALSE(decodeMessage(bytesOf(start)).has_value());
     }
@@ -776,4 +775,39 @@ TEST_CASE("a snapshot over its hand or size bound is refused", "[net]") {
     CHECK(decodeMessage(bytesOf(atCap)).has_value());
     atCap.world.push_back(std::byte{0});
     CHECK_FALSE(decodeMessage(bytesOf(atCap)).has_value());
+}
+
+TEST_CASE("a saved MatchSnapshot carries consecutive sealed turns including empty ones", "[net][save]") {
+    MatchSnapshot snapshot = sampleSnapshot();
+    snapshot.tick = 0x1'0000'0002ULL;
+    snapshot.turns = {{.key = snapshot.tick + 1},
+                      {.key = snapshot.tick + 2, .commands = {{.hand = 2, .command = kr::sim::Surrender{}}}}};
+    const auto decoded = decodeMessage(bytesOf(snapshot));
+    REQUIRE(decoded);
+    const auto& back = std::get<MatchSnapshot>(*decoded);
+    CHECK(back.tick == snapshot.tick);
+    REQUIRE(back.turns.size() == 2);
+    CHECK(back.turns[0].key == snapshot.tick + 1);
+    CHECK(back.turns[0].commands.empty());
+    CHECK(back.turns[1].key == snapshot.tick + 2);
+    REQUIRE(back.turns[1].commands.size() == 1);
+    CHECK(back.turns[1].commands[0].hand == 2);
+    CHECK(std::holds_alternative<kr::sim::Surrender>(back.turns[1].commands[0].command));
+
+    SECTION("a gap") {
+        ++snapshot.turns[1].key;
+    }
+    SECTION("a key at the saved tick") {
+        snapshot.turns[0].key = snapshot.tick;
+    }
+    SECTION("too many turns") {
+        for (std::size_t i = 2; i < kMaxSnapshotTurns; ++i) {
+            snapshot.turns.push_back({.key = snapshot.tick + i + 1});
+        }
+        CHECK(decodeMessage(bytesOf(snapshot)).has_value());
+        snapshot.turns.push_back({.key = snapshot.tick + kMaxSnapshotTurns + 1});
+    }
+    std::optional<std::uint32_t> failedStart;
+    CHECK_FALSE(decodeMessage(bytesOf(snapshot), &failedStart).has_value());
+    CHECK(failedStart == snapshot.startId);
 }

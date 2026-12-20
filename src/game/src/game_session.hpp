@@ -23,6 +23,7 @@
 #include <kr/game/unit_sprites.hpp>
 #include <kr/host/host.hpp>
 #include <kr/host/turn_inbox.hpp>
+#include <kr/host/turn_save.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/render/terrain_renderer.hpp>
@@ -105,6 +106,9 @@ namespace kr::game {
         // match has begun. False when refused (the turn was already taken or kept) and in a match with a
         // host of its own. The endpoint has one reader, which calls this; the session never reads it.
         bool pushTurn(net::TurnBundle bundle);
+
+        // Installs the inbox loaded with the guest's snapshot before reporting MatchLoaded.
+        void restoreGuestInbox(host::TurnInbox inbox);
 
         // A guest's first unconsumed turn, used to tell the host where retransmission must start.
         [[nodiscard]] std::uint64_t nextTurnKey() const noexcept { return m_inbox.nextKey(); }
@@ -255,12 +259,10 @@ namespace kr::game {
         // sim::saveWorld() of the world as the session got it, before its first tick, and every command the
         // ticks since then applied: together they replay the match (content::SaveFile).
         // A loaded match carries the history of the save it came from, so its later saves replay from tick 0.
-        // Only a loaded match calls it, before the first advance(): it also gives the host and the inbox
-        // the save's `turns` (savedTurns()), the inbox's turns opening at tickCount() + 1, since the save
-        // sealed turn tickCount() into the loaded queue (sealForSave()).
+        // Call before the first advance(). `restored` holds the saved scheduler and inbox open at
+        // tickCount() + 1 because the save sealed the turn at tickCount() into the loaded world.
         void restoreHistory(std::vector<std::byte> startSnapshot,
-                            std::vector<content::CommandLogEntry> commandLog,
-                            const content::SavedTurns& turns);
+                            std::vector<content::CommandLogEntry> commandLog, host::RestoredTurns restored);
         [[nodiscard]] const std::vector<std::byte>& startSnapshot() const noexcept { return m_startSnapshot; }
         [[nodiscard]] const std::vector<content::CommandLogEntry>& commandLog() const noexcept {
             return m_commandLog;

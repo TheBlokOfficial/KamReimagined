@@ -141,15 +141,16 @@ namespace kr::game {
         struct RestoredStart {
             std::vector<std::byte> snapshot;
             std::vector<content::CommandLogEntry> log;
-            content::SavedTurns turns;
-            content::SaveCamera camera;
+            host::RestoredTurns turns;
+            std::optional<content::SaveCamera> camera;
             std::vector<std::uint32_t> deletedMessages;
             NoticeLog notices;
         };
         // The part of starting a match both a new and a loaded one share: colours, session, input, screen.
         // `inputDelay` and `speedTenths` go to the session's host (GameSession's constructor); `guest`, for
         // a network match whose host runs on another machine, makes it a host-less session.
-        // `networkStart` is the hosted lobby's setup to retain for saving.
+        // `networkStart` is the hosted lobby's setup to retain for saving. `guestInbox` carries the guest's
+        // first turn key and the sealed turns from its snapshot.
         void enterMatch(sim::World world, data::SavedTerrainLook look,
                         const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
                         std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
@@ -158,7 +159,8 @@ namespace kr::game {
                         std::optional<sim::TilePos> startTile = std::nullopt, std::uint32_t inputDelay = 1,
                         int speedTenths = host::kNormalSpeed,
                         std::optional<GameSession::GuestLink> guest = std::nullopt,
-                        std::optional<net::MatchStart> networkStart = std::nullopt);
+                        std::optional<net::MatchStart> networkStart = std::nullopt,
+                        std::optional<host::TurnInbox> guestInbox = std::nullopt);
         // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         void closeMatch();

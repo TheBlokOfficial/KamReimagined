@@ -1,4 +1,5 @@
 #include <kr/host/match_starter.hpp>
+#include <kr/net/enet_transport.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -17,7 +18,18 @@ namespace kr::host {
             return false;
         }
         snapshot.startId = m_startId;
-        sendToAll(snapshot, net::Lane::Bulk);
+        if (snapshot.world.size() > net::kMaxSnapshotBytes) {
+            return false;
+        }
+        const std::vector<std::byte> bytes = net::encodeMessage(snapshot);
+        if (bytes.size() > net::kMaxPacketBytes) {
+            return false;
+        }
+        for (const Waiting& waiting : m_peers) {
+            if (!waiting.peer.transport->send(waiting.peer.peer, bytes, net::Lane::Bulk)) {
+                return false;
+            }
+        }
         m_snapshotSent = true;
         beginWhenLoaded();
         return true;
@@ -76,8 +88,8 @@ namespace kr::host {
             return;
         }
         m_begun = true;
-        // MatchBegin shares the control lane with the turns, so it reaches each peer before turn 0 as long as
-        // the host hands the peers over and seals only after this.
+        // MatchBegin shares the control lane with the turns, so it reaches each peer before the first live
+        // turn as long as the host hands the peers over and seals only after this.
         sendToAll(net::MatchBegin{}, net::Lane::Control);
     }
 

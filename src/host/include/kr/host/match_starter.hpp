@@ -37,8 +37,9 @@ namespace kr::host {
         MatchStarter(std::uint32_t startId, std::vector<StartPeer> peers);
 
         // Sends `snapshot`, its startId set to this start's, to every remote human on the bulk lane, and
-        // MatchBegin right after when nobody is left to wait for. False, sending nothing, when the snapshot
-        // went out already or the start began or aborted.
+        // MatchBegin right after when nobody is left to wait for. False for an oversized snapshot, if the
+        // start is no longer waiting for a snapshot, or if a transport refuses the send. The caller aborts a
+        // failed start because some peers may already have the snapshot.
         bool sendSnapshot(net::MatchSnapshot snapshot);
 
         // A message from `peer`: a MatchLoaded or a StartFailed of this start from a peer it waits for

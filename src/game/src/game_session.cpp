@@ -248,6 +248,10 @@ namespace kr::game {
         return m_guest && pacer().pushTurn(std::move(bundle));
     }
 
+    void GameSession::restoreGuestInbox(host::TurnInbox inbox) {
+        m_inbox = std::move(inbox);
+    }
+
     std::vector<sim::IssuedCommand> GameSession::pendingQueue() const {
         const std::span<const sim::IssuedCommand> queued = m_world.pendingCommands();
         std::vector<sim::IssuedCommand> queue(queued.begin(), queued.end());
@@ -298,15 +302,15 @@ namespace kr::game {
 
     void GameSession::restoreHistory(std::vector<std::byte> startSnapshot,
                                      std::vector<content::CommandLogEntry> commandLog,
-                                     const content::SavedTurns& turns) {
+                                     host::RestoredTurns restored) {
         if (!m_host) {
             return;
         }
         m_startSnapshot = std::move(startSnapshot);
         m_commandLog = std::move(commandLog);
-        host::RestoredTurns restored = host::restoreTurns(turns, m_world.tickCount());
         m_host->scheduler() = std::move(restored.scheduler);
         m_inbox = std::move(restored.inbox);
+        m_host->restoreTurnHistory(m_inbox);
     }
 
     void GameSession::setPlayerColors(std::span<const data::Rgb8> colors) {

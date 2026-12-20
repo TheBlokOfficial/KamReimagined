@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -270,7 +271,7 @@ namespace kr::net {
             start.startId = reader.readU32();
             start.inputDelay = reader.readU8();
             start.speedTenths = reader.readU8();
-            if (start.inputDelay < kMinInputDelay || start.inputDelay > kMaxInputDelay ||
+            if (start.inputDelay == 0 || start.inputDelay > kMaxInputDelay ||
                 start.speedTenths < kMinSpeedTenths || start.speedTenths > kMaxSpeedTenths) {
                 reader.fail(core::ReadError::InvalidValue);
             }
@@ -319,9 +320,13 @@ namespace kr::net {
             return finish(reader, refused);
         }
 
-        std::optional<Message> decodeSnapshot(core::BinaryReader& reader) {
+        std::optional<Message> decodeSnapshot(core::BinaryReader& reader,
+                                              std::optional<std::uint32_t>* failedSnapshot) {
             MatchSnapshot snapshot;
             snapshot.startId = reader.readU32();
+            if (reader.ok() && failedSnapshot != nullptr) {
+                *failedSnapshot = snapshot.startId;
+            }
             snapshot.rulesFingerprint = reader.readU64();
             snapshot.worldVersion = reader.readU32();
             snapshot.inputDelay = reader.readU8();
@@ -349,7 +354,28 @@ namespace kr::net {
             if (reader.ok()) {
                 snapshot.world.assign(world.begin(), world.end());
             }
-            return finish(reader, std::move(snapshot));
+            snapshot.tick = reader.readU64();
+            const std::uint32_t turns = reader.readU32();
+            if (turns > kMaxSnapshotTurns ||
+                turns > std::numeric_limits<std::uint64_t>::max() - snapshot.tick) {
+                return std::nullopt;
+            }
+            for (std::uint32_t i = 0; i < turns && reader.ok(); ++i) {
+                const std::uint64_t key = reader.readU64();
+                auto commands = sim::decodeCommands(reader.readBytes());
+                if (key != snapshot.tick + i + 1 || !commands ||
+                    std::ranges::any_of(*commands, [](const sim::IssuedCommand& issued) {
+                        return issued.hand >= sim::kMaxPlayers && issued.hand != sim::kNoHand;
+                    })) {
+                    return std::nullopt;
+                }
+                snapshot.turns.push_back({.key = key, .commands = std::move(*commands)});
+            }
+            auto decoded = finish(reader, std::move(snapshot));
+            if (decoded && failedSnapshot != nullptr) {
+                failedSnapshot->reset();
+            }
+            return decoded;
         }
 
         std::optional<Message> decodeStartFailed(core::BinaryReader& reader) {
@@ -473,6 +499,12 @@ namespace kr::net {
             }
             writer.writeU64(snapshot->stateHash);
             writer.writeBytes(snapshot->world);
+            writer.writeU64(snapshot->tick);
+            writer.writeU32(static_cast<std::uint32_t>(snapshot->turns.size()));
+            for (const SnapshotTurn& turn : snapshot->turns) {
+                writer.writeU64(turn.key);
+                writer.writeBytes(sim::encodeCommands(turn.commands));
+            }
         } else if (const auto* loaded = std::get_if<MatchLoaded>(&message)) {
             writer.writeU32(loaded->startId);
         } else if (const auto* failed = std::get_if<StartFailed>(&message)) {
@@ -520,7 +552,11 @@ namespace kr::net {
         return writer.takeBuffer();
     }
 
-    std::optional<Message> decodeMessage(std::span<const std::byte> bytes) {
+    std::optional<Message> decodeMessage(std::span<const std::byte> bytes,
+                                         std::optional<std::uint32_t>* failedSnapshot) {
+        if (failedSnapshot != nullptr) {
+            failedSnapshot->reset();
+        }
         core::BinaryReader reader(bytes);
         const std::uint8_t version = reader.readU8();
         const std::uint8_t kind = reader.readU8();
@@ -549,7 +585,7 @@ namespace kr::net {
         case 9:
             return decodeJoinRefused(reader);
         case 10:
-            return decodeSnapshot(reader);
+            return decodeSnapshot(reader, failedSnapshot);
         case 11: {
             MatchLoaded loaded;
             loaded.startId = reader.readU32();

@@ -40,6 +40,8 @@ namespace kr::host {
         std::uint8_t inputDelay = net::kMinInputDelay;
         std::uint64_t seed = 0;
         std::vector<net::LobbySavedHand> hands{};
+
+        friend bool operator==(const LobbySave&, const LobbySave&) = default;
     };
 
     // Chooses the input delay D of a match at Start, in ticks, for the speed it starts at (tenths of a
@@ -73,10 +75,10 @@ namespace kr::host {
     // requests and chat posts, validates each against the state, and broadcasts the new state to every joined
     // peer after each accepted change. On the owner's Start it sends MatchStart to every joined peer, stamped
     // with the owner, each player's name, the start id (1 for the first Start, +1 for each later one, never
-    // reset, so a reply to an abandoned start never matches the next), D from the delay source (the minimum
-    // without one) and the lobby's speed; the match's Host then takes the remote peers over (handOver). Not
-    // sim state; deterministic for the same `entropy`, lookup answers, delay answers and messages in the same
-    // order.
+    // reset, so a reply to an abandoned start never matches the next). Map starts use the lobby speed and D
+    // from the delay source (the minimum without one). Save starts use the saved speed, D and selected hands.
+    // The match's Host then takes the remote peers over (handOver). The room is outside the sim and is
+    // deterministic for the same `entropy`, lookup answers, delay answers and messages in the same order.
     //
     // Rules (Remake's observable lobby): the owner's slot is always ready; a guest edits only his own row and
     // only while not ready; a guest is ready only with a map chosen and held; a location is Random or one of
@@ -201,7 +203,8 @@ namespace kr::host {
         // the hand its location plays, in row order. `local` is the host's own player, which its own session
         // registers once and which is never paced; none where every player is remote (a server). `standIns`
         // only stand in for players on this machine (PeerRouter::addStandIn) and are never registered: their
-        // hands idle. Does nothing unless started().
+        // hands idle. Registers the peers at the saved tick in save mode, and at zero in map mode. Does
+        // nothing unless started().
         void handOver(Host& host, std::optional<net::PeerId> local,
                       std::span<const net::PeerId> standIns = {}) const;
 
@@ -234,6 +237,8 @@ namespace kr::host {
         [[nodiscard]] bool applyRowEdit(std::size_t row, const net::LobbyRequest& request, bool byOwner);
         [[nodiscard]] bool applyOwnerOnly(const net::LobbyRequest& request);
         [[nodiscard]] bool start();
+        [[nodiscard]] bool startSaved();
+        [[nodiscard]] bool sendStart(net::MatchStart matchStart);
         void seatOnNamedHand(std::size_t row);
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
         void dropPeer(net::PeerId peer);

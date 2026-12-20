@@ -583,8 +583,13 @@ namespace kr::host {
     }
 
     bool LobbyRoom::start() {
-        // A pending selection may replace this map, and a saved match needs its original world and turns.
-        if (m_saveRequest || m_save || !m_map) {
+        if (m_saveRequest) {
+            return false;
+        }
+        if (m_save) {
+            return startSaved();
+        }
+        if (!m_map) {
             return false;
         }
         std::vector<std::uint8_t> free = m_map->humanLocations;
@@ -688,7 +693,6 @@ namespace kr::host {
                                    .fightMode = m_state.fightMode,
                                    .fog = m_state.fog,
                                    .owner = m_owner.value_or(0),
-                                   .startId = ++m_startId,
                                    .inputDelay = delay,
                                    .speedTenths = static_cast<std::uint8_t>(speedTenths),
                                    .slots = {}};
@@ -702,6 +706,44 @@ namespace kr::host {
                                         .hand = locations[row],
                                         .name = slot.name});
         }
+        return sendStart(std::move(matchStart));
+    }
+
+    bool LobbyRoom::startSaved() {
+        net::MatchStart matchStart{.mapKey = m_save->mapKey,
+                                   .mapHash = m_save->mapHash,
+                                   .seed = m_save->seed,
+                                   .fightMode = m_save->fightMode,
+                                   .owner = m_owner.value_or(0),
+                                   .inputDelay = m_save->inputDelay,
+                                   .speedTenths = m_save->speedTenths};
+        for (const LobbySlotState& slot : m_state.slots) {
+            if (!isHuman(slot)) {
+                continue;
+            }
+            const auto saved = std::ranges::find(m_save->hands, slot.location, &net::LobbySavedHand::hand);
+            if (!slot.ready || slot.mapBytesTotal != 0 || saved == m_save->hands.end()) {
+                return false;
+            }
+            matchStart.slots.push_back({.kind = LobbySlotKind::Human,
+                                        .location = saved->location,
+                                        .team = saved->team,
+                                        .color = saved->color,
+                                        .peer = slot.peer,
+                                        .hand = saved->hand,
+                                        .name = slot.name});
+        }
+        for (const net::LobbySavedHand& saved : m_save->hands) {
+            if (saved.inMatch && std::ranges::find(matchStart.slots, saved.hand,
+                                                   &net::MatchStartSlot::hand) == matchStart.slots.end()) {
+                return false;
+            }
+        }
+        return sendStart(std::move(matchStart));
+    }
+
+    bool LobbyRoom::sendStart(net::MatchStart matchStart) {
+        matchStart.startId = ++m_startId;
         for (const LobbySlotState& slot : m_state.slots) {
             if (isHuman(slot)) {
                 send(slot.peer, matchStart);
@@ -837,7 +879,7 @@ namespace kr::host {
                 continue;
             }
             if (const Peer* registered = findPeer(slot.peer)) {
-                host.addPeer(*registered->transport, registered->id, slot.hand, true);
+                host.addPeer(*registered->transport, registered->id, slot.hand, true, m_state.saveTick);
             }
         }
     }

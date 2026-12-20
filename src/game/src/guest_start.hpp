@@ -11,6 +11,7 @@
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/host/host.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
+#include <kr/host/turn_inbox.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/world.hpp>
 
@@ -25,9 +26,10 @@ namespace kr::game {
     using host::startFailure;
 
     // What a guest's load of a network start gives its match: the world loaded from the host's snapshot
-    // (deterministic state, at tick 0) and what this machine adds to it for the screen.
+    // (deterministic state, at the snapshot's tick), the inbox of sealed turns and the screen setup.
     struct GuestMatch {
         sim::World world;
+        host::TurnInbox inbox;
         data::SavedTerrainLook look;
         std::array<data::Rgb8, content::kMaxPlayers> playerColors{}; // the host's, from the snapshot
         std::uint8_t localHand = 0;                                  // the hand of this guest's slot

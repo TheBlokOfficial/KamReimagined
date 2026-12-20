@@ -274,19 +274,33 @@ TEST_CASE("a lobby save fixes the setup and seats humans by saved owner name", "
     REQUIRE(fixture.ask(joiner, LobbyJoin{.name = "Returning"}));
     CHECK(lastState(joiner.received()).slots[2].location == 4);
     REQUIRE(fixture.ask(joiner, request(LobbyRequestKind::SetReady, 2, 1)));
-    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
-    CHECK_FALSE(fixture.room.started());
 
-    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
-    const LobbyState& map = fixture.room.state();
-    CHECK(map.saveName.empty());
-    CHECK(map.saveTick == 0);
-    CHECK(map.savedHands.empty());
-    CHECK(map.offeredSaves == std::vector{save.name});
-    CHECK(map.slots[0].location == kRandomLocation);
-    CHECK(map.slots[0].color == 0);
-    CHECK(map.slots[3].kind == LobbySlotKind::Open);
-    CHECK_FALSE(fixture.room.saveDescription().has_value());
+    SECTION("Start uses the saved setup and hands") {
+        fixture.owner.send(request(LobbyRequestKind::Start));
+        fixture.room.poll();
+        REQUIRE(fixture.room.matchStart());
+        const MatchStart& start = *fixture.room.matchStart();
+        CHECK(start.inputDelay == save.inputDelay);
+        CHECK(start.speedTenths == save.speedTenths);
+        CHECK(start.seed == save.seed);
+        REQUIRE(start.slots.size() == 3);
+        CHECK(start.slots[2].peer == returning);
+        CHECK(start.slots[2].location == 0);
+        CHECK(start.slots[2].hand == 4);
+    }
+
+    SECTION("SetMap restores the map setup") {
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+        const LobbyState& map = fixture.room.state();
+        CHECK(map.saveName.empty());
+        CHECK(map.saveTick == 0);
+        CHECK(map.savedHands.empty());
+        CHECK(map.offeredSaves == std::vector{save.name});
+        CHECK(map.slots[0].location == kRandomLocation);
+        CHECK(map.slots[0].color == 0);
+        CHECK(map.slots[3].kind == LobbySlotKind::Open);
+        CHECK_FALSE(fixture.room.saveDescription().has_value());
+    }
 }
 
 TEST_CASE("the room refuses unavailable saves and saves with too few seats", "[host]") {
