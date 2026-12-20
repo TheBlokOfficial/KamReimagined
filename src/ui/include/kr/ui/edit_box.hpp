@@ -2,9 +2,11 @@
 
 #include <kr/platform/input.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace kr::ui {
@@ -35,21 +37,43 @@ namespace kr::ui {
         // follows) and otherwise kept.
         void setLimits(std::size_t maxLength, AllowedChars allowed);
 
-        // Replaces the text (cut to the maximum) and puts the caret at its end.
+        // Replaces the text (cut to the maximum) and puts the caret at its end, with nothing selected.
         void setText(std::string text);
         [[nodiscard]] const std::string& text() const noexcept { return m_text; }
         [[nodiscard]] std::size_t caret() const noexcept { return m_caret; }
 
-        // Inserts at the caret; false when the character is refused or the text is full.
+        // The selection is the span between the anchor and the caret; empty when they are equal. Every
+        // `extend` parameter below keeps the anchor (growing the selection) instead of moving it to the
+        // caret.
+        [[nodiscard]] bool hasSelection() const noexcept { return m_anchor != m_caret; }
+        [[nodiscard]] std::size_t selectionBegin() const noexcept { return std::min(m_anchor, m_caret); }
+        [[nodiscard]] std::size_t selectionEnd() const noexcept { return std::max(m_anchor, m_caret); }
+        [[nodiscard]] std::string selectedText() const;
+        void selectAll() noexcept;
+        // Puts the caret at `position` (clamped to the text).
+        void setCaret(std::size_t position, bool extend = false) noexcept;
+
+        // Inserts at the caret, replacing the selection; false (and the selection kept) when the character is
+        // refused or the text would be over the maximum.
         bool insert(char c);
+        // Inserts the accepted characters of `text` (printable ASCII allowed by the limits) in place of the
+        // selection, stopping at the maximum length; true when anything changed.
+        bool paste(std::string_view text);
+        // Removes the selection and returns it.
+        std::string cut();
+        // Remove the selection, or else the character before or at the caret.
         void backspace();
         void erase();
-        void moveLeft() noexcept;
-        void moveRight() noexcept;
-        void home() noexcept { m_caret = 0; }
-        void end() noexcept { m_caret = m_text.size(); }
+        // Without `extend`, a selection collapses to its near edge instead of moving the caret further.
+        void moveLeft(bool extend = false) noexcept;
+        void moveRight(bool extend = false) noexcept;
+        void moveWordLeft(bool extend = false) noexcept;
+        void moveWordRight(bool extend = false) noexcept;
+        void home(bool extend = false) noexcept { setCaret(0, extend); }
+        void end(bool extend = false) noexcept { setCaret(m_text.size(), extend); }
 
-        // Applies this frame's typed characters and editing keys; true when the text changed.
+        // Applies this frame's typed characters and editing keys, and the clipboard keys when the input
+        // carries a clipboard; true when the text changed.
         bool update(const platform::Input& input);
 
         // The text with a "|" at the caret.
@@ -57,7 +81,10 @@ namespace kr::ui {
 
     private:
         std::string m_text;
+        void deleteSelection() noexcept;
+
         std::size_t m_caret = 0;
+        std::size_t m_anchor = 0;
         std::size_t m_maxLength = 64;
         std::string m_forbidden;
         AllowedChars m_allowed = AllowedChars::Text;

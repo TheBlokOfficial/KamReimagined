@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/platform/clipboard.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -132,6 +134,11 @@ namespace kr::platform {
         // game's hotkeys while a text field has focus).
         [[nodiscard]] Input withoutKeys() const noexcept;
 
+        // The clipboard the window gave this input, or null (no window, as in tests). Not owned; it
+        // outlives the input.
+        [[nodiscard]] Clipboard* clipboard() const noexcept { return m_clipboard; }
+        void setClipboard(Clipboard* clipboard) noexcept { m_clipboard = clipboard; }
+
         [[nodiscard]] bool isDown(MouseButton button) const noexcept;
         [[nodiscard]] bool wasPressed(MouseButton button) const noexcept;
         [[nodiscard]] bool wasReleased(MouseButton button) const noexcept;
@@ -187,6 +194,7 @@ namespace kr::platform {
         std::array<ButtonState, static_cast<std::size_t>(MouseButton::Count)> m_buttons{};
         std::array<bool, static_cast<std::size_t>(Key::Count)> m_repeated{};
         std::string m_typed;
+        Clipboard* m_clipboard = nullptr;
         PointerPosition m_pointer{};
         bool m_pointerInside = false;
         bool m_focused = true;

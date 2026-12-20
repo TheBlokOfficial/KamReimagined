@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 namespace kr::ui {
 
@@ -16,6 +17,7 @@ namespace kr::ui {
         constexpr int kMenuBackground = 9;                    // GUIMain.rxx background of the bsMenu button
         constexpr std::uint32_t kGray = 0xFF808080U;          // icGray, the caption of a disabled button
         constexpr std::uint32_t kLabelDisabled = 0xFF888888U; // a disabled label
+        constexpr std::uint32_t kTextSelection = 0xFFA56D53U; // the selection bar of an edit: steel blue
         constexpr std::uint32_t kBlack = 0xFF000000U;         // the shadow of a bar caption
         constexpr int kNoClipY = 1 << 14;                     // half the vertical extent of an X-only scissor
         constexpr UiColor kBarGreen{38.0F / 255.0F, 170.0F / 255.0F, 0.0F, 1.0F}; // $FF00AA26
@@ -364,19 +366,34 @@ namespace kr::ui {
         if (m_focusEdit != kNoControl && (!m_controls[m_focusEdit].enabled || !shown(m_focusEdit))) {
             m_focusEdit = kNoControl;
         }
+        if (!input.isDown(platform::MouseButton::Left) || input.focusLost() || m_focusEdit != m_dragEdit) {
+            m_dragEdit = kNoControl;
+        }
+        bool pointed = false;
         if (!input.focusLost() && input.wasPressed(platform::MouseButton::Left)) {
             if (m_hovered != kNoControl && m_controls[m_hovered].kind == ControlKind::Edit) {
                 focusEdit(m_hovered);
+                if (m_focusEdit == m_hovered) {
+                    const bool extend = input.modifiersAtPress(platform::MouseButton::Left).shift;
+                    m_edits.at(m_hovered).setCaret(editCaretAt(m_hovered, m_pointerX), extend);
+                    m_dragEdit = m_hovered;
+                    pointed = true;
+                }
             } else {
                 m_focusEdit = kNoControl;
             }
+        } else if (m_dragEdit != kNoControl) {
+            EditBox& dragged = m_edits.at(m_dragEdit);
+            const std::size_t caret = dragged.caret();
+            dragged.setCaret(editCaretAt(m_dragEdit, m_pointerX), true);
+            pointed = dragged.caret() != caret;
         }
         if (m_focusEdit == kNoControl) {
             return;
         }
         EditBox& edit = m_edits.at(m_focusEdit);
         const std::size_t caret = edit.caret();
-        if (edit.update(input) || edit.caret() != caret) {
+        if (edit.update(input) || edit.caret() != caret || pointed) {
             m_blinkStartMs = m_nowMs;
         }
     }
@@ -801,6 +818,30 @@ namespace kr::ui {
         }
     }
 
+    // The character boundary nearest to `x`, measured the way drawEdit places the text.
+    std::size_t UiTree::editCaretAt(ControlId id, int x) const {
+        const Control& c = m_controls[id];
+        const EditBox& edit = m_edits.at(id);
+        const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (source.font == nullptr) {
+            return edit.text().size();
+        }
+        TextOptions options;
+        options.markup = c.markup;
+        const int relative = x - (absoluteBox(id).x + 4);
+        std::size_t best = 0;
+        int bestDistance = std::abs(relative);
+        for (std::size_t count = 1; count <= edit.text().size(); ++count) {
+            const int width =
+                measureText(*source.font, source.atlasSet, edit.text().substr(0, count), options).width;
+            if (std::abs(relative - width) < bestDistance) {
+                bestDistance = std::abs(relative - width);
+                best = count;
+            }
+        }
+        return best;
+    }
+
     void UiTree::drawEdit(render::UiDrawList& list, const Control& c, const EditBox& edit, bool focused,
                           Box abs) const {
         drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
@@ -808,8 +849,18 @@ namespace kr::ui {
         TextOptions options;
         options.defaultColor = color;
         options.markup = c.markup;
-        drawText(list, c.font, edit.text(), abs.x + 4, abs.y + 3, options, abs.width - 8);
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
+        if (focused && edit.hasSelection() && source.font != nullptr) {
+            const auto widthTo = [&](std::size_t count) {
+                return measureText(*source.font, source.atlasSet, edit.text().substr(0, count), options)
+                    .width;
+            };
+            const int left = std::min(widthTo(edit.selectionBegin()), abs.width - 8);
+            const int right = std::min(widthTo(edit.selectionEnd()), abs.width - 8);
+            list.fillRect(
+                {abs.x + 4 + left, abs.y + 3, right - left, abs.height - 6, colorOf(kTextSelection)});
+        }
+        drawText(list, c.font, edit.text(), abs.x + 4, abs.y + 3, options, abs.width - 8);
         if (!focused || source.font == nullptr || (m_nowMs - m_blinkStartMs) / kEditBlinkMs % 2 != 0) {
             return;
         }
