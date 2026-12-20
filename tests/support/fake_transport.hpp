@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -24,6 +25,9 @@ namespace kr::testing {
         }
         std::vector<net::Received> poll() override { return std::exchange(queued, {}); }
         void disconnect(net::PeerId to, std::uint32_t data) override { disconnected.emplace_back(to, data); }
+        void setPeerTimeout(net::PeerId to, std::uint32_t minimumMs, std::uint32_t maximumMs) override {
+            timeouts.emplace_back(to, minimumMs, maximumMs);
+        }
         std::uint32_t roundTripMs(net::PeerId) const override { return 0; }
 
         void feed(net::PeerId from, net::ReceivedKind kind, std::vector<std::byte> bytes = {},
@@ -51,6 +55,7 @@ namespace kr::testing {
         std::vector<net::Received> queued;
         std::vector<std::pair<net::PeerId, net::Message>> sent;
         std::vector<std::pair<net::PeerId, std::uint32_t>> disconnected;
+        std::vector<std::tuple<net::PeerId, std::uint32_t, std::uint32_t>> timeouts;
     };
 
 }

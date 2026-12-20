@@ -200,6 +200,38 @@ TEST_CASE("the waiting overlay names the awaited hands that have a nickname", "[
     CHECK(kr::game::waitSecondsLeft(15'000'000'000) == 0);
 }
 
+TEST_CASE("the reconnect overlay keeps Quit confirmation and never offers Drop", "[game][reconnect]") {
+    using kr::game::HaltState;
+    using kr::game::MenuChoice;
+    using kr::game::WaitMode;
+    PanelUi panel = makePanel();
+    Input input;
+    constexpr int width = 1000;
+    const auto show = [&](WaitMode mode) {
+        panel.showHalt(HaltState::Waiting, true, false, width, kTall,
+                       {.names = "Other", .secondsLeft = 0, .canDrop = true, .mode = mode});
+    };
+    const auto press = [&](float offset) {
+        static_cast<void>(click(panel, input, MouseButton::Left, width / 2.0F, kTall / 2.0F + offset));
+    };
+
+    show(WaitMode::Reconnecting);
+    press(90.0F); // The shared second button is hidden, even if Drop was available before.
+    press(50.0F);
+    CHECK(panel.takeMenuChoice() == MenuChoice::None);
+    CHECK_FALSE(panel.takeDropRequest());
+
+    show(WaitMode::Refused); // A refusal while the question is open leaves Cancel and Quit available.
+    press(90.0F);
+    show(WaitMode::Refused);
+    press(50.0F);
+    CHECK(panel.takeMenuChoice() == MenuChoice::None);
+    show(WaitMode::Refused);
+    press(50.0F);
+    CHECK(panel.takeMenuChoice() == MenuChoice::Quit);
+    CHECK_FALSE(panel.takeDropRequest());
+}
+
 TEST_CASE("a tab is clicked with either button and an empty part of the panel is not a tab",
           "[game][panel]") {
     PanelUi panel = makePanel();

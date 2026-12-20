@@ -43,7 +43,8 @@ namespace kr::game {
     struct JoinedLink {
         std::unique_ptr<net::Transport> transport;
         net::PeerId host = 0;
-        net::PeerId self = 0; // the id the host seats this peer under, from JoinAccepted
+        net::PeerId self = 0;        // the id the host seats this peer under, from JoinAccepted
+        std::uint64_t rejoinKey = 0; // kept in memory for the lifetime of the joined room
         net::LobbyState state;
         std::vector<net::Received> backlog; // entries that followed the first state in the same poll
     };
@@ -89,7 +90,7 @@ namespace kr::game {
         net::LobbyJoin m_join;
         JoinState m_state = JoinState::Connecting;
         std::uint64_t m_startMs;
-        std::optional<net::PeerId> m_self;
+        std::optional<net::JoinAccepted> m_accepted;
         std::optional<JoinError> m_error;
         std::optional<JoinedLink> m_link;
     };

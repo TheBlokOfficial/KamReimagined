@@ -146,3 +146,41 @@ TEST_CASE("enet transport refuses another protocol version and tells the joiner 
     CHECK(left.remoteVersion == kProtocolVersion);
     CHECK(atServer.entries.empty());
 }
+
+TEST_CASE("enet transport changes only the named peer's timeout for reconnect", "[net][reconnect]") {
+    EnetLibrary library;
+    REQUIRE(library.ok());
+    auto server = listenLocal(library);
+    REQUIRE(server != nullptr);
+    auto first = EnetTransport::connect(library, kClientFirst, "::1", server->port());
+    REQUIRE(first != nullptr);
+    Inbox atServer;
+    Inbox atFirst;
+    REQUIRE(pump(*server, atServer, *first, atFirst, [&] {
+        return atServer.count(ReceivedKind::Connected) == 1 && atFirst.count(ReceivedKind::Connected) == 1;
+    }));
+    auto second = EnetTransport::connect(library, kClientFirst, "::1", server->port());
+    REQUIRE(second != nullptr);
+    Inbox atSecond;
+    REQUIRE(pump(*server, atServer, *second, atSecond, [&] {
+        return atServer.count(ReceivedKind::Connected) == 2 && atSecond.count(ReceivedKind::Connected) == 1;
+    }));
+    const PeerId firstId = atServer.entries[0].from;
+    const PeerId secondId = atServer.entries[1].from;
+
+    server->setPeerTimeout(firstId, 20, 20);
+    server->setPeerTimeout(secondId + 1, 20, 20);
+    REQUIRE(server->send(firstId, bytes(1)));
+    REQUIRE(server->send(secondId, bytes(2)));
+    // Neither client is serviced, so neither of these reliable packets will be acknowledged.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(800);
+    while (std::chrono::steady_clock::now() < deadline) {
+        atServer.take(*server);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(atServer.count(ReceivedKind::Disconnected) == 1);
+    CHECK(atServer.entries.back().from == firstId);
+    CHECK(atServer.entries.back().reason == DisconnectReason::TimedOut);
+    CHECK_FALSE(server->send(firstId, bytes(3)));
+    REQUIRE(server->send(secondId, bytes(4)));
+}

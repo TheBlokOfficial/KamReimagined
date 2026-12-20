@@ -6,6 +6,7 @@
 #include "map_view.hpp"
 #include "match_pacer.hpp"
 #include "notice_log.hpp"
+#include "player_intents.hpp"
 #include "seen_view.hpp"
 #include "viewpoint.hpp"
 
@@ -61,10 +62,10 @@ namespace kr::game {
         // missing. The host seals each turn `inputDelay` ticks ahead (1 for a match on this machine alone,
         // for good; the MatchStart's D for a network match, adjusted as it runs) and starts at `speedTenths`
         // (host::Host::setSpeed).
-        // With `guest` the session has no host: the machine at the other end of `guest.toHost` (which must
-        // outlive the session) seals the turns, runs the match's pause and speed, and gets this player's
+        // With `guest` the session has no host: the machine at the other end of `guest.toHost` seals
+        // the turns, runs the match's pause and speed, and gets this player's
         // intents and a TickDone after every tick; `inputDelay` is then unused and `speedTenths` is the
-        // speed the match was started with, fixed for its whole run.
+        // speed the match was started with. The session borrows the active transport until resumeGuest().
         struct GuestLink {
             net::Transport* toHost = nullptr;
             net::PeerId hostPeer = 0;
@@ -101,6 +102,11 @@ namespace kr::game {
         // match has begun. False when refused (the turn was already taken or kept) and in a match with a
         // host of its own. The endpoint has one reader, which calls this; the session never reads it.
         bool pushTurn(net::TurnBundle bundle);
+
+        // A guest's first unconsumed turn, used to tell the host where retransmission must start.
+        [[nodiscard]] std::uint64_t nextTurnKey() const noexcept { return m_inbox.nextKey(); }
+        // Guest only. Borrows the accepted link and replays its missing intents before the next tick.
+        void resumeGuest(GuestLink link, std::uint32_t lastIntentSeq);
 
         // The match's pause and speed, held by its host (host::Host::requestPause, requestSpeed) and
         // requested as the local player, the room owner. A refused request changes nothing; a guest's are
@@ -345,14 +351,7 @@ namespace kr::game {
         // The local player's end of the turns: advance() runs a tick only once its turn is here.
         host::TurnInbox m_inbox;
         bool m_peerAdded = false;
-        // The local player's intents the host has not yet sealed into a turn that reached the world, in
-        // issue order. Presentation only: neither saved nor hashed (sealForSave() empties it first).
-        struct InFlight {
-            std::uint32_t clientSeq = 0;
-            sim::IssuedCommand issued;
-        };
-        std::vector<InFlight> m_inFlight;
-        std::uint32_t m_nextSeq = 0;
+        PlayerIntents m_intents;
         std::vector<std::uint32_t> m_deletedMessages;
         NoticeLog m_notices;
         // The scenario's script, not world state; empty for a match without one.

@@ -41,6 +41,7 @@ namespace {
         }
         std::vector<Received> poll() override { return std::exchange(queued, {}); }
         void disconnect(PeerId to, std::uint32_t data) override { disconnected.emplace_back(to, data); }
+        void setPeerTimeout(PeerId, std::uint32_t, std::uint32_t) override {}
         std::uint32_t roundTripMs(PeerId) const override { return 0; }
 
         void feed(PeerId from, ReceivedKind kind, std::vector<std::byte> bytes = {}) {

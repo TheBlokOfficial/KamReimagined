@@ -16,11 +16,8 @@ namespace kr::net {
     // for the message envelope (version, kind, ids, hands, hashes, length prefixes).
     inline constexpr std::size_t kMaxPacketBytes = kMaxSnapshotBytes + 4096;
 
-    // The least time a connected peer may stay silent before the transport reports it TimedOut. A peer that
-    // stalls but lives is the match host's to drop, by hand, 15 s after the waiting overlay shows (Remake's
-    // NET_DROP_PLAYER_MIN_WAIT), and the overlay itself needs about a second of missed ticks; ENet's own 5 s
-    // would defeat such a peer long before that choice. The timeout is deliberately longer than Remake's 20 s
-    // so the host keeps a usable window (about 14 s) to drop the peer before the transport does.
+    // Both sides use 30 s in the lobby. In a match the host keeps its 15 s window to Drop a slow player
+    // while the guest shortens its own timeout to 10 s to begin reconnecting sooner.
     inline constexpr std::uint32_t kPeerTimeoutMinimumMs = 30000;
 
     struct EnetOptions {
@@ -69,6 +66,7 @@ namespace kr::net {
         [[nodiscard]] std::vector<Received> poll() override;
         // Uses ENet's delayed disconnect, so messages queued before it still arrive.
         void disconnect(PeerId to, std::uint32_t data) override;
+        void setPeerTimeout(PeerId to, std::uint32_t minimumMs, std::uint32_t maximumMs) override;
         // ENet's measured mean; it starts at 500 until the first acknowledgement.
         [[nodiscard]] std::uint32_t roundTripMs(PeerId to) const override;
 

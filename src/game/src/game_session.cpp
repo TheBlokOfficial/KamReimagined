@@ -222,7 +222,7 @@ namespace kr::game {
     }
 
     void GameSession::dropInFlight(std::uint32_t clientSeq) {
-        std::erase_if(m_inFlight, [clientSeq](const InFlight& sent) { return sent.clientSeq == clientSeq; });
+        m_intents.acknowledge(clientSeq);
     }
 
     void GameSession::enqueue(std::uint8_t hand, const sim::Command& command) {
@@ -232,14 +232,16 @@ namespace kr::game {
             return;
         }
         m_issued.push_back(command);
-        const std::uint32_t seq = m_nextSeq++;
-        m_inFlight.push_back({.clientSeq = seq, .issued = {.hand = hand, .command = command}});
-        const net::Message intent = net::Intent{.clientSeq = seq, .command = command};
         if (m_guest) {
-            static_cast<void>(m_guest->toHost->send(m_guest->hostPeer, net::encodeMessage(intent)));
+            m_intents.send(*m_guest->toHost, m_guest->hostPeer, hand, command);
         } else {
-            static_cast<void>(m_link.second->send(kHostPeer, net::encodeMessage(intent)));
+            m_intents.send(*m_link.second, kHostPeer, hand, command);
         }
+    }
+
+    void GameSession::resumeGuest(GuestLink link, std::uint32_t lastIntentSeq) {
+        m_guest = link;
+        m_intents.resume(*link.toHost, link.hostPeer, lastIntentSeq, m_inbox.nextKey());
     }
 
     bool GameSession::pushTurn(net::TurnBundle bundle) {
@@ -249,9 +251,7 @@ namespace kr::game {
     std::vector<sim::IssuedCommand> GameSession::pendingQueue() const {
         const std::span<const sim::IssuedCommand> queued = m_world.pendingCommands();
         std::vector<sim::IssuedCommand> queue(queued.begin(), queued.end());
-        for (const InFlight& sent : m_inFlight) {
-            queue.push_back(sent.issued);
-        }
+        m_intents.appendPending(queue);
         return queue;
     }
 

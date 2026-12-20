@@ -214,6 +214,13 @@ namespace kr::net {
         }
     }
 
+    void EnetTransport::setPeerTimeout(PeerId to, std::uint32_t minimumMs, std::uint32_t maximumMs) {
+        const Impl::Entry* entry = m_impl->findById(to);
+        if (entry != nullptr && entry->peer->state == ENET_PEER_STATE_CONNECTED) {
+            enet_peer_timeout(entry->peer, m_impl->options.timeoutLimit, minimumMs, maximumMs);
+        }
+    }
+
     std::uint32_t EnetTransport::roundTripMs(PeerId to) const {
         const Impl::Entry* entry = m_impl->findById(to);
         return entry == nullptr ? 0 : entry->peer->roundTripTime;

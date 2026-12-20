@@ -253,7 +253,7 @@ namespace kr::game {
         struct JoinTarget {
             std::string address;
             int port = 0;
-        } m_joinTarget; // where the join under way connects, for the lobby's title
+        } m_joinTarget; // the joined room's address, for its title and for opening a rejoin link
         std::optional<RemoteLobby> m_remote;
         // The only reader of the hosted lobby's endpoints (the owner's, the guest's, the listener's);
         // destroyed before all of them.

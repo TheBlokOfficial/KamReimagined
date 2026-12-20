@@ -29,6 +29,7 @@ namespace kr::net {
         bool send(PeerId to, std::vector<std::byte> bytes, Lane lane = Lane::Control) override;
         [[nodiscard]] std::vector<Received> poll() override;
         void disconnect(PeerId to, std::uint32_t data) override;
+        void setPeerTimeout(PeerId to, std::uint32_t minimumMs, std::uint32_t maximumMs) override;
         [[nodiscard]] std::uint32_t roundTripMs(PeerId to) const override;
 
     private:

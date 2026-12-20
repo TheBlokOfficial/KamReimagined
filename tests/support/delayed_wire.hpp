@@ -61,6 +61,7 @@ namespace kr::testing {
         }
 
         void disconnect(net::PeerId /*to*/, std::uint32_t /*data*/) override {}
+        void setPeerTimeout(net::PeerId, std::uint32_t, std::uint32_t) override {}
         [[nodiscard]] std::uint32_t roundTripMs(net::PeerId /*to*/) const override { return 0; }
 
     private:

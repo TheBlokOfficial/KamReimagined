@@ -139,13 +139,16 @@ namespace kr::game {
     // Seconds the countdown line counts from, the time after which the host may act on a wait.
     inline constexpr std::int32_t kWaitCountdownSeconds = host::kWaitDropSeconds;
 
-    // What the waiting overlay shows besides its fixed texts: the nicknames of the awaited players, joined
-    // with ", " (empty: none known), the countdown's whole seconds left (0: the time has passed) and whether
-    // this machine may drop the awaited players (the host's; the button shows once the time has passed).
+    // The waiting overlay can wait for peers, retry the host link or show a final refusal.
+    enum class WaitMode : std::uint8_t { Others, Reconnecting, Refused };
+
+    // In Others mode, the known awaited names joined with ", ", whole seconds until Drop (0 when
+    // elapsed), and whether local Drop is permitted. The other modes show Quit with confirmation only.
     struct WaitInfo {
         std::string names;
         std::int32_t secondsLeft = kWaitCountdownSeconds;
         bool canDrop = false;
+        WaitMode mode = WaitMode::Others;
     };
 
     // The nicknames of `hands`, in that order, joined with ", "; `names` is indexed by hand. A hand with no

@@ -4,17 +4,23 @@
 #include "lobby_session.hpp"
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/game/panel_ui.hpp>
 #include <kr/menu/lobby_players.hpp>
 #include <kr/menu/lobby_request.hpp>
 #include <kr/net/message.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace kr::game {
+
+    // Terminal link failures that take a guest back to the menu.
+    enum class GuestMatchError : std::uint8_t { HostQuit, MatchUnavailable };
 
     // The lobby of a guest: the room lives on another machine and this peer talks to it over the link its
     // JoinFlow opened, with the same requests and events as LobbySession. Not sim state.
@@ -34,6 +40,17 @@ namespace kr::game {
         // ready. The messages of a match start are kept for the start's accessors below rather than turned
         // into events. After the link ended, nothing more arrives and left() is set.
         [[nodiscard]] std::vector<LobbyEvent> poll();
+
+        // Opens a fresh link to the same host, with the same local host-peer id, or returns null on failure.
+        using OpenRejoinLink = std::function<std::unique_ptr<net::Transport>()>;
+        using MatchLinkUpdate = std::variant<WaitMode, net::RejoinAccepted, GuestMatchError>;
+
+        // Services the running match and any rejoin attempt. nowMs is monotonic wall-clock time in ms,
+        // nextKey is the first unconsumed turn. On acceptance the caller must rebind the match's
+        // borrowed link and replay intents before the next frame. The replacement's resync messages
+        // are available through the normal take/read methods.
+        [[nodiscard]] MatchLinkUpdate pollMatch(std::uint64_t nowMs, std::uint64_t nextKey,
+                                                const OpenRejoinLink& connect);
 
         // The last state as this guest's Players panel shows it.
         [[nodiscard]] menu::LobbyPlayers players() const;
@@ -75,8 +92,6 @@ namespace kr::game {
         // caller hands them to its match (GameSession::pushTurn). A MatchStart that seats this guest drops
         // the bundles not yet taken: they belong to an earlier match. This is the only reader of the link.
         [[nodiscard]] std::vector<net::TurnBundle> takeTurns() { return std::exchange(m_turns, {}); }
-        // The link to the host, for the running match's intents and TickDone; valid until the lobby is
-        // destroyed.
         // The host's DesyncNotice of the running match, once: the match is frozen and the caller hands the
         // notice to it. A MatchStart that seats this guest drops one not yet taken.
         [[nodiscard]] std::optional<net::DesyncNotice> takeDesync() { return std::exchange(m_desync, {}); }
@@ -86,6 +101,7 @@ namespace kr::game {
         // The speed in tenths the host last announced (net::GameSpeed); empty until it announces one, so the
         // match keeps the speed it started at.
         [[nodiscard]] std::optional<int> hostSpeed() const noexcept { return m_hostSpeed; }
+        // The host link for match intents and TickDone. Acceptance in pollMatch() replaces it.
         [[nodiscard]] net::Transport& transport() noexcept { return *m_link.transport; }
         [[nodiscard]] net::PeerId hostPeer() const noexcept { return m_link.host; }
 
@@ -93,6 +109,9 @@ namespace kr::game {
         void handle(const net::Received& received, std::vector<LobbyEvent>& events);
         void handleStart(const net::Message& message);
         void reportMissingMap();
+        void retryAfter(std::uint64_t nowMs);
+        [[nodiscard]] MatchLinkUpdate pollRejoin(std::uint64_t nowMs, std::uint64_t nextKey,
+                                                 const OpenRejoinLink& connect);
 
         std::span<const content::MapEntry> m_maps;
         std::string m_locationFormat;
@@ -101,6 +120,11 @@ namespace kr::game {
         net::LobbyState m_state; // the last state received
         bool m_showFirst = true;
         std::optional<JoinFailure> m_left;
+        std::optional<net::DisconnectReason> m_disconnectReason;
+        std::unique_ptr<net::Transport> m_attempt;
+        bool m_rejoinSent = false;
+        std::optional<std::uint64_t> m_rejoinDeadlineMs;
+        std::optional<net::RejoinRefusedReason> m_rejoinRefused;
         std::optional<net::MatchStart> m_start;
         std::optional<net::MatchSnapshot> m_snapshot; // the running start's, until taken
         bool m_snapshotTaken = false;

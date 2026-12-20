@@ -66,6 +66,10 @@ namespace kr::net {
         // the far side (see packDisconnectData). Does nothing for an unknown peer.
         virtual void disconnect(PeerId to, std::uint32_t data) = 0;
 
+        // Changes the connected peer's timeout bounds in milliseconds. Zero uses the protocol library's
+        // defaults. An unknown peer or a link without timeouts ignores the call.
+        virtual void setPeerTimeout(PeerId to, std::uint32_t minimumMs, std::uint32_t maximumMs) = 0;
+
         // Mean round-trip time to `to` in milliseconds; 0 for an unknown peer or a link without latency.
         [[nodiscard]] virtual std::uint32_t roundTripMs(PeerId to) const = 0;
     };

@@ -67,7 +67,6 @@ namespace kr::game {
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
         constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game", log only
-        constexpr std::uint32_t kHostQuitText = 610;       // "The host (%s) has quit"
 
         // Why a player could not load a network start, for the lobby's chat line; Remake has no text for it.
         std::string_view startFailureText(net::StartFailedReason reason) {
@@ -1002,18 +1001,28 @@ namespace kr::game {
     }
 
     std::optional<Transition> Shell::serviceGuestMatch() {
-        // The remote lobby is the only reader of the link to the host: the turns it reads go to the match.
-        static_cast<void>(m_remote->poll());
-        passTurnsToMatch();
-        if (!m_remote->left()) {
+        if (m_match->quitDuringLinkLoss()) {
+            m_remote->leave();
             return std::nullopt;
         }
-        // Kicked by the host's player, not a host that went away.
-        std::string text = *m_remote->left() == JoinFailure::Kicked
-                               ? joinFailureText({.kind = JoinFailure::Kicked}, m_ui->texts(), {})
-                               : m_ui->texts().text(kHostQuitText, m_remote->hostName());
-        m_log.log(core::LogLevel::Info, "lost the host during the match: {}", text);
-        return Transition::showError(std::move(text));
+        const RemoteLobby::MatchLinkUpdate update =
+            m_remote->pollMatch(nowMs(), m_match->nextTurnKey(), [this] {
+                return net::EnetTransport::connect(*m_enet, m_remote->hostPeer(), m_joinTarget.address,
+                                                   static_cast<std::uint16_t>(m_joinTarget.port));
+            });
+        if (const auto* accepted = std::get_if<net::RejoinAccepted>(&update)) {
+            m_match->resumeGuest({.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
+                                 accepted->lastIntentSeq);
+        }
+        passTurnsToMatch();
+        if (const auto* error = std::get_if<GuestMatchError>(&update)) {
+            std::string text = guestMatchErrorText(m_ui->texts(), *error, m_remote->hostName());
+            m_log.log(core::LogLevel::Info, "lost the host during the match: {}", text);
+            return Transition::showError(std::move(text));
+        }
+        const auto* wait = std::get_if<WaitMode>(&update);
+        m_match->setWaitMode(wait != nullptr ? *wait : WaitMode::Others);
+        return std::nullopt;
     }
 
     void Shell::passTurnsToMatch() {

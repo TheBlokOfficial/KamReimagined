@@ -109,6 +109,16 @@ namespace kr::game {
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
         bool pushTurn(net::TurnBundle bundle) { return m_session.pushTurn(std::move(bundle)); }
+        // A guest's first unconsumed turn, read between frames when sending Rejoin.
+        [[nodiscard]] std::uint64_t nextTurnKey() const noexcept { return m_session.nextTurnKey(); }
+        // Rebinds the guest session to the accepted link and restores its outstanding sends.
+        void resumeGuest(GameSession::GuestLink link, std::uint32_t lastIntentSeq) {
+            m_session.resumeGuest(link, lastIntentSeq);
+        }
+        // Chooses the waiting overlay's guest-link mode and whether it blocks match input.
+        void setWaitMode(WaitMode mode) noexcept { m_waitMode = mode; }
+        // Confirming Quit without a live link ends the attempts, even while the results page is open.
+        [[nodiscard]] bool quitDuringLinkLoss() const noexcept { return m_quitDuringLinkLoss; }
         // A guest's match: the hands the host says it waits for (GameSession::setGuestWaited()).
         void setGuestWaited(std::vector<std::uint8_t> hands) { m_session.setGuestWaited(std::move(hands)); }
         // A guest's match: the speed the host announced (GameSession::setGuestSpeed()).
@@ -151,9 +161,10 @@ namespace kr::game {
         // Requests the pause of `source` from the host and sets its bit; the Key bit only when the host
         // accepted, since it blocks nothing and would show a pause that is not there.
         void setPause(PauseSource source, bool on);
-        // The match waits for other players and no results screen is up; the wait overlay then freezes the
-        // player like a source that blocks input.
-        [[nodiscard]] bool waiting() const noexcept { return m_session.waitingForPeers() && !m_results; }
+        // While the wait overlay is up it blocks player input, even when buffered turns can still run.
+        [[nodiscard]] bool waiting() const noexcept {
+            return (m_waitMode != WaitMode::Others || m_session.waitingForPeers()) && !m_results;
+        }
         // The frozen match's overlay is up; the results screen opened by its Quit takes over from it.
         [[nodiscard]] bool desynced() const noexcept { return m_session.desync() && !m_results; }
         // The desync overlay's message, with the diagnostic save's line under it once one was tried.
@@ -242,6 +253,8 @@ namespace kr::game {
         std::array<std::string, sim::kMaxPlayers> m_playerNames; // nickname per hand; empty: unknown
         std::vector<host::LostPeer> m_dropped;                   // confirmed drops not yet taken by the shell
         std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
+        WaitMode m_waitMode = WaitMode::Others;
+        bool m_quitDuringLinkLoss = false;
         std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave
         std::optional<MatchResult> m_ended; // Back (or no UI to show the popup) ended the match
     };

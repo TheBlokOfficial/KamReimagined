@@ -1,3 +1,5 @@
+#include "join_text.hpp"
+
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
 #include <kr/game/panel_ui.hpp>
@@ -10,6 +12,12 @@
 #include <utility>
 
 namespace kr::game {
+
+    namespace {
+
+        constexpr std::uint32_t kWaitReconnectingText = 611;
+
+    }
 
     PanelUi::PanelUi(ui::UiAssets assets, data::LocalizedTexts texts)
         : m_tree(std::move(assets)), m_texts(std::move(texts)) {
@@ -453,7 +461,7 @@ namespace kr::game {
             ui::showHaltOverlay(m_tree, m_wait, false, true, {}, {});
             return;
         }
-        const bool dropAllowed = wait.canDrop && wait.secondsLeft == 0;
+        const bool dropAllowed = wait.mode == WaitMode::Others && wait.canDrop && wait.secondsLeft == 0;
         if (m_waitConfirming && m_waitDropping && !dropAllowed) {
             m_waitConfirming = false; // the right to drop went away while the question was up
             m_waitDropping = false;
@@ -462,20 +470,31 @@ namespace kr::game {
         const std::string quit = m_texts.text(m_waitDropping ? kWaitDropText : kWaitQuitText);
         const std::string second = m_texts.text(m_waitConfirming ? kWaitCancelText : kWaitDropText);
         const std::array<std::string_view, 2> buttons{quit, second};
-        std::string headline = m_texts.text(kWaitHeadlineText);
-        if (!wait.names.empty()) {
-            headline += ' ' + wait.names;
+        std::string headline;
+        switch (wait.mode) {
+        case WaitMode::Others:
+            headline = m_texts.text(kWaitHeadlineText);
+            if (!wait.names.empty()) {
+                headline += ' ' + wait.names;
+            }
+            break;
+        case WaitMode::Reconnecting:
+            headline = m_texts.text(kWaitReconnectingText);
+            break;
+        case WaitMode::Refused:
+            headline = rejoinFailureText(m_texts, net::RejoinRefusedReason::Dropped);
+            break;
         }
         std::string question;
         if (m_waitConfirming) {
             question = m_texts.text(m_waitDropping ? kWaitDropConfirmText : kWaitConfirmText);
-        } else if (wait.secondsLeft > 0) {
+        } else if (wait.mode == WaitMode::Others && wait.secondsLeft > 0) {
             question = m_texts.text(kWaitCountdownText);
             const std::size_t at = question.find("%d");
             if (at != std::string::npos) {
                 question.replace(at, 2, std::to_string(wait.secondsLeft));
             }
-        } else {
+        } else if (wait.mode == WaitMode::Others) {
             question = m_texts.text(kWaitAllowedText);
         }
         ui::showHaltOverlay(m_tree, m_wait, true, true, headline, question, buttons);

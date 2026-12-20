@@ -32,6 +32,9 @@ namespace kr::net {
     void LoopbackEndpoint::disconnect(PeerId, std::uint32_t) {
     }
 
+    void LoopbackEndpoint::setPeerTimeout(PeerId, std::uint32_t, std::uint32_t) {
+    }
+
     std::uint32_t LoopbackEndpoint::roundTripMs(PeerId) const {
         return 0;
     }

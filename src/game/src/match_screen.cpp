@@ -433,7 +433,8 @@ namespace kr::game {
             m_ui->panel().showNoticeLog(std::span<const NoticeRow>(rows.data(), m_notices.entries().size()),
                                         m_noticesOpen, flash, size.height);
             WaitInfo wait;
-            if (waiting()) {
+            wait.mode = m_waitMode;
+            if (waiting() && wait.mode == WaitMode::Others) {
                 // Wall clock from the frame the overlay first showed, restarted by the next wait.
                 m_waitStartNs = m_waitStartNs.value_or(frame.nowNs);
                 const std::vector<std::uint8_t> hands = m_session.waitedHands();
@@ -443,10 +444,13 @@ namespace kr::game {
             } else {
                 m_waitStartNs.reset();
             }
-            m_ui->panel().showHalt(
-                chooseHalt(desynced(), paused(PauseSource::Key), waiting(), paused(PauseSource::Hold)),
-                blocksInput(), m_session.matchOutcome() == sim::HandOutcome::Won, size.width, size.height,
-                wait, desynced() ? desyncText() : std::string());
+            const HaltState halt =
+                wait.mode != WaitMode::Others && waiting()
+                    ? HaltState::Waiting
+                    : chooseHalt(desynced(), paused(PauseSource::Key), waiting(), paused(PauseSource::Hold));
+            m_ui->panel().showHalt(halt, blocksInput(), m_session.matchOutcome() == sim::HandOutcome::Won,
+                                   size.width, size.height, wait,
+                                   halt == HaltState::Desync ? desyncText() : std::string());
             m_ui->panel().showSettings(size.width, size.height);
             ResultsCharts charts;
             charts.world = &m_session.world();
@@ -492,12 +496,13 @@ namespace kr::game {
         }
         const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
         if (menuChoice == MenuChoice::Quit) {
+            m_quitDuringLinkLoss = m_waitMode != WaitMode::Others;
             // A guest's explicit quit is a surrender, so every simulation defeats the hand; the host's quit
             // ends the match for everyone and needs none. The intent goes out before the link closes (the
             // transport closes only after everything queued was delivered).
             const std::uint8_t hand = viewHand();
-            if (m_session.isGuest() && m_session.multiplayer() && hand < sim::kMaxPlayers &&
-                m_session.world().handOutcome(hand) == sim::HandOutcome::Playing) {
+            if (!m_quitDuringLinkLoss && m_session.isGuest() && m_session.multiplayer() &&
+                hand < sim::kMaxPlayers && m_session.world().handOutcome(hand) == sim::HandOutcome::Playing) {
                 m_session.enqueue(hand, sim::Surrender{});
             }
             const std::optional<sim::HandOutcome> outcome = m_session.matchOutcome();

@@ -1,5 +1,7 @@
 #include "fake_transport.hpp"
 #include "join_flow.hpp"
+#include "join_text.hpp"
+#include "player_intents.hpp"
 #include "rejoin_key_source.hpp"
 #include "remote_lobby.hpp"
 
@@ -8,6 +10,7 @@
 #include <kr/net/message.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -89,6 +92,8 @@ TEST_CASE("a join sends its LobbyJoin on Connected and is joined by the first st
     REQUIRE(link.has_value());
     CHECK(link->self == kGuestId);
     CHECK(link->host == kHost);
+    CHECK(link->rejoinKey == 1);
+    CHECK(joiner.transport->timeouts.empty());
     CHECK(link->state.version == 3);
     CHECK(link->backlog.size() == 1); // the later state stays for the lobby
     CHECK_FALSE(joiner.flow->takeLink().has_value());
@@ -282,11 +287,60 @@ namespace {
         return {game::JoinedLink{.transport = std::move(transport),
                                  .host = kHost,
                                  .self = kGuestId,
+                                 .rejoinKey = 91,
                                  .state = seatedState(1),
                                  .backlog = {}},
                 {},
                 "Location %d",
                 [](const content::MapEntry&) { return std::nullopt; }};
+    }
+
+    void beginGuestMatch(game::RemoteLobby& lobby, FakeTransport& transport) {
+        transport.feedMessage(kHost, guestStart(4));
+        transport.feedMessage(kHost, net::MatchSnapshot{.startId = 4, .mapKey = "Map"});
+        static_cast<void>(lobby.poll());
+        REQUIRE(lobby.takeSnapshot().has_value());
+        lobby.reportLoad(std::nullopt);
+        transport.feedMessage(kHost, net::MatchBegin{});
+        static_cast<void>(lobby.poll());
+        REQUIRE(lobby.takeBegun());
+    }
+
+    struct ReconnectingGuest {
+        game::RemoteLobby lobby = seatedLobby(std::make_unique<FakeTransport>());
+        FakeTransport* attempt = nullptr;
+        int opened = 0;
+        bool connectFails = false;
+
+        ReconnectingGuest() { beginGuestMatch(lobby, active()); }
+
+        FakeTransport& active() { return static_cast<FakeTransport&>(lobby.transport()); }
+
+        void lose(net::DisconnectReason reason) {
+            active().feed(kHost, net::ReceivedKind::Disconnected, {}, reason);
+        }
+
+        game::RemoteLobby::MatchLinkUpdate poll(std::uint64_t nowMs, std::uint64_t nextKey = 0) {
+            return lobby.pollMatch(nowMs, nextKey, [&]() -> std::unique_ptr<net::Transport> {
+                ++opened;
+                if (connectFails) {
+                    return {};
+                }
+                auto transport = std::make_unique<FakeTransport>();
+                transport->feed(kHost, net::ReceivedKind::Connected);
+                attempt = transport.get();
+                return transport;
+            });
+        }
+    };
+
+    data::LocalizedTexts reconnectTexts(std::string prefix) {
+        data::TextLibrary library;
+        library.set(610, "The host (%s) has quit");
+        library.set(742, "Match in progress.");
+        library.set(756, std::move(prefix));
+        library.set(757, "The host continued without you :(");
+        return data::LocalizedTexts({std::move(library)});
     }
 
 }
@@ -331,12 +385,150 @@ TEST_CASE("a remote lobby keeps only the running start's snapshot and begins onl
     const std::vector<net::MatchLoaded> loaded = transport->sentOf<net::MatchLoaded>();
     REQUIRE(loaded.size() == 1);
     CHECK(loaded[0].startId == 4);
+    CHECK(transport->timeouts.empty());
 
     transport->feedMessage(kHost, net::MatchBegin{});
     static_cast<void>(lobby.poll());
     CHECK(lobby.takeBegun());
+    CHECK(transport->timeouts == decltype(transport->timeouts){{kHost, 10000, 10000}});
     CHECK_FALSE(lobby.takeBegun());
     CHECK_FALSE(lobby.starting());
+}
+
+TEST_CASE("guest reconnect waits three seconds and repeats eight-second attempts", "[game][reconnect]") {
+    ReconnectingGuest guest;
+    FakeTransport* const oldLink = &guest.active();
+    guest.lose(net::DisconnectReason::TimedOut);
+    CHECK(std::get<game::WaitMode>(guest.poll(100)) == game::WaitMode::Reconnecting);
+    for (int i = 0; i < 3; ++i) {
+        const auto connectAt = 3100 + static_cast<std::uint64_t>(i) * 11000;
+        CHECK(std::get<game::WaitMode>(guest.poll(connectAt - 1)) == game::WaitMode::Reconnecting);
+        CHECK(guest.opened == i);
+        CHECK(std::get<game::WaitMode>(guest.poll(connectAt, 49)) == game::WaitMode::Reconnecting);
+        REQUIRE(guest.opened == i + 1);
+        REQUIRE(guest.attempt->sent.size() == 1);
+        const auto& [peer, message] = guest.attempt->sent.front();
+        const auto& request = std::get<net::Rejoin>(message);
+        CHECK(peer == kHost);
+        CHECK(request.nextKey == 49);
+        CHECK(request.rejoinKey == 91);
+        CHECK(guest.attempt->timeouts.empty());
+        CHECK(std::get<game::WaitMode>(guest.poll(connectAt + 7999)) == game::WaitMode::Reconnecting);
+        guest.attempt->feedMessage(kHost, net::RejoinAccepted{.peer = 99});
+        CHECK(std::get<game::WaitMode>(guest.poll(connectAt + 8000)) == game::WaitMode::Reconnecting);
+        CHECK(&guest.active() == oldLink);
+    }
+    guest.connectFails = true;
+    CHECK(std::get<game::WaitMode>(guest.poll(36100)) == game::WaitMode::Reconnecting);
+    CHECK(guest.opened == 4);
+    CHECK(std::get<game::WaitMode>(guest.poll(39099)) == game::WaitMode::Reconnecting);
+    CHECK(guest.opened == 4);
+    guest.connectFails = false;
+    CHECK(std::get<game::WaitMode>(guest.poll(39100)) == game::WaitMode::Reconnecting);
+    CHECK(guest.opened == 5);
+}
+
+TEST_CASE("guest reconnect installs each accepted link and retains its resync batch", "[game][reconnect]") {
+    ReconnectingGuest guest;
+    for (const net::PeerId id : {42u, 57u}) {
+        const std::uint64_t at = id * 1000;
+        guest.lose(net::DisconnectReason::TimedOut);
+        CHECK(std::get<game::WaitMode>(guest.poll(at)) == game::WaitMode::Reconnecting);
+        CHECK(std::get<game::WaitMode>(guest.poll(at + 3000, 10)) == game::WaitMode::Reconnecting);
+        guest.attempt->feedMessage(kHost, net::RejoinAccepted{.peer = id, .lastIntentSeq = 3});
+        guest.attempt->feedMessage(kHost, net::TurnBundle{.key = 10, .commands = {}, .ackSeqs = {}});
+        guest.attempt->feedMessage(kHost, net::Waiting{.hands = {0}});
+        guest.attempt->feedMessage(kHost, net::GameSpeed{.tenths = 20});
+        const auto update = guest.poll(at + 3001);
+        CHECK(std::get<net::RejoinAccepted>(update).lastIntentSeq == 3);
+        CHECK(&guest.active() == guest.attempt);
+        CHECK(guest.lobby.self() == id);
+        CHECK(guest.active().timeouts == decltype(guest.active().timeouts){{kHost, 10000, 10000}});
+        CHECK_FALSE(guest.lobby.left().has_value());
+        const auto turns = guest.lobby.takeTurns();
+        REQUIRE(turns.size() == 1);
+        CHECK(turns.front().key == 10);
+        CHECK(guest.lobby.waitedHands() == std::vector<std::uint8_t>{0});
+        CHECK(guest.lobby.hostSpeed() == 20);
+    }
+}
+
+TEST_CASE("a guest reconnect stops at an intentional close or kick", "[game][reconnect]") {
+    ReconnectingGuest guest;
+    const auto reason = GENERATE(net::DisconnectReason::Closed, net::DisconnectReason::Kicked);
+    guest.lose(reason);
+    const auto update = guest.poll(0);
+    if (reason == net::DisconnectReason::Closed) {
+        CHECK(game::guestMatchErrorText(reconnectTexts("Failed: %s"), std::get<game::GuestMatchError>(update),
+                                        "Owner") == "The host (Owner) has quit");
+    } else {
+        CHECK(std::get<game::WaitMode>(update) == game::WaitMode::Refused);
+    }
+    static_cast<void>(guest.poll(100000));
+    CHECK(guest.opened == 0);
+}
+
+TEST_CASE("a guest reconnect shows a final refusal even when the link then closes", "[game][reconnect]") {
+    ReconnectingGuest guest;
+    const auto reason = GENERATE(net::RejoinRefusedReason::Dropped, net::RejoinRefusedReason::Unknown,
+                                 net::RejoinRefusedReason::NotInMatch);
+    guest.lose(net::DisconnectReason::TimedOut);
+    static_cast<void>(guest.poll(0));
+    static_cast<void>(guest.poll(3000));
+    REQUIRE(guest.opened == 1);
+    guest.attempt->feedMessage(kHost, net::RejoinRefused{reason});
+    guest.attempt->feed(kHost, net::ReceivedKind::Disconnected);
+    const auto update = guest.poll(3050);
+    if (reason == net::RejoinRefusedReason::Dropped) {
+        CHECK(std::get<game::WaitMode>(update) == game::WaitMode::Refused);
+        CHECK(game::rejoinFailureText(reconnectTexts("Failed:"), reason) ==
+              "Failed: The host continued without you :(");
+    } else {
+        CHECK(game::guestMatchErrorText(reconnectTexts("Failed: %s"), std::get<game::GuestMatchError>(update),
+                                        "") == "Failed: Match in progress.");
+    }
+    CHECK(guest.poll(100000).index() == update.index());
+    CHECK(guest.opened == 1);
+}
+
+TEST_CASE("guest reconnect replays the unreceived suffix before new intents", "[game][reconnect]") {
+    FakeTransport oldLink;
+    FakeTransport replacement;
+    game::PlayerIntents intents;
+    intents.send(oldLink, kHost, 0, sim::Surrender{});
+    intents.acknowledge(0);
+    for (int i = 0; i < 3; ++i) {
+        intents.send(oldLink, kHost, 0, sim::Surrender{});
+    }
+    const std::uint32_t lastReceived = GENERATE(1u, net::kNoSeq);
+    host::TurnInbox inbox(10);
+    REQUIRE(inbox.push({.key = 10, .commands = {}, .ackSeqs = {}}));
+    REQUIRE(inbox.push({.key = 11, .commands = {}, .ackSeqs = {}}));
+    // Both buffered turns ran after the request named key 10 and before acceptance.
+    REQUIRE(inbox.take(10).has_value());
+    REQUIRE(inbox.take(11).has_value());
+    intents.resume(replacement, kHost, lastReceived, inbox.nextKey());
+    REQUIRE_FALSE(replacement.sent.empty());
+    CHECK(std::get<net::TickDone>(replacement.sent.back().second).ticks == 12);
+    intents.send(replacement, kHost, 0, sim::Surrender{});
+
+    std::vector<std::uint32_t> sequences;
+    for (const net::Intent& resent : replacement.sentOf<net::Intent>()) {
+        sequences.push_back(resent.clientSeq);
+    }
+    const std::vector<std::uint32_t> expected = lastReceived == net::kNoSeq
+                                                    ? std::vector<std::uint32_t>{1, 2, 3, 4}
+                                                    : std::vector<std::uint32_t>{2, 3, 4};
+    CHECK(sequences == expected);
+    std::vector<sim::IssuedCommand> pending;
+    intents.appendPending(pending);
+    CHECK(pending.size() == 4);
+    for (std::uint32_t seq : {1u, 2u, 3u, 4u}) {
+        intents.acknowledge(seq);
+    }
+    pending.clear();
+    intents.appendPending(pending);
+    CHECK(pending.empty());
 }
 
 TEST_CASE("a remote lobby reports its failed load and names the player of an abandoned start",

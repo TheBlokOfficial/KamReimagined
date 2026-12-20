@@ -12,6 +12,9 @@ namespace kr::game {
         // MapMissing wants the size of the missing map; the guest cannot know it and no download exists yet,
         // so any positive value marks the map as lacking.
         constexpr std::uint32_t kUnknownMapSize = 1;
+        constexpr std::uint64_t kRejoinPauseMs = 3000;
+        constexpr std::uint64_t kRejoinAnswerMs = 8000;
+        constexpr std::uint32_t kMatchLinkTimeoutMs = 10000;
 
     }
 
@@ -31,6 +34,7 @@ namespace kr::game {
     }
 
     void RemoteLobby::leave() {
+        m_attempt.reset();
         if (!m_left) {
             m_left = JoinFailure::ServerStopped;
             m_link.transport->disconnect(
@@ -61,11 +65,104 @@ namespace kr::game {
         return events;
     }
 
+    RemoteLobby::MatchLinkUpdate RemoteLobby::pollMatch(std::uint64_t nowMs, std::uint64_t nextKey,
+                                                        const OpenRejoinLink& connect) {
+        static_cast<void>(poll());
+        if (!m_disconnectReason) {
+            return WaitMode::Others;
+        }
+        if (*m_disconnectReason == net::DisconnectReason::Kicked ||
+            m_rejoinRefused == net::RejoinRefusedReason::Dropped) {
+            return WaitMode::Refused;
+        }
+        if (*m_disconnectReason == net::DisconnectReason::Closed) {
+            return GuestMatchError::HostQuit;
+        }
+        if (m_rejoinRefused) {
+            return GuestMatchError::MatchUnavailable;
+        }
+        return pollRejoin(nowMs, nextKey, connect);
+    }
+
+    void RemoteLobby::retryAfter(std::uint64_t nowMs) {
+        m_attempt.reset();
+        m_rejoinSent = false;
+        m_rejoinDeadlineMs = nowMs + kRejoinPauseMs;
+    }
+
+    RemoteLobby::MatchLinkUpdate RemoteLobby::pollRejoin(std::uint64_t nowMs, std::uint64_t nextKey,
+                                                         const OpenRejoinLink& connect) {
+        if (!m_rejoinDeadlineMs) {
+            retryAfter(nowMs);
+        }
+        if (nowMs >= *m_rejoinDeadlineMs) {
+            if (m_attempt) {
+                retryAfter(nowMs);
+                return WaitMode::Reconnecting;
+            }
+            m_attempt = connect();
+            if (!m_attempt) {
+                retryAfter(nowMs);
+                return WaitMode::Reconnecting;
+            }
+            m_rejoinDeadlineMs = nowMs + kRejoinAnswerMs;
+        }
+        if (!m_attempt) {
+            return WaitMode::Reconnecting;
+        }
+        const std::vector<net::Received> received = m_attempt->poll();
+        for (auto entry = received.begin(); entry != received.end(); ++entry) {
+            if (entry->from != m_link.host) {
+                continue;
+            }
+            if (entry->kind == net::ReceivedKind::Disconnected) {
+                retryAfter(nowMs);
+                break;
+            }
+            if (entry->kind == net::ReceivedKind::Connected && !m_rejoinSent) {
+                m_rejoinSent = m_attempt->send(
+                    m_link.host,
+                    net::encodeMessage(net::Rejoin{.rejoinKey = m_link.rejoinKey, .nextKey = nextKey}));
+            }
+            if (entry->kind != net::ReceivedKind::Data || !m_rejoinSent) {
+                continue;
+            }
+            const std::optional<net::Message> message = net::decodeMessage(entry->bytes);
+            if (!message) {
+                continue;
+            }
+            if (const auto* accepted = std::get_if<net::RejoinAccepted>(&*message)) {
+                m_link.transport = std::move(m_attempt);
+                m_link.self = accepted->peer;
+                m_link.transport->setPeerTimeout(m_link.host, kMatchLinkTimeoutMs, kMatchLinkTimeoutMs);
+                m_rejoinDeadlineMs.reset();
+                m_rejoinSent = false;
+                m_left.reset();
+                m_disconnectReason.reset();
+                // The host can send all of its resync state in the same poll as acceptance.
+                std::vector<LobbyEvent> ignored;
+                for (++entry; entry != received.end(); ++entry) {
+                    handle(*entry, ignored);
+                }
+                return *accepted;
+            }
+            if (const auto* refused = std::get_if<net::RejoinRefused>(&*message)) {
+                m_rejoinRefused = refused->reason;
+                m_attempt.reset();
+                return refused->reason == net::RejoinRefusedReason::Dropped
+                           ? MatchLinkUpdate{WaitMode::Refused}
+                           : MatchLinkUpdate{GuestMatchError::MatchUnavailable};
+            }
+        }
+        return WaitMode::Reconnecting;
+    }
+
     void RemoteLobby::handle(const net::Received& received, std::vector<LobbyEvent>& events) {
-        if (m_left) {
+        if (m_left || received.from != m_link.host) {
             return;
         }
         if (received.kind == net::ReceivedKind::Disconnected) {
+            m_disconnectReason = received.reason;
             switch (received.reason) {
             case net::DisconnectReason::Kicked:
                 m_left = JoinFailure::Kicked;
@@ -137,6 +234,7 @@ namespace kr::game {
             }
         } else if (std::holds_alternative<net::MatchBegin>(message)) {
             if (m_start && m_loaded) {
+                m_link.transport->setPeerTimeout(m_link.host, kMatchLinkTimeoutMs, kMatchLinkTimeoutMs);
                 m_begun = true;
                 m_start.reset();
             }

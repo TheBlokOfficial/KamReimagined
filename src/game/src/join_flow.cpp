@@ -97,17 +97,19 @@ namespace kr::game {
             fail(refusalError(*refused));
             return true;
         } else if (const auto* accepted = std::get_if<net::JoinAccepted>(&*message)) {
-            m_self = accepted->peer;
+            m_accepted = *accepted;
         } else if (const auto* state = std::get_if<net::LobbyStateMsg>(&*message)) {
             // A state that does not seat this peer is not the answer to its join.
-            const bool seated = m_self && std::ranges::any_of(state->state.slots, [&](const auto& slot) {
-                                    return slot.kind == net::LobbySlotKind::Human && slot.peer == *m_self;
-                                });
+            const bool seated =
+                m_accepted && std::ranges::any_of(state->state.slots, [&](const auto& slot) {
+                    return slot.kind == net::LobbySlotKind::Human && slot.peer == m_accepted->peer;
+                });
             if (seated) {
                 m_state = JoinState::Joined;
                 m_link = JoinedLink{.transport = std::move(m_transport),
                                     .host = m_host,
-                                    .self = *m_self,
+                                    .self = m_accepted->peer,
+                                    .rejoinKey = m_accepted->rejoinKey,
                                     .state = state->state,
                                     .backlog = {}};
                 return true;
