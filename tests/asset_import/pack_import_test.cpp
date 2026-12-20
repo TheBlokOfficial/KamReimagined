@@ -133,7 +133,7 @@ TEST_CASE("two imports give byte-identical packs and manifest", "[asset_import][
     for (const char* name :
          {"defines.krpk", "fonts.krpk", "sounds.krpk", "texts/locales.json", "texts/game_texts.eng.json",
           "speech/eng/militia/attack0.wav", "speech/pol/militia/attack0.wav", "music/01 - Spirit.mp2",
-          "sounds/Misc/Victory.wav", "manifest.json"}) {
+          "sounds/Misc/Victory.wav", "sounds/Chat/ChatOpen.wav", "manifest.json"}) {
         INFO(name);
         const auto a = kr::data::readTextFile(first / name);
         const auto b = kr::data::readTextFile(second / name);

@@ -122,6 +122,31 @@
             "hash": "6e13be70ff0de2c6"
         },
         {
+            "path": "Sounds/Chat/ChatOpen.wav",
+            "size": 2572,
+            "hash": "4762624fc2a22811"
+        },
+        {
+            "path": "Sounds/Chat/ChatClose.wav",
+            "size": 2572,
+            "hash": "770512070cd561fb"
+        },
+        {
+            "path": "Sounds/Chat/ChatArrive.wav",
+            "size": 80776,
+            "hash": "653354af28160158"
+        },
+        {
+            "path": "Sounds/Chat/ChatTeam.wav",
+            "size": 313414,
+            "hash": "2b35f3e252112729"
+        },
+        {
+            "path": "Sounds/Chat/ChatSystem.wav",
+            "size": 90856,
+            "hash": "6eddad63871f4a1a"
+        },
+        {
             "path": "data/text/text.bel.libx",
             "size": 32703,
             "hash": "e8b7a0ef325275f2"
