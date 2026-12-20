@@ -54,8 +54,8 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
 | 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 5/5 | ✓ |
-| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 9/12 | w toku |
-| 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu | [0049](decisions/0049-match-chat.md) | 0/7 | |
+| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 10/12 | w toku |
+| 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu | [0049](decisions/0049-match-chat.md) | 2/7 | w toku |
 
 ## Plasterki
 
@@ -64,15 +64,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| L1 | lobby | Klikalne znaczniki pozycji na minimapie lobby, kolory graczy, linie drużyn jako drzewo ([rozpoznanie](recon/lobby-polish-recon/findings.md), A–B) | 300/240 | w toku | 203 | |
-| L2 | ui | Pola tekstowe: zaznaczanie, skróty, schowek, mysz ([rozpoznanie](recon/lobby-polish-recon/findings.md), C) | 400/410 | w toku | 203 | |
-| 8.9h | 8.9 | Zapisy gości, w tym po utracie hosta ([§9](design/mp-save-lobby.md#89h-guest-saves)) | 1000/400 | | | |
 | 8.9i | 8.9 | Serwer dedykowany: `paused` z głosowania i powrót ([§9](design/mp-save-lobby.md#89i-dedicated-server)) | 800/400 | | | |
 | 8.9j | 8.9 | Start bez nieobecnych zapisanych graczy (`sim`; najpierw badanie Remake i mapowanie w sesji Claude, inne narzędzie tu staje) ([§9](design/mp-save-lobby.md#89j-absent-saved-humans)) | ? | | | |
 | 8.10a | 8.10 | Wspólny `ChatLog` w powłoce, czyszczony przy nowym pokoju ([§slices](design/match-chat.md)) | 450/180 | | | |
-| 8.10b1 | 8.10 | net+host: przekazywanie czatu w meczu, cel szeptu, bit wyrzucenia, protokół +1 | 600/250 | | | |
 | 8.10b2 | 8.10 | game+menu: dostarczanie linii w meczu, szept z nazwą celu, linia 1025 | 500/220 | | | |
-| 8.10c0 | 8.10 | Import pięciu dźwięków czatu | 200/100 | | | |
 | 8.10c1 | 8.10 | `platform::Window::requestAttention` (miganie paska zadań) | 100/60 | | | |
 | 8.10c | 8.10 | Panel czatu w meczu (po b2, c0, c1) | 800/450 | | | |
 | 8.10d | 8.10 | Komunikaty jako linie czatu: 568, 752, 754, stare wiersze odrzucane przy wczytaniu (po c) | 450/220 | | | |
@@ -87,7 +82,7 @@ Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
 rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN,
-prędkości x1/x3/x6/x10, powrót gracza po utracie połączenia (protokół 12), kontener zapisu v9, zapis u hosta, wybór zapisu w lobby i wznowienie meczu (protokół 14), głosowanie o powrót i powrót do lobby z `paused` (protokół 16).
+prędkości x1/x3/x6/x10, powrót gracza po utracie połączenia (protokół 12), kontener zapisu v9, zapis u hosta, wybór zapisu w lobby i wznowienie meczu (protokół 14), głosowanie o powrót i powrót do lobby z `paused` (protokół 16), zapisy gości, przekazywanie czatu w meczu (protokół 17), znaczniki i linie drużyn na minimapie lobby, zaznaczanie i schowek w polach tekstowych.
 
 Przed 8.9j w sesji Claude przejrzeć zmiany z innego narzędzia od `845430a8` (8.8 i 8.9a, do `e1b3560d`)
 oraz kolejne do 8.9i, jeśli powstaną w tym trybie, wzorem [przeglądu 8.5e–8.6e](recon/phase8-audit-recon/ext-tool-review.md).

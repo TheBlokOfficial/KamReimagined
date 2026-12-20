@@ -117,7 +117,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d107"></a>
 - **#107 Wyciszony szepczący nie dostaje informacji:** gracz wyciszony przez adresata nie widzi komunikatu „wyciszony” (1019) po szeptie; Remake mu go pokazuje. Decyzja właściciela 20.12 ([ADR-0049](../decisions/0049-match-chat.md)).
 <a id="d108"></a>
-- **#108 Linie drużyn na minimapie lobby jako drzewo:** zajęte pozycje jednej drużyny łączy minimalne drzewo rozpinające (n−1 najkrótszych odcinków, bez przecięć), a nie każda para sojuszników jak w Remake'u, gdzie przy 4+ sojusznikach robi się plątanina. Gracze z losową pozycją nie są łączeni. Decyzja właściciela 20.12 ([rozpoznanie](../recon/lobby-polish-recon/findings.md)).
+- **#108 Linie drużyn na minimapie lobby jako drzewo:** zajęte pozycje jednej drużyny łączy minimalne drzewo rozpinające (n−1 najkrótszych odcinków, bez przecięć), a nie każda para sojuszników jak w Remake'u, gdzie przy 4+ sojusznikach robi się plątanina. Gracze z losową pozycją nie są łączeni. Decyzja właściciela 20.12.
 
 ## Gospodarka
 
