@@ -175,8 +175,8 @@ world version stays. No 8.8 key is saved.
 **Setup fields on load** (where AoE II DE restores fail, engines note): the save decides the map, mode, fog (held by
 the world, `src/sim/src/world_save.cpp:467`), every hand's location, team and colour, the seed (in the world blob,
 `world_save.cpp:160`; `MatchStart.seed` copies it for display), the speed and D (re-evaluated in the match). The lobby
-decides only who plays which saved hand and readiness. TODO: check in Remake whether colours and speed stay editable in
-a saved-game lobby; until then they are locked.
+decides only who plays which saved hand and readiness. The lobby displays the saved speed, teams and colours with
+their controls disabled. During the resumed match, the usual [multiplayer speed controls](deviations.md#d100) apply.
 
 **Lobby save mode.** The host offers a list of save names, carried in `LobbyState` so that any owner can choose,
 also a guest made owner by `Promote` or the owner of a server room, who cannot browse the host's disk. An in-game host
@@ -187,9 +187,9 @@ would start the map (`server_match.cpp:60-70`). The owner picks "Saved" and a na
 request `SetSave` (text = save name). The room accepts it only from the owner and only for an offered name, and refuses
 it while more humans are seated than the save has rows. It does not read the file: the shell (on a server, the server)
 reads the save's header and session and passes a parsed description to the room. A file that now fails to read, or has
-no MP block, leaves the room as it was and is dropped from the offered list; a local owner also gets an error line
-(TODO: Remake's text id). In save mode the room's state changes: `mapKey`/`mapHash` become the save's map (so the
-guests' map check works unchanged), and new fields name the save and its tick and list the saved hands (hand, location,
+no MP block, leaves the room as it was and is dropped from the offered list. A local owner gets the localized error
+line `data::kTextSaveUnreadable` (10004). In save mode `mapKey`/`mapHash` identify the save's map for the guests' map
+check, and new fields name the save and its tick and list the saved hands (hand, location,
 name, team, colour, in-match flag). The rows equal the saved hands, the rest close; AI slots close too (no AI in a
 loaded save before phase 10). A row's location drop-down lists the saved hands by owner name. A joiner and every seated
 player at `SetSave` default to the hand saved under their name, else to none ("Select"). Anyone may take any free saved

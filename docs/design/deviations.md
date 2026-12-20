@@ -106,6 +106,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d102"></a>
 - **#102 Lista serwerów LAN z okresowych ogłoszeń:** serwer dedykowany i gra utworzona lokalnie ogłaszają się co ok. 2 s przez UDP 56790, a gra nasłuchuje na otwartej liście. Wpis znika po 6 s bez ogłoszenia. Na jednej maszynie może się ogłaszać kilka serwerów. W Remake'u gra rozsyła zapytanie, odpytuje każdy znaleziony serwer przez TCP, a wpisy utrzymują się do odświeżenia. Ogłoszenia podają nazwę, stan i liczbę graczy. Tylko wybrany serwer jest odpytywany o mapę i graczy, a czas odpowiedzi daje rzeczywisty ping. Bez pomiaru pole pingu jest puste. Serwer z hasłem udostępnia tylko ping, a przy pustej liście graczy odblokowany serwer może nadal pokazać mapę. `beacon=false` w `server.properties` wyłącza ogłoszenia i odpowiedzi. Decyzje z 18–19.12 ([ADR-0045](../decisions/0045-lan-beacon.md), [ADR-0046](../decisions/0046-lan-details.md)).
 
+<a id="d103"></a>
+- **#103 Prędkość z zapisu zablokowana w lobby:** po wybraniu zapisu meczu multiplayer lobby pokazuje zapisaną prędkość gry i blokuje jej edycję. W Remake'u host może ją edytować przed wznowieniem meczu. Po wznowieniu obowiązują zasady z [#100](#d100). Decyzja właściciela 20.12 ([ADR-0048](../decisions/0048-mp-save-and-lobby-return.md)).
+
 ## Gospodarka
 
 <a id="d31"></a>
