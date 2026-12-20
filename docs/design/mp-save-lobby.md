@@ -158,14 +158,19 @@ The tick-0 autosave (`src/game/src/match_screen.cpp:169-172`) is skipped in a ne
 started game).
 
 **Container v9.** The session block gains an MP block, empty for a solo save: the map key and hash as in `MatchStart`,
-the game speed, the stored state hash, and one row per hand a human played: hand, location, team, colour, name, and a
-kind byte (Human now; phase 10 adds AI). The stored hash is `hashState` of the world as written, with turn T queued;
-not the 10-tick ring value, which excludes T's commands. The header layout is unchanged; its `localHand` is the
-writer's hand, `kNoHand` on the server: the v9 header and session readers accept `kNoHand` (today bounded to
-`kMaxPlayers - 1`, `save_file.cpp:126`, `:208`) only with a non-empty MP block. The turns block's `sealedAhead` bound
-`kMaxSavedTurnDelay` rises from 32 to `2 * kMaxInputDelay` (64; `save_file.cpp:337-338`,
-`src/content/include/kr/content/save_file.hpp:120-131`), because a guest holds up to 2D - 1 turns.
-`kSaveContainerVersion` 8 to 9 with a `kContainerVersions` row; the world version stays. No 8.8 key is saved.
+the game speed, the stored state hash, and one row per hand a human played: hand, location, team, colour, name, a
+kind byte (Human now; phase 10 adds AI) and an in-match flag. The flag is set when, at T, the hand's outcome is Playing
+(`World::handOutcome`) and its human has not departed. A departed human is one whose hand got a `HandDropped` event in
+the writer's match. A hand of a loaded save that nobody took keeps its row with the flag clear. The rows are those of
+the match's `MatchStart` human slots plus such carried-over rows. The stored hash is `hashState` of the world as
+written, with turn T queued; not the 10-tick ring value, which excludes T's commands. The header layout is unchanged;
+its `localHand` is the writer's hand, `kNoHand` on the server: the v9 header and session readers accept `kNoHand`
+(today bounded to `kMaxPlayers - 1`, `save_file.cpp:126`, `:208`) only with a non-empty MP block. The turns block's
+`sealedAhead` bound rises from 32 to 64 (`2 * kMaxInputDelay`; `save_file.cpp:337-338`,
+`src/content/include/kr/content/save_file.hpp:120-131`), because a guest holds up to 2D - 1 turns; the delay D itself
+stays bounded by `kMaxSavedTurnDelay` (32), so v9 adds a separate constant for the `sealedAhead` bound (for example
+`kMaxSavedTurnsAhead = 2 * kMaxSavedTurnDelay`). `kSaveContainerVersion` 8 to 9 with a `kContainerVersions` row; the
+world version stays. No 8.8 key is saved.
 
 **Setup fields on load** (where AoE II DE restores fail, engines note): the save decides the map, mode, fog (held by
 the world, `src/sim/src/world_save.cpp:467`), every hand's location, team and colour, the seed (in the world blob,
@@ -173,24 +178,24 @@ the world, `src/sim/src/world_save.cpp:467`), every hand's location, team and co
 decides only who plays which saved hand and readiness. TODO: check in Remake whether colours and speed stay editable in
 a saved-game lobby; until then they are locked.
 
-**Lobby save mode.** The owner picks "Saved" and a save from the list; a file without an MP block or with an
-incompatible header clears the choice with an error (TODO: Remake's text id). A new owner request `SetSave` (text = save
-name) makes the shell (on a server, the server) read the save's header and session and pass a parsed description to the
-room, which reads no file; the room switches its state: `mapKey`/`mapHash` become the save's map
-(so the guests' map check works unchanged), new fields name the save and its tick and list the saved hands (location,
-name, team, colour). The rows equal the saved humans, the rest close; a row's location drop-down lists the saved hands
-by owner name; a joiner and every row at `SetSave` default to the hand with their name; requests to change team or
-colour are refused; random locations are off. Start needs every seated player on a hand and ready; until slice 8.9j it
-also needs every saved human hand taken, then Remake's rule allows absent ones. `SetMap` leaves save mode.
-
-- **Open for the owner: a departed human's hand (review F5).** Until 8.9j a save with a hand whose human quit or was
-  dropped for good can never start. Either the MP block's required rows exclude hands whose outcome is not Playing now
-  (recommended), or this case waits for 8.9j. Also open: what `SetSave` does with seated players beyond the saved rows
-  (moved out or the request refused; Remake closes unused slots).
-- **Open for the owner: a remote owner's save list (review F10).** `SetSave` names a file on the host's disk, which a
-  guest made owner (`Promote`) or a server room's owner cannot browse. Either `LobbyState` carries the save names the
-  host offers (a server: `paused` only, P7; recommended), or only the local owner may send `SetSave`. Either way, until
-  8.9i `LobbyServer` refuses `SetSave`, because its match start would start the map (`server_match.cpp:60-70`).
+**Lobby save mode.** The host offers a list of save names, carried in `LobbyState` so that any owner can choose,
+also a guest made owner by `Promote` or the owner of a server room, who cannot browse the host's disk. An in-game host
+offers the `SavesMP` files whose header and session read without error and have a non-empty MP block, newest first, at
+most 64. It builds the list when the room opens and again after each save it writes. A dedicated server offers only its
+`paused`, when it exists (P7). Until 8.9i the server offers nothing, so it refuses every `SetSave`: its match start
+would start the map (`server_match.cpp:60-70`). The owner picks "Saved" and a name from that list and sends the owner
+request `SetSave` (text = save name). The room accepts it only from the owner and only for an offered name, and refuses
+it while more humans are seated than the save has rows. It does not read the file: the shell (on a server, the server)
+reads the save's header and session and passes a parsed description to the room. A file that now fails to read, or has
+no MP block, leaves the room as it was and is dropped from the offered list; a local owner also gets an error line
+(TODO: Remake's text id). In save mode the room's state changes: `mapKey`/`mapHash` become the save's map (so the
+guests' map check works unchanged), and new fields name the save and its tick and list the saved hands (hand, location,
+name, team, colour, in-match flag). The rows equal the saved hands, the rest close; AI slots close too (no AI in a
+loaded save before phase 10). A row's location drop-down lists the saved hands by owner name. A joiner and every seated
+player at `SetSave` default to the hand saved under their name, else to none ("Select"). Anyone may take any free saved
+hand; requests to change team or colour are refused; random locations are off. Start needs every seated player on a
+hand and ready, and every hand with the in-match flag set taken; hands of departed or defeated humans are listed and
+takeable but not required. From slice 8.9j no saved hand is required (Remake's rule). `SetMap` leaves save mode.
 
 **Start from a save.** The host loads the save, recomputes the state hash of the loaded world and refuses the start on
 a mismatch, builds `MatchStart` from the save (map, seed, D, speed) and the room's slots (hand = the chosen saved
@@ -224,6 +229,14 @@ player votes by an in-process call, as with pause requests; on the server there 
 796, with 799 appended on the deciding vote, and 800 on failure, as rows of the notice list (P1). The menu button (798,
 hint 797) replaces "Load" in a network match and is disabled after the own vote until the vote fails. The spectator
 rule (spectators vote only when only spectators remain) comes with spectators.
+
+**Notices.** Every player notice that comes from the network, 8.8's 739 and 741 and this stage's 796, 799 and 800,
+enters the match through one entry point, `MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text)`,
+whose body is `NoticeLog::addOutcome` (a text naming no player passes `sim::kNoHand`); whichever of 8.8c and 8.9e2
+lands first adds it (match-reconnect.md section 9, "Rules for every slice"). Stage 8.10 turns it into a chat line.
+796 also needs the number of votes still needed: 8.9e2 adds an overload with that number, stored in the row's unused
+`tile.y` as `addOutcome` stores the hand in `tile.x`; a 796 row with 0 still needed is the deciding vote and shows 799
+appended. 800 names no player.
 
 **The return.** On Passed the host, between two frames and without running a tick:
 
@@ -274,8 +287,8 @@ after another):
 | `VoteState` | host to all Connected | `hand` u8, `needMore` u8, `outcome` u8: `Open`, `Passed`, `Failed` | drives 796, 799, 800 |
 | `ReturnToLobby` | host to all Connected | `saveName` string, `tick` u64 | the match ends into the lobby; the room state follows |
 | `LobbyRequestKind::SetSave` | owner to host | text = save name | enter save mode |
-| `LobbyState` (changed) | host to all | + `saveName`, `saveTick`, `savedHands[]{location, name, team, color}` | empty save name: a map |
-| `MatchSnapshot` (changed) | host to each guest | + `tick` u64, `turns[]{key u64, commands}`; `stateHash` is the hash at `tick` | `tick` 0 and no turns: a map start. `turns` holds at most `kMaxSavedTurnDelay - 1` entries with keys `tick+1, tick+2, ...` and no gap, empty turns included; anything else fails with `Decode` |
+| `LobbyState` (changed) | host to all | + `saveName`, `saveTick` u64, `savedHands[]{hand, location, name, team, color, inMatch}` (at most `sim::kMaxPlayers`), `offeredSaves[]` (names, at most 64) | empty save name: a map |
+| `MatchSnapshot` (changed) | host to each guest | + `tick` u64, `turns[]{key u64, commands}`; `stateHash` is the hash at `tick` | `tick` 0 and no turns: a map start. `turns` holds at most `2 * kMaxInputDelay - 1` (63) entries with keys `tick+1, tick+2, ...` and no gap, empty turns included; anything else fails with `Decode` |
 
 **Determinism.** Nothing new enters the world: the MP block, the lobby fields, the vote and its wall-clock deadline
 are outside the world blob and the state hash. A save at T holds the world with turn T queued and the sealed turns after
@@ -368,36 +381,241 @@ match, majority `total / 2 + 1`, 60000 ms vote timeout restarted by each vote, t
   free saved hand can be taken; team and colour requests are refused; `SetMap` leaves save mode; Start is refused while
   a seated player has no hand; Start in save mode puts the save's D into `MatchStart`.
 - **Codec.** Round trip and bounds of the new and changed messages, including `MatchSnapshot.turns` (more than
-  `kMaxSavedTurnDelay - 1` entries, a gap or a key not after `tick` fails with `Decode`); the protocol version of each
+  63 entries, a gap or a key not after `tick` fails with `Decode`); the protocol version of each
   wire slice.
 
 ## 9. Slices
 
 Thin path first: the host saves a network match and the same players continue it from the lobby (8.9a-d); the vote and
-the return keeping the peers deepen it (8.9e-g). Sizes are `read/write` lines from the gap map (section 4 and 6) or the
-orchestrator's estimate marked "est."; opus slices are doubled (contract, Sizing for opus).
+the return keeping the peers deepen it (8.9e-g); guest saves, the server and absent hands follow (8.9h-j). Decisions:
+[ADR-0048](../decisions/0048-mp-save-and-lobby-return.md). Sizes are `read/write` lines estimated from this spec and
+the gap map; the opus figure is doubled (contract, Sizing for opus). Code locations cited in sections 3-6 are at
+`0baf4bb9` and may have moved; search by name.
 
-| Slice | Goal | Spec | Files likely touched | Tests | Done when | Model, size |
-|---|---|---|---|---|---|---|
-| **8.9a** container v9 | MP block in the session; `kNoHand` as `localHand` with an MP block; `sealedAhead` bound `2 * kMaxInputDelay`; `SavesMP` folder in the options | Container v9, Files | `content/save_file.hpp`/`.cpp`, `tests/content/save_file_test.cpp`, `game/application.hpp`, `app/src/main.cpp`, `docs/architecture/saves.md` | save round trip rows | v9 round trip and fingerprint row pass; saves.md describes v9 | opus, 1200/300 (map first) |
-| **8.9b** host saves an MP match | Save template with remote humans on the host; manual save and autosave into `SavesMP`, none at tick 0; MP block and stored hash filled | Who saves when (host column) | `game/shell.cpp` (`:1380-1382`, `currentSave`, `matchSave`), `game/game_session.*` (`sealForSave` while gated), `game/match_screen.cpp` | determinism rows (1) and (2) up to the save, and continuing after it; autosave row | in a two-process match the host's Save button writes a file to `SavesMP`, the match goes on without a desync | opus, 900/300 (map first) |
-| **8.9c1** lobby save mode: wire and room | `SetSave`, `LobbyState` save fields; the room's save mode from a parsed description: rows, name default, locked team and colour, Start rules | Lobby save mode, Protocol | `net/message.hpp`, `net/src/message.cpp`, `host/lobby_room.*`; tests in `tests/net`, `tests/host` | lobby save mode rows, codec | room tests: a parsed save gives the rows, a joiner is seated on his hand by name, team and colour requests are refused | opus, TODO re-estimate (8.9c whole: 1000/400, est., half of gap S3) |
-| **8.9c2** lobby save mode: menu and shell | "Saved" lists `SavesMP`; picking a save reads it and sends `SetSave`; row drop-downs of saved hands | Lobby save mode | `menu/lobby_setup*`, `menu/lobby_page.cpp`, `game/shell.cpp` (save list, reading the save); `tests/menu` | none beyond c1 (UI) | the host picks a save, a guest sees the saved names and is seated on his hand by name | sonnet, TODO re-estimate |
-| **8.9d** start from a save (thin path complete) | Snapshot at T with every sealed-ahead turn; save's D in `MatchStart`; host and guest load; hash check; guest inbox at T+1; peers handed over at `ticksDone = T` | Start from a save, Determinism | `net/message.hpp` (`MatchSnapshot`), `host` snapshot conversion, `host/lobby_room.cpp` (start in save mode, `handOver`), `game/shell.cpp` (`startMatch`), `game/guest_start.cpp`, `game/game_session.*` | determinism load rows, codec | two processes: host saves, both leave, the host hosts the save, the guest joins and takes his hand, both play 5 minutes without a desync | opus, 1000/400 (est., half of gap S3; map first) |
-| **8.9e1** vote logic and wire | `ReturnVote` in `Host` with `recount` on slot state changes, `VoteReturn`, `VoteState`, router branch | The vote, Protocol | `host/return_vote.*` (new), `host/host.*`, `host/peer_router.cpp`, `net/message.*`, `tests/host`, `tests/net` | vote rules, codec | votes counted on the host and broadcast; a passed vote is logged | opus, 1000/600 |
-| **8.9e2** vote UI | Menu button in place of "Load" in network matches, disabled after the own vote; notices 796, 799, 800 | The vote (texts, button) | `game/panel_ui.*`, `game/match_screen.*`, `game/remote_lobby.*` (take `VoteState`) | none beyond e1 (UI) | every player sees the vote lines; the button greys after voting | sonnet, 450/200 |
-| **8.9f** return keeping peers | `endMatch(KeepPeers)`, `ReturnToLobby`, guest return in `RemoteLobby` and the shell; results page "Back to lobby" uses it | The return (steps 3-6), K1 | `net/message.*` (`ReturnToLobby`), `host/peer_router.*`, `host/lobby_room.cpp` (reopen keeps seats and owner), `game/remote_lobby.*`, `game/shell.cpp`, `server/src/lobby_server.cpp` (keep `Close` for deserted), `tests/net`, `tests/host`, `tests/game` | return rows, codec | a router test: `endMatch(KeepPeers)` leaves a guest connected and seated; a dev path returns a two-process match to the lobby with the guest seated | sonnet, 450/200 |
-| **8.9g** vote return with `paused` | On Passed: hold, save `paused`, return in save mode with kept peers seated, Away rows emptied | The return (steps 1-2, 5), Crash path | `game/shell.cpp`, `game/game_session.*`, `host/lobby_room.*`, `tests/game` | return rows with a save; determinism load after a vote return | the crash path of section 5 works on two processes with the guest killed | opus, 900/400 |
-| **8.9h** guest saves | Guest manual save, autosave, own `paused`, host-lost autosave; turn T into the world first when held | Who saves when (guest column), seam host lost | `host/turn_save.*` (inbox writer), `game/game_session.*`, `game/shell.cpp`, `game/match_screen.cpp` | determinism row for a guest-written save; guest saves that load | a guest's file hosts and continues the match after the host was killed | opus, 1000/400 (est.; map first) |
-| **8.9i** dedicated server | Kept start snapshot (inflated) and log, server save writer with turn T taken into the world, vote and `KeepPeers` return on the server, `paused` in its room | Dedicated server | `server/server_match.*`, `server/lobby_server.cpp`, `tests/server` | vote and return rows on a server match; server save round trip | a server match votes back to the lobby and continues from `paused` | opus, 800/400 |
-| **8.9j** absent saved humans (`sim` slice) | Start with saved human hands untaken, Remake's rule: the absent hand's goals are off for the others | Lobby save mode (start) | ? (map first: goals are evaluated in the sim, so the change is world state with a world version bump) | scenario test (ADR-0017) | a save of 3 starts with 2 players | opus, ?/? |
+**Every slice.** Start with `git checkout -b <branch> main`. Change only what the entry names plus what the build needs
+(a new file is registered in its module's `CMakeLists.txt`, a new test in `tests/CMakeLists.txt`). No `sim` change, no
+world version change, no new dependency and no new graphics, except 8.9j's `sim` change. Tests are only the critical
+ones listed (CLAUDE.md Tests); they are network, lobby and save tests in `tests/<module>/`, not scenario files, except
+8.9j. A wire slice raises `kProtocolVersion` (`src/net/include/kr/net/message.hpp`) by one from its value on `main` and
+appends new message alternatives and enum values at the end; its codec test pins the new value (8.8a2 makes it 12, so
+expect 13 in 8.9c1, 14 in 8.9d, 15 in 8.9e1 and 16 in 8.9f if nothing else changes the wire). Done means:
+`tools/kr.ps1 format` run; `tools/check.ps1` builds warning-free and runs the full quick suite green (use `-Filter` for
+the area while working); the listed tests pass; CLAUDE.md code and comment rules met; commits on the branch
+(Conventional Commits, module as scope). "Check by hand" lines are for the owner, not part of done.
 
-Order: 8.9a, 8.9b, 8.9c1, 8.9c2, 8.9d; then 8.9e1, 8.9e2, 8.9f, 8.9g; then 8.9h, 8.9i, 8.9j. Cross-stage order in
-section 6. 8.9a, 8.9b, 8.9d, 8.9h and 8.9j need a mapping before they head the queue (contract, Mapping).
+### 8.9a Container v9
+
+- **Goal.** The save file can hold a network match; nothing writes one yet.
+- **Spec.** ADR-0048 decision 4; section 5 Files and Container v9.
+- **Files.** `src/content/include/kr/content/save_file.hpp`, `src/content/src/save_file.cpp`: `kSaveContainerVersion`
+  9 with a line in its version comment; the MP block in `SaveSession` (for example `SaveNetMatch {mapKey, mapHash,
+  speedTenths, stateHash, hands}` with rows `{hand, location, team, color, name, kind, inMatch}`; no rows = solo);
+  decoding refuses as `Corrupt` more than `sim::kMaxPlayers` rows, a repeated hand or one `>= kMaxPlayers`, an unknown
+  kind, and `localHand = kNoHand` in header or session without rows; the `sealedAhead` bound 64 as a new constant while
+  `delay` keeps 1 to 32; a reader of header and session only (the lobby list and `SetSave` use it). `writeSave` writes
+  the block. `src/game/include/kr/game/application.hpp` and `src/app/src/main.cpp`: a `savesMpDir` option,
+  `<install>/SavesMP`. `docs/architecture/saves.md`: the session's MP block, the `kNoHand` rule, the turns block (v8,
+  not described there today), `SavesMP`.
+- **Tests.** `tests/content/save_file_test.cpp` (bounds may go to `save_file_bounds_test.cpp`): v9 round trip with an MP
+  block of 2 and of 12 hands; a solo save with an empty block; the fixed fingerprint `SaveFile` gets one MP row with
+  every value set and `kContainerVersions` row 9; a version 8 file is `Incompatible`; `kNoHand` loads only with rows;
+  `sealedAhead` 63 at D = 32 loads, 64 is `Corrupt`, D = 33 is `Corrupt`.
+- **Done.** Common criteria; saves.md updated; solo saves and loads work as before.
+- **Branch** `feat/content-save-v9`. **Versions** container 9. **Size** 650/200 (opus 1,300/400).
+
+### 8.9b Host saves a network match
+
+- **Goal.** The in-game host of a network match saves manually and autosaves into `SavesMP` with the MP block; no
+  autosave at tick 0 of a network match. Guests still cannot save (8.9h).
+- **Spec.** ADR-0048 decisions 1-4; section 4 C2; section 5 Files, Who saves when (host column), Container v9 (rows,
+  in-match flag, stored hash).
+- **Files.** `src/game/src/shell.cpp`: allow the save template with remote humans on the host (`:1380-1382`);
+  `currentSave` fills the MP block from the match's `MatchStart` (map key and hash, speed, human slots) and the stored
+  hash after `sealForSave()`; a network match writes and lists saves in `savesMpDir` (Save page source `:1602`, manual
+  save, autosave). `src/game/src/game_session.*`: `sealForSave` while the host is gated (safe, review "Checked and
+  sound"); the set of hands with a `HandDropped` event, for the in-match flag. `src/game/src/match_screen.cpp`
+  (`:169-172`): no tick-0 autosave in a network match. `docs/design/multiplayer.md` "MP save" (`:217-226`) and the
+  host-lost save (`:282`): rewritten to ADR-0048 decisions 1-2.
+- **Tests.** Determinism (critical), in `tests/game` or beside `tests/content/host_pacing_run_test.cpp`: host and guest
+  over loopback, D = 3, intents in flight both ways; the host saves at T (1) while gated by the guest and (2) ungated,
+  and the match runs 600 more ticks with host and guest hashes equal every 10th tick; the file loads with `loadSave`,
+  its stored hash equals `hashState` of the loaded world, and the loaded world fed exactly the host's logged turns from
+  T gives the host's hashes. Autosave: a network match writes none at tick 0 (Remake).
+- **Done.** Common criteria. Check by hand: in a two-process match the host's Save writes `SavesMP/<name>.krsave` and
+  the match goes on without a desync.
+- **Branch** `feat/game-mp-host-save`. **Versions** none. **Size** 500/200 (opus 1,000/400).
+
+### 8.9c1 Lobby save mode: wire and room
+
+- **Goal.** The room can enter save mode from a parsed save description, and the wire carries it.
+- **Spec.** ADR-0048 decision 5; section 5 Lobby save mode, Setup fields on load, Protocol rows `SetSave` and
+  `LobbyState`.
+- **Files.** `src/net/include/kr/net/message.hpp`, `src/net/src/message.cpp`: `LobbyRequestKind::SetSave`, the
+  `LobbyState` fields. `src/host/include/kr/host/lobby_room.hpp`, `src/host/src/lobby_room.cpp`: a parsed description
+  type (save name, tick, map key and hash, mode, speed, D, seed, saved hands); the offered names set by the caller
+  (`setOfferedSaves`); a valid `SetSave` recorded for the caller to answer (for example `takeSaveRequest()`, answered
+  with `enterSaveMode(description)` or `refuseSave(name)`, which drops the name and rebroadcasts); the save-mode rules
+  of section 5. Start in save mode is refused until 8.9d.
+- **Tests.** Codec in `tests/net/message_test.cpp`: round trip of `SetSave` and of `LobbyState` with save fields at
+  their bounds, over-long lists fail, the protocol version. Room in `tests/host/lobby_room_test.cpp`: a description
+  gives the rows; a seated player and a joiner named as a saved owner get that hand; a free saved hand can be taken;
+  team and colour requests are refused; `SetMap` leaves save mode; Start is refused while a seated player has no hand
+  or an in-match hand is untaken; `SetSave` from a non-owner, for a name not offered, or with more humans seated than
+  rows is refused.
+- **Done.** Common criteria; the game behaves as before (nobody offers saves yet).
+- **Branch** `feat/host-lobby-save-mode`. **Versions** protocol +1. **Size** 450/250 (opus 900/500).
+
+### 8.9c2 Lobby save mode: menu and shell
+
+- **Goal.** The host offers its saves, the owner picks one under "Saved", and everyone sees the saved hands.
+- **Spec.** ADR-0048 decision 5; section 5 Lobby save mode.
+- **Files.** `src/game/src/shell.cpp`: build the offered list from `savesMpDir` with 8.9a's header-and-session reader
+  (on room open and after each save written) and answer the room's `SetSave` requests.
+  `src/menu/include/kr/menu/lobby_setup.hpp`, `src/menu/src/lobby_setup.cpp`: the existing "Saved" map type lists
+  `LobbyState.offeredSaves` in the map list widget for the owner (local or remote) and sends `SetSave`; others see the
+  chosen save's name. `src/menu/src/lobby_page.cpp`: in save mode a row's location drop-down lists saved hands by owner
+  name; team and colour controls disabled. `src/game/src/remote_lobby.*` if a guest owner's request needs a path.
+  Existing widgets only.
+- **Tests.** None (UI; the rules are 8.9c1's).
+- **Done.** Common criteria. Check by hand: the host picks a save, a guest sees the saved names and is seated on his
+  hand by name.
+- **Branch** `feat/menu-lobby-saved`. **Versions** none. **Size** 450/200.
+
+### 8.9d Start from a save
+
+- **Goal.** A match starts from the selected save and continues on every peer; the thin path is complete.
+- **Spec.** ADR-0048 decision 6; section 4 R1; section 5 Start from a save, Determinism, Protocol row `MatchSnapshot`.
+- **Files.** `src/net/include/kr/net/message.hpp`, `src/net/src/message.cpp` (`MatchSnapshot.tick`, `.turns`);
+  `src/host/include/kr/host/start_snapshot_wire.hpp` and `.cpp`, `src/host/src/match_starter.cpp` and its header;
+  `src/host/src/lobby_room.cpp` (Start in save mode: `MatchStart` from the description and the chosen hands, the save's
+  D; `handOver` registers peers at `ticksDone = T`); `src/game/src/shell.cpp` (`startMatch`: load, hash check, restore
+  the scheduler with D and the inbox at T+1, pack every key T+1 to T+sealedAhead from `keptBundles()`, start tiles from
+  the map's centre screens, `restoreHistory`); `src/game/src/guest_start.cpp` and `.hpp`; `src/game/src/game_session.*`.
+- **Tests.** Codec: `MatchSnapshot` round trip; more than 63 turns, a gap, or a key not after `tick` fails with
+  `Decode`; the protocol version. Determinism (critical), reusing 8.9b's harness: saves (1) and (2) start through the
+  room with the guest over loopback; hashes agree every 10th tick for 600 ticks; the loaded hash equals the stored one;
+  turn T's commands run once and turns T+1 to T+sealedAhead once each; D = 3 with one intent sealed at T+2 only, the
+  guest runs past T+1 (review F1); a stored hash that does not match refuses the start; Start in save mode puts the
+  save's D into `MatchStart`.
+- **Done.** Common criteria. Check by hand: host saves, both leave, the host hosts the save, the guest takes his hand,
+  both play 5 minutes without a desync.
+- **Branch** `feat/host-save-start`. **Versions** protocol +1. **Size** 550/250 (opus 1,100/500).
+
+### 8.9e1 Vote logic and wire
+
+- **Goal.** The host counts return votes and broadcasts their state; a passed vote is only logged (8.9g returns).
+- **Spec.** ADR-0048 decision 7; section 5 The vote, Protocol rows `VoteReturn` and `VoteState`; section 6 (a).
+- **Files.** New `src/host/include/kr/host/return_vote.hpp`, `src/host/src/return_vote.cpp` (`cast`, `recount`,
+  `update`, all taking `nowMs`; 60000 ms; `total / 2 + 1`); `src/host/include/kr/host/host.hpp`, `src/host/src/host.cpp`
+  (owns it; electorate through `Host::slotState(hand)` Connected; recount on every slot state change; a local vote
+  call); `src/host/src/peer_router.cpp` and its header (route `VoteReturn` in the Match phase, broadcast `VoteState` to
+  Connected peers, queue it for the local game, call `update` each service with the caller's wall time);
+  `src/net/include/kr/net/message.hpp`, `src/net/src/message.cpp`.
+- **Tests.** New `tests/host/return_vote_test.cpp` (injected clock): needed votes for electorates 1 to 8 are 1, 2, 2,
+  3, 3, 4, 4, 5; a vote from outside the electorate or a second one is ignored; an Away voter's yes no longer counts;
+  the deadline restarts on each vote and expires at 60000 ms with `Failed` and cleared votes; four voters, two yes, one
+  dropped: Passed without a new cast and without a deadline restart (review F8). Codec: both messages, an out-of-range
+  `outcome` fails, the protocol version.
+- **Done.** Common criteria; a passed vote writes a log line on the host.
+- **Branch** `feat/host-return-vote`. **Versions** protocol +1. **Size** 500/300 (opus 1,000/600).
+
+### 8.9e2 Vote UI and notices
+
+- **Goal.** Players vote from the in-game menu and every player sees the vote's lines.
+- **Spec.** ADR-0048 decisions 7 and 9; section 5 The vote (button 798, hint 797, texts 796, 799, 800), Notices.
+- **Files.** `src/game/include/kr/game/panel_ui.hpp`, `src/game/src/panel_ui.cpp` (the button replaces "Load" in a
+  network match, disabled after the own vote until the vote fails); `src/game/src/match_screen.*` and
+  `src/game/src/notice_log.*` (`postPlayerNotice`, if 8.8c has not added it, and the overload with the number of votes
+  still needed; 796 with 0 shows 799 appended); `src/game/src/remote_lobby.*` (`VoteState` in, `VoteReturn` out);
+  `src/game/src/shell.cpp` (the host's queued `VoteState` and the local vote).
+- **Tests.** None (UI; the rules are 8.9e1's).
+- **Done.** Common criteria. Check by hand: every player sees 796 per vote, 799 on the deciding one, 800 on expiry; the
+  button greys after voting.
+- **Branch** `feat/game-vote-ui`. **Versions** none. **Size** 500/250.
+
+### 8.9f Return keeping the peers
+
+- **Goal.** A match can end into the lobby without disconnecting anyone; the results page's "Back to lobby" uses it.
+- **Spec.** ADR-0048 decision 8; section 4 K1; section 5 The return steps 3-6 (here without a save: a plain reopen in
+  map mode with seats kept); section 6 (c); P5.
+- **Files.** `src/net/include/kr/net/message.hpp`, `src/net/src/message.cpp` (`ReturnToLobby`, empty `saveName` = no
+  save); `src/host/include/kr/host/peer_router.hpp`, `src/host/src/peer_router.cpp` (`endMatch(KeepPeers)`);
+  `src/host/src/lobby_room.cpp` (reopen keeping seats, guests not ready, owner kept); `src/game/src/remote_lobby.*`
+  (`ReturnToLobby` clears buffered turns, waiting set and desync state; an accessor that `serviceGuestMatch` reads,
+  `shell.cpp:1006-1019`); `src/game/src/shell.cpp` (results "Back to lobby", the guest's switch to the lobby page, a dev
+  trigger that returns a running match to the lobby); `src/server/src/lobby_server.cpp` (a deserted match keeps today's
+  `endMatch`, `:249`).
+- **Tests.** Codec: `ReturnToLobby` round trip and name bound, the protocol version. Router in
+  `tests/host/peer_router_test.cpp`: with `KeepPeers` no peer is disconnected or removed; each guest gets
+  `ReturnToLobby` and then a room state with itself seated and not ready; the owner is unchanged; an Away row is
+  emptied; `TickDone` and `Intent` after the return are dropped.
+- **Done.** Common criteria. Check by hand: the dev trigger returns a two-process match to the lobby with the guest
+  seated.
+- **Branch** `feat/host-keep-peers-return`. **Versions** protocol +1. **Size** 450/200.
+
+### 8.9g Vote return with `paused`
+
+- **Goal.** A passed vote saves `paused` and brings everyone to the lobby with that save selected and seated.
+- **Spec.** ADR-0048 decision 8; section 5 The return (all steps), Crash path.
+- **Files.** `src/game/src/shell.cpp` (on Passed: hold, `sealForSave`, write `savesMpDir/paused.krsave` with 8.9b's
+  writer; on failure fail the vote (800) and log; else `ReturnToLobby{paused, T}`, `endMatch(KeepPeers)`, refresh the
+  offered list, enter save mode from the file with each kept peer seated on the hand it played, close the match without
+  results); `src/game/src/game_session.*`; `src/host/include/kr/host/lobby_room.hpp`, `src/host/src/lobby_room.cpp`
+  (save mode with given seats); `src/host/src/return_vote.cpp` if failing a passed vote needs a call.
+- **Tests.** `tests/game` or `tests/host`: after Passed the room is in save mode `paused` with every kept guest seated
+  on its hand and not ready; a failed write keeps the match and fails the vote; the `paused` file started through the
+  room continues with equal hashes (8.9d's harness).
+- **Done.** Common criteria. Check by hand: the crash path of section 5 on two processes with the guest killed.
+- **Branch** `feat/game-vote-return`. **Versions** none. **Size** 450/200 (opus 900/400).
+
+### 8.9h Guest saves
+
+- **Goal.** Guests write manual saves, autosaves, their own `paused` on `ReturnToLobby`, and a host-lost autosave.
+- **Spec.** ADR-0048 decisions 1-2; section 5 Who saves when (guest column and the guest paragraph); section 6 Host lost.
+- **Files.** `src/host/include/kr/host/turn_save.hpp`, `src/host/src/turn_save.cpp` (a writer from a guest's
+  `TurnInbox`: turn T into the world first when held, the turns after T, `sealedAhead` from the next key, D from
+  `MatchStart`, no waiting intents); `src/game/src/game_session.*`; `src/game/src/shell.cpp` (the guest template, guard
+  `:1132`; host-lost save on entering Reconnecting and on 610, none on refusal); `src/game/src/match_screen.cpp` (guest
+  autosave, none at tick 0).
+- **Tests.** A guest 20 ticks behind at D = 20 writes a file `loadSave` accepts; a guest holding turn T loses none of
+  its commands; a guest without turn T writes a file that loads; determinism: a guest-written save started through the
+  room by that guest as host continues with equal hashes (8.9d's harness).
+- **Done.** Common criteria. Check by hand: kill the host; a guest's autosave hosts and continues the match.
+- **Branch** `feat/game-guest-saves`. **Versions** none. **Size** 500/200 (opus 1,000/400).
+
+### 8.9i Dedicated server
+
+- **Goal.** A server match votes back to its lobby, writes `paused` and continues from it.
+- **Spec.** ADR-0048 decisions 1, 5, 7, 8; section 5 Dedicated server; P7; section 10 question 6.
+- **Files.** `src/server/include/kr/server/server_match.hpp`, `src/server/src/server_match.cpp` (inflated
+  `loaded.worldBytes` as start snapshot, command log in `runTick`, the save writer with `localHand = kNoHand` and turn
+  T taken into the world first, `ReturnVote::update` with the server's wall time); `src/server/src/lobby_server.cpp`
+  (on Passed write `paused`, `ReturnToLobby`, `endMatch(KeepPeers)`, reopen in save mode; offer `paused` only; answer
+  `SetSave`; a deserted match keeps `endMatch`); `src/server/src/main.cpp` (`SavesMP` folder).
+- **Tests.** `tests/server/lobby_server_test.cpp`: a server-written container round-trips through `loadSave` (review
+  F3); a passed vote writes `paused`, keeps the guests and opens save mode; a start from it continues.
+- **Done.** Common criteria.
+- **Branch** `feat/server-mp-save`. **Versions** none. **Size** 400/200 (opus 800/400).
+
+### 8.9j Absent saved humans
+
+- **Goal.** A save starts with saved human hands untaken; such a hand has no controller and its goals are off for the
+  others (Remake, research section 2 "Start rules").
+- **Spec.** Section 2 Start row; section 5 Lobby save mode (Start). Not ready: what "goals off for the others" means
+  exactly (Remake `KM_Game.pas:942-952`) must be researched and written into section 5 first, and the slice mapped
+  (contract, Mapping).
+- **Files.** `sim` goal evaluation (`src/sim/src/goal.cpp`) and the state that marks a hand absent, entering the world
+  through a command; `src/host/src/lobby_room.cpp` (Start rule).
+- **Tests.** A scenario file (ADR-0017) for the goal rule; the world layout fingerprint row.
+- **Done.** Common criteria; a save of 3 starts with 2 players.
+- **Branch** `feat/sim-absent-hands`. **Versions** world +1. **Size** ? (after research and mapping).
+
+**Order.** 8.9a, 8.9b, 8.9c1, 8.9c2, 8.9d; then 8.9e1, 8.9e2, 8.9f, 8.9g; then 8.9h, 8.9i, 8.9j. Cross-stage order in
+section 6: in the queue every 8.8 slice comes first.
 
 ## 10. Owner decisions (19.12)
 
-The owner accepted every recommendation below. Still open: the two markers in section 5, Lobby save mode.
+The owner accepted every recommendation below.
 
 1. **Who writes saves (W3).** Every player writes his own manual saves and autosaves, and guests write one when the host
    is lost; the host's file is the one a vote return loads. Decided: yes.
@@ -411,3 +629,8 @@ The owner accepted every recommendation below. Still open: the two markers in se
    Decided: yes; the guests' host-lost saves cover a server crash.
 7. **A live-process returner after a vote return.** Refused as 8.8 specifies, then he joins the room by address.
    Decided: yes; seating him in the lobby directly can come later.
+8. **A departed human's hand (review F5).** A save starts now without hands whose human departed or lost; they are
+   listed but not required (section 5 Lobby save mode). Decided: yes.
+9. **A remote owner's save list (review F10).** `LobbyState` carries the names the host offers. Decided: yes.
+10. **Player notices.** All 8.8 and 8.9 notices go through one entry point that 8.10 turns into chat lines. Decided:
+    yes.

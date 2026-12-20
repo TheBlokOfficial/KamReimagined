@@ -1,7 +1,8 @@
 # ADR-0041: Match loop and lockstep multiplayer (phases 7 and 8)
 
 - **Status:** Accepted
-- **Changed by:** [ADR-0043](0043-network-session-stage-8-1.md), [ADR-0044](0044-match-outcome-only-from-sim.md)
+- **Changed by:** [ADR-0043](0043-network-session-stage-8-1.md), [ADR-0044](0044-match-outcome-only-from-sim.md),
+  [ADR-0047](0047-match-reconnect.md), [ADR-0048](0048-mp-save-and-lobby-return.md)
 - **Date:** 2026-12-10
 - **Decided by:** user (owner, 2026-12-10; every recommendation of the note's open questions accepted, plus the host-leave
   auto-save and the AI observation rule below)

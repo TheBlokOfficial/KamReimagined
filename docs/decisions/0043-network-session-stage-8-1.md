@@ -1,6 +1,7 @@
 # ADR-0043: Network session, stage 8.1 (changes ADR-0041)
 
 - **Status:** Accepted
+- **Changed by:** [ADR-0047](0047-match-reconnect.md)
 - **Date:** 2026-12-14
 - **Decided by:** owner, 2026-12-14
 - **Design:** [network-session.md](../design/network-session.md) (sections 1-9; review in

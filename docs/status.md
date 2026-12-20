@@ -16,7 +16,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, importer zasobów etap 1 | ✓ | 0.2 |
 | 7: Pętla meczu | Host w procesie gry, lobby, zwycięstwo, wyniki, rewanż (bez sieci) | ✓ | 0.3 |
 | 8: Multiplayer | Lockstep na LAN/IP przez ENet, serwer dedykowany z logami, wykrywanie rozjazdu, powrót do gry | w toku | 0.4 |
-| 9: Edytor | Najpierw podział `World` na stany domen za fasadą (kroki 4–5 [sim.md](architecture/sim.md), [ocena](recon/world-split-recon/assessment.md)) po audycie fazy 8; potem własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
+| 9: Edytor | Najpierw podział `World` na stany domen za fasadą (kroki 4–5 [sim.md](architecture/sim.md), [ocena i pomiar czasu budowania](recon/world-split-recon/assessment.md)) po audycie fazy 8, tak by wywołujący dołączali tylko swoje domeny zamiast `world.hpp`; potem własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
 | 10: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI, powtórki ([projekt](design/replays.md)) | | 0.6 |
 | 11: Generator | Generator map v1, przeplatany z AI | | 0.7 |
 | 12: Kampanie | Rozbudowa edytora, zdarzenia misji, kampanie TSK i TPR | | 0.8 |
@@ -53,8 +53,8 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
-| 8.8 Powrót do gry | 0041 | 0/? | |
-| 8.9 Zapis MP, głosowanie o powrót do lobby | 0041 | 0/? | |
+| 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 0/5 | |
+| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 0/12 | |
 | 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu ([ustalenia](recon/phase8-recon/chat-lobby-vs-match.md)) | | 0/? | |
 
 ## Plasterki
@@ -64,8 +64,25 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.8p | 8.8 | ADR powrotu do gry i plasterki z §9 [notatki](design/match-reconnect.md) (przegląd naniesiony, rekomendacje z §10 przyjęte 19.12); linie „Changed by” w ADR-0044 i ADR-0041 | | w toku | 199 | |
-| 8.9r | 8.9 | Naniesienie [przeglądu](design/reviews/mp-save-lobby-review.md) na [notatkę](design/mp-save-lobby.md) i zgodność szwu z 8.8 §6, potem ADR i plasterki (rekomendacje z §10 przyjęte 19.12) | | w toku | 199 | |
+| 8.8a1 | 8.8 | `Host`: slot Away, pierścień zapieczętowanych tur, przepięcie slotu na nowe połączenie ([§9](design/match-reconnect.md#slice-88a1-host)) | 600/300 | | | |
+| 8.8a2 | 8.8 | Protokół 12, klucz powrotu z lobby, router trzyma slot Away i przyjmuje `Rejoin` ([§9](design/match-reconnect.md#slice-88a2-wire-room-and-router)) | 1600/700 | | | |
+| 8.8b | 8.8 | Gość sam łączy się ponownie i gra dalej; nakładka ponownego łączenia i odmowy ([§9](design/match-reconnect.md#slice-88b-guest-return)) | 1800/650 | | | |
+| 8.8c | 8.8 | Komunikaty 739 i 741 przez jedno ujście komunikatów gracza ([§9](design/match-reconnect.md#slice-88c-notices)) | 800/150 | | | |
+| 8.8d | 8.8 | Serwer dedykowany: Drop właściciela pokoju, bez automatycznego wyrzucania, koniec meczu po 60 s, gdy wszyscy ludzie są Away ([§9](design/match-reconnect.md#slice-88d-dedicated-server)) | 1600/450 | | | |
+| 8.8s | 8.8 | Dokumenty: sekcja „Reconnect” w [multiplayer.md](design/multiplayer.md) i [network-session.md](design/network-session.md) (gdzie mówi, że rozłączony gracz nie wraca, i opis snapshotu powrotu) zgodne z ADR-0047; tylko dokumenty | 400/80 | | | |
+| 8.9a | 8.9 | Kontener zapisu v9: blok meczu sieciowego ([§9](design/mp-save-lobby.md#89a-container-v9)) | 1300/400 | | | |
+| 8.9b | 8.9 | Host zapisuje mecz sieciowy do `SavesMP`, bez autozapisu w ticku 0 ([§9](design/mp-save-lobby.md#89b-host-saves-a-network-match)) | 1000/400 | | | |
+| 8.9c1 | 8.9 | Tryb zapisu w lobby: protokół i pokój ([§9](design/mp-save-lobby.md#89c1-lobby-save-mode-wire-and-room)) | 900/500 | | | |
+| 8.9c2 | 8.9 | Tryb zapisu w lobby: menu „Zapisana” i powłoka ([§9](design/mp-save-lobby.md#89c2-lobby-save-mode-menu-and-shell)) | 450/200 | | | |
+| 8.9d | 8.9 | Start meczu z zapisu u hosta i gości ([§9](design/mp-save-lobby.md#89d-start-from-a-save)) | 1100/500 | | | |
+| 8.9e1 | 8.9 | Głosowanie o powrót: liczenie u hosta i protokół ([§9](design/mp-save-lobby.md#89e1-vote-logic-and-wire)) | 1000/600 | | | |
+| 8.9e2 | 8.9 | Przycisk głosowania i komunikaty 796–800 ([§9](design/mp-save-lobby.md#89e2-vote-ui-and-notices)) | 500/250 | | | |
+| 8.9f | 8.9 | Powrót do lobby bez rozłączania graczy ([§9](design/mp-save-lobby.md#89f-return-keeping-the-peers)) | 450/200 | | | |
+| 8.9g | 8.9 | Przegłosowany powrót zapisuje `paused` i otwiera go w lobby ([§9](design/mp-save-lobby.md#89g-vote-return-with-paused)) | 900/400 | | | |
+| 8.9h | 8.9 | Zapisy gości, w tym po utracie hosta ([§9](design/mp-save-lobby.md#89h-guest-saves)) | 1000/400 | | | |
+| 8.9i | 8.9 | Serwer dedykowany: `paused` z głosowania i powrót ([§9](design/mp-save-lobby.md#89i-dedicated-server)) | 800/400 | | | |
+| 8.9j | 8.9 | Start bez nieobecnych zapisanych graczy (`sim`; najpierw badanie Remake i mapowanie w sesji Claude, inne narzędzie tu staje) ([§9](design/mp-save-lobby.md#89j-absent-saved-humans)) | ? | | | |
+| 8.10p | 8.10 | Badanie i notatka projektowa czatu w meczu na bazie [ustaleń](recon/phase8-recon/chat-lobby-vs-match.md); ujście `MatchScreen::postPlayerNotice` staje się liniami czatu, co zdejmuje odstępstwo P1; wpisy P1–P7 i #98 w [deviations.md](design/deviations.md) (sesja Claude) | ? | | | |
 
 Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego dostosowania
 ([ADR-0034](decisions/0034-roadmap-to-1-0.md)); misje, kampanie i skrypty zdarzeń wstrzymane do fazy 12.
@@ -78,6 +95,5 @@ właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determi
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
 rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN oraz prędkości x1/x3/x6/x10.
 
-Praca z innego narzędzia (`58e7a6c8..cc79c7df`, 8.5e i 8.6 do 8.6e) przejrzana w sesji 198: LGTM, pełna szybka
-paczka zielona ([raport](recon/phase8-audit-recon/ext-tool-review.md)); obcinanie nazwy i ścieżkę exe serwera
-poprawiło 8.6f2.
+Praca z innego narzędzia nad 8.8 i 8.9a–i, od commitu z ADR-0047 i ADR-0048 (sesja 200) do `main`, do przejrzenia w
+sesji Claude przed 8.9j (wzorem [przeglądu 8.5e–8.6e](recon/phase8-audit-recon/ext-tool-review.md)).

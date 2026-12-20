@@ -30,7 +30,8 @@ building, testing and fixing on top of the lines.
 along a seam. Small fixes in one module go to one agent together, within the budget.
 
 **Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module),
-and for the design note and design review of a new mechanism, where a mistake costs the most.
+and for the design note and design review of a new mechanism, where a mistake costs the most. Applying a review,
+writing the ADR and turning a reviewed note into slice briefs go to `sonnet` (owner, 20.12).
 A slice is small and stays in one subsystem.
 
 **Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and

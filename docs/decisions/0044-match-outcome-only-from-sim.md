@@ -1,6 +1,7 @@
 # ADR-0044: A match outcome comes only from the sim and from the player's own command
 
 - **Status:** Accepted
+- **Changed by:** [ADR-0047](0047-match-reconnect.md)
 - **Date:** 2026-12-17
 - **Decided by:** user (owner, 2026-12-17)
 - **Design:** [multiplayer.md](../design/multiplayer.md) (end of match), [deviations.md](../design/deviations.md) #98

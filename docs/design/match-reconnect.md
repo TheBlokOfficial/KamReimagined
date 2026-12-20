@@ -344,24 +344,206 @@ Drop after 15 s (both already pinned by 8.2).
 
 ## 9. Slices
 
-Thin path first (slice order rule): 8.8a1, 8.8a2 and 8.8b together are the in-game host plus one guest over ENet,
-link cut, automatic return; a1 and a2 change nothing a player sees except the hold below, and 8.8b is the first
-visible step. Nothing touches `sim` or a save version. The protocol goes to 12 in 8.8a2, which defines and sends every
-new message; no later slice changes the wire. Every slice leaves `main` building with a green quick suite. Sizes are
-`read/write` lines, estimates before mapping; the opus figure is doubled per the contract.
+Decided in [ADR-0047](../decisions/0047-match-reconnect.md); the queue and progress are in [status.md](../status.md).
+Each slice below is a complete brief for an implementer who cannot ask: what to read, what to change, which tests to
+write and when it is done. Sizes are `read/write` lines, estimated from the spec.
 
-| Slice | Goal | Spec | Files likely touched | Tests | Done when | Size |
-|---|---|---|---|---|---|---|
-| **8.8a1** `Host` | `Host` can hold a slot Away, keep the ring, rebind a slot to a new peer id and resend to it; no wire, room or router change | section 5: States table, Ring, Last intent number, Resync state; Host side step (3), its `Host` parts (`ticksDone` raise, `nextKey` range, resend order) | `src/host/include/kr/host/host.hpp`, `src/host/src/host.cpp`; tests in `tests/host/host_pacing_test.cpp` or a new `tests/host/host_rejoin_test.cpp` registered in `tests/CMakeLists.txt`. API to add, for example: `markAway(peer)`, `rebind(oldPeer, newPeer, nextKey)` returning the last intent number or a refusal, `slotState(hand)`, `ringLowKey()` | `Host` rows of section 8, over loopback transports | the `Host` rows pass; the router still calls `peerLost` on every loss, so the game behaves as before | 500/250 (opus 1,000/500) |
-| **8.8a2** wire, room and router | Protocol 12; the room issues keys; the router holds a timed-out slot Away, waits for a `Rejoin` on a new connect, rebinds and resends through 8.8a1, keeps the key table and broadcasts `PeerStatus` (also queued for the local game, e.g. `PeerRouter::takeStatus()`) | section 4 I1 and Threat model; section 5 Protocol, Key table, Host side sequence | `src/net/include/kr/net/message.hpp`, `src/net/src/message.cpp`, `src/host/include/kr/host/lobby_room.hpp`, `src/host/src/lobby_room.cpp` (`keySource`, Away row, rebind), `src/host/include/kr/host/peer_router.hpp`, `src/host/src/peer_router.cpp`, `src/game/src/shell.cpp` and `src/server/src/lobby_server.cpp` (pass a `keySource`); `tests/net/message_test.cpp`, `tests/host/lobby_room_test.cpp`, `tests/host/peer_router_test.cpp`, a determinism test in `tests/host` with a hand-written guest loop (`TurnInbox`, a world, a command log) | codec, Room, Router and Determinism rows of section 8 | the router test cuts a guest link, the returner rejoins, and its hashes and command log match the host's. After this slice an in-game host holds a timed-out guest until Drop while guests cannot yet return (8.8b); acceptable, because Drop exists. The server's automatic drop still frees its matches until 8.8d | 1,100/350 (opus 2,200/700) |
-| **8.8b** guest return (first visible) | The guest reconnects by itself and plays on | section 4 "When the client starts reconnecting"; section 5 Guest side sequence, Overlay (Reconnecting and Refused modes) | `src/net/include/kr/net/transport.hpp`, `src/net/include/kr/net/enet_transport.hpp` and its `.cpp` (`setPeerTimeout`, rewritten `kPeerTimeoutMinimumMs` comment), `src/net/src/loopback.cpp`; `src/game/src/remote_lobby.hpp`/`.cpp` (raw reason, attempts, transport swap), `src/game/src/shell.cpp` (`serviceGuestMatch`, `GuestLink`), `src/game/src/game_session.hpp`/`.cpp` (re-pointable link, resend rule), `src/game/include/kr/game/panel_ui.hpp` and its `.cpp` (`WaitMode`), `src/game/src/match_screen.cpp`; `tests/game`, `tests/net/enet_transport_test.cpp` | Guest rows of section 8; overlay modes | two game processes on one PC: block the guest's port for 40 s, it returns to its hand (holds whatever the answer to question 3, since 40 s passes the host's 30 s too); block it for 15 s, it returns though the host still saw the slot Connected (assumes the recommended 10 s); Drop while away shows the refusal | 900/400 |
-| **8.8c** notices | 739 and 741 rows for every player | section 5 Notices | `src/game/src/remote_lobby.*` (`PeerStatus` to events), `src/game/src/shell.cpp` (guest events and the router's `takeStatus()` on the host into the match), `src/game/src/match_screen.cpp` (notice rows); no `host` or wire change | each `Lost` and `Returned` gives one row, `Left` none, on host and guest | rows show on host and guests in a two-process run | 300/100 |
-| **8.8d** dedicated server | The room owner's Drop, no automatic drop, all-Away end | section 5 Dedicated server; Protocol `DropRequest`, `PeerStatus` owner | `src/server/include/kr/server/server_match.hpp`, `src/server/src/server_match.cpp`, `src/server/src/lobby_server.cpp`, `src/host/src/peer_router.cpp` (accept `DropRequest` from the owner), `src/game/src/remote_lobby.*` (owner from `PeerStatus`, send `DropRequest`), the overlay's `canDrop` for a remote owner; `tests/server/lobby_server_test.cpp` | Server rows of section 8 | a guest returns to a server match after a 40 s cut; the owner goes Away and the next human drops a stalled guest after 15 s | 600/250 (opus 1,200/500) |
+**Rules for every slice.**
 
-8.8a1, then 8.8a2, then 8.8b; 8.8c and 8.8d after 8.8b, independent of each other. 8.8a2 defines `DropRequest` and
-the owner field (question 1); 8.8d only uses them. 8.9 slices reading slot states come after 8.8a1 (8.9e1) or 8.8a2
-(8.9g, Away rows); those touching the overlay, `remote_lobby` or the guest shell come after 8.8b (full cross-stage order
-in [mp-save-lobby.md](mp-save-lobby.md) section 6).
+- **Order.** 8.8a1, 8.8a2, 8.8b, then 8.8c and 8.8d, independent of each other. 8.8a1, 8.8a2 and 8.8b together are
+  the thin path (in-game host and one guest over ENet, link cut, automatic return); 8.8b is the first visible step.
+  An 8.9 slice that touches the same files never runs beside an 8.8 slice ([mp-save-lobby.md](mp-save-lobby.md)
+  section 6, "Order").
+- **Start and finish.** Branch from an up-to-date `main` (`git checkout -b <branch> main`); commit in Conventional
+  Commits with the module as scope. While working run the area's tests with `tools/check.ps1 -Filter <regex>`; before
+  the last commit run `tools/kr.ps1 format`, then `tools/check.ps1` once (build with warnings as errors, quick suite).
+  Done means a formatted, warning-free build, a green quick suite, the slice's tests below written and passing, and
+  the CLAUDE.md code and comment rules met (no slice, stage or ADR numbers in comments). Then the branch merges to
+  `main` (CLAUDE.md, Commits and branches), the slice's row leaves `## Plasterki` in [status.md](../status.md), and
+  the 8.8 counter in `## Faza 8: etapy` goes up by one.
+- **Reading the spec.** "Section N" means this note. Code is cited at `0baf4bb9`; line numbers may have moved, so
+  find a cited function by its name.
+- **Boundaries.** No slice changes `sim`, a save format or a scenario; no new dependency; no new graphics, only the
+  existing game texts named in this note. The wire changes only in 8.8a2 (`kProtocolVersion` 11 to 12).
+- **Tests.** Only the critical ones listed per slice: determinism, protocol codec, invariants whose breakage shows
+  only later, and Remake's numbers. They are Catch2 tests, not scenario files: nothing here is sim behaviour, which
+  ADR-0017 scenarios express. Section 8's other rows are optional. For host-side tests,
+  `tests/support/fake_transport.hpp` (fed by hand, any `Disconnected` reason) and `tests/support/delayed_wire.hpp`
+  exist; `net::LoopbackEndpoint` reports no peer events, so it cannot model a cut.
+- **Notice sink (decided, ADR-0047 decision 8).** Every player notice of 8.8 and 8.9 goes through one function,
+  `MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text)`, where `text` is a game text id whose one
+  `%s` takes the hand's name. Its body appends a `NoticeLog` outcome row (`NoticeLog::addOutcome`); stage 8.10
+  (in-match chat) makes it post a chat line instead, with no change at the callers. No 8.8 or 8.9 code writes a
+  player notice to `NoticeLog` or elsewhere directly. 8.8c adds the function; if an 8.9 slice that posts notices
+  (8.9e2) lands first, that slice adds it with this signature. A notice without a name passes `sim::kNoHand`, and
+  the first slice that needs one makes such a row show the text without a name.
+
+### Slice 8.8a1: Host
+
+**Goal.** `Host` can hold a slot Away, keep the ring of sealed turns, rebind a slot to a new peer id and resend to
+it. No wire, room or router change: the router still calls `Host::peerLost` on every loss, so the game behaves as
+before.
+
+**Spec.** ADR-0047 decisions 3 and 4. Section 5: the States table, Ring, Last intent number, Resync state, and the
+`Host` parts of Host side sequence step (3): the `nextKey` range check, the `ticksDone` raise, the resend order.
+
+**Touches.** `src/host/include/kr/host/host.hpp`, `src/host/src/host.cpp`; a new `tests/host/host_rejoin_test.cpp`
+registered in `tests/CMakeLists.txt` (helpers of `tests/host/host_pacing_test.cpp` may be reused).
+
+**Interface.** `enum class SlotState : std::uint8_t { Connected, Away, Left }` and
+`Host::slotState(std::uint8_t hand) const` keep these names, which 8.9 uses; a hand not handed to `Host` at
+`MatchBegin` reads as `Left`. Other names are free, for example `markAway(peer)`, `rebind(oldPeer, newPeer, nextKey)`
+returning the last intent number or a refusal, `ringLowKey()`. An Away slot keeps its last peer id until a rebind, so
+the Drop path (`peerLost(peer)`) works on it unchanged: `peerLost` on a Connected or Away slot makes it Left and seals
+`HandLeft` once; a second call changes nothing.
+
+**Tests.**
+
+- An Away peer keeps `mayRun` false once the gate reaches it and gets no turn; no `HandLeft` is sealed until
+  `peerLost`, which seals it exactly once.
+- The ring holds exactly `2D + 1` turns while D is constant and a paced peer is Away; with D raised during the wait
+  it never holds more than `2 * kMaxInputDelay + 1` (65); an unpaced peer at `ticksDone` 0 (the server's observer)
+  does not pin it.
+- Rebind raises `ticksDone` to `nextKey`: a guest cut while the host is gated, after every sealed turn reached it,
+  returns and the match runs on (without the raise it waits for good).
+- Rebind gives the highest `clientSeq` received from the slot, including an intent dropped as host-only, and
+  `kNoSeq` before any.
+- `nextKey` above `scheduler().firstOpenKey()` or below the ring's lowest key is refused.
+- Resend order on rebind: every ring turn from `nextKey` with acks rebuilt for the new peer, then `Waiting` from the
+  kept copy (with the in-game host's own pause hand), `GameSpeed`, and the kept `DesyncNotice` when desynced.
+
+**Branch** `feat/host-rejoin-ring`. **Versions:** none. **Size:** 600/300.
+
+### Slice 8.8a2: Wire, room and router
+
+**Goal.** Protocol 12. The room issues rejoin keys. The router holds a slot whose link timed out as Away, waits for a
+`Rejoin` on a new connect, rebinds and resends through 8.8a1, keeps the per-match key table and broadcasts
+`PeerStatus`; it also queues each status for the local game (`PeerRouter::takeStatus()`), which 8.8c reads.
+`DropRequest` is defined and encoded here, and the router ignores it until 8.8d. After this slice an in-game host
+holds a timed-out guest until Drop while the guest cannot return yet (8.8b); the dedicated server's automatic drop
+still frees its matches until 8.8d.
+
+**Spec.** ADR-0047 decisions 3, 5 and 6. Section 4: Proving identity (I1, the `keySource`) and Threat model.
+Section 5: Protocol, Key table, Host side sequence (all steps) and the paragraph after it (`Dropped`, `Unknown`,
+`NotInMatch`), and the last sentence of Overlay (Drop works on an Away slot). Section 6, "8.8 provides": the key table
+is rebuilt at each `MatchBegin` and cleared by `endMatch`.
+
+**Touches.** `src/net/include/kr/net/message.hpp`, `src/net/src/message.cpp`;
+`src/host/include/kr/host/lobby_room.hpp`, `src/host/src/lobby_room.cpp` (`keySource`, Away row, rebind);
+`src/host/include/kr/host/peer_router.hpp`, `src/host/src/peer_router.cpp`; `kRejoinAnswerMs = 8000` as a `host`
+constant; `src/game/src/shell.cpp` and `src/server/src/lobby_server.cpp`, which each pass a `keySource` (two 32-bit
+`std::random_device` draws, redrawn on 0). Tests in `tests/net/message_test.cpp`, `tests/host/lobby_room_test.cpp`,
+`tests/host/peer_router_test.cpp`, and the determinism test in a new `tests/content/host_rejoin_run_test.cpp`
+registered in `tests/CMakeLists.txt`, modelled on `tests/content/host_pacing_run_test.cpp`, which already runs a host
+and remote worlds of a scenario over a wire.
+
+**Tests.**
+
+- Codec: round trip of `JoinAccepted` (with `rejoinKey`), `Rejoin`, `RejoinAccepted` (also with `kNoSeq`),
+  `RejoinRefused` (each reason), `PeerStatus` (each status, owner `sim::kNoHand`) and `DropRequest`; the decoder
+  refuses an out-of-range enum value; `kProtocolVersion` is 12.
+- Room: with a fixed key source two joiners get different nonzero keys, a 0 draw is redrawn, and the key appears in
+  no `LobbyStateMsg` and no `MatchStart`.
+- Router: a silent new connect in the Match phase ends in `GameInProgress` after 8000 ms; after a rebind, a later
+  `Disconnected` or data of the old peer id changes no state, sends no `PeerStatus` and seals nothing.
+- Determinism (critical): host and guest run a match; the guest's link is cut (`Disconnected{TimedOut}`) at tick t
+  with intents in flight both ways; a new connect sends `Rejoin`; the test's guest loop (a `TurnInbox`, a world, a
+  command log) resends its intents by the rule of section 5, Guest side sequence step (3). After the return the
+  guest's state hash equals the host's at every 10th tick, its command log equals the host's tick by tick, and every
+  intent issued on the guest appears in the host's log exactly once. Not compared with an uncut run. Variants: D
+  raised mid-run, two cuts, cut while the host is gated, no intent from the guest before the cut.
+
+**Branch** `feat/net-rejoin-protocol`. **Versions:** protocol 11 to 12; save and world versions unchanged.
+**Size:** 1600/700.
+
+### Slice 8.8b: Guest return
+
+**Goal.** A guest whose link to the host timed out reconnects by itself and plays on: the first slice a player sees.
+`Kicked` shows the refusal, a host that left on purpose the 610 error page as today.
+
+**Spec.** ADR-0047 decisions 2, 4 and 7. Section 4, "When the client starts reconnecting". Section 5: Guest side
+sequence, Overlay (Reconnecting and Refused modes; Others unchanged). Section 6: `WaitMode` with unchanged Quit,
+Drop, countdown and confirm pages.
+
+**Touches.** `src/net/include/kr/net/transport.hpp` (`setPeerTimeout(peer, minimumMs, maximumMs)`);
+`src/net/include/kr/net/enet_transport.hpp`, `src/net/src/enet_transport.cpp` (its implementation, and the comment on
+`kPeerTimeoutMinimumMs` rewritten for the new rule: the host keeps 30 s for the Drop window, the guest's match link
+10 s); `src/net/include/kr/net/loopback.hpp`, `src/net/src/loopback.cpp` (no-op) and every other `net::Transport`
+implementation, including the fakes in `tests/support/`; `src/game/src/remote_lobby.hpp`/`.cpp` (keep the raw
+`net::DisconnectReason`, the attempt loop, the transport swap); `src/game/src/shell.cpp` (`serviceGuestMatch`, the
+`GuestLink`); `src/game/src/game_session.hpp`/`.cpp` (re-pointable guest link, the intent resend rule);
+`src/game/include/kr/game/panel_ui.hpp`, `src/game/src/panel_ui.cpp` (`WaitMode` on `WaitInfo`);
+`src/game/src/match_screen.cpp`. Tests in `tests/game` (new files registered in `tests/CMakeLists.txt`) and
+`tests/net/enet_transport_test.cpp`. Constants in `game`, names free: 3000 ms pause before each attempt, 8000 ms per
+attempt, 10000 ms for both timeout bounds of the guest's match link.
+
+**Tests.**
+
+- Attempts start 3000 ms after the loss and each gives up at 8000 ms, with an injected clock; they repeat without
+  limit.
+- The link to the host gets 10000 ms for both bounds at `MatchBegin` and after each accepted `Rejoin`, and keeps the
+  default in the lobby.
+- `TimedOut` (not folded into `ServerStopped`) enters Reconnecting; `Kicked` shows the Refused mode without an
+  attempt; `Closed` keeps the 610 error page; `RejoinRefused{Dropped}` shows Refused; `Unknown` and `NotInMatch` show
+  the error page with 756 and 742.
+- Resend rule (critical: a broken rule loses orders silently): after `RejoinAccepted{lastIntentSeq}` the in-flight
+  intents with `clientSeq > lastIntentSeq`, or all of them when `lastIntentSeq` is `kNoSeq`, go out in `clientSeq`
+  order before any new intent; the rest stay in flight and are acknowledged by their turns.
+- `EnetTransport::setPeerTimeout` changes the timeout of that peer only.
+
+**Visible after it.** With two game processes, a guest cut for longer than 10 s returns to his hand while the others
+wait on the overlay; a guest dropped while away sees 756 + 757.
+
+**Branch** `feat/game-guest-reconnect`. **Versions:** none (protocol 12 comes from 8.8a2). **Size:** 1800/650.
+
+### Slice 8.8c: Notices
+
+**Goal.** Every player, host and guests, gets a 739 row ("%s lost connection") on `PeerStatus{Lost}` and a 741 row
+("%s has reconnected") on `PeerStatus{Returned}`; `Left` gives no row (the sim's `HandLeft` already gives "has
+quit"). The rows go through the notice sink, which this slice adds (rules above).
+
+**Spec.** ADR-0047 decision 8; section 5, Notices; the notice sink rule above. The rows are `NoticeLog` outcome rows,
+so the save's session block keeps them as it keeps the outcome rows, with no format change; section 5's "the notices
+are outside the save" holds for the world and the state hash only.
+
+**Touches.** `src/game/src/remote_lobby.hpp`/`.cpp` (a decoded `PeerStatus` becomes an event the shell takes);
+`src/game/src/shell.cpp` (the guest's events and, on the in-game host, the router's `takeStatus()`, passed into the
+match); `src/game/src/match_screen.hpp`/`.cpp` (`postPlayerNotice`; the three outcome rows of `phaseEvents`, for
+`HandWon`, `HandLost` and `HandDropped`, also go through it, so 8.10 has one place to change). No `host` or wire
+change.
+
+**Tests.** None required: the rows show at once and the texts are constants. **Branch**
+`feat/game-reconnect-notices`. **Versions:** none. **Size:** 800/150.
+
+### Slice 8.8d: Dedicated server
+
+**Goal.** The dedicated server holds a dead link as the in-game host does: its automatic drop after 15 s goes, the
+room owner (a guest) gets Drop after 15 s through `DropRequest`, and a match where every human is Away ends as
+deserted after 60 s; Away humans do not count as left before that.
+
+**Spec.** ADR-0047 decisions 3 and 9; section 5: Dedicated server, Protocol (`DropRequest`, the `owner` field of
+`PeerStatus`) and the paragraph after the Protocol table (the owner at `MatchBegin` is the one of the last lobby
+state).
+
+**Touches.** `src/server/include/kr/server/server_match.hpp`, `src/server/src/server_match.cpp` (no automatic drop in
+`watchWaited`; a `DropRequest` checked against the wait time, `host::kWaitDropSeconds`; the 60 s all-Away end as a
+`server` constant); `src/server/src/lobby_server.cpp`; `src/host/include/kr/host/peer_router.hpp`,
+`src/host/src/peer_router.cpp` (accept `DropRequest` only from the current room owner and pass it on, for example
+`takeDropRequests()`); `src/game/src/remote_lobby.hpp`/`.cpp` (the owner from the last `PeerStatus`, else the last
+lobby state; send `DropRequest`); `src/game/src/shell.cpp` and the overlay's `canDrop` for a remote owner. Tests in
+`tests/server/lobby_server_test.cpp`.
+
+**Tests.**
+
+- No automatic drop: a waited-on peer is still held after 15 s.
+- The owner goes Away; the next human receives `PeerStatus` naming himself owner; his `DropRequest` for a hand waited
+  on for 15 s is accepted and the hand goes Left; a `DropRequest` from a non-owner or before 15 s is refused.
+- Every human Away: the match ends as deserted at 60 s, not before.
+
+**Visible after it.** A guest returns to a server match after a cut longer than 30 s; when the owner goes Away, the
+next human drops a stalled guest after 15 s.
+
+**Branch** `feat/server-owner-drop`. **Versions:** none (the messages come from 8.8a2). **Size:** 1600/450.
 
 ## 10. Owner decisions (19.12)
 
