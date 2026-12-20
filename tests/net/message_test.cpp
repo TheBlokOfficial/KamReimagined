@@ -560,7 +560,9 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(RejoinRefused{})[1] == std::byte{23});
     CHECK(bytesOf(PeerStatus{})[1] == std::byte{24});
     CHECK(bytesOf(DropRequest{})[1] == std::byte{25});
-    CHECK(kProtocolVersion == 14);
+    CHECK(bytesOf(VoteReturn{})[1] == std::byte{26});
+    CHECK(bytesOf(VoteState{})[1] == std::byte{27});
+    CHECK(kProtocolVersion == 15);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -677,6 +679,14 @@ TEST_CASE("rejoin messages preserve fields and reject invalid framing, enums and
     CHECK_FALSE(decodeMessage(bytesOf(PeerStatus{.hand = kr::sim::kMaxPlayers})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(PeerStatus{.owner = kr::sim::kMaxPlayers})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(DropRequest{.hand = kr::sim::kNoHand})).has_value());
+
+    roundTrip(VoteReturn{});
+    for (const auto outcome : {VoteOutcome::Open, VoteOutcome::Passed, VoteOutcome::Failed}) {
+        roundTrip(VoteState{.hand = 3, .needMore = 2, .outcome = outcome});
+    }
+    roundTrip(VoteState{.hand = kr::sim::kNoHand, .needMore = 0, .outcome = VoteOutcome::Failed});
+    CHECK_FALSE(decodeMessage(bytesOf(VoteState{.outcome = static_cast<VoteOutcome>(3)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(VoteState{.hand = kr::sim::kMaxPlayers})).has_value());
 }
 
 TEST_CASE("v4 fields keep their values through a round trip", "[net]") {

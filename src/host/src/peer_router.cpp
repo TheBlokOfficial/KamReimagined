@@ -101,6 +101,9 @@ namespace kr::host {
                 }
             }
         }
+        if (m_phase == RouterPhase::Match && m_host != nullptr) {
+            flushVoteStates();
+        }
     }
 
     bool PeerRouter::startMatch(Host& host, net::MatchSnapshot snapshot) {
@@ -144,6 +147,7 @@ namespace kr::host {
         // The caller destroys the match's Host next; with nobody handed over, nothing is routed to it.
         m_matchSlots.clear();
         m_status.clear();
+        m_votes.clear();
         m_dropRequests.clear();
         m_host = nullptr;
     }
@@ -172,6 +176,10 @@ namespace kr::host {
 
     std::vector<net::PeerStatus> PeerRouter::takeStatus() {
         return std::exchange(m_status, {});
+    }
+
+    std::vector<net::VoteState> PeerRouter::takeVoteStates() {
+        return std::exchange(m_votes, {});
     }
 
     std::vector<net::DropRequest> PeerRouter::takeDropRequests() {
@@ -249,6 +257,7 @@ namespace kr::host {
         m_host = nullptr;
         m_matchSlots.clear();
         m_status.clear();
+        m_votes.clear();
         m_dropRequests.clear();
         m_phase = RouterPhase::Lobby;
     }
@@ -276,6 +285,24 @@ namespace kr::host {
         syncOwner();
         announceStatus(slot->hand, net::PeerPresence::Left);
         return removed;
+    }
+
+    void PeerRouter::flushVoteStates() {
+        m_host->updateReturnVote(m_nowMs);
+        for (const net::VoteState& state : m_host->takeVoteStates()) {
+            const auto bytes = net::encodeMessage(state);
+            for (const MatchSlot& slot : m_matchSlots) {
+                if (m_host->slotState(slot.hand) == SlotState::Connected) {
+                    static_cast<void>(slot.transport->send(slot.peer, bytes));
+                }
+            }
+            if (m_local) {
+                m_votes.push_back(state);
+            }
+            if (state.outcome == net::VoteOutcome::Passed && m_log != nullptr) {
+                m_log->log(core::LogLevel::Info, "return vote passed");
+            }
+        }
     }
 
     void PeerRouter::syncOwner() {
@@ -443,6 +470,11 @@ namespace kr::host {
             }
             break;
         case RouterPhase::Match:
+            if (std::holds_alternative<net::VoteReturn>(message) &&
+                std::ranges::find(m_matchSlots, from, &MatchSlot::peer) != m_matchSlots.end()) {
+                static_cast<void>(m_host->castReturnVote(from, m_nowMs));
+                break;
+            }
             if (const auto* drop = std::get_if<net::DropRequest>(&message);
                 drop != nullptr && !m_local && from == m_room.owner()) {
                 m_dropRequests.push_back({.sender = from, .request = *drop});

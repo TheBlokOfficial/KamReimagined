@@ -191,7 +191,46 @@ namespace kr::host {
             return false;
         }
         slot->state = SlotState::Away;
+        recountReturnVote();
         return true;
+    }
+
+    std::vector<std::uint8_t> Host::voters() const {
+        std::vector<std::uint8_t> hands;
+        for (const Peer& peer : m_peers) {
+            if (peer.hand != sim::kNoHand && slotState(peer.hand) == SlotState::Connected) {
+                hands.push_back(peer.hand);
+            }
+        }
+        return hands;
+    }
+
+    bool Host::castReturnVote(net::PeerId peer, std::uint64_t nowMs) {
+        const Peer* voter = findPeer(nullptr, peer);
+        if (voter == nullptr || voter->hand == sim::kNoHand || voter->state != SlotState::Connected) {
+            return false;
+        }
+        const auto state = m_returnVote.cast(voter->hand, voters(), nowMs);
+        if (state) {
+            m_voteStates.push_back(*state);
+        }
+        return state.has_value();
+    }
+
+    void Host::updateReturnVote(std::uint64_t nowMs) {
+        if (const auto state = m_returnVote.update(nowMs)) {
+            m_voteStates.push_back(*state);
+        }
+    }
+
+    void Host::recountReturnVote() {
+        if (const auto state = m_returnVote.recount(voters())) {
+            m_voteStates.push_back(*state);
+        }
+    }
+
+    std::vector<net::VoteState> Host::takeVoteStates() {
+        return std::exchange(m_voteStates, {});
     }
 
     std::optional<std::uint32_t> Host::rebind(net::PeerId oldPeer, net::PeerId newPeer,
@@ -206,6 +245,7 @@ namespace kr::host {
         }
         slot->id = newPeer;
         slot->state = SlotState::Connected;
+        recountReturnVote();
         // A returner with no missing turns may have no further TickDone to send until the host runs again.
         slot->ticksDone = std::max(slot->ticksDone, nextKey);
         pruneTurnRing();
@@ -236,6 +276,7 @@ namespace kr::host {
             return false;
         }
         lost->state = SlotState::Left;
+        recountReturnVote();
         pruneTurnRing();
         m_lost.push_back({.peer = lost->id, .hand = lost->hand});
         if (lost->hand != sim::kNoHand) {

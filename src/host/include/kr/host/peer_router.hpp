@@ -53,7 +53,9 @@ namespace kr::host {
     // handed over, paced, to the match's Host (Match), a stand-in excepted. Lobby messages are dropped.
     //
     // Match: the RTT sampling goes on 2 s after MatchBegin, for the D the match adjusts (matchRttMs()).
-    // Intent, TickDone and StateHash of a handed-over peer go to Host::receive. TimedOut holds its slot for
+    // Intent, TickDone and StateHash of a handed-over peer go to Host::receive; its VoteReturn is a yes vote
+    // (Host::castReturnVote), and each poll() ends by failing an expired vote and sending the vote's new
+    // states, which a passed vote only logs. TimedOut holds its slot for
     // return. Other disconnects and Drop take it out of the turn gate and remove it from the room.
     // A new connection can present its key to rebind a match slot. Plain joiners get GameInProgress.
     class PeerRouter {
@@ -134,6 +136,10 @@ namespace kr::host {
         // Takes this match's statuses for the local player, in wire order. A dedicated server queues none.
         [[nodiscard]] std::vector<net::PeerStatus> takeStatus();
 
+        // Takes the return vote's states since the last call, in order, for the local player; they went to
+        // the Connected handed-over peers as VoteState already. A dedicated server queues none.
+        [[nodiscard]] std::vector<net::VoteState> takeVoteStates();
+
         // Takes dedicated-match requests still authorized by the current room owner. The server checks
         // the requested hands against its wait timer before dropping them.
         [[nodiscard]] std::vector<net::DropRequest> takeDropRequests();
@@ -164,6 +170,9 @@ namespace kr::host {
         void rejoin(Member& member, const net::Rejoin& request);
         void announceStatus(std::uint8_t hand, net::PeerPresence presence);
         void syncOwner();
+        // Fails an expired return vote, then sends the Host's queued vote states to Connected peers, keeps
+        // them for the local player and logs a passed vote. In Match only.
+        void flushVoteStates();
         // Handles a link loss. True when the room removed the peer.
         bool lose(net::PeerId peer, net::DisconnectReason reason);
         [[nodiscard]] Member* findMember(net::PeerId id);
@@ -187,6 +196,7 @@ namespace kr::host {
         std::vector<PeerLoss> m_lost;
         std::vector<StartAbort> m_aborts;
         std::vector<net::PeerStatus> m_status;
+        std::vector<net::VoteState> m_votes;
         std::vector<OwnerDrop> m_dropRequests;
         RttHistory m_rtt;
         std::optional<MatchStarter> m_starter; // in Start only
