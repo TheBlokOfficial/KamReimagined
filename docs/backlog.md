@@ -58,6 +58,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - The sim has no tile owner: needs a per-tile owner array set and cleared at ~8 road writes, saved and hashed with a save version bump, kept in fog memory.
   - One sim slice of ~130-170 lines with the minimap read folded in.
   - Retires "roads without an owner" in #66; session 151 drew roads warm grey cobble (`assets_src/ui/minimap.json`) as the cheap fix.
+- **B-099** (2026-12-20) On launch the window shows a black frame before the loading screen; it should appear only once the textures for the loading screen or main menu are ready. Owner report, session 203.
 
 ## Economy
 

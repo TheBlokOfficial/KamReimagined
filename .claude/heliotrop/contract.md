@@ -29,9 +29,10 @@ building, testing and fixing on top of the lines.
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together, within the budget.
 
-**Agents.** `sonnet` by default; `opus` for `sim` and save slices and the heaviest ones (a new mechanism or module),
-and for the design note and design review of a new mechanism, where a mistake costs the most. Applying a review,
-writing the ADR and turning a reviewed note into slice briefs go to `sonnet` (owner, 20.12).
+**Agents.** `sonnet` by default; `opus` only where a mistake costs the most and shows late: `sim`, save and
+determinism slices, a slice that adds a module, and the design review of a new mechanism (owner, 20.12). The design
+note, applying a review, writing the ADR and turning a reviewed note into slice briefs go to `sonnet`; the opus review
+catches the note's mistakes.
 A slice is small and stays in one subsystem.
 
 **Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and
@@ -41,7 +42,9 @@ the call.
 **Where implementers work.** In the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a
 persistent slot `.claude/slots/slotN` in the project (N = 1–3), which the orchestrator prepares with
 `tools/slot.ps1 -Slot N -Branch <branch>` and names in the brief as the working directory. Never the Agent tool's
-worktree isolation. Up to three implementers run in parallel, each in its own slot, when their files are disjoint.
+worktree isolation. Up to three implementers run in parallel, each in its own slot, when their files are disjoint. A slot
+brief says to use absolute paths under the slot (relative ones have landed in the main checkout). A merge done in a
+slot ends with `git checkout --detach` there, so the main checkout can take `main` again.
 
 **Briefs and returns.** Every implementer brief says to start with `git checkout -b <branch> main` (main checkout) or
 names the prepared slot, and to run `tools/kr.ps1 format` before committing. A UI brief carries the lossless widget
