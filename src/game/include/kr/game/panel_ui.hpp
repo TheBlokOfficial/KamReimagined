@@ -512,7 +512,7 @@ namespace kr::game {
         // open.
         bool backMenuPage();
 
-        // Where the Load page looks for saves; `fingerprint` is the running game's rules fingerprint.
+        // Where the Save and Load pages list files, with the running game's rules fingerprint.
         void setSaveSource(std::filesystem::path savesDir, std::optional<std::uint64_t> fingerprint) {
             m_savesDir = std::move(savesDir);
             m_fingerprint = fingerprint;
@@ -537,6 +537,8 @@ namespace kr::game {
 
         // Whether the Menu page's Save button works: a match with no save template cannot be saved.
         void setSaveAvailable(bool available) { m_tree.control(m_menuSave).enabled = available; }
+        // Whether the Menu page can open Load. Network matches can only load from a lobby.
+        void setLoadAvailable(bool available) { m_tree.control(m_menuLoad).enabled = available; }
 
         // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
         [[nodiscard]] bool textFocus() const noexcept { return m_menuPage == MenuPage::Save; }

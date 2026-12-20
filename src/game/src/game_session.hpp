@@ -31,6 +31,7 @@
 #include <kr/sim/world.hpp>
 
 #include <algorithm>
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -62,6 +63,7 @@ namespace kr::game {
         // missing. The host seals each turn `inputDelay` ticks ahead (1 for a match on this machine alone,
         // for good; the MatchStart's D for a network match, adjusted as it runs) and starts at `speedTenths`
         // (host::Host::setSpeed).
+        // `networkStart` retains the hosted lobby's setup metadata for future saves of this match.
         // With `guest` the session has no host: the machine at the other end of `guest.toHost` seals
         // the turns, runs the match's pause and speed, and gets this player's
         // intents and a TickDone after every tick; `inputDelay` is then unused and `speedTenths` is the
@@ -73,7 +75,8 @@ namespace kr::game {
         GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                     const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                     data::UnitDatFile unitDat, std::uint32_t inputDelay = 1,
-                    int speedTenths = host::kNormalSpeed, std::optional<GuestLink> guest = std::nullopt);
+                    int speedTenths = host::kNormalSpeed, std::optional<GuestLink> guest = std::nullopt,
+                    std::optional<net::MatchStart> networkStart = std::nullopt);
 
         // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
         // observes the world at tick 0 and after every tick. Call before the first advance().
@@ -166,17 +169,24 @@ namespace kr::game {
         // The world's queue followed by the intents in flight, in issue order: the queue the pending views
         // (pending_view.hpp) fold, so a click shows at once, also during the active pause.
         [[nodiscard]] std::vector<sim::IssuedCommand> pendingQueue() const;
-        // Seals the turn of the next tick now and puts it into the world's queue, so a save made now holds
-        // every intent in flight. Always, also with nothing in flight and while paused: a loaded match opens
-        // its turns at tickCount() + 1 (restoreHistory()), and only an unconditional seal makes the loaded
-        // run equal the continued one. No tick runs while paused, so that turn still runs before any other.
-        // Intents sent after it wait for the turn after. At a D above 1 the intents go into a later turn,
-        // which waits in the inbox for its tick; savedTurns() holds it.
+        // Seals available host intents at the current tick, even while paused or gated, and queues its due
+        // turn in the world. The gate and world tick are unchanged. Later turns and waiting intents go in
+        // savedTurns(); intents still on the network do not. Does nothing on a guest.
         void sealForSave();
         // What the host and the inbox hold beyond the world's queue right after sealForSave(): the turns
         // sealed for later ticks and the intents still waiting (a second save in the same paused tick), so
         // a load runs each at the tick the continued match would.
         [[nodiscard]] content::SavedTurns savedTurns() const;
+        // True after the world runs a departure event for this hand. Outside the world and its hash.
+        [[nodiscard]] bool handDeparted(std::uint8_t hand) const noexcept {
+            return hand < m_departedHands.size() && m_departedHands[hand];
+        }
+        // The hosted lobby's setup as it was at start, retained for the save after the handshake ends.
+        [[nodiscard]] const std::optional<net::MatchStart>& networkStart() const noexcept {
+            return m_networkStart;
+        }
+        // True for a match started through a network lobby, including a host starting alone.
+        [[nodiscard]] bool isNetworkMatch() const noexcept { return m_networkStart || m_guest; }
         // The commands enqueue() took since the last call, for the unit voices; they are all the local
         // hand's.
         [[nodiscard]] std::vector<sim::Command> takeIssued() { return std::exchange(m_issued, {}); }
@@ -294,10 +304,6 @@ namespace kr::game {
 
         // True when the tick changed the terrain's heights.
         [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick);
-        // The host takes the intents sent so far and seals the turns through tickCount() + D - 1; the
-        // client end keeps each turn it receives in m_inbox until its tick. A held host seals nothing unless
-        // `evenWhenPaused` (sealForSave()).
-        void deliverTurns(bool evenWhenPaused);
         // The turn flow over this session's host, inbox and loopback ends, or a guest's link to its host.
         [[nodiscard]] MatchPacer pacer();
         // Drops the in-flight intent the host's turn acknowledged with `clientSeq`.
@@ -343,6 +349,8 @@ namespace kr::game {
         net::LoopbackPair m_link;
         std::optional<host::Host> m_host;
         std::optional<GuestLink> m_guest;
+        std::optional<net::MatchStart> m_networkStart;
+        std::bitset<sim::kMaxPlayers> m_departedHands;
         int m_guestSpeed = host::kNormalSpeed;
         int m_startSpeed = host::kNormalSpeed;
         std::uint32_t m_peerRttMs = 0;               // a host: the remote players' highest RTT (setPeerRtt())

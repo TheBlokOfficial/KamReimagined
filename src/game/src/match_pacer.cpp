@@ -63,6 +63,11 @@ namespace kr::game {
         }
     }
 
+    void MatchPacer::sealForSave(sim::World& world, const std::function<void(std::uint32_t)>& acked) {
+        deliverTurns(world.tickCount(), true);
+        enqueueDueTurn(world, acked);
+    }
+
     void MatchPacer::reportHash(const sim::World& world, const TickHooks& hooks) {
         const std::uint64_t ticks = world.tickCount();
         if (ticks % kHashEveryTicks != 0 || (m_host != nullptr && !m_host->hasPacedPeers())) {

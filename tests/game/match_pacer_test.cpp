@@ -6,12 +6,16 @@
 
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/start_snapshot.hpp>
+#include <kr/game/autosave.hpp>
 #include <kr/host/controller_set.hpp>
 #include <kr/host/host.hpp>
 #include <kr/host/turn_inbox.hpp>
+#include <kr/host/turn_save.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/command.hpp>
+#include <kr/sim/command_codec.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -427,4 +431,141 @@ TEST_CASE("a D raised and lowered mid-run keeps every turn on its tick and the h
     CHECK(ranBetween(kRaiseAt + 7, kLowerAt));
     CHECK(ranBetween(kLowerAt + 7, kRun));
     CHECK_FALSE(hostSide.adjustDelay(0)); // already 2: nothing changes
+}
+
+TEST_CASE("A multiplayer host save preserves the live and replayed turns through 600 more ticks",
+          "[game][net][save][determinism]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    constexpr std::uint32_t kSaveDelay = 3;
+    constexpr std::uint64_t kSaveTick = 8;
+    constexpr std::uint64_t kLastTick = kSaveTick + 600;
+    const bool gated = GENERATE(true, false);
+    CAPTURE(gated);
+
+    auto scenario = kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand");
+    kr::content::SaveFile save;
+    save.header.rulesFingerprint = kFingerprint;
+    save.header.gameTicks = kSaveTick;
+    save.header.localHand = 1;
+    save.session.localHand = 1;
+    save.session.look = std::move(scenario.look);
+    save.session.seed = scenario.world.seed();
+    save.startSnapshot = kr::sim::saveWorld(scenario.world);
+    Machine host(std::move(scenario.world));
+    Machine guest(DesyncRun::worldOf(kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand")));
+    const auto hostScript = scriptFor(host.world, 1);
+    const auto guestScript = scriptFor(guest.world, 2);
+    REQUIRE(hostScript);
+    REQUIRE(guestScript);
+
+    auto ownLink = kr::net::makeLoopbackPair(kHostPeer, kOwnPlayer);
+    auto guestLink = kr::net::makeLoopbackPair(kHostPeer, kGuestPeer);
+    kr::host::Host hostSide(kr::host::TurnScheduler(kSaveDelay, host.world.tickCount()));
+    hostSide.addPeer(*ownLink.first, kOwnPlayer, 1);
+    hostSide.addPeer(*guestLink.first, kGuestPeer, 2, true);
+    auto hostPacer = MatchPacer::forHost(hostSide, host.inbox, *ownLink.first, *ownLink.second);
+    auto guestPacer = MatchPacer::forPeer(guest.inbox, *guestLink.second, kHostPeer);
+    const auto dir = std::filesystem::temp_directory_path() / "SavesMP";
+    const auto path = dir / "Paced match.krsave";
+    std::vector<std::uint64_t> hostHashes{stateHash(host.world)};
+    std::size_t compared = 0;
+    bool saved = false;
+    for (std::uint64_t round = 0; guest.world.tickCount() < kLastTick; ++round) {
+        REQUIRE(round < 3 * kLastTick);
+        const std::uint64_t tick = host.world.tickCount();
+        hostSide.poll(*guestLink.first);
+        if (tick == kSaveTick && !saved) {
+            REQUIRE(hostSide.mayRun(tick) == !gated);
+            // Both players have sent a fresh intent. The local end is polled by the save, while the
+            // guest's packet is still waiting for the router when the file is written.
+            REQUIRE(ownLink.second->send(
+                kHostPeer,
+                kr::net::encodeMessage(kr::net::Intent{
+                    .clientSeq = host.nextSeq++, .command = kr::sim::OrderGroupHalt{hostScript->group}})));
+            REQUIRE(guestLink.second->send(
+                kHostPeer,
+                kr::net::encodeMessage(kr::net::Intent{
+                    .clientSeq = guest.nextSeq++, .command = kr::sim::OrderGroupHalt{guestScript->group}})));
+            hostPacer.sealForSave(host.world, {});
+            CHECK(host.world.tickCount() == tick);
+            CHECK(hostPacer.mayTick(tick) == !gated);
+            REQUIRE_FALSE(host.world.pendingCommands().empty());
+            save.commandLog = host.log;
+            save.world = kr::sim::saveWorld(host.world);
+            save.turns = kr::host::saveTurns(hostSide.scheduler(), host.inbox, tick);
+            save.session.netMatch = {.mapKey = "Paced match",
+                                     .mapHash = kMapHash,
+                                     .stateHash = stateHash(host.world),
+                                     .hands = {{.hand = 1, .name = "Host", .inMatch = true},
+                                               {.hand = 2, .name = "Guest", .inMatch = true}}};
+            REQUIRE(kr::game::writeNamedSave(dir, "Paced match", save));
+            saved = true;
+        }
+        if (tick < kLastTick) {
+            sendWalk(*ownLink.second, host, *hostScript);
+            hostPacer.deliverTurns(tick, false);
+            if (hostPacer.mayTick(tick)) {
+                hostPacer.runTick(host.world, hooksLogging(host));
+                hostHashes.push_back(stateHash(host.world));
+            }
+        }
+        for (const kr::net::Received& received : guestLink.second->poll()) {
+            const auto message = kr::net::decodeMessage(received.bytes);
+            REQUIRE(message);
+            REQUIRE(std::holds_alternative<kr::net::TurnBundle>(*message));
+            REQUIRE(guestPacer.pushTurn(std::get<kr::net::TurnBundle>(*message)));
+        }
+        const std::uint64_t guestTick = guest.world.tickCount();
+        if (gated && !saved && guestTick == kSaveTick - kSaveDelay - 1) {
+            continue;
+        }
+        sendWalk(*guestLink.second, guest, *guestScript);
+        if (guestPacer.mayTick(guestTick)) {
+            guestPacer.runTick(guest.world, hooksLogging(guest));
+            if (guest.world.tickCount() > kSaveTick && guest.world.tickCount() % 10 == 0) {
+                REQUIRE(guest.world.tickCount() < hostHashes.size());
+                CHECK(stateHash(guest.world) == hostHashes[guest.world.tickCount()]);
+                ++compared;
+            }
+        }
+    }
+    REQUIRE(saved);
+    CHECK(compared == 60);
+    hostSide.poll(*guestLink.first);
+    CHECK_FALSE(hostSide.desynced());
+    CHECK(host.log == guest.log);
+
+    auto loaded = kr::content::loadSave(path, data->sim, kFingerprint);
+    REQUIRE(loaded.status == kr::content::SaveStatus::Ok);
+    auto& replay = *loaded.world;
+    CHECK(loaded.save->session.netMatch.stateHash == stateHash(replay));
+    CHECK(loaded.save->turns.delay == kSaveDelay);
+    CHECK(loaded.save->turns.sealedAhead == kSaveDelay - 1);
+    const auto loggedAtSave =
+        std::ranges::lower_bound(host.log, kSaveTick, {}, &kr::content::CommandLogEntry::tick);
+    REQUIRE(loggedAtSave != host.log.end());
+    REQUIRE(loggedAtSave->tick == kSaveTick);
+    CHECK(kr::sim::encodeCommands(replay.pendingCommands()) == loggedAtSave->commands);
+    std::size_t cursor = static_cast<std::size_t>(loggedAtSave - host.log.begin());
+    auto restored = kr::host::restoreTurns(loaded.save->turns, kSaveTick);
+    for (std::uint64_t tick = kSaveTick; tick < kLastTick; ++tick) {
+        if (tick > kSaveTick) {
+            REQUIRE(kr::content::enqueueLoggedCommands(replay, host.log, cursor));
+            if (tick <= kSaveTick + loaded.save->turns.sealedAhead) {
+                const auto turn = restored.inbox.take(tick);
+                REQUIRE(turn);
+                CHECK(kr::sim::encodeCommands(replay.pendingCommands()) ==
+                      kr::sim::encodeCommands(turn->commands));
+            }
+        }
+        replay.tick();
+        if (replay.tickCount() % 10 == 0) {
+            CHECK(stateHash(replay) == hostHashes[replay.tickCount()]);
+        }
+    }
+    CHECK(cursor == host.log.size());
+    CHECK(stateHash(replay) == hostHashes.back());
 }

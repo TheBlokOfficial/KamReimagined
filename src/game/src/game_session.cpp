@@ -37,11 +37,12 @@ namespace kr::game {
     GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                              data::UnitDatFile unitDat, std::uint32_t inputDelay, int speedTenths,
-                             std::optional<GuestLink> guest)
+                             std::optional<GuestLink> guest, std::optional<net::MatchStart> networkStart)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
-          m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)), m_guest(guest), m_guestSpeed(speedTenths),
-          m_startSpeed(speedTenths), m_inbox(m_world.tickCount()), m_unitDat(std::move(unitDat)),
-          m_terrainRenderer(terrainRenderer), m_sprites(sprites) {
+          m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)), m_guest(guest),
+          m_networkStart(std::move(networkStart)), m_guestSpeed(speedTenths), m_startSpeed(speedTenths),
+          m_inbox(m_world.tickCount()), m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer),
+          m_sprites(sprites) {
         if (!guest) {
             m_host.emplace(host::TurnScheduler(inputDelay, m_world.tickCount()));
             m_host->setSpeed(speedTenths);
@@ -104,7 +105,7 @@ namespace kr::game {
         // A held host seals no turn, so a tick run while paused would run without its turn and lose the
         // intents sent for it; the hold after the deciding tick must stop the ticks still due this frame.
         for (int i = 0; i < steps.ticks && !paused(); ++i) {
-            deliverTurns(false);
+            pacer().deliverTurns(m_world.tickCount(), false);
             // Leaving the loop drops the frame time still due: a host waiting for a remote peer's report, or
             // a turn that has not arrived, does not catch up afterwards.
             if (!pacer().mayTick(m_world.tickCount())) {
@@ -189,6 +190,9 @@ namespace kr::game {
         m_frameEventTicks.insert(m_frameEventTicks.end(), events.size(),
                                  static_cast<std::uint32_t>(m_world.tickCount()));
         for (const sim::WorldEvent& event : events) {
+            if (const auto* dropped = std::get_if<sim::HandDropped>(&event)) {
+                m_departedHands.set(dropped->hand);
+            }
             const auto* felled = std::get_if<sim::TreeFelled>(&event);
             // A tree felled where the viewer cannot see falls unseen; its stump is what the memory shows
             // later.
@@ -208,10 +212,6 @@ namespace kr::game {
             afterTick(m_world.tickCount());
         }
         return sim::hasAny(dirty.mask, sim::TerrainDirtyMask::Height);
-    }
-
-    void GameSession::deliverTurns(bool evenWhenPaused) {
-        pacer().deliverTurns(m_world.tickCount(), evenWhenPaused);
     }
 
     MatchPacer GameSession::pacer() {
@@ -257,10 +257,9 @@ namespace kr::game {
 
     void GameSession::sealForSave() {
         if (!m_host) {
-            return; // a network match is not saved
+            return;
         }
-        deliverTurns(true);
-        pacer().enqueueDueTurn(m_world, [this](std::uint32_t seq) { dropInFlight(seq); });
+        pacer().sealForSave(m_world, [this](std::uint32_t seq) { dropInFlight(seq); });
     }
 
     content::SavedTurns GameSession::savedTurns() const {

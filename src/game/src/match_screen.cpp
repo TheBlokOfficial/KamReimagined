@@ -164,11 +164,11 @@ namespace kr::game {
         m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
+            m_ui->panel().setLoadAvailable(!m_session.isNetworkMatch());
         }
         m_title.restart(baseTitle(scenarioDescription));
-        // A loaded match starts past tick 0 and must not overwrite the newest autosave at once.
-        if (m_autosave && m_session.world().tickCount() == 0) {
-            m_autosave(m_session, m_input.camera()); // Remake autosaves at tick 0 too
+        if (m_autosave && autosaveOnOpen(m_session.world().tickCount(), m_session.isNetworkMatch())) {
+            m_autosave(m_session, m_input.camera());
         }
     }
 

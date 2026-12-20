@@ -14,6 +14,12 @@
 
 using kr::game::AutosaveStep;
 
+TEST_CASE("Only a new solo match autosaves when it opens", "[game][autosave]") {
+    CHECK(kr::game::autosaveOnOpen(0, false));
+    CHECK_FALSE(kr::game::autosaveOnOpen(0, true));
+    CHECK_FALSE(kr::game::autosaveOnOpen(kr::game::kAutosaveInterval, false));
+}
+
 TEST_CASE("Autosave files are named by place, newest first", "[game][autosave]") {
     CHECK(kr::game::autosaveName(1) == "autosave01");
     CHECK(kr::game::autosaveName(5) == "autosave05");

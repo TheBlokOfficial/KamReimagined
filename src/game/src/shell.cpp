@@ -12,6 +12,7 @@
 #include <kr/content/scenario.hpp>
 #include <kr/content/start_snapshot.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/state_hasher.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/house_work_sounds.hpp>
@@ -1158,7 +1159,6 @@ namespace kr::game {
         GuestMatch& match = *load.match;
         m_matchFromLobby = false;
         m_matchCampaign.reset();
-        // A match with players on other machines is not saved: its save could not be continued together.
         m_saveTemplate.reset();
         // No controllers: the host runs the computer hands and sends their commands with its turns.
         enterMatch(
@@ -1248,14 +1248,18 @@ namespace kr::game {
         m_menu->showOptions();
     }
 
+    const std::filesystem::path& Shell::saveDirectory(const GameSession& session) const noexcept {
+        return session.isNetworkMatch() ? m_options.savesMpDir : m_options.savesDir;
+    }
+
     bool Shell::saveAs(const std::string& name, GameSession& session, const Camera& camera) {
         content::SaveFile save = currentSave(session, camera);
         save.session.lastSaveName = name;
-        if (!writeNamedSave(m_options.savesDir, name, save)) {
+        if (!writeNamedSave(saveDirectory(session), name, save)) {
             m_log.log(core::LogLevel::Warning, "cannot write the save {}", name);
             return false;
         }
-        if (m_menu) {
+        if (m_menu && !session.isNetworkMatch()) {
             m_menu->setLastSave(name);
         }
         return true;
@@ -1265,18 +1269,39 @@ namespace kr::game {
         if (!m_settings.gameplay.autosave) {
             return; // read at call time: the settings form can switch it during the match
         }
-        if (!writeAutosave(m_options.savesDir, currentSave(session, camera))) {
-            m_log.log(core::LogLevel::Warning, "cannot write an autosave to {}", m_options.savesDir.string());
+        const std::filesystem::path& directory = saveDirectory(session);
+        if (!writeAutosave(directory, currentSave(session, camera))) {
+            m_log.log(core::LogLevel::Warning, "cannot write an autosave to {}", directory.string());
         }
     }
 
     // The running match from m_saveTemplate as it is now.
     content::SaveFile Shell::currentSave(GameSession& session, const Camera& camera) const {
-        // A click waiting for its turn is not in the world yet; sealed now, the saved queue holds it at D =
-        // 1, and the saved turns hold it at a larger D or when an earlier save in this tick sealed its turn.
+        // The saved world owns turn T, so the hash and turns block must both come after the seal.
         session.sealForSave();
         content::SaveFile save = matchSave(*m_saveTemplate, session, camera);
         save.turns = session.savedTurns();
+        if (const auto& start = session.networkStart()) {
+            content::SaveNetMatch& match = save.session.netMatch;
+            match.mapKey = start->mapKey;
+            match.mapHash = start->mapHash;
+            match.speedTenths = start->speedTenths;
+            core::StateHasher hasher;
+            session.world().hashState(hasher);
+            match.stateHash = hasher.value();
+            for (const net::MatchStartSlot& slot : start->slots) {
+                if (slot.kind == net::LobbySlotKind::Human) {
+                    match.hands.push_back(
+                        {.hand = slot.hand,
+                         .location = slot.location,
+                         .team = slot.team,
+                         .color = slot.color,
+                         .name = slot.name,
+                         .inMatch = session.world().handOutcome(slot.hand) == sim::HandOutcome::Playing &&
+                                    !session.handDeparted(slot.hand)});
+                }
+            }
+        }
         return save;
     }
 
@@ -1408,8 +1433,7 @@ namespace kr::game {
             missionPath = setup->mapPath;
         }
         m_saveTemplate.reset();
-        // A match with players on other machines is not saved: its save could not be continued together.
-        if (setup && fromMenu && m_rulesFingerprint && !remoteHumans) {
+        if (setup && fromMenu && m_rulesFingerprint) {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = setup->mapName;
@@ -1470,7 +1494,7 @@ namespace kr::game {
                    scenario ? scenario->description : std::string{}, std::nullopt, missionPath,
                    host::makeControllers(aiSetups, m_assets.sim.aiTactics),
                    setup ? setup->startTile : std::nullopt, remoteHumans ? netStart->inputDelay : 1U,
-                   netStart ? netStart->speedTenths : host::kNormalSpeed);
+                   netStart ? netStart->speedTenths : host::kNormalSpeed, std::nullopt, netStart);
         m_match->setCampaign(m_matchCampaign.has_value());
         m_match->setFromLobby(m_matchFromLobby);
         if (netStart) {
@@ -1576,7 +1600,8 @@ namespace kr::game {
                            const std::string& description, std::optional<RestoredStart> restored,
                            const std::string& missionPath, std::vector<ai::Assignment> controllers,
                            std::optional<sim::TilePos> startTile, std::uint32_t inputDelay, int speedTenths,
-                           std::optional<GameSession::GuestLink> guest) {
+                           std::optional<GameSession::GuestLink> guest,
+                           std::optional<net::MatchStart> networkStart) {
         m_diagnosticBase = {};
         if (!m_saveTemplate) {
             // Before the session takes the world and look. The mission mode is not known here and stays the
@@ -1598,7 +1623,8 @@ namespace kr::game {
             m_sprites->setTeamColors(render::withSelectionColors(playerColors));
         }
         GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
-                            std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths, guest);
+                            std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths, guest,
+                            std::move(networkStart));
         session.setPlayerColors(playerColors);
         if (driver) {
             session.setScenarioDriver(std::move(driver));
@@ -1629,7 +1655,7 @@ namespace kr::game {
         // match must not rerun the start pass.
         session.setControllers(std::move(controllers), !restored);
         if (m_ui) {
-            m_ui->panel().setSaveSource(m_options.savesDir, m_rulesFingerprint);
+            m_ui->panel().setSaveSource(saveDirectory(session), m_rulesFingerprint);
             m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName
                                                          : std::string{});
             // After resetPanel, so the form shows the values of now; the languages stay out (no language

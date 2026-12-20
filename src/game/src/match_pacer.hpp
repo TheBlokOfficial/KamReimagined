@@ -70,6 +70,10 @@ namespace kr::game {
         // Queues into `world` the turn sealed for its tickCount(), if the inbox still holds it.
         void enqueueDueTurn(sim::World& world, const std::function<void(std::uint32_t)>& acked);
 
+        // Seals the host's available intents and puts the due turn into the world without advancing it.
+        // Can be called while held or gated. The consumed turn stays ready for the normal tick.
+        void sealForSave(sim::World& world, const std::function<void(std::uint32_t)>& acked);
+
         // One tick of `world`: the due turn, the hooks, then World::tick(); the host also runs its
         // controllers after the tick. A peer then sends TickDone with the world's new tickCount(), once per
         // tick and never repeated (the host only raises its mark). Call it only when mayTick() was true.

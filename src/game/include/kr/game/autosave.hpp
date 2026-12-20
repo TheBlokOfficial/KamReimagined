@@ -9,10 +9,16 @@
 
 namespace kr::game {
 
-    // Remake's defaults (autosave every 600 ticks and at tick 0, the newest 5 kept); its options allow
-    // 300..6000 and 1..50, which have no settings rows yet.
+    // Remake's defaults (autosave every 600 ticks, also at tick 0 for solo, the newest 5 kept); its options
+    // allow 300..6000 and 1..50, which have no settings rows yet.
     inline constexpr std::uint32_t kAutosaveInterval = 600;
     inline constexpr int kAutosaveCount = 5;
+
+    // Whether opening the match at this world tick triggers an autosave. Loaded and network matches
+    // skip the startup write.
+    [[nodiscard]] constexpr bool autosaveOnOpen(std::uint64_t tick, bool networkMatch) noexcept {
+        return tick == 0 && !networkMatch;
+    }
 
     // "autosave01" for 1: the stem of the autosave file kept in place `index` (1 = newest).
     [[nodiscard]] std::string autosaveName(int index);

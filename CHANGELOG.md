@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Hosts can save multiplayer matches from the in-game menu. Manual saves and autosaves go to `SavesMP`, and the first periodic autosave is at tick 600.
 - The save format is now v9. The Load list marks v8 saves as incompatible.
 - The multiplayer notice log shows when a player loses their connection and when they reconnect.
 - Dedicated servers wait for disconnected players to return. The room owner can drop a player after 15 seconds of waiting, and a match ends after 60 seconds with every remaining player disconnected.

@@ -214,16 +214,13 @@ network play works. A defeated player continuing to watch keeps their hand's vie
 
 ## Save, load and replays
 
-**MP save.** Only the host's sim is authoritative; the host writes the container (header, session, start snapshot,
-command log, world, controllers, `save_file.cpp:376-389`) with the lobby slot list added to the session block
-(container version bump). The world save holds only the next key's queue (`world_save.cpp:510-526`), while sealed
-bundles ahead and intents held in active pause live in the scheduler (M10). So the host saves only at a drained point:
-it stops sealing, lets every peer reach S, then saves, as Remake's save-return waits for all clients
-(match-end.md:127-130) (Q9). Loading opens the lobby with the save's slots (match-lobby.md §1); humans take their old
-slots; controllers come back through `restoreControllers`, which needs the hand to be `HandController::Ai` in the
-loaded world (`controller_set.cpp:58-79`). Client autosave (`match_screen.cpp:554-560`) is off in network matches: a
-client has no controllers to save. Remake's "return to lobby" save is a vote of the human majority
-(match-network.md §3); same, phase 8.
+**MP save.** The host writes manual saves and autosaves to `SavesMP`. Periodic autosaves start at tick 600 and keep
+the latest five. The host can save at its current tick T while waiting for a peer: it seals the available intents and
+queues turn T in the saved world. The file also holds the sealed turns after T and the intents still waiting in the
+scheduler. When guest saving is implemented, each guest will save at its own tick, queueing turn T when its inbox
+holds it and saving the later turns it has received. For a majority vote to return to the lobby, the host's
+`paused` is the authoritative save.
+See [ADR-0048](../decisions/0048-mp-save-and-lobby-return.md) and [mp-save-lobby.md](mp-save-lobby.md).
 
 **Replays.** The container already is a replay: start snapshot plus every bundle. A replay viewer runs the log with no
 controllers (ADR-0030 `:79-81`), local speed, pause, step, and a viewpoint choice (Remake's replay bar,
@@ -280,8 +277,10 @@ rejoins its own slot using its rejoin key and keeps its world. The host resends 
 resends intents the host has yet to receive. Play then resumes at the normal pace. See
 [ADR-0047](../decisions/0047-match-reconnect.md) and [match-reconnect.md](match-reconnect.md).
 
-Recovery from a crashed or restarted process goes through an MP save and the lobby. If the host is lost, the players
-can load a guest's autosave under a new host (Q11). See [ADR-0048](../decisions/0048-mp-save-and-lobby-return.md).
+The planned recovery path for a crashed or restarted process goes through an MP save and the lobby. A guest will
+autosave when it starts reconnecting or receives "The host has quit". A guest who receives a rejoin refusal can use
+an autosave it already has. The players can then load a guest's autosave under a new host.
+See [ADR-0048](../decisions/0048-mp-save-and-lobby-return.md).
 
 ## Dedicated server
 

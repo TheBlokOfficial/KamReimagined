@@ -78,7 +78,7 @@ namespace kr::game {
         using SaveAs =
             std::function<bool(const std::string& name, GameSession& session, const Camera& camera)>;
 
-        // `autosave`, if set, runs at once (tick 0) and after every tick that is a multiple of
+        // `autosave`, if set, runs at tick 0 for solo matches and after each multiple of
         // kAutosaveInterval. `saveAs` empty: the match cannot be saved by hand and the Save button is off.
         MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
                     const std::string& scenarioDescription, Autosave autosave = {}, SaveAs saveAs = {});
