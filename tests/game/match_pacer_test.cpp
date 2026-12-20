@@ -475,7 +475,7 @@ TEST_CASE("A multiplayer host save preserves the live and replayed turns through
     auto hostPacer = MatchPacer::forHost(hostSide, host.inbox, *ownLink.first, *ownLink.second);
     auto guestPacer = MatchPacer::forPeer(guest.inbox, *guestLink.second, kHostPeer);
     const auto dir = std::filesystem::temp_directory_path() / "SavesMP";
-    const auto path = dir / "Paced match.krsave";
+    const auto path = dir / (std::string(kr::game::kPausedSaveName) + ".krsave");
     std::vector<std::uint64_t> hostHashes{stateHash(host.world)};
     std::size_t compared = 0;
     bool saved = false;
@@ -507,7 +507,7 @@ TEST_CASE("A multiplayer host save preserves the live and replayed turns through
                                      .stateHash = stateHash(host.world),
                                      .hands = {{.hand = 1, .location = 1, .name = "Host", .inMatch = true},
                                                {.hand = 2, .location = 2, .name = "Guest", .inMatch = true}}};
-            REQUIRE(kr::game::writeNamedSave(dir, "Paced match", save));
+            REQUIRE(kr::game::writeNamedSave(dir, std::string(kr::game::kPausedSaveName), save));
             saved = true;
         }
         if (tick < kLastTick) {
@@ -593,7 +593,8 @@ TEST_CASE("A multiplayer host save preserves the live and replayed turns through
     sendToRoom(*ownerLobby.second, kr::net::LobbyJoin{.name = "Host"});
     sendToRoom(*guestLobby.second, kr::net::LobbyJoin{.name = "Guest"});
     router.poll(0);
-    const kr::host::LobbySave description = kr::host::describeSave("Paced match", *loaded.save);
+    const kr::host::LobbySave description =
+        kr::host::describeSave(std::string(kr::game::kPausedSaveName), *loaded.save);
     room.setOfferedSaves({description.name});
     sendToRoom(*ownerLobby.second,
                kr::net::LobbyRequest{.kind = kr::net::LobbyRequestKind::SetSave, .text = description.name});
@@ -612,7 +613,7 @@ TEST_CASE("A multiplayer host save preserves the live and replayed turns through
     const bool badHash = GENERATE(false, true);
     if (badHash) {
         save.session.netMatch.stateHash ^= 1U;
-        REQUIRE(kr::game::writeNamedSave(dir, "Paced match", save));
+        REQUIRE(kr::game::writeNamedSave(dir, std::string(kr::game::kPausedSaveName), save));
         const auto bad =
             kr::host::loadSavedMatchStart(path, description, *room.matchStart(), {}, data->sim, kFingerprint);
         REQUIRE_FALSE(bad.match);
