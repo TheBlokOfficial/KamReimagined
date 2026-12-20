@@ -41,6 +41,7 @@ namespace kr::menu {
         // Texts of the game's libx.
         constexpr std::array<std::uint32_t, kLobbyMapTypeCount> kTypeTexts = {569, 570, 571, 572, 1369, 541};
         constexpr std::uint32_t kSelectMapText = 542;
+        constexpr std::uint32_t kSelectSaveText = 543;
         constexpr std::uint32_t kTitleText = 287;
         constexpr std::uint32_t kSizeText = 288;
         constexpr std::uint32_t kLocationText = 561;
@@ -50,6 +51,7 @@ namespace kr::menu {
 
         // Shown in place of the map list for the Random type; Remake has it as a literal, not a libx text.
         constexpr const char* kRandomMapName = "Randomly generated map";
+        constexpr int kSavedType = static_cast<int>(LobbyMapType::Saved);
 
         // The colour of the map rows, as Remake paints them (ABGR).
         constexpr std::uint32_t kRowColor = 0xFF9CF6FF;
@@ -73,7 +75,8 @@ namespace kr::menu {
                                      const content::MapCatalog& mpMaps, const content::ImportData& importData,
                                      const content::MapPreviewRules& previewRules)
         : m_maps(mpMaps.maps()), m_locationFormat(texts.text(kLocationText)),
-          m_noMapText(texts.text(kNoMapText)), m_downloadingText(texts.text(kDownloadingText)),
+          m_noMapText(texts.text(kNoMapText)), m_selectMapText(texts.text(kSelectMapText)),
+          m_selectSaveText(texts.text(kSelectSaveText)), m_downloadingText(texts.text(kDownloadingText)),
           m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette),
           m_previewRules(previewRules) {
         m_radio = tree.addRadioGroup({kMargin, kRadioY, kRadioWidth, kRadioHeight}, panel);
@@ -89,7 +92,6 @@ namespace kr::menu {
         drop.listFont = ui::FontId::Outline;
         drop.dropCount = kDropRows;
         drop.dropWidth = kDropWidth;
-        drop.defaultCaption = texts.text(kSelectMapText);
         drop.showWhenClosed = {false, true, true, true};
         const std::array<std::string, 4> headers = {"", texts.text(kTitleText), "#", texts.text(kSizeText)};
         for (std::size_t i = 0; i < headers.size(); ++i) {
@@ -157,7 +159,7 @@ namespace kr::menu {
         ui::Control& speed = tree.control(m_speedAfterPt);
         speed.value = m_setup.speedAfterPt;
         speed.thumbText = lobbySpeedText(m_setup.speedAfterPt);
-        speed.enabled = m_host && m_setup.mapIndex >= 0;
+        speed.enabled = m_host && m_setup.mapIndex >= 0 && m_setup.saveName.empty();
     }
 
     bool LobbySetupPanel::updateOptions(ui::UiTree& tree, const ui::UiUpdate& update) {
@@ -178,21 +180,33 @@ namespace kr::menu {
         return m_setup.mapIndex >= 0 ? &m_maps[static_cast<std::size_t>(m_setup.mapIndex)] : nullptr;
     }
 
-    void LobbySetupPanel::showRoom(ui::UiTree& tree, const std::string& mapName, int speedStep) {
-        const LobbyMapChoice choice = lobbyMapChoice(m_maps, mapName, m_setup.mapType);
-        const int speed = std::clamp(speedStep, 0, kLobbySpeedSteps);
-        if (choice.mapIndex == m_setup.mapIndex && speed == m_setup.speedAfterPt) {
-            return;
+    void LobbySetupPanel::showRoom(ui::UiTree& tree, const LobbyPlayers& players) {
+        const int mapType = m_setup.mapType == kSavedType ? 0 : m_setup.mapType;
+        LobbyMapChoice choice = lobbyMapChoice(m_maps, players.mapName, mapType);
+        if (!players.saveName.empty()) {
+            choice.mapType = kSavedType;
+        } else if (m_host && m_setup.saveName.empty() &&
+                   (m_setup.mapType == kSavedType || choice.mapIndex == m_setup.mapIndex)) {
+            choice.mapType = m_setup.mapType; // keep the owner's filter while the room's selection holds
         }
-        m_setup.mapType = choice.mapType;
-        m_setup.speedAfterPt = speed;
-        chooseMap(choice.mapIndex);
-        if (!m_missing) {
-            tree.setRadioSelected(m_radio, m_setup.mapType);
+        const bool selectionChanged = choice.mapIndex != m_setup.mapIndex ||
+                                      choice.mapType != m_setup.mapType ||
+                                      players.saveName != m_setup.saveName;
+        if (selectionChanged || players.offeredSaves != m_offeredSaves) {
+            m_offeredSaves = players.offeredSaves;
+            m_setup.saveName = players.saveName;
+            m_setup.mapType = choice.mapType;
+            chooseMap(choice.mapIndex);
+            refill(tree);
+            if (selectionChanged) {
+                showMap(tree);
+            }
         }
-        refill(tree);
-        showMap(tree);
-        refreshOptions(tree);
+        const int speed = std::clamp(players.speedStep, 0, kLobbySpeedSteps);
+        if (selectionChanged || speed != m_setup.speedAfterPt) {
+            m_setup.speedAfterPt = speed;
+            refreshOptions(tree);
+        }
     }
 
     void LobbySetupPanel::chooseMap(int index) {
@@ -222,7 +236,6 @@ namespace kr::menu {
                 m_requested = false;
                 m_missingName.clear();
                 tree.control(m_transferPanel).visible = false;
-                tree.setRadioSelected(m_radio, m_setup.mapType);
                 showMap(tree);
             }
             return;
@@ -233,12 +246,7 @@ namespace kr::menu {
             tree.control(m_previewPanel).visible = false;
             tree.control(m_previewView).visible = false;
             tree.control(m_transferPanel).visible = true;
-            tree.control(m_drop).visible = false;
-            ui::Control& name = tree.control(m_mapName);
-            name.visible = true;
-            name.text = mapName;
-            tree.setMemoText(m_description, {});
-            tree.setRadioSelected(m_radio, 0);
+            showMap(tree);
         }
         layoutTransfer(tree, done, total);
     }
@@ -258,15 +266,25 @@ namespace kr::menu {
     }
 
     void LobbySetupPanel::showMap(ui::UiTree& tree) {
-        if (m_missing) {
-            return; // the transfer panel owns the name, description and preview until the map arrives
-        }
         const content::MapEntry* map = selectedMap();
+        const bool saved = m_setup.mapType == kSavedType;
         const bool random = m_setup.mapType == static_cast<int>(LobbyMapType::Random);
-        tree.control(m_drop).visible = m_host && !random;
+        const bool showPicker = m_host && !random && (saved || !m_missing);
+        tree.setRadioSelected(m_radio, m_missing && !saved ? 0 : m_setup.mapType);
+        tree.control(m_drop).visible = showPicker;
         ui::Control& name = tree.control(m_mapName);
-        name.visible = !m_host || random;
-        name.text = random ? kRandomMapName : map != nullptr ? map->name : m_noMapText;
+        name.visible = !showPicker;
+        if (!m_setup.saveName.empty()) {
+            name.text = m_setup.saveName;
+        } else if (m_missing) {
+            name.text = m_missingName;
+        } else {
+            name.text = map != nullptr ? map->name : random ? kRandomMapName : m_noMapText;
+        }
+        if (m_missing) {
+            tree.setMemoText(m_description, {});
+            return;
+        }
         tree.setMemoText(m_description, map != nullptr ? map->texts.bigDesc : std::string{});
         showPreview(tree);
     }
@@ -307,9 +325,23 @@ namespace kr::menu {
     }
 
     void LobbySetupPanel::refill(ui::UiTree& tree) {
-        ui::ColumnListState& list = tree.dropColumns(m_drop).list;
-        const std::vector<int> order = lobbyMapOrder(m_maps, m_setup.mapType, m_sortColumn, m_sortDescending);
+        ui::DropColumnsState& drop = tree.dropColumns(m_drop);
+        ui::ColumnListState& list = drop.list;
         list.clear();
+        if (m_setup.mapType == kSavedType) {
+            drop.defaultCaption = m_setup.saveName.empty() ? m_selectSaveText : m_setup.saveName;
+            for (std::size_t index = 0; index < m_offeredSaves.size(); ++index) {
+                list.addRow(static_cast<int>(index), {"", m_offeredSaves[index], "", ""}, {}, {},
+                            {kRowColor, kRowColor, kRowColor, kRowColor});
+            }
+            list.sortColumn = -1;
+            const auto selected = std::ranges::find(m_offeredSaves, m_setup.saveName);
+            list.setSelectedKey(
+                selected == m_offeredSaves.end() ? -1 : static_cast<int>(selected - m_offeredSaves.begin()));
+            return;
+        }
+        drop.defaultCaption = m_selectMapText;
+        const std::vector<int> order = lobbyMapOrder(m_maps, m_setup.mapType, m_sortColumn, m_sortDescending);
         for (const int index : order) {
             const content::MapEntry& map = m_maps[static_cast<std::size_t>(index)];
             list.addRow(index,
@@ -322,18 +354,24 @@ namespace kr::menu {
         list.setSelectedKey(m_setup.mapIndex);
     }
 
-    SetupEvent LobbySetupPanel::update(ui::UiTree& tree, const ui::UiUpdate& update) {
-        SetupEvent event = SetupEvent::None;
+    SetupChange LobbySetupPanel::update(ui::UiTree& tree, const ui::UiUpdate& update) {
+        SetupChange result;
         for (const ui::UiRadioChange& change : update.radioChanges) {
             if (change.control == m_radio) {
+                const bool wasBrowsingSaves = m_setup.mapType == kSavedType && m_setup.saveName.empty();
                 m_setup.mapType = change.index;
-                chooseMap(-1);
+                if (m_setup.mapType != kSavedType && !wasBrowsingSaves) {
+                    chooseMap(-1);
+                    result.event = SetupEvent::MapChanged;
+                } else {
+                    showMap(tree);
+                }
                 refill(tree);
-                event = SetupEvent::MapChanged;
             }
         }
         for (const ui::UiHeaderClick& click : update.headerClicks) {
-            if (click.control == m_drop && click.column != static_cast<int>(LobbySortColumn::Favourite)) {
+            if (click.control == m_drop && m_setup.mapType != kSavedType &&
+                click.column != static_cast<int>(LobbySortColumn::Favourite)) {
                 m_sortDescending = click.column == m_sortColumn && !m_sortDescending;
                 m_sortColumn = click.column;
                 refill(tree);
@@ -342,28 +380,34 @@ namespace kr::menu {
         for (const ui::UiDropChange& change : update.dropChanges) {
             if (change.control == m_drop) {
                 const ui::ColumnListState& list = tree.dropColumns(m_drop).list;
-                chooseMap(list.rows()[static_cast<std::size_t>(change.index)].key);
-                event = SetupEvent::MapChanged;
+                const int key = list.rows()[static_cast<std::size_t>(change.index)].key;
+                if (m_setup.mapType == kSavedType) {
+                    result = {SetupEvent::SaveRequested, m_offeredSaves[static_cast<std::size_t>(key)]};
+                    refill(tree);
+                } else {
+                    chooseMap(key);
+                    result.event = SetupEvent::MapChanged;
+                }
             }
         }
-        if (event == SetupEvent::MapChanged) {
+        if (result.event == SetupEvent::MapChanged) {
             showMap(tree);
             refreshOptions(tree);
         }
-        if (updateOptions(tree, update) && event == SetupEvent::None) {
-            event = SetupEvent::OptionsChanged;
+        if (updateOptions(tree, update) && result.event == SetupEvent::None) {
+            result.event = SetupEvent::OptionsChanged;
         }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button == platform::MouseButton::Left && click.control == m_downloadButton &&
                 m_missing && !m_requested) {
                 m_requested = true;
                 layoutTransfer(tree, 0, 1);
-                if (event == SetupEvent::None) {
-                    event = SetupEvent::DownloadRequested;
+                if (result.event == SetupEvent::None) {
+                    result.event = SetupEvent::DownloadRequested;
                 }
             }
         }
-        return event;
+        return result;
     }
 
 }

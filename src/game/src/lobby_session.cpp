@@ -134,6 +134,8 @@ namespace kr::game {
                                     const content::MapEntry* map, std::string_view locationFormat) {
         menu::LobbyPlayers players;
         players.mapName = state.mapKey;
+        players.saveName = state.saveName;
+        players.offeredSaves = state.offeredSaves;
         players.speedStep = std::min<int>(state.speedStep, menu::kLobbySpeedSteps);
         for (std::size_t row = 0; row < playerRows(state); ++row) {
             const net::LobbySlotState& wire = state.slots[row];
@@ -171,7 +173,12 @@ namespace kr::game {
         players.hostDoesSetup = state.hostDoesSetup;
         players.randomizeTeamLocations = state.randomizeTeamLocations;
         players.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
-        if (map != nullptr) {
+        if (!players.saveName.empty()) {
+            for (const net::LobbySavedHand& hand : state.savedHands) {
+                players.locationNumbers.push_back(menuLocation(hand.hand));
+                players.locationNames.push_back(hand.name);
+            }
+        } else if (map != nullptr) {
             for (const std::uint8_t location : humanLocations(*map)) {
                 const int number = menuLocation(location);
                 std::string name(locationFormat);
@@ -203,6 +210,10 @@ namespace kr::game {
                         .kind = net::LobbyRequestKind::SetMap, .row = 0, .value = *hash, .text = map->name});
                 }
             }
+            break;
+        case menu::LobbyRequest::Kind::SetSave:
+            out.emplace_back(net::LobbyRequest{
+                .kind = net::LobbyRequestKind::SetSave, .row = 0, .value = 0, .text = request.text});
             break;
         case menu::LobbyRequest::Kind::SetOptions: {
             const auto speed = static_cast<std::uint32_t>(std::clamp(request.value, 0, kMaxSpeedStep));

@@ -66,7 +66,7 @@ namespace kr::menu {
     }
 
     bool canStartMatch(const LobbyPlayers& players, const content::MapEntry* map) {
-        if (map == nullptr) {
+        if (map == nullptr || !players.saveName.empty()) {
             return false;
         }
         bool anyPlayer = false;

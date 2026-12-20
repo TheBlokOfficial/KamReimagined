@@ -69,6 +69,7 @@ namespace kr::game {
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
         constexpr std::uint32_t kReconnectedText = 741;    // "%s has reconnected"
         constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game", log only
+        constexpr std::string_view kLobbySaveExtension = ".krsave";
 
         void postPeerNotices(MatchScreen& match, const std::vector<net::PeerStatus>& statuses) {
             for (const net::PeerStatus& status : statuses) {
@@ -647,6 +648,8 @@ namespace kr::game {
                 m_log.log(core::LogLevel::Warning, "cannot host the lobby: {}", *failure);
                 dropLobby();
                 m_menu->showHostFailure(*failure);
+            } else {
+                refreshLobbySaves();
             }
             break;
         }
@@ -797,6 +800,7 @@ namespace kr::game {
         // The router is the only reader of the room's endpoints, so it runs first: what it routes reaches
         // the owner within this poll.
         serviceRouter();
+        serviceLobbySaveRequest();
         std::vector<LobbyEvent> events = m_lobby->poll();
         if (m_devGuest) {
             // The guest answers a state change (an option takes its ready back) within the same frame, so the
@@ -838,6 +842,82 @@ namespace kr::game {
             }
         }
         return false;
+    }
+
+    void Shell::refreshLobbySaves() {
+        if (!m_lobby || !m_rulesFingerprint) {
+            return;
+        }
+        std::vector<std::pair<std::int64_t, std::string>> saves;
+        std::error_code error;
+        for (std::filesystem::directory_iterator it(m_options.savesMpDir, error), end; !error && it != end;
+             it.increment(error)) {
+            std::error_code fileError;
+            const std::filesystem::path& path = it->path();
+            if (path.extension() != kLobbySaveExtension || !it->is_regular_file(fileError)) {
+                continue;
+            }
+            const std::u8string stem = path.stem().u8string();
+            if (stem.empty() || stem.size() > net::kMaxLobbyText) {
+                continue;
+            }
+            const content::SaveSessionResult read = content::readSaveSession(path, *m_rulesFingerprint);
+            if (read.status == content::SaveStatus::Ok && !read.session->netMatch.hands.empty()) {
+                saves.emplace_back(read.header->saveTime, std::string(stem.begin(), stem.end()));
+            }
+        }
+        std::ranges::sort(saves, [](const auto& a, const auto& b) {
+            return a.first == b.first ? a.second < b.second : a.first > b.first;
+        });
+        std::vector<std::string> names;
+        const std::size_t count = std::min(saves.size(), net::kMaxOfferedSaves);
+        names.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            names.push_back(std::move(saves[i].second));
+        }
+        m_lobby->room().setOfferedSaves(std::move(names));
+    }
+
+    void Shell::serviceLobbySaveRequest() {
+        host::LobbyRoom& room = m_lobby->room();
+        const std::optional<std::string> name = room.takeSaveRequest();
+        if (!name || !m_rulesFingerprint) {
+            return;
+        }
+        // The room accepts only stems we offered from this directory. The wire names are UTF-8.
+        const std::string filename = *name + std::string(kLobbySaveExtension);
+        const auto path = m_options.savesMpDir / std::u8string(filename.begin(), filename.end());
+        const content::SaveSessionResult read = content::readSaveSession(path, *m_rulesFingerprint);
+        if (read.status == content::SaveStatus::Ok && !read.session->netMatch.hands.empty()) {
+            const content::SaveNetMatch& match = read.session->netMatch;
+            const auto seated =
+                std::ranges::count(room.state().slots, net::LobbySlotKind::Human, &net::LobbySlotState::kind);
+            if (static_cast<std::size_t>(seated) > match.hands.size()) {
+                return; // the save is still valid for a room with fewer players
+            }
+            host::LobbySave save{.name = *name,
+                                 .tick = read.header->gameTicks,
+                                 .mapKey = match.mapKey,
+                                 .mapHash = match.mapHash,
+                                 .fightMode = read.session->mode == content::MissionMode::Fight,
+                                 .speedTenths = match.speedTenths,
+                                 .seed = read.session->seed};
+            for (const content::SaveNetHand& hand : match.hands) {
+                save.hands.push_back({.hand = hand.hand,
+                                      .location = hand.location,
+                                      .name = hand.name,
+                                      .team = hand.team,
+                                      .color = hand.color,
+                                      .inMatch = hand.inMatch});
+            }
+            if (room.enterSaveMode(std::move(save))) {
+                return;
+            }
+        }
+        room.refuseSave(*name);
+        if (room.state().owner == LobbySession::kOwnerPeer) {
+            m_menu->addLobbySystemLine(m_ui->texts().text(data::kTextSaveUnreadable));
+        }
     }
 
     void Shell::serviceRouter() {
@@ -1262,6 +1342,9 @@ namespace kr::game {
         if (m_menu && !session.isNetworkMatch()) {
             m_menu->setLastSave(name);
         }
+        if (session.isNetworkMatch()) {
+            refreshLobbySaves();
+        }
         return true;
     }
 
@@ -1272,6 +1355,8 @@ namespace kr::game {
         const std::filesystem::path& directory = saveDirectory(session);
         if (!writeAutosave(directory, currentSave(session, camera))) {
             m_log.log(core::LogLevel::Warning, "cannot write an autosave to {}", directory.string());
+        } else if (session.isNetworkMatch()) {
+            refreshLobbySaves();
         }
     }
 

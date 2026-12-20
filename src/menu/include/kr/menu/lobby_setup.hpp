@@ -19,8 +19,9 @@ namespace kr::menu {
 
     // What the host has chosen in the Setup panel. A UI model: the match takes its settings from it later.
     struct LobbySetup {
-        int mapType = 0;   // the radio index, a LobbyMapType
-        int mapIndex = -1; // index into the multiplayer catalogue, -1 none
+        int mapType = 0;      // the radio index, a LobbyMapType
+        int mapIndex = -1;    // index into the multiplayer catalogue, -1 none
+        std::string saveName; // authoritative save selection, empty in map mode
         // For each location of the chosen map a human can play, in location order: its 1-based number and its
         // name "Location N"; empty without a map.
         std::vector<int> locationNumbers;
@@ -38,9 +39,9 @@ namespace kr::menu {
     // The text of a speed bar's thumb for `step`: "x1.0" for step 0 up to "x2.5".
     [[nodiscard]] std::string lobbySpeedText(int step);
 
-    // Whether the host's Start button is enabled: a map is chosen, every human (spectators too) is ready and
-    // has the map, and at least one slot is a player or an AI. With only spectators the map must have a
-    // location only an AI can take.
+    // Whether the host's Start button is enabled: in map mode with a map chosen, every human (spectators
+    // too) must be ready and have the map, and at least one slot must hold a player or an AI. With only
+    // spectators the map must have a location only an AI can take.
     [[nodiscard]] bool canStartMatch(const LobbyPlayers& players, const content::MapEntry* map);
 
     // Whether the lobby lists `entry` under `type` (Remake's filter): Building is not fight, not coop and not

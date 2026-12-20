@@ -67,6 +67,7 @@ namespace kr::menu {
         std::array<Row, kLobbySlots> m_rows{};
         std::string m_random;
         std::string m_spectate;
+        std::string m_select;
         std::array<std::string, 5> m_menuTexts; // Kick, Ban, Promote, Mute, Unmute
         ui::ControlId m_menu = ui::kNoControl;
         std::uint32_t m_menuPlayer = 0;

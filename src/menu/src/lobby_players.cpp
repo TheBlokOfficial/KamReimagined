@@ -81,7 +81,7 @@ namespace kr::menu {
     }
 
     bool slotDropEnabled(const LobbyPlayers& players, bool host, int row) noexcept {
-        if (!host || !validRow(row)) {
+        if (!host || !validRow(row) || !players.saveName.empty()) {
             return false;
         }
         const LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];
@@ -106,17 +106,23 @@ namespace kr::menu {
     }
 
     bool locationDropEnabled(const LobbyPlayers& players, bool host, int row) noexcept {
-        return validRow(row) && players.slots[static_cast<std::size_t>(row)].kind != LobbySlotKind::Open &&
+        if (!validRow(row)) {
+            return false;
+        }
+        const LobbySlotKind kind = players.slots[static_cast<std::size_t>(row)].kind;
+        return (players.saveName.empty() ? kind != LobbySlotKind::Open : kind == LobbySlotKind::Human) &&
                canEditLocation(players, host, row);
     }
 
     bool teamDropEnabled(const LobbyPlayers& players, bool host, int row) noexcept {
-        return validRow(row) && !players.slots[static_cast<std::size_t>(row)].spectator &&
-               players.mapSelected && locationDropEnabled(players, host, row);
+        return players.saveName.empty() && validRow(row) &&
+               !players.slots[static_cast<std::size_t>(row)].spectator && players.mapSelected &&
+               locationDropEnabled(players, host, row);
     }
 
     bool colorDropEnabled(const LobbyPlayers& players, bool host, int row) noexcept {
-        if (!validRow(row) || players.slots[static_cast<std::size_t>(row)].kind == LobbySlotKind::Open) {
+        if (!players.saveName.empty() || !validRow(row) ||
+            players.slots[static_cast<std::size_t>(row)].kind == LobbySlotKind::Open) {
             return false;
         }
         const LobbySlot& slot = players.slots[static_cast<std::size_t>(row)];

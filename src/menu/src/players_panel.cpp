@@ -66,6 +66,7 @@ namespace kr::menu {
         constexpr std::uint32_t kClosedAllText = 1031;
         constexpr std::uint32_t kAiAllText = 1032;
         constexpr std::uint32_t kHostDoesSetupText = 576;
+        constexpr std::uint32_t kSelectText = 538;
         constexpr std::uint32_t kRandomizeText = 558;
         constexpr std::uint32_t kSpectatorsText = 778;
         constexpr std::uint32_t kKickText = 557;
@@ -135,7 +136,7 @@ namespace kr::menu {
     PlayersPanel::PlayersPanel(ui::UiTree& tree, ui::ControlId panel, ui::ControlId bevel,
                                const data::LocalizedTexts& texts)
         : m_panel(panel), m_bevel(bevel), m_random(texts.text(kRandomText)),
-          m_spectate(texts.text(kSpectateText)),
+          m_spectate(texts.text(kSpectateText)), m_select(texts.text(kSelectText)),
           m_menuTexts{texts.text(kKickText), texts.text(kBanText), texts.text(kPromoteText),
                       texts.text(kMuteText), texts.text(kUnmuteText)} {
         using ui::FontId;
@@ -255,7 +256,7 @@ namespace kr::menu {
         for (const auto& [id, checked] : checks) {
             ui::Control& check = tree.control(id);
             check.value = checked ? 1 : 0;
-            check.enabled = host && id != m_spectators; // no spectator seats before multiplayer play
+            check.enabled = host && id != m_spectators && players.saveName.empty();
         }
         ui::Control& divide = tree.control(m_divide);
         divide.visible = players.spectatorsAllowed;
@@ -439,8 +440,20 @@ namespace kr::menu {
 
         place(ids.location, 0, !downloading).enabled = locationDropEnabled(players, host, row);
         std::vector<ui::DropItem> locations;
-        int selected = 0;
-        if (unused && row >= kLobbyPlayerSlots) {
+        if (!players.saveName.empty()) {
+            locations.push_back(dropItem(m_select));
+            if (human) {
+                for (std::size_t i = 0; i < players.locationNames.size(); ++i) {
+                    const int hand = players.locationNumbers[i];
+                    ui::DropItem item = dropItem(players.locationNames[i], hand);
+                    item.selectable = hand == slot.location ||
+                                      std::ranges::none_of(players.slots, [hand](const LobbySlot& other) {
+                                          return other.kind == LobbySlotKind::Human && other.location == hand;
+                                      });
+                    locations.push_back(std::move(item));
+                }
+            }
+        } else if (unused && row >= kLobbyPlayerSlots) {
             locations.push_back(dropItem(m_spectate, -1));
         } else {
             locations.push_back(dropItem(m_random));
@@ -448,20 +461,13 @@ namespace kr::menu {
                 for (std::size_t i = 0; i < players.locationNames.size(); ++i) {
                     locations.push_back(dropItem(players.locationNames[i], players.locationNumbers[i]));
                 }
-                const bool spectate = human && players.spectatorsAllowed;
-                if (spectate) {
+                if (human && players.spectatorsAllowed) {
                     locations.push_back(dropItem(m_spectate, -1));
-                }
-                if (slot.location == -1 && spectate) {
-                    selected = static_cast<int>(locations.size()) - 1;
-                } else if (slot.location >= 1) {
-                    const auto at = std::ranges::find(players.locationNumbers, slot.location);
-                    if (at != players.locationNumbers.end()) {
-                        selected = static_cast<int>(at - players.locationNumbers.begin()) + 1;
-                    }
                 }
             }
         }
+        const auto choice = std::ranges::find(locations, slot.location, &ui::DropItem::tag);
+        const int selected = choice == locations.end() ? 0 : static_cast<int>(choice - locations.begin());
         tree.setDropdownItems(ids.location, std::move(locations));
         tree.setDropdownSelected(ids.location, selected);
 

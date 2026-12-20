@@ -79,6 +79,10 @@ namespace kr::game {
         // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
         // request is then in m_menuRequest and its MatchStart in m_netStart; the room stays for the match.
         [[nodiscard]] bool lobbyFrame();
+        // Offers up to kMaxOfferedSaves valid multiplayer save names, newest first, in the hosted room.
+        void refreshLobbySaves();
+        // Answers the hosted room's pending save selection using the current header and session on disk.
+        void serviceLobbySaveRequest();
         // Polls the hosted lobby's router once: logs the peers it lost and, when a start was abandoned,
         // returns to the lobby page (abortToLobby).
         void serviceRouter();

@@ -17,7 +17,19 @@
 namespace kr::menu {
 
     // DownloadRequested: the "Download" button of a missing map was clicked.
-    enum class SetupEvent : std::uint8_t { None, MapChanged, OptionsChanged, DownloadRequested };
+    enum class SetupEvent : std::uint8_t {
+        None,
+        MapChanged,
+        SaveRequested,
+        OptionsChanged,
+        DownloadRequested
+    };
+
+    // A player's edit to setup or request to the room. saveName is set only for SaveRequested.
+    struct SetupChange {
+        SetupEvent event = SetupEvent::None;
+        std::string saveName;
+    };
 
     // The map type radio, the map list, the map preview and the map description of the lobby's Setup
     // panel, over a copy of the multiplayer catalogue. The radio and the list are the host's; a guest sees
@@ -32,16 +44,12 @@ namespace kr::menu {
         // Enables the controls for the host and disables them for a guest.
         void setHost(ui::UiTree& tree, bool host);
 
-        // A radio change refills the list and clears the chosen map; a row choice stores the map in the
-        // model. Both report MapChanged; a header click only re-sorts. A change of the game speed reports
-        // OptionsChanged.
-        [[nodiscard]] SetupEvent update(ui::UiTree& tree, const ui::UiUpdate& update);
+        // Choosing Saved refills the picker without changing the map. A save row emits SaveRequested and
+        // keeps the current selection until the room responds. Map and option edits report their own events.
+        [[nodiscard]] SetupChange update(ui::UiTree& tree, const ui::UiUpdate& update);
 
-        // Makes the panel show the room's choice: the map named `mapName` (none when empty or not in the
-        // catalogue; its radio item is switched to the one that lists it) and the game speed `speedStep`.
-        // Changes nothing, and so disturbs no control, when the panel already shows both. Not an edit: no
-        // event is reported.
-        void showRoom(ui::UiTree& tree, const std::string& mapName, int speedStep);
+        // Shows the room's map, save and speed, refreshing changed controls without reporting edits.
+        void showRoom(ui::UiTree& tree, const LobbyPlayers& players);
 
         // Shows the transfer panel in place of the map preview while the viewer lacks the chosen map
         // (`total` bytes, `done` received so far; 0 = he has it, which restores the map's own view). The
@@ -88,6 +96,9 @@ namespace kr::menu {
         std::vector<content::MapEntry> m_maps;
         std::string m_locationFormat;
         std::string m_noMapText;
+        std::string m_selectMapText;
+        std::string m_selectSaveText;
+        std::vector<std::string> m_offeredSaves;
         ui::ControlId m_mapName = ui::kNoControl; // the guest's stand-in for the list
         ui::ControlId m_previewPanel = ui::kNoControl;
         ui::ControlId m_previewView = ui::kNoControl;

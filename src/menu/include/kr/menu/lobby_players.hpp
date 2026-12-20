@@ -24,7 +24,7 @@ namespace kr::menu {
         int flagSprite = 0;          // guiMain id of a human's language flag, 0 none
         std::uint32_t colorAbgr = 0; // one of kMpColors, 0 = unset (random)
         int team = 0;                // 0 none, 1..kLobbyTeams
-        int location = 0;            // 0 random, -1 spectate, n = the map's 1-based location number n
+        int location = 0;            // 1-based map location or saved hand; 0 random/unassigned, -1 spectate
         bool spectator = false;
         bool ready = false;
         bool hasMap = false;             // a ready player counts as ready only with the map
@@ -47,13 +47,14 @@ namespace kr::menu {
         bool randomizeTeamLocations = false;
         bool passwordSet = false;
         bool mapSelected = false; // a map that allows teams is chosen: enables the team boxes
-        // The locations a human can play, in map order: the 1-based number each has on the map and its name.
-        // The two vectors have the same size; slot.location holds a number, not a position. Empty without a
-        // map.
+        // The 1-based map location numbers and their labels, or in save mode the 1-based hand numbers
+        // and their saved owners' names. The vectors have the same size; slot.location holds a number.
         std::vector<int> locationNumbers;
         std::vector<std::string> locationNames;
         // The name of the map the room has chosen, empty without one; it names a map the viewer lacks.
         std::string mapName;
+        std::string saveName;                  // the selected save's name, empty in map mode
+        std::vector<std::string> offeredSaves; // names in host display order
         // The room's game speed step, 0..kLobbySpeedSteps (the multiplier is 1 + step / 10).
         int speedStep = 0;
     };
@@ -97,7 +98,7 @@ namespace kr::menu {
         None,
         SlotType,      // value: 0 open, 1 closed, 2 classic AI, 3 advanced AI
         AllSlots,      // the "All" column of a slot box: value as SlotType, applied to every non-human row
-        Location,      // value: 0 random, -1 spectate, n = the map's 1-based location number n
+        Location,      // value: 1-based map location or saved hand; 0 random/unassigned, -1 spectate
         Team,          // value: 0 none, 1..kLobbyTeams
         Color,         // value: 0 random, n = kMpColors[n - 1]
         HostDoesSetup, // value: 1 checked, 0 unchecked

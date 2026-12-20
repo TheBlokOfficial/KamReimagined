@@ -187,7 +187,7 @@ namespace kr::menu {
 
     void LobbyPage::showRoomSetup(ui::UiTree& tree) {
         if (m_external) {
-            m_setupPanel->showRoom(tree, m_playersModel.mapName, m_playersModel.speedStep);
+            m_setupPanel->showRoom(tree, m_playersModel);
         }
     }
 
@@ -273,7 +273,8 @@ namespace kr::menu {
                 m_simActive = m_simDone < kSimMapBytes;
             }
         }
-        const SetupEvent setupEvent = m_setupPanel->update(tree, update);
+        SetupChange setupChange = m_setupPanel->update(tree, update);
+        const SetupEvent setupEvent = setupChange.event;
         if (setupEvent == SetupEvent::MapChanged) {
             m_simActive = false; // a map change ends any transfer
         } else if (setupEvent == SetupEvent::DownloadRequested) {
@@ -293,6 +294,12 @@ namespace kr::menu {
                 m_requests.push_back({.kind = LobbyRequest::Kind::SetMap,
                                       .players = {},
                                       .text = map != nullptr ? map->name : std::string{},
+                                      .value = 0,
+                                      .chatMode = ChatMode::All});
+            } else if (setupEvent == SetupEvent::SaveRequested) {
+                m_requests.push_back({.kind = LobbyRequest::Kind::SetSave,
+                                      .players = {},
+                                      .text = std::move(setupChange.saveName),
                                       .value = 0,
                                       .chatMode = ChatMode::All});
             } else if (setupEvent == SetupEvent::OptionsChanged) {
