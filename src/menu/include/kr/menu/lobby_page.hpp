@@ -128,6 +128,9 @@ namespace kr::menu {
         void applyRole(ui::UiTree& tree, LobbyRole role);
         // External mode: the Setup panel shows the map and speed of the current model, the room's state.
         void showRoomSetup(ui::UiTree& tree);
+        // The location event a click on a numbered marker of the preview stands for, none when it would not
+        // be allowed the row's location drop-down or changes nothing.
+        [[nodiscard]] PlayersEvent markerEvent(ui::UiTree& tree, const ui::UiUpdate& update);
         // Shows the Setup panel's transfer panel while the viewer's own slot lacks the map, or while the
         // developer-mode simulation (F9) runs.
         void refreshDownload(ui::UiTree& tree);

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace kr::content {
@@ -376,7 +377,8 @@ namespace kr::content {
         constexpr double kPi = 3.14159265358979323846;
 
         // Remake's WriteCircle: a filled 16-gon with vertices at sin/cos of i/8 pi, sampled at pixel centres.
-        void fillDisc(MapPreviewImage& image, Point centre, int radius, data::Rgb8 color) {
+        void fillDisc(MapPreviewImage& image, Point centre, int radius, data::Rgb8 color,
+                      std::uint8_t alpha) {
             std::array<std::pair<double, double>, kDiscVertices> poly{};
             for (int i = 0; i < kDiscVertices; ++i) {
                 const double angle = i / 8.0 * kPi;
@@ -406,10 +408,47 @@ namespace kr::content {
                         &image.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width) +
                                      static_cast<std::size_t>(x)) *
                                     4];
-                    pixel[0] = color.r;
-                    pixel[1] = color.g;
-                    pixel[2] = color.b;
-                    pixel[3] = 255;
+                    const std::array<std::uint8_t, 4> texel = {color.r, color.g, color.b, alpha};
+                    if (alpha == 255) {
+                        std::ranges::copy(texel, pixel);
+                    } else {
+                        blendTexel(pixel, texel.data());
+                    }
+                }
+            }
+        }
+
+        // A line of `width` x `width` blocks from `from` to `to` (Bresenham), white.
+        void drawLine(MapPreviewImage& image, Point from, Point to, int width) {
+            const int dx = std::abs(to.x - from.x);
+            const int dy = -std::abs(to.y - from.y);
+            const int stepX = from.x < to.x ? 1 : -1;
+            const int stepY = from.y < to.y ? 1 : -1;
+            int error = dx + dy;
+            Point at = from;
+            while (true) {
+                for (int y = at.y - width / 2; y < at.y - width / 2 + width; ++y) {
+                    for (int x = at.x - width / 2; x < at.x - width / 2 + width; ++x) {
+                        if (x >= 0 && y >= 0 && x < image.width && y < image.height) {
+                            std::uint8_t* pixel = &image.rgba[(static_cast<std::size_t>(y) *
+                                                                   static_cast<std::size_t>(image.width) +
+                                                               static_cast<std::size_t>(x)) *
+                                                              4];
+                            std::fill_n(pixel, 4, std::uint8_t{255});
+                        }
+                    }
+                }
+                if (at.x == to.x && at.y == to.y) {
+                    return;
+                }
+                const int doubled = 2 * error;
+                if (doubled >= dy) {
+                    error += dy;
+                    at.x += stepX;
+                }
+                if (doubled <= dx) {
+                    error += dx;
+                    at.y += stepY;
                 }
             }
         }
@@ -507,6 +546,56 @@ namespace kr::content {
         return result;
     }
 
+    std::vector<MapPreviewLink> teamLinks(std::span<const MapPreviewMarker> markers) {
+        struct Edge {
+            std::int64_t distance;
+            int from;
+            int to;
+        };
+        std::vector<Edge> edges;
+        for (const MapPreviewMarker& a : markers) {
+            for (const MapPreviewMarker& b : markers) {
+                if (a.team > 0 && a.team == b.team && a.location < b.location) {
+                    const std::int64_t dx = std::int64_t{a.tile.x} - b.tile.x;
+                    const std::int64_t dy = std::int64_t{a.tile.y} - b.tile.y;
+                    edges.push_back({dx * dx + dy * dy, a.location, b.location});
+                }
+            }
+        }
+        // Kruskal over the edges in a total order, so the tree is the same whatever the markers' order.
+        std::ranges::sort(edges, [](const Edge& l, const Edge& r) {
+            return std::tie(l.distance, l.from, l.to) < std::tie(r.distance, r.from, r.to);
+        });
+        std::vector<int> root;
+        const auto find = [&root](int location) {
+            if (static_cast<std::size_t>(location) >= root.size()) {
+                const std::size_t old = root.size();
+                root.resize(static_cast<std::size_t>(location) + 1);
+                for (std::size_t i = old; i < root.size(); ++i) {
+                    root[i] = static_cast<int>(i);
+                }
+            }
+            int at = location;
+            while (root[static_cast<std::size_t>(at)] != at) {
+                at = root[static_cast<std::size_t>(at)];
+            }
+            return at;
+        };
+        std::vector<MapPreviewLink> links;
+        for (const Edge& edge : edges) {
+            const int a = find(edge.from);
+            const int b = find(edge.to);
+            if (a != b) {
+                root[static_cast<std::size_t>(b)] = a;
+                links.push_back({edge.from, edge.to});
+            }
+        }
+        std::ranges::sort(links, [](const MapPreviewLink& l, const MapPreviewLink& r) {
+            return std::tie(l.from, l.to) < std::tie(r.from, r.to);
+        });
+        return links;
+    }
+
     void drawMapPreviewMarkers(MapPreviewImage& fitted, const MapPreviewImage& source,
                                const data::FntxFont& font, data::FntxAtlasSet atlasSet, int factor) {
         if (fitted.width < 1 || fitted.height < 1 || fitted.width != fitted.height || source.width < 1 ||
@@ -519,7 +608,16 @@ namespace kr::content {
         std::vector<Point> centres;
         for (const MapPreviewMarker& marker : source.markers) {
             centres.push_back(markerCentre(marker, source.width, source.height, fitted.width, radius));
-            fillDisc(fitted, centres.back(), radius, marker.color);
+        }
+        for (const MapPreviewLink& link : teamLinks(source.markers)) {
+            const auto centreOf = [&](int location) {
+                const auto at = std::ranges::find(source.markers, location, &MapPreviewMarker::location);
+                return centres[static_cast<std::size_t>(at - source.markers.begin())];
+            };
+            drawLine(fitted, centreOf(link.from), centreOf(link.to), factor);
+        }
+        for (std::size_t i = 0; i < centres.size(); ++i) {
+            fillDisc(fitted, centres[i], radius, source.markers[i].color, source.markers[i].alpha);
         }
         for (std::size_t i = 0; i < centres.size(); ++i) {
             // Remake writes the label at the centre's y - 6 in logical pixels.

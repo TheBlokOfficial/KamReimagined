@@ -49,10 +49,26 @@ namespace kr::content {
 
     // A location's marker on the preview: a disc in the flag colour with the location's number over it.
     struct MapPreviewMarker {
-        MapPreviewTile tile; // where the location starts
-        data::Rgb8 color;    // the disc
-        int location = 0;    // 0-based; the label is location + 1
+        MapPreviewTile tile;      // where the location starts
+        data::Rgb8 color;         // the disc
+        int location = 0;         // 0-based; the label is location + 1
+        std::uint8_t alpha = 255; // opacity of the disc; the number stays opaque
+        int team = 0;             // 0 none; markers of one team above 0 are joined by teamLinks
     };
+
+    // A line between the markers of locations `from` < `to` (the 0-based `location` fields).
+    struct MapPreviewLink {
+        int from = 0;
+        int to = 0;
+
+        friend bool operator==(const MapPreviewLink&, const MapPreviewLink&) = default;
+    };
+
+    // The lines that join the markers of each team (team above 0): a minimum spanning tree per team over the
+    // Euclidean distance between the markers' start tiles, so n markers give n - 1 lines that never cross
+    // within a team. Equal distances are broken by the smaller locations first, so the result depends only on
+    // the markers, not on their order. Sorted by (from, to). Deterministic; locations are assumed unique.
+    [[nodiscard]] std::vector<MapPreviewLink> teamLinks(std::span<const MapPreviewMarker> markers);
 
     // An RGBA8 image, rows from the top, 4 bytes per pixel in R, G, B, A order.
     struct MapPreviewImage {
@@ -92,8 +108,9 @@ namespace kr::content {
     // radius times the factor.
     inline constexpr int kMapPreviewMarkerRadius = 8;
 
-    // Draws `source.markers` over `fitted` (what fitMapPreview(source, fitted.width) gave): all the discs
-    // first, then all the numbers so a close disc never covers a number, as Remake's minimap view. `font` is
+    // Draws `source.markers` over `fitted` (what fitMapPreview(source, fitted.width) gave): the teamLinks as
+    // white lines `factor` pixels wide, then all the discs, then all the numbers so a close disc never covers
+    // a number (Remake's order, with its all-pairs lines replaced by the tree). `font` is
     // the Outline font, drawn as it is (texel colour) and replicated `factor` times per texel; `factor` >= 1
     // is the raster factor the preview is shown at (radius and offsets scale with it). A marker's centre is
     // kept a radius inside the picture. A no-op for an empty `fitted`.

@@ -70,6 +70,14 @@ namespace kr::menu {
             return std::exchange(m_pendingPreview, std::nullopt);
         }
 
+        // Colours the preview's markers by who holds each location (a free one is half-transparent black) and
+        // sets the team of each held one; queues the preview again when anything changed. Call it after every
+        // change of the room.
+        void showOccupants(const LobbyPlayers& players);
+
+        // The 1-based number of the location whose marker the update clicked, nullopt when none.
+        [[nodiscard]] std::optional<int> clickedLocation(ui::UiTree& tree, const ui::UiUpdate& update) const;
+
     private:
         void refill(ui::UiTree& tree);
         void chooseMap(int index);
@@ -114,6 +122,8 @@ namespace kr::menu {
         std::optional<data::Palette> m_palette;
         content::MapPreviewRules m_previewRules;
         std::optional<content::MapPreviewImage> m_pendingPreview;
+        content::MapPreviewImage m_preview;       // the shown preview with its current markers; empty: none
+        std::vector<data::Rgb8> m_locationColors; // the map's own colour of each location
         LobbySetup m_setup;
         int m_sortColumn = static_cast<int>(LobbySortColumn::Name);
         bool m_sortDescending = false;

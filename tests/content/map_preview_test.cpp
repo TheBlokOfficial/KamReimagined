@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -157,6 +158,28 @@ TEST_CASE("markerAt maps tiles through the fit, keeps a marker inside and picks 
     CHECK(kr::content::markerAt(image, 191, kRadius, 183, 135) == 7);
     CHECK(kr::content::markerAt(image, 191, kRadius, 189, 135) == 7);
     CHECK(kr::content::markerAt(image, 191, kRadius, 191, 135) == std::nullopt);
+}
+
+TEST_CASE("teamLinks joins each team by a minimum spanning tree and ignores teamless markers",
+          "[content][maps]") {
+    using kr::content::MapPreviewLink;
+    const auto marker = [](int x, int y, int location, int team) {
+        kr::content::MapPreviewMarker m;
+        m.tile = {x, y};
+        m.location = location;
+        m.team = team;
+        return m;
+    };
+    // Team 1 on a line 0 - 1 - 2 - 3 (spacing 10, 10, 30): the long hop 0-3 and the all-pairs edges are out.
+    // Team 2 is a square of side 10: every side ties, the lowest (from, to) pairs win, three lines in all.
+    std::vector<kr::content::MapPreviewMarker> markers = {
+        marker(0, 0, 0, 1),     marker(10, 0, 1, 1),   marker(20, 0, 2, 1), marker(50, 0, 3, 1),
+        marker(0, 50, 4, 2),    marker(10, 50, 5, 2),  marker(0, 60, 6, 2), marker(10, 60, 7, 2),
+        marker(100, 100, 8, 0), marker(101, 100, 9, 0)};
+    const std::vector<MapPreviewLink> expected = {{0, 1}, {1, 2}, {2, 3}, {4, 5}, {4, 6}, {5, 7}};
+    CHECK(kr::content::teamLinks(markers) == expected);
+    std::ranges::reverse(markers);
+    CHECK(kr::content::teamLinks(markers) == expected);
 }
 
 TEST_CASE("renderMapPreview: out-of-range ids and positions in the script change nothing and do not fault",
