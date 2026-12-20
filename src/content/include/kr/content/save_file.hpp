@@ -21,8 +21,9 @@
 namespace kr::content {
 
     // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission,
-    // 6: message log, 7: house rows and the text of each message log row, 8: the host's turns sealed ahead
-    inline constexpr std::uint32_t kSaveContainerVersion = 8;
+    // 6: message log, 7: house rows and the text of each message log row, 8: the host's turns sealed ahead,
+    // 9: network match metadata in the session
+    inline constexpr std::uint32_t kSaveContainerVersion = 9;
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {
@@ -41,7 +42,7 @@ namespace kr::content {
         std::string mapPath; // the map file; the mission's libx files sit beside it. Empty: no mission texts
         MissionMode mode = MissionMode::Build;
         std::uint32_t gameTicks = 0;
-        std::uint8_t localHand = 0;
+        std::uint8_t localHand = 0; // the writer's hand below sim::kMaxPlayers, or sim::kNoHand in MP
     };
 
     // One message log entry (Remake's TKMLogMessage): the house it names, else the group (a file with both
@@ -57,11 +58,38 @@ namespace kr::content {
         friend bool operator==(const SavedNotice&, const SavedNotice&) = default;
     };
 
+    enum class SaveNetHandKind : std::uint8_t { Human };
+
+    // The setup and owner of a human hand in the saved match. The hand is unique and below sim::kMaxPlayers.
+    struct SaveNetHand {
+        std::uint8_t hand = 0;
+        std::uint8_t location = 0; // zero-based map location
+        std::uint8_t team = 0;
+        std::uint8_t color = 0; // lobby colour index
+        std::string name;
+        SaveNetHandKind kind = SaveNetHandKind::Human;
+        bool inMatch = false; // still playing at the saved tick and the human has not departed
+
+        friend bool operator==(const SaveNetHand&, const SaveNetHand&) = default;
+    };
+
+    // Network match metadata outside the world and its hash. Empty hands mark a solo save, which stores no
+    // map, speed or hash here.
+    struct SaveNetMatch {
+        std::string mapKey;
+        std::uint32_t mapHash = 0;     // multiplayer map content hash
+        std::uint8_t speedTenths = 10; // tenths of normal speed
+        std::uint64_t stateHash = 0;   // hash of the saved world, including its pending command queue
+        std::vector<SaveNetHand> hands;
+
+        friend bool operator==(const SaveNetMatch&, const SaveNetMatch&) = default;
+    };
+
     struct SaveSession {
         std::array<data::Rgb8, kMaxPlayers> playerColors{};
         data::SavedTerrainLook look;
         std::uint64_t seed = 0;
-        std::uint8_t localHand = 0;
+        std::uint8_t localHand = 0; // the writer's hand below sim::kMaxPlayers, or sim::kNoHand in MP
         MissionMode mode = MissionMode::Build;
         std::string lastSaveName;
         SaveCamera camera;
@@ -72,6 +100,7 @@ namespace kr::content {
         std::uint8_t campaignMission = 0; // 0-based
         std::vector<SavedNotice> notices; // the local hand's message log, oldest first
         bool noticesUnseen = false;       // entries posted since the log was last seen: the icon flashes
+        SaveNetMatch netMatch;
     };
 
     // The commands queued before the tick `tick`, in insertion order, as sim::encodeCommands() bytes. Only
@@ -115,9 +144,11 @@ namespace kr::content {
         friend bool operator==(const SavedController&, const SavedController&) = default;
     };
 
-    // The largest input delay D a save holds, in ticks: the top of Remake's adaptive network delay. A bound
-    // on the loader's work, since a load recreates every turn sealed ahead.
+    // The largest input delay D a save holds, in ticks.
     inline constexpr std::uint32_t kMaxSavedTurnDelay = 32;
+
+    // Exclusive upper bound on sealedAhead. A guest up to D ticks behind can hold 2D - 1 future turns.
+    inline constexpr std::uint32_t kMaxSavedTurnsAhead = 2 * kMaxSavedTurnDelay;
 
     // The match host's turns the world's queue does not hold yet at the saved tick T (docs/design/
     // multiplayer.md "Scheduler invariants"): at a delay D above 1 the host has already sealed turns for
@@ -127,7 +158,7 @@ namespace kr::content {
     struct SavedTurns {
         std::uint32_t delay = 1; // the host's D, 1 to kMaxSavedTurnDelay
         // How many turns are sealed for the ticks after T: those of ticks T + 1 to T + sealedAhead, below
-        // kMaxSavedTurnDelay. The turn of T itself is already in the world's queue.
+        // kMaxSavedTurnsAhead. The world's queue holds any saved commands of T itself.
         std::uint32_t sealedAhead = 0;
         // The commands of those turns, as the command log keeps them: one entry per turn with commands, by
         // rising tick; a turn without an entry is empty.
@@ -171,9 +202,21 @@ namespace kr::content {
         std::optional<SaveHeader> header; // with Ok, and with Incompatible when the container version matches
     };
 
-    // Reads only the header; `fingerprint` is rulesFingerprint() of the running game.
+    // Reads the header, and checks the session if the header's local hand is sim::kNoHand.
+    // `fingerprint` is rulesFingerprint() of the running game.
     [[nodiscard]] SaveHeaderResult readSaveHeader(const std::filesystem::path& path,
                                                   std::uint64_t fingerprint);
+
+    struct SaveSessionResult {
+        SaveStatus status = SaveStatus::Unreadable;
+        std::optional<SaveHeader> header;   // with Ok only
+        std::optional<SaveSession> session; // with Ok only
+    };
+
+    // Reads and validates the header and session, leaving all later blocks unread.
+    // `fingerprint` is rulesFingerprint() of the running game.
+    [[nodiscard]] SaveSessionResult readSaveSession(const std::filesystem::path& path,
+                                                    std::uint64_t fingerprint);
 
     struct ReadSaveResult {
         SaveStatus status = SaveStatus::Unreadable;

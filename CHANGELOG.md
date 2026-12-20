@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The save format is now v9. The Load list marks v8 saves as incompatible.
 - The multiplayer notice log shows when a player loses their connection and when they reconnect.
 - Dedicated servers wait for disconnected players to return. The room owner can drop a player after 15 seconds of waiting, and a match ends after 60 seconds with every remaining player disconnected.
 - If a guest loses the connection during a multiplayer match, the game automatically tries to reconnect so the guest can resume playing. The match waits until the guest returns or is dropped.

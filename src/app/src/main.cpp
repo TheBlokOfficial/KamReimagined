@@ -72,6 +72,7 @@ int main(int argc, char** argv) {
         commandLine.options.campaignsDir = installDir / "Campaigns";
         commandLine.options.settingsPath = installDir / "settings.json";
         commandLine.options.savesDir = installDir / "Saves";
+        commandLine.options.savesMpDir = installDir / "SavesMP";
     }
     return kr::game::runApplication(commandLine.options, logger);
 }

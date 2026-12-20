@@ -78,6 +78,7 @@ namespace {
         ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
         ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
         ContainerVersion{8, 0x4810'2C09'296F'263EULL},
+        ContainerVersion{9, 0x3C32'ECBB'B51A'6187ULL},
     };
 
     // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and
@@ -122,6 +123,17 @@ namespace {
                                  .text = 0x7374'7576U,
                                  .read = true}};
         save.session.noticesUnseen = true;
+        save.session.netMatch = {.mapKey = "mp/map",
+                                 .mapHash = 0x7677'7879U,
+                                 .speedTenths = 23,
+                                 .stateHash = 0xA1A2'A3A4'A5A6'A7A8ULL,
+                                 .hands = {{.hand = 3,
+                                            .location = 4,
+                                            .team = 2,
+                                            .color = 7,
+                                            .name = "player",
+                                            .kind = kr::content::SaveNetHandKind::Human,
+                                            .inMatch = true}}};
         save.startSnapshot = {std::byte{0x71}};
         save.commandLog = {sampleLog().back()};
         save.world = {std::byte{0x72}};
@@ -223,8 +235,61 @@ TEST_CASE("A save round-trips its header, session, log and world", "[content][sa
     CHECK(session.camera.centreX == 12.5F);
     CHECK(session.camera.zoom == 1.5F);
     CHECK(session.deletedMessages == std::vector<std::uint32_t>{1, 4});
+    CHECK(session.netMatch.hands.empty());
     CHECK(loaded.save->commandLog == save.commandLog);
     CHECK(loaded.save->startSnapshot == save.startSnapshot);
+
+    save.header.localHand = kr::sim::kNoHand;
+    save.session.localHand = kr::sim::kNoHand;
+    save.session.netMatch = {.mapKey = "network/feed",
+                             .mapHash = 0x1234'5678U,
+                             .speedTenths = 20,
+                             .stateHash = stateHash(scenario.world),
+                             .hands = {{.hand = 2, .name = "Player", .inMatch = true}}};
+    save.turns = {.delay = 32,
+                  .sealedAhead = 63,
+                  .sealed = {{.tick = scenario.world.tickCount() + 63, .commands = sampleLog()[0].commands}},
+                  .waiting = {}};
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto server = kr::content::loadSave(path, data->sim, *fingerprint);
+    REQUIRE(server.status == SaveStatus::Ok);
+    CHECK(server.save->header.localHand == kr::sim::kNoHand);
+    CHECK(server.save->session.localHand == kr::sim::kNoHand);
+    CHECK(server.save->session.netMatch == save.session.netMatch);
+    CHECK(stateHash(*server.world) == server.save->session.netMatch.stateHash);
+    CHECK(server.save->turns == save.turns);
+    fs::remove(path);
+}
+
+TEST_CASE("A save round-trips the network metadata for every saved hand", "[content][save]") {
+    const fs::path path = tempSave("network");
+    SaveFile save = headlessSave();
+    save.session.netMatch = {.mapKey = "network/map",
+                             .mapHash = 0x89AB'CDEFU,
+                             .speedTenths = 30,
+                             .stateHash = 0xF123'4567'89AB'CDEFULL,
+                             .hands = {}};
+    for (const int count : {2, 12}) {
+        CAPTURE(count);
+        save.session.netMatch.hands.clear();
+        for (std::uint8_t hand = 0; hand < count; ++hand) {
+            save.session.netMatch.hands.push_back({.hand = hand,
+                                                   .location = static_cast<std::uint8_t>(count - hand - 1),
+                                                   .team = static_cast<std::uint8_t>(hand % 2 + 1),
+                                                   .color = static_cast<std::uint8_t>(hand + 1),
+                                                   .name = "Player " + std::to_string(hand),
+                                                   .kind = kr::content::SaveNetHandKind::Human,
+                                                   .inMatch = hand % 2 == 0});
+        }
+        REQUIRE(kr::content::writeSave(path, save));
+        const auto read = kr::content::readSave(path, kFingerprint);
+        REQUIRE(read.status == SaveStatus::Ok);
+        CHECK(read.save->session.netMatch == save.session.netMatch);
+        const auto metadata = kr::content::readSaveSession(path, kFingerprint);
+        REQUIRE(metadata.status == SaveStatus::Ok);
+        CHECK(metadata.header->mapName == save.header.mapName);
+        CHECK(metadata.session->netMatch == save.session.netMatch);
+    }
     fs::remove(path);
 }
 
@@ -345,7 +410,7 @@ TEST_CASE("A save round-trips the host's turns sealed ahead", "[content][save]")
     CHECK(refused({.delay = 0, .sealedAhead = 0, .sealed = {}, .waiting = {}}));
     CHECK(refused(
         {.delay = kr::content::kMaxSavedTurnDelay + 1, .sealedAhead = 0, .sealed = {}, .waiting = {}}));
-    CHECK(refused({.delay = 2, .sealedAhead = kr::content::kMaxSavedTurnDelay, .sealed = {}, .waiting = {}}));
+    CHECK(refused({.delay = 32, .sealedAhead = 64, .sealed = {}, .waiting = {}}));
     // More turns with commands than turns sealed.
     CHECK(refused({.delay = 2, .sealedAhead = 1, .sealed = sampleLog(), .waiting = {}}));
     CHECK(refused({.delay = 2, .sealedAhead = 0, .sealed = {}, .waiting = {std::byte{1}}}));
@@ -414,15 +479,15 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
     CHECK(empty.save->session.notices.empty());
     CHECK_FALSE(empty.save->session.noticesUnseen);
 
-    // A save from before the turns sealed ahead (7), house rows (6) or the message log (5) is not read at
-    // all.
+    // Older layouts are incompatible, including v8 which lacks the network metadata.
     const std::string current = fileBytes(path);
-    REQUIRE(current[4] == static_cast<char>(8));
-    for (const char older : {static_cast<char>(7), static_cast<char>(6), static_cast<char>(5)}) {
+    REQUIRE(current[4] == static_cast<char>(9));
+    for (const char older : {char{8}, char{7}, char{6}, char{5}}) {
         std::string bytes = current;
         bytes[4] = older;
         writeBytes(path, bytes);
         CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Incompatible);
+        CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Incompatible);
         CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Incompatible);
     }
 

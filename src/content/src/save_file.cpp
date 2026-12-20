@@ -98,6 +98,14 @@ namespace kr::content {
             return value;
         }
 
+        std::uint8_t readLocalHand(core::BinaryReader& reader) {
+            const std::uint8_t hand = reader.readU8();
+            if (hand >= sim::kMaxPlayers && hand != sim::kNoHand) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
+            return hand;
+        }
+
         std::vector<std::byte> encodeHeader(const SaveHeader& header) {
             core::BinaryWriter writer;
             writer.writeU32(header.worldVersion);
@@ -123,11 +131,59 @@ namespace kr::content {
             header.mapPath = reader.readString();
             header.mode = readMode(reader);
             header.gameTicks = reader.readU32();
-            header.localHand = readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));
+            header.localHand = readLocalHand(reader);
             if (!reader.ok() || reader.remaining() != 0) {
                 return std::nullopt;
             }
             return header;
+        }
+
+        void writeNetMatch(core::BinaryWriter& writer, const SaveNetMatch& match) {
+            writer.writeU32(static_cast<std::uint32_t>(match.hands.size()));
+            if (match.hands.empty()) {
+                return;
+            }
+            writer.writeString(match.mapKey);
+            writer.writeU32(match.mapHash);
+            writer.writeU8(match.speedTenths);
+            writer.writeU64(match.stateHash);
+            for (const SaveNetHand& hand : match.hands) {
+                writer.writeU8(hand.hand);
+                writer.writeU8(hand.location);
+                writer.writeU8(hand.team);
+                writer.writeU8(hand.color);
+                writer.writeString(hand.name);
+                writer.writeU8(static_cast<std::uint8_t>(hand.kind));
+                writer.writeBool(hand.inMatch);
+            }
+        }
+
+        bool readNetMatch(core::BinaryReader& reader, SaveNetMatch& match) {
+            const std::uint32_t count = reader.readU32();
+            if (count == 0 || count > sim::kMaxPlayers) {
+                return count == 0 && reader.ok();
+            }
+            match.mapKey = reader.readString();
+            match.mapHash = reader.readU32();
+            match.speedTenths = reader.readU8();
+            match.stateHash = reader.readU64();
+            match.hands.resize(count);
+            std::array<bool, sim::kMaxPlayers> seen{};
+            for (SaveNetHand& hand : match.hands) {
+                hand.hand = reader.readU8();
+                if (hand.hand >= seen.size() || seen[hand.hand]) {
+                    return false;
+                }
+                seen[hand.hand] = true;
+                hand.location = reader.readU8();
+                hand.team = reader.readU8();
+                hand.color = reader.readU8();
+                hand.name = reader.readString();
+                hand.kind = static_cast<SaveNetHandKind>(
+                    readBounded(reader, static_cast<std::uint8_t>(SaveNetHandKind::Human)));
+                hand.inMatch = reader.readBool();
+            }
+            return reader.ok();
         }
 
         std::vector<std::byte> encodeSession(const SaveSession& session) {
@@ -175,10 +231,11 @@ namespace kr::content {
                 writer.writeBool(notice.read);
             }
             writer.writeBool(session.noticesUnseen);
+            writeNetMatch(writer, session.netMatch);
             return writer.takeBuffer();
         }
 
-        bool decodeSession(std::span<const std::byte> bytes, SaveSession& session) {
+        bool decodeSession(std::span<const std::byte> bytes, const SaveHeader& header, SaveSession& session) {
             core::BinaryReader reader(bytes);
             for (data::Rgb8& color : session.playerColors) {
                 color = {reader.readU8(), reader.readU8(), reader.readU8()};
@@ -205,7 +262,7 @@ namespace kr::content {
                 session.look.kindSnapshot[i] = static_cast<std::uint8_t>(kinds[i]);
             }
             session.seed = reader.readU64();
-            session.localHand = readBounded(reader, static_cast<std::uint8_t>(sim::kMaxPlayers - 1));
+            session.localHand = readLocalHand(reader);
             session.mode = readMode(reader);
             session.lastSaveName = reader.readString();
             session.camera.centreX = readFloat(reader);
@@ -240,7 +297,11 @@ namespace kr::content {
                 }
             }
             session.noticesUnseen = reader.readBool();
-            return reader.ok() && reader.remaining() == 0;
+            if (!readNetMatch(reader, session.netMatch) || reader.remaining() != 0) {
+                return false;
+            }
+            return !session.netMatch.hands.empty() ||
+                   (header.localHand != sim::kNoHand && session.localHand != sim::kNoHand);
         }
 
         std::vector<std::byte> encodeLog(const std::vector<CommandLogEntry>& log) {
@@ -335,7 +396,7 @@ namespace kr::content {
             const bool sealedOk = decodeLog(reader.readBytes(), turns.sealed);
             const auto waiting = reader.readBytes();
             if (!sealedOk || turns.delay < 1 || turns.delay > kMaxSavedTurnDelay ||
-                turns.sealedAhead >= kMaxSavedTurnDelay || turns.sealed.size() > turns.sealedAhead ||
+                turns.sealedAhead >= kMaxSavedTurnsAhead || turns.sealed.size() > turns.sealedAhead ||
                 (!waiting.empty() && !sim::decodeCommands(waiting))) {
                 return false;
             }
@@ -361,6 +422,44 @@ namespace kr::content {
                 header->worldVersion == sim::kWorldSaveVersion && header->rulesFingerprint == fingerprint;
             return {.status = compatible ? SaveStatus::Ok : SaveStatus::Incompatible,
                     .header = std::move(header)};
+        }
+
+        SaveHeaderResult readPreamble(std::istream& stream, std::uint64_t fingerprint) {
+            std::string bytes(kPreambleBytes, '\0');
+            if (!stream.read(bytes.data(), static_cast<std::streamsize>(bytes.size()))) {
+                return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+            }
+            core::BinaryReader lengthReader(asBytes(bytes).subspan(kPreambleBytes - 4));
+            const std::uint32_t headerBytes = lengthReader.readU32();
+            if (headerBytes > kMaxHeaderBytes) {
+                return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+            }
+            bytes.resize(kPreambleBytes + headerBytes);
+            if (!stream.read(bytes.data() + kPreambleBytes, static_cast<std::streamsize>(headerBytes))) {
+                return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+            }
+            core::BinaryReader reader(asBytes(bytes));
+            return readPreamble(reader, fingerprint);
+        }
+
+        bool readSessionBlock(std::istream& stream, const SaveHeader& header, SaveSession& session) {
+            std::array<char, 4> length{};
+            if (!stream.read(length.data(), static_cast<std::streamsize>(length.size()))) {
+                return false;
+            }
+            core::BinaryReader reader(std::as_bytes(std::span(length)));
+            const std::uint32_t size = reader.readU32();
+            // A damaged length must not trigger an allocation larger than the file's remaining bytes.
+            const auto payload = stream.tellg();
+            stream.seekg(0, std::ios::end);
+            const auto end = stream.tellg();
+            if (!stream || end - payload < static_cast<std::streamoff>(size)) {
+                return false;
+            }
+            stream.seekg(payload);
+            std::string bytes(size, '\0');
+            return stream.read(bytes.data(), static_cast<std::streamsize>(bytes.size())) &&
+                   decodeSession(asBytes(bytes), header, session);
         }
 
     }
@@ -421,23 +520,30 @@ namespace kr::content {
         if (!stream) {
             return {.status = SaveStatus::Unreadable, .header = std::nullopt};
         }
-        std::string bytes(kPreambleBytes, '\0');
-        stream.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        if (stream.gcount() != static_cast<std::streamsize>(kPreambleBytes)) {
-            return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+        auto result = readPreamble(stream, fingerprint);
+        if (result.header && result.header->localHand == sim::kNoHand) {
+            SaveSession session;
+            if (!readSessionBlock(stream, *result.header, session)) {
+                return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+            }
         }
-        core::BinaryReader lengthReader(asBytes(bytes).subspan(kPreambleBytes - 4));
-        const std::uint32_t headerBytes = lengthReader.readU32();
-        if (headerBytes > kMaxHeaderBytes) {
-            return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+        return result;
+    }
+
+    SaveSessionResult readSaveSession(const fs::path& path, std::uint64_t fingerprint) {
+        std::ifstream stream(path, std::ios::binary);
+        if (!stream) {
+            return {.status = SaveStatus::Unreadable, .header = std::nullopt, .session = std::nullopt};
         }
-        bytes.resize(kPreambleBytes + headerBytes);
-        stream.read(bytes.data() + kPreambleBytes, static_cast<std::streamsize>(headerBytes));
-        if (stream.gcount() != static_cast<std::streamsize>(headerBytes)) {
-            return {.status = SaveStatus::Corrupt, .header = std::nullopt};
+        auto result = readPreamble(stream, fingerprint);
+        if (result.status != SaveStatus::Ok) {
+            return {.status = result.status, .header = std::nullopt, .session = std::nullopt};
         }
-        core::BinaryReader reader(asBytes(bytes));
-        return readPreamble(reader, fingerprint);
+        SaveSession session;
+        if (!readSessionBlock(stream, *result.header, session)) {
+            return {.status = SaveStatus::Corrupt, .header = std::nullopt, .session = std::nullopt};
+        }
+        return {.status = SaveStatus::Ok, .header = std::move(result.header), .session = std::move(session)};
     }
 
     ReadSaveResult readSave(const fs::path& path, std::uint64_t fingerprint) {
@@ -452,13 +558,15 @@ namespace kr::content {
         }
         SaveFile save;
         save.header = std::move(*header.header);
-        const bool sessionOk = decodeSession(reader.readBytes(), save.session);
+        if (!decodeSession(reader.readBytes(), save.header, save.session)) {
+            return {.status = SaveStatus::Corrupt, .save = std::nullopt};
+        }
         const auto snapshot = reader.readBytes();
         const bool logOk = decodeLog(reader.readBytes(), save.commandLog);
         const auto world = reader.readBytes();
         const bool controllersOk = decodeControllers(reader.readBytes(), save.controllers);
         const bool turnsOk = decodeTurns(reader.readBytes(), save.turns);
-        if (!sessionOk || !logOk || !controllersOk || !turnsOk || !reader.ok() || reader.remaining() != 0) {
+        if (!logOk || !controllersOk || !turnsOk || !reader.ok() || reader.remaining() != 0) {
             return {.status = SaveStatus::Corrupt, .save = std::nullopt};
         }
         save.startSnapshot.assign(snapshot.begin(), snapshot.end());

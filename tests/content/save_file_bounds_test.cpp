@@ -198,6 +198,100 @@ TEST_CASE("Two controllers for one hand make the save corrupt", "[content][save]
     fs::remove(path);
 }
 
+TEST_CASE("The save metadata reader needs only the header and session blocks", "[content][save]") {
+    const fs::path path = tempSave("metadata");
+    SaveFile save = fullSave();
+    save.session.netMatch.hands = {{.hand = 5, .name = "Player", .inMatch = true}};
+    REQUIRE(kr::content::writeSave(path, save));
+    const std::string whole = fileBytes(path);
+    const std::size_t session = blockStart(whole, kSessionBlock);
+    const std::size_t sessionEnd = blockStart(whole, kSessionBlock + 1);
+    writeBytes(path, whole.substr(0, sessionEnd));
+    const auto metadata = kr::content::readSaveSession(path, kFingerprint);
+    REQUIRE(metadata.status == SaveStatus::Ok);
+    CHECK(metadata.header->mapName == save.header.mapName);
+    CHECK(metadata.session->netMatch == save.session.netMatch);
+    CHECK(readStatus(path) == SaveStatus::Corrupt);
+    CHECK(kr::content::readSaveSession(path, kFingerprint + 1).status == SaveStatus::Incompatible);
+
+    for (const std::size_t cut : {session, session + 3, sessionEnd - 1}) {
+        CAPTURE(cut);
+        writeBytes(path, whole.substr(0, cut));
+        CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Corrupt);
+    }
+    std::string corrupt = whole;
+    patch(corrupt, session, 0xFFFF'FFFFU);
+    writeBytes(path, corrupt);
+    CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Corrupt);
+    fs::remove(path);
+    CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Unreadable);
+}
+
+TEST_CASE("Malformed saved network hand rows make the save corrupt", "[content][save]") {
+    const fs::path path = tempSave("network_rows");
+    SaveFile save = fullSave();
+    auto& hands = save.session.netMatch.hands;
+    hands = {{.hand = 5, .name = "Player", .inMatch = true}};
+    const auto checkCorrupt = [&] {
+        CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Corrupt);
+        CHECK(readStatus(path) == SaveStatus::Corrupt);
+    };
+
+    REQUIRE(kr::content::writeSave(path, save));
+    std::string bytes = fileBytes(path);
+    // The last byte of a session with network hands is its final in-match flag.
+    bytes[blockStart(bytes, kSessionBlock + 1) - 1] = char{2};
+    writeBytes(path, bytes);
+    checkCorrupt();
+
+    SECTION("too many rows") {
+        hands.resize(kr::sim::kMaxPlayers + 1);
+    }
+    SECTION("a repeated hand") {
+        hands.push_back(hands.front());
+    }
+    SECTION("an out-of-range hand") {
+        hands.front().hand = kr::sim::kMaxPlayers;
+    }
+    SECTION("the no-hand sentinel in a row") {
+        hands.front().hand = kr::sim::kNoHand;
+    }
+    SECTION("an unknown hand kind") {
+        hands.front().kind = static_cast<kr::content::SaveNetHandKind>(1);
+    }
+    REQUIRE(kr::content::writeSave(path, save));
+    checkCorrupt();
+    fs::remove(path);
+}
+
+TEST_CASE("The no-hand sentinel is valid only for a save with network hands", "[content][save]") {
+    const fs::path path = tempSave("server_hand");
+    SaveFile save = fullSave();
+    save.header.localHand = kr::sim::kNoHand;
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSaveHeader(path, kFingerprint).status == SaveStatus::Corrupt);
+    CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Corrupt);
+    CHECK(readStatus(path) == SaveStatus::Corrupt);
+
+    save.header.localHand = 0;
+    save.session.localHand = kr::sim::kNoHand;
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Corrupt);
+    CHECK(readStatus(path) == SaveStatus::Corrupt);
+
+    save.header.localHand = kr::sim::kNoHand;
+    save.session.netMatch.hands = {{.hand = 5, .name = "Player", .inMatch = true}};
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto header = kr::content::readSaveHeader(path, kFingerprint);
+    REQUIRE(header.status == SaveStatus::Ok);
+    CHECK(header.header->localHand == kr::sim::kNoHand);
+    const auto metadata = kr::content::readSaveSession(path, kFingerprint);
+    REQUIRE(metadata.status == SaveStatus::Ok);
+    CHECK(metadata.session->localHand == kr::sim::kNoHand);
+    CHECK(readStatus(path) == SaveStatus::Ok);
+    fs::remove(path);
+}
+
 // A log entry of tick T holds what was queued before tick T ran, so a save at tick N has only entries below
 // N.
 TEST_CASE("A command log entry at or past the saved tick makes loadSave fail", "[content][save]") {
