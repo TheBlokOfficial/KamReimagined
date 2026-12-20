@@ -295,8 +295,9 @@ intents the host never received before the cut are resent and sealed at later ke
 
 ## 7. Player-visible deviations to propose (the owner decides)
 
-- **P1.** Remake's chat lines 739 and 741 appear as notice rows (we have no in-match chat); 754 per attempt and the
-  blocked chat input do not exist. The refusal 756 + 757 shows once on the overlay instead of a chat line every 3 s.
+- **P1.** Retired by stage 8.10 ([match-chat.md](match-chat.md)): lines 739, 741 and 754 are chat lines and posting is
+  blocked while reconnecting, as Remake. The refusal 756 + 757 still shows once on the overlay instead of a chat line
+  every 3 s.
 - **P2.** An outage under the guest's link timeout heals without any reconnect line (ENet keeps the link); Remake
   shows the reconnect after a socket error.
 - **P3.** A known returner whose old link still looks alive is let in at once; Remake makes him retry until the server

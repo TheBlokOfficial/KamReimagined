@@ -96,7 +96,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d97"></a>
 - **#97 Ikony komunikatów pod ekranem zatrzymania:** gdy stan zatrzymujący grę ma przyciski (zwycięstwo, porażka, oczekiwanie na graczy), ikony komunikatów są zablokowane; w Remake'u pozostają klikalne. Pauza klawiszem P nie blokuje niczego. Decyzja właściciela 17.12.
 <a id="d98"></a>
-- **#98 Odejście gracza nie jest porażką, poddanie to jego własna komenda:** gracz, którego połączenie zginęło (limit 30 s; w Remake'u 20 s, dłużej, żeby host zdążył użyć „Drop”, który pojawia się po 15 s, decyzja właściciela 17.12) albo którego host wyrzucił, opuszcza blokadę kroków, a mecz toczy się dalej; jego gracz zostaje w świecie bez rozkazów i nie przegrywa, a wszyscy widzą „<nazwa> has quit” (bez „and is defeated”). Wynik meczu pochodzi tylko z symulacji (cele misji) i z komendy `Surrender` wydanej przez rękę gracza; Wyjście z meczu w multiplayerze ją wysyła, więc w dzienniku jest „X was defeated!”, potem „X has quit”. Gracz, którego cel wymaga pokonania odeszłego, wygrywa dopiero po zniszczeniu go albo po jego poddaniu. W Remake'u rozłączenie kończy się porażką nadaną przez hosta. Decyzja właściciela 17.12 ([ADR-0044](../decisions/0044-match-outcome-only-from-sim.md)).
+- **#98 Odejście gracza nie jest porażką, poddanie to jego własna komenda:** gracz, którego połączenie zginęło (limit 30 s; w Remake'u 20 s, dłużej, żeby host zdążył użyć „Drop”, który pojawia się po 15 s, decyzja właściciela 17.12) albo którego host wyrzucił, opuszcza blokadę kroków, a mecz toczy się dalej; jego gracz zostaje w świecie bez rozkazów i nie przegrywa, a wszyscy widzą „<nazwa> has quit” (bez „and is defeated”). Wynik meczu pochodzi tylko z symulacji (cele misji) i z komendy `Surrender` wydanej przez rękę gracza; Wyjście z meczu w multiplayerze ją wysyła, więc w czacie jest „X was defeated!”, potem „X has quit”. Gracz, którego cel wymaga pokonania odeszłego, wygrywa dopiero po zniszczeniu go albo po jego poddaniu. W Remake'u rozłączenie kończy się porażką nadaną przez hosta. Decyzja właściciela 17.12 ([ADR-0044](../decisions/0044-match-outcome-only-from-sim.md)).
 <a id="d99"></a>
 - **#99 Pauza w multiplayerze: tylko host, zatrzymuje wszystkich:** w multiplayerze klawisz P działa tylko u hosta i zatrzymuje mecz u wszystkich graczy, także gdy jest kilku żywych ludzi; goście nie mogą pauzować i widzą ekran oczekiwania z imieniem hosta. W Remake'u pauza działa tylko przy najwyżej jednym niepokonanym graczu-człowieku. Pauza na ekranie wyników (po własnym zwycięstwie lub porażce) działa jak w Remake'u: tylko przy najwyżej jednym niepokonanym człowieku, więc czytanie statystyk nie zatrzymuje trwającego meczu. Decyzja właściciela 17.12.
 <a id="d100"></a>
@@ -108,6 +108,16 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 
 <a id="d103"></a>
 - **#103 Prędkość z zapisu zablokowana w lobby:** po wybraniu zapisu meczu multiplayer lobby pokazuje zapisaną prędkość gry i blokuje jej edycję. W Remake'u host może ją edytować przed wznowieniem meczu. Po wznowieniu obowiązują zasady z [#100](#d100). Decyzja właściciela 20.12 ([ADR-0048](../decisions/0048-mp-save-and-lobby-return.md)).
+<a id="d104"></a>
+- **#104 Limit historii czatu:** log czatu trzyma najwyżej 500 linii, a historia wysłanych tekstów 500 wpisów; Remake nie ma limitu. W praktyce niewidoczne. Decyzja właściciela 20.12 ([ADR-0049](../decisions/0049-match-chat.md)).
+<a id="d105"></a>
+- **#105 Tekst zaczynający się od `/` idzie do czatu jak zwykły tekst:** „/foo” trafia do wszystkich, bo konsoli skryptowej nie ma. W Remake'u tekst zaczynający się od jednego `/` nigdy nie jest rozsyłany (uruchamia polecenie konsoli albo kończy się błędem lokalnie), a `//x` wysyła `/x`. Decyzja właściciela 20.12 ([ADR-0049](../decisions/0049-match-chat.md)).
+<a id="d106"></a>
+- **#106 Wyciszenie w meczu dopiero z panelem sojuszników:** do czasu panelu sojuszników gracz nie może wyciszać w trakcie meczu; wyciszenia z lobby przechodzą do meczu. W Remake'u wycisza się też z panelu sojuszników w grze. Decyzja właściciela 20.12 ([ADR-0049](../decisions/0049-match-chat.md)).
+<a id="d107"></a>
+- **#107 Wyciszony szepczący nie dostaje informacji:** gracz wyciszony przez adresata nie widzi komunikatu „wyciszony” (1019) po szeptie; Remake mu go pokazuje. Decyzja właściciela 20.12 ([ADR-0049](../decisions/0049-match-chat.md)).
+<a id="d108"></a>
+- **#108 Linie drużyn na minimapie lobby jako drzewo:** zajęte pozycje jednej drużyny łączy minimalne drzewo rozpinające (n−1 najkrótszych odcinków, bez przecięć), a nie każda para sojuszników jak w Remake'u, gdzie przy 4+ sojusznikach robi się plątanina. Gracze z losową pozycją nie są łączeni. Decyzja właściciela 20.12 ([rozpoznanie](../recon/lobby-polish-recon/findings.md)).
 
 ## Gospodarka
 

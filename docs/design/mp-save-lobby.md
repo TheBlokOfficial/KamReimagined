@@ -338,7 +338,8 @@ Section 6 of [match-reconnect.md](match-reconnect.md) states what 8.8 provides a
 
 ## 7. Player-visible deviations to propose (the owner decides)
 
-- **P1.** The vote's lines 796, 799 and 800 appear as notice rows, as 8.8's P1 (no in-match chat).
+- **P1.** Retired by stage 8.10 ([match-chat.md](match-chat.md)): the vote's lines 796, 799 and 800 are chat lines, as
+  Remake.
 - **P2.** Guests need no copy of the save: the host sends the world at load. No CRC compare, no download of the save,
   no message 828.
 - **P3.** Away players (link lost, not dropped) are outside the vote's `total`; Remake counts them (conflict C1).
