@@ -92,8 +92,8 @@ remote human for D and saves.
 
 | Entry | Lobby | Start .. `MatchBegin` | Match |
 |---|---|---|---|
-| `Connected` | `LobbyRoom::addPeer`, pending (section 3) | `disconnect(GameInProgress)` | `disconnect(GameInProgress)` |
-| `Disconnected` | `LobbyRoom::removePeer` (the slot opens) | a peer of a `MatchStart` Human slot: `MatchStarter::peerLost`, the start aborts (section 4); any other: `removePeer` | `Host::peerLost` |
+| `Connected` | `LobbyRoom::addPeer`, pending (section 3) | `disconnect(GameInProgress)` | pending `Rejoin`, then `disconnect(GameInProgress)` on expiry |
+| `Disconnected` | `LobbyRoom::removePeer` (the slot opens) | a peer of a `MatchStart` Human slot: `MatchStarter::peerLost`, the start aborts (section 4); any other: `removePeer` | `TimedOut` makes the slot Away. A deliberate close makes it Left |
 | `LobbyJoin`, `LobbyRequest`, `LobbyChatPost` | `LobbyRoom::receive` | dropped | dropped |
 | `MatchLoaded`, `StartFailed` | dropped | `MatchStarter` | dropped |
 | `Intent`, `TickDone` | dropped | dropped | `Host::receive`, from a handed-over peer only (`peer_router.cpp:270-275`) |
@@ -108,9 +108,11 @@ Client side (`game`, one endpoint: the host): `JoinFlow` reads the link until th
 `PasswordRequired`, `JoinRefused`), then `RemoteLobby` takes over (above): lobby kinds become page events;
 `MatchStart`, `MatchSnapshot`, `StartAborted` and `MatchBegin` are kept for the client start (`Shell::remoteLobbyFrame`,
 `Shell::startGuestMatch`); `TurnBundle`s are queued and pushed to `GameSession::pushTurn`, which hands them to
-`TurnInbox::push` (`turn_inbox.hpp:28`); `Disconnected` ends the lobby or the match with a message (section 6).
-`Host::peerLost(PeerId)` takes the peer out of the pacing set (section 5), sends it no more turns and reports it once
-through `Host::takeLostPeers()`; the shell logs one line, "player of hand N left the match; the hand idles"
+`TurnInbox::push` (`turn_inbox.hpp:28`). A disconnect ends the lobby. A timeout during the match starts automatic
+reconnect ([ADR-0047](../decisions/0047-match-reconnect.md)).
+When a peer leaves deliberately or is dropped, `Host::peerLost(PeerId)` takes it out of the pacing set (section 5),
+sends it no more turns and reports it once through `Host::takeLostPeers()`. The shell logs one line,
+"player of hand N left the match; the hand idles"
 (`shell.cpp:269-272`). The host seals `HandLeft{hand}` (hand `kNoHand`) into the next turn, so every machine shows
 "<name> has quit" on the same tick; the hand is not defeated (the network never decides an outcome, ADR-0044): it keeps
 its outcome, houses and units and stands idle, without commands. The lost peer stops counting as a human for the pause
@@ -121,7 +123,7 @@ the hand command `Surrender{}`, which goes through the turns like any intent.
 
 **Lanes and channels.** Two ENet channels, both reliable (`ENET_PACKET_FLAG_RELIABLE`, ordered within a channel):
 `Lane::Control` = channel 0 (lobby, intents, bundles, start messages, `TickDone`); `Lane::Bulk` = channel 1 (the start
-snapshot now, rejoin snapshots in 8.8), so a large transfer never blocks turns behind it. Order holds within a lane,
+snapshot), so a large transfer never blocks turns behind it. Order holds within a lane,
 not across lanes: the only cross-lane pair in 8.1 is `MatchStart` then `MatchSnapshot`, and the peer accepts them in
 either order. A snapshot of an aborted start can still be on the bulk lane when the next `MatchStart` arrives (Review
 S-m3), so `MatchStart`, `MatchSnapshot`, `MatchLoaded` and `StartFailed` carry the room's `startId` (u32, +1 per
@@ -148,11 +150,10 @@ needs a locked queue before a non-thread-safe interface and buys nothing at 10 t
 **Blocking frames and timeouts (Review m4).** The host's Start blocks frames (assembly, save, deflate, its own load,
 section 4); so do a debugger break and, on Windows, dragging the window. ENet drops a peer that acknowledges nothing
 for between its minimum and maximum timeout (5 s and 30 s, the fork's defaults). `EnetTransport` sets
-`enet_peer_timeout` explicitly on every peer once it is connected: minimum 30 s (`kPeerTimeoutMinimumMs`, well above the
-15 s the host waits before it may drop a silent peer, so the host has about 14 s to do it; Remake's server
-`AutoKickTimeout` is 20 s, `match-network.md:107`) and maximum 30 s (`EnetOptions`); a connect in progress keeps the 5 s default, so a dead address
-fails as fast as before. The debug-build start of
-the largest `MapsMP` map is measured below.
+`enet_peer_timeout` explicitly on every peer once it is connected. Both bounds are 30 s in the lobby and on the host
+side, which gives the host time to offer Drop after 15 s of waiting. A guest uses 10 s for both bounds from
+`MatchBegin` and after each accepted rejoin. A connect in progress keeps the 5 s default. The debug-build start of the
+largest `MapsMP` map is measured below. See [ADR-0047](../decisions/0047-match-reconnect.md).
 
 **Large transfer.** Estimate of the world blob at tick 0 from the save visit, per tile: terrain 2 vertex bytes + 6
 tile bytes (`src/sim/src/terrain.cpp:131-138`), jam meter 3 bytes (`jam_meter.cpp:52-54`), explored fog 1 bit per
@@ -245,7 +246,7 @@ would refuse one commit built on two machines, the owner's likely test setup.
 | `MatchStart` has no room owner | 8.1 | `MatchStart.owner` (the room's owner peer), for peers and the 8.5 server's `setOwner`; the host-from-game's owner is its local player (section 1) |
 | MP outcome lines lack nicknames | 8.1 (wire), text change with it | `MatchStartSlot.name` |
 | Silent refusal of a start on map-hash mismatch | 8.1 | The peer refuses a *snapshot* (fingerprint, map hash, tick-0 hash, decode error) by `StartFailed{reason}`; the start aborts for everyone (section 4) with a system line naming the peer and the reason |
-| Commands from a Lost hand not refused | 8.2 | Refused at execution; a lost peer's hand leaves undefeated (`HandLeft`), surrender is the hand's `Surrender` |
+| Commands from a Lost hand not refused | 8.2 | Refused at execution; `HandLeft` leaves the hand undefeated, surrender is the hand's `Surrender` |
 
 ## 4. Start sequence
 
@@ -355,7 +356,7 @@ everyone freezes), as 0 A.D.'s server does; Factorio drops clients that fall too
 
 | Variant | Host pacing | For | Against |
 |---|---|---|---|
-| **P1. Progress reports** | Each peer sends `TickDone{tick}` after each tick (10 small messages/s); the host runs its tick t only when every connected human peer reported >= t - D | Everyone stalls together, as Remake; the same data feeds the 15 s drop timer (8.2) and the adaptive D (8.4) | One message kind more, ~10 bytes x 10/s per peer |
+| **P1. Progress reports** | Each peer sends `TickDone{tick}` after each tick (10 small messages/s); the host runs its tick t only when every paced human peer reported >= t - D | Everyone stalls together, as Remake; the same data feeds the 15 s drop timer (8.2) and the adaptive D (8.4) | One message kind more, ~10 bytes x 10/s per peer |
 | P2. Host never waits | As today | No change | Unbounded lag for a slow peer; contradicts Remake's observable freeze |
 | P3. Piggyback on hash reports | Pacing from the 8.3 hash report every 10 ticks | No extra message | 1 s granularity; couples pacing to desync detection |
 
@@ -365,7 +366,8 @@ everyone freezes), as 0 A.D.'s server does; Factorio drops clients that fall too
 while tickCount <= D and without paced peers, `host.cpp:89-94`). `Host::receive` only raises a peer's mark
 (`host.cpp:75-79`). The pacing set is the peers registered `paced` (`Host::addPeer`): the remote human peers handed
 over at `MatchBegin`; the host's local player on loopback and the developer's stand-in are not in it, and
-`Host::peerLost` removes a peer. The gate lives in `host` (the 8.5 server reuses it).
+`Host::peerLost` removes a peer when the slot becomes Left. An Away slot stays in the gate. The gate lives in `host`
+(the 8.5 server reuses it).
 
 **`MatchPacer` (`src/game/src/match_pacer.hpp`).** The turn flow of one machine's match, free of rendering so a test
 runs a host and a guest against each other; a non-owning view that `GameSession::pacer()` builds where it is used.
@@ -397,7 +399,8 @@ ticks and the 15 s drop button (`match-network.md:34-37`) are 8.2.
 | Dedicated server executable, Linux gate | 8.5 | Host-from-game only |
 | LAN beacon, server list, bans by address | 8.5, 8.6 | Join by IP and port; a ban holds a `PeerId` (`LobbyRoom::addPeer` refuses a banned id, `lobby_room.cpp:66`), and ENet never reuses an id, so a banned player who reconnects gets a fresh id and is let in (Review S-m2; deferred to 8.5/8.6) |
 | Replays viewer, MP save, return-to-lobby vote, host-leave autosave | 8.7, 8.9 | Host keeps its command log as today |
-| Rejoin, spectators, map download, encryption, NAT | 8.8+ | A disconnected peer cannot come back |
+| Rejoin | 8.8 | Added by [ADR-0047](../decisions/0047-match-reconnect.md). |
+| Spectators, map download, encryption, NAT | 8.8+ | |
 
 ## 7. Module placement (Review M5)
 
@@ -427,9 +430,9 @@ All within overview.md (`docs/architecture/overview.md:46-58`): `data` deps `cor
    peer load it with one function, from one byte string that is also the replay's start; the snapshot carries the
    tick-0 state hash; the rules fingerprint is the only rules guard; the map hash is a ready condition and peers still
    need the map files for the look and texts.
-2. Reconnect (Design `:272-274`): a rejoining peer loads the host's snapshot of key k into `makeRulesWorld`, without
-   `assembleMatch`. A stall drops time, so Design collision 4 (`multiplayer.md:166`, "caps catch-up at 0.5 s") and
-   Reconnect (`:275`, "catches up at the catch-up cap") are wrong: the 8.8 rejoin needs its own catch-up.
+2. Reconnect is governed by [ADR-0047](../decisions/0047-match-reconnect.md). The same live process keeps its world
+   and resumes with the missing turns and resent intents. See [match-reconnect.md](match-reconnect.md) for the wire
+   protocol and sequence.
 3. Transport: peer events and RTT in `Transport`; `send` lanes = two reliable ENet channels; one message per packet;
    in network wiring one router per process is the only reader of an endpoint (dispatch table, section 1), and a
    networked `GameSession` reads only its own loopback (`Host::poll(endpoint)`); single-threaded servicing, no
@@ -442,14 +445,14 @@ All within overview.md (`docs/architecture/overview.md:46-58`): `data` deps `cor
    still pending at Start are disconnected with `GameInProgress`; `StartFailed` or a lost slot peer aborts with
    `StartAborted` (remove, then reopen); handover of the remote peers to `Host` at `MatchBegin`, the owner registered
    once by its own session.
-6. Pacing: `TickDone` every tick; the host runs only while every remote human reported `tickCount - D`; a lost peer
-   leaves the pacing set and its hand idles, undefeated (`HandLeft`); a stall drops time.
+6. Pacing: `TickDone` every tick. The host runs only while every paced human reported at least `tickCount - D`.
+   A stall drops time. See section 1 for how leaving or losing the link affects the pacing set.
 7. D: Remake's formula once at Start from the lobby's RTT samples, fixed for the match, 2 with one human; adaptive
    in 8.4. `MatchStart` carries D and the lobby's speed; the match's `Host` is built with that D and set to that speed
    (`Host::setSpeed`).
 8. ENet alone, `zpl-c` v2.7.3 at `0f2cd89ece8d2c626d5aaef3a748ea888de388d8`; compression in `data`, the snapshot in
    `content`, the start, routing and pacing in `host`. The snapshot is one deflated message, packets capped at 16 MB,
-   inflate at 64 MB, no own chunking; the 8.8 rejoin snapshot inherits these bounds.
+   inflate at 64 MB, no own chunking.
 9. The remote player's extra lag of section 5, as the owner answers question 1 (recommended: a deviation in 8.1).
 10. Guest mode: a guest's `GameSession` has no `Host`; its `MatchPacer` has the peer role (`src/game/src/match_pacer.hpp`):
     bundles are pushed in, `TurnInbox::ready` gates each tick, `TickDone` follows every tick. `RemoteLobby` is the only
@@ -462,7 +465,7 @@ The code slices of 8.1 (ENet and transport, wire v5, snapshot, router and join c
 listening, joiner, networked start and match) are built; the stage's status lives in `docs/status.md`, the code maps of
 each slice in `docs/recon/net8-recon/`. Still open from this plan, outside the stage: a `chore` that makes
 `tools/package.ps1` refuse a dirty tree (section 3), and the update of overview.md (`net`, `host`, `data`, `game`) and
-Design's Lobby and Reconnect sections, which do not yet describe this code.
+Design's Lobby section, which do not yet describe this code.
 
 ## 11. Open questions for the owner
 

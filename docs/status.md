@@ -53,7 +53,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
-| 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 4/5 | w toku |
+| 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 5/5 | ✓ |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 0/12 | |
 | 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu ([ustalenia](recon/phase8-recon/chat-lobby-vs-match.md)) | | 0/? | |
 
@@ -64,8 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.8d | 8.8 | Serwer dedykowany: Drop właściciela pokoju, bez automatycznego wyrzucania, koniec meczu po 60 s, gdy wszyscy ludzie są Away ([§9](design/match-reconnect.md#slice-88d-dedicated-server)) | 1600/450 | | | |
-| 8.8s | 8.8 | Dokumenty: sekcja „Reconnect” w [multiplayer.md](design/multiplayer.md) i [network-session.md](design/network-session.md) (gdzie mówi, że rozłączony gracz nie wraca, i opis snapshotu powrotu) zgodne z ADR-0047; tylko dokumenty | 400/80 | | | |
 | 8.9a | 8.9 | Kontener zapisu v9: blok meczu sieciowego ([§9](design/mp-save-lobby.md#89a-container-v9)) | 1300/400 | | | |
 | 8.9b | 8.9 | Host zapisuje mecz sieciowy do `SavesMP`, bez autozapisu w ticku 0 ([§9](design/mp-save-lobby.md#89b-host-saves-a-network-match)) | 1000/400 | | | |
 | 8.9c1 | 8.9 | Tryb zapisu w lobby: protokół i pokój ([§9](design/mp-save-lobby.md#89c1-lobby-save-mode-wire-and-room)) | 900/500 | | | |
@@ -89,7 +87,7 @@ Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
-rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN, prędkości x1/x3/x6/x10 oraz powrót gracza po utracie połączenia (host, protokół 12, gość i komunikaty).
+rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN, prędkości x1/x3/x6/x10 oraz powrót gracza po utracie połączenia (host, protokół 12, gość, komunikaty i serwer dedykowany).
 
 Praca z innego narzędzia nad 8.8 i 8.9a–i, od commitu z ADR-0047 i ADR-0048 (sesja 200) do `main`, do przejrzenia w
 sesji Claude przed 8.9j (wzorem [przeglądu 8.5e–8.6e](recon/phase8-audit-recon/ext-tool-review.md)).

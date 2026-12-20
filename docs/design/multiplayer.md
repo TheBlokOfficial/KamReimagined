@@ -90,15 +90,15 @@ The phase-10 AI plans from what it observes in `PlayerView`, not from what it se
 deadline; an intent not visible in the view after the deadline expires and is re-planned. Nothing is rejected by the
 host: a house site taken first by another player simply fails in the sim.
 
-**Room owner.** On a dedicated server the host is not a player, so lobby rights (map, slot kinds, kick, start, the
-drop button) belong to a room owner: the first human, passed on when they leave, as Remake (match-network.md:52-53).
-In solo and with a host from the game the room owner is the local player.
+**Room owner.** On a dedicated server the first human owns the room and controls the map, slot kinds, kick and
+start. See [Dedicated server](#dedicated-server) for ownership and Drop during a match. In solo and with a host from
+the game the room owner is the local player.
 
 **Authority sim.** The host runs its own `sim::World` through `content::runCommandTick` without a window, as
 `ScenarioRun` does (`src/content/src/scenario_run.cpp:74`; closure `host content ai sim data net core` has no platform,
-render or GL, recon server-build §1). It serves controllers (`src/host/src/controller_set.cpp`), hash comparison, reconnect
-snapshots and server saves. In solo the host shares the client's world (Q8) and is stepped by `GameSession` on the frame
-thread: each step is one `runCommandTick` whose `observe` hook runs today's per-tick presentation step
+render or GL, recon server-build §1). It serves controllers (`src/host/src/controller_set.cpp`), hash comparison, turn
+resends on reconnect and server saves. In solo the host shares the client's world (Q8) and is stepped by `GameSession`
+on the frame thread: each step is one `runCommandTick` whose `observe` hook runs today's per-tick presentation step
 (`game_session.cpp:103-126`); the host never runs a tick without it (M2). On a server the worlds are separate.
 
 **Modules (one ADR).** `net` already has a planned row (`docs/architecture/overview.md:51`, DEPS core, sim); its
@@ -265,8 +265,8 @@ phase 7; Remake's MP results tabs later. Rematch: "Back to lobby" from results k
 speed, and the start location each player chose before Start (Random stays Random, so the new seed reshuffles it),
 guests not ready, and draws a new seed at the next start (Remake has no rematch button; its MP route back is the vote save).
 The network never decides an outcome ([ADR-0044](../decisions/0044-match-outcome-only-from-sim.md); Remake defeats a
-dropped player with `gicGamePlayerDefeat`, match-end.md:57-62, we do not). A player lost by the timeout or dropped by the
-host leaves the turn gate; his hand stays in the world without orders and keeps its outcome. The host reports it with
+dropped player with `gicGamePlayerDefeat`, match-end.md:57-62, we do not). A player who leaves deliberately or is
+dropped leaves the turn gate. Their hand stays in the world without orders and keeps its outcome. The host reports it with
 `HandLeft{target}` (index 34, host-only, hand `kNoHand`, so it applies after every hand's commands), which only emits the
 "has quit" event, on the same tick on every machine. Surrender is `Surrender{}` (index 35, no fields), issued by the
 player's own hand: it sets Lost and shows "X was defeated!". Quit in multiplayer sends it, then leaves, so the log reads
@@ -274,12 +274,14 @@ player's own hand: it sets Lost and shows "X was defeated!". Quit in multiplayer
 
 ## Reconnect
 
-Phase 8. The host keeps the dropped slot for the match (Q10). A reconnecting peer loads the host's snapshot of key k into
-a rules world (`makeRulesWorld`, no `assembleMatch`; `world_save.cpp:529-550`), receives every sealed bundle with key ≥ k
-(M10) and catches up with its own rejoin catch-up, not the cap of collision 4 (ADR-0043,
-[network-session.md](network-session.md) section 9). There is no host migration (Q11; Remake passes the host to the first
-client, ADR-0030 checkpoint `:102-107`). When the host inside a game client leaves, every client writes an automatic
-save of the match at a drained point (as the MP save above); the match resumes by loading it under a new host.
+A timed-out slot becomes Away and stays in the turn gate. The match waits until the player returns or the host drops
+them. Drop is available after 15 s of waiting and is final for the match. The same live game process automatically
+rejoins its own slot using its rejoin key and keeps its world. The host resends missing sealed turns and the guest
+resends intents the host has yet to receive. Play then resumes at the normal pace. See
+[ADR-0047](../decisions/0047-match-reconnect.md) and [match-reconnect.md](match-reconnect.md).
+
+Recovery from a crashed or restarted process goes through an MP save and the lobby. If the host is lost, the players
+can load a guest's autosave under a new host (Q11). See [ADR-0048](../decisions/0048-mp-save-and-lobby-return.md).
 
 ## Dedicated server
 
@@ -288,8 +290,12 @@ Deviation [#101](deviations.md#d101). The server is a build of the host (see Arc
 - **One match per process, no rooms.** A server process holds one lobby and one match. Remake's multi-room server (up
   to 16 rooms) is not reproduced, and rooms are removed from every place that offers them today. Several matches mean
   several processes.
-- **Room owner.** As described under Architecture: the first human is the owner; when they leave, ownership passes to
-  the next human.
+- **Room owner.** In the lobby, ownership passes to the next human when the owner leaves. During a match, ownership
+  passes to the next Connected human when the owner goes Away or Left. If all remaining humans are Away, the first
+  successful return fills the vacancy. A Connected owner keeps ownership when another player returns.
+- **Waiting and Drop.** The server accepts Drop only from the current room owner and only for a hand it has waited on
+  for at least 15 s. When all remaining humans are Away, the server ends the match as deserted at 60 s unless someone
+  returns before the deadline.
 - **Announcing.** The server announces itself in the in-game server list. Games created locally by a player announce
   there too. The list has no source today; the LAN beacon (net module) is that source and is best built right after
   the server.
