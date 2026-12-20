@@ -257,6 +257,7 @@ kr_add_tests(host
         host/scheduler_test.cpp
         host/host_clock_test.cpp
         host/host_pacing_test.cpp
+        host/host_rejoin_test.cpp
         host/host_hash_test.cpp
         host/input_delay_test.cpp
         host/join_check_test.cpp

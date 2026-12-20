@@ -17,12 +17,8 @@ namespace kr::host {
     }
 
     void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced) {
-        m_peers.push_back({.transport = &transport,
-                           .id = peer,
-                           .hand = hand,
-                           .paced = paced,
-                           .lost = false,
-                           .ticksDone = 0});
+        m_peers.push_back(
+            {.transport = &transport, .id = peer, .hand = hand, .paced = paced, .ticksDone = 0});
     }
 
     const Host::Peer* Host::findPeer(const net::Transport* transport, net::PeerId id) const noexcept {
@@ -70,10 +66,11 @@ namespace kr::host {
 
     void Host::receive(net::PeerId peer, const net::Message& message) {
         Peer* sender = findPeer(peer);
-        if (sender != nullptr && !sender->lost) {
+        if (sender != nullptr && sender->state == SlotState::Connected) {
             if (const auto* done = std::get_if<net::TickDone>(&message); done != nullptr && sender->paced) {
                 // Reports may arrive out of order or repeat; the gate only ever needs the highest one.
                 sender->ticksDone = std::max(sender->ticksDone, done->ticks);
+                pruneTurnRing();
                 return;
             }
             if (const auto* state = std::get_if<net::StateHash>(&message);
@@ -92,9 +89,15 @@ namespace kr::host {
                 return;
             }
             const auto* intent = std::get_if<net::Intent>(&message);
-            if (intent != nullptr && sender->hand != sim::kNoHand && !isHostOnly(intent->command)) {
-                m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
-                return;
+            if (intent != nullptr && sender->hand != sim::kNoHand) {
+                if (intent->clientSeq != net::kNoSeq &&
+                    (sender->lastIntentSeq == net::kNoSeq || sender->lastIntentSeq < intent->clientSeq)) {
+                    sender->lastIntentSeq = intent->clientSeq;
+                }
+                if (!isHostOnly(intent->command)) {
+                    m_scheduler.submit(sender->hand, intent->clientSeq, intent->command);
+                    return;
+                }
             }
         }
         ++m_dropped;
@@ -107,13 +110,13 @@ namespace kr::host {
         const net::DesyncNotice notice{
             .ticks = own.ticks, .hostHash = own.hash, .peer = peer, .peerHash = peerHash};
         m_desyncs.push_back(notice);
-        if (m_frozen) {
+        if (desynced()) {
             return; // the peers were told of the first mismatch; a later one only goes to the log
         }
-        m_frozen = true;
+        m_firstDesync = notice;
         const std::vector<std::byte> bytes = net::encodeMessage(notice);
         for (const Peer& target : m_peers) {
-            if (!target.lost) {
+            if (target.state == SlotState::Connected) {
                 static_cast<void>(target.transport->send(target.id, bytes));
             }
         }
@@ -144,23 +147,21 @@ namespace kr::host {
     }
 
     bool Host::mayRun(std::uint64_t tickCount) const noexcept {
-        if (m_frozen) {
+        if (desynced()) {
             return false;
         }
         const std::uint64_t delay = m_scheduler.delay();
         return tickCount <= delay || std::ranges::all_of(m_peers, [&](const Peer& peer) {
-                   return !peer.paced || peer.lost || peer.ticksDone >= tickCount - delay;
+                   return !peer.paced || peer.state == SlotState::Left || peer.ticksDone >= tickCount - delay;
                });
     }
 
     std::vector<LostPeer> Host::waitedPeers(std::uint64_t tickCount) const {
         std::vector<LostPeer> waited;
         const std::uint64_t delay = m_scheduler.delay();
-        if (tickCount <= delay) {
-            return waited;
-        }
         for (const Peer& peer : m_peers) {
-            if (peer.paced && !peer.lost && peer.ticksDone < tickCount - delay) {
+            if (peer.state == SlotState::Away || (peer.state == SlotState::Connected && peer.paced &&
+                                                  tickCount > delay && peer.ticksDone < tickCount - delay)) {
                 waited.push_back({.peer = peer.id, .hand = peer.hand});
             }
         }
@@ -168,21 +169,72 @@ namespace kr::host {
     }
 
     void Host::announceWaiting(std::span<const std::uint8_t> hands) {
-        const std::vector<std::byte> bytes =
-            net::encodeMessage(net::Waiting{.hands = std::vector<std::uint8_t>(hands.begin(), hands.end())});
+        m_waiting.hands.assign(hands.begin(), hands.end());
+        const std::vector<std::byte> bytes = net::encodeMessage(m_waiting);
         for (const Peer& peer : m_peers) {
-            if (!peer.lost) {
+            if (peer.state == SlotState::Connected) {
                 static_cast<void>(peer.transport->send(peer.id, bytes));
             }
         }
     }
 
-    bool Host::peerLost(net::PeerId peer) {
-        Peer* lost = findPeer(peer);
-        if (lost == nullptr || lost->lost) {
+    SlotState Host::slotState(std::uint8_t hand) const noexcept {
+        const auto found = std::ranges::find(m_peers, hand, &Peer::hand);
+        return hand == sim::kNoHand || found == m_peers.end() ? SlotState::Left : found->state;
+    }
+
+    bool Host::markAway(net::PeerId peer) {
+        Peer* slot = findPeer(peer);
+        if (slot == nullptr || slot->hand == sim::kNoHand || slot->state != SlotState::Connected) {
             return false;
         }
-        lost->lost = true;
+        slot->state = SlotState::Away;
+        return true;
+    }
+
+    std::optional<std::uint32_t> Host::rebind(net::PeerId oldPeer, net::PeerId newPeer,
+                                              std::uint64_t nextKey) {
+        Peer* slot = findPeer(oldPeer);
+        if (slot == nullptr || slot->hand == sim::kNoHand || slot->state == SlotState::Left ||
+            findPeer(newPeer) != nullptr || nextKey < ringLowKey() || nextKey > m_scheduler.firstOpenKey()) {
+            return std::nullopt;
+        }
+        if (slot->state == SlotState::Connected && m_owner == oldPeer) {
+            m_owner = newPeer;
+        }
+        slot->id = newPeer;
+        slot->state = SlotState::Connected;
+        // A returner with no missing turns may have no further TickDone to send until the host runs again.
+        slot->ticksDone = std::max(slot->ticksDone, nextKey);
+        pruneTurnRing();
+        return slot->lastIntentSeq;
+    }
+
+    void Host::resend(net::PeerId peer, std::uint64_t nextKey) const {
+        const Peer* slot = findPeer(nullptr, peer);
+        if (slot == nullptr || slot->state != SlotState::Connected) {
+            return;
+        }
+        for (const SealedTurn& turn : m_turnRing) {
+            if (turn.key >= nextKey) {
+                sendTurn(*slot, turn);
+            }
+        }
+        static_cast<void>(slot->transport->send(peer, net::encodeMessage(m_waiting)));
+        static_cast<void>(slot->transport->send(
+            peer, net::encodeMessage(net::GameSpeed{.tenths = static_cast<std::uint8_t>(speed())})));
+        if (m_firstDesync) {
+            static_cast<void>(slot->transport->send(peer, net::encodeMessage(*m_firstDesync)));
+        }
+    }
+
+    bool Host::peerLost(net::PeerId peer) {
+        Peer* lost = findPeer(peer);
+        if (lost == nullptr || lost->state == SlotState::Left) {
+            return false;
+        }
+        lost->state = SlotState::Left;
+        pruneTurnRing();
         m_lost.push_back({.peer = lost->id, .hand = lost->hand});
         if (lost->hand != sim::kNoHand) {
             // Through the turns, so every peer still in the match reports the departure in the same tick.
@@ -216,26 +268,51 @@ namespace kr::host {
         m_scheduler.submit(issued.hand, net::kNoSeq, issued.command);
     }
 
+    void Host::sendTurn(const Peer& peer, const SealedTurn& turn) {
+        net::TurnBundle bundle{.key = turn.key, .commands = {}, .ackSeqs = {}};
+        for (const SealedCommand& command : turn.commands) {
+            bundle.commands.push_back(command.issued);
+            bundle.ackSeqs.push_back(command.issued.hand == peer.hand ? command.clientSeq : net::kNoSeq);
+        }
+        static_cast<void>(peer.transport->send(peer.id, net::encodeMessage(bundle)));
+    }
+
+    std::uint64_t Host::ringLowKey() const noexcept {
+        return m_turnRing.empty() ? m_scheduler.firstOpenKey() : m_turnRing.front().key;
+    }
+
+    std::uint64_t Host::pruneTurnRing() {
+        const std::uint64_t firstOpen = m_scheduler.firstOpenKey();
+        std::uint64_t keepFrom = firstOpen;
+        for (const Peer& peer : m_peers) {
+            if (peer.paced && peer.state != SlotState::Left) {
+                keepFrom = std::min(keepFrom, peer.ticksDone);
+            }
+        }
+        // The gate bounds a legitimate gap even across a delay change. Cap it independently of callers
+        // driving seal() far ahead of their current tick.
+        constexpr std::uint64_t capacity = 2 * net::kMaxInputDelay + 1;
+        keepFrom = std::max(keepFrom, firstOpen - std::min(firstOpen, capacity));
+        while (!m_turnRing.empty() && m_turnRing.front().key < keepFrom) {
+            m_turnRing.pop_front();
+        }
+        return keepFrom;
+    }
+
     std::vector<SealedTurn> Host::seal(std::uint64_t nextKey) {
-        if (m_frozen) {
+        if (desynced()) {
             return {};
         }
         std::vector<SealedTurn> sealed = m_scheduler.sealThrough(nextKey);
+        const std::uint64_t keepFrom = pruneTurnRing();
         for (const SealedTurn& turn : sealed) {
-            net::TurnBundle bundle{.key = turn.key, .commands = {}, .ackSeqs = {}};
-            for (const SealedCommand& command : turn.commands) {
-                bundle.commands.push_back(command.issued);
-            }
             for (const Peer& peer : m_peers) {
-                if (peer.lost) {
-                    continue;
+                if (peer.state == SlotState::Connected) {
+                    sendTurn(peer, turn);
                 }
-                bundle.ackSeqs.clear();
-                for (const SealedCommand& command : turn.commands) {
-                    bundle.ackSeqs.push_back(command.issued.hand == peer.hand ? command.clientSeq
-                                                                              : net::kNoSeq);
-                }
-                static_cast<void>(peer.transport->send(peer.id, net::encodeMessage(bundle)));
+            }
+            if (turn.key >= keepFrom) {
+                m_turnRing.push_back(turn);
             }
         }
         return sealed;
@@ -253,7 +330,7 @@ namespace kr::host {
         // A lost peer's hand stays Playing (leaving decides no outcome), so the peer itself is what stops it
         // from counting.
         return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world](const Peer& peer) {
-            return peer.hand != sim::kNoHand && !peer.lost &&
+            return peer.hand != sim::kNoHand && peer.state != SlotState::Left &&
                    (world == nullptr || world->handOutcome(peer.hand) == sim::HandOutcome::Playing);
         }));
     }
@@ -285,7 +362,7 @@ namespace kr::host {
             const std::vector<std::byte> bytes =
                 net::encodeMessage(net::GameSpeed{.tenths = static_cast<std::uint8_t>(tenths)});
             for (const Peer& registered : m_peers) {
-                if (!registered.lost) {
+                if (registered.state == SlotState::Connected) {
                     static_cast<void>(registered.transport->send(registered.id, bytes));
                 }
             }

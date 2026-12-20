@@ -21,6 +21,9 @@ namespace kr::host {
     // the local hand's mission result. Results: the results page opened from the match.
     enum class PauseSource : std::uint8_t { Key, Hold, Results, Count };
 
+    // A match slot with a live link, held for a returning player, or permanently vacated.
+    enum class SlotState : std::uint8_t { Connected, Away, Left };
+
     // The game speed of x1, in tenths of a multiplier.
     inline constexpr int kNormalSpeed = 10;
 
@@ -36,10 +39,10 @@ namespace kr::host {
     };
 
     // The match's authority over commands (ADR-0041): takes the peers' intents, stamps each with the hand of
-    // the peer that sent it, never one from the message, and sends every sealed turn to every peer. It owns
-    // no world: whoever ticks the world calls seal() before each tick, then ticks only while mayRun() holds,
-    // and enqueues the bundle it receives. Not sim state; deterministic for the same peers and the same
-    // messages in the same order.
+    // the peer that sent it, never one from the message, and sends every sealed turn to connected peers. It
+    // owns no world: whoever ticks the world calls seal() before each tick, then ticks only while mayRun()
+    // holds, and enqueues the bundle it receives. Not sim state; deterministic for the same peers and the
+    // same messages in the same order.
     class Host {
     public:
         explicit Host(TurnScheduler scheduler = TurnScheduler{}) : m_scheduler(scheduler) {}
@@ -62,8 +65,8 @@ namespace kr::host {
         // peer raises the ticks it reported, never lowers them; a StateHash from a paced peer is compared
         // with the host's own hash of that tick, or kept until recordHash() gives it (never more than
         // kMaxPendingHashes, oldest dropped) and ignored when the tick is older than the ring. Dropped:
-        // anything from an unregistered or a lost peer, an Intent from a receive-only peer, a TickDone from a
-        // peer that is not paced, a terrain edit (a local tool outside matches), a HandLeft (the host's
+        // anything from a peer without a connected slot, an Intent from a receive-only peer, a TickDone from
+        // a peer that is not paced, a terrain edit (a local tool outside matches), a HandLeft (the host's
         // own) and every message kind a peer does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
 
@@ -73,13 +76,32 @@ namespace kr::host {
         // gated host still seals the turns its peers wait for.
         [[nodiscard]] bool mayRun(std::uint64_t tickCount) const noexcept;
 
-        // The peers mayRun(tickCount) waits for: paced, not lost and behind tickCount - D, in registration
-        // order; empty exactly when mayRun() holds.
+        // The hands to show on the wait overlay: Away slots and Connected peers behind the turn gate, in
+        // registration order.
         [[nodiscard]] std::vector<LostPeer> waitedPeers(std::uint64_t tickCount) const;
 
-        // Tells every peer that is not lost which hands this host waits for (net::Waiting); empty ends the
-        // wait. Each hand must be below sim::kMaxPlayers. Not simulation state.
+        // Remembers the given wait list and sends it to Connected peers (net::Waiting); empty ends the wait.
+        // Each hand must be below sim::kMaxPlayers. Not simulation state.
         void announceWaiting(std::span<const std::uint8_t> hands);
+
+        // Returns the state of a human slot, or Left if the hand was never registered. Not simulation state.
+        [[nodiscard]] SlotState slotState(std::uint8_t hand) const noexcept;
+
+        // Holds a Connected human slot for return, keeping its peer id and place in the gate. Returns false
+        // for an unknown peer, an observer, or a slot already Away or Left.
+        bool markAway(net::PeerId peer);
+
+        // Moves a Connected or Away human slot to a fresh peer id on the same transport, raising its progress
+        // to at least nextKey. Returns the highest intent number received for the slot (kNoSeq before any).
+        // Returns nullopt without changing the slot for an invalid peer or a key outside the kept interval.
+        [[nodiscard]] std::optional<std::uint32_t> rebind(net::PeerId oldPeer, net::PeerId newPeer,
+                                                          std::uint64_t nextKey);
+        // After a successful rebind, send the acceptance on the wire, then call this with the new peer id
+        // and the same nextKey before processing more reports or sealing turns. Sends the kept turns at or
+        // above nextKey, the wait list, speed and any desync notice. An unconnected peer gets nothing.
+        void resend(net::PeerId peer, std::uint64_t nextKey) const;
+        // The lowest kept turn key, or the scheduler's first open key when there are no kept turns.
+        [[nodiscard]] std::uint64_t ringLowKey() const noexcept;
 
         // The peer `peer` left the match: it leaves the pacing, its later messages are dropped and no turn
         // is sent to it any more. A player peer's hand is not defeated (the network never decides an
@@ -104,8 +126,8 @@ namespace kr::host {
         // no client number. A terrain edit and a HandLeft are dropped, as from a peer.
         void submitController(const sim::IssuedCommand& issued);
 
-        // TurnScheduler::sealThrough(nextKey), each sealed turn sent to every peer as a TurnBundle whose
-        // acks carry the client numbers of that peer's hand only. Returns the sealed turns.
+        // TurnScheduler::sealThrough(nextKey), each sealed turn sent to Connected peers as a TurnBundle
+        // whose acks carry the client numbers of that peer's hand only. Returns the sealed turns.
         std::vector<SealedTurn> seal(std::uint64_t nextKey);
 
         // seal() even while held, the hold kept: a save made during a pause still seals the intents in
@@ -126,7 +148,7 @@ namespace kr::host {
         bool requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world);
         // Sets the game speed to `tenths` of a multiplier (10 = x1), 1..255. Refused unless `peer` is the
         // owner, so a guest cannot change it; the host's change holds with any number of humans. A changed
-        // speed is sent to every peer that is not lost (net::GameSpeed), so each paces its loop by it. True
+        // speed is sent to every Connected peer (net::GameSpeed), so each paces its loop by it. True
         // when the speed is now `tenths`.
         bool requestSpeed(net::PeerId peer, int tenths);
         // Sets the game speed to `tenths` without the owner and human gates of requestSpeed(), for the
@@ -154,10 +176,10 @@ namespace kr::host {
         [[nodiscard]] bool hasPacedPeers() const noexcept {
             return std::ranges::any_of(m_peers, [](const Peer& peer) { return peer.paced; });
         }
-        // True from the first mismatch on: that mismatch was sent to every peer that is not lost as a
+        // True from the first mismatch on: that mismatch was sent to every Connected peer as a
         // DesyncNotice, and the host seals no turn (seal(), sealNow()) and lets no tick run (mayRun()) any
         // more. Final for the match.
-        [[nodiscard]] bool desynced() const noexcept { return m_frozen; }
+        [[nodiscard]] bool desynced() const noexcept { return m_firstDesync.has_value(); }
 
         // How many ticks apart whoever ticks the world calls adjustDelay(): every tick count divisible by it,
         // Remake's 4 s at x1.
@@ -190,12 +212,15 @@ namespace kr::host {
             net::PeerId id;
             std::uint8_t hand;
             bool paced;
-            bool lost;
+            SlotState state = SlotState::Connected;
             std::uint64_t ticksDone; // the highest TickDone a paced peer reported
+            std::uint32_t lastIntentSeq = net::kNoSeq;
         };
 
         [[nodiscard]] const Peer* findPeer(const net::Transport* transport, net::PeerId id) const noexcept;
         [[nodiscard]] Peer* findPeer(net::PeerId id) noexcept;
+        static void sendTurn(const Peer& peer, const SealedTurn& turn);
+        std::uint64_t pruneTurnRing();
         void pollEndpoint(net::Transport& endpoint);
         // The peers still in the match that play a hand; with `world`, only those whose hand still plays on
         // it.
@@ -219,7 +244,9 @@ namespace kr::host {
         std::deque<OwnHash> m_ownHashes; // oldest first
         std::vector<PendingHash> m_pendingHashes;
         std::vector<net::DesyncNotice> m_desyncs;
-        bool m_frozen = false;
+        std::optional<net::DesyncNotice> m_firstDesync;
+        std::deque<SealedTurn> m_turnRing;
+        net::Waiting m_waiting{};
         std::vector<Peer> m_peers;    // in registration order, which is the order turns are sent in
         std::vector<LostPeer> m_lost; // not yet taken
         ControllerSet m_controllers;
