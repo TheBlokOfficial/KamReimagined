@@ -468,6 +468,8 @@ namespace kr::menu {
         // The fields start from the remembered values, so what was typed and not kept is gone.
         tree.setEditText(m_playerName, m_remembered.playerName);
         m_windows.setFields(tree, m_remembered);
+        // A join through the Find window leaves it open, so it must be closed on re-entering the page.
+        m_windows.close(tree);
         setStatus(tree, m_readyText, kGreen, false);
         refresh(tree);
     }
