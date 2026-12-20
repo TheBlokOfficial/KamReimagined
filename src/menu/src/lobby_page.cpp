@@ -168,6 +168,7 @@ namespace kr::menu {
         m_chat->showLatest(tree);
         refreshStart(tree);
         refreshDownload(tree);
+        m_setupPanel->showOccupants(m_playersModel);
     }
 
     LobbyRole LobbyPage::roleOf(const LobbyPlayers& players) noexcept {
@@ -214,6 +215,17 @@ namespace kr::menu {
                                    done, total);
     }
 
+    PlayersEvent LobbyPage::markerEvent(ui::UiTree& tree, const ui::UiUpdate& update) {
+        const std::optional<int> location = m_setupPanel->clickedLocation(tree, update);
+        const int row = m_playersModel.myRow;
+        // The marker asks what the row's location drop-down would for the same choice.
+        if (!location || !locationDropEnabled(m_playersModel, m_role == LobbyRole::Host, row) ||
+            m_playersModel.slots[static_cast<std::size_t>(row)].location == *location) {
+            return {};
+        }
+        return {PlayersEventKind::Location, row, *location};
+    }
+
     void LobbyPage::refreshStart(ui::UiTree& tree) {
         if (m_role == LobbyRole::Host) {
             tree.control(m_start).enabled = canStartMatch(m_playersModel, m_setupPanel->selectedMap());
@@ -238,6 +250,7 @@ namespace kr::menu {
         showRoomSetup(tree);
         refreshStart(tree);
         refreshDownload(tree);
+        m_setupPanel->showOccupants(m_playersModel);
     }
 
     LobbyAction LobbyPage::update(ui::UiTree& tree, const platform::Input& input,
@@ -309,8 +322,11 @@ namespace kr::menu {
                                       .value = m_setupPanel->setup().speedAfterPt,
                                       .chatMode = ChatMode::All});
             }
-            if (const PlayersEvent event = m_playersView->update(tree, update);
-                event.kind != PlayersEventKind::None && !handlePlayerMenu(tree, event)) {
+            PlayersEvent event = m_playersView->update(tree, update);
+            if (event.kind == PlayersEventKind::None) {
+                event = markerEvent(tree, update);
+            }
+            if (event.kind != PlayersEventKind::None && !handlePlayerMenu(tree, event)) {
                 // The control that moved goes back to the model until the room's state answers.
                 m_requests.push_back({.kind = LobbyRequest::Kind::Players,
                                       .players = event,
@@ -320,6 +336,7 @@ namespace kr::menu {
                 m_playersView->show(tree, m_playersModel, host);
             }
             refreshStart(tree);
+            m_setupPanel->showOccupants(m_playersModel);
             if (std::optional<ChatPanel::Post> post =
                     m_chat->update(tree, input, update, m_playersModel, tree.nowMs())) {
                 m_requests.push_back({.kind = LobbyRequest::Kind::Chat,
@@ -381,8 +398,11 @@ namespace kr::menu {
             }
             m_playersView->show(tree, m_playersModel, host);
         }
-        if (const PlayersEvent event = m_playersView->update(tree, update);
-            event.kind != PlayersEventKind::None && !handlePlayerMenu(tree, event)) {
+        PlayersEvent event = m_playersView->update(tree, update);
+        if (event.kind == PlayersEventKind::None) {
+            event = markerEvent(tree, update);
+        }
+        if (event.kind != PlayersEventKind::None && !handlePlayerMenu(tree, event)) {
             // Shown again even when refused, so the control that moved goes back to the model.
             if (event.kind == PlayersEventKind::Spectators && event.value == 0 &&
                 spectatorCount(m_playersModel) > 0) {
@@ -392,6 +412,7 @@ namespace kr::menu {
             m_playersView->show(tree, m_playersModel, host);
         }
         refreshStart(tree);
+        m_setupPanel->showOccupants(m_playersModel);
         static_cast<void>(m_chat->update(tree, input, update, m_playersModel, tree.nowMs()));
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {

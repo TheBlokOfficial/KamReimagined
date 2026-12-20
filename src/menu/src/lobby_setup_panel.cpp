@@ -30,6 +30,7 @@ namespace kr::menu {
         constexpr int kPreviewViewX = 39;
         constexpr int kPreviewViewY = 4;
         constexpr int kPreviewSize = 191;
+        constexpr std::uint8_t kFreeMarkerAlpha = 0x7F; // Remake paints a free location $7F000000
         // The transfer panel takes the preview panel's place; its button and bar share one spot.
         constexpr int kTransferButtonHeight = 30;
         constexpr int kTransferBarHeight = 24;
@@ -107,6 +108,7 @@ namespace kr::menu {
         tree.addBevel({kPreviewBevelX, 0, kPreviewBevelSize, kPreviewBevelSize}, m_previewPanel);
         m_previewView =
             tree.addMinimap({kPreviewViewX, kPreviewViewY, kPreviewSize, kPreviewSize}, m_previewPanel);
+        tree.control(m_previewView).interactive = true; // reports the click that picks a location marker
         m_transferPanel = tree.addPanel({0, kPreviewPanelY, kPreviewPanelWidth, kPreviewPanelHeight}, panel);
         tree.control(m_transferPanel).visible = false;
         m_downloadButton = tree.addMenuButton({kMargin, 0, kRadioWidth, kTransferButtonHeight},
@@ -292,6 +294,7 @@ namespace kr::menu {
     void LobbySetupPanel::showPreview(ui::UiTree& tree) {
         tree.control(m_previewPanel).visible = false;
         tree.control(m_previewView).visible = false;
+        m_preview = {};
         const content::MapEntry* entry = selectedMap();
         if (entry == nullptr) {
             return;
@@ -313,15 +316,69 @@ namespace kr::menu {
         if (preview.image.rgba.empty()) {
             return;
         }
+        m_locationColors = colors;
         for (std::size_t loc = 0; loc < locations.size() && loc < preview.starts.size(); ++loc) {
             const std::optional<content::MapPreviewTile>& start = preview.starts[loc];
             if (locations[loc].canBeHuman && start && (start->x != 0 || start->y != 0)) {
-                preview.image.markers.push_back({*start, colors[loc], static_cast<int>(loc)});
+                preview.image.markers.push_back(
+                    {*start, data::Rgb8{0, 0, 0}, static_cast<int>(loc), kFreeMarkerAlpha, 0});
             }
         }
+        m_preview = preview.image;
         m_pendingPreview = std::move(preview.image);
         tree.control(m_previewPanel).visible = true;
         tree.control(m_previewView).visible = true;
+    }
+
+    void LobbySetupPanel::showOccupants(const LobbyPlayers& players) {
+        if (m_preview.markers.empty()) {
+            return;
+        }
+        std::vector<content::MapPreviewMarker> markers = m_preview.markers;
+        for (content::MapPreviewMarker& marker : markers) {
+            const auto holder = std::ranges::find_if(players.slots, [&](const LobbySlot& slot) {
+                return slot.kind != LobbySlotKind::Open && slot.kind != LobbySlotKind::Closed &&
+                       !slot.spectator && slot.location == marker.location + 1;
+            });
+            if (holder == players.slots.end()) {
+                marker.color = {0, 0, 0};
+                marker.alpha = kFreeMarkerAlpha;
+                marker.team = 0;
+                continue;
+            }
+            // A player who left his colour random has none yet, so his location keeps the map's.
+            marker.color = holder->colorAbgr != 0
+                               ? data::Rgb8{static_cast<std::uint8_t>(holder->colorAbgr & 0xFFU),
+                                            static_cast<std::uint8_t>((holder->colorAbgr >> 8) & 0xFFU),
+                                            static_cast<std::uint8_t>((holder->colorAbgr >> 16) & 0xFFU)}
+                               : m_locationColors[static_cast<std::size_t>(marker.location)];
+            marker.alpha = 255;
+            marker.team = holder->team;
+        }
+        const bool same =
+            std::ranges::equal(markers, m_preview.markers,
+                               [](const content::MapPreviewMarker& a, const content::MapPreviewMarker& b) {
+                                   return a.color.r == b.color.r && a.color.g == b.color.g &&
+                                          a.color.b == b.color.b && a.alpha == b.alpha && a.team == b.team;
+                               });
+        if (!same) {
+            m_preview.markers = std::move(markers);
+            m_pendingPreview = m_preview;
+        }
+    }
+
+    std::optional<int> LobbySetupPanel::clickedLocation(ui::UiTree& tree, const ui::UiUpdate& update) const {
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.button == platform::MouseButton::Left && click.control == m_previewView) {
+                const ui::Box box = tree.absoluteBox(m_previewView);
+                if (const std::optional<int> loc =
+                        content::markerAt(m_preview, kPreviewSize, content::kMapPreviewMarkerRadius,
+                                          click.x - box.x, click.y - box.y)) {
+                    return *loc + 1;
+                }
+            }
+        }
+        return std::nullopt;
     }
 
     void LobbySetupPanel::refill(ui::UiTree& tree) {
