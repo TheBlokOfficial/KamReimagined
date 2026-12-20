@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 16;
+    inline constexpr std::uint8_t kProtocolVersion = 17;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -171,11 +171,13 @@ namespace kr::net {
         LobbyState state;
     };
 
-    // A chat line relayed by the host; `senderRow` is the sender's slot.
+    // A chat line relayed by the host; `senderRow` is the sender's slot, `target` the whispered row (read
+    // for Whisper only).
     struct LobbyChatLine {
         std::uint8_t senderRow = 0;
         LobbyChatMode mode = LobbyChatMode::All;
         std::string text{};
+        std::uint8_t target = 0;
     };
 
     // One slot of the started match, Random locations resolved. `hand` is the hand `peer` controls (Human
@@ -347,11 +349,13 @@ namespace kr::net {
 
     enum class PeerPresence : std::uint8_t { Lost, Returned, Left };
 
-    // A human slot's link status and the room owner's hand after the change (sim::kNoHand if none).
+    // A human slot's link status and the room owner's hand after the change (sim::kNoHand if none). `dropped`
+    // marks a Left caused by the host dropping the peer, as opposed to a quit.
     struct PeerStatus {
         std::uint8_t hand = 0;
         PeerPresence status = PeerPresence::Lost;
         std::uint8_t owner = sim::kNoHand;
+        bool dropped = false;
     };
 
     // The room owner asks the dedicated server to drop a waited-on hand.

@@ -254,6 +254,10 @@ namespace kr::net {
             }
             line.mode = readEnum(reader, LobbyChatMode::Whisper);
             line.text = readText(reader);
+            line.target = reader.readU8();
+            if (line.target >= kMaxLobbySlots) {
+                reader.fail(core::ReadError::InvalidValue);
+            }
             if (!reader.ok() || reader.remaining() != 0) {
                 return std::nullopt;
             }
@@ -466,6 +470,7 @@ namespace kr::net {
             writer.writeU8(line->senderRow);
             writer.writeU8(static_cast<std::uint8_t>(line->mode));
             writer.writeString(line->text);
+            writer.writeU8(line->target);
         } else if (const auto* start = std::get_if<MatchStart>(&message)) {
             writer.writeString(start->mapKey);
             writer.writeU32(start->mapHash);
@@ -546,6 +551,7 @@ namespace kr::net {
             writer.writeU8(status->hand);
             writer.writeU8(static_cast<std::uint8_t>(status->status));
             writer.writeU8(status->owner);
+            writer.writeU8(status->dropped ? 1 : 0);
         } else if (const auto* drop = std::get_if<DropRequest>(&message)) {
             writer.writeU8(drop->hand);
         } else if (const auto* vote = std::get_if<VoteState>(&message)) {
@@ -655,7 +661,8 @@ namespace kr::net {
         case 24: {
             const PeerStatus status{.hand = reader.readU8(),
                                     .status = readEnum(reader, PeerPresence::Left),
-                                    .owner = reader.readU8()};
+                                    .owner = reader.readU8(),
+                                    .dropped = reader.readU8() != 0};
             if (status.hand >= sim::kMaxPlayers ||
                 (status.owner >= sim::kMaxPlayers && status.owner != sim::kNoHand)) {
                 return std::nullopt;

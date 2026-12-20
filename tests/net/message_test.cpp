@@ -292,6 +292,7 @@ namespace {
                 LobbyStateMsg{.state = sampleLobbyState()},
                 LobbyStateMsg{},
                 LobbyChatLine{.senderRow = 1, .mode = LobbyChatMode::Team, .text = "go"},
+                LobbyChatLine{.senderRow = 1, .mode = LobbyChatMode::Whisper, .text = "psst", .target = 3},
                 sampleMatchStart(),
                 MatchStart{}};
     }
@@ -528,6 +529,7 @@ TEST_CASE("a speed step, location, hand or sender row out of range is refused", 
     CHECK(decodeMessage(bytesOf(LobbyChatLine{.senderRow = lastRow})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.senderRow = lastRow + 1})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.senderRow = 255})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(LobbyChatLine{.target = lastRow + 1})).has_value());
 }
 
 TEST_CASE("a message of another protocol version is refused", "[net]") {
@@ -563,7 +565,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(VoteReturn{})[1] == std::byte{26});
     CHECK(bytesOf(VoteState{})[1] == std::byte{27});
     CHECK(bytesOf(ReturnToLobby{})[1] == std::byte{28});
-    CHECK(kProtocolVersion == 16);
+    CHECK(kProtocolVersion == 17);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -674,6 +676,7 @@ TEST_CASE("rejoin messages preserve fields and reject invalid framing, enums and
         roundTrip(PeerStatus{.hand = 1, .status = presence, .owner = kr::sim::kNoHand});
     }
     roundTrip(PeerStatus{.hand = 1, .status = PeerPresence::Returned, .owner = 2});
+    roundTrip(PeerStatus{.hand = 1, .status = PeerPresence::Left, .owner = 2, .dropped = true});
     roundTrip(DropRequest{.hand = kr::sim::kMaxPlayers - 1});
     CHECK_FALSE(decodeMessage(bytesOf(RejoinRefused{static_cast<RejoinRefusedReason>(3)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(PeerStatus{.status = static_cast<PeerPresence>(3)})).has_value());
