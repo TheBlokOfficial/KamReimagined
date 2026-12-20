@@ -395,6 +395,37 @@ TEST_CASE("a remote lobby keeps only the running start's snapshot and begins onl
     CHECK_FALSE(lobby.starting());
 }
 
+TEST_CASE("a remote lobby sends drop requests for the match owner only", "[game][join][lobby]") {
+    auto fake = std::make_unique<FakeTransport>();
+    FakeTransport* transport = fake.get();
+    game::RemoteLobby lobby = seatedLobby(std::move(fake));
+    const bool ownsAtBegin = GENERATE(false, true);
+    auto state = seatedState(2);
+    state.owner = ownsAtBegin ? kGuestId : kOwner;
+    transport->feedMessage(kHost, net::LobbyStateMsg{.state = state});
+    beginGuestMatch(lobby, *transport);
+    CHECK(lobby.ownsMatch() == ownsAtBegin);
+
+    transport->feedMessage(kHost, net::Waiting{.hands = {0}});
+    transport->feedMessage(kHost, net::PeerStatus{.hand = 0, .status = net::PeerPresence::Lost, .owner = 1});
+    static_cast<void>(lobby.poll());
+    CHECK(lobby.takeStatus().size() == 1);
+    CHECK(lobby.ownsMatch());
+    lobby.requestDrop(2);
+    CHECK(transport->sentOf<net::DropRequest>().empty());
+    lobby.requestDrop(0);
+    const auto requests = transport->sentOf<net::DropRequest>();
+    REQUIRE(requests.size() == 1);
+    CHECK(requests.front().hand == 0);
+
+    transport->feedMessage(kHost,
+                           net::PeerStatus{.hand = 0, .status = net::PeerPresence::Returned, .owner = 0});
+    static_cast<void>(lobby.poll());
+    CHECK_FALSE(lobby.ownsMatch());
+    lobby.requestDrop(0);
+    CHECK(transport->sentOf<net::DropRequest>().size() == 1);
+}
+
 TEST_CASE("guest reconnect waits three seconds and repeats eight-second attempts", "[game][reconnect]") {
     ReconnectingGuest guest;
     FakeTransport* const oldLink = &guest.active();

@@ -177,6 +177,10 @@ namespace kr::server {
     }
 
     void LobbyServer::step(std::uint64_t nowMs) {
+        // Enforce the all-Away deadline before a returning peer can reset it.
+        if (m_match && m_match->deserted(nowMs)) {
+            endMatch(nowMs);
+        }
         const net::LobbyState before = state();
         m_router.poll(nowMs);
         for (const net::Received& received : m_tap.take()) {
@@ -246,12 +250,19 @@ namespace kr::server {
 
     void LobbyServer::runMatch(std::uint64_t nowMs) {
         m_match->step(nowMs, m_router.matchRttMs());
-        for (const host::LostPeer& stalled : m_match->takeStalled()) {
-            static_cast<void>(m_router.dropPeer(stalled.peer));
-        }
-        if (!m_match->deserted()) {
+        if (m_match->deserted(nowMs)) {
+            endMatch(nowMs);
             return;
         }
+        for (const net::DropRequest& drop : m_router.takeDropRequests()) {
+            if (const auto peer = m_match->waitedLongEnough(drop.hand, nowMs);
+                peer && m_router.dropPeer(*peer)) {
+                m_log.log(core::LogLevel::Info, "event=peer_dropped peer={} hand={}", *peer, drop.hand);
+            }
+        }
+    }
+
+    void LobbyServer::endMatch(std::uint64_t nowMs) {
         m_log.log(core::LogLevel::Info, "event=match_end tick={}", m_match->world().tickCount());
         // The router lets go of the match's Host here, so the match may go after it.
         m_router.endMatch();

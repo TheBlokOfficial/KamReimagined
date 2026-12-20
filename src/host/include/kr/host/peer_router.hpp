@@ -134,6 +134,10 @@ namespace kr::host {
         // Takes this match's statuses for the local player, in wire order. A dedicated server queues none.
         [[nodiscard]] std::vector<net::PeerStatus> takeStatus();
 
+        // Takes dedicated-match requests still authorized by the current room owner. The server checks
+        // the requested hands against its wait timer before dropping them.
+        [[nodiscard]] std::vector<net::DropRequest> takeDropRequests();
+
     private:
         struct Member {
             net::Transport* transport;
@@ -148,6 +152,11 @@ namespace kr::host {
             net::Transport* transport;
             net::PeerId peer;
             std::uint8_t hand;
+        };
+
+        struct OwnerDrop {
+            net::PeerId sender;
+            net::DropRequest request;
         };
 
         void route(net::Transport& transport, const net::Received& received);
@@ -178,6 +187,7 @@ namespace kr::host {
         std::vector<PeerLoss> m_lost;
         std::vector<StartAbort> m_aborts;
         std::vector<net::PeerStatus> m_status;
+        std::vector<OwnerDrop> m_dropRequests;
         RttHistory m_rtt;
         std::optional<MatchStarter> m_starter; // in Start only
         Host* m_host = nullptr;                // from startMatch() until the router returns to Lobby

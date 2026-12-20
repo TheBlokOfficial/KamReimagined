@@ -201,6 +201,7 @@ namespace kr::game {
         } else if (const auto* speed = std::get_if<net::GameSpeed>(&*message)) {
             m_hostSpeed = static_cast<int>(speed->tenths);
         } else if (const auto* status = std::get_if<net::PeerStatus>(&*message)) {
+            m_matchOwner = status->owner;
             m_status.push_back(*status);
         } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
             if (!m_desync) {
@@ -225,6 +226,8 @@ namespace kr::game {
             m_turns.clear();
             m_desync.reset();
             m_status.clear();
+            m_localHand = sim::kNoHand;
+            m_matchOwner = sim::kNoHand;
             m_waited.clear();
             m_snapshot.reset();
             m_snapshotTaken = false;
@@ -237,6 +240,14 @@ namespace kr::game {
             }
         } else if (std::holds_alternative<net::MatchBegin>(message)) {
             if (m_start && m_loaded) {
+                for (const net::MatchStartSlot& slot : m_start->slots) {
+                    if (slot.kind == net::LobbySlotKind::Human && slot.peer == m_link.self) {
+                        m_localHand = slot.hand;
+                    }
+                    if (slot.kind == net::LobbySlotKind::Human && slot.peer == m_state.owner) {
+                        m_matchOwner = slot.hand;
+                    }
+                }
                 m_link.transport->setPeerTimeout(m_link.host, kMatchLinkTimeoutMs, kMatchLinkTimeoutMs);
                 m_begun = true;
                 m_start.reset();
@@ -279,6 +290,13 @@ namespace kr::game {
 
     bool RemoteLobby::takeBegun() noexcept {
         return std::exchange(m_begun, false);
+    }
+
+    void RemoteLobby::requestDrop(std::uint8_t hand) {
+        if (ownsMatch() && std::ranges::find(m_waited, hand) != m_waited.end()) {
+            static_cast<void>(
+                m_link.transport->send(m_link.host, net::encodeMessage(net::DropRequest{hand})));
+        }
     }
 
     std::optional<RemoteLobby::GuestAbort> RemoteLobby::takeAbort() {

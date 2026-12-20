@@ -98,6 +98,13 @@ namespace kr::game {
         // Peer statuses received from the host since the last call, in arrival order. A MatchStart
         // that seats this guest clears any unread statuses from an earlier match.
         [[nodiscard]] std::vector<net::PeerStatus> takeStatus() { return std::exchange(m_status, {}); }
+        // True when this guest holds match ownership according to the host's last status, or the lobby
+        // state at MatchBegin until a status arrives. False while the link is down.
+        [[nodiscard]] bool ownsMatch() const noexcept {
+            return !m_left && m_localHand != sim::kNoHand && m_matchOwner == m_localHand;
+        }
+        // Asks the server to drop a hand from the current wait, if this guest owns the match.
+        void requestDrop(std::uint8_t hand);
         // The hands the host last said it waits for (net::Waiting); empty: nobody, or none said yet. A
         // MatchStart that seats this guest clears it.
         [[nodiscard]] const std::vector<std::uint8_t>& waitedHands() const noexcept { return m_waited; }
@@ -138,6 +145,8 @@ namespace kr::game {
         std::vector<net::TurnBundle> m_turns;
         std::optional<net::DesyncNotice> m_desync;
         std::vector<net::PeerStatus> m_status;
+        std::uint8_t m_localHand = sim::kNoHand;
+        std::uint8_t m_matchOwner = sim::kNoHand;
         std::vector<std::uint8_t> m_waited;
         std::optional<int> m_hostSpeed;
     };

@@ -110,6 +110,7 @@ namespace kr::server {
         [[nodiscard]] std::optional<std::uint32_t> mapHash(const content::MapEntry& map);
         void beginMatch();
         void runMatch(std::uint64_t nowMs);
+        void endMatch(std::uint64_t nowMs);
 
         core::Logger& m_log;
         std::vector<content::MapEntry> m_maps;

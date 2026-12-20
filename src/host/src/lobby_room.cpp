@@ -109,7 +109,7 @@ namespace kr::host {
         *std::ranges::find(m_joinOrder, oldPeer) = newPeer;
         peer.id = newPeer;
         peer.away = false;
-        if (m_owner == oldPeer) {
+        if (!m_owner || m_owner == oldPeer) {
             setOwner(newPeer);
         }
     }

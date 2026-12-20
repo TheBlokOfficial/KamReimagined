@@ -143,7 +143,8 @@ namespace kr::host {
         void markAway(net::PeerId peer);
 
         // Replaces a seated match peer's id, retaining its slot, key and place in join order. The new id
-        // must be unregistered and on the same transport. A still-Connected owner retains ownership.
+        // must be unregistered and on the same transport. It fills a vacant ownership role or retains
+        // the ownership the peer already holds.
         void rebind(net::PeerId oldPeer, net::PeerId newPeer);
 
         // The key issued to the member in JoinAccepted, or 0 if no key has been issued to it.

@@ -4,6 +4,7 @@
 #include <kr/core/state_hasher.hpp>
 #include <kr/host/controller_set.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
+#include <kr/host/wait_timing.hpp>
 #include <kr/server/server_match.hpp>
 #include <kr/server/soak.hpp>
 
@@ -80,9 +81,12 @@ namespace kr::server {
                              core::Logger& log)
         : m_log(log), m_world(std::move(world)), m_link(net::makeLoopbackPair(kHostEnd, kObserverPeer)),
           m_host(host::TurnScheduler(start.inputDelay, m_world.tickCount())), m_inbox(m_world.tickCount()),
-          m_snapshot(std::move(snapshot)),
-          m_humansLeft(static_cast<std::size_t>(std::ranges::count_if(
-              start.slots, [](const auto& slot) { return slot.kind == net::LobbySlotKind::Human; }))) {
+          m_snapshot(std::move(snapshot)) {
+        for (const net::MatchStartSlot& slot : start.slots) {
+            if (slot.kind == net::LobbySlotKind::Human) {
+                m_humans.push_back(slot.hand);
+            }
+        }
         m_host.setSpeed(start.speedTenths);
         m_host.setOwner(start.owner);
         // Receive-only and not paced: the server's own world never holds the guests back.
@@ -97,7 +101,20 @@ namespace kr::server {
 
     void ServerMatch::step(std::uint64_t nowMs, std::uint32_t maxRttMs) {
         logFaults();
-        if (deserted()) {
+        bool connected = false;
+        bool away = false;
+        for (const std::uint8_t hand : m_humans) {
+            const host::SlotState state = m_host.slotState(hand);
+            connected |= state == host::SlotState::Connected;
+            away |= state == host::SlotState::Away;
+        }
+        if (connected) {
+            m_allAwaySinceMs.reset();
+        } else if (away && !m_allAwaySinceMs) {
+            m_allAwaySinceMs = nowMs;
+        }
+        m_allLeft = !connected && !away;
+        if (deserted(nowMs)) {
             return;
         }
         const int due = m_clock.advance(nowMs, m_host.speed());
@@ -123,9 +140,6 @@ namespace kr::server {
     void ServerMatch::logFaults() {
         for (const host::LostPeer& lost : m_host.takeLostPeers()) {
             m_log.log(core::LogLevel::Info, "event=peer_lost peer={} hand={}", lost.peer, lost.hand);
-            if (lost.hand != sim::kNoHand && m_humansLeft > 0) {
-                --m_humansLeft;
-            }
         }
         for (const net::DesyncNotice& desync : m_host.takeDesyncs()) {
             m_log.log(core::LogLevel::Info,
@@ -155,14 +169,16 @@ namespace kr::server {
             m_host.announceWaiting(hands);
             m_announced = std::move(hands);
         }
-        for (Waited& known : m_waited) {
-            if (!known.stalled && nowMs - known.sinceMs >= std::uint64_t{host::kWaitDropSeconds} * 1000) {
-                known.stalled = true;
-                m_stalled.push_back(known.peer);
-                m_log.log(core::LogLevel::Info, "event=peer_stalled peer={} hand={} waited_ms={}",
-                          known.peer.peer, known.peer.hand, nowMs - known.sinceMs);
-            }
+    }
+
+    std::optional<net::PeerId> ServerMatch::waitedLongEnough(std::uint8_t hand, std::uint64_t nowMs) const {
+        const auto waited =
+            std::ranges::find_if(m_waited, [hand](const Waited& entry) { return entry.peer.hand == hand; });
+        if (waited == m_waited.end() ||
+            nowMs - waited->sinceMs < std::uint64_t{host::kWaitDropSeconds} * 1000) {
+            return std::nullopt;
         }
+        return waited->peer.peer;
     }
 
     void ServerMatch::runTick() {

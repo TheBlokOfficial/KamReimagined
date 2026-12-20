@@ -60,12 +60,14 @@ namespace {
         bool connected = false;
         bool disconnected = false;
         std::vector<net::Message> inbox;
+        std::optional<net::Rejoin> rejoin;
 
         void service() {
             for (const net::Received& received : link->poll()) {
                 if (received.kind == net::ReceivedKind::Connected) {
                     connected = true;
-                    REQUIRE(link->send(kServerAtClient, net::encodeMessage(join)));
+                    const net::Message hello = rejoin ? net::Message{*rejoin} : net::Message{join};
+                    REQUIRE(link->send(kServerAtClient, net::encodeMessage(hello)));
                 } else if (received.kind == net::ReceivedKind::Disconnected) {
                     disconnected = true;
                 } else if (auto message = net::decodeMessage(received.bytes)) {
@@ -81,6 +83,11 @@ namespace {
                 }
             }
             return nullptr;
+        }
+
+        void loseLink() {
+            link->disconnect(kServerAtClient,
+                             net::packDisconnectData(net::DisconnectReason::TimedOut, net::kProtocolVersion));
         }
     };
 
@@ -690,42 +697,154 @@ TEST_CASE("LAN announcements leave a dedicated match's hashes unchanged",
     CHECK(play(true) == without);
 }
 
-// A guest that never reports a tick holds the match back; after the wait limit of the server clock the
-// server drops it and the match goes on for the guest that keeps up.
-TEST_CASE("the lobby server drops a stalled guest and the match goes on for the others",
+TEST_CASE("the lobby server waits for the current owner's drop request at the wait deadline",
           "[server][kam][slow]") {
     if (!kamDataAvailable()) {
         SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
     }
     MatchRig rig;
     Client owner = rig.join("Owner");
-    Client idle = rig.join("Idle");
-    rig.start(owner, {&idle});
+    Client successor = rig.join("Successor");
+    Client guest = rig.join("Guest");
+    rig.start(owner, {&successor, &guest});
     Guest ownerGuest = rig.guestOf(owner, 120);
-    Guest idleGuest = rig.guestOf(idle, 0);
-    const std::uint32_t idlePeer = idle.find<net::JoinAccepted>()->peer;
+    Guest successorGuest = rig.guestOf(successor, 120);
+    Guest thirdGuest = rig.guestOf(guest, 120);
+    const net::PeerId oldOwner = owner.find<net::JoinAccepted>()->peer;
+    const net::PeerId newOwner = successor.find<net::JoinAccepted>()->peer;
 
     REQUIRE(pumpSteps(
-        *rig.lobby, {&owner, &idle},
+        *rig.lobby, {&owner, &successor, &guest},
         [&] {
             ownerGuest.update();
-            idleGuest.update();
-            return ownerGuest.world && ownerGuest.world->tickCount() == ownerGuest.stopAt;
+            successorGuest.update();
+            thirdGuest.update();
+            return ownerGuest.begun && successorGuest.begun && thirdGuest.begun;
         },
-        rig.nowMs, 6000, 100));
+        rig.nowMs, 3000, 1));
 
-    CHECK(rig.lineCount(std::format("event=peer_stalled peer={} ", idlePeer)) == 1);
-    CHECK(rig.lineCount(std::format("event=peer_lost peer={} ", idlePeer)) == 1);
-    CHECK_FALSE(ownerGuest.desync);
-    // The owner was told whom the match waited for, and the wait ended.
-    const net::Waiting* waiting = owner.find<net::Waiting>();
+    owner.loseLink();
+    const std::vector<Client*> clients{&successor, &guest};
+    REQUIRE(pumpSteps(
+        *rig.lobby, clients,
+        [&] {
+            return successor.find<net::PeerStatus>() != nullptr && successor.find<net::Waiting>() != nullptr;
+        },
+        rig.nowMs, 3000, 0));
+    const std::uint64_t waitedSince = rig.nowMs;
+    CHECK(rig.lobby->state().owner == newOwner);
+    const net::PeerStatus& lost = *successor.find<net::PeerStatus>();
+    CHECK(lost.status == net::PeerPresence::Lost);
+    const auto& slots = successor.find<net::MatchStart>()->slots;
+    CHECK(lost.owner == std::ranges::find(slots, newOwner, &net::MatchStartSlot::peer)->hand);
+    CHECK(lost.hand == std::ranges::find(slots, oldOwner, &net::MatchStartSlot::peer)->hand);
+    const net::Waiting* waiting = successor.find<net::Waiting>();
     REQUIRE(waiting != nullptr);
-    CHECK(waiting->hands.size() == 1);
-    CHECK(std::ranges::count_if(owner.inbox, [](const net::Message& message) {
-              const auto* sent = std::get_if<net::Waiting>(&message);
-              return sent != nullptr && sent->hands.empty();
-          }) >= 1);
-    REQUIRE(pumpSteps(*rig.lobby, {&owner, &idle}, [&] { return idle.disconnected; }, rig.nowMs, 3000, 1));
+    CHECK(waiting->hands == std::vector{lost.hand});
+    const net::DropRequest drop{lost.hand};
+    const std::string dropped = std::format("event=peer_dropped peer={} ", oldOwner);
+    const std::string left = std::format("event=peer_lost peer={} ", oldOwner);
+
+    rig.nowMs = waitedSince + 14'999;
+    successorGuest.send(drop);
+    CHECK_FALSE(
+        pumpSteps(*rig.lobby, clients, [&] { return rig.lineCount(dropped) != 0; }, rig.nowMs, 10, 0));
+    rig.nowMs = waitedSince + 15'000;
+    thirdGuest.send(drop);
+    CHECK_FALSE(pumpSteps(*rig.lobby, clients, [&] { return rig.lineCount(left) != 0; }, rig.nowMs, 10, 0));
+    CHECK(rig.lineCount(dropped) == 0);
+
+    successorGuest.send(drop);
+    REQUIRE(pumpSteps(*rig.lobby, clients, [&] { return rig.lineCount(dropped) == 1; }, rig.nowMs, 3000, 0));
+    REQUIRE(pumpSteps(
+        *rig.lobby, clients,
+        [&] {
+            successorGuest.update();
+            thirdGuest.update();
+            return successorGuest.world->tickCount() == successorGuest.stopAt;
+        },
+        rig.nowMs, 3000, 100));
+    CHECK(rig.lineCount(left) == 1);
+    CHECK(std::ranges::any_of(successor.inbox, [&](const net::Message& message) {
+        const auto* status = std::get_if<net::PeerStatus>(&message);
+        return status != nullptr && status->hand == drop.hand && status->status == net::PeerPresence::Left;
+    }));
+    CHECK_FALSE(successorGuest.desync);
+}
+
+TEST_CASE("the lobby server accepts returns before the all-away deadline and reopens at 60 seconds",
+          "[server][kam][slow]") {
+    if (!kamDataAvailable()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    MatchRig rig;
+    Client owner = rig.join("Owner");
+    Client guest = rig.join("Guest");
+    rig.start(owner, {&guest});
+    Guest ownerGuest = rig.guestOf(owner, 0);
+    Guest otherGuest = rig.guestOf(guest, 0);
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&owner, &guest},
+        [&] {
+            ownerGuest.update();
+            otherGuest.update();
+            return ownerGuest.begun && otherGuest.begun;
+        },
+        rig.nowMs, 3000, 1));
+
+    const auto loseBoth = [&](Client& first, Client& second, std::size_t count) {
+        first.loseLink();
+        second.loseLink();
+        REQUIRE(pumpSteps(
+            *rig.lobby, {&first, &second}, [&] { return rig.lineCount("reason=timed_out") == count; },
+            rig.nowMs, 3000, 0));
+        CHECK(rig.lobby->state().owner == 0);
+    };
+    loseBoth(owner, guest, 2);
+    rig.nowMs += 59'999;
+    rig.lobby->step(rig.nowMs);
+    CHECK(rig.lineCount("event=match_end") == 0);
+
+    const auto connectForRejoin = [&](const Client& old, const Guest& state) {
+        Client returning;
+        returning.link = net::EnetTransport::connect(rig.library, kServerAtClient, "::1", rig.lobby->port());
+        REQUIRE(returning.link != nullptr);
+        returning.rejoin = net::Rejoin{.rejoinKey = old.find<net::JoinAccepted>()->rejoinKey,
+                                       .nextKey = state.turns.nextKey()};
+        return returning;
+    };
+    const auto rejoin = [&](const Client& old, const Guest& state) {
+        Client returning = connectForRejoin(old, state);
+        REQUIRE(pumpSteps(
+            *rig.lobby, {&returning}, [&] { return returning.find<net::PeerStatus>() != nullptr; }, rig.nowMs,
+            3000, 0));
+        REQUIRE(returning.find<net::RejoinAccepted>() != nullptr);
+        return returning;
+    };
+    Client firstBack = rejoin(guest, otherGuest);
+    const auto firstStatus = *firstBack.find<net::PeerStatus>();
+    CHECK(firstStatus.status == net::PeerPresence::Returned);
+    CHECK(firstStatus.owner == firstStatus.hand);
+    CHECK(rig.lobby->state().owner == firstBack.find<net::RejoinAccepted>()->peer);
+
+    Client formerOwner = rejoin(owner, ownerGuest);
+    const auto secondStatus = *formerOwner.find<net::PeerStatus>();
+    CHECK(secondStatus.status == net::PeerPresence::Returned);
+    CHECK(secondStatus.hand != firstStatus.hand);
+    CHECK(secondStatus.owner == firstStatus.hand);
+    CHECK(rig.lobby->state().owner == firstBack.find<net::RejoinAccepted>()->peer);
+
+    loseBoth(firstBack, formerOwner, 4);
+    rig.nowMs += 59'999;
+    Client late = connectForRejoin(owner, ownerGuest);
+    REQUIRE(pumpSteps(*rig.lobby, {&late}, [&] { return late.connected; }, rig.nowMs, 3000, 0));
+    CHECK(rig.lineCount("event=match_end") == 0);
+    rig.lobby->step(++rig.nowMs);
+    CHECK(rig.lineCount("event=match_end") == 1);
+    CHECK(rig.lineCount("event=lobby_reopened") == 1);
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&late}, [&] { return late.find<net::RejoinRefused>() != nullptr; }, rig.nowMs, 3000, 0));
+    CHECK(late.find<net::RejoinRefused>()->reason == net::RejoinRefusedReason::NotInMatch);
 }
 
 // Two matches in a row on one lobby server: the second one starts from its own snapshot, with its own

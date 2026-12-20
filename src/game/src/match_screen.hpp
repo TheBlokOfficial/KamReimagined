@@ -100,6 +100,8 @@ namespace kr::game {
         // The peers the host's player confirmed dropping from the waiting overlay since the last call; the
         // shell hands them to PeerRouter::dropPeer.
         [[nodiscard]] std::vector<host::LostPeer> takeDropped() { return std::exchange(m_dropped, {}); }
+        // Takes the hands a remote owner confirmed dropping; the shell sends the requests to the server.
+        [[nodiscard]] std::vector<std::uint8_t> takeGuestDrops() { return std::exchange(m_guestDrops, {}); }
         // The nickname of `hand`'s human, empty when unknown (setPlayerNames()).
         [[nodiscard]] const std::string& playerName(std::uint8_t hand) const {
             static const std::string kNone;
@@ -124,6 +126,8 @@ namespace kr::game {
         [[nodiscard]] bool quitDuringLinkLoss() const noexcept { return m_quitDuringLinkLoss; }
         // A guest's match: the hands the host says it waits for (GameSession::setGuestWaited()).
         void setGuestWaited(std::vector<std::uint8_t> hands) { m_session.setGuestWaited(std::move(hands)); }
+        // Whether the guest received room ownership and may ask the server to drop a waited-on hand.
+        void setGuestCanDrop(bool canDrop) noexcept { m_guestCanDrop = canDrop; }
         // A guest's match: the speed the host announced (GameSession::setGuestSpeed()).
         void setGuestSpeed(int tenths) noexcept { m_session.setGuestSpeed(tenths); }
         // A hosted network match: the remote players' highest RTT (GameSession::setPeerRtt()).
@@ -255,6 +259,8 @@ namespace kr::game {
         bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
         std::array<std::string, sim::kMaxPlayers> m_playerNames; // nickname per hand; empty: unknown
         std::vector<host::LostPeer> m_dropped;                   // confirmed drops not yet taken by the shell
+        std::vector<std::uint8_t> m_guestDrops;
+        bool m_guestCanDrop = false;
         std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
         WaitMode m_waitMode = WaitMode::Others;
         bool m_quitDuringLinkLoss = false;

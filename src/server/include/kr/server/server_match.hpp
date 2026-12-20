@@ -6,7 +6,6 @@
 #include <kr/host/host.hpp>
 #include <kr/host/lobby_maps.hpp>
 #include <kr/host/turn_inbox.hpp>
-#include <kr/host/wait_timing.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/world.hpp>
@@ -16,7 +15,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace kr::server {
@@ -65,6 +63,8 @@ namespace kr::server {
     class ServerMatch {
     public:
         static constexpr std::uint64_t kHashEveryTicks = 10;
+        // How long a match with only Away humans is kept, in milliseconds on the server clock.
+        static constexpr std::uint64_t kDesertedMatchMs = 60'000;
         // The id the Host knows the server's own receive-only peer by; the listener's ids start above it.
         static constexpr net::PeerId kObserverPeer = 0;
 
@@ -91,17 +91,18 @@ namespace kr::server {
         // is here; a tick that may not run ends the step, and the time it had is dropped. `maxRttMs` is the
         // highest round-trip time of the guests (PeerRouter::matchRttMs()), from which the Host re-evaluates
         // its input delay every Host::kDelayAdjustTicks ticks. The guests held back are announced to every
-        // guest (the waiting overlay), and one held back for host::kWaitDropSeconds is put in takeStalled().
-        // The mismatches, lost peers, delay changes and stalls are logged as "event=<name> key=value ..."
-        // lines: desync, peer_lost, input_delay, peer_stalled.
+        // guest (the waiting overlay). Mismatches, lost peers and delay changes are logged.
         void step(std::uint64_t nowMs, std::uint32_t maxRttMs);
 
-        // The peers that held the match back for host::kWaitDropSeconds and were not taken yet: the caller
-        // drops them through PeerRouter::dropPeer, as the in-game host does for a wait the player confirms.
-        [[nodiscard]] std::vector<host::LostPeer> takeStalled() { return std::exchange(m_stalled, {}); }
+        // The requested hand's peer if it has waited continuously for at least host::kWaitDropSeconds,
+        // otherwise empty. Call after step() at the same server clock reading in milliseconds.
+        [[nodiscard]] std::optional<net::PeerId> waitedLongEnough(std::uint8_t hand,
+                                                                  std::uint64_t nowMs) const;
 
-        // True once every human of the start left the match: nobody plays it any more.
-        [[nodiscard]] bool deserted() const noexcept { return m_humansLeft == 0; }
+        // True when every human has left or the all-Away deadline has passed on the server clock in ms.
+        [[nodiscard]] bool deserted(std::uint64_t nowMs) const noexcept {
+            return m_allLeft || (m_allAwaySinceMs && nowMs - *m_allAwaySinceMs >= kDesertedMatchMs);
+        }
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
 
     private:
@@ -115,7 +116,6 @@ namespace kr::server {
         struct Waited {
             host::LostPeer peer;
             std::uint64_t sinceMs = 0;
-            bool stalled = false; // already handed to takeStalled()
         };
 
         core::Logger& m_log;
@@ -125,10 +125,11 @@ namespace kr::server {
         host::TurnInbox m_inbox;
         TickClock m_clock;
         net::MatchSnapshot m_snapshot;
-        std::size_t m_humansLeft = 0;
+        std::vector<std::uint8_t> m_humans;
+        std::optional<std::uint64_t> m_allAwaySinceMs;
+        bool m_allLeft = false;
         std::vector<Waited> m_waited;
         std::vector<std::uint8_t> m_announced; // the hands last announced as waited for
-        std::vector<host::LostPeer> m_stalled;
     };
 
 }

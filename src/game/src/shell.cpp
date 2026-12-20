@@ -1040,6 +1040,9 @@ namespace kr::game {
         }
         const auto* wait = std::get_if<WaitMode>(&update);
         m_match->setWaitMode(wait != nullptr ? *wait : WaitMode::Others);
+        for (const std::uint8_t hand : m_match->takeGuestDrops()) {
+            m_remote->requestDrop(hand);
+        }
         return std::nullopt;
     }
 
@@ -1052,6 +1055,7 @@ namespace kr::game {
         }
         postPeerNotices(*m_match, m_remote->takeStatus());
         m_match->setGuestWaited(m_remote->waitedHands());
+        m_match->setGuestCanDrop(m_remote->ownsMatch());
         if (const std::optional<int> speed = m_remote->hostSpeed()) {
             m_match->setGuestSpeed(*speed);
         }

@@ -144,6 +144,7 @@ namespace kr::host {
         // The caller destroys the match's Host next; with nobody handed over, nothing is routed to it.
         m_matchSlots.clear();
         m_status.clear();
+        m_dropRequests.clear();
         m_host = nullptr;
     }
 
@@ -171,6 +172,16 @@ namespace kr::host {
 
     std::vector<net::PeerStatus> PeerRouter::takeStatus() {
         return std::exchange(m_status, {});
+    }
+
+    std::vector<net::DropRequest> PeerRouter::takeDropRequests() {
+        std::vector<net::DropRequest> result;
+        for (const OwnerDrop& drop : std::exchange(m_dropRequests, {})) {
+            if (drop.sender == m_room.owner()) {
+                result.push_back(drop.request);
+            }
+        }
+        return result;
     }
 
     PeerRouter::Member* PeerRouter::findMember(net::PeerId id) {
@@ -238,6 +249,7 @@ namespace kr::host {
         m_host = nullptr;
         m_matchSlots.clear();
         m_status.clear();
+        m_dropRequests.clear();
         m_phase = RouterPhase::Lobby;
     }
 
@@ -335,6 +347,7 @@ namespace kr::host {
         }
         m_room.rebind(old, peer);
         slot->peer = peer;
+        syncOwner();
         member.awaitingRejoin = false;
         m_rtt.connected(peer, m_nowMs);
         if (before == SlotState::Connected) {
@@ -430,6 +443,11 @@ namespace kr::host {
             }
             break;
         case RouterPhase::Match:
+            if (const auto* drop = std::get_if<net::DropRequest>(&message);
+                drop != nullptr && !m_local && from == m_room.owner()) {
+                m_dropRequests.push_back({.sender = from, .request = *drop});
+                break;
+            }
             if ((std::holds_alternative<net::Intent>(message) ||
                  std::holds_alternative<net::TickDone>(message) ||
                  std::holds_alternative<net::StateHash>(message)) &&
