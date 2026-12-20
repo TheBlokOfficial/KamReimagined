@@ -208,6 +208,8 @@ namespace kr::game {
         } else if (const auto* status = std::get_if<net::PeerStatus>(&*message)) {
             m_matchOwner = status->owner;
             m_status.push_back(*status);
+        } else if (const auto* vote = std::get_if<net::VoteState>(&*message)) {
+            m_votes.push_back(*vote);
         } else if (const auto* desync = std::get_if<net::DesyncNotice>(&*message)) {
             if (!m_desync) {
                 m_desync = *desync;
@@ -231,6 +233,7 @@ namespace kr::game {
             m_turns.clear();
             m_desync.reset();
             m_status.clear();
+            m_votes.clear();
             m_localHand = sim::kNoHand;
             m_matchOwner = sim::kNoHand;
             m_waited.clear();
@@ -301,6 +304,12 @@ namespace kr::game {
         if (ownsMatch() && std::ranges::find(m_waited, hand) != m_waited.end()) {
             static_cast<void>(
                 m_link.transport->send(m_link.host, net::encodeMessage(net::DropRequest{hand})));
+        }
+    }
+
+    void RemoteLobby::sendReturnVote() {
+        if (!m_left) {
+            static_cast<void>(m_link.transport->send(m_link.host, net::encodeMessage(net::VoteReturn{})));
         }
     }
 

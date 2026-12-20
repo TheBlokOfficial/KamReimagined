@@ -98,6 +98,11 @@ namespace kr::game {
         // Peer statuses received from the host since the last call, in arrival order. A MatchStart
         // that seats this guest clears any unread statuses from an earlier match.
         [[nodiscard]] std::vector<net::PeerStatus> takeStatus() { return std::exchange(m_status, {}); }
+        // The host's return vote states received since the last call, in arrival order. A MatchStart that
+        // seats this guest clears any unread ones from an earlier match.
+        [[nodiscard]] std::vector<net::VoteState> takeVotes() { return std::exchange(m_votes, {}); }
+        // Sends this guest's yes vote to return to the lobby; nothing when the link is down.
+        void sendReturnVote();
         // True when this guest holds match ownership according to the host's last status, or the lobby
         // state at MatchBegin until a status arrives. False while the link is down.
         [[nodiscard]] bool ownsMatch() const noexcept {
@@ -145,6 +150,7 @@ namespace kr::game {
         std::vector<net::TurnBundle> m_turns;
         std::optional<net::DesyncNotice> m_desync;
         std::vector<net::PeerStatus> m_status;
+        std::vector<net::VoteState> m_votes;
         std::uint8_t m_localHand = sim::kNoHand;
         std::uint8_t m_matchOwner = sim::kNoHand;
         std::vector<std::uint8_t> m_waited;

@@ -326,8 +326,14 @@ namespace kr::game {
                                   m_ui->texts().text(kHostDroppedText, m_match->playerName(dropped.hand)));
                     }
                 }
+                if (m_match->takeReturnVote()) {
+                    static_cast<void>(m_match->matchHost().castReturnVote(LobbySession::kOwnerPeer, nowMs()));
+                }
                 serviceRouter();
                 postPeerNotices(*m_match, m_router->takeStatus());
+                for (const net::VoteState& vote : m_router->takeVoteStates()) {
+                    m_match->postVoteState(vote);
+                }
                 m_match->setPeerRtt(m_router->matchRttMs());
                 // The change the last frame's ticks or speed key made; a frame late in the log only.
                 if (const std::uint32_t delay = m_match->matchHost().scheduler().delay();
@@ -1124,6 +1130,12 @@ namespace kr::game {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
         }
         postPeerNotices(*m_match, m_remote->takeStatus());
+        for (const net::VoteState& vote : m_remote->takeVotes()) {
+            m_match->postVoteState(vote);
+        }
+        if (m_match->takeReturnVote()) {
+            m_remote->sendReturnVote();
+        }
         m_match->setGuestWaited(m_remote->waitedHands());
         m_match->setGuestCanDrop(m_remote->ownsMatch());
         if (const std::optional<int> speed = m_remote->hostSpeed()) {

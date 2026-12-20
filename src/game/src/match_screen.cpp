@@ -164,7 +164,12 @@ namespace kr::game {
         m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
-            m_ui->panel().setLoadAvailable(!m_session.isNetworkMatch());
+            if (m_session.isNetworkMatch()) {
+                m_ui->panel().setLoadAvailable(false);
+                m_ui->panel().setReturnVoteButton(true);
+            } else {
+                m_ui->panel().setLoadAvailable(true);
+            }
         }
         m_title.restart(baseTitle(scenarioDescription));
         if (m_autosave && autosaveOnOpen(m_session.world().tickCount(), m_session.isNetworkMatch())) {
@@ -418,15 +423,26 @@ namespace kr::game {
             for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
                 const NoticeLog::Entry& entry = m_notices.entries()[i];
                 std::string argument;
+                std::string second;
+                std::uint32_t text = entry.text;
                 if (entry.isOutcome()) {
                     const auto hand = static_cast<std::uint8_t>(entry.tile.x);
                     argument = playerName(hand);
                     if (argument.empty()) {
                         argument = handOwnerName(hand, viewHand(), m_ui->panel().texts());
                     }
+                    if (text == kNoticeVoteText) {
+                        // The deciding vote has its own full line (799) instead of a count of zero.
+                        if (entry.tile.y == 0) {
+                            text = kNoticeVotePassedText;
+                        } else {
+                            second = std::to_string(entry.tile.y);
+                        }
+                    }
                 }
-                rows[i] = {.text = entry.text,
+                rows[i] = {.text = text,
                            .argument = std::move(argument),
+                           .second = std::move(second),
                            .group = entry.house.empty(),
                            .read = entry.read};
             }
@@ -502,6 +518,10 @@ namespace kr::game {
             } else if (m_guestCanDrop && m_waitMode == WaitMode::Others) {
                 m_guestDrops = m_session.waitedHands();
             }
+        }
+        if (m_ui != nullptr && m_ui->panel().takeVoteRequest()) {
+            m_returnVoteRequested = true;
+            m_ui->panel().setReturnVoteButton(false);
         }
         const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
         if (menuChoice == MenuChoice::Quit) {
@@ -673,6 +693,28 @@ namespace kr::game {
 
     void MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text) {
         m_notices.addOutcome(hand, text);
+    }
+
+    void MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text, std::uint8_t needed) {
+        m_notices.addOutcome(hand, text, needed);
+    }
+
+    void MatchScreen::postVoteState(const net::VoteState& state) {
+        if (state.outcome == net::VoteOutcome::Failed) {
+            postPlayerNotice(sim::kNoHand, kNoticeVoteFailedText);
+            if (m_ui != nullptr) {
+                m_ui->panel().setReturnVoteButton(true);
+            }
+            return;
+        }
+        // A passed vote that no cast caused (a recount) names nobody; the return that follows shows it.
+        if (state.hand == sim::kNoHand) {
+            return;
+        }
+        postPlayerNotice(state.hand, kNoticeVoteText, state.needMore);
+        if (state.hand == viewHand() && m_ui != nullptr) {
+            m_ui->panel().setReturnVoteButton(false);
+        }
     }
 
     // After the ticks, whose events it takes; the selection is validated only after the events
