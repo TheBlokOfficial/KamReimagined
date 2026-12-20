@@ -159,11 +159,27 @@ namespace kr::ui {
         const bool shift = input.isDown(Key::Shift);
         // AltGr arrives as Ctrl+Alt on some layouts; it types characters and must not trigger shortcuts.
         const bool ctrl = input.isDown(Key::Ctrl) && !input.isDown(Key::Alt);
+        // The modifiers at the key's own edge, so a tap shorter than a frame still counts.
+        const auto chord = [&input](Key key) {
+            const platform::Modifiers held = input.modifiersAtPress(key);
+            return input.wasPressed(key) && held.ctrl && !held.alt;
+        };
         for (const char c : input.typedText()) {
             insert(c);
         }
-        if (ctrl && input.wasPressed(Key::A)) {
+        if (chord(Key::A)) {
             selectAll();
+        }
+        if (platform::Clipboard* clipboard = input.clipboard(); clipboard != nullptr) {
+            if (chord(Key::C) && hasSelection()) {
+                clipboard->setText(selectedText());
+            }
+            if (chord(Key::X) && hasSelection()) {
+                clipboard->setText(cut());
+            }
+            if (chord(Key::V)) {
+                paste(clipboard->text());
+            }
         }
         if (input.wasTyped(Key::Backspace)) {
             backspace();

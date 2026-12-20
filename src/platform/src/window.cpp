@@ -298,8 +298,18 @@ namespace kr::platform {
 
     }
 
-    struct Window::Impl {
+    struct Window::Impl final : Clipboard {
         Impl() = default;
+
+        [[nodiscard]] std::string text() const override {
+            const char* text = glfwGetClipboardString(handle);
+            return text != nullptr ? std::string(text) : std::string();
+        }
+        void setText(std::string_view text) override {
+            const std::string terminated(text);
+            glfwSetClipboardString(handle, terminated.c_str());
+        }
+
         Impl(const Impl&) = delete;
         Impl& operator=(const Impl&) = delete;
 
@@ -326,6 +336,7 @@ namespace kr::platform {
 
         void installCallbacks() noexcept {
             glfwSetWindowUserPointer(handle, this);
+            input.setClipboard(this);
             glfwSetKeyCallback(handle,
                                [](GLFWwindow* window, int key, int /*scancode*/, int action, int /*mods*/) {
                                    if (const auto mapped = mapKey(key)) {
@@ -564,6 +575,10 @@ namespace kr::platform {
 
     const Input& Window::input() const noexcept {
         return m_impl->input;
+    }
+
+    Clipboard& Window::clipboard() noexcept {
+        return *m_impl;
     }
 
     bool Window::shouldClose() const noexcept {

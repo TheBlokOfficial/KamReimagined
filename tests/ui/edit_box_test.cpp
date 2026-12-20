@@ -148,3 +148,43 @@ TEST_CASE("EditBox paste filters characters and respects the length", "[ui][edit
     CHECK(box.paste("WXYZ")); // two characters are freed by the selection
     CHECK(box.text() == "aWXd12");
 }
+
+namespace {
+    struct FakeClipboard final : kr::platform::Clipboard {
+        std::string value;
+        [[nodiscard]] std::string text() const override { return value; }
+        void setText(std::string_view text) override { value = text; }
+    };
+}
+
+TEST_CASE("EditBox copies, cuts and pastes through the input's clipboard", "[ui][edit]") {
+    FakeClipboard clipboard;
+    EditBox box(10, AllowedChars::Ansi7);
+    box.setText("abcdef");
+    Input input;
+    input.setClipboard(&clipboard);
+
+    input.beginFrame();
+    input.onKey(Key::Ctrl, true);
+    input.onKey(Key::A, true);
+    input.onKey(Key::C, true);
+    CHECK_FALSE(box.update(input));
+    CHECK(clipboard.value == "abcdef");
+
+    input.beginFrame();
+    input.onKey(Key::X, true);
+    CHECK(box.update(input));
+    CHECK(box.text().empty());
+
+    clipboard.value = "12|3\n45678901234";
+    input.beginFrame();
+    input.onKey(Key::V, true);
+    CHECK(box.update(input));
+    CHECK(box.text() == "1234567890"); // '|' and the line break dropped, cut at 10
+
+    Input bare; // no clipboard: the shortcuts do nothing
+    bare.beginFrame();
+    bare.onKey(Key::Ctrl, true);
+    bare.onKey(Key::V, true);
+    CHECK_FALSE(box.update(bare));
+}

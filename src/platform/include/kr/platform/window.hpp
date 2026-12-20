@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/core/logger.hpp>
+#include <kr/platform/clipboard.hpp>
 #include <kr/platform/input.hpp>
 
 #include <cstdint>
@@ -75,6 +76,9 @@ namespace kr::platform {
         // not poll again then) and swapBuffers. Never re-entered. Windows only; elsewhere never called.
         void setModalFrameHandler(std::function<void()> handler);
         [[nodiscard]] const Input& input() const noexcept;
+        // The system clipboard of this window; also reachable as input().clipboard(). Valid while the window
+        // lives, and not after it is moved from.
+        [[nodiscard]] Clipboard& clipboard() noexcept;
 
         [[nodiscard]] bool shouldClose() const noexcept;
         void requestClose() noexcept;
