@@ -64,7 +64,8 @@ namespace kr::game {
         // missing. The host seals each turn `inputDelay` ticks ahead (1 for a match on this machine alone,
         // for good; the MatchStart's D for a network match, adjusted as it runs) and starts at `speedTenths`
         // (host::Host::setSpeed).
-        // `networkStart` retains the hosted lobby's setup metadata for future saves of this match.
+        // `networkStart` retains the lobby's setup metadata (the hosted room's, or the MatchStart a guest
+        // got) for future saves of this match.
         // With `guest` the session has no host: the machine at the other end of `guest.toHost` seals
         // the turns, runs the match's pause and speed, and gets this player's
         // intents and a TickDone after every tick; `inputDelay` is then unused and `speedTenths` is the
@@ -175,17 +176,19 @@ namespace kr::game {
         [[nodiscard]] std::vector<sim::IssuedCommand> pendingQueue() const;
         // Seals available host intents at the current tick, even while paused or gated, and queues its due
         // turn in the world. The gate and world tick are unchanged. Later turns and waiting intents go in
-        // savedTurns(); intents still on the network do not. Does nothing on a guest.
+        // savedTurns(); intents still on the network do not. A guest seals nothing and only queues its due
+        // turn when its inbox holds it.
         void sealForSave();
         // What the host and the inbox hold beyond the world's queue right after sealForSave(): the turns
         // sealed for later ticks and the intents still waiting (a second save in the same paused tick), so
-        // a load runs each at the tick the continued match would.
+        // a load runs each at the tick the continued match would. A guest gives the turns its inbox holds,
+        // its networkStart()'s D and no waiting intents (host::saveGuestTurns).
         [[nodiscard]] content::SavedTurns savedTurns() const;
         // True after the world runs a departure event for this hand. Outside the world and its hash.
         [[nodiscard]] bool handDeparted(std::uint8_t hand) const noexcept {
             return hand < m_departedHands.size() && m_departedHands[hand];
         }
-        // The hosted lobby's setup as it was at start, retained for the save after the handshake ends.
+        // The lobby's setup as it was at start, retained for the save after the handshake ends.
         [[nodiscard]] const std::optional<net::MatchStart>& networkStart() const noexcept {
             return m_networkStart;
         }

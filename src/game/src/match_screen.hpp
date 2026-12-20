@@ -126,6 +126,13 @@ namespace kr::game {
         [[nodiscard]] bool saveNamed(const std::string& name) {
             return m_saveAs && m_saveAs(name, m_session, m_input.camera());
         }
+        // Writes an autosave of the running match now through the shell's writer, at the world's tick
+        // count; nothing when the match has none.
+        void autosaveNow() {
+            if (m_autosave) {
+                m_autosave(m_session, m_input.camera());
+            }
+        }
         // The world's tick count, which a save taken now holds.
         [[nodiscard]] std::uint64_t worldTick() const noexcept { return m_session.world().tickCount(); }
         // The session's host (GameSession::host()); its address holds while the screen lives.
@@ -140,6 +147,7 @@ namespace kr::game {
         }
         // Chooses the waiting overlay's guest-link mode and whether it blocks match input.
         void setWaitMode(WaitMode mode) noexcept { m_waitMode = mode; }
+        [[nodiscard]] WaitMode waitMode() const noexcept { return m_waitMode; }
         // Confirming Quit without a live link ends the attempts, even while the results page is open.
         [[nodiscard]] bool quitDuringLinkLoss() const noexcept { return m_quitDuringLinkLoss; }
         // A guest's match: the hands the host says it waits for (GameSession::setGuestWaited()).
