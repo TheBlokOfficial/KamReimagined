@@ -184,7 +184,7 @@ namespace kr::host {
         void route(net::Transport& transport, const net::Received& received);
         void routeData(net::PeerId from, const net::Message& message);
         void rejoin(Member& member, const net::Rejoin& request);
-        void announceStatus(std::uint8_t hand, net::PeerPresence presence);
+        void announceStatus(std::uint8_t hand, net::PeerPresence presence, bool dropped = false);
         void syncOwner();
         // Fails an expired return vote, then sends the Host's queued vote states to Connected peers, keeps
         // them for the local player and logs a passed vote. In Match only.

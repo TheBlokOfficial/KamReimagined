@@ -309,7 +309,7 @@ namespace kr::host {
         }
         const bool removed = m_room.removePeer(peer);
         syncOwner();
-        announceStatus(slot->hand, net::PeerPresence::Left);
+        announceStatus(slot->hand, net::PeerPresence::Left, reason == net::DisconnectReason::Kicked);
         return removed;
     }
 
@@ -350,8 +350,8 @@ namespace kr::host {
         m_rtt.removed(peer);
     }
 
-    void PeerRouter::announceStatus(std::uint8_t hand, net::PeerPresence presence) {
-        net::PeerStatus status{.hand = hand, .status = presence};
+    void PeerRouter::announceStatus(std::uint8_t hand, net::PeerPresence presence, bool dropped) {
+        net::PeerStatus status{.hand = hand, .status = presence, .dropped = dropped};
         if (const auto owner = m_room.owner()) {
             const auto slot = std::ranges::find(m_matchSlots, *owner, &MatchSlot::peer);
             if (slot != m_matchSlots.end()) {
@@ -509,6 +509,19 @@ namespace kr::host {
             if (std::holds_alternative<net::VoteReturn>(message) &&
                 std::ranges::find(m_matchSlots, from, &MatchSlot::peer) != m_matchSlots.end()) {
                 static_cast<void>(m_host->castReturnVote(from, m_nowMs));
+                break;
+            }
+            if (const auto* post = std::get_if<net::LobbyChatPost>(&message)) {
+                std::vector<net::PeerId> reachable;
+                if (m_local) {
+                    reachable.push_back(*m_local);
+                }
+                for (const MatchSlot& slot : m_matchSlots) {
+                    if (m_host->slotState(slot.hand) == SlotState::Connected) {
+                        reachable.push_back(slot.peer);
+                    }
+                }
+                static_cast<void>(m_room.relayInMatch(from, *post, m_nowMs, reachable));
                 break;
             }
             if (const auto* drop = std::get_if<net::DropRequest>(&message);

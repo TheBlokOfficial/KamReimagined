@@ -195,6 +195,18 @@ namespace kr::host {
         // reader of an endpoint would take the match's messages away from it.
         void poll();
 
+        // In the started room: relays a chat post from `peer` as relay() does in the lobby, but only among
+        // `reachable` (the host's own player and the handed-over peers that are Connected; the caller knows
+        // who they are). The sender and a whisper's target must be in `reachable`. `nowMs` is the caller's
+        // clock, never decreasing: a post less than kMinPostGapMs after the same peer's previous accepted one
+        // is refused, which bounds a modified client's flood. Returns false, sending nothing, for a refusal
+        // or an unstarted room.
+        [[nodiscard]] bool relayInMatch(net::PeerId peer, const net::LobbyChatPost& post, std::uint64_t nowMs,
+                                        std::span<const net::PeerId> reachable);
+
+        // The least time between two chat posts of one peer that the started room accepts.
+        static constexpr std::uint64_t kMinPostGapMs = 250;
+
         // A message from `peer`. Joins, requests and chat posts are handled; everything else, and anything
         // from an unregistered peer or after Start, is dropped.
         void receive(net::PeerId peer, const net::Message& message);
@@ -228,6 +240,7 @@ namespace kr::host {
             net::PeerId id;
             std::uint64_t rejoinKey = 0;
             bool away = false;
+            std::optional<std::uint64_t> lastPostMs;
         };
 
         [[nodiscard]] const Peer* findPeer(net::PeerId id) const noexcept;
@@ -241,6 +254,9 @@ namespace kr::host {
         [[nodiscard]] bool sendStart(net::MatchStart matchStart);
         void seatOnNamedHand(std::size_t row);
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
+        // The delivery shared by both phases; a null `reachable` means every seated human.
+        [[nodiscard]] bool deliver(net::PeerId peer, const net::LobbyChatPost& post,
+                                   const std::span<const net::PeerId>* reachable);
         void dropPeer(net::PeerId peer);
         void dropAndReport(net::PeerId peer, net::DisconnectReason reason);
         void refuseJoin(net::PeerId peer, net::JoinRefusedReason reason);

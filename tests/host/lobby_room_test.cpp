@@ -555,7 +555,9 @@ TEST_CASE("lobby room relays chat by mode", "[host]") {
     fixture.guest.send(LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 0, .text = "w"});
     fixture.room.poll();
     CHECK(fixture.owner.received().size() == 1);
-    CHECK(fixture.guest.received().size() == 2);
+    const std::vector<Message> guestLines = fixture.guest.received();
+    REQUIRE(guestLines.size() == 2);
+    CHECK(std::get<LobbyChatLine>(guestLines[1]).target == 0);
     CHECK(fixture.room.state().version == 2);
 }
 

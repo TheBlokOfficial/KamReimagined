@@ -167,7 +167,8 @@ namespace kr::host {
         if (findPeer(peer) != nullptr || std::ranges::find(m_banned, peer) != m_banned.end()) {
             return false;
         }
-        m_peers.push_back({.transport = &transport, .id = peer});
+        m_peers.push_back(
+            {.transport = &transport, .id = peer, .rejoinKey = 0, .away = false, .lastPostMs = {}});
         return true;
     }
 
@@ -763,20 +764,44 @@ namespace kr::host {
     }
 
     bool LobbyRoom::relay(net::PeerId peer, const net::LobbyChatPost& post) {
+        return deliver(peer, post, nullptr);
+    }
+
+    bool LobbyRoom::relayInMatch(net::PeerId peer, const net::LobbyChatPost& post, std::uint64_t nowMs,
+                                 std::span<const net::PeerId> reachable) {
+        const auto registered = std::ranges::find(m_peers, peer, &Peer::id);
+        if (!started() || registered == m_peers.end() ||
+            (registered->lastPostMs && nowMs < *registered->lastPostMs + kMinPostGapMs) ||
+            !deliver(peer, post, &reachable)) {
+            ++m_refused;
+            return false;
+        }
+        registered->lastPostMs = nowMs;
+        return true;
+    }
+
+    bool LobbyRoom::deliver(net::PeerId peer, const net::LobbyChatPost& post,
+                            const std::span<const net::PeerId>* reachable) {
+        const auto isReachable = [reachable](net::PeerId id) {
+            return reachable == nullptr || std::ranges::find(*reachable, id) != reachable->end();
+        };
+        if (!isReachable(peer)) {
+            return false;
+        }
         const std::optional<std::size_t> row = rowOf(peer);
         if (!row || post.text.empty() || post.text.size() > net::kMaxLobbyText) {
             return false;
         }
         if (post.mode == net::LobbyChatMode::Whisper &&
             (post.target >= m_state.slots.size() || post.target == *row ||
-             !isHuman(m_state.slots[post.target]))) {
+             !isHuman(m_state.slots[post.target]) || !isReachable(m_state.slots[post.target].peer))) {
             return false;
         }
         const std::uint8_t team = m_state.slots[*row].team;
         std::vector<net::PeerId> recipients;
         for (std::size_t i = 0; i < m_state.slots.size(); ++i) {
             const LobbySlotState& slot = m_state.slots[i];
-            if (!isHuman(slot)) {
+            if (!isHuman(slot) || !isReachable(slot.peer)) {
                 continue;
             }
             const bool to = i == *row || post.mode == net::LobbyChatMode::All ||
@@ -786,8 +811,11 @@ namespace kr::host {
                 recipients.push_back(slot.peer);
             }
         }
-        const net::LobbyChatLine line{
-            .senderRow = static_cast<std::uint8_t>(*row), .mode = post.mode, .text = post.text};
+        const net::LobbyChatLine line{.senderRow = static_cast<std::uint8_t>(*row),
+                                      .mode = post.mode,
+                                      .text = post.text,
+                                      .target = post.mode == net::LobbyChatMode::Whisper ? post.target
+                                                                                         : std::uint8_t{0}};
         for (const net::PeerId recipient : recipients) {
             send(recipient, line);
         }

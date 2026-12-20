@@ -526,6 +526,10 @@ TEST_CASE("router drops a stalling peer: kicked, unhooked from the gate once, it
     CHECK(host.waitedPeers(5).empty());
     CHECK_FALSE(fixture.room.seated(kOther));
     CHECK(host.takeLostPeers().size() == 1);
+    const auto status = fixture.router.takeStatus();
+    REQUIRE(status.size() == 1);
+    CHECK(status[0].status == PeerPresence::Left);
+    CHECK(status[0].dropped);
     CHECK_FALSE(fixture.router.dropPeer(kOther));
     CHECK_FALSE(fixture.router.dropPeer(kOwner));
 
@@ -534,6 +538,58 @@ TEST_CASE("router drops a stalling peer: kicked, unhooked from the gate once, it
     fixture.router.poll(4300);
     CHECK(host.takeLostPeers().empty());
     CHECK(fixture.router.takeLost().size() == 1);
+}
+
+TEST_CASE("router relays chat in the match to Connected handed-over humans and refuses the rest", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host(kr::host::TurnScheduler(fixture.room.matchStart()->inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    const auto lines = [&](PeerId peer) { return fixture.transport.sentTo<LobbyChatLine>(peer).size(); };
+
+    fixture.transport.feed(kGuest, LobbyChatPost{.mode = LobbyChatMode::All, .text = "hi"});
+    fixture.router.poll(5000);
+    for (const PeerId peer : {kOwner, kGuest, kOther}) {
+        CHECK(lines(peer) == 1);
+    }
+
+    // The same peer inside 250 ms is refused; a whisper later reaches the target and the sender, naming the
+    // target row on both copies.
+    fixture.transport.feed(kGuest, LobbyChatPost{.mode = LobbyChatMode::All, .text = "again"});
+    fixture.router.poll(5100);
+    CHECK(lines(kOwner) == 1);
+    fixture.transport.feed(kGuest, LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 2, .text = "w"});
+    fixture.router.poll(5300);
+    CHECK(lines(kOwner) == 1);
+    CHECK(lines(kGuest) == 2);
+    REQUIRE(lines(kOther) == 2);
+    CHECK(fixture.transport.sentTo<LobbyChatLine>(kOther).back().first.target == 2);
+    CHECK(fixture.transport.sentTo<LobbyChatLine>(kGuest).back().first.target == 2);
+
+    // An Away peer gets nothing and cannot post; a whisper to it is refused.
+    fixture.transport.queued.push_back({.from = kOther,
+                                        .bytes = {},
+                                        .kind = ReceivedKind::Disconnected,
+                                        .reason = DisconnectReason::TimedOut});
+    fixture.router.poll(5400);
+    fixture.transport.feed(kGuest, LobbyChatPost{.mode = LobbyChatMode::Whisper, .target = 2, .text = "x"});
+    fixture.transport.feed(kOther, LobbyChatPost{.mode = LobbyChatMode::All, .text = "y"});
+    fixture.router.poll(6000);
+    CHECK(lines(kOther) == 2);
+    CHECK(lines(kGuest) == 2);
+    fixture.transport.feed(kGuest, LobbyChatPost{.mode = LobbyChatMode::All, .text = "z"});
+    fixture.router.poll(7000);
+    CHECK(lines(kOwner) == 2);
+    CHECK(lines(kOther) == 2);
+
+    // A peer that is not handed over is refused.
+    fixture.transport.feed(9, LobbyChatPost{.mode = LobbyChatMode::All, .text = "q"});
+    fixture.router.poll(8000);
+    CHECK(lines(kOwner) == 2);
 }
 
 TEST_CASE("router aborts a start for everyone when a joiner fails to load it", "[host]") {
