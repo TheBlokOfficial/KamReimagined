@@ -27,6 +27,7 @@ namespace kr::ui {
             m_text.resize(m_maxLength);
         }
         m_caret = std::min(m_caret, m_text.size());
+        m_anchor = std::min(m_anchor, m_text.size());
     }
 
     void EditBox::setText(std::string text) {
@@ -35,64 +36,152 @@ namespace kr::ui {
         }
         m_text = std::move(text);
         m_caret = m_text.size();
+        m_anchor = m_caret;
+    }
+
+    std::string EditBox::selectedText() const {
+        return m_text.substr(selectionBegin(), selectionEnd() - selectionBegin());
+    }
+
+    void EditBox::selectAll() noexcept {
+        m_anchor = 0;
+        m_caret = m_text.size();
+    }
+
+    void EditBox::setCaret(std::size_t position, bool extend) noexcept {
+        m_caret = std::min(position, m_text.size());
+        if (!extend) {
+            m_anchor = m_caret;
+        }
+    }
+
+    void EditBox::deleteSelection() noexcept {
+        const std::size_t begin = selectionBegin();
+        m_text.erase(begin, selectionEnd() - begin);
+        m_caret = begin;
+        m_anchor = begin;
     }
 
     bool EditBox::insert(char c) {
-        if (m_text.size() >= m_maxLength || m_forbidden.find(c) != std::string::npos ||
-            !isAllowed(m_allowed, c)) {
+        const std::size_t kept = m_text.size() - (selectionEnd() - selectionBegin());
+        if (kept >= m_maxLength || m_forbidden.find(c) != std::string::npos || !isAllowed(m_allowed, c)) {
             return false;
         }
+        deleteSelection();
         m_text.insert(m_caret, 1, c);
         ++m_caret;
+        m_anchor = m_caret;
         return true;
     }
 
-    void EditBox::backspace() {
-        if (m_caret > 0) {
-            m_text.erase(--m_caret, 1);
+    bool EditBox::paste(std::string_view text) {
+        std::string accepted;
+        for (const char c : text) {
+            const auto code = static_cast<unsigned char>(c);
+            if (code >= 32 && code < 127 && m_forbidden.find(c) == std::string::npos &&
+                isAllowed(m_allowed, c)) {
+                accepted.push_back(c);
+            }
         }
+        const std::size_t room = m_maxLength - (m_text.size() - (selectionEnd() - selectionBegin()));
+        accepted.resize(std::min(accepted.size(), room));
+        if (accepted.empty()) {
+            return false;
+        }
+        deleteSelection();
+        m_text.insert(m_caret, accepted);
+        m_caret += accepted.size();
+        m_anchor = m_caret;
+        return true;
+    }
+
+    std::string EditBox::cut() {
+        std::string selected = selectedText();
+        deleteSelection();
+        return selected;
+    }
+
+    void EditBox::backspace() {
+        if (!hasSelection() && m_caret > 0) {
+            m_anchor = m_caret - 1;
+        }
+        deleteSelection();
     }
 
     void EditBox::erase() {
-        if (m_caret < m_text.size()) {
-            m_text.erase(m_caret, 1);
+        if (!hasSelection() && m_caret < m_text.size()) {
+            m_anchor = m_caret + 1;
+        }
+        deleteSelection();
+    }
+
+    void EditBox::moveLeft(bool extend) noexcept {
+        if (!extend && hasSelection()) {
+            setCaret(selectionBegin());
+        } else {
+            setCaret(m_caret > 0 ? m_caret - 1 : 0, extend);
         }
     }
 
-    void EditBox::moveLeft() noexcept {
-        if (m_caret > 0) {
-            --m_caret;
+    void EditBox::moveRight(bool extend) noexcept {
+        if (!extend && hasSelection()) {
+            setCaret(selectionEnd());
+        } else {
+            setCaret(m_caret + 1, extend);
         }
     }
 
-    void EditBox::moveRight() noexcept {
-        if (m_caret < m_text.size()) {
-            ++m_caret;
+    void EditBox::moveWordLeft(bool extend) noexcept {
+        std::size_t position = m_caret;
+        while (position > 0 && m_text[position - 1] == ' ') {
+            --position;
         }
+        while (position > 0 && m_text[position - 1] != ' ') {
+            --position;
+        }
+        setCaret(position, extend);
+    }
+
+    void EditBox::moveWordRight(bool extend) noexcept {
+        std::size_t position = m_caret;
+        while (position < m_text.size() && m_text[position] != ' ') {
+            ++position;
+        }
+        while (position < m_text.size() && m_text[position] == ' ') {
+            ++position;
+        }
+        setCaret(position, extend);
     }
 
     bool EditBox::update(const platform::Input& input) {
+        using platform::Key;
         const std::string before = m_text;
+        const bool shift = input.isDown(Key::Shift);
+        // AltGr arrives as Ctrl+Alt on some layouts; it types characters and must not trigger shortcuts.
+        const bool ctrl = input.isDown(Key::Ctrl) && !input.isDown(Key::Alt);
         for (const char c : input.typedText()) {
             insert(c);
         }
-        if (input.wasTyped(platform::Key::Backspace)) {
+        if (ctrl && input.wasPressed(Key::A)) {
+            selectAll();
+        }
+        if (input.wasTyped(Key::Backspace)) {
             backspace();
         }
-        if (input.wasTyped(platform::Key::Delete)) {
+        if (input.wasTyped(Key::Delete)) {
             erase();
         }
-        if (input.wasTyped(platform::Key::Left)) {
-            moveLeft();
+        if (input.wasTyped(Key::Left)) {
+            ctrl ? moveWordLeft(shift) : moveLeft(shift);
         }
-        if (input.wasTyped(platform::Key::Right)) {
-            moveRight();
+        if (input.wasTyped(Key::Right)) {
+            ctrl ? moveWordRight(shift) : moveRight(shift);
         }
-        if (input.wasPressed(platform::Key::Home)) {
-            home();
+        if (input.wasPressed(Key::Home)) {
+            home(shift);
         }
-        if (input.wasPressed(platform::Key::End)) {
-            end();
+        if (input.wasPressed(Key::End)) {
+            end(shift);
         }
         return m_text != before;
     }

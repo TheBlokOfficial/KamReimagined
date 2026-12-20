@@ -85,3 +85,66 @@ TEST_CASE("EditBox applies a frame's typed text and keys", "[ui][edit]") {
     CHECK(box.text() == "i");
     CHECK(input.withoutKeys().typedText().empty());
 }
+
+TEST_CASE("EditBox selects with the extending moves and a typed character replaces it", "[ui][edit]") {
+    EditBox box(16);
+    box.setText("hello world");
+    CHECK_FALSE(box.hasSelection());
+    box.home();
+    box.moveRight(true);
+    box.moveRight(true);
+    CHECK(box.selectedText() == "he");
+    box.end(true);
+    CHECK(box.selectedText() == "hello world");
+    box.moveLeft(); // collapses to the near edge
+    CHECK_FALSE(box.hasSelection());
+    CHECK(box.caret() == 0);
+
+    box.selectAll();
+    CHECK(box.insert('x'));
+    CHECK(box.text() == "x");
+    CHECK(box.caret() == 1);
+}
+
+TEST_CASE("EditBox jumps by words and extends over them", "[ui][edit]") {
+    EditBox box(32);
+    box.setText("one  two three");
+    box.moveWordLeft();
+    CHECK(box.caret() == 9);
+    box.moveWordLeft();
+    CHECK(box.caret() == 5);
+    box.moveWordRight(true);
+    CHECK(box.caret() == 9);
+    CHECK(box.selectedText() == "two ");
+    box.moveWordRight();
+    CHECK(box.caret() == 14);
+    box.home();
+    box.moveWordRight();
+    CHECK(box.caret() == 5);
+}
+
+TEST_CASE("EditBox deletes the selection before a single character", "[ui][edit]") {
+    EditBox box(16);
+    box.setText("abcdef");
+    box.setCaret(1);
+    box.setCaret(4, true);
+    box.backspace();
+    CHECK(box.text() == "aef");
+    CHECK(box.caret() == 1);
+    box.selectAll();
+    CHECK(box.cut() == "aef");
+    CHECK(box.text().empty());
+}
+
+TEST_CASE("EditBox paste filters characters and respects the length", "[ui][edit]") {
+    EditBox box(6, AllowedChars::Ansi7);
+    box.setText("ab");
+    CHECK(box.paste("c|d\r\né1234"));
+    CHECK(box.text() == "abcd12");
+    CHECK_FALSE(box.paste("z")); // full
+
+    box.setCaret(1);
+    box.setCaret(3, true);
+    CHECK(box.paste("WXYZ")); // two characters are freed by the selection
+    CHECK(box.text() == "aWXd12");
+}
