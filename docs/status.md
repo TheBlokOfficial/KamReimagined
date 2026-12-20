@@ -53,7 +53,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.4 Adaptacyjne D, pauza i prędkość po sieci | 0041 | 4/4 | ✓ |
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
-| 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 1/5 | w toku |
+| 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 2/5 | w toku |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 0/12 | |
 | 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu ([ustalenia](recon/phase8-recon/chat-lobby-vs-match.md)) | | 0/? | |
 
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.8a2 | 8.8 | Protokół 12, klucz powrotu z lobby, router trzyma slot Away i przyjmuje `Rejoin` ([§9](design/match-reconnect.md#slice-88a2-wire-room-and-router)) | 1600/700 | | | |
 | 8.8b | 8.8 | Gość sam łączy się ponownie i gra dalej; nakładka ponownego łączenia i odmowy ([§9](design/match-reconnect.md#slice-88b-guest-return)) | 1800/650 | | | |
 | 8.8c | 8.8 | Komunikaty 739 i 741 przez jedno ujście komunikatów gracza ([§9](design/match-reconnect.md#slice-88c-notices)) | 800/150 | | | |
 | 8.8d | 8.8 | Serwer dedykowany: Drop właściciela pokoju, bez automatycznego wyrzucania, koniec meczu po 60 s, gdy wszyscy ludzie są Away ([§9](design/match-reconnect.md#slice-88d-dedicated-server)) | 1600/450 | | | |
@@ -92,7 +91,7 @@ Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
 [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
 właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
-rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN, prędkości x1/x3/x6/x10 oraz obsługa powrotu gracza po stronie hosta.
+rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN, prędkości x1/x3/x6/x10 oraz obsługa powrotu gracza po stronie hosta i protokół 12.
 
 Praca z innego narzędzia nad 8.8 i 8.9a–i, od commitu z ADR-0047 i ADR-0048 (sesja 200) do `main`, do przejrzenia w
 sesji Claude przed 8.9j (wzorem [przeglądu 8.5e–8.6e](recon/phase8-audit-recon/ext-tool-review.md)).
