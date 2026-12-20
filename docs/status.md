@@ -64,6 +64,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| L3 | lobby | Znacznik pozycji z losowym kolorem ma czarne tło jak w Remake, nie kolor z danych mapy (`lobby_setup_panel`, c4648ac0); kolor gracza dopiero po jawnym wyborze | 150/30 | | | |
 | 8.9i | 8.9 | Serwer dedykowany: `paused` z głosowania i powrót ([§9](design/mp-save-lobby.md#89i-dedicated-server)) | 800/400 | | | |
 | 8.9j | 8.9 | Start bez nieobecnych zapisanych graczy (`sim`; najpierw badanie Remake i mapowanie w sesji Claude, inne narzędzie tu staje) ([§9](design/mp-save-lobby.md#89j-absent-saved-humans)) | ? | | | |
 | 8.10a | 8.10 | Wspólny `ChatLog` w powłoce, czyszczony przy nowym pokoju ([§slices](design/match-chat.md)) | 450/180 | | | |
