@@ -264,6 +264,7 @@ kr_add_tests(host
         host/lobby_room_test.cpp
          host/match_start_test.cpp
         host/peer_router_test.cpp
+        host/return_vote_test.cpp
         host/turn_inbox_test.cpp)
 
 kr_add_tests(content

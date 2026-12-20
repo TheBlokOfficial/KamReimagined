@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 14;
+    inline constexpr std::uint8_t kProtocolVersion = 15;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -359,12 +359,26 @@ namespace kr::net {
         std::uint8_t hand = 0;
     };
 
+    // A player's yes vote to end the match and return to the lobby; there is no "no". Guest to host.
+    struct VoteReturn {};
+
+    enum class VoteOutcome : std::uint8_t { Open, Passed, Failed };
+
+    // The return vote's state after a change, host to every Connected peer. `hand` is the hand that cast the
+    // vote, sim::kNoHand when the change came from no cast (a recount that passed the vote, an expiry);
+    // `needMore` is how many more yes votes the vote needs, 0 once Passed.
+    struct VoteState {
+        std::uint8_t hand = sim::kNoHand;
+        std::uint8_t needMore = 0;
+        VoteOutcome outcome = VoteOutcome::Open;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
-    using Message =
-        std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
-                     MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
-                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice, Waiting,
-                     GameSpeed, Rejoin, RejoinAccepted, RejoinRefused, PeerStatus, DropRequest>;
+    using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
+                                 LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
+                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone, JoinAccepted,
+                                 StateHash, DesyncNotice, Waiting, GameSpeed, Rejoin, RejoinAccepted,
+                                 RejoinRefused, PeerStatus, DropRequest, VoteReturn, VoteState>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).

@@ -548,6 +548,10 @@ namespace kr::net {
             writer.writeU8(status->owner);
         } else if (const auto* drop = std::get_if<DropRequest>(&message)) {
             writer.writeU8(drop->hand);
+        } else if (const auto* vote = std::get_if<VoteState>(&message)) {
+            writer.writeU8(vote->hand);
+            writer.writeU8(vote->needMore);
+            writer.writeU8(static_cast<std::uint8_t>(vote->outcome));
         }
         return writer.takeBuffer();
     }
@@ -661,6 +665,17 @@ namespace kr::net {
                 return std::nullopt;
             }
             return finish(reader, drop);
+        }
+        case 26:
+            return decodeEmpty<VoteReturn>(reader);
+        case 27: {
+            const VoteState vote{.hand = reader.readU8(),
+                                 .needMore = reader.readU8(),
+                                 .outcome = readEnum(reader, VoteOutcome::Failed)};
+            if (vote.hand >= sim::kMaxPlayers && vote.hand != sim::kNoHand) {
+                return std::nullopt;
+            }
+            return finish(reader, vote);
         }
         default:
             return std::nullopt;

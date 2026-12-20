@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/host/controller_set.hpp>
+#include <kr/host/return_vote.hpp>
 #include <kr/host/turn_scheduler.hpp>
 #include <kr/net/message.hpp>
 #include <kr/net/transport.hpp>
@@ -208,6 +209,16 @@ namespace kr::host {
             return std::ranges::count_if(m_peers,
                                          [](const Peer& peer) { return peer.hand != sim::kNoHand; }) > 1;
         }
+        // Counts the yes vote of `peer`'s hand to return to the lobby, `nowMs` being the caller's wall clock.
+        // The electorate is the human slots that are Connected now; a vote from outside it, a second one or
+        // one from an observer is ignored (false). The resulting state is queued for takeVoteStates(). The
+        // host's own player votes through this too. Not simulation state.
+        bool castReturnVote(net::PeerId peer, std::uint64_t nowMs);
+        // Fails a vote past its deadline; call it once per service with the wall clock.
+        void updateReturnVote(std::uint64_t nowMs);
+        // Takes the vote states queued since the last call, oldest first: every cast, a vote a change of
+        // slot state passed (markAway(), rebind(), peerLost()) and an expiry. The caller sends them.
+        [[nodiscard]] std::vector<net::VoteState> takeVoteStates();
         // The messages and intents dropped so far.
         [[nodiscard]] std::size_t dropped() const noexcept { return m_dropped; }
 
@@ -230,6 +241,10 @@ namespace kr::host {
         // The peers still in the match that play a hand; with `world`, only those whose hand still plays on
         // it.
         [[nodiscard]] std::size_t humanCount(const sim::World* world) const noexcept;
+        // The hands of the human slots that are Connected, the return vote's electorate.
+        [[nodiscard]] std::vector<std::uint8_t> voters() const;
+        // After a slot changed state: recounts the return vote over the new electorate.
+        void recountReturnVote();
 
         struct OwnHash {
             std::uint64_t ticks;
@@ -256,6 +271,8 @@ namespace kr::host {
         std::vector<LostPeer> m_lost; // not yet taken
         ControllerSet m_controllers;
         std::size_t m_dropped = 0;
+        ReturnVote m_returnVote;
+        std::vector<net::VoteState> m_voteStates; // not yet taken
         std::optional<net::PeerId> m_owner;
         std::bitset<static_cast<std::size_t>(PauseSource::Count)> m_pauses;
         int m_speed = kNormalSpeed;
