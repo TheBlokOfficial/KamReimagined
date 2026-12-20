@@ -475,7 +475,7 @@ namespace kr::content {
             const int width = advance - font.charSpacing;
             const int origin = centreX - (width * factor) / 2;
             for (const Placed& placed : glyphs) {
-                if (placed.glyph == nullptr || atlasSet == data::FntxAtlasSet::FirstOnly) {
+                if (placed.glyph == nullptr) {
                     continue;
                 }
                 const data::FntxGlyph& glyph = *placed.glyph;
