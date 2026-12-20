@@ -3,6 +3,7 @@
 #include <kr/sim/command_codec.hpp>
 #include <kr/sim/house.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -170,7 +171,7 @@ namespace kr::net {
 
         std::optional<Message> decodeLobbyRequest(core::BinaryReader& reader) {
             LobbyRequest request;
-            request.kind = readEnum(reader, LobbyRequestKind::SetPassword);
+            request.kind = readEnum(reader, LobbyRequestKind::SetSave);
             request.row = reader.readU8();
             request.value = reader.readU32();
             request.text = readText(reader);
@@ -210,6 +211,33 @@ namespace kr::net {
             const std::uint8_t count = readSlotCount(reader);
             for (std::uint8_t i = 0; i < count && reader.ok(); ++i) {
                 state.slots.push_back(readSlot(reader));
+            }
+            state.saveName = readText(reader);
+            state.saveTick = reader.readU64();
+            const std::uint8_t handCount = reader.readU8();
+            if (handCount > sim::kMaxPlayers) {
+                return std::nullopt;
+            }
+            for (std::uint8_t i = 0; i < handCount && reader.ok(); ++i) {
+                LobbySavedHand hand;
+                hand.hand = reader.readU8();
+                hand.location = reader.readU8();
+                hand.name = readText(reader);
+                hand.team = reader.readU8();
+                hand.color = reader.readU8();
+                hand.inMatch = reader.readBool();
+                if (hand.hand >= sim::kMaxPlayers || hand.location >= sim::kMaxPlayers) {
+                    return std::nullopt;
+                }
+                checkTeamAndColor(reader, hand.team, hand.color);
+                state.savedHands.push_back(std::move(hand));
+            }
+            const std::uint8_t saveCount = reader.readU8();
+            if (saveCount > kMaxOfferedSaves) {
+                return std::nullopt;
+            }
+            for (std::uint8_t i = 0; i < saveCount && reader.ok(); ++i) {
+                state.offeredSaves.push_back(readText(reader));
             }
             if (!reader.ok() || reader.remaining() != 0) {
                 return std::nullopt;
@@ -390,6 +418,23 @@ namespace kr::net {
             writer.writeU8(static_cast<std::uint8_t>(state.slots.size()));
             for (const LobbySlotState& slot : state.slots) {
                 writeSlot(writer, slot);
+            }
+            writer.writeString(state.saveName);
+            writer.writeU64(state.saveTick);
+            writer.writeU8(static_cast<std::uint8_t>(
+                std::min(state.savedHands.size(), std::size_t{sim::kMaxPlayers} + 1)));
+            for (const LobbySavedHand& hand : state.savedHands) {
+                writer.writeU8(hand.hand);
+                writer.writeU8(hand.location);
+                writer.writeString(hand.name);
+                writer.writeU8(hand.team);
+                writer.writeU8(hand.color);
+                writer.writeBool(hand.inMatch);
+            }
+            writer.writeU8(
+                static_cast<std::uint8_t>(std::min(state.offeredSaves.size(), kMaxOfferedSaves + 1)));
+            for (const std::string& save : state.offeredSaves) {
+                writer.writeString(save);
             }
         } else if (const auto* line = std::get_if<LobbyChatLine>(&message)) {
             writer.writeU8(line->senderRow);
