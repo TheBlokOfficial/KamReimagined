@@ -14,7 +14,7 @@ A player whose connection breaks for a while keeps his game window, sees that th
 to his own hand when the network comes back, while the others wait on the existing waiting overlay. The client keeps
 its world and never transfers state: it only receives the turns it missed and resends the intents the host never got.
 Out of scope: a crashed or restarted process (recovered by the 8.9 return to lobby and MP save,
-[mp-save-lobby.md](mp-save-lobby.md), not yet written), late join, spectators, host migration (ADR-0041 decision 9).
+[mp-save-lobby.md](mp-save-lobby.md)), late join, spectators, host migration (ADR-0041 decision 9).
 
 ## 2. What Remake does (r16397) and what we keep
 
@@ -178,8 +178,8 @@ becomes owner mid-match has no source for `canDrop`, and on a server the match w
 change in a match comes with one of the three statuses (the owner passes only when he goes Away or Left), so no
 separate owner message is needed; the owner at `MatchBegin` is the one of the last lobby state.
 
-**Key table.** At `MatchBegin` the router copies the keys of the handed-over peers from the room into a per-match
-table `key -> {hand, peer id, state}`. Left entries stay in it until `endMatch`, because `LobbyRoom::removePeer`
+**Key table.** At each `MatchBegin` the router builds, from the keys of the handed-over peers in the room, a per-match
+table `key -> {hand, peer id, state}`. Left entries stay in it until `endMatch` (either variant, section 6), because `LobbyRoom::removePeer`
 forgets the peer (`lobby_room.cpp:83-97`) once Drop runs it (`peer_router.cpp:158`), and a dropped player's key must
 still answer `Dropped` (757), not `Unknown`.
 
@@ -264,7 +264,7 @@ intents the host never received before the cut are resent and sealed at later ke
 
 ## 6. Seam with 8.9 (return to lobby, MP save)
 
-8.9 is designed in [mp-save-lobby.md](mp-save-lobby.md) (not yet written); the two notes must agree on this:
+8.9 is designed in [mp-save-lobby.md](mp-save-lobby.md); the two notes must agree on this:
 
 - **8.8 provides.**
   - Slot state on the host: `Host::slotState(hand) -> SlotState {Connected, Away, Left}` (section 5 table).
@@ -274,9 +274,11 @@ intents the host never received before the cut are resent and sealed at later ke
     `MatchBegin` state plus these messages; a returner gets no replay of earlier ones.
   - The waiting overlay's `WaitMode {Others, Reconnecting, Refused}` with its unchanged Quit, Drop, countdown and
     confirm pages.
-  - The router's rebind of a slot to a new peer id, and its per-match key table.
-  - Rejoin key: issued by `LobbyRoom` in `JoinAccepted`, lives as long as the room member, in no save; invalid once the
-    room reopens after the match unless 8.9 extends it.
+  - The router's rebind of a slot to a new peer id, and its per-match key table, rebuilt from the room at each
+    `MatchBegin` and cleared by both `endMatch` variants (today's and 8.9's `KeepPeers`).
+  - Rejoin key: issued by `LobbyRoom` in `JoinAccepted`, lives as long as the room member, in no save. A member kept
+    through 8.9's return keeps it; a `Rejoin` is answered from the match key table only, so it gets `NotInMatch` in the
+    reopened lobby.
   - Not saved: the ring, the Away state, the key table, the last intent number and the resync copies.
   - `endMatch` closes members only (`peer_router.cpp:130-139`). An Away slot has no member, so it gets no close and is
     removed from the room like a Left one; its key dies with it.
@@ -284,9 +286,9 @@ intents the host never received before the cut are resent and sealed at later ke
   and the "has quit" line move from link loss to Drop. The dedicated server's automatic 15 s drop goes. The owner
   passes on when the owner goes Away, not only when he leaves, and does not come back with him; guests learn the new
   owner from `PeerStatus`.
-- **8.8 requires from 8.9.** (a) A vote counts Connected humans only; Away humans neither vote nor block. (b) The
-  drained-point save waits only for Connected peers; an Away peer cannot reach the drain point, so 8.9 either drops
-  Away peers first or saves without them and seats them as returning players in the loaded lobby. (c) A returner whose
+- **8.8 requires from 8.9.** (a) A vote counts Connected humans only; Away humans neither vote nor block. (b) 8.9
+  saves at the host's own tick (no drained point); Away rows are emptied at the return; their players join the lobby by
+  address. (c) A returner whose
   match went back to the lobby gets `RejoinRefused{NotInMatch}`; if 8.9 wants him seated in that lobby instead, it
   extends this answer. (d) If 8.9 adds buttons to the waiting overlay, they go beside Quit and Drop in the others' mode
   only; the reconnecting and refused modes keep Quit alone.
@@ -356,24 +358,24 @@ new message; no later slice changes the wire. Every slice leaves `main` building
 | **8.8c** notices | 739 and 741 rows for every player | section 5 Notices | `src/game/src/remote_lobby.*` (`PeerStatus` to events), `src/game/src/shell.cpp` (guest events and the router's `takeStatus()` on the host into the match), `src/game/src/match_screen.cpp` (notice rows); no `host` or wire change | each `Lost` and `Returned` gives one row, `Left` none, on host and guest | rows show on host and guests in a two-process run | 300/100 |
 | **8.8d** dedicated server | The room owner's Drop, no automatic drop, all-Away end | section 5 Dedicated server; Protocol `DropRequest`, `PeerStatus` owner | `src/server/include/kr/server/server_match.hpp`, `src/server/src/server_match.cpp`, `src/server/src/lobby_server.cpp`, `src/host/src/peer_router.cpp` (accept `DropRequest` from the owner), `src/game/src/remote_lobby.*` (owner from `PeerStatus`, send `DropRequest`), the overlay's `canDrop` for a remote owner; `tests/server/lobby_server_test.cpp` | Server rows of section 8 | a guest returns to a server match after a 40 s cut; the owner goes Away and the next human drops a stalled guest after 15 s | 600/250 (opus 1,200/500) |
 
-8.8a1, then 8.8a2, then 8.8b; 8.8c and 8.8d after 8.8b, independent of each other. 8.8a2 and 8.8d proceed on the
-recommendation of question 1; if the owner keeps the server's automatic drop before 8.8a2 starts, 8.8a2 leaves out
-`DropRequest` and the owner field, and 8.8d shrinks to the all-Away rule. The 8.9 slices that touch the overlay or the
-slot states come after 8.8b.
+8.8a1, then 8.8a2, then 8.8b; 8.8c and 8.8d after 8.8b, independent of each other. 8.8a2 defines `DropRequest` and
+the owner field (question 1); 8.8d only uses them. 8.9 slices reading slot states come after 8.8a1 (8.9e1) or 8.8a2
+(8.9g, Away rows); those touching the overlay, `remote_lobby` or the guest shell come after 8.8b (full cross-stage order
+in [mp-save-lobby.md](mp-save-lobby.md) section 6).
 
-## 10. Open questions for the owner
+## 10. Owner decisions (19.12)
+
+The owner accepted every recommendation below.
 
 1. **Dedicated server drop.** Room owner's Drop button after 15 s as in Remake, or keep the server's automatic drop
-   after 15 s (then a return to a server match is possible only within those 15 s)? Recommended: the owner's button.
-2. **All humans away on a server.** End the match after 60 s (P4)? Recommended: yes; Remake has no equivalent server
+   after 15 s (then a return to a server match is possible only within those 15 s)? Decided: the owner's button.
+2. **All humans away on a server.** End the match after 60 s (P4)? Decided: yes; Remake has no equivalent server
    rule documented.
 3. **Guest link timeout.** 10 s on the guest side, so "Attempting to reconnect" shows after 10 s of silence instead of
-   30 s, and for the match only or for the whole guest link? Recommended: yes, both bounds at 10 s, for the match only
+   30 s, and for the match only or for the whole guest link? Decided: both bounds at 10 s, for the match only
    (from `MatchBegin`): on the whole link a host loop stalled over 10 s in the lobby would drop guests and abort a
    start. P2 stays: shorter outages heal silently.
-4. **Notices instead of chat lines (P1).** Recommended: yes, until an in-match chat exists.
+4. **Notices instead of chat lines (P1).** Decided: yes, until an in-match chat exists.
 5. **Stall until Drop (P5).** A dead link stalls the match until the player returns or is dropped, as in Remake and
-   unlike the 30 s release since 8.2 (section 2, "Decisions this changes"). Recommended: accept it as Remake's
-   behaviour; it is what lets a player return at all.
-
-Until the owner answers, this note, the ADR and the slices proceed on these recommendations.
+   unlike the 30 s release since 8.2 (section 2, "Decisions this changes"). Decided: accepted as Remake's behaviour;
+   it is what lets a player return at all.

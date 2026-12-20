@@ -16,7 +16,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | 6: Fundament | Paczka ZIP, przełącznik dojrzałości, audyt ryzyk, importer zasobów etap 1 | ✓ | 0.2 |
 | 7: Pętla meczu | Host w procesie gry, lobby, zwycięstwo, wyniki, rewanż (bez sieci) | ✓ | 0.3 |
 | 8: Multiplayer | Lockstep na LAN/IP przez ENet, serwer dedykowany z logami, wykrywanie rozjazdu, powrót do gry | w toku | 0.4 |
-| 9: Edytor | Własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
+| 9: Edytor | Najpierw podział `World` na stany domen za fasadą (kroki 4–5 [sim.md](architecture/sim.md), [ocena](recon/world-split-recon/assessment.md)) po audycie fazy 8; potem własny format mapy, edytor v1 jako plac zabaw dla AI | | 0.5 |
 | 10: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI, powtórki ([projekt](design/replays.md)) | | 0.6 |
 | 11: Generator | Generator map v1, przeplatany z AI | | 0.7 |
 | 12: Kampanie | Rozbudowa edytora, zdarzenia misji, kampanie TSK i TPR | | 0.8 |
@@ -55,6 +55,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
 | 8.8 Powrót do gry | 0041 | 0/? | |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | 0041 | 0/? | |
+| 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu ([ustalenia](recon/phase8-recon/chat-lobby-vs-match.md)) | | 0/? | |
 
 ## Plasterki
 
