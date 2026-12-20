@@ -562,7 +562,8 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(DropRequest{})[1] == std::byte{25});
     CHECK(bytesOf(VoteReturn{})[1] == std::byte{26});
     CHECK(bytesOf(VoteState{})[1] == std::byte{27});
-    CHECK(kProtocolVersion == 15);
+    CHECK(bytesOf(ReturnToLobby{})[1] == std::byte{28});
+    CHECK(kProtocolVersion == 16);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -687,6 +688,10 @@ TEST_CASE("rejoin messages preserve fields and reject invalid framing, enums and
     roundTrip(VoteState{.hand = kr::sim::kNoHand, .needMore = 0, .outcome = VoteOutcome::Failed});
     CHECK_FALSE(decodeMessage(bytesOf(VoteState{.outcome = static_cast<VoteOutcome>(3)})).has_value());
     CHECK_FALSE(decodeMessage(bytesOf(VoteState{.hand = kr::sim::kMaxPlayers})).has_value());
+
+    roundTrip(ReturnToLobby{});
+    roundTrip(ReturnToLobby{.saveName = std::string(kMaxLobbyText, 'p'), .tick = 0x1'0000'0002ULL});
+    CHECK_FALSE(decodeMessage(bytesOf(ReturnToLobby{.saveName = std::string(kMaxLobbyText + 1, 'p')})));
 }
 
 TEST_CASE("v4 fields keep their values through a round trip", "[net]") {

@@ -101,6 +101,10 @@ namespace kr::game {
         // The host's return vote states received since the last call, in arrival order. A MatchStart that
         // seats this guest clears any unread ones from an earlier match.
         [[nodiscard]] std::vector<net::VoteState> takeVotes() { return std::exchange(m_votes, {}); }
+        // True once after the host's ReturnToLobby: the match ended into the lobby and this guest stays in
+        // the room. Receiving it dropped the match's buffered turns, statuses, votes, waited hands and
+        // desync notice; the host's room state follows on the link.
+        [[nodiscard]] bool takeReturn() noexcept { return std::exchange(m_returned, false); }
         // Sends this guest's yes vote to return to the lobby; nothing when the link is down.
         void sendReturnVote();
         // True when this guest holds match ownership according to the host's last status, or the lobby
@@ -146,6 +150,7 @@ namespace kr::game {
         bool m_reported = false; // MatchLoaded or StartFailed was sent for the running start
         bool m_loaded = false;   // what was sent is MatchLoaded
         bool m_begun = false;
+        bool m_returned = false; // a ReturnToLobby arrived, not yet taken
         std::optional<GuestAbort> m_abort;
         std::vector<net::TurnBundle> m_turns;
         std::optional<net::DesyncNotice> m_desync;

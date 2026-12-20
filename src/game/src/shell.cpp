@@ -353,6 +353,9 @@ namespace kr::game {
                     m_log.log(core::LogLevel::Debug, "host dropped {} messages", dropped - m_hostDropped);
                     m_hostDropped = dropped;
                 }
+                if (m_match->takeDevReturn() && !playerMode()) {
+                    returnToLobby();
+                }
             }
             if (m_remote) {
                 if (std::optional<Transition> ended = serviceGuestMatch()) {
@@ -1108,6 +1111,13 @@ namespace kr::game {
             m_match->resumeGuest({.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
                                  accepted->lastIntentSeq);
         }
+        if (m_remote->takeReturn()) {
+            // The host's room state follows on this link and reaches the lobby page through remoteLobbyFrame.
+            m_log.log(core::LogLevel::Info, "the host returned the match to the lobby");
+            closeMatch();
+            m_menu->returnToLobby(m_remote->players());
+            return Transition::none();
+        }
         passTurnsToMatch();
         if (const auto* error = std::get_if<GuestMatchError>(&update)) {
             std::string text = guestMatchErrorText(m_ui->texts(), *error, m_remote->hostName());
@@ -1275,9 +1285,9 @@ namespace kr::game {
     }
 
     void Shell::returnToLobby() {
-        // The host leaving ends the match for everyone: a guest left in it would wait for turns forever.
+        // The guests are told and stay in the room: one left in the match would wait for turns forever.
         if (m_router) {
-            m_router->endMatch();
+            m_router->endMatch(host::KeepPeers{});
         }
         closeMatch();
         m_matchFromLobby = false;

@@ -602,6 +602,9 @@ namespace kr::game {
                 fog.cycle(FogAnimation::Grey);
             }
         }
+        if (!blocksInput() && hotkeys.wasPressed(platform::Key::F12)) {
+            m_devReturnRequested = true;
+        }
         // Only the game clock is scaled; the camera above keeps real time. The speed keys work in the P
         // pause too: they set the speed the ticks run at after the resume.
         for (const platform::Key key :

@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -334,6 +335,55 @@ TEST_CASE("an away owner keeps the hand after rejoin and a dropped key stays ref
     fixture.transport.feed(15, Rejoin{.rejoinKey = key, .nextKey = 0});
     fixture.router.poll(4600);
     CHECK(fixture.transport.sentTo<RejoinRefused>(15).at(0).first.reason == RejoinRefusedReason::NotInMatch);
+}
+
+TEST_CASE("router returns the match to the lobby keeping its peers, and empties an Away row", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host(kr::host::TurnScheduler(fixture.room.matchStart()->inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    static_cast<void>(host.seal(0));
+    fixture.transport.queued.push_back({.from = kOther,
+                                        .bytes = {},
+                                        .kind = ReceivedKind::Disconnected,
+                                        .reason = DisconnectReason::TimedOut});
+    fixture.router.poll(4200);
+    const auto otherSlot = std::ranges::find(fixture.room.matchStart()->slots, kOther, &MatchStartSlot::peer);
+    REQUIRE(otherSlot != fixture.room.matchStart()->slots.end());
+    REQUIRE(host.slotState(otherSlot->hand) == kr::host::SlotState::Away);
+    const auto owner = fixture.room.owner();
+    fixture.transport.disconnected.clear();
+    fixture.transport.sent.clear();
+
+    fixture.router.endMatch(kr::host::KeepPeers{}, ReturnToLobby{});
+    fixture.room.reopen(5);
+    CHECK(fixture.room.owner() == owner);
+    CHECK(fixture.room.seated(kGuest));
+    CHECK_FALSE(fixture.room.seated(kOther));
+    CHECK(fixture.transport.disconnected.empty());
+
+    // The guest hears ReturnToLobby first, then the room state that seats it, not ready.
+    CHECK(fixture.transport.sentTo<ReturnToLobby>(kGuest).size() == 1);
+    const auto states = fixture.transport.sentTo<LobbyStateMsg>(kGuest);
+    REQUIRE_FALSE(states.empty());
+    bool seatedNotReady = false;
+    for (const LobbySlotState& slot : states.back().first.state.slots) {
+        seatedNotReady =
+            seatedNotReady || (slot.kind == LobbySlotKind::Human && slot.peer == kGuest && !slot.ready);
+    }
+    CHECK(seatedNotReady);
+
+    // What the guest still sends from the match reaches nothing.
+    fixture.transport.feed(kGuest, TickDone{.ticks = 50});
+    fixture.transport.feed(kGuest, Intent{.clientSeq = 3, .command = kr::sim::SetWareDistribution{}});
+    fixture.router.poll(4300);
+    CHECK(fixture.router.phase() == RouterPhase::Lobby);
+    CHECK(host.scheduler().waiting() == 0);
+    CHECK_FALSE(host.mayRun(50));
 }
 
 TEST_CASE("router ends the match for every guest when the host leaves it", "[host]") {

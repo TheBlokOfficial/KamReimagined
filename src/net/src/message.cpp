@@ -552,6 +552,9 @@ namespace kr::net {
             writer.writeU8(vote->hand);
             writer.writeU8(vote->needMore);
             writer.writeU8(static_cast<std::uint8_t>(vote->outcome));
+        } else if (const auto* back = std::get_if<ReturnToLobby>(&message)) {
+            writer.writeString(back->saveName);
+            writer.writeU64(back->tick);
         }
         return writer.takeBuffer();
     }
@@ -676,6 +679,12 @@ namespace kr::net {
                 return std::nullopt;
             }
             return finish(reader, vote);
+        }
+        case 28: {
+            ReturnToLobby back;
+            back.saveName = readText(reader);
+            back.tick = reader.readU64();
+            return finish(reader, back);
         }
         default:
             return std::nullopt;
