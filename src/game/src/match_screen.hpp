@@ -121,6 +121,13 @@ namespace kr::game {
         // F12 was pressed since the last call, once; the shell acts on it in developer mode only, to send a
         // running network match back to the lobby without a vote.
         [[nodiscard]] bool takeDevReturn() noexcept { return std::exchange(m_devReturnRequested, false); }
+        // Writes the running match as the named save through the shell's writer (sealing the session's
+        // intents in flight first); false when there is no writer or it failed.
+        [[nodiscard]] bool saveNamed(const std::string& name) {
+            return m_saveAs && m_saveAs(name, m_session, m_input.camera());
+        }
+        // The world's tick count, which a save taken now holds.
+        [[nodiscard]] std::uint64_t worldTick() const noexcept { return m_session.world().tickCount(); }
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).

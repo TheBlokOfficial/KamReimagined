@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace kr::game {
@@ -19,6 +20,9 @@ namespace kr::game {
     [[nodiscard]] constexpr bool autosaveOnOpen(std::uint64_t tick, bool networkMatch) noexcept {
         return tick == 0 && !networkMatch;
     }
+
+    // The stem of the save a passed return vote writes in the multiplayer saves directory.
+    inline constexpr std::string_view kPausedSaveName = "paused";
 
     // "autosave01" for 1: the stem of the autosave file kept in place `index` (1 = newest).
     [[nodiscard]] std::string autosaveName(int index);

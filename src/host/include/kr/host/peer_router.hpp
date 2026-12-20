@@ -151,6 +151,11 @@ namespace kr::host {
         // the Connected handed-over peers as VoteState already. A dedicated server queues none.
         [[nodiscard]] std::vector<net::VoteState> takeVoteStates();
 
+        // In Match, a vote that passed could not be carried out (the save write failed): tells every
+        // Connected handed-over peer and the local player that the vote failed, and the match goes on. A
+        // passed vote is already cleared, so a new one can start at once. Nothing outside Match.
+        void failReturnVote();
+
         // Takes dedicated-match requests still authorized by the current room owner. The server checks
         // the requested hands against its wait timer before dropping them.
         [[nodiscard]] std::vector<net::DropRequest> takeDropRequests();
@@ -184,6 +189,8 @@ namespace kr::host {
         // Fails an expired return vote, then sends the Host's queued vote states to Connected peers, keeps
         // them for the local player and logs a passed vote. In Match only.
         void flushVoteStates();
+        // Sends `state` to the Connected handed-over peers and keeps it for the local player.
+        void announceVote(const net::VoteState& state);
         // Handles a link loss. True when the room removed the peer.
         bool lose(net::PeerId peer, net::DisconnectReason reason);
         [[nodiscard]] Member* findMember(net::PeerId id);

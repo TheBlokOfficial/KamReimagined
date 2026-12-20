@@ -127,8 +127,15 @@ namespace kr::game {
         // Listens for the freshly opened lobby on `port`, wires the router and advertises the room as
         // `name`. On hosting failure returns the reason and leaves no router or listener.
         [[nodiscard]] std::optional<std::string> startHosting(int port, std::string_view name);
-        // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy.
-        void returnToLobby();
+        // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy. With
+        // a save named in `notice` the room enters save mode on it (selectReturnSave()).
+        void returnToLobby(const net::ReturnToLobby& notice = {});
+        // A return vote passed: writes the paused save at the match's tick and returns to the lobby with it
+        // selected. When the write fails the vote fails and the match goes on.
+        void returnAfterVote();
+        // Offers the multiplayer saves again and puts the room in save mode on `name`, which seats each
+        // kept peer on the hand of its name; the save stays unselected when it cannot be read.
+        void selectReturnSave(const std::string& name);
         // Builds the match from the menu's request or the options; false with the error on stderr when the
         // world cannot be made. pageText then holds the message for the menu's error page. A start of the
         // hosted lobby (m_netStart) is packed into the start snapshot and played from its loaded world, and

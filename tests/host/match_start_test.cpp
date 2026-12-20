@@ -386,6 +386,80 @@ TEST_CASE("router returns the match to the lobby keeping its peers, and empties 
     CHECK_FALSE(host.mayRun(50));
 }
 
+TEST_CASE("a passed return vote leaves the room in save mode with every kept peer on the hand it played",
+          "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host(kr::host::TurnScheduler(fixture.room.matchStart()->inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    static_cast<void>(host.seal(0));
+
+    kr::host::LobbySave paused{.name = "paused",
+                               .tick = 40,
+                               .mapKey = "Maps/Three",
+                               .mapHash = kMapHash,
+                               .speedTenths = 10,
+                               .inputDelay = 4};
+    for (const MatchStartSlot& slot : fixture.room.matchStart()->slots) {
+        paused.hands.push_back({.hand = slot.hand,
+                                .location = slot.location,
+                                .name = slot.name,
+                                .team = slot.team,
+                                .color = slot.color,
+                                .inMatch = true});
+    }
+    fixture.transport.sent.clear();
+    fixture.transport.disconnected.clear(); // the slotless peer refused at Start
+
+    fixture.router.endMatch(kr::host::KeepPeers{}, ReturnToLobby{.saveName = "paused", .tick = 40});
+    fixture.room.reopen(5);
+    REQUIRE(fixture.room.enterSaveMode(paused));
+
+    CHECK(fixture.transport.sentTo<ReturnToLobby>(kGuest).back().first.saveName == "paused");
+    CHECK(fixture.transport.sentTo<ReturnToLobby>(kGuest).back().first.tick == 40);
+    const LobbyState& state = fixture.transport.sentTo<LobbyStateMsg>(kGuest).back().first.state;
+    CHECK(state.saveName == "paused");
+    CHECK(state.saveTick == 40);
+    std::size_t seated = 0;
+    for (const LobbySavedHand& hand : paused.hands) {
+        for (const LobbySlotState& slot : state.slots) {
+            if (slot.kind == LobbySlotKind::Human && slot.name == hand.name) {
+                ++seated;
+                CHECK(slot.location == hand.location);
+                CHECK(slot.ready == (slot.peer == kOwner));
+            }
+        }
+    }
+    CHECK(seated == 3);
+    CHECK(fixture.transport.disconnected.empty());
+}
+
+TEST_CASE("a return vote that cannot be carried out fails for every peer and the match goes on", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    Host host(kr::host::TurnScheduler(fixture.room.matchStart()->inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = 1});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = 1});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+    fixture.transport.sent.clear();
+
+    fixture.router.failReturnVote();
+    for (const PeerId peer : {kGuest, kOther}) {
+        REQUIRE(fixture.transport.sentTo<VoteState>(peer).size() == 1);
+        CHECK(fixture.transport.sentTo<VoteState>(peer).front().first.outcome == VoteOutcome::Failed);
+    }
+    const auto local = fixture.router.takeVoteStates();
+    REQUIRE(local.size() == 1);
+    CHECK(local.front().outcome == VoteOutcome::Failed);
+    CHECK(fixture.router.phase() == RouterPhase::Match);
+}
+
 TEST_CASE("router ends the match for every guest when the host leaves it", "[host]") {
     Fixture fixture;
     fixture.start();

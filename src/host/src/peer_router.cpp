@@ -316,18 +316,28 @@ namespace kr::host {
     void PeerRouter::flushVoteStates() {
         m_host->updateReturnVote(m_nowMs);
         for (const net::VoteState& state : m_host->takeVoteStates()) {
-            const auto bytes = net::encodeMessage(state);
-            for (const MatchSlot& slot : m_matchSlots) {
-                if (m_host->slotState(slot.hand) == SlotState::Connected) {
-                    static_cast<void>(slot.transport->send(slot.peer, bytes));
-                }
-            }
-            if (m_local) {
-                m_votes.push_back(state);
-            }
+            announceVote(state);
             if (state.outcome == net::VoteOutcome::Passed && m_log != nullptr) {
                 m_log->log(core::LogLevel::Info, "return vote passed");
             }
+        }
+    }
+
+    void PeerRouter::announceVote(const net::VoteState& state) {
+        const auto bytes = net::encodeMessage(state);
+        for (const MatchSlot& slot : m_matchSlots) {
+            if (m_host->slotState(slot.hand) == SlotState::Connected) {
+                static_cast<void>(slot.transport->send(slot.peer, bytes));
+            }
+        }
+        if (m_local) {
+            m_votes.push_back(state);
+        }
+    }
+
+    void PeerRouter::failReturnVote() {
+        if (m_phase == RouterPhase::Match) {
+            announceVote({.hand = sim::kNoHand, .needMore = 0, .outcome = net::VoteOutcome::Failed});
         }
     }
 

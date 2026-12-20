@@ -331,8 +331,10 @@ namespace kr::game {
                 }
                 serviceRouter();
                 postPeerNotices(*m_match, m_router->takeStatus());
+                bool returnPassed = false;
                 for (const net::VoteState& vote : m_router->takeVoteStates()) {
                     m_match->postVoteState(vote);
+                    returnPassed = returnPassed || vote.outcome == net::VoteOutcome::Passed;
                 }
                 m_match->setPeerRtt(m_router->matchRttMs());
                 // The change the last frame's ticks or speed key made; a frame late in the log only.
@@ -353,7 +355,10 @@ namespace kr::game {
                     m_log.log(core::LogLevel::Debug, "host dropped {} messages", dropped - m_hostDropped);
                     m_hostDropped = dropped;
                 }
-                if (m_match->takeDevReturn() && !playerMode()) {
+                // Between two frames: no tick has run since the vote passed and none runs before the save.
+                if (returnPassed) {
+                    returnAfterVote();
+                } else if (m_match->takeDevReturn() && !playerMode()) {
                     returnToLobby();
                 }
             }
@@ -1284,15 +1289,47 @@ namespace kr::game {
         m_matchFromLobby = false;
     }
 
-    void Shell::returnToLobby() {
+    void Shell::returnToLobby(const net::ReturnToLobby& notice) {
         // The guests are told and stay in the room: one left in the match would wait for turns forever.
         if (m_router) {
-            m_router->endMatch(host::KeepPeers{});
+            m_router->endMatch(host::KeepPeers{}, notice);
         }
         closeMatch();
         m_matchFromLobby = false;
         m_lobby->reopen(roomEntropy());
+        if (!notice.saveName.empty()) {
+            selectReturnSave(notice.saveName);
+        }
         m_menu->returnToLobby(m_lobby->players());
+    }
+
+    void Shell::returnAfterVote() {
+        const std::string name(kPausedSaveName);
+        // The write seals the intents in flight first, so the file holds the world at its tick T with the
+        // turns after it.
+        if (!m_match->saveNamed(name)) {
+            m_log.log(core::LogLevel::Warning, "cannot write the save {}; the return vote fails", name);
+            m_router->failReturnVote();
+            return;
+        }
+        returnToLobby({.saveName = name, .tick = m_match->worldTick()});
+    }
+
+    void Shell::selectReturnSave(const std::string& name) {
+        refreshLobbySaves();
+        host::LobbyRoom& room = m_lobby->room();
+        if (m_rulesFingerprint) {
+            const content::ReadSaveResult read =
+                content::readSave(lobbySavePath(m_options.savesMpDir, name), *m_rulesFingerprint);
+            // Every kept peer is seated on the hand of its name, as with a save the owner picks.
+            if (read.save && room.enterSaveMode(host::describeSave(name, *read.save))) {
+                m_lobby->syncState();
+                return;
+            }
+        }
+        m_log.log(core::LogLevel::Warning, "cannot select the save {} in the lobby", name);
+        room.refuseSave(name);
+        m_lobby->syncState();
     }
 
     void Shell::openMenu() {
