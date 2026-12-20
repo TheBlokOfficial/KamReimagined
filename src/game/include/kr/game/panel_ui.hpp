@@ -371,6 +371,14 @@ namespace kr::game {
     inline constexpr std::uint32_t kNoticeHandLostText = 606; // "%s was defeated!"
     // Remake TX_NET_HAS_QUIT: a player left the match; leaving never defeats the hand.
     inline constexpr std::uint32_t kNoticeHandQuitText = 740; // "%s has quit"
+    // The return-to-lobby vote: the notice rows and the Menu page's button with its hint.
+    inline constexpr std::uint32_t kNoticeVoteText =
+        796; // "%s voted to return to the lobby (need %s more votes)"
+    inline constexpr std::uint32_t kNoticeVoteHintText = 797;
+    inline constexpr std::uint32_t kNoticeVoteButtonText = 798; // "Vote Go to Lobby"
+    inline constexpr std::uint32_t kNoticeVotePassedText =
+        799; // "%s voted to return to the lobby (vote passed)"
+    inline constexpr std::uint32_t kNoticeVoteFailedText = 800;
     inline constexpr std::uint32_t kNoticeIconHintText = 354;
     inline constexpr std::uint32_t kNoticeUnreadColor = 0xFF00B0FFU;
     inline constexpr std::uint32_t kNoticeUnreadHoverColor = 0xFF4AC7FFU;
@@ -380,6 +388,7 @@ namespace kr::game {
     struct NoticeRow {
         std::uint32_t text = 0;
         std::string argument; // replaces the %s of `text` when not empty
+        std::string second;   // replaces the next %s of `text` when not empty
         bool group = false;
         bool read = false;
     };
@@ -539,6 +548,11 @@ namespace kr::game {
         void setSaveAvailable(bool available) { m_tree.control(m_menuSave).enabled = available; }
         // Whether the Menu page can open Load. Network matches can only load from a lobby.
         void setLoadAvailable(bool available) { m_tree.control(m_menuLoad).enabled = available; }
+        // Turns the Menu page's Load button into the return-to-lobby vote button (text 798, hint 797), for a
+        // network match. Its click is read with takeVoteRequest(); `enabled` greys it after the own vote.
+        void setReturnVoteButton(bool enabled);
+        // The vote button was clicked since the last call, once.
+        [[nodiscard]] bool takeVoteRequest() noexcept { return std::exchange(m_voteRequested, false); }
 
         // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
         [[nodiscard]] bool textFocus() const noexcept { return m_menuPage == MenuPage::Save; }
@@ -659,6 +673,8 @@ namespace kr::game {
         ui::ControlId m_menuMap = ui::kNoControl;
         MenuPage m_menuPage = MenuPage::None;
         MenuChoice m_menuChoice = MenuChoice::None;
+        bool m_voteButton = false;    // the Load button is the return vote's
+        bool m_voteRequested = false; // the vote button was clicked, not yet taken
         ui::ControlId m_trackTitle = ui::kNoControl;
         ui::ControlId m_trackPrevious = ui::kNoControl;
         ui::ControlId m_trackNext = ui::kNoControl;

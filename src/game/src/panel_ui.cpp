@@ -411,8 +411,13 @@ namespace kr::game {
                 continue;
             }
             rowIcon.sprite = m_tree.gui(rows[i].group ? kNoticeRowSprite : kNoticeHouseRowSprite);
-            const std::string text = rows[i].argument.empty() ? m_texts.text(rows[i].text)
-                                                              : m_texts.text(rows[i].text, rows[i].argument);
+            std::string text = rows[i].argument.empty() ? m_texts.text(rows[i].text)
+                                                        : m_texts.text(rows[i].text, rows[i].argument);
+            if (!rows[i].second.empty()) {
+                if (const std::size_t at = text.find("%s"); at != std::string::npos) {
+                    text.replace(at, 2, rows[i].second);
+                }
+            }
             // A read entry does not react to the pointer (deviation from Remake).
             const bool hover = !rows[i].read && m_tree.hovered() == m_noticeRowIcons[i];
             if (rows[i].read) {
@@ -706,6 +711,16 @@ namespace kr::game {
         applyChrome();
     }
 
+    void PanelUi::setReturnVoteButton(bool enabled) {
+        ui::Control& button = m_tree.control(m_menuLoad);
+        if (!m_voteButton) {
+            m_voteButton = true;
+            button.text = m_texts.text(kNoticeVoteButtonText);
+            button.hint = m_texts.text(kNoticeVoteHintText);
+        }
+        button.enabled = enabled;
+    }
+
     void PanelUi::setTrackTitle(const std::string& title) {
         const std::string shown = title.empty() ? "-" : title;
         if (m_tree.control(m_trackTitle).text != shown) {
@@ -934,7 +949,9 @@ namespace kr::game {
                 }
             }
             if (click.button == platform::MouseButton::Left) {
-                if (click.control == m_menuLoad) {
+                if (click.control == m_menuLoad && m_voteButton) {
+                    m_voteRequested = true;
+                } else if (click.control == m_menuLoad) {
                     m_loadPage.open(m_tree, m_savesDir, m_fingerprint);
                     openMenuPage(MenuPage::Load);
                 } else if (click.control == m_menuSave) {

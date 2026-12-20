@@ -110,6 +110,14 @@ namespace kr::game {
         // Appends a UI notice for the hand. The game text id must take one %s for the player's name.
         // The row is part of the saved session UI and stays outside deterministic world state.
         void postPlayerNotice(std::uint8_t hand, std::uint32_t text);
+        // The same for the return vote's text 796, which also shows how many votes are still `needed`;
+        // none needed is the deciding vote and the row reads as text 799.
+        void postPlayerNotice(std::uint8_t hand, std::uint32_t text, std::uint8_t needed);
+        // Shows a return vote's new state as a notice (text 796, 799 or 800) and keeps the menu's vote
+        // button greyed from the local player's own vote until a vote fails.
+        void postVoteState(const net::VoteState& state);
+        // The local player clicked the vote button since the last call, once; the shell sends the vote.
+        [[nodiscard]] bool takeReturnVote() noexcept { return std::exchange(m_returnVoteRequested, false); }
         // The session's host (GameSession::host()); its address holds while the screen lives.
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
@@ -261,6 +269,7 @@ namespace kr::game {
         std::vector<host::LostPeer> m_dropped;                   // confirmed drops not yet taken by the shell
         std::vector<std::uint8_t> m_guestDrops;
         bool m_guestCanDrop = false;
+        bool m_returnVoteRequested = false;        // the vote button was clicked, not yet taken
         std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
         WaitMode m_waitMode = WaitMode::Others;
         bool m_quitDuringLinkLoss = false;

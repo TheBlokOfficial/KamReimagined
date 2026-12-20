@@ -40,6 +40,8 @@ namespace kr::game {
         // the name). It names no entity and has no place on the map; `tile.x` holds `hand`, which keeps the
         // row within the saved entry fields.
         void addOutcome(std::uint8_t hand, std::uint32_t text);
+        // The same row for a text with a second number, the votes still needed, kept in `tile.y`.
+        void addOutcome(std::uint8_t hand, std::uint32_t text, std::uint8_t needed);
 
         // Replaces the log with a loaded one, keeping its newest kCapacity entries.
         void restore(std::vector<Entry> entries, bool unseen);
