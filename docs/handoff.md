@@ -1,16 +1,18 @@
-# Session 200 handover: 8.8 and 8.9 handed to the external tool
+# Session 201 handover: host saves
 
-**In flight.** The external tool implements the queue from 8.8a1 to 8.9i and stops at 8.9j (size `?`). Its work is
-unreviewed: review it first, as in `recon/phase8-audit-recon/ext-tool-review.md`.
+**Traps.** Container v9 has the network block in `SaveSession::netMatch`. The bound on `sealedAhead` is exclusive
+(64), while `kMaxSavedTurnDelay` is still 32. The guest reports its latest `TickDone` after replaying outstanding
+intents, as it may have consumed buffered turns while reconnecting. The first human back after everyone went Away
+fills the vacant ownership. A returning former owner cannot displace a connected one.
 
-**Traps.** The slice briefs in §9 of `design/match-reconnect.md` and `design/mp-save-lobby.md` fixed some names alone:
-the notice sink `MatchScreen::postPlayerNotice(hand, text)`, `SlotState`/`Host::slotState`, `LobbyState.offeredSaves`,
-and a separate 64 bound on `sealedAhead` while `kMaxSavedTurnDelay` stays 32. Check the external work against them.
-Two TODOs stay in `mp-save-lobby.md` §5: whether Remake lets colours and speed change in a saved-game lobby (locked
-until checked), and the text id for an unreadable save. The player-visible deviations P1–P7 of both notes and #98 are
-not yet in `deviations.md`; row 8.10p adds them.
+Use `Host::slotState` for participation, keep `LobbyState.offeredSaves` and route notices through
+`MatchScreen::postPlayerNotice(hand, text)`. Two questions remain in `design/mp-save-lobby.md` §5. Keep colours
+and speed locked until verified, and check the text id for an unreadable save.
 
-**Start with.** The review of the external work, then 8.9j (Remake research `KM_Game.pas:942-952` and mapping), then
-8.10p.
+On this Windows setup the sandboxed build stalled in the compiler cache. Running `tools/check.ps1` outside the
+sandbox worked. The optional LAN test passed with `KR_TEST_LAN_IPV4` set for the check process to this machine's
+own active LAN address.
 
-Resume phrase: `przegląd 8.8 i 8.9 z innego narzędzia`
+**Start with.** 8.9b in `design/mp-save-lobby.md` §9. For the external work review follow `status.md` §Audyt.
+
+Resume phrase: `8.9b zapis meczu przez hosta`
