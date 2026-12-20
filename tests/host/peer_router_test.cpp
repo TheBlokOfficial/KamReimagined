@@ -1,3 +1,5 @@
+#include "../support/rejoin_key_source.hpp"
+
 #include <kr/host/lobby_room.hpp>
 #include <kr/host/peer_router.hpp>
 #include <kr/net/message.hpp>
@@ -60,7 +62,7 @@ namespace {
 
 TEST_CASE("router registers a connecting peer, routes its lobby messages and removes it on disconnect",
           "[host]") {
-    LobbyRoom room(kOwner, noMaps, 1);
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
     room.acceptAnyBuild();
     FakeTransport transport;
     PeerRouter router(room);
@@ -85,7 +87,7 @@ TEST_CASE("router registers a connecting peer, routes its lobby messages and rem
 }
 
 TEST_CASE("router drops messages from a peer that never registered on that endpoint", "[host]") {
-    LobbyRoom room(kOwner, noMaps, 1);
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
     room.acceptAnyBuild();
     FakeTransport registered;
     FakeTransport other;
@@ -104,7 +106,7 @@ TEST_CASE("router drops messages from a peer that never registered on that endpo
 }
 
 TEST_CASE("router routes the lobby messages of a local peer the room already holds", "[host]") {
-    LobbyRoom room(kOwner, noMaps, 1);
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
     room.acceptAnyBuild();
     FakeTransport local;
     REQUIRE(room.addPeer(local, kOwner));
@@ -118,7 +120,7 @@ TEST_CASE("router routes the lobby messages of a local peer the room already hol
 }
 
 TEST_CASE("router's room refuses Promote, and allows it again once the router is gone", "[host]") {
-    LobbyRoom room(kOwner, noMaps, 1);
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
     room.acceptAnyBuild();
     FakeTransport transport;
     const Message promote = LobbyRequest{.kind = LobbyRequestKind::Promote, .row = 1, .value = 0, .text = {}};
@@ -144,7 +146,7 @@ TEST_CASE("router's room refuses Promote, and allows it again once the router is
 
 TEST_CASE("server router's room lets the owner promote and hands the room on when the owner leaves",
           "[host]") {
-    LobbyRoom room(std::nullopt, noMaps, 1);
+    LobbyRoom room(std::nullopt, noMaps, 1, kr::testing::testRejoinKeys());
     room.acceptAnyBuild();
     room.setRemoteOwner();
     FakeTransport transport;

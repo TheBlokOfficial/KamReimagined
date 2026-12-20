@@ -1,3 +1,4 @@
+#include <kr/core/logger.hpp>
 #include <kr/host/peer_router.hpp>
 #include <kr/net/message.hpp>
 
@@ -31,8 +32,8 @@ namespace kr::host {
     }
 
     PeerRouter::PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local,
-                           std::function<std::uint64_t()> entropy)
-        : m_room(room), m_local(local), m_entropy(std::move(entropy)) {
+                           std::function<std::uint64_t()> entropy, core::Logger* log)
+        : m_room(room), m_local(local), m_entropy(std::move(entropy)), m_log(log) {
         m_room.setDelaySource([this](int speedTenths, std::span<const net::PeerId> humans) {
             return inputDelay(speedTenths, m_rtt.maxRttMs(humans), humans.size());
         });
@@ -78,10 +79,15 @@ namespace kr::host {
             }
         }
         for (Member& member : m_members) {
-            if (!member.closing && !m_room.seated(member.id) && member.id != m_room.state().owner &&
-                nowMs - member.connectedMs >= kPendingLimitMs) {
+            if (member.closing ||
+                nowMs - member.connectedMs < (member.awaitingRejoin ? kRejoinAnswerMs : kPendingLimitMs)) {
+                continue;
+            }
+            if (member.awaitingRejoin || (!m_room.seated(member.id) && member.id != m_room.owner())) {
                 member.closing = true;
-                member.transport->disconnect(member.id, disconnectData(net::DisconnectReason::TimedOut));
+                member.transport->disconnect(
+                    member.id, disconnectData(member.awaitingRejoin ? net::DisconnectReason::GameInProgress
+                                                                    : net::DisconnectReason::TimedOut));
             }
         }
         // Not during a start, nor in the match's first moments: the frames the host's own loading blocked
@@ -90,7 +96,7 @@ namespace kr::host {
         if (m_phase == RouterPhase::Lobby ||
             (m_phase == RouterPhase::Match && nowMs >= m_matchSinceMs + kMatchRttWarmupMs)) {
             for (const Member& member : m_members) {
-                if (!member.closing) {
+                if (!member.closing && !member.awaitingRejoin) {
                     m_rtt.sample(member.id, nowMs, member.transport->roundTripMs(member.id));
                 }
             }
@@ -127,36 +133,32 @@ namespace kr::host {
         if (m_phase != RouterPhase::Match) {
             return;
         }
-        for (const net::PeerId peer : m_handedOver) {
-            for (Member& member : m_members) {
-                if (member.id == peer && !member.closing) {
-                    member.closing = true;
-                    member.transport->disconnect(peer, disconnectData(net::DisconnectReason::Closed));
-                }
+        for (const MatchSlot& slot : m_matchSlots) {
+            if (Member* member = findMember(slot.peer); member != nullptr && !member->closing) {
+                member->closing = true;
+                member->transport->disconnect(slot.peer, disconnectData(net::DisconnectReason::Closed));
             }
             // Before the reopen, so its broadcast neither seats nor reaches a peer that is on its way out.
-            static_cast<void>(m_room.removePeer(peer));
+            static_cast<void>(m_room.removePeer(slot.peer));
         }
         // The caller destroys the match's Host next; with nobody handed over, nothing is routed to it.
-        m_handedOver.clear();
+        m_matchSlots.clear();
+        m_status.clear();
         m_host = nullptr;
     }
 
     bool PeerRouter::dropPeer(net::PeerId peer) {
-        if (m_phase != RouterPhase::Match || std::ranges::find(m_handedOver, peer) == m_handedOver.end()) {
+        const auto slot = std::ranges::find(m_matchSlots, peer, &MatchSlot::peer);
+        if (slot == m_matchSlots.end() || m_host->slotState(slot->hand) == SlotState::Left) {
             return false;
         }
-        for (Member& member : m_members) {
-            if (member.id == peer && !member.closing) {
-                member.closing = true;
-                member.transport->disconnect(peer, disconnectData(net::DisconnectReason::Kicked));
-            }
+        if (Member* member = findMember(peer); member != nullptr && !member->closing) {
+            member->closing = true;
+            member->transport->disconnect(peer, disconnectData(net::DisconnectReason::Kicked));
         }
         // The Host is told now, not when the transport reports the disconnect: a silent peer may take its
         // whole timeout to do so, and the match must run on at once.
-        const bool unhooked = m_host->peerLost(peer);
-        static_cast<void>(m_room.removePeer(peer));
-        return unhooked;
+        return lose(peer, net::DisconnectReason::Kicked);
     }
 
     std::vector<PeerLoss> PeerRouter::takeLost() {
@@ -167,7 +169,11 @@ namespace kr::host {
         return std::exchange(m_aborts, {});
     }
 
-    const PeerRouter::Member* PeerRouter::findMember(net::PeerId id) const {
+    std::vector<net::PeerStatus> PeerRouter::takeStatus() {
+        return std::exchange(m_status, {});
+    }
+
+    PeerRouter::Member* PeerRouter::findMember(net::PeerId id) {
         const auto found = std::ranges::find(m_members, id, &Member::id);
         return found == m_members.end() ? nullptr : &*found;
     }
@@ -192,10 +198,14 @@ namespace kr::host {
     void PeerRouter::enterMatch() {
         // MatchBegin went out first, so every peer holds it before the first turn the host seals for it.
         m_room.handOver(*m_host, m_local, m_standIns);
-        m_handedOver.clear();
         for (const net::MatchStartSlot& slot : m_room.matchStart()->slots) {
             if (m_local != slot.peer && std::ranges::find(m_standIns, slot.peer) == m_standIns.end()) {
-                m_handedOver.push_back(slot.peer);
+                if (const Member* member = findMember(slot.peer)) {
+                    m_matchSlots.push_back({.key = m_room.rejoinKey(slot.peer),
+                                            .transport = member->transport,
+                                            .peer = slot.peer,
+                                            .hand = slot.hand});
+                }
             }
         }
         m_starter.reset();
@@ -205,11 +215,9 @@ namespace kr::host {
 
     std::uint32_t PeerRouter::matchRttMs() const {
         std::vector<net::PeerId> inMatch;
-        if (m_phase == RouterPhase::Match) {
-            for (const net::PeerId peer : m_handedOver) {
-                if (const Member* member = findMember(peer); member != nullptr && !member->closing) {
-                    inMatch.push_back(peer);
-                }
+        for (const MatchSlot& slot : m_matchSlots) {
+            if (m_host->slotState(slot.hand) == SlotState::Connected) {
+                inMatch.push_back(slot.peer);
             }
         }
         return m_rtt.maxRttMs(inMatch);
@@ -228,50 +236,132 @@ namespace kr::host {
     void PeerRouter::enterLobby() {
         m_starter.reset();
         m_host = nullptr;
-        m_handedOver.clear();
+        m_matchSlots.clear();
+        m_status.clear();
         m_phase = RouterPhase::Lobby;
     }
 
-    bool PeerRouter::lose(net::PeerId peer) {
-        switch (m_phase) {
-        case RouterPhase::Start:
-            if (m_starter->peerLost(peer)) {
-                return finishAbort(peer);
-            }
-            break;
-        case RouterPhase::Match:
-            if (std::ranges::find(m_handedOver, peer) != m_handedOver.end()) {
-                static_cast<void>(m_host->peerLost(peer));
-            }
-            break;
-        case RouterPhase::Lobby:
-            break;
+    bool PeerRouter::lose(net::PeerId peer, net::DisconnectReason reason) {
+        if (m_phase == RouterPhase::Start && m_starter->peerLost(peer)) {
+            return finishAbort(peer);
         }
-        // In Match too, so the slot is open when the room reopens after the match.
+        const auto slot = std::ranges::find(m_matchSlots, peer, &MatchSlot::peer);
+        if (slot == m_matchSlots.end()) {
+            return m_room.removePeer(peer);
+        }
+        if (reason == net::DisconnectReason::TimedOut) {
+            if (m_host->markAway(peer)) {
+                m_room.markAway(peer);
+                syncOwner();
+                announceStatus(slot->hand, net::PeerPresence::Lost);
+            }
+            return false;
+        }
+        if (!m_host->peerLost(peer)) {
+            return false;
+        }
         const bool removed = m_room.removePeer(peer);
-        // The match's pause and speed rights follow the room's ownership to its next owner.
-        if (m_phase == RouterPhase::Match && m_host != nullptr) {
-            if (const std::optional<net::PeerId> owner = m_room.owner()) {
-                m_host->setOwner(*owner);
-            }
-        }
+        syncOwner();
+        announceStatus(slot->hand, net::PeerPresence::Left);
         return removed;
     }
 
-    bool PeerRouter::isMember(const net::Transport& transport, net::PeerId id) const {
-        return std::ranges::any_of(m_members, [&](const Member& member) {
-            return member.transport == &transport && member.id == id;
-        });
+    void PeerRouter::syncOwner() {
+        m_host->setOwner(m_room.owner());
+    }
+
+    void PeerRouter::forgetMember(net::PeerId peer) {
+        std::erase_if(m_members, [peer](const Member& member) { return member.id == peer; });
+        m_rtt.removed(peer);
+    }
+
+    void PeerRouter::announceStatus(std::uint8_t hand, net::PeerPresence presence) {
+        net::PeerStatus status{.hand = hand, .status = presence};
+        if (const auto owner = m_room.owner()) {
+            const auto slot = std::ranges::find(m_matchSlots, *owner, &MatchSlot::peer);
+            if (slot != m_matchSlots.end()) {
+                status.owner = slot->hand;
+            } else {
+                const auto& startSlots = m_room.matchStart()->slots;
+                const auto local = std::ranges::find(startSlots, *owner, &net::MatchStartSlot::peer);
+                if (local != startSlots.end()) {
+                    status.owner = local->hand;
+                }
+            }
+        }
+        const auto bytes = net::encodeMessage(status);
+        for (const MatchSlot& slot : m_matchSlots) {
+            if (m_host->slotState(slot.hand) == SlotState::Connected) {
+                static_cast<void>(slot.transport->send(slot.peer, bytes));
+            }
+        }
+        if (m_local) {
+            m_status.push_back(status);
+        }
+    }
+
+    void PeerRouter::rejoin(Member& member, const net::Rejoin& request) {
+        const auto refuse = [&member](net::RejoinRefusedReason reason) {
+            static_cast<void>(
+                member.transport->send(member.id, net::encodeMessage(net::RejoinRefused{reason})));
+            member.closing = true;
+            member.transport->disconnect(member.id, disconnectData(net::DisconnectReason::Closed));
+        };
+        if (m_phase != RouterPhase::Match || m_host == nullptr) {
+            refuse(net::RejoinRefusedReason::NotInMatch);
+            return;
+        }
+        const auto slot = std::ranges::find(m_matchSlots, request.rejoinKey, &MatchSlot::key);
+        if (request.rejoinKey == 0 || slot == m_matchSlots.end() || slot->transport != member.transport) {
+            refuse(net::RejoinRefusedReason::Unknown);
+            return;
+        }
+        const SlotState before = m_host->slotState(slot->hand);
+        if (before == SlotState::Left) {
+            refuse(net::RejoinRefusedReason::Dropped);
+            return;
+        }
+        const net::PeerId old = slot->peer;
+        const net::PeerId peer = member.id;
+        const auto lastSeq = m_host->rebind(old, peer, request.nextKey);
+        if (!lastSeq) {
+            if (m_log != nullptr) {
+                m_log->log(core::LogLevel::Warning,
+                           "rejoin peer {} requested turn {}, kept interval [{}, {}]", peer, request.nextKey,
+                           m_host->ringLowKey(), m_host->scheduler().firstOpenKey());
+            }
+            refuse(net::RejoinRefusedReason::Unknown);
+            return;
+        }
+        m_room.rebind(old, peer);
+        slot->peer = peer;
+        member.awaitingRejoin = false;
+        m_rtt.connected(peer, m_nowMs);
+        if (before == SlotState::Connected) {
+            slot->transport->disconnect(old, disconnectData(net::DisconnectReason::Closed));
+            forgetMember(old);
+        }
+        static_cast<void>(slot->transport->send(
+            peer, net::encodeMessage(net::RejoinAccepted{.peer = peer, .lastIntentSeq = *lastSeq})));
+        m_host->resend(peer, request.nextKey);
+        if (before == SlotState::Connected) {
+            announceStatus(slot->hand, net::PeerPresence::Lost);
+        }
+        announceStatus(slot->hand, net::PeerPresence::Returned);
     }
 
     void PeerRouter::route(net::Transport& transport, const net::Received& received) {
+        Member* member = findMember(received.from);
         switch (received.kind) {
         case net::ReceivedKind::Connected:
-            if (isMember(transport, received.from)) {
+            if (member != nullptr) {
                 break;
             }
             if (m_phase != RouterPhase::Lobby) {
-                transport.disconnect(received.from, disconnectData(net::DisconnectReason::GameInProgress));
+                m_members.push_back({.transport = &transport,
+                                     .id = received.from,
+                                     .connectedMs = m_nowMs,
+                                     .awaitingRejoin = true});
             } else if (m_room.addPeer(transport, received.from)) {
                 m_members.push_back({.transport = &transport, .id = received.from, .connectedMs = m_nowMs});
                 m_rtt.connected(received.from, m_nowMs);
@@ -282,23 +372,34 @@ namespace kr::host {
             }
             break;
         case net::ReceivedKind::Disconnected: {
-            const bool registered = isMember(transport, received.from);
-            if (registered) {
-                std::erase_if(m_members, [&](const Member& member) {
-                    return member.transport == &transport && member.id == received.from;
-                });
-                m_rtt.removed(received.from);
+            if (member == nullptr || member->transport != &transport) {
+                break;
             }
-            const bool removed = registered && lose(received.from);
+            forgetMember(received.from);
+            const bool removed = lose(received.from, received.reason);
             m_lost.push_back({.peer = received.from, .reason = received.reason, .removedFromRoom = removed});
             break;
         }
         case net::ReceivedKind::Data: {
-            if (!isMember(transport, received.from)) {
+            if (member == nullptr || member->transport != &transport || member->closing) {
+                break;
+            }
+            if (member->awaitingRejoin && m_nowMs - member->connectedMs >= kRejoinAnswerMs) {
                 break;
             }
             if (const auto message = net::decodeMessage(received.bytes)) {
-                routeData(received.from, *message);
+                if (const auto* request = std::get_if<net::Rejoin>(&*message);
+                    request != nullptr && (member->awaitingRejoin || m_phase != RouterPhase::Match)) {
+                    rejoin(*member, *request);
+                } else if (member->awaitingRejoin) {
+                    if (std::holds_alternative<net::LobbyJoin>(*message)) {
+                        member->closing = true;
+                        transport.disconnect(received.from,
+                                             disconnectData(net::DisconnectReason::GameInProgress));
+                    }
+                } else {
+                    routeData(received.from, *message);
+                }
             }
             break;
         }
@@ -332,7 +433,7 @@ namespace kr::host {
             if ((std::holds_alternative<net::Intent>(message) ||
                  std::holds_alternative<net::TickDone>(message) ||
                  std::holds_alternative<net::StateHash>(message)) &&
-                std::ranges::find(m_handedOver, from) != m_handedOver.end()) {
+                std::ranges::find(m_matchSlots, from, &MatchSlot::peer) != m_matchSlots.end()) {
                 m_host->receive(from, message);
             }
             break;

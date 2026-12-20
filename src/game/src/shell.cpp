@@ -151,9 +151,7 @@ namespace kr::game {
                     .dynamicFog = options.dynamicFog};
         }
 
-        // The match seed is an input of the match like the map, not simulation state, so it may come from the
-        // platform's entropy; the simulation only ever sees the number (ADR-0002 point 5).
-        std::uint64_t drawMatchSeed() {
+        std::uint64_t drawPlatformEntropy() {
             std::random_device device;
             const std::uint64_t high = device();
             return (high << 32U) | device();
@@ -626,7 +624,7 @@ namespace kr::game {
             const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
             m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
-                            static_cast<std::uint32_t>(own.flagSprite));
+                            static_cast<std::uint32_t>(own.flagSprite), drawPlatformEntropy);
             if (const std::optional<std::string> failure = startHosting(request.port, request.serverName)) {
                 m_log.log(core::LogLevel::Warning, "cannot host the lobby: {}", *failure);
                 dropLobby();
@@ -869,7 +867,7 @@ namespace kr::game {
     }
 
     std::uint64_t Shell::roomEntropy() const {
-        return m_options.matchSeed ? *m_options.matchSeed : drawMatchSeed();
+        return m_options.matchSeed ? *m_options.matchSeed : drawPlatformEntropy();
     }
 
     std::optional<std::string> Shell::startHosting(int port, std::string_view name) {
@@ -902,7 +900,7 @@ namespace kr::game {
             // Reached only in a development build (a player build returned above without a fingerprint).
             m_lobby->room().acceptAnyBuild();
         }
-        m_router.emplace(m_lobby->room(), LobbySession::kOwnerPeer, [this] { return roomEntropy(); });
+        m_router.emplace(m_lobby->room(), LobbySession::kOwnerPeer, [this] { return roomEntropy(); }, &m_log);
         m_router->addLocal(m_lobby->roomEnd(), LobbySession::kOwnerPeer);
         m_lobby->setRouted();
         if (!playerMode()) {
@@ -1306,7 +1304,7 @@ namespace kr::game {
             if (m_options.matchSeed && !m_matchFromLobby) {
                 request.seed = *m_options.matchSeed;
             } else if (request.seed == 0) {
-                request.seed = drawMatchSeed();
+                request.seed = drawPlatformEntropy();
             }
             if (!request.hand) {
                 request.hand = m_options.hand; // --hand; a hand chosen in the menu wins

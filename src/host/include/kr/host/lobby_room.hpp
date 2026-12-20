@@ -34,6 +34,10 @@ namespace kr::host {
     using LobbyDelaySource =
         std::function<std::uint8_t(int speedTenths, std::span<const net::PeerId> humans)>;
 
+    // Supplies a fresh draw of a room secret independent of the public match seed. The room redraws zeros
+    // and keys held by another member, so repeated calls must eventually supply an unused nonzero key.
+    using RejoinKeySource = std::function<std::uint64_t()>;
+
     // What a joiner's build label and rules fingerprint are checked against. Data only: the host module reads
     // neither the build nor the data files.
     struct JoinPolicy {
@@ -90,7 +94,9 @@ namespace kr::host {
         // joined earliest of those left, as in Remake; with no human left the room is ownerless again.
         // `entropy` seeds the Random locations and the match seed drawn at Start (the caller draws it, e.g.
         // from the clock).
-        LobbyRoom(std::optional<net::PeerId> owner, LobbyMapLookup lookup, std::uint64_t entropy);
+        // `keySource` must be callable and draw from OS entropy in a networked room.
+        LobbyRoom(std::optional<net::PeerId> owner, LobbyMapLookup lookup, std::uint64_t entropy,
+                  RejoinKeySource keySource);
 
         // Sets what a joiner's build label and fingerprint are checked against. Until this or
         // acceptAnyBuild() is called, every joiner but the owner is refused as WrongVersion, so a room
@@ -132,6 +138,17 @@ namespace kr::host {
         // ownership on (see the constructor); the new owner is ready. Returns false for an unknown peer.
         bool removePeer(net::PeerId peer);
 
+        // Marks a peer that must hold a seat in the running match Away, retaining its slot and key. An Away
+        // owner passes ownership to the earliest-joined Connected human, or to nobody if none are connected.
+        void markAway(net::PeerId peer);
+
+        // Replaces a seated match peer's id, retaining its slot, key and place in join order. The new id
+        // must be unregistered and on the same transport. A still-Connected owner retains ownership.
+        void rebind(net::PeerId oldPeer, net::PeerId newPeer);
+
+        // The key issued to the member in JoinAccepted, or 0 if no key has been issued to it.
+        [[nodiscard]] std::uint64_t rejoinKey(net::PeerId peer) const noexcept;
+
         // The peer that owns the room; none while the room has no owner.
         [[nodiscard]] std::optional<net::PeerId> owner() const noexcept { return m_owner; }
 
@@ -170,6 +187,8 @@ namespace kr::host {
         struct Peer {
             net::Transport* transport;
             net::PeerId id;
+            std::uint64_t rejoinKey = 0;
+            bool away = false;
         };
 
         [[nodiscard]] const Peer* findPeer(net::PeerId id) const noexcept;
@@ -186,12 +205,14 @@ namespace kr::host {
         void unreadyGuests();
         // Makes `peer` the owner (none: the room has no owner); the new owner's slot is ready.
         void setOwner(std::optional<net::PeerId> peer);
+        void passOwnership();
         void send(net::PeerId peer, const net::Message& message) const;
         void broadcast();
 
         std::optional<net::PeerId> m_owner;
         LobbyMapLookup m_lookup;
         std::uint64_t m_entropy;
+        RejoinKeySource m_keySource;
         std::optional<LobbyMap> m_map;
         net::LobbyState m_state;
         std::vector<Peer> m_peers;            // in registration order

@@ -441,6 +441,7 @@ namespace kr::net {
             writer.writeU64(done->ticks);
         } else if (const auto* accepted = std::get_if<JoinAccepted>(&message)) {
             writer.writeU32(accepted->peer);
+            writer.writeU64(accepted->rejoinKey);
         } else if (const auto* state = std::get_if<StateHash>(&message)) {
             writer.writeU64(state->ticks);
             writer.writeU64(state->hash);
@@ -456,6 +457,20 @@ namespace kr::net {
             }
         } else if (const auto* speed = std::get_if<GameSpeed>(&message)) {
             writer.writeU8(speed->tenths);
+        } else if (const auto* rejoin = std::get_if<Rejoin>(&message)) {
+            writer.writeU64(rejoin->rejoinKey);
+            writer.writeU64(rejoin->nextKey);
+        } else if (const auto* rejoined = std::get_if<RejoinAccepted>(&message)) {
+            writer.writeU32(rejoined->peer);
+            writer.writeU32(rejoined->lastIntentSeq);
+        } else if (const auto* rejoinRefused = std::get_if<RejoinRefused>(&message)) {
+            writer.writeU8(static_cast<std::uint8_t>(rejoinRefused->reason));
+        } else if (const auto* status = std::get_if<PeerStatus>(&message)) {
+            writer.writeU8(status->hand);
+            writer.writeU8(static_cast<std::uint8_t>(status->status));
+            writer.writeU8(status->owner);
+        } else if (const auto* drop = std::get_if<DropRequest>(&message)) {
+            writer.writeU8(drop->hand);
         }
         return writer.takeBuffer();
     }
@@ -509,6 +524,10 @@ namespace kr::net {
         case 16: {
             JoinAccepted accepted;
             accepted.peer = reader.readU32();
+            accepted.rejoinKey = reader.readU64();
+            if (accepted.rejoinKey == 0) {
+                return std::nullopt;
+            }
             return finish(reader, accepted);
         }
         case 17: {
@@ -534,6 +553,33 @@ namespace kr::net {
                 return std::nullopt;
             }
             return finish(reader, speed);
+        }
+        case 21: {
+            const Rejoin rejoin{.rejoinKey = reader.readU64(), .nextKey = reader.readU64()};
+            return finish(reader, rejoin);
+        }
+        case 22: {
+            const RejoinAccepted accepted{.peer = reader.readU32(), .lastIntentSeq = reader.readU32()};
+            return finish(reader, accepted);
+        }
+        case 23:
+            return finish(reader, RejoinRefused{.reason = readEnum(reader, RejoinRefusedReason::NotInMatch)});
+        case 24: {
+            const PeerStatus status{.hand = reader.readU8(),
+                                    .status = readEnum(reader, PeerPresence::Left),
+                                    .owner = reader.readU8()};
+            if (status.hand >= sim::kMaxPlayers ||
+                (status.owner >= sim::kMaxPlayers && status.owner != sim::kNoHand)) {
+                return std::nullopt;
+            }
+            return finish(reader, status);
+        }
+        case 25: {
+            const DropRequest drop{.hand = reader.readU8()};
+            if (drop.hand >= sim::kMaxPlayers) {
+                return std::nullopt;
+            }
+            return finish(reader, drop);
         }
         default:
             return std::nullopt;

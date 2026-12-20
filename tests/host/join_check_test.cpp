@@ -1,3 +1,5 @@
+#include "../support/rejoin_key_source.hpp"
+
 #include <kr/host/lobby_room.hpp>
 #include <kr/host/peer_router.hpp>
 #include <kr/net/message.hpp>
@@ -79,7 +81,7 @@ namespace {
     // A room with the owner seated, wired to one fake transport, and a join policy.
     struct Fixture {
         explicit Fixture(bool playerBuild = false, std::string hostLabel = std::string(kLabel))
-            : room(kOwner, noMaps, 1) {
+            : room(kOwner, noMaps, 1, kr::testing::testRejoinKeys()) {
             room.setJoinPolicy(
                 {.label = hostLabel, .rulesFingerprint = kFingerprint, .playerBuild = playerBuild});
             REQUIRE(room.addPeer(transport, kOwner));
@@ -172,7 +174,7 @@ TEST_CASE("join check refuses in Remake's order and hands the refused peer to ta
         CHECK(cleanHost.refusal() == JoinRefusedReason::WrongVersion);
     }
     SECTION("a room nobody configured refuses every joiner but the owner") {
-        LobbyRoom room(kOwner, noMaps, 1);
+        LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
         FakeTransport transport;
         REQUIRE(room.addPeer(transport, kOwner));
         room.receive(kOwner, LobbyJoin{.name = "Owner"});
@@ -184,7 +186,7 @@ TEST_CASE("join check refuses in Remake's order and hands the refused peer to ta
         CHECK(std::get<JoinRefused>(*transport.lastTo(kGuest)).reason == JoinRefusedReason::WrongVersion);
     }
     SECTION("acceptAnyBuild leaves only the slot checks") {
-        LobbyRoom room(kOwner, noMaps, 1);
+        LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
         room.acceptAnyBuild();
         FakeTransport transport;
         REQUIRE(room.addPeer(transport, kOwner));
@@ -212,7 +214,7 @@ TEST_CASE("only the owner sets the password and the owner is never asked for it"
 }
 
 TEST_CASE("router disconnects refused, kicked, banned and stale pending peers", "[host]") {
-    LobbyRoom room(kOwner, noMaps, 1);
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
     room.setJoinPolicy({.label = std::string(kLabel), .rulesFingerprint = kFingerprint});
     FakeTransport transport;
     PeerRouter router(room);

@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 11;
+    inline constexpr std::uint8_t kProtocolVersion = 12;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -260,6 +260,7 @@ namespace kr::net {
     // carries). Sent once, before the first lobby state the joiner receives.
     struct JoinAccepted {
         std::uint32_t peer = 0;
+        std::uint64_t rejoinKey = 0; // the joiner's nonzero room secret
     };
 
     // A peer reports the state hash of its world after a tick: `ticks` is the world's tickCount() after that
@@ -291,11 +292,45 @@ namespace kr::net {
         std::uint8_t tenths = 10;
     };
 
+    // The first message from a returning guest. nextKey is the first turn it has yet to run.
+    struct Rejoin {
+        std::uint64_t rejoinKey = 0;
+        std::uint64_t nextKey = 0;
+    };
+
+    // The host binds the slot to peer and reports the last intent received (kNoSeq before any).
+    struct RejoinAccepted {
+        std::uint32_t peer = 0;
+        std::uint32_t lastIntentSeq = kNoSeq;
+    };
+
+    enum class RejoinRefusedReason : std::uint8_t { Dropped, Unknown, NotInMatch };
+
+    // The host refuses the attempt and closes the link.
+    struct RejoinRefused {
+        RejoinRefusedReason reason = RejoinRefusedReason::Unknown;
+    };
+
+    enum class PeerPresence : std::uint8_t { Lost, Returned, Left };
+
+    // A human slot's link status and the room owner's hand after the change (sim::kNoHand if none).
+    struct PeerStatus {
+        std::uint8_t hand = 0;
+        PeerPresence status = PeerPresence::Lost;
+        std::uint8_t owner = sim::kNoHand;
+    };
+
+    // The room owner asks the dedicated server to drop a waited-on hand.
+    struct DropRequest {
+        std::uint8_t hand = 0;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
-    using Message = std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg,
-                                 LobbyChatLine, MatchStart, PasswordRequired, JoinRefused, MatchSnapshot,
-                                 MatchLoaded, StartFailed, StartAborted, MatchBegin, TickDone, JoinAccepted,
-                                 StateHash, DesyncNotice, Waiting, GameSpeed>;
+    using Message =
+        std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
+                     MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
+                     StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice, Waiting,
+                     GameSpeed, Rejoin, RejoinAccepted, RejoinRefused, PeerStatus, DropRequest>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).

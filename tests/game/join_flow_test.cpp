@@ -1,5 +1,6 @@
 #include "fake_transport.hpp"
 #include "join_flow.hpp"
+#include "rejoin_key_source.hpp"
 #include "remote_lobby.hpp"
 
 #include <kr/host/lobby_room.hpp>
@@ -74,7 +75,7 @@ TEST_CASE("a join sends its LobbyJoin on Connected and is joined by the first st
     joiner.flow->poll(20);
     CHECK(joiner.flow->state() == game::JoinState::Connecting);
 
-    joiner.transport->feedMessage(kHost, net::JoinAccepted{.peer = kGuestId});
+    joiner.transport->feedMessage(kHost, net::JoinAccepted{.peer = kGuestId, .rejoinKey = 1});
     joiner.transport->feedMessage(kHost, net::LobbyStateMsg{.state = seatedState(2, 99)});
     joiner.flow->poll(30);
     CHECK(joiner.flow->state() == game::JoinState::Connecting);
@@ -178,7 +179,8 @@ TEST_CASE("a guest joins a room, finds its own row by the accepted id and mirror
     // The room's side: a fake transport collects what the room sends to the guest.
     FakeTransport roomSide;
     host::LobbyRoom room(
-        kOwner, [](std::string_view) -> std::optional<host::LobbyMap> { return std::nullopt; }, 1);
+        kOwner, [](std::string_view) -> std::optional<host::LobbyMap> { return std::nullopt; }, 1,
+        testing::testRejoinKeys());
     room.acceptAnyBuild();
     REQUIRE(room.addPeer(roomSide, kOwner));
     room.receive(kOwner, net::LobbyJoin{.name = "Owner"});

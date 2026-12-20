@@ -136,7 +136,7 @@ namespace kr::host {
 
         // The room owner, the only peer whose pause and speed requests are accepted; solo: the player's
         // peer. Until set, every request to pause or to change the speed is refused.
-        void setOwner(net::PeerId peer) noexcept { m_owner = peer; }
+        void setOwner(std::optional<net::PeerId> peer) noexcept { m_owner = peer; }
 
         // Sets (`on`) or clears the pause of `source`; the scheduler is held while any source is set, so no
         // turn is sealed and whoever ticks the world must not tick it. Clearing is never refused. Setting is

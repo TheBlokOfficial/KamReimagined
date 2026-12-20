@@ -1,3 +1,5 @@
+#include "../support/rejoin_key_source.hpp"
+
 #include <kr/host/host.hpp>
 #include <kr/host/lobby_room.hpp>
 #include <kr/net/loopback.hpp>
@@ -5,9 +7,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -67,7 +72,8 @@ namespace {
 
     // The owner in row 0 and the guest in row 1, both joined, their join broadcasts taken.
     struct Room {
-        explicit Room(std::uint64_t entropy = 42) : room(kOwner, lookup, entropy) {
+        explicit Room(std::uint64_t entropy = 42)
+            : room(kOwner, lookup, entropy, kr::testing::testRejoinKeys()) {
             room.acceptAnyBuild();
             REQUIRE(room.addPeer(*owner.link.first, kOwner));
             REQUIRE(room.addPeer(*guest.link.first, kGuest));
@@ -102,6 +108,59 @@ namespace {
         return std::get<LobbyStateMsg>(messages.back()).state;
     }
 
+}
+
+TEST_CASE("the room redraws zero and duplicate keys and gives each key only to its joiner", "[host]") {
+    constexpr std::uint64_t firstKey = 0x1234'5678'FEDC'BA98;
+    constexpr std::uint64_t secondKey = 0xABCDE'F012'3456'789;
+    constexpr std::array draws{std::uint64_t{0}, firstKey, firstKey, secondKey};
+    std::size_t draw = 0;
+    Client owner(kOwner);
+    Client guest(kGuest);
+    LobbyRoom room(kOwner, lookup, 42, [&] { return draws.at(draw++); });
+    room.setRemoteOwner();
+    room.acceptAnyBuild();
+    REQUIRE(room.addPeer(*owner.link.first, kOwner));
+    REQUIRE(room.addPeer(*guest.link.first, kGuest));
+    owner.send(LobbyJoin{.name = "Owner"});
+    guest.send(LobbyJoin{.name = "Guest"});
+    room.poll();
+    CHECK(draw == draws.size());
+
+    owner.send(request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two"));
+    room.poll();
+    guest.send(request(LobbyRequestKind::SetReady, 1, 1));
+    room.poll();
+    owner.send(request(LobbyRequestKind::Start));
+    room.poll();
+    REQUIRE(room.started());
+
+    const auto checkMessages = [=](const Client& client, PeerId peer, std::uint64_t key) {
+        std::size_t acceptedCount = 0;
+        std::size_t states = 0;
+        std::size_t starts = 0;
+        for (const Message& message : client.received()) {
+            if (const auto* accepted = std::get_if<JoinAccepted>(&message)) {
+                CHECK(accepted->peer == peer);
+                CHECK(accepted->rejoinKey == key);
+                ++acceptedCount;
+            } else {
+                states += std::holds_alternative<LobbyStateMsg>(message);
+                starts += std::holds_alternative<MatchStart>(message);
+                const auto bytes = encodeMessage(message);
+                for (const std::uint64_t secret : {firstKey, secondKey}) {
+                    const auto rejoin = encodeMessage(Rejoin{.rejoinKey = secret});
+                    const auto keyBytes = std::span(rejoin).subspan(2, sizeof(secret));
+                    CHECK(std::ranges::search(bytes, keyBytes).empty());
+                }
+            }
+        }
+        CHECK(acceptedCount == 1);
+        CHECK(states > 0);
+        CHECK(starts == 1);
+    };
+    checkMessages(owner, kOwner, firstKey);
+    checkMessages(guest, kGuest, secondKey);
 }
 
 TEST_CASE("lobby room seats joiners and broadcasts every accepted change to every joined peer", "[host]") {
@@ -539,7 +598,7 @@ TEST_CASE("lobby room fills unset colours at Start with distinct free palette en
 
 TEST_CASE("lobby room without an owner gives it to the first joiner and hands it on in join order",
           "[host]") {
-    LobbyRoom room(std::nullopt, lookup, 42);
+    LobbyRoom room(std::nullopt, lookup, 42, kr::testing::testRejoinKeys());
     room.acceptAnyBuild();
     room.setRemoteOwner();
     CHECK(room.state().owner == 0);

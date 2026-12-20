@@ -77,9 +77,10 @@ namespace kr::game {
         static constexpr net::PeerId kOwnerPeer = 1;
 
         // `maps` are the maps the owner can pick; they must outlive the session. `name` and `flag` are the
-        // owner's row (flag = the guiMain sprite of his language flag).
+        // owner's row (flag = the guiMain sprite of his language flag). `keySource` supplies room secrets.
         LobbySession(std::span<const content::MapEntry> maps, std::string locationFormat,
-                     std::uint64_t entropy, std::string name, std::uint32_t flag);
+                     std::uint64_t entropy, std::string name, std::uint32_t flag,
+                     host::RejoinKeySource keySource);
         LobbySession(const LobbySession&) = delete;
         LobbySession& operator=(const LobbySession&) = delete;
 

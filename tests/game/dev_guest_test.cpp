@@ -1,4 +1,5 @@
 #include "dev_guest.hpp"
+#include "rejoin_key_source.hpp"
 
 #include <kr/host/lobby_room.hpp>
 #include <kr/net/loopback.hpp>
@@ -24,7 +25,7 @@ namespace {
         net::LoopbackPair owner = net::makeLoopbackPair(kRoomPeer, kOwnerPeer);
         host::LobbyRoom room{
             kOwnerPeer, [](std::string_view) { return host::LobbyMap{.hash = 7, .humanLocations = {0, 1}}; },
-            1};
+            1, testing::testRejoinKeys()};
         std::vector<std::string> ownerChat; // the chat lines the owner has received
 
         Fixture() {

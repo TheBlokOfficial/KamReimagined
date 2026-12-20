@@ -12,7 +12,14 @@
 #include <optional>
 #include <vector>
 
+namespace kr::core {
+    class Logger;
+}
+
 namespace kr::host {
+
+    // Time in milliseconds for a new connection during a match to send Rejoin.
+    inline constexpr std::uint64_t kRejoinAnswerMs = 8000;
 
     // Which column of the dispatch table the router follows: the lobby; a start, from the room's Start until
     // MatchBegin; the match, from MatchBegin until the room reopens.
@@ -22,7 +29,7 @@ namespace kr::host {
     struct PeerLoss {
         net::PeerId peer = 0;
         net::DisconnectReason reason = net::DisconnectReason::Closed;
-        // False when the room kept the peer: the owner, or a peer it never registered.
+        // False when no room member was removed, for example when it held the slot for return.
         bool removedFromRoom = false;
     };
 
@@ -46,10 +53,9 @@ namespace kr::host {
     // handed over, paced, to the match's Host (Match), a stand-in excepted. Lobby messages are dropped.
     //
     // Match: the RTT sampling goes on 2 s after MatchBegin, for the D the match adjusts (matchRttMs()).
-    // Intent, TickDone and StateHash of a handed-over peer go to Host::receive; its loss goes to
-    // Host::peerLost and removes it from the room. In Start and Match a connecting peer is disconnected with
-    // GameInProgress. The host leaving the match ends it for every handed-over peer (endMatch). The router
-    // returns to Lobby when the room no longer is started (LobbyRoom::reopen).
+    // Intent, TickDone and StateHash of a handed-over peer go to Host::receive. TimedOut holds its slot for
+    // return. Other disconnects and Drop take it out of the turn gate and remove it from the room.
+    // A new connection can present its key to rebind a match slot. Plain joiners get GameInProgress.
     class PeerRouter {
     public:
         // `room` must outlive the router; the router sets the room's delay source and, with a `local`
@@ -59,8 +65,9 @@ namespace kr::host {
         // may promote another human. In Match, when the room hands its ownership on because the owner left,
         // the match's Host follows it (Host::setOwner). `entropy` gives the room its
         // entropy when an aborted start reopens it; without one, the clock reading of that poll() is used.
+        // `log` receives rejoin progress errors if supplied and must outlive the router.
         explicit PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local = std::nullopt,
-                            std::function<std::uint64_t()> entropy = {});
+                            std::function<std::uint64_t()> entropy = {}, core::Logger* log = nullptr);
         ~PeerRouter();
         PeerRouter(const PeerRouter&) = delete;
         PeerRouter& operator=(const PeerRouter&) = delete;
@@ -109,7 +116,7 @@ namespace kr::host {
         // Kicked, removes it from the room and unhooks it from the match's Host (Host::peerLost), so the
         // turn gate no longer waits for it and its hand leaves like a disconnected one's; the outcome of the
         // hand comes from the simulation alone. The transport's later Disconnected for it changes nothing
-        // more. False, doing nothing, outside Match, for a peer that was not handed over or already lost.
+        // more. False, doing nothing, outside Match, for a peer that was not handed over or is already Left.
         bool dropPeer(net::PeerId peer);
 
         [[nodiscard]] RouterPhase phase() const noexcept { return m_phase; }
@@ -124,21 +131,34 @@ namespace kr::host {
         // Takes the starts aborted since the last call, in order.
         [[nodiscard]] std::vector<StartAbort> takeAborts();
 
+        // Takes this match's statuses for the local player, in wire order. A dedicated server queues none.
+        [[nodiscard]] std::vector<net::PeerStatus> takeStatus();
+
     private:
         struct Member {
             net::Transport* transport;
             net::PeerId id;
             std::uint64_t connectedMs = 0;
             bool closing = false; // a disconnect was already issued for it
+            bool awaitingRejoin = false;
+        };
+
+        struct MatchSlot {
+            std::uint64_t key;
+            net::Transport* transport;
+            net::PeerId peer;
+            std::uint8_t hand;
         };
 
         void route(net::Transport& transport, const net::Received& received);
         void routeData(net::PeerId from, const net::Message& message);
-        // Removes `peer` from the room, or, for a human the start waits for, aborts the start. True when
-        // the room removed the peer.
-        bool lose(net::PeerId peer);
-        bool isMember(const net::Transport& transport, net::PeerId id) const;
-        [[nodiscard]] const Member* findMember(net::PeerId id) const;
+        void rejoin(Member& member, const net::Rejoin& request);
+        void announceStatus(std::uint8_t hand, net::PeerPresence presence);
+        void syncOwner();
+        // Handles a link loss. True when the room removed the peer.
+        bool lose(net::PeerId peer, net::DisconnectReason reason);
+        [[nodiscard]] Member* findMember(net::PeerId id);
+        void forgetMember(net::PeerId peer);
         void enterStart();
         void enterMatch();
         // Ends an aborted start: removes `lost` from the room, reopens it and returns to Lobby. True when the
@@ -149,17 +169,19 @@ namespace kr::host {
         LobbyRoom& m_room;
         std::optional<net::PeerId> m_local;
         std::function<std::uint64_t()> m_entropy;
+        core::Logger* m_log;
         std::uint64_t m_nowMs = 0;
         std::uint64_t m_matchSinceMs = 0; // the clock reading at which the router entered Match
         RouterPhase m_phase = RouterPhase::Lobby;
         std::vector<net::Transport*> m_endpoints;
-        std::vector<Member> m_members; // peers the room accepted, in registration order
+        std::vector<Member> m_members; // live links in registration order, including pending joiners
         std::vector<PeerLoss> m_lost;
         std::vector<StartAbort> m_aborts;
+        std::vector<net::PeerStatus> m_status;
         RttHistory m_rtt;
         std::optional<MatchStarter> m_starter; // in Start only
         Host* m_host = nullptr;                // from startMatch() until the router returns to Lobby
-        std::vector<net::PeerId> m_handedOver; // the peers the Host took over, in Match only
+        std::vector<MatchSlot> m_matchSlots;   // handed-over slots, including Left until endMatch()
         std::vector<net::PeerId> m_standIns;   // addStandIn()'s peers, never handed over
     };
 

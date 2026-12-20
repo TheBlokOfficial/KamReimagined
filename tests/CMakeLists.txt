@@ -294,6 +294,7 @@ kr_add_tests(content
         content/controller_host_test.cpp
         content/host_delay_test.cpp
         content/host_pacing_run_test.cpp
+        content/host_rejoin_run_test.cpp
         content/state_hash_dump_test.cpp
         content/scenario_metrics_test.cpp
         content/save_file_test.cpp

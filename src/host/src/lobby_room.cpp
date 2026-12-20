@@ -58,8 +58,9 @@ namespace kr::host {
 
     }
 
-    LobbyRoom::LobbyRoom(std::optional<net::PeerId> owner, LobbyMapLookup lookup, std::uint64_t entropy)
-        : m_owner(owner), m_lookup(std::move(lookup)), m_entropy(entropy) {
+    LobbyRoom::LobbyRoom(std::optional<net::PeerId> owner, LobbyMapLookup lookup, std::uint64_t entropy,
+                         RejoinKeySource keySource)
+        : m_owner(owner), m_lookup(std::move(lookup)), m_entropy(entropy), m_keySource(std::move(keySource)) {
         m_state.owner = owner.value_or(0);
         m_state.slots.resize(net::kMaxLobbySlots);
     }
@@ -87,13 +88,35 @@ namespace kr::host {
         const bool hadSlot = rowOf(peer).has_value();
         dropPeer(peer);
         if (peer == m_owner) {
-            // Remake hands the room to the human who joined earliest of those left, in every phase.
-            setOwner(m_joinOrder.empty() ? std::nullopt : std::optional{m_joinOrder.front()});
+            passOwnership();
         }
         if (hadSlot && !started()) {
             broadcast();
         }
         return true;
+    }
+
+    void LobbyRoom::markAway(net::PeerId peer) {
+        std::ranges::find(m_peers, peer, &Peer::id)->away = true;
+        if (m_owner == peer) {
+            passOwnership();
+        }
+    }
+
+    void LobbyRoom::rebind(net::PeerId oldPeer, net::PeerId newPeer) {
+        Peer& peer = *std::ranges::find(m_peers, oldPeer, &Peer::id);
+        m_state.slots[*rowOf(oldPeer)].peer = newPeer;
+        *std::ranges::find(m_joinOrder, oldPeer) = newPeer;
+        peer.id = newPeer;
+        peer.away = false;
+        if (m_owner == oldPeer) {
+            setOwner(newPeer);
+        }
+    }
+
+    std::uint64_t LobbyRoom::rejoinKey(net::PeerId peer) const noexcept {
+        const Peer* member = findPeer(peer);
+        return member == nullptr ? 0 : member->rejoinKey;
     }
 
     const LobbyRoom::Peer* LobbyRoom::findPeer(net::PeerId id) const noexcept {
@@ -152,7 +175,12 @@ namespace kr::host {
             ++m_refused;
         } else if (!started() && !std::holds_alternative<net::LobbyChatPost>(message)) {
             if ((peer != m_owner || m_remoteOwner) && std::holds_alternative<net::LobbyJoin>(message)) {
-                send(peer, net::JoinAccepted{.peer = peer});
+                std::uint64_t key;
+                do {
+                    key = m_keySource();
+                } while (key == 0 || std::ranges::find(m_peers, key, &Peer::rejoinKey) != m_peers.end());
+                std::ranges::find(m_peers, peer, &Peer::id)->rejoinKey = key;
+                send(peer, net::JoinAccepted{.peer = peer, .rejoinKey = key});
             }
             broadcast();
         }
@@ -618,6 +646,12 @@ namespace kr::host {
         if (const std::optional<std::size_t> row = peer ? rowOf(*peer) : std::nullopt) {
             m_state.slots[*row].ready = true;
         }
+    }
+
+    void LobbyRoom::passOwnership() {
+        const auto next =
+            std::ranges::find_if(m_joinOrder, [this](net::PeerId peer) { return !findPeer(peer)->away; });
+        setOwner(next == m_joinOrder.end() ? std::nullopt : std::optional{*next});
     }
 
     void LobbyRoom::send(net::PeerId peer, const net::Message& message) const {

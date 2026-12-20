@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <random>
 #include <thread>
 #include <utility>
 #include <variant>
@@ -18,6 +19,12 @@ namespace kr::server {
 
         // The listener's room for peers that connected but hold no slot yet.
         constexpr std::size_t kPendingPeers = 4;
+
+        std::uint64_t drawRejoinKey() {
+            std::random_device device;
+            const std::uint64_t high = device();
+            return (high << 32U) | device();
+        }
 
         // A log value in quotes, `"` and `\` escaped, control bytes as \xNN, so one line stays one line.
         std::string logValue(std::string_view text) {
@@ -109,8 +116,9 @@ namespace kr::server {
         : m_log(log), m_maps(std::move(setup.maps)), m_data(setup.data), m_entropy(setup.entropy),
           m_listener(std::move(listener)), m_tap(*m_listener),
           m_room(
-              std::nullopt, [this](std::string_view key) { return lookup(key); }, setup.entropy),
-          m_router(m_room) {
+              std::nullopt, [this](std::string_view key) { return lookup(key); }, setup.entropy,
+              drawRejoinKey),
+          m_router(m_room, std::nullopt, {}, &log) {
         m_room.setJoinPolicy(std::move(setup.policy));
         m_room.setRemoteOwner();
         m_router.addEndpoint(m_tap);

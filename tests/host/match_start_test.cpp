@@ -1,3 +1,5 @@
+#include "../support/rejoin_key_source.hpp"
+
 #include <kr/host/host.hpp>
 #include <kr/host/lobby_room.hpp>
 #include <kr/host/peer_router.hpp>
@@ -87,8 +89,12 @@ namespace {
     // The owner (local) and two guests seated and ready on "Maps/Three", RTT sampled for 3 s; then a slotless
     // peer 9 connects and the owner starts.
     struct Fixture {
-        Fixture() {
+        explicit Fixture(std::optional<PeerId> local = kOwner)
+            : router(room, local, [] { return std::uint64_t{99}; }) {
             room.acceptAnyBuild();
+            if (!local) {
+                room.setRemoteOwner();
+            }
             for (const PeerId peer : {kOwner, kGuest, kOther}) {
                 transport.feed(peer, ReceivedKind::Connected);
             }
@@ -112,9 +118,9 @@ namespace {
             REQUIRE(router.phase() == RouterPhase::Start);
         }
 
-        LobbyRoom room{kOwner, lookup, 1};
+        LobbyRoom room{kOwner, lookup, 1, kr::testing::testRejoinKeys()};
         FakeTransport transport;
-        PeerRouter router{room, kOwner, [] { return std::uint64_t{99}; }};
+        PeerRouter router;
     };
 
     const std::uint32_t kGameInProgress =
@@ -135,11 +141,12 @@ TEST_CASE(
     REQUIRE(start.slots.size() == 3);
     CHECK(start.slots[1].name == "Guest");
 
-    // The slotless peer is disconnected at Start, and so is one that connects during it.
+    // The slotless peer is disconnected at Start, and a plain join during Start is still refused.
     CHECK(fixture.transport.disconnected ==
           std::vector<std::pair<PeerId, std::uint32_t>>{{9, kGameInProgress}});
     fixture.transport.feed(9, ReceivedKind::Disconnected);
     fixture.transport.feed(12, ReceivedKind::Connected);
+    fixture.transport.feed(12, LobbyJoin{.name = "Too late"});
     fixture.router.poll(4100);
     CHECK(fixture.router.phase() == RouterPhase::Start);
     CHECK(fixture.transport.disconnected.back() == std::make_pair(PeerId{12}, kGameInProgress));
@@ -192,6 +199,140 @@ TEST_CASE(
     fixture.room.reopen(5);
     fixture.router.poll(4600);
     CHECK(fixture.router.phase() == RouterPhase::Lobby);
+}
+
+TEST_CASE("router waits eight seconds for a rejoin and retires a replaced match link", "[host]") {
+    Fixture fixture;
+    const auto key = fixture.transport.sentTo<JoinAccepted>(kGuest).at(0).first.rejoinKey;
+    fixture.start();
+    fixture.transport.feed(16, ReceivedKind::Connected);
+    fixture.transport.feed(16, Rejoin{.rejoinKey = key, .nextKey = 0});
+    fixture.router.poll(4050);
+    CHECK(fixture.transport.sentTo<RejoinRefused>(16).at(0).first.reason == RejoinRefusedReason::NotInMatch);
+    const auto& start = *fixture.room.matchStart();
+    const auto hand = start.slots[1].hand;
+    Host host(kr::host::TurnScheduler(start.inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = start.startId});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = start.startId});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+
+    fixture.transport.disconnected.clear();
+    fixture.transport.feed(10, ReceivedKind::Connected);
+    fixture.transport.feed(11, ReceivedKind::Connected);
+    fixture.transport.feed(11, LobbyJoin{.name = "Plain join"});
+    fixture.router.poll(5000);
+    CHECK(fixture.transport.disconnected ==
+          std::vector<std::pair<PeerId, std::uint32_t>>{{11, kGameInProgress}});
+    fixture.router.poll(12999);
+    CHECK(fixture.transport.disconnected.size() == 1);
+    fixture.transport.feed(10, Rejoin{.rejoinKey = key, .nextKey = 0});
+    fixture.router.poll(13000);
+    REQUIRE(fixture.transport.disconnected.size() == 2);
+    CHECK(fixture.transport.disconnected.back() == std::make_pair(PeerId{10}, kGameInProgress));
+    CHECK(fixture.transport.sentTo<RejoinAccepted>(10).empty());
+
+    static_cast<void>(host.seal(0));
+    fixture.transport.feed(12, ReceivedKind::Connected);
+    fixture.transport.feed(12, Rejoin{.rejoinKey = key, .nextKey = 1});
+    fixture.transport.feed(kGuest, ReceivedKind::Disconnected);
+    fixture.transport.feed(kGuest, Intent{.clientSeq = 3, .command = kr::sim::SetWareDistribution{}});
+    fixture.router.poll(14000);
+    const auto accepted = fixture.transport.sentTo<RejoinAccepted>(12);
+    REQUIRE(accepted.size() == 1);
+    CHECK(accepted.front().first.peer == 12);
+    CHECK(accepted.front().first.lastIntentSeq == kNoSeq);
+    CHECK(fixture.transport.disconnected.back() ==
+          std::make_pair(kGuest, packDisconnectData(DisconnectReason::Closed, kProtocolVersion)));
+    CHECK(host.slotState(hand) == kr::host::SlotState::Connected);
+    CHECK(host.scheduler().waiting() == 0);
+    CHECK(host.takeLostPeers().empty());
+    CHECK(fixture.router.takeLost().empty());
+    const auto status = fixture.router.takeStatus();
+    REQUIRE(status.size() == 2);
+    CHECK(status[0].hand == hand);
+    CHECK(status[0].status == PeerPresence::Lost);
+    CHECK(status[1].status == PeerPresence::Returned);
+    CHECK(fixture.transport.sentTo<PeerStatus>(kOther).size() == 2);
+
+    // Both remote reports advance the bottom of the ring past the first attempt's nextKey.
+    fixture.transport.feed(kOther, TickDone{.ticks = 1});
+    for (const auto& [peer, nextKey] :
+         {std::pair<PeerId, std::uint64_t>{13, 0}, {14, host.scheduler().firstOpenKey() + 1}}) {
+        fixture.transport.feed(peer, ReceivedKind::Connected);
+        fixture.transport.feed(peer, Rejoin{.rejoinKey = key, .nextKey = nextKey});
+    }
+    fixture.router.poll(15000);
+    for (const PeerId invalid : {13u, 14u}) {
+        const auto replies = fixture.transport.sentTo<RejoinRefused>(invalid);
+        REQUIRE(replies.size() == 1);
+        CHECK(replies.front().first.reason == RejoinRefusedReason::Unknown);
+    }
+    CHECK(fixture.router.takeStatus().empty());
+    CHECK(host.scheduler().waiting() == 0);
+}
+
+TEST_CASE("an away owner keeps the hand after rejoin and a dropped key stays refused", "[host]") {
+    Fixture fixture(std::nullopt);
+    const auto key = fixture.transport.sentTo<JoinAccepted>(kOwner).at(0).first.rejoinKey;
+    fixture.start();
+    const auto& start = *fixture.room.matchStart();
+    const auto hand = start.slots[0].hand;
+    const auto successor = start.slots[1].hand;
+    Host host(kr::host::TurnScheduler(start.inputDelay, 0));
+    host.setOwner(kOwner);
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    for (const PeerId peer : {kOwner, kGuest, kOther}) {
+        fixture.transport.feed(peer, MatchLoaded{.startId = start.startId});
+    }
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+
+    fixture.transport.queued.push_back({.from = kOwner,
+                                        .bytes = {},
+                                        .kind = ReceivedKind::Disconnected,
+                                        .reason = DisconnectReason::TimedOut});
+    fixture.router.poll(4200);
+    CHECK(fixture.room.owner() == kGuest);
+    CHECK(fixture.room.seated(kOwner));
+    CHECK(host.slotState(hand) == kr::host::SlotState::Away);
+    REQUIRE(fixture.transport.sentTo<PeerStatus>(kGuest).size() == 1);
+    CHECK(fixture.transport.sentTo<PeerStatus>(kGuest).back().first.owner == successor);
+    CHECK(fixture.transport.sentTo<PeerStatus>(kGuest).back().first.status == PeerPresence::Lost);
+    CHECK(host.takeLostPeers().empty());
+
+    fixture.transport.feed(12, ReceivedKind::Connected);
+    fixture.transport.feed(12, Rejoin{.rejoinKey = key, .nextKey = 0});
+    fixture.router.poll(4300);
+    CHECK(fixture.room.owner() == kGuest);
+    CHECK(host.slotState(hand) == kr::host::SlotState::Connected);
+    CHECK_FALSE(host.requestSpeed(12, 12));
+    CHECK(host.requestSpeed(kGuest, 12));
+    CHECK(fixture.transport.sentTo<PeerStatus>(12).back().first.owner == successor);
+
+    fixture.transport.queued.push_back(
+        {.from = 12, .bytes = {}, .kind = ReceivedKind::Disconnected, .reason = DisconnectReason::TimedOut});
+    fixture.router.poll(4400);
+    REQUIRE(fixture.router.dropPeer(12));
+    CHECK_FALSE(fixture.router.dropPeer(12));
+    CHECK_FALSE(fixture.room.seated(12));
+    CHECK(host.slotState(hand) == kr::host::SlotState::Left);
+    REQUIRE(host.takeLostPeers().size() == 1);
+    fixture.transport.feed(13, ReceivedKind::Connected);
+    fixture.transport.feed(13, Rejoin{.rejoinKey = key, .nextKey = 0});
+    fixture.transport.feed(14, ReceivedKind::Connected);
+    fixture.transport.feed(14, Rejoin{.rejoinKey = 99, .nextKey = 0});
+    fixture.router.poll(4500);
+    CHECK(fixture.transport.sentTo<RejoinRefused>(13).at(0).first.reason == RejoinRefusedReason::Dropped);
+    CHECK(fixture.transport.sentTo<RejoinRefused>(14).at(0).first.reason == RejoinRefusedReason::Unknown);
+
+    fixture.router.endMatch();
+    fixture.room.reopen(5);
+    fixture.transport.feed(15, ReceivedKind::Connected);
+    fixture.transport.feed(15, Rejoin{.rejoinKey = key, .nextKey = 0});
+    fixture.router.poll(4600);
+    CHECK(fixture.transport.sentTo<RejoinRefused>(15).at(0).first.reason == RejoinRefusedReason::NotInMatch);
 }
 
 TEST_CASE("router ends the match for every guest when the host leaves it", "[host]") {
@@ -336,7 +477,7 @@ TEST_CASE("router aborts a start when a slot peer is lost, not when a slotless o
 }
 
 TEST_CASE("router waits for a stand-in's load but never hands it over to the match", "[host]") {
-    LobbyRoom room{kOwner, lookup, 1};
+    LobbyRoom room{kOwner, lookup, 1, kr::testing::testRejoinKeys()};
     room.acceptAnyBuild();
     FakeTransport transport;
     FakeTransport standInEnd;

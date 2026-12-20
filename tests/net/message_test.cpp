@@ -260,7 +260,7 @@ namespace {
                     .row = 2, .reason = StartAbortedReason::PeerFailed, .failure = StartFailedReason::Decode},
                 MatchBegin{},
                 TickDone{.ticks = 0x1'0000'0001ULL},
-                JoinAccepted{.peer = 3},
+                JoinAccepted{.peer = 3, .rejoinKey = 1},
                 lowest,
                 LobbyRequest{.kind = LobbyRequestKind::SetMap, .row = 0, .value = 77, .text = "Maps/Other"},
                 LobbyRequest{.kind = LobbyRequestKind::Start},
@@ -477,7 +477,12 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(DesyncNotice{})[1] == std::byte{18});
     CHECK(bytesOf(Waiting{})[1] == std::byte{19});
     CHECK(bytesOf(GameSpeed{})[1] == std::byte{20});
-    CHECK(kProtocolVersion == 11);
+    CHECK(bytesOf(Rejoin{})[1] == std::byte{21});
+    CHECK(bytesOf(RejoinAccepted{})[1] == std::byte{22});
+    CHECK(bytesOf(RejoinRefused{})[1] == std::byte{23});
+    CHECK(bytesOf(PeerStatus{})[1] == std::byte{24});
+    CHECK(bytesOf(DropRequest{})[1] == std::byte{25});
+    CHECK(kProtocolVersion == 12);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -548,18 +553,52 @@ TEST_CASE("StateHash and DesyncNotice round trip and refuse a short or long body
     }
 }
 
-TEST_CASE("JoinAccepted round trips its peer id and refuses a short or long body", "[net]") {
-    const auto decoded = decodeMessage(bytesOf(JoinAccepted{.peer = 0x0102'0304}));
+TEST_CASE("JoinAccepted round trips its peer id and key and refuses an invalid body", "[net]") {
+    constexpr std::uint64_t key = 0x0123'4567'89AB'CDEF;
+    const auto decoded = decodeMessage(bytesOf(JoinAccepted{.peer = 0x0102'0304, .rejoinKey = key}));
     REQUIRE(decoded.has_value());
     const auto* accepted = std::get_if<JoinAccepted>(&*decoded);
     REQUIRE(accepted != nullptr);
     CHECK(accepted->peer == 0x0102'0304);
+    CHECK(accepted->rejoinKey == key);
 
-    std::vector<std::byte> bytes = bytesOf(JoinAccepted{.peer = 7});
+    CHECK_FALSE(decodeMessage(bytesOf(JoinAccepted{.peer = 7})).has_value());
+    std::vector<std::byte> bytes = bytesOf(JoinAccepted{.peer = 7, .rejoinKey = key});
     bytes.push_back(std::byte{0});
     CHECK_FALSE(decodeMessage(bytes).has_value());
     bytes.resize(bytes.size() - 3);
     CHECK_FALSE(decodeMessage(bytes).has_value());
+}
+
+TEST_CASE("rejoin messages preserve fields and reject invalid framing, enums and hands", "[net]") {
+    const auto roundTrip = []<class T>(const T& original) {
+        auto bytes = bytesOf(original);
+        const auto decoded = decodeMessage(bytes);
+        REQUIRE(decoded.has_value());
+        REQUIRE(std::holds_alternative<T>(*decoded));
+        CHECK(bytesOf(*decoded) == bytes);
+        bytes.push_back(std::byte{0});
+        CHECK_FALSE(decodeMessage(bytes).has_value());
+        bytes.resize(bytes.size() - 2);
+        CHECK_FALSE(decodeMessage(bytes).has_value());
+    };
+    roundTrip(Rejoin{.rejoinKey = 0xAAAA'BBBB'CCCC'DDDD, .nextKey = 0x1'0000'0002});
+    roundTrip(RejoinAccepted{.peer = 57, .lastIntentSeq = 258});
+    roundTrip(RejoinAccepted{.peer = 65, .lastIntentSeq = kNoSeq});
+    for (const auto reason :
+         {RejoinRefusedReason::Dropped, RejoinRefusedReason::Unknown, RejoinRefusedReason::NotInMatch}) {
+        roundTrip(RejoinRefused{.reason = reason});
+    }
+    for (const auto presence : {PeerPresence::Lost, PeerPresence::Returned, PeerPresence::Left}) {
+        roundTrip(PeerStatus{.hand = 1, .status = presence, .owner = kr::sim::kNoHand});
+    }
+    roundTrip(PeerStatus{.hand = 1, .status = PeerPresence::Returned, .owner = 2});
+    roundTrip(DropRequest{.hand = kr::sim::kMaxPlayers - 1});
+    CHECK_FALSE(decodeMessage(bytesOf(RejoinRefused{static_cast<RejoinRefusedReason>(3)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(PeerStatus{.status = static_cast<PeerPresence>(3)})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(PeerStatus{.hand = kr::sim::kMaxPlayers})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(PeerStatus{.owner = kr::sim::kMaxPlayers})).has_value());
+    CHECK_FALSE(decodeMessage(bytesOf(DropRequest{.hand = kr::sim::kNoHand})).has_value());
 }
 
 TEST_CASE("v4 fields keep their values through a round trip", "[net]") {

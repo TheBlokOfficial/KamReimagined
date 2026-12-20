@@ -1,4 +1,5 @@
 #include "lobby_session.hpp"
+#include "rejoin_key_source.hpp"
 
 #include <kr/menu/lobby_setup.hpp>
 
@@ -155,7 +156,7 @@ TEST_CASE("The player menu's kick, ban and promote reach the wire with their row
 
 TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "[game][lobby]") {
     const std::vector<content::MapEntry> maps = {testMap("Alpha")};
-    game::LobbySession session(maps, "Location %d", 42, "Owner", 7);
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 7, kr::testing::testRejoinKeys());
     Answers joined = collect(session.poll());
     REQUIRE(joined.players);
     CHECK(joined.players->hostRow == 0);
@@ -192,7 +193,7 @@ TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "
 
 TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed", "[game][lobby]") {
     const std::vector<content::MapEntry> maps = {testMap("Alpha")};
-    game::LobbySession session(maps, "Location %d", 42, "Owner", 0);
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys());
     session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
     session.send(playersRequest(menu::PlayersEventKind::Location, 0, 4));
     session.send(playersRequest(menu::PlayersEventKind::Team, 0, 1));
@@ -225,7 +226,7 @@ TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed",
     CHECK(answers.start->slots == expected.slots);
 
     // The same room history draws the same seed.
-    game::LobbySession again(maps, "Location %d", 42, "Owner", 0);
+    game::LobbySession again(maps, "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys());
     again.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
     again.send(playersRequest(menu::PlayersEventKind::Location, 0, 4));
     again.send(playersRequest(menu::PlayersEventKind::Team, 0, 1));
@@ -254,7 +255,7 @@ TEST_CASE("A match start whose map hash differs from the local map's is refused"
 TEST_CASE("A lobby reopened after its match shows the same slots and starts again with another seed",
           "[game][lobby]") {
     const std::vector<content::MapEntry> maps = {testMap("Alpha")};
-    game::LobbySession session(maps, "Location %d", 42, "Owner", 0);
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys());
     session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
     session.send(playersRequest(menu::PlayersEventKind::Team, 0, 1));
     session.send(playersRequest(menu::PlayersEventKind::Color, 0, 3));

@@ -234,7 +234,8 @@ namespace kr::game {
     }
 
     LobbySession::LobbySession(std::span<const content::MapEntry> maps, std::string locationFormat,
-                               std::uint64_t entropy, std::string name, std::uint32_t flag)
+                               std::uint64_t entropy, std::string name, std::uint32_t flag,
+                               host::RejoinKeySource keySource)
         : m_maps(maps), m_locationFormat(std::move(locationFormat)),
           m_link(net::makeLoopbackPair(kRoomPeer, kOwnerPeer)),
           m_room(
@@ -247,7 +248,7 @@ namespace kr::game {
                   }
                   return std::nullopt;
               },
-              entropy) {
+              entropy, std::move(keySource)) {
         static_cast<void>(m_room.addPeer(*m_link.first, kOwnerPeer));
         sendToRoom(net::LobbyJoin{.name = std::move(name), .flag = flag});
     }
