@@ -144,6 +144,31 @@
       "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
     },
     {
+      "source": "Sounds/Chat/ChatOpen.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Chat/ChatClose.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Chat/ChatArrive.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Chat/ChatTeam.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
+      "source": "Sounds/Chat/ChatSystem.wav",
+      "provenance": "remake",
+      "basis": "asset-provenance.md:26: Remake's UI/misc WAVs"
+    },
+    {
       "source": "Music/",
       "provenance": "remake",
       "basis": "unverified: the original has 15 .sng, the install 24 tracks (asset-provenance.md:7,26)"

@@ -445,11 +445,16 @@ namespace kr::asset_import {
         for (const std::string& locale : speechLocales) {
             copiedSources.emplace_back("data/sfx/speech." + locale + "/", "speech/" + locale + "/");
         }
-        for (const CopiedSource& copied : std::array<CopiedSource, 5>{{
+        for (const CopiedSource& copied : std::array<CopiedSource, 10>{{
                  {"Sounds/UI/ButtonClick.wav", "sounds/UI/ButtonClick.wav"},
                  {"Sounds/Misc/Victory.wav", "sounds/Misc/Victory.wav"},
                  {"Sounds/Misc/Defeat.wav", "sounds/Misc/Defeat.wav"},
                  {"Sounds/Buildings/MarketPlace/Trade.wav", "sounds/Buildings/MarketPlace/Trade.wav"},
+                 {"Sounds/Chat/ChatOpen.wav", "sounds/Chat/ChatOpen.wav"},
+                 {"Sounds/Chat/ChatClose.wav", "sounds/Chat/ChatClose.wav"},
+                 {"Sounds/Chat/ChatArrive.wav", "sounds/Chat/ChatArrive.wav"},
+                 {"Sounds/Chat/ChatTeam.wav", "sounds/Chat/ChatTeam.wav"},
+                 {"Sounds/Chat/ChatSystem.wav", "sounds/Chat/ChatSystem.wav"},
                  {"Music/", "music/"},
              }}) {
             copiedSources.emplace_back(copied.source, copied.path);

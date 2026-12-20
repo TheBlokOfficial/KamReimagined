@@ -83,7 +83,8 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
     file(GLOB pack_texts "${KR_KAM_REMAKE_DIR}/data/text/text.*.libx")
     # Sound files copied by the importer; a configure-time glob, so a new file needs a reconfigure.
     file(GLOB_RECURSE pack_sounds "${KR_KAM_REMAKE_DIR}/data/sfx/speech.*/*" "${KR_KAM_REMAKE_DIR}/Music/*")
-    foreach (wav IN ITEMS UI/ButtonClick Misc/Victory Misc/Defeat Buildings/MarketPlace/Trade)
+    foreach (wav IN ITEMS UI/ButtonClick Misc/Victory Misc/Defeat Buildings/MarketPlace/Trade
+                          Chat/ChatOpen Chat/ChatClose Chat/ChatArrive Chat/ChatTeam Chat/ChatSystem)
         list(APPEND pack_sounds "${KR_KAM_REMAKE_DIR}/Sounds/${wav}.wav")
     endforeach ()
     add_custom_command(OUTPUT "${packs_stamp}"

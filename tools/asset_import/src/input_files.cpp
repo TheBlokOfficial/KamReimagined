@@ -17,7 +17,7 @@ namespace kr::asset_import {
 
         namespace jf = data::json_fields;
 
-        constexpr std::array<std::string_view, 24> kFixedInputs{
+        constexpr std::array<std::string_view, 29> kFixedInputs{
             "data/gfx/pal0.bbm",           "data/defines/mapelem.dat",
             "data/defines/houses.dat",     "data/defines/unit.dat",
             "data/defines/tiles.json",     "data/Sprites/Tileset.rxx",
@@ -30,6 +30,9 @@ namespace kr::asset_import {
             "data/gfx/fonts/arial.fntx",   "data/sfx/sounds.dat",
             "Sounds/UI/ButtonClick.wav",   "Sounds/Misc/Victory.wav",
             "Sounds/Misc/Defeat.wav",      "Sounds/Buildings/MarketPlace/Trade.wav",
+            "Sounds/Chat/ChatOpen.wav",    "Sounds/Chat/ChatClose.wav",
+            "Sounds/Chat/ChatArrive.wav",  "Sounds/Chat/ChatTeam.wav",
+            "Sounds/Chat/ChatSystem.wav",
         };
 
         struct Measure {
