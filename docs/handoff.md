@@ -1,10 +1,5 @@
 # Session 208 handover: phase 9 mapping and implementation
 
-**In flight.** If `git status` shows uncommitted changes in `docs/design/screen-contract.md`,
-`docs/design/terrain-state.md`, `docs/design/core-split.md`, `docs/design/deviations.md`, `docs/decisions/` (ADR-0051
-screen contract and `MatchLauncher`, ADR-0052 `TerrainState`) or `docs/design/reviews/`, they are the finished phase-9
-design work: review them briefly and commit them to `main` first.
-
 **Start with.** Every phase-9 decision is taken and recorded; do not reopen them. The holistic choices (screen stack,
 `MatchSource`/`MatchLink`/`MatchSaver`, ownership and teardown order, `TerrainState` variant A with save and hash
 unchanged, editor navigation after Remake, unsaved-changes tracking) are in ADR-0051, ADR-0052 and their design notes.

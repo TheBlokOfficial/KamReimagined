@@ -1,8 +1,9 @@
 # Core split (phase 9)
 
-Design note seed, 2026-12-21. Records the owner's decisions on the scope of phase 9 "Rdzeń", the core restructuring
-before the map editor. **Still to come:** 2-3 variants per seam, a review, and an ADR for the screen contract.
-Until then the seams below are scope, not design.
+Design note, 2026-12-21. Records the owner's decisions on the scope of phase 9 "Rdzeń", the core restructuring
+before the map editor. Designs, reviews and ADRs: S1 and S3 in [screen-contract.md](screen-contract.md)
+([ADR-0051](../decisions/0051-screen-contract-and-match-launcher.md)), W1 in [terrain-state.md](terrain-state.md)
+([ADR-0052](../decisions/0052-terrain-state.md)); A1, S2 and W3 are decided below.
 
 Facts and risks: [core-files recon](../recon/phase9-recon/core-files.md) (seams S1-S3, A1-A3, W1-W3, sizes). Earlier
 full World split plan: [world-split assessment](../recon/world-split-recon/assessment.md), with
@@ -35,6 +36,19 @@ that reduces the rebuild cost (about 132 s per `world.hpp` touch). The other sta
 - Every screen can host the toggle widget of the future `overlay` module (gizmo): always in the editor, in a match
   only behind a command-line flag, never in multiplayer. The module reads state only through views and produces a
   neutral draw list for the map renderer and the minimap.
+
+**Decisions for the refactor seams.** The implementer has the leeway named per item; mapping sizes the slices. Facts:
+[core-files recon](../recon/phase9-recon/core-files.md), [terrain recon](../recon/phase9-recon/terrain-and-closure.md).
+
+- **A1 `RunPaths`.** The run paths leave `ApplicationOptions` and travel as one `RunPaths` struct to the launcher and the
+  match saver only; `GameSession` and `MatchScreen` take a small options struct of the two or three values they read, and
+  stop including `application.hpp`. The field list is the implementer's.
+- **S2 `MultiplayerSession`.** The multiplayer plumbing leaves `Shell` as one object along the member clusters that exist
+  today, behind `MatchLink` ([screen-contract.md](screen-contract.md)). The destruction order of the network members is
+  the implementer's, with a test (window close during a pending host start, a running host match, a guest match).
+- **W3 header diet.** Callers stop including `world.hpp`: forward declarations where they suffice, and a `WorldView` only
+  if mapping shows a real gain in rebuild time. The file list is the implementer's. A change is measured by the rebuild
+  time of a `world.hpp` touch (about 132 s before).
 
 **Out of scope.**
 

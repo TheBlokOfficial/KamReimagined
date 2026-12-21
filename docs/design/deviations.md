@@ -125,6 +125,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 
 - **#111 Serwer dedykowany kończy opuszczony mecz:** gdy wszyscy ludzie są „Away”, serwer trzyma mecz 60 s i kończy go jako opuszczony; Remake nie ma takiej reguły. Decyzja właściciela 19.12 ([ADR-0047](../decisions/0047-match-reconnect.md)).
 
+<a id="d112"></a>
+- **#112 Edytor pyta o niezapisane zmiany tylko, gdy są:** edytor map śledzi niezapisane zmiany i pyta o potwierdzenie przy „Quit” oraz przy wczytaniu innej mapy w edytorze, ale tylko gdy takie zmiany są. Remake pyta zawsze przy wyjściu, nawet bez zmian, i nigdy przy wczytaniu innej mapy (nie ma znacznika zmian). Faza 10. Decyzja właściciela 21.12 ([screen-contract.md](screen-contract.md)).
+
 ## Gospodarka
 
 <a id="d31"></a>

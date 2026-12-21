@@ -33,6 +33,19 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | 1 | Faza 9 | Mapowanie plasterków fazy 9 do `docs/recon/phase9-recon/` według [core-split.md](design/core-split.md), ADR-0051 i ADR-0052; wpisanie rozmiarów i cięć | 3000/800 | | | |
+| 2 | Faza 9 | `golden-hashes` (sim, testy): hashe co 100 ticków (misja 20k ticków, scenariusz edycji terenu) i bajtowo równe zapisy w obu oknach przed pierwszym tickiem, na `main` | ? | | | |
+| 3 | Faza 9 | `screen-core` (game): `Screen`, `ScreenStack`, `MenuScreen` i `MatchScreen` jako ekrany, testy z fałszywym ekranem; `Shell` woła `top().frame()` | ? | | | |
+| 4 | Faza 9 | `run-paths` (game): `RunPaths`, struktury opcji dla `GameSession` i `MatchScreen` | ? | | | |
+| 5 | Faza 9 | `screen-flow` (game): rodzaje `Transition`, `ScreenFlow` zastępuje dwa switche i flagi `MatchOrigin`; po 3 | ? | | | |
+| 6 | Faza 9 | `match-launcher` (game): `MatchSource`, `Launched`, `MatchLauncher`, `MatchSaver`; po 4 i 5 | ? | | | |
+| 7 | Faza 9 | `editor-entry` (game/menu): przycisk w menu, strona edytora i `EditorScreen` jako zaślepki, `OpenEditor`, `PlayMap`, powrót do edytora; po 6 | ? | | | |
+| 8 | Faza 9 | `mp-session-a` (game): mechaniczne wydzielenie `MultiplayerSession`, test kolejności niszczenia; po 5 | ? | | | |
+| 9 | Faza 9 | `mp-session-b` (game): `MatchLink`, `MatchInbound`/`MatchOutbound`, `GuestUplink`, głosowanie powrotu przez `MatchSaver`; po 6 i 8 | ? | | | |
+| 10 | Faza 9 | `terrain-measure` (sim/render): pomiar `PassabilityCache::update` i `TerrainRenderer::update` na mapach 256 i 1024 | ? | | | |
+| 11 | Faza 9 | `terrain-state-core` (sim): `TerrainState` z mutatorami, reguły przez wartość, `World` przekazuje dalej; po 2 | ? | | | |
+| 12 | Faza 9 | `terrain-writers-a` (sim): drzewa, pola, domy i plany piszą przez mutatory; po 11 | ? | | | |
+| 13 | Faza 9 | `terrain-writers-b` (sim): kopanie, wyrównywanie, komendy edycji, setup, generator; asercja `pending.empty()`; po 12 | ? | | | |
+| 14 | Faza 9 | `header-diet` (sim/game): forward declarations, `WorldView` tylko przy realnym zysku, pomiar czasu przebudowy; na końcu | ? | | | |
 
 Kolejność faz przyjęta przez właściciela, do elastycznego dostosowania ([ADR-0034](decisions/0034-roadmap-to-1-0.md)).
 Od 21.12 rdzeń jest osobną fazą 9 i generator stoi przed AI, więc edytor, generator, AI i kampanie mają numery 10–13
