@@ -81,6 +81,3 @@ właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determi
 zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
 rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN,
 prędkości x1/x3/x6/x10, powrót gracza po utracie połączenia (protokół 12), kontener zapisu v9, zapis u hosta, wybór zapisu w lobby i wznowienie meczu (protokół 14), głosowanie o powrót i powrót do lobby z `paused` (protokół 16), zapisy gości, przekazywanie czatu w meczu (protokół 17), znaczniki i linie drużyn na minimapie lobby, zaznaczanie i schowek w polach tekstowych.
-
-Przed 8.9j w sesji Claude przejrzeć zmiany z innego narzędzia od `845430a8` (8.8 i 8.9a, do `e1b3560d`)
-oraz kolejne do 8.9i, jeśli powstaną w tym trybie, wzorem [przeglądu 8.5e–8.6e](recon/phase8-audit-recon/ext-tool-review.md).
