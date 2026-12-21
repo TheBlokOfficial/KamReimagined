@@ -111,8 +111,10 @@ namespace kr::game {
         // Installs the inbox loaded with the guest's snapshot before reporting MatchLoaded.
         void restoreGuestInbox(host::TurnInbox inbox);
 
-        // A guest's first unconsumed turn, used to tell the host where retransmission must start.
-        [[nodiscard]] std::uint64_t nextTurnKey() const noexcept { return m_inbox.nextKey(); }
+        // A guest's first turn not yet run, the world's tick count, used to tell the host where
+        // retransmission must start and how far the guest got. A turn a save took into the world early
+        // has not run, so it does not count; the host's resend of it is refused as already held.
+        [[nodiscard]] std::uint64_t nextTurnKey() const noexcept { return m_world.tickCount(); }
         // Guest only. Borrows the accepted link and replays its missing intents before the next tick.
         void resumeGuest(GuestLink link, std::uint32_t lastIntentSeq);
 

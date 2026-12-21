@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 18;
+    inline constexpr std::uint8_t kProtocolVersion = 19;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -243,7 +243,8 @@ namespace kr::net {
     // content start snapshot; `mode` is its mode value, `hands` has at most sim::kMaxPlayers entries,
     // `stateHash` is the hash at `tick`, `world` the deflated world of at most kMaxSnapshotBytes.
     // `turns` holds at most kMaxSnapshotTurns consecutive keys from tick + 1, including empty turns.
-    // The world already holds any commands due at `tick` on a resumed start.
+    // `firstKey` is the first turn a guest waits for: `tick` on a new start, tick + 1 on a resumed one,
+    // whose world already holds any commands due at `tick`; a resumed start has no turn `tick` to send.
     struct MatchSnapshot {
         std::uint32_t startId = 0;
         std::uint64_t rulesFingerprint = 0;
@@ -256,6 +257,7 @@ namespace kr::net {
         std::uint64_t stateHash = 0;
         std::vector<std::byte> world{};
         std::uint64_t tick = 0;
+        std::uint64_t firstKey = 0;
         std::vector<SnapshotTurn> turns{};
     };
 

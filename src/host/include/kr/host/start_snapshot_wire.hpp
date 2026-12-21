@@ -51,7 +51,9 @@ namespace kr::host {
 
     // Rereads the chosen save and checks the lobby description, tick, rules and world hash before returning
     // a start. `mapTiles` are the original map's centre screens, indexed by map location. Failed reads and
-    // validation return no match with a reason for StartAborted.
+    // validation return no match with a reason for StartAborted. The saved turns lose every sim::HandLeft
+    // of a hand a human of `start` plays, on the host and in the snapshot alike, so a player dropped just
+    // before the save is not announced as gone after taking their hand again.
     [[nodiscard]] LoadSavedMatchStartResult
     loadSavedMatchStart(const std::filesystem::path& path, const LobbySave& description,
                         const net::MatchStart& start,

@@ -146,8 +146,9 @@ namespace kr::host {
         // Sets (`on`) or clears the pause of `source`; the scheduler is held while any source is set, so no
         // turn is sealed and whoever ticks the world must not tick it. Clearing is never refused. Setting is
         // refused unless `peer` is the owner and the gate holds on `world`: Key has none, so the owner's
-        // pause stops the match for every peer (a guest has no Host and cannot pause); Results needs at most
-        // one undefeated human peer still in the match, so reading statistics never freezes a live match;
+        // pause stops the match for every peer (a guest has no Host and cannot pause); Results needs no
+        // undefeated human peer in the match besides `peer`, so reading statistics never freezes a player
+        // still playing, whether or not `peer` itself still plays;
         // Hold, the stop after the local result, needs exactly one human peer still in the match. A lost peer
         // never counts. True when the source is now as asked.
         bool requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world);
@@ -239,9 +240,10 @@ namespace kr::host {
         static void sendTurn(const Peer& peer, const SealedTurn& turn);
         std::uint64_t pruneTurnRing();
         void pollEndpoint(net::Transport& endpoint);
-        // The peers still in the match that play a hand; with `world`, only those whose hand still plays on
-        // it.
-        [[nodiscard]] std::size_t humanCount(const sim::World* world) const noexcept;
+        // The peers still in the match that play a hand, other than `except`; with `world`, only those whose
+        // hand still plays on it.
+        [[nodiscard]] std::size_t humanCount(const sim::World* world,
+                                             std::optional<net::PeerId> except = std::nullopt) const noexcept;
         // The hands of the human slots that are Connected, the return vote's electorate.
         [[nodiscard]] std::vector<std::uint8_t> voters() const;
         // After a slot changed state: recounts the return vote over the new electorate.

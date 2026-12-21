@@ -965,3 +965,139 @@ TEST_CASE("A guest's saves load, keep turn T and continue with that guest as hos
     CHECK(joiner.log.front().tick == saveTick);
     CHECK(joiner.log.front().commands == kr::sim::encodeCommands(dueTurn.commands));
 }
+
+// A guest whose link drops before the first turn arrives saves at tick 0 with no turn at all. The resumed
+// match waits for turn 1 on every machine, as on any resume, so it runs instead of stalling on a turn 0
+// nobody seals.
+TEST_CASE("A guest's save at tick 0 without a turn resumes in step", "[game][net][save][determinism]") {
+    const auto* data = scenarioData();
+    const char* remakeDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (data == nullptr || remakeDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    constexpr std::uint32_t kSaveDelay = 3;
+    constexpr std::uint64_t kRunOn = 50;
+    constexpr std::string_view kMapName = "Across the Desert";
+    const auto dir = std::filesystem::temp_directory_path() / "SavesMP";
+    const std::string name = "guest_tick0";
+    const auto path = dir / (name + ".krsave");
+
+    auto scenario = kr::content::testing::loadTestScenario("ai_cycle_tick_per_hand");
+    const auto hostScript = scriptFor(scenario.world, 1);
+    const auto guestScript = scriptFor(scenario.world, 2);
+    REQUIRE(hostScript);
+    REQUIRE(guestScript);
+    const kr::host::TurnInbox empty(0);
+    kr::content::SaveFile save;
+    save.header.rulesFingerprint = kFingerprint;
+    save.header.gameTicks = 0;
+    save.header.localHand = 2;
+    save.session.localHand = 2;
+    save.session.seed = scenario.world.seed();
+    save.startSnapshot = kr::sim::saveWorld(scenario.world);
+    save.world = save.startSnapshot;
+    save.turns = kr::host::saveGuestTurns(empty, kSaveDelay, 0);
+    save.session.netMatch = {.mapKey = std::string(kMapName),
+                             .mapHash = kMapHash,
+                             .stateHash = stateHash(scenario.world),
+                             .hands = {{.hand = 1, .location = 1, .name = "Host", .inMatch = true},
+                                       {.hand = 2, .location = 2, .name = "Guest", .inMatch = true}}};
+    save.session.look = std::move(scenario.look);
+    REQUIRE(save.turns.sealedAhead == 0);
+    REQUIRE(kr::game::writeNamedSave(dir, name, save));
+    auto loaded = kr::content::loadSave(path, data->sim, kFingerprint);
+    REQUIRE(loaded.status == kr::content::SaveStatus::Ok);
+
+    auto ownerLobby = kr::net::makeLoopbackPair(kHostPeer, kOwnPlayer);
+    auto joinerLobby = kr::net::makeLoopbackPair(kHostPeer, kGuestPeer);
+    kr::host::LobbyRoom room(kOwnPlayer, {}, kSeed, kr::testing::testRejoinKeys());
+    room.acceptAnyBuild();
+    kr::host::PeerRouter router(room, kOwnPlayer);
+    REQUIRE(room.addPeer(*ownerLobby.first, kOwnPlayer));
+    REQUIRE(room.addPeer(*joinerLobby.first, kGuestPeer));
+    router.addLocal(*ownerLobby.first, kOwnPlayer);
+    router.addLocal(*joinerLobby.first, kGuestPeer);
+    const auto sendToRoom = [](kr::net::Transport& transport, const kr::net::Message& message) {
+        REQUIRE(transport.send(kHostPeer, kr::net::encodeMessage(message)));
+    };
+    sendToRoom(*ownerLobby.second, kr::net::LobbyJoin{.name = "Guest"});
+    sendToRoom(*joinerLobby.second, kr::net::LobbyJoin{.name = "Host"});
+    router.poll(0);
+    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save);
+    room.setOfferedSaves({description.name});
+    REQUIRE(room.enterSaveMode(description));
+    sendToRoom(*joinerLobby.second,
+               kr::net::LobbyRequest{.kind = kr::net::LobbyRequestKind::SetReady, .value = 1});
+    router.poll(1);
+    sendToRoom(*ownerLobby.second, kr::net::LobbyRequest{.kind = kr::net::LobbyRequestKind::Start});
+    router.poll(2);
+    REQUIRE(room.matchStart());
+
+    auto resume =
+        kr::host::loadSavedMatchStart(path, description, *room.matchStart(), {}, data->sim, kFingerprint);
+    REQUIRE(resume.match);
+    auto& resumed = *resume.match;
+    CHECK(resumed.snapshot.firstKey == 1);
+    Machine newHost(std::move(resumed.world));
+    newHost.inbox = std::move(resumed.turns.inbox);
+    kr::host::Host continuedHost(std::move(resumed.turns.scheduler));
+    continuedHost.restoreTurnHistory(newHost.inbox);
+    auto newOwnLink = kr::net::makeLoopbackPair(kHostPeer, kOwnPlayer);
+    continuedHost.addPeer(*newOwnLink.first, kOwnPlayer, 2);
+    REQUIRE(router.startMatch(continuedHost, std::move(resumed.snapshot)));
+    std::optional<kr::net::MatchStart> joinerStart;
+    std::optional<kr::net::MatchSnapshot> joinerSnapshot;
+    for (const auto& packet : joinerLobby.second->poll()) {
+        auto message = kr::net::decodeMessage(packet.bytes);
+        REQUIRE(message);
+        if (auto* start = std::get_if<kr::net::MatchStart>(&*message)) {
+            joinerStart = std::move(*start);
+        } else if (auto* snapshot = std::get_if<kr::net::MatchSnapshot>(&*message)) {
+            joinerSnapshot = std::move(*snapshot);
+        }
+    }
+    REQUIRE(joinerStart);
+    REQUIRE(joinerSnapshot);
+    const kr::content::MapEntry map{.name = std::string(kMapName),
+                                    .mapPath = std::filesystem::path(remakeDir) / "MapsMP" / kMapName /
+                                               (std::string(kMapName) + ".map"),
+                                    .texts = {},
+                                    .locations = {}};
+    auto joinerLoad = kr::game::loadGuestStart(
+        *joinerStart, *joinerSnapshot, kGuestPeer, std::span(&map, 1), [](const auto&) { return kMapHash; },
+        data->sim, data->import, kFingerprint, kr::content::testing::testLogger());
+    INFO(joinerLoad.detail);
+    REQUIRE(joinerLoad.match);
+    Machine joiner(std::move(joinerLoad.match->world));
+    joiner.inbox = std::move(joinerLoad.match->inbox);
+    CHECK(joiner.inbox.nextKey() == newHost.inbox.nextKey());
+    sendToRoom(*joinerLobby.second, kr::net::MatchLoaded{.startId = joinerStart->startId});
+    router.poll(3);
+    REQUIRE(router.phase() == kr::host::RouterPhase::Match);
+
+    auto newHostPacer =
+        MatchPacer::forHost(continuedHost, newHost.inbox, *newOwnLink.first, *newOwnLink.second);
+    auto joinerPacer = MatchPacer::forPeer(joiner.inbox, *joinerLobby.second, kHostPeer);
+    for (std::uint64_t tick = 0; tick < kRunOn; ++tick) {
+        router.poll(4 + tick);
+        sendWalk(*newOwnLink.second, newHost, *guestScript);
+        sendWalk(*joinerLobby.second, joiner, *hostScript);
+        newHostPacer.deliverTurns(tick, false);
+        REQUIRE(newHostPacer.mayTick(tick));
+        newHostPacer.runTick(newHost.world, hooksLogging(newHost));
+        for (const auto& packet : joinerLobby.second->poll()) {
+            auto message = kr::net::decodeMessage(packet.bytes);
+            REQUIRE(message);
+            if (auto* turn = std::get_if<kr::net::TurnBundle>(&*message)) {
+                REQUIRE(joinerPacer.pushTurn(std::move(*turn)));
+            }
+        }
+        REQUIRE(joinerPacer.mayTick(tick));
+        joinerPacer.runTick(joiner.world, hooksLogging(joiner));
+        CHECK(stateHash(joiner.world) == stateHash(newHost.world));
+    }
+    router.poll(4 + kRunOn);
+    CHECK_FALSE(continuedHost.desynced());
+    CHECK(joiner.log == newHost.log);
+    CHECK_FALSE(joiner.log.empty());
+}
