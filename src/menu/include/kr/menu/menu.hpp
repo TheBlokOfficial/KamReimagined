@@ -98,11 +98,9 @@ namespace kr::menu {
         // show for one frame at their unplaced origin.
         void place(platform::FramebufferSize framebuffer);
 
-        // The preview image (one pixel per tile) of the single map page, or of the lobby while it is shown,
-        // drawn since the last call, once; the shell uploads it. Empty while unchanged.
-        [[nodiscard]] std::optional<content::MapPreviewImage> takeMapPreview() noexcept {
-            return m_current == Page::Lobby ? m_lobby.takePreview() : m_singleMap.takePreview();
-        }
+        // Returns the active page's preview (one pixel per tile) once for each change or opening.
+        // The shell uploads it to the shared image. Empty if there is no preview to upload.
+        [[nodiscard]] std::optional<content::MapPreviewImage> takeMapPreview();
 
         // The click sound of the buttons pressed in the last frames, once; the shell plays it.
         [[nodiscard]] ui::ClickSound takeClickSound() noexcept {
