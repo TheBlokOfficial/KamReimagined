@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The match chat leaf stays visible over the open chat panel. Local defeat leaves the playlist playing.
+- Multiplayer lobbies play sounds for room creation, arrivals, departures, and chat messages.
 - Multiplayer match notices now appear in the shared lobby and match chat, including results, return votes, and reconnect attempts.
 - Drag the handle to resize the match chat panel. The chat action toggle enables copying messages and recalling sent text with the arrow keys.
 - Multiplayer match chat plays sounds for panel actions and new messages. New lines flash the taskbar when the game window is unfocused.

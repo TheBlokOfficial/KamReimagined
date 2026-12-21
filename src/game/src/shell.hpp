@@ -106,6 +106,9 @@ namespace kr::game {
         // the guest's side of a start: the loading page from MatchStart, the load of its snapshot, the return
         // to the lobby page on StartAborted and the match from MatchBegin.
         void remoteLobbyFrame();
+        void updateLobbyPlayers(menu::LobbyPlayers players, bool announceRoster = true);
+        void addLobbyChatLine(const LobbyChat& line);
+        void addLobbySystemLine(std::string line);
         // During a guest's running match: reads the link to the host and gives the turns to the match. The
         // transition that ends the match when the host is gone (its text), else empty.
         [[nodiscard]] std::optional<Transition> serviceGuestMatch();
@@ -220,6 +223,8 @@ namespace kr::game {
         render::TerrainRenderer m_terrainRenderer;
         std::optional<render::WorldSpriteLayer> m_sprites;
         menu::ChatLog m_chatLog; // the lobby's and the match's chat; outlives m_menu, which is rebuilt
+        // A roster change can also append a system line during the same frame.
+        bool m_lobbySystemCue = false;
         std::optional<menu::Menu> m_menu;
         std::optional<MatchScreen> m_match;
         // What the window is in now: it starts windowed with VSync on, and applyDisplay compares against it.
@@ -276,6 +281,9 @@ namespace kr::game {
             int port = 0;
         } m_joinTarget; // the joined room's address, for its title and for opening a rejoin link
         std::optional<RemoteLobby> m_remote;
+        // The first roster after a match or aborted start sets the baseline for lobby arrivals and
+        // departures.
+        bool m_syncingRemoteRoster = false;
         // The only reader of the hosted lobby's endpoints (the owner's, the guest's, the listener's);
         // destroyed before all of them.
         std::optional<host::PeerRouter> m_router;

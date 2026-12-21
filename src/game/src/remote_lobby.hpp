@@ -54,6 +54,8 @@ namespace kr::game {
 
         // The last state as this guest's Players panel shows it.
         [[nodiscard]] menu::LobbyPlayers players() const;
+        // Version of the last lobby state received from the host.
+        [[nodiscard]] std::uint32_t rosterVersion() const noexcept { return m_state.version; }
 
         // Why the host link ended (the host kicked or banned this peer, or went away); empty while it is up.
         [[nodiscard]] const std::optional<JoinFailure>& left() const noexcept { return m_left; }

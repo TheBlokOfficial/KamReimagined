@@ -203,6 +203,20 @@ namespace kr::game {
         m_wait = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
         m_desync = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 1);
         // Players can chat while a match is paused or waiting for the network.
+        m_chatRoot = m_tree.addPanel({kPanelWidth, 0, kMessageWindowWidth, kChatMinHeight});
+        m_tree.control(m_chatRoot).visible = false;
+        m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
+                        m_chatRoot);
+        m_chatResize = m_tree.addGameButton(kChatResizeBox, {}, m_chatRoot);
+        m_chat.emplace(m_tree, m_chatRoot, m_texts, kChatPlacement);
+        m_chat->setExternal(true);
+        m_chat->setTextActions(m_tree, false);
+        m_chatToggle = m_tree.addFlatButton(kChatToggleBox, m_tree.gui(kChatToggleSprite), m_chatRoot);
+        m_tree.control(m_chatToggle).hint = m_texts.text(kChatToggleHintText);
+        m_chatClose = m_tree.addImage(kChatCloseBox, m_tree.gui(kMessageCloseSprite), m_chatRoot);
+        m_tree.control(m_chatClose).interactive = true;
+        m_tree.control(m_chatClose).hint = m_texts.text(kMessageCloseHintText);
+        // The leaf stays visible and clickable where the parchment overlaps it.
         m_chatIcon = m_tree.addImage({}, m_tree.gui(kChatIconSprite));
         {
             ui::Control& icon = m_tree.control(m_chatIcon);
@@ -219,19 +233,6 @@ namespace kr::game {
             unread.anchors = {true, false, false, true};
             unread.visible = false;
         }
-        m_chatRoot = m_tree.addPanel({kPanelWidth, 0, kMessageWindowWidth, kChatMinHeight});
-        m_tree.control(m_chatRoot).visible = false;
-        m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
-                        m_chatRoot);
-        m_chatResize = m_tree.addGameButton(kChatResizeBox, {}, m_chatRoot);
-        m_chat.emplace(m_tree, m_chatRoot, m_texts, kChatPlacement);
-        m_chat->setExternal(true);
-        m_chat->setTextActions(m_tree, false);
-        m_chatToggle = m_tree.addFlatButton(kChatToggleBox, m_tree.gui(kChatToggleSprite), m_chatRoot);
-        m_tree.control(m_chatToggle).hint = m_texts.text(kChatToggleHintText);
-        m_chatClose = m_tree.addImage(kChatCloseBox, m_tree.gui(kMessageCloseSprite), m_chatRoot);
-        m_tree.control(m_chatClose).interactive = true;
-        m_tree.control(m_chatClose).hint = m_texts.text(kMessageCloseHintText);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;
         m_resultsWall = m_tree.addImage({}, m_tree.guiMain(kResultsWallSprite), m_resultsRoot);
