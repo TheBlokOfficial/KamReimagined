@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 - A multiplayer save resumed from the match start, with a guest taking a saved hand, runs.
 - A defeated host who opens the statistics no longer pauses the players still playing.
 - Chat and password fields stop at 255 characters, the most the network carries, instead of silently dropping a longer text.

@@ -12,7 +12,7 @@ if(KR_CCACHE)
 endif()
 
 project(KamReimagined
-    VERSION 0.3.0
+    VERSION 0.4.0
     DESCRIPTION "Knights and Merchants remake with a modular C++ architecture"
     LANGUAGES CXX C) # C only for third-party sources (zlib, stb_image, glad, GLFW)
 
