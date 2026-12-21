@@ -97,7 +97,7 @@ Commits and pushes to `origin` (branches, `main` and tags) need no asking; never
 ## Overrides
 
 agent-model: default sonnet
-context-budget: opus 160k, sonnet 100k
+context-budget: opus 160k, sonnet 150k
 
 ## Notes
 
