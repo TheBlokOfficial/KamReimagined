@@ -164,9 +164,9 @@ namespace {
                         content::loadStartSnapshot(*start, sim, fingerprint, mapHash);
                     REQUIRE(loaded.ok());
                     world = std::move(*loaded.world);
-                    // A resumed world already holds its due turn; the turns sealed after it come along.
-                    const bool resumed = snapshot->tick != 0 || !snapshot->turns.empty();
-                    turns = host::TurnInbox(world->tickCount() + (resumed ? 1U : 0U));
+                    // The snapshot names the first turn to wait for, as the game's guest reads it; the turns
+                    // sealed after a resumed world's tick come along.
+                    turns = host::TurnInbox(snapshot->firstKey);
                     for (const net::SnapshotTurn& turn : snapshot->turns) {
                         REQUIRE(turns.push({.key = turn.key,
                                             .commands = turn.commands,
@@ -596,7 +596,9 @@ namespace {
             return core::Logger(core::LogLevel::Info, std::move(sinks));
         }
 
-        MatchRig()
+        // Without `listening` the server starts only at listen(), so a test can first put a save where the
+        // server finds it when it starts.
+        explicit MatchRig(bool listening = true)
             : mapsDir(copyMap(mapName)), sim(content::loadSimData(dataDir(), dataDir() / "packs")),
               imported(content::loadImportData(dataDir(), dataDir() / "packs", *sim.data)),
               catalog(content::MapCatalog::scan(mapsDir, std::vector<std::string>{"eng"})), log(makeLog()) {
@@ -611,6 +613,12 @@ namespace {
             REQUIRE(hash.has_value());
             mapHash = *hash;
             REQUIRE(library.ok());
+            if (listening) {
+                listen();
+            }
+        }
+
+        void listen() {
             server::LobbyServerSetup setup;
             setup.loopbackOnly = true;
             setup.policy = {.label = "label", .rulesFingerprint = fingerprint, .playerBuild = false};
@@ -925,12 +933,14 @@ TEST_CASE("the lobby server runs a second match from a clean state", "[server][k
 
 // A save of two humans resumed by one: the untaken hand is reported absent through the host's turns, and the
 // resumed match's save still lists it, not in the match, so a later resume can seat a player on it again.
+// Resumed from the server's room, the match runs on with that hand absent on the server and on the player's
+// machine alike.
 TEST_CASE("a saved match resumed without one of its humans keeps that hand in its next save",
-          "[server][kam][save][slow]") {
+          "[server][kam][save][determinism][slow]") {
     if (!kamDataAvailable()) {
         SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
     }
-    MatchRig rig;
+    MatchRig rig(false);
     const server::MatchData data{
         .sim = &*rig.sim.data, .importData = &*rig.imported.data, .rulesFingerprint = rig.fingerprint};
     const host::MapHashLookup lookup = [&rig](const content::MapEntry&) {
@@ -988,6 +998,37 @@ TEST_CASE("a saved match resumed without one of its humans keeps that hand in it
     const auto stays = std::ranges::find(hands, std::uint8_t{0}, &content::SaveNetHand::hand);
     REQUIRE(stays != hands.end());
     CHECK(stays->inMatch);
+
+    // The room offers its paused save, and the one player joining takes the hand saved under their name.
+    std::filesystem::copy_file(firstPath, rig.mapsDir / "SavesMP" / "paused.krsave");
+    rig.listen();
+    Client player = rig.join("Stays");
+    rig.request(player, net::LobbyRequestKind::SetSave, 0, 0, "paused");
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&player}, [&] { return rig.lobby->state().saveName == "paused"; }, rig.nowMs, 3000, 1));
+    const std::size_t fromLine = rig.lines.size();
+    Guest machine = rig.guestOf(player, 120);
+    machine.seen = player.inbox.size();
+    rig.request(player, net::LobbyRequestKind::Start, 0, 0);
+    std::optional<std::uint64_t> absentBy; // a tick count by which the player's world had hand 1 absent
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&player},
+        [&] {
+            machine.update();
+            if (!absentBy && machine.world && machine.world->handAbsent(1)) {
+                absentBy = machine.world->tickCount();
+            }
+            return machine.world && machine.world->tickCount() == machine.stopAt;
+        },
+        rig.nowMs, 5000, 100));
+    CHECK(rig.lineCount("event=start_aborted") == 0);
+    CHECK_FALSE(machine.desync);
+    REQUIRE(absentBy);
+    CHECK_FALSE(machine.world->handAbsent(0));
+    // At least five of the hashes the server logged after the absent hand's turn equal the player's.
+    const auto beforeAbsent = static_cast<std::size_t>(
+        std::ranges::count_if(machine.hashes, [&](const auto& entry) { return entry.first <= *absentBy; }));
+    CHECK(rig.matchingHashes(machine, fromLine) >= beforeAbsent + 5);
 }
 
 // A passed return vote on the dedicated server: the match is saved as "paused" at its tick with no hand of
