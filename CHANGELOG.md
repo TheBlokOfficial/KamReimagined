@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The single-player map preview shows the selected map when returning from a multiplayer lobby.
 - The match chat leaf stays visible over the open chat panel. Local defeat leaves the playlist playing.
 - Multiplayer lobbies play sounds for room creation, arrivals, departures, and chat messages.
 - Multiplayer match notices now appear in the shared lobby and match chat, including results, return votes, and reconnect attempts.
