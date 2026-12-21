@@ -849,6 +849,14 @@ namespace kr::platform {
         m_impl->applyConfinement();
     }
 
+    void Window::requestAttention() noexcept {
+        // GLFW would flash a focused window too on some platforms, so the focus check is ours.
+        if (glfwGetWindowAttrib(m_impl->handle, GLFW_FOCUSED) != GLFW_FALSE) {
+            return;
+        }
+        glfwRequestWindowAttention(m_impl->handle);
+    }
+
     void Window::setCursorPosition(PointerPosition position) noexcept {
         // GLFW ignores the call while the window is unfocused, so the input state must not move either.
         if (glfwGetWindowAttrib(m_impl->handle, GLFW_FOCUSED) == GLFW_FALSE) {
