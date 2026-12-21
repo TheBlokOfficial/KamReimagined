@@ -41,7 +41,8 @@ namespace kr::net {
         if (!m_lastAttemptMs || nowMs - *m_lastAttemptMs >= kIntervalMs) {
             m_lastAttemptMs = nowMs;
             const auto bytes = encodeBeacon(m_instanceId, snapshot);
-            ok = !bytes.empty() && m_sender->broadcast(bytes);
+            m_snapshotRejected = bytes.empty();
+            ok = !m_snapshotRejected && m_sender->broadcast(bytes);
             m_broadcastOnce |= ok;
         }
         // The first broadcast binds the ephemeral port that the requests are sent to.

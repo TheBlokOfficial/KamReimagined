@@ -412,3 +412,49 @@ TEST_CASE("guests started from the host's snapshot stay in step with the host th
         CHECK(guest->end.hands == std::set<std::uint8_t>{0, 1, 2});
     }
 }
+TEST_CASE("a guest refuses a snapshot that does not fit the start and builds no match",
+          "[game][lobby][snapshot]") {
+    const char* remakeDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (scenarioData() == nullptr || remakeDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const std::vector<kr::content::MapEntry> maps = lobbyMaps(remakeDir);
+    const kr::net::MatchStart goodStart = lobbyStart();
+    const HostStart host = hostStart(goodStart, maps);
+
+    struct Case {
+        const char* what;
+        void (*damage)(kr::net::MatchStart&, kr::net::MatchSnapshot&);
+        StartFailedReason expected;
+    };
+    const Case c =
+        GENERATE(Case{"another map key",
+                      [](kr::net::MatchStart&, kr::net::MatchSnapshot& wire) { wire.mapKey = "Other map"; },
+                      StartFailedReason::MapHash},
+                 Case{"another world version",
+                      [](kr::net::MatchStart&, kr::net::MatchSnapshot& wire) { ++wire.worldVersion; },
+                      StartFailedReason::Decode},
+                 Case{"another mode",
+                      [](kr::net::MatchStart& start, kr::net::MatchSnapshot&) { start.fightMode = true; },
+                      StartFailedReason::Decode},
+                 Case{"another input delay",
+                      [](kr::net::MatchStart& start, kr::net::MatchSnapshot&) { start.inputDelay = 4; },
+                      StartFailedReason::Decode},
+                 Case{"a seated hand the snapshot lacks",
+                      [](kr::net::MatchStart&, kr::net::MatchSnapshot& wire) { wire.hands.resize(2); },
+                      StartFailedReason::Decode},
+                 Case{"a hand two slots share",
+                      [](kr::net::MatchStart& start, kr::net::MatchSnapshot&) { start.slots[1].hand = 0; },
+                      StartFailedReason::Decode},
+                 Case{"a world of another tick",
+                      [](kr::net::MatchStart&, kr::net::MatchSnapshot& wire) { wire.tick = 5; },
+                      StartFailedReason::Decode});
+    INFO(c.what);
+    kr::net::MatchStart start = goodStart;
+    kr::net::MatchSnapshot wire = host.wire;
+    c.damage(start, wire);
+
+    const kr::game::GuestLoad load = guestLoad(start, wire, maps, kFingerprint);
+    REQUIRE_FALSE(load.match.has_value());
+    CHECK(load.failure == c.expected);
+}

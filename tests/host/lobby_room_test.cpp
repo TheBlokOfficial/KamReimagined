@@ -5,12 +5,14 @@
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
+#include <kr/sim/house.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -795,4 +797,123 @@ TEST_CASE("lobby room without an owner gives it to the first joiner and hands it
     CHECK_FALSE(room.owner().has_value());
     joinAs(7);
     CHECK(room.state().owner == 7);
+}
+
+TEST_CASE("lobby room refuses a join whose name is empty, holds a bar, a control byte or broken UTF-8",
+          "[host]") {
+    Room fixture;
+    Client stranger(3);
+    REQUIRE(fixture.room.addPeer(*stranger.link.first, 3));
+    const auto version = fixture.room.state().version;
+    for (const std::string& name :
+         {std::string{}, std::string{"a|b"}, std::string{"a\nb"}, std::string{"a\x01"}, std::string{"\xC3"},
+          std::string{"\xED\xA0\x80"}, std::string(256, 'x')}) {
+        const auto refusedBefore = fixture.room.refused();
+        stranger.send(LobbyJoin{.name = name, .flag = 1});
+        fixture.room.poll();
+        CHECK(fixture.room.refused() == refusedBefore + 1);
+        CHECK(fixture.room.state().version == version);
+    }
+    stranger.send(LobbyJoin{.name = "Zoë", .flag = 1});
+    fixture.room.poll();
+    CHECK(fixture.room.state().version != version);
+}
+
+TEST_CASE("lobby room relays chat of exactly 255 bytes and refuses the other bad posts without relaying",
+          "[host]") {
+    Room fixture;
+    Client stranger(3);
+    REQUIRE(fixture.room.addPeer(*stranger.link.first, 3)); // registered, never joined, so no row
+
+    const auto refuses = [&](const Client& from, const LobbyChatPost& post) {
+        const auto refusedBefore = fixture.room.refused();
+        from.send(post);
+        fixture.room.poll();
+        return fixture.room.refused() == refusedBefore + 1 && fixture.owner.received().empty() &&
+               fixture.guest.received().empty() && stranger.received().empty();
+    };
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::All, .target = 0, .text = ""}));
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::All, .target = 0, .text = "a|b"}));
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::All, .target = 0, .text = "\xC3\x28"}));
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::All, .target = 0, .text = "a\x07"}));
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::Whisper, .target = 0, .text = "self"}));
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::Whisper, .target = 5, .text = "empty slot"}));
+    CHECK(refuses(fixture.owner, {.mode = LobbyChatMode::Whisper, .target = 12, .text = "no row"}));
+    CHECK(refuses(stranger, {.mode = LobbyChatMode::All, .target = 0, .text = "hi"}));
+
+    fixture.owner.send(LobbyChatPost{.mode = LobbyChatMode::All, .target = 0, .text = std::string(255, 'x')});
+    fixture.room.poll();
+    CHECK(fixture.guest.received().size() == 1);
+}
+
+TEST_CASE("lobby room drops an oversized or undecodable packet before it reaches a request", "[host]") {
+    Room fixture;
+    const auto version = fixture.room.state().version;
+    auto refusedBefore = fixture.room.refused();
+    static_cast<void>(fixture.guest.link.second->send(kRoomId, std::vector<std::byte>(64 * 1024 + 1)));
+    fixture.room.poll();
+    CHECK(fixture.room.refused() == refusedBefore + 1);
+    refusedBefore = fixture.room.refused();
+    static_cast<void>(fixture.guest.link.second->send(kRoomId, std::vector<std::byte>{std::byte{0xFF}}));
+    fixture.room.poll();
+    CHECK(fixture.room.refused() == refusedBefore + 1);
+    CHECK(fixture.room.state().version == version);
+}
+
+TEST_CASE("lobby room refuses a row at or past the slot count without changing the state", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    for (const std::uint8_t row : {std::uint8_t{kMaxLobbySlots}, std::uint8_t{255}}) {
+        for (const LobbyRequestKind kind :
+             {LobbyRequestKind::TakeSlot, LobbyRequestKind::SetLocation, LobbyRequestKind::SetSlotKind,
+              LobbyRequestKind::Kick, LobbyRequestKind::Ban, LobbyRequestKind::Promote}) {
+            const auto refusedBefore = fixture.room.refused();
+            CHECK_FALSE(fixture.ask(fixture.owner, request(kind, row, 1)));
+            CHECK(fixture.room.refused() == refusedBefore + 1);
+        }
+    }
+    CHECK(fixture.room.state().slots[1].peer == kGuest);
+}
+
+TEST_CASE("lobby room refuses a colour above the maximum and option bits outside the mask", "[host]") {
+    Room fixture;
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, kMaxLobbyColor + 1)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 1U << 31U)));
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetFlags, 0, 1U << 31U)));
+}
+
+TEST_CASE("lobby room leaves its state unchanged for a save whose container fields are out of range",
+          "[host]") {
+    Room fixture;
+    const auto version = fixture.room.state().version;
+    const auto refuses = [&](const std::function<void(LobbySave&)>& damage) {
+        LobbySave save = savedMatch();
+        damage(save);
+        return !fixture.room.enterSaveMode(std::move(save)) && fixture.room.state().version == version &&
+               fixture.room.state().saveName.empty();
+    };
+    CHECK(refuses([](LobbySave& save) { save.hands[1].hand = save.hands[0].hand; }));
+    CHECK(refuses([](LobbySave& save) { save.hands[0].hand = kr::sim::kMaxPlayers; }));
+    CHECK(refuses([](LobbySave& save) { save.hands[0].location = kr::sim::kMaxPlayers; }));
+    CHECK(refuses([](LobbySave& save) { save.hands[0].name = std::string(256, 'x'); }));
+    CHECK(refuses([](LobbySave& save) { save.name = std::string(256, 'x'); }));
+    CHECK(refuses([](LobbySave& save) { save.hands[0].team = kMaxLobbyTeam + 1; }));
+    CHECK(refuses([](LobbySave& save) { save.hands[0].color = kMaxLobbyColor + 1; }));
+    CHECK(refuses([](LobbySave& save) { save.speedTenths = 0; }));
+    CHECK(refuses([](LobbySave& save) { save.speedTenths = kMaxSpeedTenths + 1; }));
+    CHECK(refuses([](LobbySave& save) { save.inputDelay = 0; }));
+    CHECK(refuses([](LobbySave& save) { save.inputDelay = kMaxInputDelay + 1; }));
+    CHECK(refuses([](LobbySave& save) { save.mapKey.clear(); }));
+}
+
+TEST_CASE("lobby room accepts a remote peer's chat in the lobby no more often than the post gap", "[host]") {
+    Room fixture;
+    fixture.room.keepRelayedPosts();
+    const LobbyChatPost post{.mode = LobbyChatMode::All, .target = 0, .text = "hi"};
+    CHECK(fixture.room.relayInLobby(kGuest, post, 1000));
+    CHECK_FALSE(fixture.room.relayInLobby(kGuest, post, 1000 + LobbyRoom::kMinPostGapMs - 1));
+    CHECK(fixture.room.relayInLobby(kOwner, post, 1001));
+    CHECK(fixture.room.relayInLobby(kGuest, post, 1000 + LobbyRoom::kMinPostGapMs));
+    CHECK(fixture.room.takeRelayedPosts().size() == 3);
+    CHECK(fixture.room.takeRelayedPosts().empty());
 }

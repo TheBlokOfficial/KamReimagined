@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <iterator>
 #include <random>
 #include <string>
 #include <thread>
@@ -99,7 +100,10 @@ namespace kr::server {
 
     std::vector<net::Received> LobbyServer::Tap::poll() {
         std::vector<net::Received> entries = m_inner.poll();
-        m_seen.insert(m_seen.end(), entries.begin(), entries.end());
+        // Only connection events are logged; copying every packet would let a stranger's flood cost memory.
+        std::ranges::copy_if(entries, std::back_inserter(m_seen), [](const net::Received& received) {
+            return received.kind != net::ReceivedKind::Data;
+        });
         return entries;
     }
 
@@ -128,6 +132,7 @@ namespace kr::server {
           m_router(m_room, std::nullopt, {}, &log) {
         m_room.setJoinPolicy(std::move(setup.policy));
         m_room.setRemoteOwner();
+        m_room.keepRelayedPosts();
         m_router.addEndpoint(m_tap);
         refreshOfferedSaves();
     }
@@ -193,6 +198,10 @@ namespace kr::server {
         m_router.poll(nowMs);
         for (const net::Received& received : m_tap.take()) {
             logEntry(received);
+        }
+        for (const host::LobbyRoom::RelayedPost& post : m_room.takeRelayedPosts()) {
+            m_log.log(core::LogLevel::Info, "event=chat peer={} mode={} text={}", post.peer,
+                      chatModeName(post.mode), logValue(post.text));
         }
         static_cast<void>(m_router.takeLost());
         logChanges(before);
@@ -365,12 +374,7 @@ namespace kr::server {
                       reasonName(received.reason));
             return;
         case net::ReceivedKind::Data:
-            break;
-        }
-        const std::optional<net::Message> message = net::decodeMessage(received.bytes);
-        if (const auto* post = message ? std::get_if<net::LobbyChatPost>(&*message) : nullptr) {
-            m_log.log(core::LogLevel::Info, "event=chat peer={} mode={} text={}", received.from,
-                      chatModeName(post->mode), logValue(post->text));
+            return;
         }
     }
 
@@ -482,8 +486,8 @@ namespace kr::server {
             announce = [&](std::uint64_t nowMs) {
                 const auto details = [&] { return net::lanDetailsFromLobby(server->state()); };
                 if (!beacon.tick(nowMs, server->beaconSnapshot(options), details) && !warned) {
-                    log.log(core::LogLevel::Warning, "event=beacon_failed what=send port={}",
-                            net::kBeaconPort);
+                    log.log(core::LogLevel::Warning, "event=beacon_failed what={} port={}",
+                            beacon.snapshotRejected() ? "snapshot" : "send", net::kBeaconPort);
                     warned = true;
                 }
             };

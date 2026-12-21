@@ -205,8 +205,29 @@ namespace kr::host {
         [[nodiscard]] bool relayInMatch(net::PeerId peer, const net::LobbyChatPost& post, std::uint64_t nowMs,
                                         std::span<const net::PeerId> reachable);
 
-        // The least time between two chat posts of one peer that the started room accepts.
+        // In the lobby: relays a chat post of a remote peer under the same gap rule as relayInMatch(), with
+        // `nowMs` the caller's clock. A refusal counts in refused(). False, sending nothing, for a refusal or
+        // a started room. Posts that reach the room through receive() or poll() are not limited.
+        [[nodiscard]] bool relayInLobby(net::PeerId peer, const net::LobbyChatPost& post,
+                                        std::uint64_t nowMs);
+
+        // The least time between two chat posts of one peer that a remote peer's relay accepts.
         static constexpr std::uint64_t kMinPostGapMs = 250;
+
+        // A chat post the room relayed, as the owner of a log sees it.
+        struct RelayedPost {
+            net::PeerId peer;
+            net::LobbyChatMode mode;
+            std::string text;
+        };
+        // Starts keeping every post that relayInLobby() and relayInMatch() accept, for takeRelayedPosts().
+        // Off by default, so a room nobody drains does not grow.
+        void keepRelayedPosts() noexcept { m_keepPosts = true; }
+        // The accepted posts since the last call, oldest first; never more than one per peer between two
+        // distinct clock values because of the gap.
+        [[nodiscard]] std::vector<RelayedPost> takeRelayedPosts() {
+            return std::exchange(m_relayedPosts, {});
+        }
 
         // A message from `peer`. Joins, requests and chat posts are handled; everything else, and anything
         // from an unregistered peer or after Start, is dropped.
@@ -258,6 +279,7 @@ namespace kr::host {
         // The delivery shared by both phases; a null `reachable` means every seated human.
         [[nodiscard]] bool deliver(net::PeerId peer, const net::LobbyChatPost& post,
                                    const std::span<const net::PeerId>* reachable);
+        void keepPost(net::PeerId peer, const net::LobbyChatPost& post);
         void dropPeer(net::PeerId peer);
         void dropAndReport(net::PeerId peer, net::DisconnectReason reason);
         void refuseJoin(net::PeerId peer, net::JoinRefusedReason reason);
@@ -279,6 +301,8 @@ namespace kr::host {
         std::vector<Peer> m_peers;            // in registration order
         std::vector<net::PeerId> m_joinOrder; // the seated peers, in the order they joined
         std::vector<net::PeerId> m_banned;
+        bool m_keepPosts = false;
+        std::vector<RelayedPost> m_relayedPosts;
         std::vector<DroppedPeer> m_dropped;
         std::optional<JoinPolicy> m_policy;
         bool m_acceptAnyBuild = false;

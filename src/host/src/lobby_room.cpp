@@ -1,5 +1,6 @@
 #include <kr/core/random.hpp>
 #include <kr/host/lobby_room.hpp>
+#include <kr/net/beacon_codec.hpp>
 #include <kr/sim/house.hpp>
 
 #include <algorithm>
@@ -290,7 +291,9 @@ namespace kr::host {
     }
 
     bool LobbyRoom::join(net::PeerId peer, const net::LobbyJoin& joining) {
-        if (rowOf(peer) || joining.name.size() > net::kMaxLobbyText) {
+        // A name is drawn inside a colour tag and joined into chat lines with `|`, so it must be plain text.
+        if (rowOf(peer) || joining.name.empty() || joining.name.size() > net::kMaxLobbyText ||
+            joining.name.find('|') != std::string::npos || !net::validLanText(joining.name)) {
             return false;
         }
         if (peer != m_owner && !m_password.empty() && joining.password != m_password) {
@@ -776,7 +779,27 @@ namespace kr::host {
             return false;
         }
         registered->lastPostMs = nowMs;
+        keepPost(peer, post);
         return true;
+    }
+
+    bool LobbyRoom::relayInLobby(net::PeerId peer, const net::LobbyChatPost& post, std::uint64_t nowMs) {
+        const auto registered = std::ranges::find(m_peers, peer, &Peer::id);
+        if (started() || registered == m_peers.end() ||
+            (registered->lastPostMs && nowMs < *registered->lastPostMs + kMinPostGapMs) ||
+            !deliver(peer, post, nullptr)) {
+            ++m_refused;
+            return false;
+        }
+        registered->lastPostMs = nowMs;
+        keepPost(peer, post);
+        return true;
+    }
+
+    void LobbyRoom::keepPost(net::PeerId peer, const net::LobbyChatPost& post) {
+        if (m_keepPosts) {
+            m_relayedPosts.push_back({.peer = peer, .mode = post.mode, .text = post.text});
+        }
     }
 
     bool LobbyRoom::deliver(net::PeerId peer, const net::LobbyChatPost& post,
@@ -788,7 +811,9 @@ namespace kr::host {
             return false;
         }
         const std::optional<std::size_t> row = rowOf(peer);
-        if (!row || post.text.empty() || post.text.size() > net::kMaxLobbyText) {
+        // Clients join chat lines with `|`, so a `|` here would let a sender forge a line of someone else.
+        if (!row || post.text.empty() || post.text.size() > net::kMaxLobbyText ||
+            post.text.find('|') != std::string::npos || !net::validLanText(post.text)) {
             return false;
         }
         if (post.mode == net::LobbyChatMode::Whisper &&

@@ -76,7 +76,7 @@ namespace kr::menu {
         ui::Control& edit = tree.control(m_edit);
         edit.font = ui::FontId::Arial;
         edit.markup = ui::MarkupMode::Show;
-        tree.setEditLimits(m_edit, ui::UiTree::kEditDefaultMax, ui::AllowedChars::Chat);
+        tree.setEditLimits(m_edit, kMaxLobbyEditChars, ui::AllowedChars::Chat);
         m_frame = tree.addFrame(edit.box, page);
         ui::Control& frame = tree.control(m_frame);
         frame.frameWidth = kFrameWidth;

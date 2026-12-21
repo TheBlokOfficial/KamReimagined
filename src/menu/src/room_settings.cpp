@@ -1,3 +1,4 @@
+#include <kr/menu/lobby_chat.hpp>
 #include <kr/menu/room_settings.hpp>
 #include <kr/ui/popup.hpp>
 
@@ -65,7 +66,7 @@ namespace kr::menu {
         tree.setEditLimits(m_description, kDescriptionMax, ui::AllowedChars::Text);
         label(100, kPasswordText);
         m_password = tree.addEdit({kPad, 120, kItemWidth, kLabelHeight}, m_root);
-        tree.setEditLimits(m_password, ui::UiTree::kEditDefaultMax, ui::AllowedChars::Ansi7);
+        tree.setEditLimits(m_password, kMaxLobbyEditChars, ui::AllowedChars::Ansi7);
 
         m_remember =
             tree.addCheckbox({kPad, 153, kWidth - kPad, kButtonHeight}, texts.text(kRememberText), m_root);

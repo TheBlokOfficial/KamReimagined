@@ -245,6 +245,7 @@ kr_add_tests(net
         net/beacon_discovery_test.cpp
         net/beacon_test.cpp
         net/lan_details_test.cpp
+        net/decoder_mutation_test.cpp
         net/message_test.cpp
         net/loopback_test.cpp
         net/enet_smoke_test.cpp
@@ -354,6 +355,7 @@ kr_add_tests(game
         game/dev_guest_test.cpp
         game/join_flow_test.cpp
         game/guest_start_test.cpp
+        game/lobby_text_limit_test.cpp
         game/match_pacer_test.cpp
         game/join_text_test.cpp
         game/fog_texture_test.cpp

@@ -36,7 +36,12 @@ namespace kr::net {
         // Without a source the requests are ignored.
         bool tick(std::uint64_t nowMs, const BeaconSnapshot& snapshot, const DetailsSource& details = {});
 
+        // True when the last broadcast attempt failed because the snapshot cannot be encoded, not because
+        // the socket refused the datagram; tells the two causes of a false tick() apart.
+        [[nodiscard]] bool snapshotRejected() const noexcept { return m_snapshotRejected; }
+
     private:
+        bool m_snapshotRejected = false;
         void answer(std::uint64_t nowMs, std::uint16_t gamePort, const DetailsSource& details);
 
         std::unique_ptr<BeaconSocket> m_sender;
