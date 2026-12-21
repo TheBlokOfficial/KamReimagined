@@ -1,16 +1,21 @@
 #pragma once
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/content/save_file.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/logger.hpp>
 #include <kr/host/host.hpp>
 #include <kr/host/lobby_maps.hpp>
+#include <kr/host/lobby_room.hpp>
 #include <kr/host/turn_inbox.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 #include <kr/sim/world.hpp>
 
+#include <bitset>
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -46,6 +51,13 @@ namespace kr::server {
 
     class ServerMatch;
 
+    // The network save a start in the room's save mode continues: the file and the room's description of
+    // it, which the file must still match.
+    struct SavedStartSource {
+        std::filesystem::path path;
+        host::LobbySave description;
+    };
+
     // A match built for a start, or why it could not be built.
     struct MatchBuild {
         std::unique_ptr<ServerMatch> match;
@@ -69,13 +81,15 @@ namespace kr::server {
         static constexpr net::PeerId kObserverPeer = 0;
 
         // Builds the match `start` orders from `maps` (its map found by key and its content hash, given by
-        // `mapHash`, checked against the start's) and `data`. Without a match when the map is missing or
-        // differs, the assembly fails or the packed snapshot does not load back; `failure` is then what
-        // the start is aborted with.
+        // `mapHash`, checked against the start's) and `data`. With `saved`, the match continues that save
+        // at its tick instead (host::loadSavedMatchStart: the saved world, history, turns and controllers);
+        // the map still gives the hands' start tiles. Without a match when the map is missing or differs,
+        // the assembly fails, the packed snapshot does not load back or the save does not load or match its
+        // description; `failure` is then what the start is aborted with.
         [[nodiscard]] static MatchBuild build(const net::MatchStart& start,
                                               std::span<const content::MapEntry> maps,
                                               const host::MapHashLookup& mapHash, const MatchData& data,
-                                              core::Logger& log);
+                                              core::Logger& log, const SavedStartSource* saved = nullptr);
 
         ServerMatch(const ServerMatch&) = delete;
         ServerMatch& operator=(const ServerMatch&) = delete;
@@ -105,9 +119,17 @@ namespace kr::server {
         }
         [[nodiscard]] const sim::World& world() const noexcept { return m_world; }
 
+        // Writes the match at its tick T to `path` as the network save `name` (content::writeSave): it first
+        // seals the turns due, even while paused, and takes turn T into the world's queue, so the file holds
+        // the world with turn T queued and the turns sealed after it. The file's local hand is sim::kNoHand,
+        // the server playing none; its rows are the start's humans, each in the match while its hand plays
+        // and its player has not departed. Call it between two steps. False when the file cannot be
+        // written; the match may go on, turn T already queued.
+        [[nodiscard]] bool save(const std::filesystem::path& path, const std::string& name);
+
     private:
         ServerMatch(sim::World world, net::MatchSnapshot snapshot, const net::MatchStart& start,
-                    core::Logger& log);
+                    content::SaveFile saveBase, core::Logger& log);
         void runTick();
         void watchWaited(std::uint64_t nowMs);
         void logFaults();
@@ -125,6 +147,12 @@ namespace kr::server {
         host::TurnInbox m_inbox;
         TickClock m_clock;
         net::MatchSnapshot m_snapshot;
+        net::MatchStart m_start;
+        // The header and session fields fixed for the match; save() fills in the rest.
+        content::SaveFile m_saveBase;
+        std::vector<std::byte> m_startSnapshot; // sim::saveWorld() bytes of the match's tick 0
+        std::vector<content::CommandLogEntry> m_commandLog;
+        std::bitset<sim::kMaxPlayers> m_departed; // hands whose player left, by their HandDropped event
         std::vector<std::uint8_t> m_humans;
         std::optional<std::uint64_t> m_allAwaySinceMs;
         bool m_allLeft = false;
