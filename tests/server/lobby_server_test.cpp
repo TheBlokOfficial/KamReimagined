@@ -164,7 +164,14 @@ namespace {
                         content::loadStartSnapshot(*start, sim, fingerprint, mapHash);
                     REQUIRE(loaded.ok());
                     world = std::move(*loaded.world);
-                    turns = host::TurnInbox(world->tickCount());
+                    // A resumed world already holds its due turn; the turns sealed after it come along.
+                    const bool resumed = snapshot->tick != 0 || !snapshot->turns.empty();
+                    turns = host::TurnInbox(world->tickCount() + (resumed ? 1U : 0U));
+                    for (const net::SnapshotTurn& turn : snapshot->turns) {
+                        REQUIRE(turns.push({.key = turn.key,
+                                            .commands = turn.commands,
+                                            .ackSeqs = std::vector(turn.commands.size(), net::kNoSeq)}));
+                    }
                     send(net::MatchLoaded{.startId = snapshot->startId});
                 } else if (std::holds_alternative<net::MatchBegin>(message)) {
                     begun = true;
@@ -572,6 +579,7 @@ namespace {
             setup.maps = catalog.maps();
             setup.entropy = 20261218;
             setup.data = {.sim = &*sim.data, .importData = &*imported.data, .rulesFingerprint = fingerprint};
+            setup.savesMpDir = mapsDir / "SavesMP";
             lobby = server::LobbyServer::listen(library, std::move(setup), log);
             REQUIRE(lobby != nullptr);
         }
@@ -875,4 +883,72 @@ TEST_CASE("the lobby server runs a second match from a clean state", "[server][k
         CHECK(rig.matchingHashes(guest, fromLine) >= 5);
         CHECK(rig.lineCount("event=start start_id=") == round);
     }
+}
+
+// A passed return vote on the dedicated server: the match is saved as "paused" at its tick with no hand of
+// the server's, the player stays in the room with that save selected, and a Start from it continues the
+// match, which a guest loading the resumed snapshot computes the same.
+TEST_CASE("the lobby server saves a match on a passed return vote and continues it",
+          "[server][kam][determinism][slow]") {
+    if (!kamDataAvailable()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    MatchRig rig;
+    Client owner = rig.join("Owner");
+    const net::PeerId ownerPeer = owner.find<net::JoinAccepted>()->peer;
+    rig.start(owner, {});
+    Guest guest = rig.guestOf(owner, 40);
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&owner},
+        [&] {
+            guest.update();
+            return guest.world && guest.world->tickCount() == guest.stopAt;
+        },
+        rig.nowMs, 5000, 100));
+    guest.send(net::VoteReturn{});
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&owner}, [&] { return owner.find<net::ReturnToLobby>() != nullptr; }, rig.nowMs, 3000,
+        1));
+    const net::ReturnToLobby notice = *owner.find<net::ReturnToLobby>();
+    CHECK(notice.saveName == "paused");
+    CHECK_FALSE(owner.disconnected);
+    CHECK(rig.lineCount("event=match_saved") == 1);
+
+    // The file loads as any network save does, its stored hash that of the world it holds.
+    const content::LoadSaveResult loaded =
+        content::loadSave(rig.mapsDir / "SavesMP" / "paused.krsave", *rig.sim.data, rig.fingerprint);
+    REQUIRE(loaded.status == content::SaveStatus::Ok);
+    const content::SaveFile& save = *loaded.save;
+    CHECK(save.header.gameTicks == notice.tick);
+    CHECK(loaded.world->tickCount() == notice.tick);
+    core::StateHasher hasher;
+    loaded.world->hashState(hasher);
+    CHECK(save.session.netMatch.stateHash == hasher.value());
+    CHECK(save.header.localHand == sim::kNoHand);
+    CHECK(save.session.localHand == sim::kNoHand);
+    REQUIRE(save.session.netMatch.hands.size() == 1);
+    CHECK(save.session.netMatch.hands[0].name == "Owner");
+    CHECK(save.session.netMatch.hands[0].inMatch);
+
+    const net::LobbyState& room = rig.lobby->state();
+    CHECK(room.saveName == "paused");
+    CHECK(room.offeredSaves == std::vector<std::string>{"paused"});
+    CHECK(std::ranges::any_of(room.slots, [ownerPeer](const net::LobbySlotState& slot) {
+        return slot.kind == net::LobbySlotKind::Human && slot.peer == ownerPeer;
+    }));
+
+    const std::size_t fromLine = rig.lines.size();
+    Guest resumed = rig.guestOf(owner, notice.tick + 60);
+    resumed.seen = owner.inbox.size();
+    rig.request(owner, net::LobbyRequestKind::Start, 0, 0);
+    REQUIRE(pumpSteps(
+        *rig.lobby, {&owner},
+        [&] {
+            resumed.update();
+            return resumed.world && resumed.world->tickCount() == resumed.stopAt;
+        },
+        rig.nowMs, 5000, 100));
+    CHECK(rig.lineCount("event=start_aborted") == 0);
+    CHECK_FALSE(resumed.desync);
+    CHECK(rig.matchingHashes(resumed, fromLine) >= 5);
 }

@@ -103,6 +103,7 @@ namespace {
         // Keep generated paths portable when the server directory moves. CLI overrides use the caller's cwd.
         base.dataDir = exeDir / base.dataDir;
         base.mapsDir = exeDir / base.mapsDir;
+        base.savesMpDir = exeDir / "SavesMP";
         const kr::server::ParsedServeOptions parsed = kr::server::parseServeOptions(args, base);
         if (!parsed.options) {
             std::fprintf(stderr, "error: %s\n%s", parsed.error.c_str(), kr::server::serveUsage().data());

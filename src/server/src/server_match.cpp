@@ -1,16 +1,25 @@
+#include <kr/ai/classic_controller.hpp>
 #include <kr/content/command_loop.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/start_snapshot.hpp>
 #include <kr/core/state_hasher.hpp>
+#include <kr/core/version.hpp>
 #include <kr/host/controller_set.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
+#include <kr/host/turn_save.hpp>
 #include <kr/host/wait_timing.hpp>
 #include <kr/server/server_match.hpp>
 #include <kr/server/soak.hpp>
+#include <kr/sim/world_event.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
+#include <string>
+#include <system_error>
 #include <utility>
+#include <variant>
 
 namespace kr::server {
 
@@ -37,7 +46,7 @@ namespace kr::server {
 
     MatchBuild ServerMatch::build(const net::MatchStart& start, std::span<const content::MapEntry> maps,
                                   const host::MapHashLookup& mapHash, const MatchData& data,
-                                  core::Logger& log) {
+                                  core::Logger& log, const SavedStartSource* saved) {
         MatchBuild result;
         // The server holds no slot of its own: peer 0 is never a listener's peer, so no Human slot is it.
         const std::optional<content::MatchRequest> request =
@@ -55,6 +64,52 @@ namespace kr::server {
             return result;
         }
         const content::MatchSetup& setup = *assembled.setup;
+        content::SaveFile saveBase;
+        saveBase.header.rulesFingerprint = data.rulesFingerprint;
+        saveBase.header.mapName = setup.mapName;
+        saveBase.header.localHand = sim::kNoHand;
+        saveBase.session.seed = start.seed;
+        saveBase.session.localHand = sim::kNoHand;
+        if (saved != nullptr) {
+            host::LoadSavedMatchStartResult loadedSave = host::loadSavedMatchStart(
+                saved->path, saved->description, start, setup.startTiles, *data.sim, data.rulesFingerprint);
+            if (!loadedSave.match) {
+                result.failure = loadedSave.failure;
+                result.detail = "the save does not load or no longer matches the room's description";
+                return result;
+            }
+            host::SavedMatchStart& savedStart = *loadedSave.match;
+            std::optional<std::vector<ai::Assignment>> controllers =
+                host::restoreControllers(savedStart.save.controllers,
+                                         ai::classicControllerFactory(data.sim->aiTactics), savedStart.world);
+            if (!controllers) {
+                result.failure = net::StartFailedReason::Decode;
+                result.detail = "the save's AI controllers cannot be restored";
+                return result;
+            }
+            content::SaveSession& session = savedStart.save.session;
+            saveBase.header.mode = session.mode;
+            saveBase.session.mode = session.mode;
+            saveBase.session.playerColors = session.playerColors;
+            saveBase.session.look = std::move(session.look);
+            result.match = std::unique_ptr<ServerMatch>(new ServerMatch(std::move(savedStart.world),
+                                                                        std::move(savedStart.snapshot), start,
+                                                                        std::move(saveBase), log));
+            ServerMatch& match = *result.match;
+            match.m_host.scheduler() = std::move(savedStart.turns.scheduler);
+            match.m_inbox = std::move(savedStart.turns.inbox);
+            match.m_host.restoreTurnHistory(match.m_inbox);
+            match.m_startSnapshot = std::move(savedStart.save.startSnapshot);
+            match.m_commandLog = std::move(savedStart.save.commandLog);
+            // No start pass: the controllers' commands of the saved tick are already in the saved turns, and
+            // running them again would give the loaded match commands the saved one never had.
+            match.m_host.setControllers(std::move(*controllers));
+            return result;
+        }
+        saveBase.header.mode = setup.mode;
+        saveBase.session.mode = setup.mode;
+        saveBase.session.playerColors = setup.playerColors;
+        saveBase.session.look = setup.look;
         // The server plays the world it sends, loaded back by the function every guest loads it with, so all
         // start from one world and a packing fault shows here first.
         const content::StartSnapshot snapshot =
@@ -66,10 +121,11 @@ namespace kr::server {
             result.detail = "the start snapshot does not load back";
             return result;
         }
-        result.match = std::unique_ptr<ServerMatch>(
-            new ServerMatch(std::move(*loaded.world),
-                            host::toMatchSnapshot(snapshot, start.startId, start.inputDelay), start, log));
+        result.match = std::unique_ptr<ServerMatch>(new ServerMatch(
+            std::move(*loaded.world), host::toMatchSnapshot(snapshot, start.startId, start.inputDelay), start,
+            std::move(saveBase), log));
         ServerMatch& match = *result.match;
+        match.m_startSnapshot = std::move(loaded.worldBytes);
         match.m_host.setControllers(host::makeControllers(setup.aiSetups, data.sim->aiTactics));
         // The controllers' first commands wait in the scheduler until the first turn is sealed.
         content::startCommandLoop(match.m_world,
@@ -78,10 +134,10 @@ namespace kr::server {
     }
 
     ServerMatch::ServerMatch(sim::World world, net::MatchSnapshot snapshot, const net::MatchStart& start,
-                             core::Logger& log)
+                             content::SaveFile saveBase, core::Logger& log)
         : m_log(log), m_world(std::move(world)), m_link(net::makeLoopbackPair(kHostEnd, kObserverPeer)),
           m_host(host::TurnScheduler(start.inputDelay, m_world.tickCount())), m_inbox(m_world.tickCount()),
-          m_snapshot(std::move(snapshot)) {
+          m_snapshot(std::move(snapshot)), m_start(start), m_saveBase(std::move(saveBase)) {
         for (const net::MatchStartSlot& slot : start.slots) {
             if (slot.kind == net::LobbySlotKind::Human) {
                 m_humans.push_back(slot.hand);
@@ -191,7 +247,7 @@ namespace kr::server {
                         }
                     }
                 },
-            .log = nullptr,
+            .log = &m_commandLog,
             .observe =
                 [this](const sim::World& ticked) {
                     const std::uint64_t ticks = ticked.tickCount();
@@ -208,6 +264,59 @@ namespace kr::server {
                 },
             .controllers = [this](const sim::World& ticked) { m_host.runControllers(ticked); }};
         content::runCommandTick(m_world, sources);
+        for (const sim::WorldEvent& event : m_world.lastEvents()) {
+            if (const auto* dropped = std::get_if<sim::HandDropped>(&event)) {
+                m_departed.set(dropped->hand);
+            }
+        }
+    }
+
+    bool ServerMatch::save(const std::filesystem::path& path, const std::string& name) {
+        const std::uint64_t tick = m_world.tickCount();
+        // The saved world owns turn T, so the turns and the hash below must both come after it is queued.
+        static_cast<void>(m_host.sealNow(tick));
+        static_cast<void>(m_inbox.receive(*m_link.second));
+        if (const std::optional<net::TurnBundle> bundle = m_inbox.take(tick)) {
+            for (const sim::IssuedCommand& issued : bundle->commands) {
+                m_world.enqueue(issued.hand, issued.command);
+            }
+        }
+        content::SaveFile save = m_saveBase;
+        const core::Version version = core::engineVersion();
+        save.header.buildId = std::to_string(version.major) + "." + std::to_string(version.minor) + "." +
+                              std::to_string(version.patch);
+        save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count();
+        save.header.gameTicks = static_cast<std::uint32_t>(tick);
+        save.session.lastSaveName = name;
+        save.startSnapshot = m_startSnapshot;
+        save.commandLog = m_commandLog;
+        save.world = sim::saveWorld(m_world);
+        save.controllers = m_host.savedControllers();
+        save.turns = host::saveTurns(m_host.scheduler(), m_inbox, tick);
+        content::SaveNetMatch& match = save.session.netMatch;
+        match.mapKey = m_start.mapKey;
+        match.mapHash = m_start.mapHash;
+        match.speedTenths = m_start.speedTenths;
+        core::StateHasher hasher;
+        m_world.hashState(hasher);
+        match.stateHash = hasher.value();
+        for (const net::MatchStartSlot& slot : m_start.slots) {
+            if (slot.kind == net::LobbySlotKind::Human) {
+                match.hands.push_back(
+                    {.hand = slot.hand,
+                     .location = slot.location,
+                     .team = slot.team,
+                     .color = slot.color,
+                     .name = slot.name,
+                     .inMatch = m_world.handOutcome(slot.hand) == sim::HandOutcome::Playing &&
+                                !m_departed.test(slot.hand)});
+            }
+        }
+        std::error_code error;
+        std::filesystem::create_directories(path.parent_path(), error);
+        return content::writeSave(path, save);
     }
 
 }

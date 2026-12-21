@@ -147,6 +147,10 @@ Set `beacon=false` to stop announcements and keep joining by address. The log sh
 `event=beacon_failed` on a problem. The server stays available by address even if the name cannot be advertised
 (invalid UTF-8, control characters or more than 64 bytes) or the broadcast fails.
 
+When the players' return vote passes, the server saves the match as `paused` in `SavesMP` next to the executable
+(logging `event=match_saved`), keeps the players in the room with that save selected, and a Start continues the match
+from it. `paused` is the only save the room offers; a later passed vote overwrites it.
+
 Stop it with Ctrl+C or SIGTERM: the current step finishes, the connected players are told the server stopped, the log
 gets `event=stopped` and the exit code is 0. Exit codes: 0 stopped cleanly (or `--help`); 1 the data, the network or
 the port is unavailable (the log has an `event=error` line); 2 bad options, a bad or unreadable config file, or the log

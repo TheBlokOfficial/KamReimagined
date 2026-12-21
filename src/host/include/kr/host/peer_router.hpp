@@ -147,8 +147,9 @@ namespace kr::host {
         // Takes this match's statuses for the local player, in wire order. A dedicated server queues none.
         [[nodiscard]] std::vector<net::PeerStatus> takeStatus();
 
-        // Takes the return vote's states since the last call, in order, for the local player; they went to
-        // the Connected handed-over peers as VoteState already. A dedicated server queues none.
+        // Takes the return vote's states since the last call, in order, for the local player or, on a
+        // dedicated server, for the server to act on a passed vote; they went to the Connected handed-over
+        // peers as VoteState already.
         [[nodiscard]] std::vector<net::VoteState> takeVoteStates();
 
         // In Match, a vote that passed could not be carried out (the save write failed): tells every
@@ -189,7 +190,7 @@ namespace kr::host {
         // Fails an expired return vote, then sends the Host's queued vote states to Connected peers, keeps
         // them for the local player and logs a passed vote. In Match only.
         void flushVoteStates();
-        // Sends `state` to the Connected handed-over peers and keeps it for the local player.
+        // Sends `state` to the Connected handed-over peers and keeps it for takeVoteStates().
         void announceVote(const net::VoteState& state);
         // Handles a link loss. True when the room removed the peer.
         bool lose(net::PeerId peer, net::DisconnectReason reason);

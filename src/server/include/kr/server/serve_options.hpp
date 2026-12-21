@@ -16,8 +16,10 @@ namespace kr::server {
         std::uint16_t port = 56789; // the UDP port to listen on, 1..65535 (Remake's default server port)
         std::filesystem::path
             dataDir; // the game's data dir, with packs/ inside (the rules joiners must match)
-        std::filesystem::path mapsDir;              // the multiplayer maps the room offers (MapsMP)
-        std::filesystem::path logFile;              // the log file, truncated per run; empty = console only
+        std::filesystem::path mapsDir; // the multiplayer maps the room offers (MapsMP)
+        std::filesystem::path logFile; // the log file, truncated per run; empty = console only
+        // The network saves the room offers and a passed return vote writes; no flag or config key sets it.
+        std::filesystem::path savesMpDir;
         std::string name = "KaM Reimagined server"; // the server's name in the log and LAN announcements
         bool beacon = true;                         // announce this server on the LAN
         // How many players may be connected at once, 1..12; one more connection is not accepted.
