@@ -10,8 +10,8 @@
 - The editor needs a clean `Shell`, `Application` and `World` first: a screen contract that hosts an editor screen, run
   paths out of `ApplicationOptions`, a `MatchLauncher`, and terrain behind one owner that the editor and the generator
   both mutate. The scope and the seams are in [core-split.md](../design/core-split.md).
-- The owner moved the generator before the autonomous AI. No reason for that order is written in the project
-  documents; only the decision is recorded.
+- The owner moved the generator before the autonomous AI because the generator makes the maps the AI is tested and
+  evaluated on.
 
 ## Decision
 The core cleanup is its own phase 9, the generator comes before the autonomous AI, and the later phases move up by one
