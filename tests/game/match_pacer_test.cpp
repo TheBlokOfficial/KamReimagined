@@ -19,6 +19,7 @@
 #include <kr/net/message.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/command_codec.hpp>
+#include <kr/sim/world_event.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -30,6 +31,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -968,14 +973,15 @@ TEST_CASE("A guest's saves load, keep turn T and continue with that guest as hos
 
 // A guest whose link drops before the first turn arrives saves at tick 0 with no turn at all. The resumed
 // match waits for turn 1 on every machine, as on any resume, so it runs instead of stalling on a turn 0
-// nobody seals.
+// nobody seals. An input delay of 1, which only a save can carry, must not change where the guest starts.
 TEST_CASE("A guest's save at tick 0 without a turn resumes in step", "[game][net][save][determinism]") {
     const auto* data = scenarioData();
     const char* remakeDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (data == nullptr || remakeDir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
     }
-    constexpr std::uint32_t kSaveDelay = 3;
+    const std::uint32_t kSaveDelay = GENERATE(3U, 1U);
+    CAPTURE(kSaveDelay);
     constexpr std::uint64_t kRunOn = 50;
     constexpr std::string_view kMapName = "Across the Desert";
     const auto dir = std::filesystem::temp_directory_path() / "SavesMP";
@@ -1100,4 +1106,297 @@ TEST_CASE("A guest's save at tick 0 without a turn resumes in step", "[game][net
     CHECK_FALSE(continuedHost.desynced());
     CHECK(joiner.log == newHost.log);
     CHECK_FALSE(joiner.log.empty());
+}
+
+namespace {
+
+    // A host save of three human hands, 0 "Host", 1 "Guest" and 2 "Away", all in the match, taken at
+    // kResumeTick with D = kResumeDelay and two turns sealed ahead. Needs no map file: the world is a
+    // scenario's.
+    constexpr std::string_view kThreeHumans = "event_first_attack_response";
+    constexpr std::uint64_t kResumeTick = 20;
+    constexpr std::uint32_t kResumeDelay = 3;
+
+    struct ThreeHumanSave {
+        std::filesystem::path path;
+        kr::host::LobbySave description;
+        HandScript hostScript;
+        HandScript guestScript;
+    };
+
+    kr::sim::IssuedCommand walkOf(const HandScript& script, std::int32_t dx) {
+        return {.hand = script.hand,
+                .command = kr::sim::OrderGroupWalk{
+                    script.group, kr::sim::TilePos{script.origin.x + dx, script.origin.y}, std::nullopt}};
+    }
+
+    kr::sim::IssuedCommand departureOf(std::uint8_t hand) {
+        return {.hand = kr::sim::kNoHand, .command = kr::sim::HandLeft{.target = hand}};
+    }
+
+    // Writes the save with the turns `makeTurns` gives for the scripts of hands 0 and 1.
+    template <typename MakeTurns>
+    ThreeHumanSave writeThreeHumanSave(const std::string& name, MakeTurns makeTurns) {
+        const auto* data = scenarioData();
+        auto scenario = kr::content::testing::loadTestScenario(std::string(kThreeHumans));
+        const auto hostScript = scriptFor(scenario.world, 0);
+        const auto guestScript = scriptFor(scenario.world, 1);
+        REQUIRE(hostScript);
+        REQUIRE(guestScript);
+        kr::content::SaveFile save;
+        save.header.rulesFingerprint = kFingerprint;
+        save.header.gameTicks = kResumeTick;
+        save.header.localHand = 0;
+        save.session.localHand = 0;
+        save.session.seed = scenario.world.seed();
+        save.startSnapshot = kr::sim::saveWorld(scenario.world);
+        while (scenario.world.tickCount() < kResumeTick) {
+            scenario.world.tick();
+        }
+        save.world = kr::sim::saveWorld(scenario.world);
+        save.turns = makeTurns(*hostScript, *guestScript);
+        save.session.netMatch = {.mapKey = "Three humans",
+                                 .mapHash = kMapHash,
+                                 .stateHash = stateHash(scenario.world),
+                                 .hands = {{.hand = 0, .location = 0, .name = "Host", .inMatch = true},
+                                           {.hand = 1, .location = 1, .name = "Guest", .inMatch = true},
+                                           {.hand = 2, .location = 2, .name = "Away", .inMatch = true}}};
+        save.session.look = std::move(scenario.look);
+        const auto dir = std::filesystem::temp_directory_path() / "SavesMP";
+        REQUIRE(kr::game::writeNamedSave(dir, name, save));
+        const auto path = dir / (name + ".krsave");
+        auto loaded = kr::content::loadSave(path, data->sim, kFingerprint);
+        REQUIRE(loaded.status == kr::content::SaveStatus::Ok);
+        return {.path = path,
+                .description = kr::host::describeSave(name, *loaded.save),
+                .hostScript = *hostScript,
+                .guestScript = *guestScript};
+    }
+
+    // The start of the save with a human on each of `hands`: hand 0 is the host's own player, any other the
+    // guest.
+    kr::net::MatchStart resumeStart(const kr::host::LobbySave& description, std::vector<std::uint8_t> hands) {
+        kr::net::MatchStart start;
+        start.mapKey = description.mapKey;
+        start.mapHash = description.mapHash;
+        start.seed = description.seed;
+        start.owner = kOwnPlayer;
+        start.startId = 1;
+        start.inputDelay = description.inputDelay;
+        start.speedTenths = description.speedTenths;
+        for (const std::uint8_t hand : hands) {
+            start.slots.push_back({.kind = kr::net::LobbySlotKind::Human,
+                                   .location = hand,
+                                   .peer = hand == 0 ? kOwnPlayer : kGuestPeer,
+                                   .hand = hand,
+                                   .name = hand == 0 ? "Host" : "Guest"});
+        }
+        return start;
+    }
+
+    // Every HandDropped a world reported, as (tickCount() after the tick, hand).
+    using Departures = std::vector<std::pair<std::uint64_t, std::uint8_t>>;
+
+    // A resumed saved match: the host's machine from loadSavedMatchStart, playing hand 0, and a guest playing
+    // hand 1 built as a guest builds it, from the snapshot as it arrives over the wire.
+    struct ResumedMatch {
+        Machine host;
+        Machine guest;
+        kr::net::LoopbackPair ownLink = kr::net::makeLoopbackPair(kHostPeer, kOwnPlayer);
+        kr::net::LoopbackPair guestLink = kr::net::makeLoopbackPair(kHostPeer, kGuestPeer);
+        kr::host::Host hostSide;
+        MatchPacer hostPacer;
+        MatchPacer guestPacer;
+        Departures hostDepartures;
+        Departures guestDepartures;
+
+        static Machine guestOf(const kr::net::MatchSnapshot& sent) {
+            const auto message = kr::net::decodeMessage(kr::net::encodeMessage(sent));
+            REQUIRE(message);
+            const auto& snapshot = std::get<kr::net::MatchSnapshot>(*message);
+            const auto start = kr::host::toStartSnapshot(snapshot);
+            REQUIRE(start);
+            auto loaded = loadFrom(*start);
+            REQUIRE(loaded.ok());
+            REQUIRE(loaded.world->tickCount() == snapshot.tick);
+            Machine guest(std::move(*loaded.world));
+            guest.inbox = kr::host::TurnInbox(snapshot.firstKey);
+            for (const kr::net::SnapshotTurn& turn : snapshot.turns) {
+                REQUIRE(guest.inbox.push({.key = turn.key,
+                                          .commands = turn.commands,
+                                          .ackSeqs = std::vector(turn.commands.size(), kr::net::kNoSeq)}));
+            }
+            return guest;
+        }
+
+        explicit ResumedMatch(kr::host::SavedMatchStart& resumed)
+            : host(std::move(resumed.world)), guest(guestOf(resumed.snapshot)),
+              hostSide(std::move(resumed.turns.scheduler)),
+              hostPacer(MatchPacer::forHost(hostSide, host.inbox, *ownLink.first, *ownLink.second)),
+              guestPacer(MatchPacer::forPeer(guest.inbox, *guestLink.second, kHostPeer)) {
+            host.inbox = std::move(resumed.turns.inbox);
+            hostSide.restoreTurnHistory(host.inbox);
+            const std::uint64_t tick = host.world.tickCount();
+            hostSide.addPeer(*ownLink.first, kOwnPlayer, 0, false, tick);
+            hostSide.addPeer(*guestLink.first, kGuestPeer, 1, true, tick);
+        }
+
+        static MatchPacer::TickHooks hooks(Machine& machine, Departures& departures) {
+            MatchPacer::TickHooks result = hooksLogging(machine);
+            result.observe = [&departures](kr::sim::World& world) {
+                for (const kr::sim::WorldEvent& event : world.lastEvents()) {
+                    if (const auto* dropped = std::get_if<kr::sim::HandDropped>(&event)) {
+                        departures.emplace_back(world.tickCount(), dropped->hand);
+                    }
+                }
+            };
+            return result;
+        }
+
+        // One tick on each machine, both players walking their groups; neither may be held.
+        void step(const HandScript& hostScript, const HandScript& guestScript) {
+            const std::uint64_t tick = host.world.tickCount();
+            sendWalk(*ownLink.second, host, hostScript);
+            sendWalk(*guestLink.second, guest, guestScript);
+            hostSide.poll(*guestLink.first);
+            hostPacer.deliverTurns(tick, false);
+            REQUIRE(hostPacer.mayTick(tick));
+            hostPacer.runTick(host.world, hooks(host, hostDepartures));
+            for (const kr::net::Received& received : guestLink.second->poll()) {
+                const auto message = kr::net::decodeMessage(received.bytes);
+                REQUIRE(message);
+                if (const auto* turn = std::get_if<kr::net::TurnBundle>(&*message)) {
+                    REQUIRE(guestPacer.pushTurn(*turn));
+                }
+            }
+            REQUIRE(guestPacer.mayTick(tick));
+            guestPacer.runTick(guest.world, hooks(guest, guestDepartures));
+        }
+    };
+
+    bool isDepartureOf(const kr::sim::IssuedCommand& issued, std::uint8_t hand) {
+        const auto* left = std::get_if<kr::sim::HandLeft>(&issued.command);
+        return left != nullptr && left->target == hand;
+    }
+
+}
+
+// A player dropped just before a save has their departure sealed or waiting in the saved turns. When they
+// take their hand again at the resume, that departure is gone on the host and in what the guests get, so
+// nobody is told the returned player left; the departure of a hand nobody takes stays.
+TEST_CASE("A departure saved in the turns is dropped for a hand a player takes again at the resume",
+          "[game][net][save][determinism]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const ThreeHumanSave saved =
+        writeThreeHumanSave("departed", [](const HandScript& host, const HandScript&) {
+            kr::content::SavedTurns turns;
+            turns.delay = kResumeDelay;
+            turns.sealedAhead = kResumeDelay - 1;
+            turns.sealed = {
+                {.tick = kResumeTick + 1,
+                 .commands = kr::sim::encodeCommands(std::vector{departureOf(1), walkOf(host, 3)})},
+                {.tick = kResumeTick + 2, .commands = kr::sim::encodeCommands(std::vector{departureOf(1)})}};
+            turns.waiting = kr::sim::encodeCommands(std::vector{departureOf(1), departureOf(2)});
+            return turns;
+        });
+    REQUIRE(saved.description.inputDelay == kResumeDelay);
+
+    const kr::net::MatchStart start = resumeStart(saved.description, {0, 1});
+    auto resume =
+        kr::host::loadSavedMatchStart(saved.path, saved.description, start, {}, data->sim, kFingerprint);
+    REQUIRE(resume.match);
+    auto& resumed = *resume.match;
+
+    const auto& waiting = resumed.turns.scheduler.waitingCommands();
+    CHECK_FALSE(std::ranges::any_of(
+        waiting, [](const kr::host::SealedCommand& sealed) { return isDepartureOf(sealed.issued, 1); }));
+    CHECK(std::ranges::count_if(waiting, [](const kr::host::SealedCommand& sealed) {
+              return isDepartureOf(sealed.issued, 2);
+          }) == 1);
+    const auto& kept = resumed.turns.inbox.keptBundles();
+    REQUIRE(kept.size() == 2);
+    REQUIRE(kept.contains(kResumeTick + 1));
+    REQUIRE(kept.contains(kResumeTick + 2));
+    REQUIRE(kept.at(kResumeTick + 1).commands.size() == 1);
+    CHECK(std::holds_alternative<kr::sim::OrderGroupWalk>(kept.at(kResumeTick + 1).commands[0].command));
+    CHECK(kept.at(kResumeTick + 2).commands.empty());
+    const auto& sent = resumed.snapshot.turns;
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[0].key == kResumeTick + 1);
+    REQUIRE(sent[0].commands.size() == 1);
+    CHECK(std::holds_alternative<kr::sim::OrderGroupWalk>(sent[0].commands[0].command));
+    CHECK(sent[1].key == kResumeTick + 2);
+    CHECK(sent[1].commands.empty());
+
+    ResumedMatch match(resumed);
+    for (std::uint64_t tick = kResumeTick; tick < kResumeTick + 30; ++tick) {
+        match.step(saved.hostScript, saved.guestScript);
+        CHECK(stateHash(match.guest.world) == stateHash(match.host.world));
+    }
+    match.hostSide.poll(*match.guestLink.first);
+    CHECK_FALSE(match.hostSide.desynced());
+    CHECK(match.host.log == match.guest.log);
+    // The waiting departure of the untaken hand runs in the first turn sealed after the resume.
+    const Departures expected{{kResumeTick + kResumeDelay + 1, std::uint8_t{2}}};
+    CHECK(match.hostDepartures == expected);
+    CHECK(match.guestDepartures == expected);
+}
+
+// A save of three humans resumed with two: the third hand is reported absent through the host's next sealed
+// turn, which the guest, built from the snapshot alone, runs on the same tick, and both stay in step.
+TEST_CASE("A saved match resumed without one of its humans marks that hand absent on the host and the guest",
+          "[game][net][save][determinism]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    constexpr std::uint64_t kRunOn = 100;
+    const ThreeHumanSave saved =
+        writeThreeHumanSave("absent", [](const HandScript&, const HandScript& guest) {
+            kr::content::SavedTurns turns;
+            turns.delay = kResumeDelay;
+            turns.sealedAhead = kResumeDelay - 1;
+            turns.sealed = {{.tick = kResumeTick + 2,
+                             .commands = kr::sim::encodeCommands(std::vector{walkOf(guest, 3)})}};
+            return turns;
+        });
+    const kr::net::MatchStart start = resumeStart(saved.description, {0, 1});
+    auto resume =
+        kr::host::loadSavedMatchStart(saved.path, saved.description, start, {}, data->sim, kFingerprint);
+    REQUIRE(resume.match);
+    auto& resumed = *resume.match;
+    REQUIRE(resumed.absentHands.size() == 1);
+    CHECK(resumed.absentHands[0].hand == 2);
+    CHECK(resumed.absentHands[0].name == "Away");
+    CHECK_FALSE(resumed.absentHands[0].inMatch);
+    CHECK(resumed.snapshot.firstKey == kResumeTick + 1);
+
+    ResumedMatch match(resumed);
+    CHECK(stateHash(match.guest.world) == stateHash(match.host.world));
+    std::optional<std::uint64_t> hostAbsentAt;
+    std::optional<std::uint64_t> guestAbsentAt;
+    for (std::uint64_t tick = kResumeTick; tick < kResumeTick + kRunOn; ++tick) {
+        match.step(saved.hostScript, saved.guestScript);
+        CHECK(stateHash(match.guest.world) == stateHash(match.host.world));
+        if (!hostAbsentAt && match.host.world.handAbsent(2)) {
+            hostAbsentAt = match.host.world.tickCount();
+        }
+        if (!guestAbsentAt && match.guest.world.handAbsent(2)) {
+            guestAbsentAt = match.guest.world.tickCount();
+        }
+    }
+    match.hostSide.poll(*match.guestLink.first);
+    CHECK_FALSE(match.hostSide.desynced());
+    CHECK(match.host.log == match.guest.log);
+    // The first turn sealed after the resume is that of tick T + D, after the D - 1 turns the save holds.
+    CHECK(hostAbsentAt == kResumeTick + kResumeDelay + 1);
+    CHECK(guestAbsentAt == hostAbsentAt);
+    for (const kr::sim::World* world : {&match.host.world, &match.guest.world}) {
+        CHECK(world->handAbsent(2));
+        CHECK_FALSE(world->handAbsent(0));
+        CHECK_FALSE(world->handAbsent(1));
+    }
 }
