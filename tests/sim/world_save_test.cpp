@@ -20,6 +20,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <utility>
 #include <variant>
@@ -121,6 +123,24 @@ namespace {
         return {
             .corn = {{.tile = 10, .keepObject = true}, {.tile = 11, .keepObject = true, .fromAge = 255}},
             .wine = {{.tile = 20, .object = 54, .fromAge = 1}, {.tile = 21, .object = 55, .fromAge = 255}}};
+    }
+
+    World terrainSetupWorld() {
+        return World(Terrain(8, 8), kSeed, houseTypes(), unitDefinitions(), passabilityRules(), treeRules(),
+                     std::vector<kr::data::HouseEconomy>{}, fieldStages());
+    }
+
+    std::pair<std::size_t, bool> savedLogisticsFlag(const std::vector<std::byte>& bytes, std::uint32_t tick) {
+        kr::core::BinaryReader reader(bytes);
+        REQUIRE(reader.readHeader(kr::sim::kWorldSaveMagic, kr::sim::kWorldSaveVersion) ==
+                kr::sim::kWorldSaveVersion);
+        REQUIRE(reader.expectMarker("world"));
+        CHECK(reader.readU32() == tick);
+        CHECK(reader.readU64() == kSeed);
+        const auto offset = reader.position();
+        const auto pending = reader.readBool();
+        REQUIRE(reader.ok());
+        return {offset, pending};
     }
 
     // ADR-0025's import of a Remake ADD_LOST_GOAL: hand 0 survives while it has a completed store (type 0).
@@ -527,6 +547,87 @@ TEST_CASE("Fields placed between ticks close the tiles before a tick reads them,
             REQUIRE(stateHash(loaded) == stateHash(original));
         }
     }
+}
+
+TEST_CASE("Both terrain setup windows preserve the tick-zero world bytes", "[sim][save][terrain]") {
+    // Both setup windows produced this same v94 archive at d3de05d3 with the 4638fcc1 simulation.
+    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v94.bin";
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    INFO(path);
+    REQUIRE(input);
+    const auto size = input.tellg();
+    REQUIRE(size > 0);
+    std::vector<std::byte> baseline(static_cast<std::size_t>(size));
+    input.seekg(0);
+    REQUIRE(input.read(reinterpret_cast<char*>(baseline.data()), static_cast<std::streamsize>(size)));
+    const auto compare = [&](const std::vector<std::byte>& bytes) {
+        REQUIRE(bytes.size() == baseline.size());
+        const auto firstDifference = std::ranges::mismatch(baseline, bytes).in1;
+        INFO("First differing byte offset " << (firstDifference - baseline.begin()));
+        REQUIRE(firstDifference == baseline.end());
+    };
+
+    World world = terrainSetupWorld();
+    const TilePos corn{1, 1};
+    REQUIRE(world.passability().passable(corn.x, corn.y, kr::sim::Passability::Wolf));
+    REQUIRE(world.placeField(corn, kr::sim::FieldKind::Corn, 0, false));
+    REQUIRE(world.placeField({2, 1}, kr::sim::FieldKind::Wine, 255, false));
+    CHECK(world.passability().passable(corn.x, corn.y, kr::sim::Passability::Wolf));
+    REQUIRE(world.tickCount() == 0);
+    {
+        INFO("Before finishSetup");
+        compare(kr::sim::saveWorld(world));
+    }
+    world.finishSetup();
+    CHECK_FALSE(world.passability().passable(corn.x, corn.y, kr::sim::Passability::Wolf));
+    REQUIRE(world.tickCount() == 0);
+    INFO("After finishSetup");
+    compare(kr::sim::saveWorld(world));
+}
+
+TEST_CASE("Replacing a ripe field marks logistics even when the field is unchanged", "[sim][save][terrain]") {
+    World world = terrainSetupWorld();
+    const TilePos tile{1, 1};
+    REQUIRE(world.placeField(tile, kr::sim::FieldKind::Wine, 255, false));
+    world.tick();
+    const auto field = world.fieldAt(tile);
+    const auto object = world.terrain().objectAt(tile.x, tile.y);
+    const auto hash = stateHash(world);
+    auto before = kr::sim::saveWorld(world);
+    const auto [offset, beforePending] = savedLogisticsFlag(before, 1);
+    REQUIRE_FALSE(beforePending);
+
+    REQUIRE(world.placeField(tile, kr::sim::FieldKind::Wine, 255, false));
+    CHECK(world.fieldAt(tile) == field);
+    CHECK(world.terrain().objectAt(tile.x, tile.y) == object);
+    CHECK(stateHash(world) != hash);
+    const auto after = kr::sim::saveWorld(world);
+    CHECK(savedLogisticsFlag(after, 1) == std::pair{offset, true});
+    before[offset] = std::byte{1};
+    CHECK(after == before);
+
+    world.tick();
+    CHECK(world.lastTerrainDirty().mask == kr::sim::TerrainDirtyMask::Field);
+}
+
+TEST_CASE("A rejected field probe leaves the settled footprint intact", "[sim][save][terrain]") {
+    World world = terrainSetupWorld();
+    REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 4, 4).empty());
+    world.tick();
+    const TilePos tile{3, 3};
+    REQUIRE(world.terrain().lockAt(tile.x, tile.y) == kr::sim::TileLock::House);
+    const auto hash = stateHash(world);
+    const auto object = world.terrain().objectAt(tile.x, tile.y);
+    REQUIRE(object != fieldStages().wine.back().object);
+    const auto flags = world.passability().flagsAt(tile.x, tile.y);
+    REQUIRE_FALSE(savedLogisticsFlag(kr::sim::saveWorld(world), 1).second);
+
+    REQUIRE_FALSE(world.placeField(tile, kr::sim::FieldKind::Wine, 255, false));
+    CHECK(world.terrain().objectAt(tile.x, tile.y) == object);
+    CHECK(world.passability().flagsAt(tile.x, tile.y) == flags);
+    CHECK(stateHash(world) == hash);
+    world.tick();
+    CHECK(world.lastTerrainDirty().empty());
 }
 
 TEST_CASE("saveWorld and loadWorld give the same state and bytes", "[sim][save]") {

@@ -151,6 +151,7 @@ kr_add_tests(sim
         sim/inn_test.cpp)
 target_include_directories(kr_sim_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_sim_tests PRIVATE
+    KR_TEST_SAVES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/saves"
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")
 
