@@ -1,10 +1,10 @@
-# Replays (phase 10)
+# Replays (phase 12)
 
-**State (19.12).** Moved by the owner from stage 8.7 to phase 10; nothing depends on it before then. Owner decisions:
+**State (19.12).** Moved by the owner from stage 8.7 to phase 12; nothing depends on it before then. Owner decisions:
 the recommendations in section 10 are accepted, and seeking must work like a film (a slider to any moment in about a
 second), replacing Remake's few checkpoint marks: a background headless run builds in-memory keyframes and a seek loads
 the nearest one and re-simulates the rest. Measured cost: [8.7-seek-measure.md](../recon/replays-recon/8.7-seek-measure.md).
-The replay bar uses Remake's speeds x1, x3, x6, x10. Estimated at about 10 slices, the stage waits for phase 10 or
+The replay bar uses Remake's speeds x1, x3, x6, x10. Estimated at about 10 slices, the stage waits for phase 12 or
 later, since few players use replays.
 Not yet applied: that seek design in section 6, and the findings of
 [the review](reviews/replays-review.md) (verdict: adopt with changes), including Remake's AI playing on after the end of

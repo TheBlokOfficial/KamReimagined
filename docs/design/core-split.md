@@ -42,5 +42,5 @@ that reduces the rebuild cost (about 132 s per `world.hpp` touch). The other sta
   input.
 - A2 and A3: optional.
 
-**Numbering.** After the owner's reorder: 9 core, 10 editor, 11 generator, 12 AI, 13 campaigns. A new ADR amending
-[ADR-0034](../decisions/0034-roadmap-to-1-0.md) records this at the start of phase 9.
+**Numbering.** After the owner's reorder: 9 core, 10 editor, 11 generator, 12 AI, 13 campaigns. [ADR-0050](../decisions/0050-core-phase-and-generator-before-ai.md)
+amends [ADR-0034](../decisions/0034-roadmap-to-1-0.md) accordingly.

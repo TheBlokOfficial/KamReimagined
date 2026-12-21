@@ -17,7 +17,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | UI w grze U0–U7 | [0010](0010-in-game-ui.md) |
 | Menu główne, zapisy i ustawienia (faza 4) | [0024](0024-main-menu.md), [0042](0042-menu-navigation.md) |
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
-| Mapa drogowa do 1.0 (fazy 6–12) | [0034](0034-roadmap-to-1-0.md) |
+| Mapa drogowa do 1.0 (fazy 6–13) | [0034](0034-roadmap-to-1-0.md), [0050](0050-core-phase-and-generator-before-ai.md) |
 | Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md), [0044](0044-match-outcome-only-from-sim.md), [0045](0045-lan-beacon.md), [0047](0047-match-reconnect.md), [0048](0048-mp-save-and-lobby-return.md), [0049](0049-match-chat.md) |
 | Paczki zasobów i pochodzenie (A1) | [0035](0035-runtime-packs-and-provenance-manifest.md) |
 | Numeracja wersji do 1.0 | [0036](0036-version-numbering-to-1-0.md) |
@@ -75,3 +75,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0047](0047-match-reconnect.md) | Powrót do meczu po utracie połączenia (etap 8.8): ten sam proces wraca sam, slot Away wstrzymuje mecz do Drop, pierścień tur na hoście, klucz powrotu, protokół 12 (zmienia 0041, 0044) | Accepted (2026-12-19) |
 | [0048](0048-mp-save-and-lobby-return.md) | Zapis MP i głosowanie o powrót do lobby (zmienia 0041) | Accepted (2026-12-19) |
 | [0049](0049-match-chat.md) | Czat w meczu: jeden wspólny log lobby-mecz, relay przez wiadomości czatu lobby, komunikaty systemowe jako linie czatu, panel jak w Remake'u | Accepted (2026-12-20) |
+| [0050](0050-core-phase-and-generator-before-ai.md) | Rdzeń jako osobna faza 9, generator przed AI: fazy 9–13 (zmienia 0034) | Accepted (2026-12-21) |

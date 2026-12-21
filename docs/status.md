@@ -34,8 +34,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 
 Kolejność faz przyjęta przez właściciela, do elastycznego dostosowania ([ADR-0034](decisions/0034-roadmap-to-1-0.md)).
-Od 21.12 rdzeń jest osobną fazą 9 i generator stoi przed AI, więc edytor, generator, AI i kampanie mają numery 10–13;
-nowy ADR zmieniający ADR-0034 na początku fazy 9 poprawi numery faz w dokumentach.
+Od 21.12 rdzeń jest osobną fazą 9 i generator stoi przed AI, więc edytor, generator, AI i kampanie mają numery 10–13
+([ADR-0050](decisions/0050-core-phase-and-generator-before-ai.md)).
 
 ## Audyt
 

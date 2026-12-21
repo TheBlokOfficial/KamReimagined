@@ -16,8 +16,8 @@ Players can save a network match and continue it later from the lobby, together 
 people; and the players of a running match can vote to save it and go back to the lobby without anyone leaving the
 room. Because 8.8 recovers only a live process, this stage is also the recovery path for a crashed or restarted client
 (and for a lost host): the match is saved, everyone returns to a lobby, the restarted player joins it and takes his hand
-back, and the match continues from the save. Out of scope: AI slots in a loaded save (phase 10), spectators (a later
-stage of phase 8), host migration (ADR-0041 decision 9), a replay viewer (phase 10).
+back, and the match continues from the save. Out of scope: AI slots in a loaded save (phase 12), spectators (a later
+stage of phase 8), host migration (ADR-0041 decision 9), a replay viewer (phase 12).
 
 ## 2. What Remake does (r16397) and what we keep
 
@@ -74,7 +74,7 @@ Slice 8.9j is a `sim` slice (section 9).
 |---|---|---|---|
 | W1. Host only | The host writes every save; guests have no Save button | One writer; the host alone holds scheduler and controllers | Guests lose Remake's own saves; ADR-0041 decision 9 (clients save when the host leaves) is not met |
 | W2. Every peer at a host-marked tick (Remake) | The host marks a future tick in the turn stream, every peer writes there, hashes compared | Identical world blobs everywhere | The mark is a tick every peer must reach: a drained point that a stalled or away peer blocks, so a vote during a stall waits for a Drop; one more wire field |
-| **W3. Host authoritative, every peer writes its own** | The host writes the vote's `paused` at its own tick; every peer writes its manual saves, its autosaves at multiples of 600 ticks (a tick every peer reaches, so no mark is needed and the world blobs equal while the hashes agree) and, on a guest, a save when the host is lost | Meets decision 9 and Remake's guest saves; no drain; any file is a complete save its writer can host | A guest's turns block holds only the turns it received, and it has no AI controller state (none before phase 10, so a guest file restarts controllers fresh) |
+| **W3. Host authoritative, every peer writes its own** | The host writes the vote's `paused` at its own tick; every peer writes its manual saves, its autosaves at multiples of 600 ticks (a tick every peer reaches, so no mark is needed and the world blobs equal while the hashes agree) and, on a guest, a save when the host is lost | Meets decision 9 and Remake's guest saves; no drain; any file is a complete save its writer can host | A guest's turns block holds only the turns it received, and it has no AI controller state (none before phase 12, so a guest file restarts controllers fresh) |
 
 Engines: Spring writes per client on a local command; Remake combines host-commanded identical saves with local manual
 ones; who writes in 0 A.D. is not established. Since a load sends the world to every guest (below), nobody needs the
@@ -159,7 +159,7 @@ started game).
 
 **Container v9.** The session block gains an MP block, empty for a solo save: the map key and hash as in `MatchStart`,
 the game speed, the stored state hash, and one row per hand a human played: hand, location, team, colour, name, a
-kind byte (Human now; phase 10 adds AI) and an in-match flag. The flag is set when, at T, the hand's outcome is Playing
+kind byte (Human now; phase 12 adds AI) and an in-match flag. The flag is set when, at T, the hand's outcome is Playing
 (`World::handOutcome`) and its human has not departed. A departed human is one whose hand got a `HandDropped` event in
 the writer's match. A hand of a loaded save that nobody took keeps its row with the flag clear. The rows are those of
 the match's `MatchStart` human slots plus such carried-over rows. The stored hash is `hashState` of the world as
@@ -191,7 +191,7 @@ no MP block, leaves the room as it was and is dropped from the offered list. A l
 line `data::kTextSaveUnreadable` (10004). In save mode `mapKey`/`mapHash` identify the save's map for the guests' map
 check, and new fields name the save and its tick and list the saved hands (hand, location,
 name, team, colour, in-match flag). The rows equal the saved hands, the rest close; AI slots close too (no AI in a
-loaded save before phase 10). A row's location drop-down lists the saved hands by owner name. A joiner and every seated
+loaded save before phase 12). A row's location drop-down lists the saved hands by owner name. A joiner and every seated
 player at `SetSave` default to the hand saved under their name, else to none ("Select"). Anyone may take any free saved
 hand; requests to change team or colour are refused; random locations are off. Start needs every seated player on a
 hand and ready, and at least one human; no saved hand is required (Remake's rule). At start the host issues

@@ -8,7 +8,7 @@ folded in below.
 **Goal.** The game reads nothing from the Remake install at runtime. The importer turns rows 1–16 of the mapping
 inventory into packs under the build's data dir; the runtime reads only those. Every emitted item has a provenance in
 one generated manifest. Maps and campaigns (`cmake/KrMaps.cmake`, `Campaigns/*/images.rxx`) stay as they are and still
-read from the install at build time (they move to our own map format in phase 9); A1 only gives them manifest rows
+read from the install at build time (they move to our own map format in phase 10); A1 only gives them manifest rows
 (see Provenance).
 
 ## Layout on disk

@@ -13,8 +13,8 @@ recon [current-state.md](../recon/match-loop-recon/current-state.md), [ai-player
 
 Owner decisions taken as given: networking is free to design; a headless dedicated server with readable logs plus solo
 play as in Remake; the AI stays a player outside the sim; no peacetime (B-088); no start presets, the map defines the
-start. Competitive AI is our own AI of phase 10 (`docs/status.md:20`, ADR-0034 `:24`, deviation #10); the classic
-controller stays with missions (phase 12, `docs/status.md:22`).
+start. Competitive AI is our own AI of phase 12 (`docs/status.md`, deviation #10); the classic
+controller stays with missions (phase 13, `docs/status.md`).
 
 ## Facts the design rests on
 
@@ -83,7 +83,7 @@ Clients run the sim and render; they never run AI.
 
 **An AI is a player of the host.** A controller's sink feeds the host's scheduler exactly as a peer's intents do,
 stamped with its hand (ADR-0030 `:31-34`, `:43-44`; option A of recon ai-player). In phases 7-8 the controller set holds
-only mission controllers (`ClassicController` from a mission's `AiSetup`). Phase 10 adds an `AI` slot kind whose
+only mission controllers (`ClassicController` from a mission's `AiSetup`). Phase 12 adds an `AI` slot kind whose
 controller is our own AI; it plugs into the same set and scheduler, so nothing in the host changes.
 
 The phase-10 AI plans from what it observes in `PlayerView`, not from what it sent. A sent command is an intent with a
@@ -233,7 +233,7 @@ match-network.md §4). Every match the host runs writes it at the end; the viewe
 location or Random, team 0..6, colour, ready}`; spectators (phase 8). Humans take only `canBeHuman` locations (Remake
 `ValidateSetup`, match-lobby.md §2). The map's `BlockTeamSelection` and `BlockColorSelection` are honoured
 (match-lobby.md:60-62, m8). Phases 7-8 offer no AI slot; the catalogue leaves out coop maps and maps with AI-only
-locations, which Remake always fills with AI (`ref:src/game/KM_Game.pas:601-605`). Phase 10 adds the `AI` kind
+locations, which Remake always fills with AI (`ref:src/game/KM_Game.pas:601-605`). Phase 12 adds the `AI` kind
 (locations with an AI flag, our AI, fog per ADR-0034 `:56`).
 
 **Requests (peer → host).** Take slot, set location/team/colour, ready, chat; room owner only: map, slot kinds, kick,
@@ -248,7 +248,7 @@ capabilities, not "is AI", for lobby maps; alliances are set before `populateWor
 without a filled slot are dropped before `buildWorld`, as Remake's disabled locations (Facts), so no goal names them
 (M4). Default goals per Remake for non-special, non-coop maps.
 
-**Solo.** The same lobby page with network off: one human slot, the rest open or closed. Until phase 10 a solo
+**Solo.** The same lobby page with network off: one human slot, the rest open or closed. Until phase 12 a solo
 skirmish has no opponent (Q1). Missions keep their own path and their classic AI.
 
 ## Match end and rematch
@@ -320,7 +320,7 @@ decode through the existing codec that rejects malformed input; a different prot
 the join (M6); the sim still validates ownership at apply (`group_order.cpp:471-475`, `world_commands.cpp:25-31`).
 Rate limit per peer and a chat cooldown (Remake 500 ms). No encryption in phase 8 (LAN and IP); tech note §6 for later.
 The black-fog walk gate covers only `OrderSource::Player` (`group_order.cpp:490-495`); that matters for fair-fog AI in
-phase 10, not here (m6).
+phase 12, not here (m6).
 
 ## Phase split
 
@@ -330,10 +330,10 @@ end with continue watching and back to lobby; logger; headless host runner (dete
 
 **Phase 8 (network).** ENet transport and lobby protocol over it, join by IP, LAN beacon, room owner, adaptive delay,
 waiting overlay and drop after 15 s, drop → the hand leaves without being defeated (`HandLeft`; surrender is `Surrender`), hash compare and desync handling, chat, dedicated server executable
-(Q3), Linux gate, MP save and return to lobby, reconnect, spectators. The replay viewer moved to phase 10
+(Q3), Linux gate, MP save and return to lobby, reconnect, spectators. The replay viewer moved to phase 12
 ([replays.md](replays.md)).
 
-**Phase 10.** The `AI` slot kind with our AI as a controller in the host's set; no host change.
+**Phase 12.** The `AI` slot kind with our AI as a controller in the host's set; no host change.
 
 ## Phase 7 slices (first is the thin end-to-end path; main green after each)
 
@@ -351,7 +351,7 @@ waiting overlay and drop after 15 s, drop → the hand leaves without being defe
 | 7.9 | Match end in MP form: system lines, no hold with more than one human, back to lobby keeps slots with a new seed | game, host |
 | 7.10 | Headless host runner (`server` target without network): a determinism soak on missions with AI lines, logs, hash every 10 ticks | server, host |
 
-M5 (passive AI on most MP maps) and the skirmish parts of m6 are moot: lobby matches have no AI slot before phase 10.
+M5 (passive AI on most MP maps) and the skirmish parts of m6 are moot: lobby matches have no AI slot before phase 12.
 
 ## Decisions
 

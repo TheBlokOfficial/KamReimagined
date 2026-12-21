@@ -37,7 +37,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d83"></a>
 - **#83 Potyczka solo w tym samym lobby co multiplayer:** jedna strona lobby ze slotami (człowiek, otwarty, zamknięty); w Remake'u potyczka solo to lista map bez slotów. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d84"></a>
-- **#84 Sloty AI dopiero w fazie 10:** do fazy 10 lobby nie ma slotów AI (potyczka solo nie ma przeciwnika); od fazy 10 jeden rodzaj slotu `AI` uruchamia nasze AI, bez wyboru Classic/Advanced z Remake'a (rozszerza #10). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+- **#84 Sloty AI dopiero w fazie 12:** do fazy 12 lobby nie ma slotów AI (potyczka solo nie ma przeciwnika); od fazy 12 jeden rodzaj slotu `AI` uruchamia nasze AI, bez wyboru Classic/Advanced z Remake'a (rozszerza #10). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d85"></a>
 - **#85 Rozjazd stanu (desync):** mecz zatrzymuje się z komunikatem i diagnostycznymi zapisami zamiast raportu awarii jak w Remake'u. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d86"></a>
@@ -197,7 +197,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d11"></a>
 - **#11 Edytor map:** niedestrukcyjny stos generatorów z ręcznym wykończeniem, własny format mapy.
 <a id="d42"></a>
-- **#42 Teren wielowarstwowy:** na własnych mapach teren ma warstwy: warstwa bazowa (np. trawa) pod warstwą wierzchnią (np. kamień), która kurczy się przy wydobyciu. Czeka na własny format map i edytor (faza 9); mapy oryginalne nie mają warstw.
+- **#42 Teren wielowarstwowy:** na własnych mapach teren ma warstwy: warstwa bazowa (np. trawa) pod warstwą wierzchnią (np. kamień), która kurczy się przy wydobyciu. Czeka na własny format map i edytor (faza 10); mapy oryginalne nie mają warstw.
 <a id="d43"></a>
 - **#43 Miękkie reguły rozgrywki:** każda jako wymienna funkcja lub parametr danych.
 <a id="d44"></a>
@@ -211,7 +211,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d6"></a>
 - **#6 Szum na krawędziach masek:** odłożony do edytora map.
 <a id="d77"></a>
-- **#77 Podgląd mapy w menu:** dziś jak w Remake'u (rysowany z danych mapy po wybraniu). Na własnych mapach (własny format i edytor, faza 9) mapa niesie miniaturę o stałym rozmiarze i proporcjach: generowaną automatycznie (np. przy zapisie w edytorze) albo podmienioną przez autora na dowolny obraz (nie tylko z gry). Przy dynamicznej mgle wojny podgląd może ukrywać punkt startu gracza.
+- **#77 Podgląd mapy w menu:** dziś jak w Remake'u (rysowany z danych mapy po wybraniu). Na własnych mapach (własny format i edytor, faza 10) mapa niesie miniaturę o stałym rozmiarze i proporcjach: generowaną automatycznie (np. przy zapisie w edytorze) albo podmienioną przez autora na dowolny obraz (nie tylko z gry). Przy dynamicznej mgle wojny podgląd może ukrywać punkt startu gracza.
 
 ## Propozycje jeszcze nierozstrzygnięte
 
@@ -222,7 +222,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d65"></a>
 - **#65 Cykl dnia i nocy:** opcja meczu, w nocy mniejszy zasięg widzenia; tylko do omówienia.
 <a id="d90"></a>
-- **#90 Bariera zamiast czasu pokoju (propozycja):** kierunek zatwierdzony przez właściciela (10.12), do sprawdzenia w fazach 10–11 (turnieje AI, generator). Zamiast czasu pokoju z Remake'a (brak szkolenia w koszarach, istniejący żołnierze zamrożeni) między strefami drużyn stoi nieprzekraczalna bariera na linii środkowej, przez długość czasu pokoju ustawioną w lobby; wojsko można szkolić i przemieszczać od startu, w obrębie własnej strefy. Przy 2 drużynach to linia, przy 3–4 mapa podzielona na strefy drużyn. Tylko dla map z określonymi strefami (generator, edytor); mapy MP z Remake'a nie mają czasu pokoju ([#89](#d89)), a suwak czasu pokoju z lobby 1:1 steruje barierą.
+- **#90 Bariera zamiast czasu pokoju (propozycja):** kierunek zatwierdzony przez właściciela (10.12), do sprawdzenia w fazach 11–12 (generator, turnieje AI). Zamiast czasu pokoju z Remake'a (brak szkolenia w koszarach, istniejący żołnierze zamrożeni) między strefami drużyn stoi nieprzekraczalna bariera na linii środkowej, przez długość czasu pokoju ustawioną w lobby; wojsko można szkolić i przemieszczać od startu, w obrębie własnej strefy. Przy 2 drużynach to linia, przy 3–4 mapa podzielona na strefy drużyn. Tylko dla map z określonymi strefami (generator, edytor); mapy MP z Remake'a nie mają czasu pokoju ([#89](#d89)), a suwak czasu pokoju z lobby 1:1 steruje barierą.
   - **Po co:** klasyczny czas pokoju robi z gry grę binarną: ok. 2 godziny gospodarki, potem jedna bitwa, a zwycięzca w ok. 15 minut rozbiera przegranego. Bez czasu pokoju najlepszą grą jest rush. Dynamiczna mgła wojny ([#12](#d12)) już sama utrudnia all-in: ukryta kawaleria przeciw łucznikom, pikinierzy przeciw kawalerii, nieznana liczebność wroga.
   - **Reguły generatora do sprawdzenia:** (a) liczba przejść różna od liczby graczy (np. 3 albo 5–6 mostów przy 4v4), żeby „każdy trzyma swój most” nie działało; (b) za przejściem rozgałęzione sieci dróg sięgające 2–3 baz, nie korytarz; (c) nieregularne rozmieszczenie, przejścia nie zdradzają, kto stoi za nimi ani dokąd prowadzą; (d) mgła ukrywa, czy przejście jest obsadzone.
   - **Odrzucone w dyskusji:** otwarty sporny środek z surowcami (gospodarka KaM jest scentralizowana w jednej wiosce, nikt nie buduje ani nie wozi towarów daleko od startu); obronna asymetria dróg (przejście służy obu stronom).
