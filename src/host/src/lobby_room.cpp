@@ -734,11 +734,10 @@ namespace kr::host {
                                         .hand = saved->hand,
                                         .name = slot.name});
         }
-        for (const net::LobbySavedHand& saved : m_save->hands) {
-            if (saved.inMatch && std::ranges::find(matchStart.slots, saved.hand,
-                                                   &net::MatchStartSlot::hand) == matchStart.slots.end()) {
-                return false;
-            }
+        // No saved hand has to be taken: a hand nobody plays stays in the match without a controller, so a
+        // missing player does not keep the others from continuing.
+        if (matchStart.slots.empty()) {
+            return false;
         }
         return sendStart(std::move(matchStart));
     }

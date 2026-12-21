@@ -41,7 +41,8 @@ namespace kr::menu {
 
     // Whether the host's Start button is enabled: in map mode with a map chosen, every human (spectators
     // too) must be ready and have the map, and at least one slot must hold a player or an AI. With only
-    // spectators the map must have a location only an AI can take.
+    // spectators the map must have a location only an AI can take. In save mode there must be a human and
+    // every human must be ready, have the map and sit on a saved hand; untaken saved hands do not matter.
     [[nodiscard]] bool canStartMatch(const LobbyPlayers& players, const content::MapEntry* map);
 
     // Whether the lobby lists `entry` under `type` (Remake's filter): Building is not fight, not coop and not

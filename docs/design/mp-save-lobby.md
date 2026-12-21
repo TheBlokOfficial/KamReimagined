@@ -194,8 +194,9 @@ name, team, colour, in-match flag). The rows equal the saved hands, the rest clo
 loaded save before phase 10). A row's location drop-down lists the saved hands by owner name. A joiner and every seated
 player at `SetSave` default to the hand saved under their name, else to none ("Select"). Anyone may take any free saved
 hand; requests to change team or colour are refused; random locations are off. Start needs every seated player on a
-hand and ready, and every hand with the in-match flag set taken; hands of departed or defeated humans are listed and
-takeable but not required. From slice 8.9j no saved hand is required (Remake's rule). `SetMap` leaves save mode.
+hand and ready, and at least one human; no saved hand is required (Remake's rule). At start the host issues
+`HandAbsent` for every saved hand nobody took, and the resumed match's saves keep such a hand as a row that is not in
+the match, so a later resume can seat a player on it. `SetMap` leaves save mode.
 
 **Start from a save.** The host loads the save, recomputes the state hash of the loaded world and refuses the start on
 a mismatch, builds `MatchStart` from the save (map, seed, D, speed) and the room's slots (hand = the chosen saved

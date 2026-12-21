@@ -7,6 +7,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace kr::host {
 
@@ -25,12 +27,21 @@ namespace kr::host {
     // The lobby setup stored in `save`. Its metadata must remain the same between selection and Start.
     [[nodiscard]] LobbySave describeSave(std::string name, const content::SaveFile& save);
 
+    // The saved human hands of `saved` that no human slot of `start` plays, as the rows a save of the
+    // resumed match keeps for them: not in the match, so the next resume offers them without requiring them.
+    // In the order of `saved`; empty when every saved hand is taken.
+    [[nodiscard]] std::vector<content::SaveNetHand>
+    absentSavedHands(std::span<const net::LobbySavedHand> saved, const net::MatchStart& start);
+
     // Verified world and history of a saved start, with its restored host turns and outgoing snapshot.
+    // `absentHands` are absentSavedHands() of the start; the restored scheduler already holds a host
+    // sim::HandAbsent for each, so it reaches every peer through the next sealed turn.
     struct SavedMatchStart {
         sim::World world;
         content::SaveFile save;
         RestoredTurns turns;
         net::MatchSnapshot snapshot;
+        std::vector<content::SaveNetHand> absentHands;
     };
 
     struct LoadSavedMatchStartResult {

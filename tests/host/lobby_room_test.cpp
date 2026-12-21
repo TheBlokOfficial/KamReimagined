@@ -2,6 +2,7 @@
 
 #include <kr/host/host.hpp>
 #include <kr/host/lobby_room.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
 #include <kr/net/loopback.hpp>
 #include <kr/net/message.hpp>
 
@@ -261,7 +262,6 @@ TEST_CASE("a lobby save fixes the setup and seats humans by saved owner name", "
     CHECK(fixture.room.state().slots[1].team == 3);
     CHECK(fixture.room.state().slots[1].color == 10);
     REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
-    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
     CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetTeam, 0, 1)));
     CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetColor, 0, 5)));
     CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 0)));
@@ -301,6 +301,32 @@ TEST_CASE("a lobby save fixes the setup and seats humans by saved owner name", "
         CHECK(map.slots[3].kind == LobbySlotKind::Open);
         CHECK_FALSE(fixture.room.saveDescription().has_value());
     }
+}
+
+TEST_CASE("a lobby save of three hands starts with two players", "[host]") {
+    Room fixture;
+    const LobbySave save = savedMatch();
+    fixture.readyGuestOnMap();
+    fixture.room.setOfferedSaves({save.name});
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetSave, 0, 0, save.name)));
+    REQUIRE(fixture.room.takeSaveRequest() == save.name);
+    REQUIRE(fixture.room.enterSaveMode(save));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 9)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.matchStart());
+    const MatchStart& start = *fixture.room.matchStart();
+    REQUIRE(start.slots.size() == 2);
+    CHECK(start.slots[0].hand == 0);
+    CHECK(start.slots[1].hand == 9);
+    const auto absent = kr::host::absentSavedHands(save.hands, start);
+    REQUIRE(absent.size() == 1);
+    CHECK(absent[0].hand == 4);
+    CHECK(absent[0].name == "Returning");
+    CHECK(absent[0].location == 0);
+    CHECK_FALSE(absent[0].inMatch);
 }
 
 TEST_CASE("the room refuses unavailable saves and saves with too few seats", "[host]") {

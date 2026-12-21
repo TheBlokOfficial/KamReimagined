@@ -1326,6 +1326,8 @@ namespace kr::game {
             save.session.seed = match.world.seed();
             save.session.localHand = match.localHand;
             save.session.mode = match.mode;
+            // As the host keeps them, so a guest hosting on after a lost host can still offer these hands.
+            save.session.netMatch.hands = host::absentSavedHands(m_remote->savedHands(), *m_remote->start());
         }
         // No controllers: the host runs the computer hands and sends their commands with its turns.
         enterMatch(std::move(match.world), std::move(match.look), match.playerColors, match.localHand,
@@ -1480,7 +1482,8 @@ namespace kr::game {
         }
     }
 
-    // The running match from m_saveTemplate as it is now.
+    // The running match from m_saveTemplate as it is now; the template already holds the rows of the saved
+    // hands nobody took at a resume.
     content::SaveFile Shell::currentSave(GameSession& session, const Camera& camera) const {
         // The saved world owns turn T, so the hash and turns block must both come after the seal.
         session.sealForSave();
@@ -1685,6 +1688,10 @@ namespace kr::game {
             save.session.seed = matchSeed;
             save.session.localHand = setup->localHand;
             save.session.mode = setup->mode;
+            if (savedStart) {
+                // Kept in every save of the match, so the next resume can still seat a player on such a hand.
+                save.session.netMatch.hands = std::move(savedStart->absentHands);
+            }
             if (m_matchCampaign) {
                 save.session.campaignId = m_matchCampaign->id;
                 save.session.campaignMission = static_cast<std::uint8_t>(m_matchCampaign->mission);

@@ -102,6 +102,25 @@ namespace kr::host {
         return description;
     }
 
+    std::vector<content::SaveNetHand> absentSavedHands(std::span<const net::LobbySavedHand> saved,
+                                                       const net::MatchStart& start) {
+        std::vector<content::SaveNetHand> absent;
+        for (const net::LobbySavedHand& hand : saved) {
+            const bool taken = std::ranges::any_of(start.slots, [&hand](const net::MatchStartSlot& slot) {
+                return slot.kind == net::LobbySlotKind::Human && slot.hand == hand.hand;
+            });
+            if (!taken) {
+                absent.push_back({.hand = hand.hand,
+                                  .location = hand.location,
+                                  .team = hand.team,
+                                  .color = hand.color,
+                                  .name = hand.name,
+                                  .inMatch = false});
+            }
+        }
+        return absent;
+    }
+
     LoadSavedMatchStartResult
     loadSavedMatchStart(const std::filesystem::path& path, const LobbySave& description,
                         const net::MatchStart& start,
@@ -152,10 +171,17 @@ namespace kr::host {
             }
             wire.turns.push_back({.key = key, .commands = bundle.commands});
         }
+        // Submitted after the restore, so the turns sealed before the save stay as they were and every peer
+        // gets the command in the same later turn.
+        std::vector<content::SaveNetHand> absent = absentSavedHands(description.hands, start);
+        for (const content::SaveNetHand& hand : absent) {
+            restored.scheduler.submit(sim::kNoHand, net::kNoSeq, sim::HandAbsent{.target = hand.hand});
+        }
         return {.match = SavedMatchStart{.world = std::move(*loaded.world),
                                          .save = std::move(save),
                                          .turns = std::move(restored),
-                                         .snapshot = std::move(wire)}};
+                                         .snapshot = std::move(wire),
+                                         .absentHands = std::move(absent)}};
     }
 
 }

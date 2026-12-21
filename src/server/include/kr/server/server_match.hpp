@@ -123,7 +123,8 @@ namespace kr::server {
         // seals the turns due, even while paused, and takes turn T into the world's queue, so the file holds
         // the world with turn T queued and the turns sealed after it. The file's local hand is sim::kNoHand,
         // the server playing none; its rows are the start's humans, each in the match while its hand plays
-        // and its player has not departed. Call it between two steps. False when the file cannot be
+        // and its player has not departed, and, for a resumed save, the saved hands nobody took, never in
+        // the match. Call it between two steps. False when the file cannot be
         // written; the match may go on, turn T already queued.
         [[nodiscard]] bool save(const std::filesystem::path& path, const std::string& name);
 

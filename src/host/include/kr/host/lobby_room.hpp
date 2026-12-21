@@ -91,7 +91,8 @@ namespace kr::host {
     // holds (none on a map that blocks colours: each shows the map's own). Owner only: map, options, slot
     // kinds (Open or Closed, never Human: the room has no computer slots), kick, ban, promote, start. A new
     // map or new options take back every guest's ready, a new map puts every location back to Random.
-    // In save mode the save fixes the setup and the room seats humans on saved hands. Chat:
+    // In save mode the save fixes the setup and the room seats humans on saved hands; Start needs every
+    // seated human on a saved hand and ready, but no saved hand has to be taken. Chat:
     // All to every joined peer, Team to the sender's team (team 0: the sender only), Whisper to the target
     // and the sender, Spectators to the sender only (the room has no spectator seats). A refused request
     // changes and sends nothing.
