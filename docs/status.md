@@ -29,7 +29,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
-| Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 2/3 | w toku |
+| Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
 | Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 0/5 | |
 | Multiplayer | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 0/2 | |
 | Teren | [0052](decisions/0052-terrain-state.md) | 0/4 | |
@@ -42,7 +42,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 2 | Przygotowanie | [`golden-hashes`](recon/phase9-recon/golden-hashes.md) (sim, testy): hashe co 100 ticków (misja 20k ticków, scenariusz edycji terenu) i bajtowo równe zapisy w obu oknach przed pierwszym tickiem, na `main` | 2180/462 | | | |
 | 3 | Ekrany i uruchamianie meczu | [`screen-core`](recon/phase9-recon/screen-core.md) (game): `Screen`, `ScreenStack`, `MenuScreen` i `MatchScreen` jako ekrany, testy z fałszywym ekranem; `Shell` woła `top().frame()` | 1867/740 | | | |
 | 4 | Ekrany i uruchamianie meczu | [`run-paths`](recon/phase9-recon/run-paths.md) (game): `RunPaths`, struktury opcji dla `GameSession` i `MatchScreen` | 823/202 | | | |
 | 5 | Ekrany i uruchamianie meczu | [`screen-flow`](recon/phase9-recon/screen-flow.md) (game): rodzaje `Transition`, `ScreenFlow` zastępuje dwa switche i flagi `MatchOrigin`; po 3 | 1600/853 | | | |
@@ -63,4 +62,4 @@ Od 21.12 rdzeń jest osobną fazą 9 i generator stoi przed AI, więc edytor, ge
 ## Audyt
 
 Marker: `4e66b37a` (21.12, audyt fazy 8: pola stanu, determinizm, parsery, otwarte poprawki, długi bieg MP z zapisem i
-powrotem do gry). Nieaudytowane od markera do `main`: polecenia edycji terenu w lokalnych scenariuszach.
+powrotem do gry). Nieaudytowane od markera do `main`: lokalne polecenia edycji terenu i testy zgodności stanu oraz zapisów.
