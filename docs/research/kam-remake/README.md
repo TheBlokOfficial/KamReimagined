@@ -114,6 +114,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [match-network.md](match-network.md) | Match | In-match MP features: chat, pause and speed, ping, desync, disconnect and reconnect, host migration, replays, spectators, server (P7-R(c), partial) |
 | [match-reconnect.md](match-reconnect.md) | Match | Return to a running MP match: auto-reconnect sequence, command resync, wait overlay, drop by host, limits, failures, widget list (stage 8.8) |
 | [match-save-lobby.md](match-save-lobby.md) | Match | MP save and autosave, loading a save from the lobby (slot matching), the vote to return to the lobby (stage 8.9) |
+| [mp-save-absent-humans.md](mp-save-absent-humans.md) | Match | A saved human hand nobody takes at start: no controller, goals aimed at it disabled, no lobby check (slice 8.9j) |
 | [match-chat.md](match-chat.md) | Match | In-match chat: shared lobby/match history and its lifetime, input, recipients, sounds, unread counter, widget table (stage 8.10) |
 | [replays.md](replays.md) | Match | Replays: recording as saves, log and checkpoint files, replays menu, viewer controls, seek by checkpoints, end of log, desync (stage 8.7) |
 | [replays-ui.md](replays-ui.md) | Match | Replays: widget lists for the replay bar, bar drawing, end-of-log panel and the Replays menu page (stage 8.7) |

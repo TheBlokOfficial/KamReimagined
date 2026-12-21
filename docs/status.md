@@ -54,7 +54,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
 | 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 5/5 | ✓ |
-| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 11/12 | w toku |
+| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 11/13 | w toku |
 | 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu | [0049](decisions/0049-match-chat.md) | 5/10 | w toku |
 
 ## Plasterki
@@ -64,7 +64,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.9j | 8.9 | Start bez nieobecnych zapisanych graczy (`sim`; najpierw badanie Remake i mapowanie w sesji Claude, inne narzędzie tu staje) ([§9](design/mp-save-lobby.md#89j-absent-saved-humans)) | ? | | | |
+| 8.9j-a | 8.9 | `sim`: nieobecna zapisana ręka zostaje bez kontrolera i AI, nie przegrywa, cele wymierzone w nią spełnione; następny zapis zachowuje ją jako wiersz poza meczem ([mapa](recon/mp-save-lobby-recon/8.9j-map.md)) | 900/500 | | | |
+| 8.9j-b | 8.9 | Reguła startu bez kompletu zapisanych graczy i podpięcie w lobby (po j-a) | 550/250 | | | |
 | 8.10c-a | 8.10 | Panel czatu w meczu: definicje, `MatchScreen`, wysyłanie, Enter i Esc (od notatki `8.10c-handover.md` na gałęzi `feat/game-match-chat`) | 500/350 | w toku | | |
 | 8.10c-b | 8.10 | Dźwięki czatu w `SoundDirector` i `Shell`, miganie paska zadań (po c-a) | 300/120 | | | |
 | 8.10c2 | 8.10 | ui: przeciągany uchwyt zmiany wysokości panelu czatu w meczu, 190..390 px jak w Remake (po c) | 400/200 | | | |
