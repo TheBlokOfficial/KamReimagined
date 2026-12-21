@@ -402,6 +402,9 @@ namespace kr::game {
             saveSettings(); // the form closed: written once, as when the Options page closes
         }
         playClicks();
+        if (std::exchange(m_lobbySystemCue, false) && m_soundDirector) {
+            m_soundDirector->playChat(SoundDirector::ChatCue::System);
+        }
         updateMusic();
         return transition;
     }
@@ -487,12 +490,9 @@ namespace kr::game {
             m_buttonClick = m_audio->addSound(wav.clip->samples, wav.clip->sampleRate);
         }
         if (m_soundDirector) {
-            for (const bool victory : {true, false}) {
-                const auto outcome =
-                    data::readWavFile(packDir / "sounds" / "Misc" / (victory ? "Victory.wav" : "Defeat.wav"));
-                if (outcome.clip) {
-                    m_soundDirector->setOutcomeSound(victory, *outcome.clip);
-                }
+            if (const auto victory = data::readWavFile(packDir / "sounds" / "Misc" / "Victory.wav");
+                victory.clip) {
+                m_soundDirector->setVictorySound(*victory.clip);
             }
             const auto trade =
                 data::readWavFile(packDir / "sounds" / "Buildings" / "MarketPlace" / "Trade.wav");
@@ -664,8 +664,10 @@ namespace kr::game {
         // before the cursor: a change rebuilds it
         const int scale = m_ui->frameScale(size);
         m_ui->showCursor(m_window, CursorKind::Default);
+        const auto chatLinesBefore = m_chatLog.addedCount();
         const menu::MenuRequest request =
             m_menu->update(m_window.input(), {size.width * 100 / scale, size.height * 100 / scale}, scale);
+        m_lobbySystemCue |= m_chatLog.addedCount() != chatLinesBefore;
         applyLive(); // the Options page changes it live
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
@@ -709,6 +711,7 @@ namespace kr::game {
                 m_menu->showHostFailure(*failure);
             } else {
                 refreshLobbySaves();
+                m_lobbySystemCue = true;
             }
             break;
         }
@@ -885,9 +888,9 @@ namespace kr::game {
         bool startsMatch = false;
         for (LobbyEvent& event : events) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
-                m_menu->setLobbyPlayers(std::move(*players));
+                updateLobbyPlayers(std::move(*players), !m_awaitingBegin);
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
-                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->target, line->text);
+                addLobbyChatLine(*line);
             } else if (auto* start = std::get_if<content::MatchRequest>(&event)) {
                 // An aborted start reopened the room after its MatchStart was read: nothing to start.
                 if (!m_lobby->room().matchStart()) {
@@ -903,6 +906,42 @@ namespace kr::game {
             }
         }
         return startsMatch;
+    }
+
+    void Shell::updateLobbyPlayers(menu::LobbyPlayers players, bool announceRoster) {
+        if (announceRoster) {
+            const auto peers = [this](const menu::LobbyPlayers& roster) {
+                std::vector<std::uint32_t> ids;
+                for (std::size_t row = 0; row < roster.slots.size(); ++row) {
+                    const menu::LobbySlot& slot = roster.slots[row];
+                    if (static_cast<int>(row) != roster.myRow && slot.kind == menu::LobbySlotKind::Human &&
+                        !(m_devGuest && slot.playerId == DevGuest::kGuestPeer)) {
+                        ids.push_back(slot.playerId);
+                    }
+                }
+                std::ranges::sort(ids);
+                return ids;
+            };
+            m_lobbySystemCue |= peers(m_menu->lobbyPlayers()) != peers(players);
+        }
+        const auto chatLinesBefore = m_chatLog.addedCount();
+        m_menu->setLobbyPlayers(std::move(players));
+        m_lobbySystemCue |= m_chatLog.addedCount() != chatLinesBefore;
+    }
+
+    void Shell::addLobbyChatLine(const LobbyChat& line) {
+        const auto chatLinesBefore = m_chatLog.addedCount();
+        m_menu->addLobbyChatLine(line.senderRow, line.mode, line.target, line.text);
+        if (m_soundDirector && m_chatLog.addedCount() != chatLinesBefore) {
+            using ChatCue = SoundDirector::ChatCue;
+            m_soundDirector->playChat(line.mode == menu::ChatMode::All ? ChatCue::Arrive : ChatCue::Team);
+        }
+    }
+
+    void Shell::addLobbySystemLine(std::string line) {
+        const auto chatLinesBefore = m_chatLog.addedCount();
+        m_menu->addLobbySystemLine(std::move(line));
+        m_lobbySystemCue |= m_chatLog.addedCount() != chatLinesBefore;
     }
 
     void Shell::refreshLobbySaves() {
@@ -960,7 +999,7 @@ namespace kr::game {
         }
         room.refuseSave(*name);
         if (room.state().owner == LobbySession::kOwnerPeer) {
-            m_menu->addLobbySystemLine(m_ui->texts().text(data::kTextSaveUnreadable));
+            addLobbySystemLine(m_ui->texts().text(data::kTextSaveUnreadable));
         }
     }
 
@@ -1004,7 +1043,7 @@ namespace kr::game {
         m_lobby->syncState();
         m_menu->returnToLobby(m_lobby->players());
         for (std::string& line : lines) {
-            m_menu->addLobbySystemLine(std::move(line));
+            addLobbySystemLine(std::move(line));
         }
     }
 
@@ -1139,6 +1178,7 @@ namespace kr::game {
                                .description = {},
                                .password = {}},
                               m_remote->players(), true);
+            m_lobbySystemCue = true;
             break;
         }
         }
@@ -1149,6 +1189,7 @@ namespace kr::game {
             m_remote->leave();
             return std::nullopt;
         }
+        const auto rosterVersion = m_remote->rosterVersion();
         const RemoteLobby::MatchLinkUpdate update =
             m_remote->pollMatch(nowMs(), m_match->nextTurnKey(), [this] {
                 m_match->postPlayerNotice(sim::kNoHand, kReconnectAttemptText);
@@ -1168,6 +1209,7 @@ namespace kr::game {
                                  accepted->lastIntentSeq);
         }
         if (m_remote->takeReturn()) {
+            m_syncingRemoteRoster = rosterVersion == m_remote->rosterVersion();
             // The host's room state follows on this link and reaches the lobby page through remoteLobbyFrame.
             m_log.log(core::LogLevel::Info, "the host returned the match to the lobby");
             // The guest's own paused, at its own tick; the lobby loads the host's.
@@ -1269,17 +1311,21 @@ namespace kr::game {
         if (!m_remote) {
             return;
         }
-        for (LobbyEvent& event : m_remote->poll()) {
+        const auto rosterVersion = m_remote->rosterVersion();
+        std::vector<LobbyEvent> events = m_remote->poll();
+        const std::optional<RemoteLobby::GuestAbort> abort = m_remote->takeAbort();
+        for (LobbyEvent& event : events) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
-                m_menu->setLobbyPlayers(std::move(*players));
+                const bool syncing = std::exchange(m_syncingRemoteRoster, false);
+                updateLobbyPlayers(std::move(*players), !syncing && !m_awaitingBegin && !abort);
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
-                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->target, line->text);
+                addLobbyChatLine(*line);
             }
         }
         // Turns that follow MatchBegin in the same batch, or precede it, wait in the match from here on.
         passTurnsToMatch();
         if (m_remote->left()) {
-            // A host that goes away during the start is named, as Remake names a host who quit.
+            // Name the host if they leave while guests are waiting for the start.
             const bool inStart = m_remote->starting() || m_awaitingBegin;
             if (m_match) {
                 closeMatch();
@@ -1293,7 +1339,8 @@ namespace kr::game {
             m_menu->showLobbyEnded(text);
             return;
         }
-        if (const std::optional<RemoteLobby::GuestAbort> abort = m_remote->takeAbort()) {
+        if (abort) {
+            m_syncingRemoteRoster = rosterVersion == m_remote->rosterVersion();
             if (m_match) {
                 closeMatch();
             }
@@ -1301,7 +1348,7 @@ namespace kr::game {
             std::string line = startAbortLine(m_ui->texts(), abort->message, abort->name);
             m_log.log(core::LogLevel::Info, "start aborted: {}", line);
             m_menu->returnToLobby(m_remote->players());
-            m_menu->addLobbySystemLine(std::move(line));
+            addLobbySystemLine(std::move(line));
         }
         if (m_remote->starting() && !m_awaitingBegin) {
             m_awaitingBegin = true;
@@ -1368,6 +1415,7 @@ namespace kr::game {
     }
 
     void Shell::dropLobby() {
+        m_syncingRemoteRoster = false;
         m_hostBeacon.reset();
         m_join.reset();
         m_passwordShown = false;

@@ -22,7 +22,6 @@ namespace kr::game {
         constexpr std::size_t kCantPlace = 30;
         constexpr std::size_t kMessageOpen = 31;
         constexpr std::size_t kMessageClose = 32;
-        // Remake's music fade for victory and defeat (KM_Music.pas:110).
         constexpr float kMusicFadeSeconds = 2.0F;
         constexpr std::array<std::size_t, 15> kMeleeHit{34, 35, 36, 41, 42, 44, 45, 46,
                                                         47, 48, 49, 50, 55, 56, 57};
@@ -351,9 +350,9 @@ namespace kr::game {
         return mix(mix(tick) ^ mix(entity * 0x9e3779b9U + kind)) % count;
     }
 
-    void SoundDirector::setOutcomeSound(bool victory, const data::SoundClip& clip) {
-        (victory ? m_victory : m_defeat) =
-            OutcomeSound{m_audio.addSound(clip.samples, clip.sampleRate),
+    void SoundDirector::setVictorySound(const data::SoundClip& clip) {
+        m_victory =
+            VictorySound{m_audio.addSound(clip.samples, clip.sampleRate),
                          static_cast<float>(clip.samples.size()) / static_cast<float>(clip.sampleRate)};
     }
 
@@ -378,15 +377,13 @@ namespace kr::game {
         }
     }
 
-    void SoundDirector::playOutcome(bool victory) {
-        const auto& sound = victory ? m_victory : m_defeat;
-        // Remake fades the music only for a sound that plays, which needs SFX volume above 0.
-        if (!sound || m_audio.sfxVolume() <= 0.0F) {
+    void SoundDirector::playVictory() {
+        if (!m_victory || m_audio.sfxVolume() <= 0.0F) {
             return;
         }
-        m_audio.playSound(sound->id);
+        m_audio.playSound(m_victory->id);
         m_audio.fadeMusic(kMusicFadeSeconds);
-        m_fadeLeft = sound->seconds;
+        m_fadeLeft = m_victory->seconds;
     }
 
     void SoundDirector::update(float seconds) {
@@ -460,8 +457,7 @@ namespace kr::game {
             std::visit(
                 [&](const auto& e) {
                     using Event = std::decay_t<decltype(e)>;
-                    // Battle sounds start only on a tile the local hand sees without fog (Remake's
-                    // MakeSound, KM_UnitActionFight.pas:172).
+                    // Battle sounds must not give away fighting hidden by fog.
                     if constexpr (std::is_same_v<Event, sim::MeleeStrike>) {
                         playFight(tick, world, localHand, e.attacker, e.tile, e.hit);
                     } else if constexpr (std::is_same_v<Event, sim::RangedAim>) {
@@ -490,7 +486,6 @@ namespace kr::game {
                         play(kHouseDestroy, {static_cast<float>(e.tiles.x0 + e.tiles.x1) * 0.5F,
                                              static_cast<float>(e.tiles.y0 + e.tiles.y1) * 0.5F});
                     } else if constexpr (std::is_same_v<Event, sim::TreeFelled>) {
-                        // Economy sounds are fog-gated too (KM_Terrain.pas:3244, KM_Houses.pas:2074).
                         if (world.fog().isVisible(localHand, e.tile)) {
                             play(kTreeDown, centreOf(e.tile));
                         }
@@ -507,9 +502,7 @@ namespace kr::game {
                             playBeastNoise(tick, world, e);
                         }
                     } else if constexpr (std::is_same_v<Event, sim::MarketTraded>) {
-                        // Remake plays it at the entrance (KM_HouseMarket.pas:272) without its fog check; it
-                        // is fog-gated like the other economy sounds. A market gone by the frame's end stays
-                        // mute.
+                        // The entrance supplies the sound position, so a market gone by frame end stays mute.
                         const sim::House* house = world.houses().get(e.house);
                         if (m_trade && house != nullptr) {
                             const sim::TilePos tile{.x = house->x, .y = house->y};
@@ -521,7 +514,7 @@ namespace kr::game {
                     } else if constexpr (std::is_same_v<Event, sim::HouseUnstaffed> ||
                                          std::is_same_v<Event, sim::HouseExhausted> ||
                                          std::is_same_v<Event, sim::WareOrderCompleted>) {
-                        // Remake drops a message of a hand that has lost (KM_Game.pas ShowMessage).
+                        // A defeated player no longer has buildings to attend to.
                         if (e.owner == localHand && world.handOutcome(localHand) != sim::HandOutcome::Lost) {
                             playMessageNotice();
                         }
@@ -529,10 +522,9 @@ namespace kr::game {
                         if (e.hand == localHand && world.handOutcome(localHand) != sim::HandOutcome::Lost) {
                             playMessageNotice();
                         }
-                    } else if constexpr (std::is_same_v<Event, sim::HandWon> ||
-                                         std::is_same_v<Event, sim::HandLost>) {
+                    } else if constexpr (std::is_same_v<Event, sim::HandWon>) {
                         if (e.hand == localHand) {
-                            playOutcome(std::is_same_v<Event, sim::HandWon>);
+                            playVictory();
                         }
                     }
                 },
