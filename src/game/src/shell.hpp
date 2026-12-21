@@ -109,6 +109,9 @@ namespace kr::game {
         // During a guest's running match: reads the link to the host and gives the turns to the match. The
         // transition that ends the match when the host is gone (its text), else empty.
         [[nodiscard]] std::optional<Transition> serviceGuestMatch();
+        // Appends a chat line relayed during the match to the shared log, named by the lobby rows of
+        // `players`; a muted sender's line is dropped.
+        void addMatchChatLine(const menu::LobbyPlayers& players, const LobbyChat& line);
         // Hands the turns the remote lobby read to the match, if one is built.
         void passTurnsToMatch();
         // Logs both hashes and the tick of a desync the host found.

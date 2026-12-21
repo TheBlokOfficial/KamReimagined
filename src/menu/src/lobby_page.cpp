@@ -87,12 +87,13 @@ namespace kr::menu {
         m_settingsPopup.emplace(tree, page, texts);
     }
 
-    void LobbyPage::addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, std::string_view text) {
+    void LobbyPage::addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, int target,
+                                std::string_view text) {
         if (senderRow >= 0 && senderRow < kLobbySlots &&
             m_playersModel.slots[static_cast<std::size_t>(senderRow)].muted) {
             return; // a muted player's lines are dropped in every mode
         }
-        m_chat->addReceived(tree, m_playersModel, senderRow, mode, text);
+        m_chat->addReceived(tree, m_playersModel, senderRow, mode, target, text);
     }
 
     void LobbyPage::addSystemLine(ui::UiTree& tree, std::string line) {

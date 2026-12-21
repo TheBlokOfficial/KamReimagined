@@ -30,6 +30,7 @@ namespace kr::menu {
         constexpr std::uint32_t kTeamText = 579;
         constexpr std::uint32_t kWhisperText = 765;
         constexpr std::uint32_t kSpectatorsText = 794;
+        constexpr std::uint32_t kNotConnectedText = 1025;
 
         ChatName nameOf(const LobbySlot& slot) {
             return {slot.name, slot.colorAbgr != 0 ? flagTextColor(slot.colorAbgr) : 0U};
@@ -40,12 +41,26 @@ namespace kr::menu {
                    players.slots[static_cast<std::size_t>(row)].kind == LobbySlotKind::Human;
         }
 
+        ChatName nameInRow(const LobbyPlayers& players, int row) {
+            return row >= 0 && row < kLobbySlots ? nameOf(players.slots[static_cast<std::size_t>(row)])
+                                                 : ChatName{};
+        }
+
+    }
+
+    ChatLabels chatLabels(const data::LocalizedTexts& texts) {
+        return {texts.text(kAllText), texts.text(kTeamText), texts.text(kSpectatorsText),
+                texts.text(kWhisperText)};
+    }
+
+    std::string formatReceivedLine(const LobbyPlayers& players, int senderRow, ChatMode mode, int target,
+                                   std::string_view text, const ChatLabels& labels) {
+        return formatPost(mode, nameInRow(players, senderRow), nameInRow(players, target), text, labels);
     }
 
     ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                          ChatLog& log)
-        : m_log(log), m_labels{texts.text(kAllText), texts.text(kTeamText), texts.text(kSpectatorsText),
-                               texts.text(kWhisperText)} {
+        : m_log(log), m_labels(chatLabels(texts)), m_notConnectedText(texts.text(kNotConnectedText)) {
         m_memo = tree.addMemo({kLeft, 0, kWidth, 0}, ui::FontId::Arial, page);
         m_button =
             tree.addFlatButton({kLeft, kPostY, kButtonMinWidth, kPostHeight}, render::kNoUiSprite, page);
@@ -111,7 +126,8 @@ namespace kr::menu {
             outline = kTeamOutline;
             break;
         case ChatMode::Whisper:
-            caption = coloredName(nameOf(players.slots[static_cast<std::size_t>(m_log.whisperTarget)]));
+            m_log.whisperName = nameOf(players.slots[static_cast<std::size_t>(m_log.whisperTarget)]);
+            caption = coloredName(m_log.whisperName);
             outline = kWhisperOutline;
             break;
         }
@@ -169,12 +185,8 @@ namespace kr::menu {
     }
 
     void ChatPanel::addReceived(ui::UiTree& tree, const LobbyPlayers& players, int senderRow, ChatMode mode,
-                                std::string_view text) {
-        const auto name = [&](int row) {
-            return row >= 0 && row < kLobbySlots ? nameOf(players.slots[static_cast<std::size_t>(row)])
-                                                 : ChatName{};
-        };
-        appendLine(tree, formatPost(mode, name(senderRow), name(players.myRow), text, m_labels));
+                                int target, std::string_view text) {
+        appendLine(tree, formatReceivedLine(players, senderRow, mode, target, text, m_labels));
     }
 
     std::optional<ChatPanel::Post> ChatPanel::post(ui::UiTree& tree, const LobbyPlayers& players,
@@ -215,6 +227,20 @@ namespace kr::menu {
                                                   : ChatMode::Whisper;
             m_log.whisperTarget = tag >= 0 ? tag : -1;
         }
+        const bool enter = tree.focusedEdit() == m_edit && input.wasPressed(platform::Key::Enter);
+        bool discarded = false;
+        if (enter && m_log.mode == ChatMode::Whisper && !isHuman(players, m_log.whisperTarget)) {
+            // Sending the text to everyone instead would publish a private message.
+            std::string line = m_notConnectedText;
+            if (const std::size_t at = line.find("%s"); at != std::string::npos) {
+                line.replace(at, 2, coloredName(m_log.whisperName));
+            }
+            appendLine(tree, std::move(line));
+            m_log.mode = ChatMode::All;
+            m_log.whisperTarget = -1;
+            tree.setEditText(m_edit, "");
+            discarded = true;
+        }
         layout(tree, players);
 
         for (const ui::UiClick& click : update.clicks) {
@@ -223,8 +249,10 @@ namespace kr::menu {
             }
         }
         if (tree.focusedEdit() == m_edit) {
-            if (input.wasPressed(platform::Key::Enter)) {
-                posted = post(tree, players, nowMs);
+            if (enter) {
+                if (!discarded) {
+                    posted = post(tree, players, nowMs);
+                }
             } else if (input.wasPressed(platform::Key::Up)) {
                 if (std::optional<std::string> older = m_log.historyOlder()) {
                     tree.setEditText(m_edit, std::move(*older));

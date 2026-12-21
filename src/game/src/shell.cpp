@@ -330,6 +330,11 @@ namespace kr::game {
                     static_cast<void>(m_match->matchHost().castReturnVote(LobbySession::kOwnerPeer, nowMs()));
                 }
                 serviceRouter();
+                for (const LobbyEvent& event : m_lobby->poll()) {
+                    if (const auto* line = std::get_if<LobbyChat>(&event)) {
+                        addMatchChatLine(m_lobby->players(), *line);
+                    }
+                }
                 postPeerNotices(*m_match, m_router->takeStatus());
                 bool returnPassed = false;
                 for (const net::VoteState& vote : m_router->takeVoteStates()) {
@@ -844,25 +849,27 @@ namespace kr::game {
             std::ranges::reverse(shown);
             events = std::move(shown);
         }
+        bool startsMatch = false;
         for (LobbyEvent& event : events) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
                 m_menu->setLobbyPlayers(std::move(*players));
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
-                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
+                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->target, line->text);
             } else if (auto* start = std::get_if<content::MatchRequest>(&event)) {
                 // An aborted start reopened the room after its MatchStart was read: nothing to start.
                 if (!m_lobby->room().matchStart()) {
                     continue;
                 }
                 // The room is this machine's, so its MatchStart is read there rather than carried in the
-                // event. The room stays, inert, for the lobby the match returns to.
+                // event. The room stays, inert, for the lobby the match returns to. The chat lines that
+                // follow the start in this batch are still delivered.
                 m_netStart = *m_lobby->room().matchStart();
                 m_menuRequest = std::move(*start);
                 m_lobbyStartPending = true;
-                return true;
+                startsMatch = true;
             }
         }
-        return false;
+        return startsMatch;
     }
 
     void Shell::refreshLobbySaves() {
@@ -1114,6 +1121,9 @@ namespace kr::game {
                 return net::EnetTransport::connect(*m_enet, m_remote->hostPeer(), m_joinTarget.address,
                                                    static_cast<std::uint16_t>(m_joinTarget.port));
             });
+        for (const LobbyChat& line : m_remote->takeChat()) {
+            addMatchChatLine(m_remote->players(), line);
+        }
         if (const auto* accepted = std::get_if<net::RejoinAccepted>(&update)) {
             m_match->resumeGuest({.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
                                  accepted->lastIntentSeq);
@@ -1151,6 +1161,17 @@ namespace kr::game {
             m_remote->requestDrop(hand);
         }
         return std::nullopt;
+    }
+
+    void Shell::addMatchChatLine(const menu::LobbyPlayers& players, const LobbyChat& line) {
+        if (line.senderRow >= 0 && line.senderRow < menu::kLobbySlots) {
+            const menu::LobbySlot& sender = players.slots[static_cast<std::size_t>(line.senderRow)];
+            if (sender.kind == menu::LobbySlotKind::Human && m_chatLog.isMuted(sender.playerId)) {
+                return; // a muted player's lines are dropped in every mode
+            }
+        }
+        m_chatLog.addLine(menu::formatReceivedLine(players, line.senderRow, line.mode, line.target, line.text,
+                                                   menu::chatLabels(m_ui->texts())));
     }
 
     void Shell::passTurnsToMatch() {
@@ -1214,7 +1235,7 @@ namespace kr::game {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
                 m_menu->setLobbyPlayers(std::move(*players));
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
-                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->text);
+                m_menu->addLobbyChatLine(line->senderRow, line->mode, line->target, line->text);
             }
         }
         // Turns that follow MatchBegin in the same batch, or precede it, wait in the match from here on.

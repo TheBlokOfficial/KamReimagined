@@ -52,6 +52,7 @@ namespace kr::menu {
 
         ChatMode mode = ChatMode::All;
         int whisperTarget = -1; // the recipient's row while mode is Whisper
+        ChatName whisperName;   // that recipient's name as last seen, for when the row no longer holds them
         std::string unsent;     // the edit's text as the player left it, restored on entering the lobby again
 
         // Toggles the mute of the human with player id `playerId` (0 is no player and is ignored).

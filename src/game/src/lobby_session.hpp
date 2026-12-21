@@ -61,6 +61,7 @@ namespace kr::game {
         int senderRow = 0;
         menu::ChatMode mode = menu::ChatMode::All;
         std::string text;
+        int target = 0; // the whispered row; meaningful only for a whisper
     };
 
     // What the room answered, in arrival order: a new state for the page, a chat line, or the match to start.
@@ -87,17 +88,20 @@ namespace kr::game {
         // Sends `request` of the lobby page to the room; the answer comes with the next poll().
         void send(const menu::LobbyRequest& request);
 
-        // Lets the room handle what arrived, then takes the owner's answers. A MatchStart ends the lobby:
-        // nothing follows it.
+        // Lets the room handle what arrived, then takes the owner's answers. A MatchStart ends the lobby: no
+        // state and no further start follow it, but chat lines still do, since players keep talking during
+        // the match.
         [[nodiscard]] std::vector<LobbyEvent> poll();
 
         // Opens the room again after its match ended (host::LobbyRoom::reopen with `entropy`) and takes the
-        // owner's answer, so players() shows the reopened room. Chat lines that queued meanwhile are dropped.
+        // owner's answer, so players() shows the reopened room. Chat lines that queued meanwhile are kept
+        // for the next poll().
         void reopen(std::uint64_t entropy);
 
         // After the room reopened by itself (an aborted start): drops the owner's unread answers, the old
-        // MatchStart among them, and takes the room's state as the owner's. poll() stops at a MatchStart and
-        // drops what arrived behind it, so the reopened state may never reach the owner otherwise.
+        // MatchStart among them, and takes the room's state as the owner's; chat lines among the answers are
+        // kept for the next poll(). The old MatchStart ended the owner's reading of states, so the reopened
+        // state may never reach the owner otherwise.
         void syncState();
 
         // The room's last state as the owner's Players panel shows it.
@@ -116,6 +120,9 @@ namespace kr::game {
     private:
         void sendToRoom(const net::Message& message);
 
+        // Moves the chat lines of `events` into m_keptChat.
+        void keepChat(std::vector<LobbyEvent> events);
+
         // The content hash of `map`, read from its files on the first ask and kept for the session's life.
         std::optional<std::uint32_t> cachedMapHash(const content::MapEntry& map);
 
@@ -126,6 +133,8 @@ namespace kr::game {
         host::LobbyRoom m_room;
         net::LobbyState m_state; // the last state the owner received
         bool m_routed = false;
+        std::vector<LobbyChat>
+            m_keptChat; // read while the state was being replaced, delivered by the next poll()
     };
 
 }
