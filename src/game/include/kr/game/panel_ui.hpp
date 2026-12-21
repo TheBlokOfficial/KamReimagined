@@ -652,6 +652,8 @@ namespace kr::game {
         [[nodiscard]] ui::ControlId bottom() const noexcept { return m_bottom; }
 
     private:
+        [[nodiscard]] bool updateChatResize(const platform::Input& input);
+
         // Presses the tab of the open page and shows the menu's sub-panel.
         void applyChrome();
         [[nodiscard]] std::int32_t activeTab() const;
@@ -733,7 +735,14 @@ namespace kr::game {
         ui::ControlId m_chatIcon = ui::kNoControl;
         ui::ControlId m_chatUnread = ui::kNoControl;
         ui::ControlId m_chatRoot = ui::kNoControl;
+        ui::ControlId m_chatResize = ui::kNoControl;
+        ui::ControlId m_chatToggle = ui::kNoControl;
         ui::ControlId m_chatClose = ui::kNoControl;
+        struct ChatResizeDrag {
+            int height;
+            int pointerY;
+        };
+        std::optional<ChatResizeDrag> m_chatResizeDrag;
         menu::ChatLog* m_chatLog = nullptr;
         const menu::LobbyPlayers* m_chatPlayers = nullptr;
         bool m_chatShown = false; // the icon shows, so the message stack sits one cell higher
