@@ -55,7 +55,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
 | 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 5/5 | ✓ |
 | 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 13/13 | ✓ |
-| 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu | [0049](decisions/0049-match-chat.md) | 6/10 | w toku |
+| 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu | [0049](decisions/0049-match-chat.md) | 7/10 | w toku |
 
 ## Plasterki
 
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.10c-b | 8.10 | Dźwięki czatu w `SoundDirector` i `Shell`, miganie paska zadań (kroki w [8.10c-handover.md](recon/phase8-recon/8.10c-handover.md), usunąć ją w ostatnim commicie) | 300/120 | | | |
 | 8.10c2 | 8.10 | ui: przeciągany uchwyt zmiany wysokości panelu czatu w meczu, 190..390 px jak w Remake (po c) | 400/200 | | | |
 | 8.10c3 | 8.10 | Przełącznik czatu (GUI 663) jak w Remake: wciśnięty włącza zaznaczanie i kopiowanie z historii oraz przywoływanie wysłanych linii strzałkami (`KM_GUIGameChat.pas:95-258`) (po c-a) | 400/250 | | | |
 | 8.10d | 8.10 | Komunikaty jako linie czatu: 568, 752, 754, stare wiersze odrzucane przy wczytaniu (po c) | 450/220 | | | |
