@@ -76,9 +76,6 @@ Sesja 166: kolejność faz 6–12 przyjęta przez właściciela, do elastycznego
 
 ## Audyt
 
-Ostatni audyt ryzyk: `8c044cfc` (16.12, po etapie 8.1, sesja 193; raporty w
-[recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Pokrył od `40e0da2b`, w krótkim zakresie wskazanym przez
-właściciela: bramka tur, protokół i start ze snapshotu, stan `sim` i determinizm; poprawki A1–A3 scalone. Poza
-zakresem: render, menu, UI lobby, fuzzing dekodera. Nieaudytowane od markera do `main` są rozłączenia, wykrywanie
-rozjazdu, adaptacyjne D, pauza i prędkość, serwer dedykowany z paczką, ogłoszenia, lista, szczegóły i ping serwerów LAN,
-prędkości x1/x3/x6/x10, powrót gracza po utracie połączenia (protokół 12), kontener zapisu v9, zapis u hosta, wybór zapisu w lobby i wznowienie meczu (protokół 14), głosowanie o powrót i powrót do lobby z `paused` (protokół 16), zapisy gości, przekazywanie czatu w meczu (protokół 17), znaczniki i linie drużyn na minimapie lobby, zaznaczanie i schowek w polach tekstowych.
+Marker: `8c044cfc` (16.12, raporty w [recon/phase8-audit-recon/](recon/phase8-audit-recon/)). Nieaudytowane od
+markera do `main`: rozłączenia i powrót do gry, wykrywanie rozjazdu, adaptacyjne D, pauza i prędkość, serwer
+dedykowany, LAN, zapisy MP i powrót do lobby, czat, UI lobby, pola tekstowe.
