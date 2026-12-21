@@ -87,6 +87,7 @@ namespace kr::menu {
         m_current = page;
         ui::ControlId keyList = ui::kNoControl;
         if (page == Page::SingleMap) {
+            m_singleMap.open();
             keyList = m_singleMap.list();
         } else if (page == Page::Load) {
             m_load.open(m_tree); // a fresh scan on every opening
@@ -102,6 +103,16 @@ namespace kr::menu {
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
             (void)ui::showPage(m_tree, m_pages[i], i == static_cast<std::size_t>(page));
         }
+    }
+
+    std::optional<content::MapPreviewImage> Menu::takeMapPreview() {
+        if (m_current == Page::SingleMap) {
+            return m_singleMap.takePreview();
+        }
+        if (m_current == Page::Lobby) {
+            return m_lobby.takePreview();
+        }
+        return std::nullopt;
     }
 
     void Menu::place(platform::FramebufferSize framebuffer) {

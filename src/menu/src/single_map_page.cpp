@@ -339,10 +339,20 @@ namespace kr::menu {
         tree.setMemoText(m_description, std::move(text));
     }
 
+    std::optional<content::MapPreviewImage> SingleMapPage::takePreview() {
+        if (!m_previewPending) {
+            return std::nullopt;
+        }
+        std::optional<content::MapPreviewImage> image = m_preview;
+        m_previewPending = false;
+        return image;
+    }
+
     void SingleMapPage::showPreview(ui::UiTree& tree) {
         const std::optional<std::uint8_t> hand = selectedHand();
         tree.control(m_previewView).visible = false;
-        m_hitImage = {};
+        m_preview = {};
+        m_previewPending = false;
         if (!hand) {
             return;
         }
@@ -376,7 +386,7 @@ namespace kr::menu {
         if (preview.image.rgba.empty()) {
             return;
         }
-        // Remake's ShowLocs: the markers appear only when there is a location to choose between.
+        // Markers let the player choose a start on the map when several locations are available.
         if (m_hands.size() > 1) {
             for (const std::uint8_t loc : m_hands) {
                 const std::optional<content::MapPreviewTile>& start =
@@ -386,8 +396,8 @@ namespace kr::menu {
                 }
             }
         }
-        m_hitImage = {preview.image.width, preview.image.height, {}, preview.image.markers};
-        m_pendingPreview = std::move(preview.image);
+        m_preview = std::move(preview.image);
+        m_previewPending = true;
         tree.control(m_previewView).visible = true;
     }
 
@@ -503,7 +513,7 @@ namespace kr::menu {
                 // A click on a marker picks its location, as the dropdown would.
                 const ui::Box box = tree.absoluteBox(m_previewView);
                 const std::optional<int> loc =
-                    content::markerAt(m_hitImage, kPreviewSize, content::kMapPreviewMarkerRadius,
+                    content::markerAt(m_preview, kPreviewSize, content::kMapPreviewMarkerRadius,
                                       click.x - box.x, click.y - box.y);
                 const auto row = loc ? std::ranges::find(m_hands, *loc) : m_hands.end();
                 if (row != m_hands.end() && static_cast<int>(row - m_hands.begin()) != m_chosen) {
