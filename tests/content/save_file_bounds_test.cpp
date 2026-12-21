@@ -289,6 +289,13 @@ TEST_CASE("The no-hand sentinel is valid only for a save with network hands", "[
     REQUIRE(metadata.status == SaveStatus::Ok);
     CHECK(metadata.session->localHand == kr::sim::kNoHand);
     CHECK(readStatus(path) == SaveStatus::Ok);
+
+    SECTION("header and session naming different hands") {
+        save.session.localHand = 2;
+        REQUIRE(kr::content::writeSave(path, save));
+        CHECK(kr::content::readSaveSession(path, kFingerprint).status == SaveStatus::Corrupt);
+        CHECK(readStatus(path) == SaveStatus::Corrupt);
+    }
     fs::remove(path);
 }
 

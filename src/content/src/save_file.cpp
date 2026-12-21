@@ -300,8 +300,12 @@ namespace kr::content {
             if (!readNetMatch(reader, session.netMatch) || reader.remaining() != 0) {
                 return false;
             }
-            return !session.netMatch.hands.empty() ||
-                   (header.localHand != sim::kNoHand && session.localHand != sim::kNoHand);
+            // The save list decides whose save it is from the header and loading from the session, so the two
+            // must name the same hand.
+            if (session.localHand != header.localHand) {
+                return false;
+            }
+            return !session.netMatch.hands.empty() || session.localHand != sim::kNoHand;
         }
 
         std::vector<std::byte> encodeLog(const std::vector<CommandLogEntry>& log) {
