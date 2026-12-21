@@ -92,6 +92,8 @@ namespace kr::server {
             saveBase.session.mode = session.mode;
             saveBase.session.playerColors = session.playerColors;
             saveBase.session.look = std::move(session.look);
+            // Kept in every save of the match, so the next resume can still seat a player on such a hand.
+            saveBase.session.netMatch.hands = std::move(savedStart.absentHands);
             result.match = std::unique_ptr<ServerMatch>(new ServerMatch(std::move(savedStart.world),
                                                                         std::move(savedStart.snapshot), start,
                                                                         std::move(saveBase), log));

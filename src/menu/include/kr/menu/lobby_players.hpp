@@ -55,7 +55,6 @@ namespace kr::menu {
         std::string mapName;
         std::string saveName;                  // the selected save's name, empty in map mode
         std::vector<std::string> offeredSaves; // names in host display order
-        std::vector<int> requiredSavedHands;   // 1-based hand numbers that must be seated in save mode
         // The room's game speed step, 0..kLobbySpeedSteps (the multiplier is 1 + step / 10).
         int speedStep = 0;
     };

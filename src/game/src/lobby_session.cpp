@@ -178,9 +178,6 @@ namespace kr::game {
             for (const net::LobbySavedHand& hand : state.savedHands) {
                 players.locationNumbers.push_back(menuLocation(hand.hand));
                 players.locationNames.push_back(hand.name);
-                if (hand.inMatch) {
-                    players.requiredSavedHands.push_back(menuLocation(hand.hand));
-                }
             }
         } else if (map != nullptr) {
             for (const std::uint8_t location : humanLocations(*map)) {

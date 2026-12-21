@@ -72,6 +72,10 @@ namespace kr::game {
         [[nodiscard]] bool starting() const noexcept { return m_start.has_value(); }
         // The running start's MatchStart; empty when none runs.
         [[nodiscard]] const std::optional<net::MatchStart>& start() const noexcept { return m_start; }
+        // The saved hands of the room's save in the last state; empty outside save mode.
+        [[nodiscard]] const std::vector<net::LobbySavedHand>& savedHands() const noexcept {
+            return m_state.savedHands;
+        }
         // The peer id the host knows this guest by.
         [[nodiscard]] net::PeerId self() const noexcept { return m_link.self; }
         // The running start's snapshot, once: a snapshot of another start, or a second one, was dropped.

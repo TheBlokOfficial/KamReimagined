@@ -885,6 +885,73 @@ TEST_CASE("the lobby server runs a second match from a clean state", "[server][k
     }
 }
 
+// A save of two humans resumed by one: the untaken hand is reported absent through the host's turns, and the
+// resumed match's save still lists it, not in the match, so a later resume can seat a player on it again.
+TEST_CASE("a saved match resumed without one of its humans keeps that hand in its next save",
+          "[server][kam][save][slow]") {
+    if (!kamDataAvailable()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    MatchRig rig;
+    const server::MatchData data{
+        .sim = &*rig.sim.data, .importData = &*rig.imported.data, .rulesFingerprint = rig.fingerprint};
+    const host::MapHashLookup lookup = [&rig](const content::MapEntry&) {
+        return std::optional<std::uint32_t>(rig.mapHash);
+    };
+    net::MatchStart start{.mapKey = rig.mapName,
+                          .mapHash = rig.mapHash,
+                          .seed = 7,
+                          .owner = 1,
+                          .inputDelay = 3,
+                          .speedTenths = 10};
+    start.startId = 1;
+    for (const std::uint8_t hand : {std::uint8_t{0}, std::uint8_t{1}}) {
+        start.slots.push_back({.kind = net::LobbySlotKind::Human,
+                               .location = hand,
+                               .peer = static_cast<net::PeerId>(hand + 1),
+                               .hand = hand,
+                               .name = hand == 0 ? "Stays" : "Away"});
+    }
+    server::MatchBuild first = server::ServerMatch::build(start, rig.catalog.maps(), lookup, data, rig.log);
+    REQUIRE(first.match);
+    const std::filesystem::path firstPath = rig.mapsDir / "SavesMP" / "two.krsave";
+    REQUIRE(first.match->save(firstPath, "two"));
+
+    content::ReadSaveResult read = content::readSave(firstPath, rig.fingerprint);
+    REQUIRE(read.save);
+    const server::SavedStartSource source{.path = firstPath,
+                                          .description = host::describeSave("two", *read.save)};
+    REQUIRE(source.description.hands.size() == 2);
+    net::MatchStart resume = start;
+    resume.startId = 2;
+    resume.seed = source.description.seed;
+    resume.inputDelay = source.description.inputDelay;
+    resume.slots.resize(1);
+    server::MatchBuild resumed =
+        server::ServerMatch::build(resume, rig.catalog.maps(), lookup, data, rig.log, &source);
+    REQUIRE(resumed.match);
+    const auto& waiting = resumed.match->matchHost().scheduler().waitingCommands();
+    CHECK(std::ranges::count_if(waiting, [](const host::SealedCommand& sealed) {
+              const auto* absent = std::get_if<sim::HandAbsent>(&sealed.issued.command);
+              return absent != nullptr && absent->target == 1 && sealed.issued.hand == sim::kNoHand;
+          }) == 1);
+
+    const std::filesystem::path nextPath = rig.mapsDir / "SavesMP" / "next.krsave";
+    REQUIRE(resumed.match->save(nextPath, "next"));
+    const content::LoadSaveResult loaded = content::loadSave(nextPath, *rig.sim.data, rig.fingerprint);
+    REQUIRE(loaded.status == content::SaveStatus::Ok);
+    const std::vector<content::SaveNetHand>& hands = loaded.save->session.netMatch.hands;
+    REQUIRE(hands.size() == 2);
+    const auto away = std::ranges::find(hands, std::uint8_t{1}, &content::SaveNetHand::hand);
+    REQUIRE(away != hands.end());
+    CHECK(away->name == "Away");
+    CHECK(away->location == 1);
+    CHECK_FALSE(away->inMatch);
+    const auto stays = std::ranges::find(hands, std::uint8_t{0}, &content::SaveNetHand::hand);
+    REQUIRE(stays != hands.end());
+    CHECK(stays->inMatch);
+}
+
 // A passed return vote on the dedicated server: the match is saved as "paused" at its tick with no hand of
 // the server's, the player stays in the room with that save selected, and a Start from it continues the
 // match, which a guest loading the resumed snapshot computes the same.

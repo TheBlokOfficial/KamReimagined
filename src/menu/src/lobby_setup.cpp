@@ -75,8 +75,6 @@ namespace kr::menu {
             auto humans = players.slots | std::views::filter(isHuman);
             return !humans.empty() && std::ranges::all_of(humans, [](const LobbySlot& slot) {
                 return slot.ready && slot.hasMap && slot.location > 0;
-            }) && std::ranges::all_of(players.requiredSavedHands, [&](int hand) {
-                return std::ranges::find(humans, hand, &LobbySlot::location) != humans.end();
             });
         }
         bool anyPlayer = false;

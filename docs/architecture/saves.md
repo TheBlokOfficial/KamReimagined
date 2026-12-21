@@ -22,7 +22,8 @@ the file holds length-prefixed blocks in this order:
   save name, the camera, the ids of deleted mission messages, the campaign id and mission (empty id: not a campaign
   match), the local hand's message log with its unseen flag, and the network match block. A solo save writes a
   zero hand count for that block. With saved hands, the block holds the multiplayer map key and content hash, speed
-  in tenths of normal, the state hash of the saved world including its pending command queue, and one row per hand.
+  in tenths of normal, the state hash of the saved world including its pending command queue, and one row per human
+  hand: the hands played in the match, and the saved hands a resumed match started without (never in the match).
   Each row records a hand, map location, team, colour index, player name, kind (Human), and whether the player was
   still in the match. The row count is at most `sim::kMaxPlayers`, and the hands must be unique and below that limit.
   The local hand in either the header or session may be `sim::kNoHand` only with a non-empty network block.
