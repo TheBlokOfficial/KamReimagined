@@ -455,8 +455,7 @@ namespace kr::game {
 
     void Shell::loadClickSounds() {
         const std::filesystem::path packDir = m_options.dataDir / "packs";
-        // The original click is sound 9 of the effects bank (TKMSoundEffectOriginal.sfxClick); the stone
-        // buttons use Remake's own ButtonClick.wav, falling back to the original click when it is missing.
+        // Stone buttons fall back to the flat click when their own clip is missing.
         const auto bank = data::readSoundPack(packDir / "sounds.krpk");
         if (bank.ok()) {
             if (const data::SoundClip* clip = bank.value.clip(kClickOrdinal)) {
@@ -496,6 +495,17 @@ namespace kr::game {
                 data::readWavFile(packDir / "sounds" / "Buildings" / "MarketPlace" / "Trade.wav");
             if (trade.clip) {
                 m_soundDirector->setTradeSound(*trade.clip);
+            }
+            using ChatCue = SoundDirector::ChatCue;
+            constexpr std::pair<ChatCue, const char*> chatSounds[] = {
+                {ChatCue::Open, "ChatOpen.wav"},     {ChatCue::Close, "ChatClose.wav"},
+                {ChatCue::Arrive, "ChatArrive.wav"}, {ChatCue::Team, "ChatTeam.wav"},
+                {ChatCue::System, "ChatSystem.wav"},
+            };
+            for (const auto& [cue, file] : chatSounds) {
+                if (const auto chat = data::readWavFile(packDir / "sounds" / "Chat" / file); chat.clip) {
+                    m_soundDirector->setChatSound(cue, *chat.clip);
+                }
             }
         }
     }
@@ -1187,11 +1197,11 @@ namespace kr::game {
                 return; // a muted player's lines are dropped in every mode
             }
         }
-        if (m_match) {
-            m_match->onChatLine();
-        }
         m_chatLog.addLine(menu::formatReceivedLine(players, line.senderRow, line.mode, line.target, line.text,
                                                    menu::chatLabels(m_ui->texts())));
+        if (m_match) {
+            m_match->onChatLine(line.mode);
+        }
     }
 
     void Shell::passTurnsToMatch() {

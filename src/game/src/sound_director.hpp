@@ -67,6 +67,12 @@ namespace kr::game {
         // trades stay mute.
         void setTradeSound(const data::SoundClip& clip);
 
+        enum class ChatCue : std::uint8_t { Open, Close, Arrive, Team, System };
+        // Registers the clip for one chat cue. A cue without a loaded clip is silent.
+        void setChatSound(ChatCue cue, const data::SoundClip& clip);
+        // Plays a chat cue at full UI gain without distance attenuation.
+        void playChat(ChatCue cue);
+
         // The local hand's group orders in `commands` speak with the voice of the group's first member.
         void onOrders(std::span<const sim::Command> commands, const sim::World& world);
 
@@ -141,6 +147,7 @@ namespace kr::game {
         float m_fadeLeft = 0.0F;
         std::optional<std::int64_t> m_lastNoticeMs;
         std::optional<audio::SoundId> m_trade;
+        std::array<std::optional<audio::SoundId>, static_cast<std::size_t>(ChatCue::System) + 1> m_chatSounds;
         std::filesystem::path m_speechDir;
         data::UnitVoiceTable m_voices;
         data::HouseWorkSoundTable m_houseWork;
