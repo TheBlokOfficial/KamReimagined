@@ -14,6 +14,15 @@
 
 namespace kr::menu {
 
+    // The words of a post prefix in the language of `texts`.
+    [[nodiscard]] ChatLabels chatLabels(const data::LocalizedTexts& texts);
+
+    // The line a relayed post shows: sent by the human in row `senderRow` of `players` (a row that is no
+    // human shows an empty name) in `mode`; a whisper names the human in row `target` as its recipient, on
+    // the sender's own copy as on the recipient's.
+    [[nodiscard]] std::string formatReceivedLine(const LobbyPlayers& players, int senderRow, ChatMode mode,
+                                                 int target, std::string_view text, const ChatLabels& labels);
+
     // The chat of the lobby page: the message memo, the recipient button with its pop-up menu, and the edit
     // with its outline, below the players panel. The ChatLog behind it is the caller's and outlives the
     // panel, so the text, the mode and the unsent edit survive the lobby being left and entered again, and
@@ -42,10 +51,9 @@ namespace kr::menu {
         // External mode: update() returns an accepted post instead of showing it as the sender's own line.
         void setExternal(bool external) noexcept { m_external = external; }
 
-        // Appends a line the room relayed: sent by the human in row `senderRow` of `players` (a row that is
-        // no human shows an empty name) in `mode`; a whisper is shown as sent to the viewer.
+        // Appends a line the room relayed, as formatReceivedLine shows it.
         void addReceived(ui::UiTree& tree, const LobbyPlayers& players, int senderRow, ChatMode mode,
-                         std::string_view text);
+                         int target, std::string_view text);
 
         // Lays the panel out for `players` as the viewer sees them: the memo below the players panel (whose
         // height follows the spectators), and the recipient reset to All when it no longer exists (Team
@@ -53,7 +61,8 @@ namespace kr::menu {
         // frame's input: Enter in the edit posts it when ChatLog allows (`nowMs`, milliseconds, a monotonic
         // clock), Up and Down browse the sent texts, a click on the button opens the recipient menu and a
         // menu choice switches the mode. In external mode the accepted post is returned (the edit is
-        // cleared).
+        // cleared). Enter with a whisper to a player who left posts nothing: the panel shows that the player
+        // is no longer connected, switches to All, clears the edit and keeps the text out of the history.
         [[nodiscard]] std::optional<Post> update(ui::UiTree& tree, const platform::Input& input,
                                                  const ui::UiUpdate& update, const LobbyPlayers& players,
                                                  std::int64_t nowMs);
@@ -73,6 +82,7 @@ namespace kr::menu {
         bool m_external = false;
         ChatLog& m_log;
         ChatLabels m_labels;
+        std::string m_notConnectedText; // with "%s" for the departed recipient's name
         std::vector<int> m_menuTags;
         std::string m_caption;
         ui::ControlId m_memo = ui::kNoControl;

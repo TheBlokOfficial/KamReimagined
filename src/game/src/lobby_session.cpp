@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <utility>
 
 namespace kr::game {
@@ -291,15 +292,31 @@ namespace kr::game {
     }
 
     void LobbySession::reopen(std::uint64_t entropy) {
-        // The first poll takes the old MatchStart and, with it, whatever queued behind it: poll() stops at a
-        // MatchStart, so anything left for later would be read after the new state.
-        static_cast<void>(poll());
+        // The first poll takes the old MatchStart and, with it, whatever queued behind it, so nothing old is
+        // read after the new state. Chat lines are not old state: they are kept for the next poll().
+        keepChat(poll());
         m_room.reopen(entropy);
-        static_cast<void>(poll());
+        keepChat(poll());
+    }
+
+    void LobbySession::keepChat(std::vector<LobbyEvent> events) {
+        for (LobbyEvent& event : events) {
+            if (auto* chat = std::get_if<LobbyChat>(&event)) {
+                m_keptChat.push_back(std::move(*chat));
+            }
+        }
     }
 
     void LobbySession::syncState() {
-        static_cast<void>(m_link.second->poll());
+        for (const net::Received& received : m_link.second->poll()) {
+            const std::optional<net::Message> message = net::decodeMessage(received.bytes);
+            if (const auto* line = message ? std::get_if<net::LobbyChatLine>(&*message) : nullptr) {
+                m_keptChat.push_back(LobbyChat{.senderRow = line->senderRow,
+                                               .mode = static_cast<menu::ChatMode>(line->mode),
+                                               .text = line->text,
+                                               .target = line->target});
+            }
+        }
         m_state = m_room.state();
     }
 
@@ -311,11 +328,17 @@ namespace kr::game {
         if (!m_routed) {
             m_room.poll();
         }
-        std::vector<LobbyEvent> events;
+        std::vector<LobbyEvent> events(std::make_move_iterator(m_keptChat.begin()),
+                                       std::make_move_iterator(m_keptChat.end()));
+        m_keptChat.clear();
+        bool started = false;
         for (const net::Received& received : m_link.second->poll()) {
             const std::optional<net::Message> message = net::decodeMessage(received.bytes);
             if (!message) {
                 continue;
+            }
+            if (started && !std::holds_alternative<net::LobbyChatLine>(*message)) {
+                continue; // after the start only chat is read
             }
             if (const auto* state = std::get_if<net::LobbyStateMsg>(&*message)) {
                 // A state older than the one shown is stale.
@@ -328,14 +351,15 @@ namespace kr::game {
             } else if (const auto* line = std::get_if<net::LobbyChatLine>(&*message)) {
                 events.emplace_back(LobbyChat{.senderRow = line->senderRow,
                                               .mode = static_cast<menu::ChatMode>(line->mode),
-                                              .text = line->text});
+                                              .text = line->text,
+                                              .target = line->target});
             } else if (const auto* start = std::get_if<net::MatchStart>(&*message)) {
                 if (std::optional<content::MatchRequest> request =
                         lobbyMatchRequest(*start, kOwnerPeer, m_maps, [this](const content::MapEntry& map) {
                             return cachedMapHash(map);
                         })) {
                     events.emplace_back(std::move(*request));
-                    break;
+                    started = true;
                 }
             }
         }

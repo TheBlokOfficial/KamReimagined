@@ -152,8 +152,8 @@ namespace kr::menu {
         // setLobbyPlayers() and addLobbyChatLine().
         void showLobby(LobbyRole role, LobbyRoom room, LobbyPlayers players, bool external = false);
         void setLobbyPlayers(LobbyPlayers players) { m_lobby.setPlayers(m_tree, std::move(players)); }
-        void addLobbyChatLine(int senderRow, ChatMode mode, std::string_view text) {
-            m_lobby.addChatLine(m_tree, senderRow, mode, text);
+        void addLobbyChatLine(int senderRow, ChatMode mode, int target, std::string_view text) {
+            m_lobby.addChatLine(m_tree, senderRow, mode, target, text);
         }
         void addLobbySystemLine(std::string line) { m_lobby.addSystemLine(m_tree, std::move(line)); }
         [[nodiscard]] const LobbyPlayers& lobbyPlayers() const noexcept { return m_lobby.players(); }

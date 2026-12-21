@@ -67,7 +67,11 @@ namespace kr::game {
 
     RemoteLobby::MatchLinkUpdate RemoteLobby::pollMatch(std::uint64_t nowMs, std::uint64_t nextKey,
                                                         const OpenRejoinLink& connect) {
-        static_cast<void>(poll());
+        for (LobbyEvent& event : poll()) {
+            if (auto* chat = std::get_if<LobbyChat>(&event)) {
+                m_chat.push_back(std::move(*chat));
+            }
+        }
         if (!m_disconnectReason) {
             return WaitMode::Others;
         }
@@ -198,7 +202,8 @@ namespace kr::game {
         } else if (const auto* line = std::get_if<net::LobbyChatLine>(&*message)) {
             events.emplace_back(LobbyChat{.senderRow = line->senderRow,
                                           .mode = static_cast<menu::ChatMode>(line->mode),
-                                          .text = line->text});
+                                          .text = line->text,
+                                          .target = line->target});
         } else if (auto* turn = std::get_if<net::TurnBundle>(&*message)) {
             m_turns.push_back(std::move(*turn));
         } else if (auto* waiting = std::get_if<net::Waiting>(&*message)) {

@@ -81,7 +81,7 @@ namespace kr::menu {
 
         // External mode: a chat line the room relayed, sent by the human in `senderRow` of the current
         // model (call setPlayers first when the state changed with it).
-        void addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, std::string_view text);
+        void addChatLine(ui::UiTree& tree, int senderRow, ChatMode mode, int target, std::string_view text);
         // A line of the lobby itself (no sender), e.g. why a start was abandoned; nothing while closed.
         void addSystemLine(ui::UiTree& tree, std::string line);
 

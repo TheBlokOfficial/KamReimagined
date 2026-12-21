@@ -101,6 +101,9 @@ namespace kr::game {
         // The host's return vote states received since the last call, in arrival order. A MatchStart that
         // seats this guest clears any unread ones from an earlier match.
         [[nodiscard]] std::vector<net::VoteState> takeVotes() { return std::exchange(m_votes, {}); }
+        // The chat lines pollMatch() read since the last call, in arrival order; the lines of a poll() the
+        // caller made itself come with that poll's events instead.
+        [[nodiscard]] std::vector<LobbyChat> takeChat() { return std::exchange(m_chat, {}); }
         // True once after the host's ReturnToLobby: the match ended into the lobby and this guest stays in
         // the room. Receiving it dropped the match's buffered turns, statuses, votes, waited hands and
         // desync notice; the host's room state follows on the link.
@@ -156,6 +159,7 @@ namespace kr::game {
         std::optional<net::DesyncNotice> m_desync;
         std::vector<net::PeerStatus> m_status;
         std::vector<net::VoteState> m_votes;
+        std::vector<LobbyChat> m_chat; // read by pollMatch(), not yet taken
         std::uint8_t m_localHand = sim::kNoHand;
         std::uint8_t m_matchOwner = sim::kNoHand;
         std::vector<std::uint8_t> m_waited;

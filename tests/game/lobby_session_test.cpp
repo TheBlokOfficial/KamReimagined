@@ -277,6 +277,34 @@ TEST_CASE("A lobby reopened after its match shows the same slots and starts agai
     CHECK(second.start->seed != first.start->seed);
 }
 
+TEST_CASE("Chat that follows the match start reaches the owner, also across a reopen", "[game][lobby]") {
+    const std::vector<content::MapEntry> maps = {testMap("Alpha")};
+    game::LobbySession session(maps, "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys());
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Alpha"));
+    session.send(pageRequest(menu::LobbyRequest::Kind::Start));
+    // The room relays a line posted in the match only through its router, so the lines are put on the wire
+    // by hand, behind the MatchStart the room has just sent.
+    session.room().poll();
+    const auto relay = [&](std::string text) {
+        static_cast<void>(session.roomEnd().send(
+            game::LobbySession::kOwnerPeer,
+            net::encodeMessage(net::LobbyChatLine{.senderRow = 0, .text = std::move(text)})));
+    };
+    relay("one");
+    relay("two");
+    const Answers started = collect(session.poll());
+    REQUIRE(started.start);
+    REQUIRE(started.chat.size() == 2);
+    CHECK(started.chat[0].text == "one");
+    CHECK(started.chat[1].text == "two");
+
+    relay("three");
+    session.reopen(43);
+    const Answers reopened = collect(session.poll());
+    REQUIRE(reopened.chat.size() == 1);
+    CHECK(reopened.chat[0].text == "three");
+}
+
 TEST_CASE("The players model carries the room's game speed step, capped at the bar's end", "[game][lobby]") {
     net::LobbyState state;
     state.speedStep = 7;
