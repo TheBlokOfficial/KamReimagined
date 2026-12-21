@@ -7,10 +7,10 @@ Until then the seams below are scope, not design.
 Facts and risks: [core-files recon](../recon/phase9-recon/core-files.md) (seams S1-S3, A1-A3, W1-W3, sizes). Earlier
 full World split plan: [world-split assessment](../recon/world-split-recon/assessment.md), with
 [sim.md](../architecture/sim.md). Current screen rules: [ADR-0024](../decisions/0024-main-menu.md). Overlay module:
-[debug tools research](../research/kam-remake/debug-tools.md). Deferred multiplayer extraction:
-[backlog B-101](../backlog.md).
+[debug tools research](../research/kam-remake/debug-tools.md).
 
-**Goal.** Unblock the map editor and cut build time; not a full cleanup. Nothing changes for the player, so the phase
+**Goal.** Unblock the map editor, cut build time and make `Shell` small enough to work in; not a full cleanup of
+`World`. Nothing changes for the player, so the phase
 carries no version number.
 
 **Scope and order.**
@@ -20,8 +20,9 @@ carries no version number.
 | 1 | S1 | Screen contract in `Shell` (needs an ADR) |
 | 2 | A1 | Run paths out of `ApplicationOptions` |
 | 3 | S3 | `MatchLauncher` |
-| 4 | W1 | `TerrainState` behind the World facade |
-| 5 | W3 | Header diet: callers stop including `world.hpp` |
+| 4 | S2 | Multiplayer plumbing out of `Shell` into a `MultiplayerSession` (2 mechanical slices; the risk is the destruction order of the network members) |
+| 5 | W1 | `TerrainState` behind the World facade |
+| 6 | W3 | Header diet: callers stop including `world.hpp` |
 
 **Targeted World split.** Instead of the full split of the earlier plan, only `TerrainState` is extracted: the editor
 and the generator both mutate terrain, so it gets one owner and one dirty-rect rule. The header diet is the only seam
@@ -37,7 +38,6 @@ that reduces the rebuild cost (about 132 s per `world.hpp` touch). The other sta
 
 **Out of scope.**
 
-- S2, multiplayer extraction from `Shell`: backlog B-101, when `Shell` is next opened for network work.
 - W2, `WorldBuilder`: belongs to the editor phase and is designed with the own map format, since the format is its
   input.
 - A2 and A3: optional.
