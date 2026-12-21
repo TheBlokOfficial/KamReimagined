@@ -105,6 +105,11 @@ namespace kr::menu {
         tree.control(m_frame).box.y = postY;
     }
 
+    void ChatPanel::setTextActions(ui::UiTree& tree, bool enabled) {
+        tree.setMemoSelectable(m_memo, enabled);
+        m_recallHistory = enabled;
+    }
+
     void ChatPanel::showLatest(ui::UiTree& tree) {
         // The log may have been cleared or filled elsewhere since the memo last showed it.
         tree.setMemoText(m_memo, m_log->text());
@@ -287,11 +292,11 @@ namespace kr::menu {
                 if (!discarded) {
                     posted = post(tree, players, nowMs);
                 }
-            } else if (input.wasPressed(platform::Key::Up)) {
+            } else if (m_recallHistory && input.wasPressed(platform::Key::Up)) {
                 if (std::optional<std::string> older = m_log->historyOlder()) {
                     tree.setEditText(m_edit, std::move(*older));
                 }
-            } else if (input.wasPressed(platform::Key::Down)) {
+            } else if (m_recallHistory && input.wasPressed(platform::Key::Down)) {
                 if (std::optional<std::string> newer = m_log->historyNewer()) {
                     tree.setEditText(m_edit, std::move(*newer));
                 }

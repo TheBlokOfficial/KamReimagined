@@ -583,14 +583,15 @@ namespace kr::game {
         // The vote button was clicked since the last call, once.
         [[nodiscard]] bool takeVoteRequest() noexcept { return std::exchange(m_voteRequested, false); }
 
-        // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
+        // The Save field or a chat text control has keyboard focus, so game hotkeys are suspended.
         [[nodiscard]] bool textFocus() const noexcept {
-            return m_menuPage == MenuPage::Save || (m_chat && m_chat->editFocused(m_tree));
+            return m_menuPage == MenuPage::Save ||
+                   (m_chat && (m_chat->editFocused(m_tree) || m_chat->memoFocused(m_tree)));
         }
         // Whether a list with the keyboard focus is shown (the Load page's): its arrow and page keys then
         // belong to it, and the camera must not scroll or zoom with them.
         [[nodiscard]] bool listFocus() const noexcept { return m_menuPage == MenuPage::Load; }
-        // Edits the Save page's field with this frame's characters and keys; call before update().
+        // Supplies this frame's keys to the focused Save or chat control; call before update().
         void updateText(const platform::Input& input);
 
         // The name the Save page asked to save under since the last call, once; none when not asked. The
@@ -751,7 +752,7 @@ namespace kr::game {
         bool m_chatOpenShown = false;       // the panel was visible on the last showChat()
         std::uint64_t m_chatAddedShown = 0; // the log's addedCount() the memo shows
         int m_chatUnreadShown = -1;
-        std::optional<platform::Input> m_chatInput; // the frame's keys for the chat edit, see updateText()
+        std::optional<platform::Input> m_chatInput; // the frame's keys for the chat text control
         std::vector<ChatAction> m_chatActions;
         ui::HaltOverlay m_pause;
         ui::HaltOverlay m_hold; // made after the pause, so it draws over it

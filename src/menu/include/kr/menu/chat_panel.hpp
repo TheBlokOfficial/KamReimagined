@@ -70,6 +70,10 @@ namespace kr::menu {
             return tree.focusedEdit() == m_edit;
         }
         void focusEdit(ui::UiTree& tree) { tree.focusEdit(m_edit); }
+        // Whether the memo has keyboard focus for selection and copying.
+        [[nodiscard]] bool memoFocused(const ui::UiTree& tree) const { return tree.focusedMemo() == m_memo; }
+        // Enables memo selection and sent-text recall together. Lobby recall starts enabled on its own.
+        void setTextActions(ui::UiTree& tree, bool enabled);
 
         // Shows the log's lines and unsent text and scrolls the memo to the newest line, as on entering the
         // lobby.
@@ -93,8 +97,8 @@ namespace kr::menu {
         // height follows the spectators), and the recipient reset to All when it no longer exists (Team
         // without a team, Spectators for a non-spectator, a whisper to a player who left). Then handles this
         // frame's input: Enter in the edit posts it when ChatLog allows (`nowMs`, milliseconds, a monotonic
-        // clock), Up and Down browse the sent texts, a click on the button opens the recipient menu and a
-        // menu choice switches the mode. In external mode the accepted post is returned (the edit is
+        // clock), Up and Down browse sent texts when recall is enabled, a click opens the recipient menu and
+        // a menu choice switches the mode. In external mode the accepted post is returned (the edit is
         // cleared). Enter with a whisper to a player who left posts nothing: the panel shows that the player
         // is no longer connected, switches to All, clears the edit and keeps the text out of the history.
         [[nodiscard]] std::optional<Post> update(ui::UiTree& tree, const platform::Input& input,
@@ -117,6 +121,7 @@ namespace kr::menu {
         void appendLine(ui::UiTree& tree, std::string line);
 
         bool m_external = false;
+        bool m_recallHistory = true;
         Placement m_place;
         ChatLog* m_log;
         ChatLabels m_labels;
