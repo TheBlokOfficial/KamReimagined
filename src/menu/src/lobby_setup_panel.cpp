@@ -316,7 +316,6 @@ namespace kr::menu {
         if (preview.image.rgba.empty()) {
             return;
         }
-        m_locationColors = colors;
         for (std::size_t loc = 0; loc < locations.size() && loc < preview.starts.size(); ++loc) {
             const std::optional<content::MapPreviewTile>& start = preview.starts[loc];
             if (locations[loc].canBeHuman && start && (start->x != 0 || start->y != 0)) {
@@ -346,12 +345,12 @@ namespace kr::menu {
                 marker.team = 0;
                 continue;
             }
-            // A player who left his colour random has none yet, so his location keeps the map's.
+            // A player who left his colour random has none yet; Remake draws such a marker black.
             marker.color = holder->colorAbgr != 0
                                ? data::Rgb8{static_cast<std::uint8_t>(holder->colorAbgr & 0xFFU),
                                             static_cast<std::uint8_t>((holder->colorAbgr >> 8) & 0xFFU),
                                             static_cast<std::uint8_t>((holder->colorAbgr >> 16) & 0xFFU)}
-                               : m_locationColors[static_cast<std::size_t>(marker.location)];
+                               : data::Rgb8{0, 0, 0};
             marker.alpha = 255;
             marker.team = holder->team;
         }
