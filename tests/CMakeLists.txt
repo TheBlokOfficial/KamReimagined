@@ -301,6 +301,7 @@ kr_add_tests(content
         content/scenario_metrics_test.cpp
         content/save_file_test.cpp
         content/save_file_bounds_test.cpp
+        content/save_mutation_test.cpp
         content/start_snapshot_test.cpp
     DEPS render ai host)
 target_compile_definitions(kr_content_tests PRIVATE
@@ -325,6 +326,7 @@ set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DE
 kr_add_tests(server
     SOURCES
         server/lobby_server_test.cpp
+        server/serve_options_path_test.cpp
         server/soak_test.cpp)
 target_compile_definitions(kr_server_tests PRIVATE KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
 add_dependencies(kr_server_tests kam_reimagined_data)
