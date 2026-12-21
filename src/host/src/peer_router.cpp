@@ -286,6 +286,23 @@ namespace kr::host {
         m_votes.clear();
         m_dropRequests.clear();
         m_phase = RouterPhase::Lobby;
+        // A peer that connected while the room was closed waits to say whether it rejoins; with the room open
+        // again it is a joiner like any other, so it registers now, as a connect in the lobby would.
+        for (Member& member : m_members) {
+            if (!member.awaitingRejoin || member.closing) {
+                continue;
+            }
+            member.awaitingRejoin = false;
+            if (m_room.addPeer(*member.transport, member.id)) {
+                member.connectedMs = m_nowMs;
+                m_rtt.connected(member.id, m_nowMs);
+            } else {
+                member.closing = true;
+                member.transport->disconnect(member.id, disconnectData(m_room.banned(member.id)
+                                                                           ? net::DisconnectReason::Banned
+                                                                           : net::DisconnectReason::Closed));
+            }
+        }
     }
 
     bool PeerRouter::lose(net::PeerId peer, net::DisconnectReason reason) {

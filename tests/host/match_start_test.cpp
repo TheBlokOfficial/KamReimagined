@@ -203,6 +203,29 @@ TEST_CASE(
     CHECK(fixture.router.phase() == RouterPhase::Lobby);
 }
 
+TEST_CASE("router takes a peer that connected during the match as a joiner once the room reopens", "[host]") {
+    Fixture fixture;
+    fixture.start();
+    const auto& start = *fixture.room.matchStart();
+    Host host(kr::host::TurnScheduler(start.inputDelay, 0));
+    REQUIRE(fixture.router.startMatch(host, MatchSnapshot{}));
+    fixture.transport.feed(kGuest, MatchLoaded{.startId = start.startId});
+    fixture.transport.feed(kOther, MatchLoaded{.startId = start.startId});
+    fixture.router.poll(4100);
+    REQUIRE(fixture.router.phase() == RouterPhase::Match);
+
+    fixture.transport.feed(20, ReceivedKind::Connected);
+    fixture.router.poll(4200);
+    fixture.router.endMatch();
+    fixture.room.reopen(5);
+    fixture.transport.disconnected.clear();
+    fixture.transport.feed(20, LobbyJoin{.name = "Late"});
+    fixture.router.poll(4300);
+    CHECK(fixture.router.phase() == RouterPhase::Lobby);
+    CHECK(fixture.transport.disconnected.empty());
+    CHECK(fixture.transport.sentTo<JoinAccepted>(20).size() == 1);
+}
+
 TEST_CASE("router waits eight seconds for a rejoin and retires a replaced match link", "[host]") {
     Fixture fixture;
     const auto key = fixture.transport.sentTo<JoinAccepted>(kGuest).at(0).first.rejoinKey;
