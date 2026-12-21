@@ -10,15 +10,15 @@ full World split plan: [world-split assessment](../recon/world-split-recon/asses
 [sim.md](../architecture/sim.md). Current screen rules: [ADR-0024](../decisions/0024-main-menu.md). Overlay module:
 [debug tools research](../research/kam-remake/debug-tools.md).
 
-**Goal.** Unblock the map editor, cut build time and make `Shell` small enough to work in; not a full cleanup of
-`World`. Nothing changes for the player, so the phase
-carries no version number.
+**Goal.** Unblock the map editor, cut build time and make `Shell` small enough to work in. Phase 9 adds a main-menu
+entry with a placeholder editor page and screen, plus the transitions for opening the editor, launching a test match
+and returning. The editing tools belong to phase 10. Phase 9 carries no version number.
 
 **Scope and order.**
 
 | Step | Seam | What |
 |---|---|---|
-| 1 | S1 | Screen contract in `Shell` (needs an ADR) |
+| 1 | S1 | Screen contract in `Shell` |
 | 2 | A1 | Run paths out of `ApplicationOptions` |
 | 3 | S3 | `MatchLauncher` |
 | 4 | S2 | Multiplayer plumbing out of `Shell` into a `MultiplayerSession` (2 mechanical slices; the risk is the destruction order of the network members) |
@@ -32,7 +32,10 @@ that reduces the rebuild cost (about 132 s per `world.hpp` touch). The other sta
 **Requirements on the screen contract.**
 
 - It hosts an editor screen next to the menu and the match.
-- The editor's "play this map" and "open this map" go through `MatchLauncher`.
+- `OpenEditor` opens `EditorScreen` from the editor page with a request for a new map of the chosen size or an existing
+  map file and its kind.
+- `PlayMap` starts a single-player match from a saved map through `MatchLauncher` (`FromMap`). The match returns to the
+  suspended editor with the map open.
 - Every screen can host the toggle widget of the future `overlay` module (gizmo): always in the editor, in a match
   only behind a command-line flag, never in multiplayer. The module reads state only through views and produces a
   neutral draw list for the map renderer and the minimap.

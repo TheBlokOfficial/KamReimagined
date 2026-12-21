@@ -54,7 +54,7 @@ a rect and relabels the whole map when anything changed (`:70-75`).
 | Sim | Single writer path; passability current before any reader of the tick; no write after step 13 unsettled; no hashed or address-dependent order |
 | Renderer, seen view | Rect plus what changed (height, kind, object, overlay, field, deposit), once per tick, also for edits between ticks |
 | Pathfinding | Tiles around a changed vertex recomputed (a vertex touches 4 tiles); cheap when nothing changed |
-| Fog | Per-write "before" journal, cleared by the tick (unchanged) |
+| Fog | Per-write "before" journals with the existing live tick lifecycle |
 | Editor | Paint without a hand and without a running match; a rect to refresh at once; later undo and a whole-map replace (load or regenerate) |
 | AI (phase 12) | Capability map recomputed for the changed rect at a tick boundary |
 | Save and hash | Terrain bytes in the same position and order; dirty and passability are derived and journals are never state, but whether `pending` is empty enters the saved logistics flag (below) |
@@ -88,35 +88,53 @@ All three keep `Terrain` as the storage and its `visit`, so save and hash are un
 forgotten dirty mark no longer compiles.
 
 **A. Owner with one rect (recommended).** Members: `Terrain`, `PassabilityRules`, `PassabilityCache`, a `pending` rect (not
-yet in passability) and a `report` rect (not yet seen by consumers). Reads: `terrain()`, `view()`, `passability()`,
-`reported()`. Writes, each a no-op if the value is equal, each marking `pending` and `report`: `setHeight`, `setKind`,
-`setObject`, `setOverlay`, `setLock`, `setTileBase`, `setMineSite`, `setDeposit`, `setCropField`, `markField(tile)`.
-The mutator itself decides the `Object` bit (passability flags before and after), so `tree_growth.cpp:160` becomes the
-rule for every writer.
+yet settled at the legacy boundary) and a `report` rect (not yet seen by consumers). Reads: `terrain()`, `view()`,
+`passability()`, `reported()`. Data setters (`setHeight`, `setKind`, `setObject`, `setOverlay`, `setLock`,
+`setTileBase`, `setMineSite`, `setDeposit`, `setCropField`) skip equal values. `markField(tile)` is an explicit
+notification separate from those setters.
 
-**Which write marks what (hash-relevant).** A write marks `pending` exactly when today's code includes it into
-`m_tickDirty`: height, kind, overlay, field and deposit writes, and an object write only when its all-blocked or
-diagonal-blocked flag changes. Lock, tile-base and mine-site writes, and the immediate path, mark `report` only. The
-`Lock` bit goes to `report` only. Reason: `applyTerrainDirty` marks logistics for any non-empty `pending`
+**Which write marks what (hash-relevant).** Each call uses the legacy timing of its dirty mark. Deferred calls add their
+mark to both `pending` and `report` exactly where today's code includes it in `m_tickDirty`. This covers the legacy
+height, kind, overlay, field and deposit marks. The tree object path adds a deferred `Object` mark only when the
+all-blocked or diagonal-blocked flag changes (`tree_growth.cpp:151-164`). Other object writers keep their own timing,
+including the immediate refresh used by field work. Report-only calls add marks to `report` on committed changes and
+use the immediate refresh where needed. Lock, tile-base and mine-site marks are report-only, including the `Lock` bit.
+
+`World::setField` always adds the deferred `Field` mark when called by a successful `World::placeField`
+(`world_fields.cpp:86-131`), even when re-placing an identical mature crop. Keep the explicit `markField(tile)`
+unconditional where the legacy inclusion runs. This can change the saved and hashed logistics flag before the next
+tick even when crop data is equal. The temporary stage-object probe in `placeField` must leave no dirty marks after it
+restores the original object. A rejected placement leaves the cache, terrain report and deferred work as they were.
+
+`applyTerrainDirty` marks logistics for any non-empty `pending`
 (`world.cpp:1078-1087`), `m_logisticsDirty` decides whether the logistics pass runs in a tick and is saved and hashed
 (`world_save.cpp:164-167`); a lock write that reached `pending` (the first Stone hit, `world_houses.cpp:425-428`) would run
 the pass a tick early and change the hash. Changing this rule is a hash change and needs the owner.
 
-**Settling.** `settle()` updates passability over `pending` grown by one tile, clears `pending`, and marks logistics
-(`markLogisticsDirty`) whenever `pending` was non-empty, not on `PassabilityCache::update`'s return. `settleNow(rect)` is the
-immediate path of house and field writers: it updates `rect` only and leaves `pending` as it is (those writers run after
-trees and fields of the same tick have grown `pending`, `world.cpp:991-994`); step 13 settles `pending` in full. Immediate
-writers keep their own `markLogisticsDirty` calls. `visitFields` saves `m_logisticsDirty || !terrain.pending().empty()`,
-which equals today's `m_logisticsDirty || !m_tickDirty.empty()` because `settle()` sets `m_logisticsDirty` whenever it
-clears a non-empty `pending`.
+**Settling.** `settle()` updates passability over `pending` grown one tile to the top-left, clears `pending`, and marks
+logistics (`markLogisticsDirty`) whenever `pending` was non-empty, regardless of `PassabilityCache::update`'s return.
+`settleNow(rect)` updates its tile rect, including when `pending` is empty, and preserves `pending` for step 13. House
+and field writers use it after trees and fields of the same tick may have grown `pending` (`world.cpp:991-994`).
+Immediate writers keep their existing explicit `markLogisticsDirty` calls. For setup and detached authoring, lock,
+tile-base and any other cache-relevant report-only edit require an explicit `settleNow` over the affected tiles
+(or a full setup rebuild). This refresh adds neither deferred work nor a logistics mark.
 
-**Lifecycle.** `beginTick()` clears the journals; `endTick()` moves `report` to `last` and clears it; `finishSetup()` is
-`settle()` only (report stays for the next tick, as `world.hpp:260-265` promises); `markAllDirty()` is the load report and
-the report of a screen resume (the editor after a test match, see
-[screen-contract.md](screen-contract.md)). The assert becomes `pending.empty()` at tick end. `digStone`, `digOre`,
-`flattenTile` take `TerrainState&`. Editor and generator write through the same mutators, then call `settle()` and read
-`reported()`. Dirty granularity stays one rect, mask union; cleared by `endTick()` (or, outside a match, by the editor's
-`commit()`). Outside a tick the fog journals would grow with every editor write, so `commit()` also clears them.
+`visitFields` saves and hashes `m_logisticsDirty || !terrain.pending().empty()`. Before `finishSetup()` the deferred
+mark contributes through `pending`. After `finishSetup()` it contributes through `m_logisticsDirty`, which
+`settle()` sets when it clears non-empty `pending`. Both windows preserve today's
+`m_logisticsDirty || !m_tickDirty.empty()` (`world_save.cpp:160-167`), and load restores the saved flag.
+
+**Lifecycle.** `beginTick()` clears the journals. `endTick()` publishes and clears `report`. `finishSetup()` calls
+`settle()` and retains the report for the first tick (`world.hpp:260-265`). The assert becomes `pending.empty()` at
+tick end. `digStone`, `digOre` and `flattenTile` take `TerrainState&`. Editor and generator write through the same
+mutators and refresh the cache as described above. The detached editor's `commit()` consumes the bounding report
+and clears the terrain tile and vertex journals, and the World field journal wherever authoring mutates crop fields.
+Live simulation keeps its tick journal lifecycle.
+
+`markAllDirty()` publishes the whole-map report immediately through `lastTerrainDirty()` after load
+(`world_save.cpp:557-560`). On editor resume after a test match, the screen rebinds the shared renderer with
+`setTerrain` using the editor's terrain and look, and publishes and consumes the whole-map report once without a
+simulation tick. See [screen-contract.md](screen-contract.md).
 **B. Owner with a change list.** As A, but `report` is a list of `{rect, mask}` records in write order, merged only when
 the list exceeds a cap (about 8), drained by the owner at the same points. Gains: a far-apart pair of edits does not
 dirty everything between them; the list can carry an old value for editor undo. Costs: every consumer (renderer, seen
@@ -131,17 +149,17 @@ rect to chunk-run; the most code of the three.
 | Determinism | state untouched, derived rect only | same | same, iteration by index |
 | Modularity (overview.md) | `sim` only, consumers keep one type | consumers loop | renderer API changes |
 | Testability | one rect to assert | list order, overflow merge | bitmap and run extraction |
-| Performance | worst case a large rect on scattered edits; passability relabels the whole map per settle anyway (`walk_connect.hpp:72-73`) | better on scattered edits | best, more bookkeeping |
+| Performance | worst case a large rect on scattered edits; changed passability can also trigger a whole-map relabel | better on scattered edits | best, more bookkeeping |
 | Simplicity | smallest, about 1 slice | +0.5 slice | +1 slice |
 | Editor fit | brush strokes are local, whole-map replace is full anyway | good (undo) | good |
 
-Unverified: how often a real match produces a scattered rect (no measurement was made); the argument against B and C is
-that a bounding rect costs at most one full-map refresh, which load, regenerate and replace already cost. The bigger cost
-does not depend on the rect: every non-empty settle relabels the whole map (`walk_connect.hpp:72-73`), so the editor
-settles and commits once per frame, not per brush sample. **Measure** in the slice that adds `TerrainState`'s settle, on a
-1024 and a 256 map: `PassabilityCache::update` with a 3x3 rect, and `TerrainRenderer::update` with a full-map rect. If
-either is above about 4 ms, the editor keeps a stroke local and settles on mouse-up; B is not the remedy, as the relabel
-cost stays the same with a change list.
+**Unverified.** The frequency of scattered edits in a real match is unmeasured. A bounding rect costs at most one
+full-map refresh, which load, regenerate and replace already pay. The editor batches brush samples and settles and
+commits once per frame. In the slice that adds `TerrainState`'s settle, measure `PassabilityCache::update` on a 3x3 rect
+and `TerrainRenderer::update` on the full map, at both 256 and 1024 map sizes. Time a 3x3 update that changes passability
+flags or diagonal blocking and returns true, triggering the full-map relabel, separately from a no-op update over
+the same rect (`walk_connect.hpp:70-75`). If either passability or renderer cost exceeds about 4 ms, the editor
+keeps a stroke local and settles on mouse-up. A report change list leaves the relabel cost as it is.
 
 ## Recommendation
 
@@ -164,18 +182,26 @@ the mutators: `m_trees`, `m_fallingTrees`, `m_fields`, growth wheels and `m_fiel
   terrain-edit scenario; they are equal after W1, including a save and load at a mid tick, and the schema fingerprint is
   unchanged (`saves.md:68-79`). The writers that today skip the rect (tree objects without a passability change, field
   stage objects, Stone-phase locks, completion and rubble, plan fencing, digging and flattening, edit commands) run in it.
-- **Saved logistics flag:** writes then save without `finishSetup`, and writes, `finishSetup`, then save: both files are
-  byte-equal to `main`'s. A Stone-phase hit with no other change leaves `m_logisticsDirty` as on `main`.
+- **Saved logistics flag:** before the first tick, compare saves to `main` byte for byte both after setup writes and
+  after those same writes followed by `finishSetup()`. With logistics initially clean, re-place an identical mature
+  crop between ticks and check the deferred `Field` mark and saved and hashed logistics flag before the next tick.
+  A Stone-phase hit with no other change leaves `m_logisticsDirty` as on `main`.
 - **Incremental equals rebuild:** after a seeded sequence of writes of every kind and `settle()`, `PassabilityCache` equals
   a fresh `rebuild` over the same terrain and crop tiles, including a vertex on the map's edge; a vertex change recomputes
   tiles x-1..x, y-1..y (Observable, Remake `KM_Terrain.pas:760`). A mid-tick `settleNow` followed by step 13 gives a cache
-  equal to `rebuild`.
+  equal to `rebuild`. Isolate lock and tile-base edits that affect passability. Their immediate refresh matches a
+  rebuild with empty `pending` and leaves logistics clean. Repeat with an unrelated deferred rect and verify that
+  the refresh preserves it for the later settle.
 - **No unsettled write:** a write after step 13 without `settleNow` fails the tick-end check; a no-op write reports
-  nothing; an object that does not change passability sets no `Object` bit and leaves `pending` empty.
-- **Report window:** setup writes before the first tick appear once in the first tick's report; a load and a screen
-  resume report the whole map; two ticks without writes report empty.
-- **Fog journals:** cleared at tick start, drained at the end; after 10 000 editor writes with `commit()` their size is
-  bounded.
+  nothing when the call has no explicit legacy mark. A tree object change that leaves passability flags equal sets no
+  `Object` bit and leaves `pending` empty. A rejected field placement whose stage-object probe differs from the original
+  object restores it and leaves both dirty rects and the cache as they were.
+- **Report window:** setup writes before the first tick appear once in the first tick's report with and without a
+  separate `finishSetup()`. The whole map is visible through `lastTerrainDirty()` immediately after load. Editor
+  resume rebinds the shared renderer and consumes one whole-map report without ticking. Two ticks without writes
+  report empty.
+- **Fog journals:** cleared at tick start and drained at the end. After 10 000 detached editor writes with `commit()`,
+  including edits to crop fields, the terrain tile and vertex journals and the World field journal are bounded.
 - **Determinism:** same seed and commands give the same hash with settle called at different times between ticks (setup).
 
 ## Decisions of the owner (21.12)
