@@ -54,7 +54,7 @@ Powtórki działają tylko na tym samym buildzie, więc model aktorów (B-085) n
 | 8.5 Serwer dedykowany, jeden mecz na proces (Linux w B-096) | 0041 | 7/7 | ✓ |
 | 8.6 Beacon LAN | [0045](decisions/0045-lan-beacon.md), [0046](decisions/0046-lan-details.md) | 9/9 | ✓ |
 | 8.8 Powrót do gry | [0047](decisions/0047-match-reconnect.md) | 5/5 | ✓ |
-| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 10/12 | w toku |
+| 8.9 Zapis MP, głosowanie o powrót do lobby | [0048](decisions/0048-mp-save-and-lobby-return.md) | 11/12 | w toku |
 | 8.10 Czat w meczu: jedna historia z lobby, komunikaty systemowe jako linie czatu | [0049](decisions/0049-match-chat.md) | 4/7 | w toku |
 
 ## Plasterki
@@ -64,7 +64,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 8.9i | 8.9 | Serwer dedykowany: `paused` z głosowania i powrót ([§9](design/mp-save-lobby.md#89i-dedicated-server)) | 800/400 | | | |
 | 8.9j | 8.9 | Start bez nieobecnych zapisanych graczy (`sim`; najpierw badanie Remake i mapowanie w sesji Claude, inne narzędzie tu staje) ([§9](design/mp-save-lobby.md#89j-absent-saved-humans)) | ? | | | |
 | 8.10b2 | 8.10 | game+menu: dostarczanie linii w meczu, szept z nazwą celu, linia 1025 | 500/220 | | | |
 | 8.10c | 8.10 | Panel czatu w meczu (po b2, c0, c1) | 800/450 | | | |
