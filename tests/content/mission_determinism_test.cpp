@@ -5,6 +5,7 @@
 // and serfs placed by the script, with fields and roads (hand 1 and 2 hold their own towns and groups).
 // Without commands the player's hand would mostly idle, so a fixed script of plans and orders is issued at
 // fixed ticks through World::enqueue, the path a click takes.
+#include "mission_golden_hashes.hpp"
 #include "scenario_support.hpp"
 #include "test_logger.hpp"
 
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iterator>
 #include <limits>
@@ -45,17 +47,25 @@ namespace {
     using kr::sim::TilePos;
 
     constexpr std::uint64_t kSeed = 20240229;
-    constexpr std::uint32_t kTicks = 9000;   // 15 in-game minutes at 10 ticks per second
+    constexpr std::uint32_t kTicks = 20000;
     constexpr std::uint32_t kHashEvery = 50; // a hash every 5 in-game seconds
-    constexpr std::uint32_t kSaveAt = kTicks / 2;
+    constexpr std::uint32_t kMissionHashEvery = 100;
+    constexpr std::uint32_t kSaveAt = 4500;
     constexpr std::uint32_t kSplitAt = 1500;
     constexpr std::uint32_t kLinkAt = 6000;
     constexpr std::uint8_t kStoreType = 11; // houses.json ids
     constexpr std::uint8_t kFarmType = 8;
-    constexpr std::uint8_t kWoodcutterType = 9;
+    constexpr std::uint8_t kCoalMineType = 3;
     constexpr std::uint8_t kQuarryType = 14;
     constexpr std::uint8_t kSchoolType = 13;
+    constexpr std::uint8_t kStablesType = 12;
     constexpr std::uint8_t kPlayerHand = 0;
+    constexpr std::uint8_t kMiner = 2;
+    constexpr std::uint8_t kStonemason = 10;
+    constexpr std::uint8_t kStone = 1;
+    constexpr std::uint8_t kCoal = 5;
+    constexpr std::uint8_t kCorn = 9;
+    constexpr std::uint32_t kTrainAt = 9000;
 
     struct ScheduledCommand {
         std::uint32_t tick = 0;
@@ -64,6 +74,19 @@ namespace {
     };
 
     using Hashes = std::map<std::uint32_t, std::uint64_t>;
+
+    void requireMissionGoldens(const Hashes& hashes, std::size_t first) {
+        const auto& expected = kr::content::testing::kMissionGoldenHashes;
+        static_assert(expected.size() == kTicks / kMissionHashEvery);
+        REQUIRE(hashes.size() == expected.size() - first);
+        for (std::size_t i = first; i < expected.size(); ++i) {
+            const auto tick = static_cast<std::uint32_t>(i + 1) * kMissionHashEvery;
+            CAPTURE(tick);
+            const auto sample = hashes.find(tick);
+            REQUIRE(sample != hashes.end());
+            REQUIRE(sample->second == expected[i]);
+        }
+    }
 
     fs::path missionPath() {
         return fs::path(std::getenv("KR_KAM_REMAKE_DIR")) / "Campaigns" / "The Shattered Kingdom" / "TSK04" /
@@ -95,36 +118,40 @@ namespace {
         REQUIRE_FALSE(stores.empty());
         const TilePos store = stores.front();
         const auto at = [&](std::int32_t dx, std::int32_t dy) { return TilePos{store.x + dx, store.y + dy}; };
-        // Candidate places around the storehouse: a refused plan changes nothing, which is as deterministic
-        // as an accepted one; the test reports how many were placed.
-        struct Candidate {
-            std::uint8_t type;
-            std::int32_t dx;
-            std::int32_t dy;
+        const auto place = [&](std::uint32_t tick, std::uint8_t type, TilePos tile) {
+            script.push_back({tick, kPlayerHand, kr::sim::PlaceHousePlan{type, tile.x, tile.y}});
         };
-        const std::vector<Candidate> candidates{
-            {kWoodcutterType, 5, -3}, {kQuarryType, -6, -4}, {kSchoolType, 6, 3},
-            {kWoodcutterType, -5, 4}, {kQuarryType, 0, 6},   {kSchoolType, -9, 0},
+        const auto road = [&](std::uint32_t tick, TilePos where) {
+            script.push_back({tick, kPlayerHand, kr::sim::AddFieldPlan{kr::sim::PlanKind::Road, where}});
         };
-        std::uint32_t tick = 20;
-        for (const Candidate& c : candidates) {
-            const TilePos where = at(c.dx, c.dy);
-            script.push_back({tick, kPlayerHand, kr::sim::PlaceHousePlan{c.type, where.x, where.y}});
-            // A road from the store's door toward the plan, one tile per step along both axes.
-            const std::int32_t stepX = c.dx > 0 ? 1 : -1;
-            const std::int32_t stepY = c.dy > 0 ? 1 : -1;
-            for (std::int32_t x = 0; x != c.dx; x += stepX) {
-                script.push_back(
-                    {tick + 1, kPlayerHand, kr::sim::AddFieldPlan{kr::sim::PlanKind::Road, at(x, 1)}});
-            }
-            for (std::int32_t y = 1; y != c.dy + 1; y += stepY) {
-                script.push_back(
-                    {tick + 2, kPlayerHand, kr::sim::AddFieldPlan{kr::sim::PlanKind::Road, at(c.dx, y)}});
-            }
-            tick += 400;
+        // Connect each door to the store road so serfs can bring building materials to the dig sites.
+        place(20, kSchoolType, at(1, 4));
+        place(1000, kQuarryType, at(4, 6));
+        place(1700, kCoalMineType, at(-8, 12));
+        for (int x = 0; x <= 2; ++x) {
+            road(21, at(x, 1));
+        }
+        for (int y = 2; y <= 7; ++y) {
+            road(21, at(2, y));
+        }
+        for (int x = 0; x < 2; ++x) {
+            road(21, at(x, 5));
+        }
+        for (int x = 3; x <= 4; ++x) {
+            road(1001, at(x, 7));
+        }
+        for (int x = -11; x < 2; ++x) {
+            road(1701, at(x, 7));
+        }
+        for (int y = 8; y <= 13; ++y) {
+            road(1701, at(-11, y));
+        }
+        for (int x = -10; x <= -9; ++x) {
+            road(1701, at(x, 13));
         }
         // Every group walks a few tiles and back, on its owner's order.
         std::uint32_t orderTick = 100;
+        bool sentScout = false;
         world.groups().forEach([&](auto id, const kr::sim::Group& group) {
             if (group.members.empty()) {
                 return;
@@ -134,6 +161,11 @@ namespace {
             script.push_back({orderTick, group.owner, kr::sim::OrderGroupWalk{id, out, std::nullopt}});
             script.push_back(
                 {orderTick + 600, group.owner, kr::sim::OrderGroupWalk{id, leader.tile, std::nullopt}});
+            // The coal site's footprint must be explored before the hand can plan it.
+            if (!sentScout && group.owner == kPlayerHand) {
+                script.push_back({1000, kPlayerHand, kr::sim::OrderGroupWalk{id, at(-9, 11), std::nullopt}});
+                sentScout = true;
+            }
             orderTick += 37;
         });
 
@@ -199,6 +231,11 @@ namespace {
             issue(2500, kr::sim::SetClosedForWorker{farmId});
             issue(6200, kr::sim::SetClosedForWorker{farmId});
         }
+        world.houses().forEach([&](auto id, const kr::sim::House& house) {
+            if (house.owner == kPlayerHand && house.type == kStablesType) {
+                issue(17000, kr::sim::DemolishHouse{id});
+            }
+        });
         // Issued at the save tick itself, so they are still in the queue when the world is saved.
         issue(kSaveAt, kr::sim::SetWareDistribution{0, 1, 3});
         issue(kSaveAt, kr::sim::SetHouseAccept{storeId, 2, false, false});
@@ -210,17 +247,24 @@ namespace {
         return script;
     }
 
-    // Issues the script's commands due at `tick` (the save tick's go through issueAtSave instead).
+    // At the training tick, the school has a runtime ID from the construction orders.
     void issueDue(kr::sim::World& world, const std::vector<ScheduledCommand>& script, std::uint32_t tick) {
         for (const ScheduledCommand& item : script) {
             if (item.tick == tick) {
                 world.enqueue(item.hand, item.command);
             }
         }
+        if (tick == kTrainAt) {
+            world.houses().forEach([&](auto id, const kr::sim::House& house) {
+                if (house.owner == kPlayerHand && house.type == kSchoolType) {
+                    world.enqueue(kPlayerHand, kr::sim::SchoolEnqueue{id, kStonemason, 1, 0});
+                    world.enqueue(kPlayerHand, kr::sim::SchoolEnqueue{id, kMiner, 1, 0});
+                }
+            });
+        }
     }
 
-    // Ticks the world to `until`, issuing the script's commands due at each tick and recording the hash after
-    // every kHashEvery-th tick. The schedule is by tick, so a run resumed after a load issues the same.
+    // Orders use the world's tick so loading a checkpoint does not change when they run.
     void runTo(kr::sim::World& world, const std::vector<ScheduledCommand>& script, std::uint32_t until,
                Hashes& hashes) {
         while (world.tickCount() < until) {
@@ -229,7 +273,7 @@ namespace {
                 issueDue(world, script, world.tickCount());
             }
             world.tick();
-            if (world.tickCount() % kHashEvery == 0) {
+            if (world.tickCount() % kMissionHashEvery == 0) {
                 hashes[world.tickCount()] = kr::content::testing::stateHash(world);
             }
         }
@@ -266,20 +310,25 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     runTo(worldA, script, kSaveAt, hashesA);
     const std::size_t groupsAtSave = worldA.groups().size();
     issueDue(worldA, script, kSaveAt);
-    hashesA[kSaveAt] = kr::content::testing::stateHash(worldA); // the queue is part of the hash
+    const auto queuedHash = kr::content::testing::stateHash(worldA);
     const std::size_t pendingAtSave = worldA.pendingCommands().size();
     REQUIRE(pendingAtSave >= 4);
     const std::vector<std::byte> savedA = kr::content::testing::saveToMemory(worldA);
     runTo(worldA, script, kTicks, hashesA);
-    REQUIRE(hashesA.size() == kTicks / kHashEvery);
-    // The run did real work: the script's plans became sites or houses and the world did not sit still.
+    requireMissionGoldens(hashesA, 0);
+    CHECK(queuedHash != hashesA.at(kSaveAt));
+    const auto& stats = worldA.handStats(kPlayerHand);
+    REQUIRE(stats.housesBuilt > 0);
+    REQUIRE(stats.housesSelfDemolished > 0);
+    REQUIRE(stats.waresProduced[kStone] > 0);
+    REQUIRE(stats.waresProduced[kCoal] > 0);
+    REQUIRE(stats.waresProduced[kCorn] > 0);
     CHECK(worldA.houses().size() > housesAtStart);
-    CHECK(hashesA.at(kSaveAt) != hashesA.at(kHashEvery));
+    CHECK(hashesA.at(kSaveAt) != hashesA.at(kMissionHashEvery));
     CHECK(hashesA.at(kTicks) != hashesA.at(kSaveAt));
-    // The split made a group before the save and the link took one away after it (ui-gaps.md section 1).
+    // The checkpoint contains the extra group from the split, and the resumed script links it again.
     CHECK(groupsAtSave > groupsAtStart);
     CHECK(worldA.groups().size() < groupsAtSave);
-    // A distribution value set by a command stays (economy-g5-market-panel.md R2).
     CHECK(worldA.wareDistribution(kPlayerHand, 1, 0) == 2);
 
     // Run B: the same mission, seed and commands from the start.
@@ -287,23 +336,23 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     Hashes hashesB;
     runTo(worldB, script, kSaveAt, hashesB);
     issueDue(worldB, script, kSaveAt);
-    hashesB[kSaveAt] = kr::content::testing::stateHash(worldB);
+    CHECK(kr::content::testing::stateHash(worldB) == queuedHash);
     runTo(worldB, script, kTicks, hashesB);
     INFO("run B: first differing tick " << firstDifference(hashesA, hashesB));
     CHECK(hashesB == hashesA);
 
-    // Run C: A's world at the half, saved, loaded into a fresh world, saved again, then run on.
+    // Run C: A's queued checkpoint, loaded into a fresh world and run to the end.
     kr::sim::World worldC = loadMission();
     REQUIRE(kr::sim::loadWorld(savedA, worldC) == kr::core::ReadError::None);
     CHECK(worldC.tickCount() == kSaveAt);
     CHECK(worldC.pendingCommands().size() == pendingAtSave);
-    CHECK(kr::content::testing::stateHash(worldC) == hashesA.at(kSaveAt));
+    CHECK(kr::content::testing::stateHash(worldC) == queuedHash);
     CHECK(kr::content::testing::saveToMemory(worldC) == savedA);
     Hashes hashesC;
     runTo(worldC, script, kTicks, hashesC);
-    INFO("run C: first differing tick " << firstDifference(hashesC, hashesA, kSaveAt));
-    CHECK(firstDifference(hashesC, hashesA, kSaveAt) == 0);
-    CHECK(hashesC.size() == (kTicks - kSaveAt) / kHashEvery);
+    INFO("run C: first differing tick " << firstDifference(hashesA, hashesC, kSaveAt + 1));
+    CHECK(firstDifference(hashesA, hashesC, kSaveAt + 1) == 0);
+    requireMissionGoldens(hashesC, kSaveAt / kMissionHashEvery);
     CHECK(kr::content::testing::saveToMemory(worldC) == kr::content::testing::saveToMemory(worldA));
 }
 

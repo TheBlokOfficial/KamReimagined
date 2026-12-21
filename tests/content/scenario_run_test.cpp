@@ -1,4 +1,5 @@
 #include "scenario_support.hpp"
+#include "terrain_edit_golden_hashes.hpp"
 #include "test_logger.hpp"
 
 #include <kr/content/command_loop.hpp>
@@ -187,6 +188,56 @@ TEST_CASE("local terrain edits reject an unknown terrain kind during load", "[ga
     REQUIRE_FALSE(loaded.ok());
     CHECK(loaded.error.find("orders[0].setVertexKind.kind") != std::string::npos);
     CHECK(loaded.error.find("unknown terrain kind 'unknown_kind'") != std::string::npos);
+}
+
+TEST_CASE("local terrain edits preserve the world trace across a save", "[game][scenario][determinism]") {
+    using kr::content::testing::kTerrainEditHashes;
+    using kr::content::testing::loadFromMemory;
+    using kr::content::testing::loadTestScenario;
+    using kr::content::testing::saveToMemory;
+    using kr::content::testing::stateHash;
+    constexpr std::uint32_t stride = 100;
+    constexpr std::uint32_t saveAt = 2400;
+    constexpr std::uint32_t endAt = 4800;
+    static_assert(kTerrainEditHashes.size() == endAt / stride);
+    auto original = loadTestScenario("local/terrain_edits");
+    kr::content::ScenarioRun run(original);
+    run.start();
+
+    std::size_t next = 0;
+    const auto sample = [&](const kr::sim::World& world) {
+        if (world.tickCount() % stride == 0) {
+            const auto tick = world.tickCount();
+            CAPTURE(tick);
+            REQUIRE(next < kTerrainEditHashes.size());
+            REQUIRE(tick == (next + 1) * stride);
+            REQUIRE(stateHash(world) == kTerrainEditHashes[next]);
+            ++next;
+        }
+    };
+    const auto initialVine = original.world.terrain().objectAt(1, 0);
+    bool vineChanged = false;
+    const auto observe = [&](const kr::sim::World& world) {
+        vineChanged |= world.terrain().objectAt(1, 0) != initialVine;
+        sample(world);
+    };
+    run.advance(saveAt, observe);
+    REQUIRE(original.world.pendingCommands().empty());
+    const auto saved = saveToMemory(original.world);
+    run.advance(endAt - saveAt, observe);
+    REQUIRE(next == kTerrainEditHashes.size());
+    REQUIRE(vineChanged);
+
+    auto resumed = loadTestScenario("local/terrain_edits");
+    loadFromMemory(saved, resumed);
+    REQUIRE(resumed.world.tickCount() == saveAt);
+    CHECK(stateHash(resumed.world) == kTerrainEditHashes[saveAt / stride - 1]);
+    CHECK(saveToMemory(resumed.world) == saved);
+    next = saveAt / stride;
+    kr::content::ScenarioRun resumedRun(resumed);
+    resumedRun.advance(endAt - saveAt, sample);
+    CHECK(next == kTerrainEditHashes.size());
+    CHECK(saveToMemory(resumed.world) == saveToMemory(original.world));
 }
 
 TEST_CASE("a resumed run starts at the first order not yet due", "[game][scenario]") {
