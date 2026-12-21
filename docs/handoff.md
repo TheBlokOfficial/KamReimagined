@@ -1,10 +1,14 @@
-# Session 206 handover: phase 8 audit and closure
+# Session 207 handover: phase 9 start
 
 **Traps.** Game processes launched from the same installation share `SavesMP`. Use separate installations or machines
 when checking multiplayer saves.
 
-**Start with.** Audit phase 8 from the marker in [status.md](status.md#audyt), then close the phase by the checklist in
-[terrain-and-closure.md](recon/phase9-recon/terrain-and-closure.md#b-phase-8-closure): fixes and a full check, the
-changelog gaps, `[0.4.0]` with the version bump and tag `v0.4.0` in one commit, and the status row.
+**Start with.** Phase 9 (core) with the owner: settle what the phase actually does from
+[core-split.md](design/core-split.md) and [core-files.md](recon/phase9-recon/core-files.md), write the ADR amending
+ADR-0034 (phase numbers 9–13), then cut the work into mapped slices in [status.md](status.md). The owner may hand the
+slices to another agent engine, so each slice must stand on its own brief; the owner decides who runs it.
 
-To resume, use `audyt fazy 8`.
+**Open with the owner.** In-game check of 0.4.0: a guest save made at the very start of a match resumes and runs; a
+defeated host opening the statistics does not pause a guest still playing.
+
+To resume, use `faza 9`.

@@ -12,6 +12,7 @@
 ## Language
 
 Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
+Messenger style: short messages, no report on every turn; the long report only at the end (owner, 21.12).
 
 ## Workflow
 
