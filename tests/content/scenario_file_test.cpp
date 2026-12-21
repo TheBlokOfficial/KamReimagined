@@ -786,6 +786,22 @@ TEST_CASE("scenario file: a handLeft order takes a hand number and neither group
     expectError(halt, R"({ "tick": 30, "handLeft": "1" })", "orders[4].handLeft");
 }
 
+TEST_CASE("scenario file: a handAbsent order takes a hand number and neither group nor hand",
+          "[data][scenario]") {
+    const std::string halt = R"({ "tick": 30, "group": "west", "halt": true })";
+    const auto good = parseScenario(replaced(kExample, halt, R"({ "tick": 30, "handAbsent": 2 })"));
+    INFO(good.error.toString());
+    REQUIRE(good.ok());
+    const auto& order = good.scenario.orders[4];
+    CHECK(order.kind == ScenarioOrderKind::HandAbsent);
+    CHECK(order.leftTarget == 2);
+    CHECK_FALSE(order.hand.has_value());
+
+    expectError(halt, R"({ "tick": 30, "hand": 0, "handAbsent": 1 })",
+                "a handAbsent order is given with neither group nor hand");
+    expectError(halt, R"({ "tick": 30, "handAbsent": 256 })", "orders[4].handAbsent");
+}
+
 TEST_CASE("scenario file: a surrender order is a hand order given as true", "[data][scenario]") {
     const std::string halt = R"({ "tick": 30, "group": "west", "halt": true })";
     const auto good =

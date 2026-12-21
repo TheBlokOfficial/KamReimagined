@@ -273,6 +273,15 @@ namespace kr::sim {
     // and units left in place; a hand already Won or Lost keeps its outcome. The only outcome a player
     // decides himself; it names no hand, so a peer can surrender only the hand the host stamps on it.
     struct Surrender {};
+    // A loaded multiplayer save started without a player for `target`, a saved human hand. The hand stays
+    // as saved, with its houses, units and outcome, and nobody gives it orders; from this command's tick on
+    // every goal of another hand whose condition names `target` counts as satisfied, so the others neither
+    // need to defeat an opponent who is not there nor lose through them (World::handAbsent). Only the
+    // match's host issues it, with kNoHand, when the resumed match starts; a target outside kMaxPlayers or
+    // an AI hand is dropped.
+    struct HandAbsent {
+        std::uint8_t target = 0;
+    };
 
     // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
     // appended.
@@ -283,10 +292,11 @@ namespace kr::sim {
                      SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
                      SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
                      SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink, HandLeft,
-                     Surrender>;
+                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink, HandLeft, Surrender,
+                     HandAbsent>;
 
-    // The hand of a command enqueued without one (terrain edits, the host's HandLeft); no player has it.
+    // The hand of a command enqueued without one (terrain edits, the host's HandLeft and HandAbsent); no
+    // player has it.
     inline constexpr std::uint8_t kNoHand = 255;
 
     // A command with the hand that issued it, as queued, replayed and sent in lockstep.

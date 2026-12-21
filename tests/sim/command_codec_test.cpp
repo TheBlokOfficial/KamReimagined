@@ -128,6 +128,7 @@ namespace {
                                                 .target = EntityId<Group>{.slot = 319, .generation = 23}}},
             {.hand = kr::sim::kNoHand, .command = kr::sim::HandLeft{.target = 26}},
             {.hand = 31, .command = kr::sim::Surrender{}},
+            {.hand = kr::sim::kNoHand, .command = kr::sim::HandAbsent{.target = 27}},
         };
     }
 
@@ -217,6 +218,7 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
            link.target == EntityId<Group>{.slot = 319, .generation = 23}));
     CHECK(std::get<kr::sim::HandLeft>(decoded->at(35).command).target == 26);
     CHECK(std::holds_alternative<kr::sim::Surrender>(decoded->at(36).command));
+    CHECK(std::get<kr::sim::HandAbsent>(decoded->at(37).command).target == 27);
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

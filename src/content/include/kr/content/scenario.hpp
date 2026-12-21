@@ -76,7 +76,7 @@ namespace kr::content {
 
     // Queues every order from `cursor` on whose tick is the world's tickCount(), in file order, each as
     // World::enqueue(owner hand of its group, ...): the same source and gate as a player's click; a
-    // `handLeft` order is queued with sim::kNoHand, as the match host issues it. `cursor` is
+    // `handLeft` or `handAbsent` order is queued with sim::kNoHand, as the match host issues it. `cursor` is
     // the index of the next order and moves past the queued ones. An order whose group is gone, or whose
     // target is gone or of the wrong kind, is skipped without an error, like a click on a target that no
     // longer exists. An order already past (tick < tickCount()) is skipped too; resuming with

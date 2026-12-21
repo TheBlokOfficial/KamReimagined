@@ -14,7 +14,8 @@ namespace kr::host {
         return std::holds_alternative<sim::SetVertexHeight>(command) ||
                std::holds_alternative<sim::AdjustVertexHeight>(command) ||
                std::holds_alternative<sim::SetVertexKind>(command) ||
-               std::holds_alternative<sim::HandLeft>(command);
+               std::holds_alternative<sim::HandLeft>(command) ||
+               std::holds_alternative<sim::HandAbsent>(command);
     }
 
     void Host::addPeer(net::Transport& transport, net::PeerId peer, std::uint8_t hand, bool paced,

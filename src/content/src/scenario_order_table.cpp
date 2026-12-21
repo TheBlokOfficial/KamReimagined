@@ -542,6 +542,12 @@ namespace kr::content {
             return sim::Surrender{};
         }
 
+        // Stands in for the match host starting a saved match without the hand's player, so it is issued with
+        // no hand, as the host does.
+        Cmd handAbsentCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
+            return sim::HandAbsent{.target = order.leftTarget};
+        }
+
         // Resolve functions: the names in the order to ids; a failure names the order's member.
 
         std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
@@ -622,7 +628,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 32> kOrders{{
+        constexpr std::array<OrderDescriptor, 33> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -659,6 +665,7 @@ namespace kr::content {
             {"kill", Kind::Kill, false, parseKill, killCommand},
             {"handLeft", Kind::HandLeft, false, parseHandLeft, handLeftCommand},
             {"surrender", Kind::Surrender, true, parseFlag, surrenderCommand},
+            {"handAbsent", Kind::HandAbsent, false, parseHandLeft, handAbsentCommand},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -670,7 +677,7 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::Surrender) + 1);
+        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::HandAbsent) + 1);
 
     }
 
