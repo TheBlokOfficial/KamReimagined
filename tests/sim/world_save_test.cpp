@@ -381,6 +381,7 @@ namespace {
         SaveVersion{91, 0xA6CE'CEEE'B664'4582ULL}, // OrderGroupFeed hungryOnly (enemy-ai S4c)
         SaveVersion{92, 0x0890'6CE3'928F'792BULL}, // DefeatHand command (8.2a)
         SaveVersion{93, 0x0056'B746'F021'A20FULL}, // HandLeft (was DefeatHand) and Surrender commands (8.2r1)
+        SaveVersion{94, 0x7A5D'DE30'2DCC'939CULL}, // World m_absentHands and HandAbsent command (8.9j-a)
     };
 }
 
@@ -755,6 +756,48 @@ TEST_CASE("Goals and hand outcomes are saved, loaded and hashed (ADR-0025)", "[s
     CHECK(stateHash(decided) == stateHash(world));
     decided.tick(); // a decided hand is not judged again
     CHECK(std::ranges::count(decided.lastEvents(), kr::sim::WorldEvent{kr::sim::HandWon{1}}) == 0);
+}
+
+TEST_CASE("An absent hand is saved, loaded and hashed, and the same commands give the same state",
+          "[sim][save]") {
+    const auto absentWorld = [] {
+        World world = makeWorld();
+        REQUIRE_FALSE(world.insertBuiltHouse(0, 0, 14, 14).empty());
+        world.setHandController(2, kr::sim::HandController::Ai);
+        world.enqueue(kr::sim::HandAbsent{.target = 1});
+        world.enqueue(kr::sim::HandAbsent{.target = 2});   // an AI hand is never absent
+        world.enqueue(kr::sim::HandAbsent{.target = 200}); // no such hand
+        world.tick();
+        return world;
+    };
+    World world = absentWorld();
+    CHECK(world.handAbsent(1));
+    CHECK_FALSE(world.handAbsent(0));
+    CHECK_FALSE(world.handAbsent(2));
+    CHECK_FALSE(world.handAbsent(200));
+
+    World present = makeWorld();
+    REQUIRE_FALSE(present.insertBuiltHouse(0, 0, 14, 14).empty());
+    present.setHandController(2, kr::sim::HandController::Ai);
+    present.tick();
+    CHECK(stateHash(world) != stateHash(present));
+
+    World twin = absentWorld();
+    CHECK(stateHash(twin) == stateHash(world));
+
+    const auto bytes = kr::sim::saveWorld(world);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(loaded.handAbsent(1));
+    CHECK_FALSE(loaded.handAbsent(2));
+    CHECK(stateHash(loaded) == stateHash(world));
+    CHECK(kr::sim::saveWorld(loaded) == bytes);
+    for (int tick = 0; tick < 5; ++tick) {
+        world.tick();
+        loaded.tick();
+    }
+    CHECK(loaded.handAbsent(1));
+    CHECK(stateHash(loaded) == stateHash(world));
 }
 
 TEST_CASE(

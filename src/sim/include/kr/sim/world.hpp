@@ -208,6 +208,11 @@ namespace kr::sim {
         // A hand whose player left (HandLeft) keeps its outcome. A Lost hand's commands are refused from the
         // next tick on, after a Surrender from its next command on. State: saved and hashed.
         [[nodiscard]] HandOutcome handOutcome(std::uint8_t hand) const noexcept;
+        // Whether a HandAbsent command named `hand`: a saved human hand whose player was not there when the
+        // saved match resumed. It stays absent for the rest of the match. Its own goals are still judged;
+        // a goal of any other hand that has a Count or Outcome node on it holds, Victory and Survive alike.
+        // False for a hand >= kMaxPlayers. State: saved and hashed.
+        [[nodiscard]] bool handAbsent(std::uint8_t hand) const noexcept;
 
         // Replaces the mission events (ADR-0031), judged in file order right after the goals every tick, and
         // clears the message logs. False and no change for a list EventState::isValid rejects for this
@@ -761,6 +766,7 @@ namespace kr::sim {
         // goal.cpp, beside the goals that otherwise decide an outcome; touches no terrain.
         void apply(const HandLeft& command, TerrainDirty& dirty);
         void apply(std::uint8_t hand, const Surrender& command);
+        void apply(const HandAbsent& command, TerrainDirty& dirty);
         // Group orders (group_order.cpp): checked by mayOrderGroup, then run.
         void apply(std::uint8_t hand, const OrderGroupWalk& command);
         void apply(std::uint8_t hand, const OrderGroupHalt& command);
@@ -1539,6 +1545,8 @@ namespace kr::sim {
         // Per hand (ADR-0025): the mission's goals, set once at setup, and what they decided.
         std::array<std::vector<Goal>, kMaxPlayers> m_goals;
         std::array<HandOutcome, kMaxPlayers> m_outcomes{};
+        // Bit `hand` set once HandAbsent named the hand (handAbsent()); no bit at or past kMaxPlayers.
+        std::uint32_t m_absentHands = 0;
         EventState m_missionEvents;   // ADR-0031: the mission's events and the message logs they wrote
         JamMeter m_jam;               // per tile of m_terrain
         FogState m_fog;               // per tile of m_terrain; its viewers are derived

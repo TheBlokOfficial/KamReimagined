@@ -32,7 +32,8 @@ namespace kr::host {
 
     // Whether `command` is one no player or controller may send, so the host drops it when one does: the
     // terrain edits are a local tool outside matches, and only the host reports a hand as left (HandLeft),
-    // when it loses that hand's peer. A Surrender is not: a player sends it for his own hand.
+    // when it loses that hand's peer, or as absent (HandAbsent), when a saved match starts without that
+    // hand's player. A Surrender is not: a player sends it for his own hand.
     [[nodiscard]] bool isHostOnly(const sim::Command& command) noexcept;
 
     // A registered peer the host lost in the match, as Host::peerLost() reported it.

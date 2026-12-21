@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "description": "Only the other hands' goals aimed at the absent hand change. Hand 1 is absent from tick 10. Hand 0 has victory goals on hand 1 and on hand 2: the one on hand 1 holds, the one on hand 2 does not, so hand 0 does not win. Hand 2's survive goal needs hand 1's serf alive; the serf is killed on tick 20, yet hand 2 is not defeated. Hand 1's own survive goal on the same serf is still judged, so hand 1 loses.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ]
+  },
+  "players": [
+    {
+      "hand": 0,
+      "goals": [
+        { "kind": "victory", "condition": 7, "target": 1 },
+        { "kind": "victory", "condition": 3, "target": 2 }
+      ]
+    },
+    { "hand": 1, "goals": [ { "kind": "survive", "condition": 7, "target": 1 } ] },
+    { "hand": 2, "goals": [ { "kind": "survive", "condition": 7, "target": 1 } ] }
+  ],
+  "houses": [ { "id": "store2", "type": "store", "owner": 2, "at": [10, 4] } ],
+  "units": [
+    { "type": "serf", "owner": 0, "at": [3, 3] },
+    { "id": "serf1", "type": "serf", "owner": 1, "at": [12, 12] }
+  ],
+  "orders": [
+    { "tick": 10, "handAbsent": 1 },
+    { "tick": 20, "kill": "serf1" }
+  ],
+  "expect": [
+    { "at": 11, "hand": 0, "outcome": "none" },
+    { "at": 40, "unit": "serf1", "alive": false },
+    { "at": 40, "hand": 0, "outcome": "none" },
+    { "at": 40, "hand": 1, "outcome": "lost" },
+    { "at": 40, "hand": 2, "outcome": "none" }
+  ]
+}

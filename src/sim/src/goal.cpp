@@ -31,6 +31,14 @@ namespace kr::sim {
             return false;
         }
 
+        // Whether a Count or Outcome node of the tree is on one of the hands set in `hands`.
+        bool namesHand(std::span<const ConditionNode> nodes, std::uint32_t hands) noexcept {
+            return std::ranges::any_of(nodes, [hands](const ConditionNode& node) {
+                return (node.kind == ConditionKind::Count || node.kind == ConditionKind::Outcome) &&
+                       ((hands >> node.hand) & 1U) != 0;
+            });
+        }
+
     }
 
     bool isValidCondition(std::span<const ConditionNode> nodes, std::size_t houseTypeCount,
@@ -128,19 +136,21 @@ namespace kr::sim {
         return false;
     }
 
-    // ADR-0025 "Evaluation": defeat first, then victory only with at least one victory goal, all holding.
-    // Every hand is judged against the outcomes before this step and the results applied after, so an
-    // Outcome node does not depend on hand order.
+    // Defeat first, then victory only with at least one victory goal, all holding. Every hand is judged
+    // against the outcomes before this step and the results applied after, so an Outcome node does not
+    // depend on hand order. A goal on an absent hand holds, so a player whose only opponents are absent wins
+    // at once, as in the original, rather than being stuck in a match nobody can end.
     void World::updateGoals() {
         std::array<HandOutcome, kMaxPlayers> decided = m_outcomes;
         for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
             if (m_outcomes[hand] != HandOutcome::Playing || m_goals[hand].empty()) {
                 continue;
             }
+            const std::uint32_t absentOthers = m_absentHands & ~(1U << hand);
             bool victoryGoal = false;
             bool allVictories = true;
             for (const Goal& goal : m_goals[hand]) {
-                const bool holds = conditionHolds(goal.nodes, 0);
+                const bool holds = namesHand(goal.nodes, absentOthers) || conditionHolds(goal.nodes, 0);
                 if (goal.kind == GoalKind::Survive && !holds) {
                     decided[hand] = HandOutcome::Lost;
                     break;
@@ -172,6 +182,18 @@ namespace kr::sim {
         if (command.target < kMaxPlayers) {
             m_events.emplace_back(HandDropped{.hand = command.target});
         }
+    }
+
+    // Applied with the tick's commands, before updateGoals, so the other hands' goals on the hand hold in
+    // this same tick. Only a human hand can lack its player; an AI hand always has its controller.
+    void World::apply(const HandAbsent& command, TerrainDirty& /*dirty*/) {
+        if (command.target < kMaxPlayers && m_handControllers[command.target] == HandController::Human) {
+            m_absentHands |= 1U << command.target;
+        }
+    }
+
+    bool World::handAbsent(std::uint8_t hand) const noexcept {
+        return hand < kMaxPlayers && ((m_absentHands >> hand) & 1U) != 0;
     }
 
     // Applied with the tick's commands, before updateGoals, so the other hands' Outcome nodes on the hand

@@ -276,6 +276,13 @@ namespace kr::sim {
                 }
             }
         }
+        ar.value(self.m_absentHands);
+        ar.check((self.m_absentHands & ~kAllHands) == 0);
+        // Only a human hand can be absent, as HandAbsent leaves an AI hand alone.
+        for (std::uint32_t hand = 0; hand < kMaxPlayers; ++hand) {
+            ar.check(((self.m_absentHands >> hand) & 1U) == 0 ||
+                     self.m_handControllers[hand] == HandController::Human);
+        }
         if (!ar.ok()) {
             return;
         }

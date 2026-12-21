@@ -565,7 +565,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(VoteReturn{})[1] == std::byte{26});
     CHECK(bytesOf(VoteState{})[1] == std::byte{27});
     CHECK(bytesOf(ReturnToLobby{})[1] == std::byte{28});
-    CHECK(kProtocolVersion == 17);
+    CHECK(kProtocolVersion == 18);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {

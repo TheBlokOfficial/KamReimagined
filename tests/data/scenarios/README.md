@@ -184,7 +184,7 @@ z `terrain_kinds.json`. Liczby działają bez palety.
 
 ## Rozkazy
 
-Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątki: `kill` i `handLeft`, niżej w tabeli).
+Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątki: `kill`, `handLeft` i `handAbsent`, niżej w tabeli).
 
 | Rodzaj | Wartość | Dodatkowe pola | Uwagi | Odpowiednik w `.dat` |
 |---|---|---|---|---|
@@ -200,13 +200,14 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątk
 
 | `kill` | id jednostki | — | bez `group` i bez `hand` (oba są błędem); runner woła wprost `World::kill(jednostka, kNoHand)` na początku ticku, przed `World::tick()`; to nie jest `sim::Command`, więc gracz ani sieć nie mają do tego dostępu i rozkaz nie trafia do logu komend (`replayLog` w `scenario_support.hpp` stosuje go ponownie); martwa lub umierająca jednostka: nic; zdarzenie `UnitDied` czyści kolejny tick (brak dźwięku i komunikatu) | — |
 | `handLeft` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandLeft` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: tylko zdarzenie `HandDropped` w tym ticku; ręka zachowuje wynik (gra dalej bez rozkazów), domy i jednostki; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
+| `handAbsent` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandAbsent` z `kNoHand`, jak od hosta meczu, gdy zapisany mecz rusza bez gracza tej ręki: od tego ticku każdy cel innej ręki, którego warunek dotyczy tej ręki, jest spełniony (zwycięstwo i przetrwanie); cele samej ręki liczą się dalej, ręka nie przegrywa, domy i jednostki zostają; ręka AI lub >= 27: świat pomija komendę; trafia do logu komend | — |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 
 **Rozkazy ręki.** Rozkaz z `hand` (liczba 0–255, ręka musi być w `players`, < 27) zamiast `group`: dokładnie jedno z
 nich. Rodzaj ręki z `group` i rodzaj oddziału z `hand` są błędem parsera. Idzie przez `World::enqueue(hand, …)`; ticki
 liczą się do długości biegu i punktu zapisu jak inne rozkazy. Rozkaz ręki lub oddziału ręki przegranej (`lost`) świat
-pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki (`handLeft`) działają dalej.
+pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki (`handLeft`, `handAbsent`) działają dalej.
 
 | Rodzaj | Wartość | Komenda `sim` | Uwagi |
 |---|---|---|---|
