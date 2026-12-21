@@ -37,9 +37,35 @@ namespace kr::menu {
             std::string text;
         };
 
+        // Where the widgets sit in their page, in the page's pixels. The default is the lobby page's layout:
+        // the memo fills the space below the players panel down to the post row. A `memoHeight` above zero
+        // places the memo at `memoTop` with that height instead.
+        struct Placement {
+            int left = 30;
+            int width = 690;
+            int postY = 696;
+            int postHeight = 22;
+            int menuWidth = 140;
+            int memoTop = 0;
+            int memoHeight = 0;
+        };
+
         // Builds the widgets in `page`; they are laid out by update() from the first frame on. `log` must
         // outlive the panel.
         ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts, ChatLog& log);
+
+        // As above for a panel whose log is not known yet: bind() must be called before any other member.
+        ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                  const Placement& placement);
+
+        // Sets the log the panel shows and posts to; it must outlive the panel or the next bind().
+        void bind(ChatLog& log) noexcept;
+
+        // Whether the edit has the keyboard focus, and the focus into it.
+        [[nodiscard]] bool editFocused(const ui::UiTree& tree) const noexcept {
+            return tree.focusedEdit() == m_edit;
+        }
+        void focusEdit(ui::UiTree& tree) { tree.focusEdit(m_edit); }
 
         // Shows the log's lines and unsent text and scrolls the memo to the newest line, as on entering the
         // lobby.
@@ -68,6 +94,9 @@ namespace kr::menu {
                                                  std::int64_t nowMs);
 
     private:
+        ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts, ChatLog* log,
+                  const Placement& placement);
+
         // The tags of the recipient menu's rows.
         static constexpr int kMenuAll = -1;
         static constexpr int kMenuTeam = -2;
@@ -80,7 +109,8 @@ namespace kr::menu {
         void appendLine(ui::UiTree& tree, std::string line);
 
         bool m_external = false;
-        ChatLog& m_log;
+        Placement m_place;
+        ChatLog* m_log;
         ChatLabels m_labels;
         std::string m_notConnectedText; // with "%s" for the departed recipient's name
         std::vector<int> m_menuTags;
