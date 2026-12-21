@@ -9,6 +9,7 @@
 #include <kr/game/hand_name.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/terrain_editor.hpp>
+#include <kr/menu/lobby_chat.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_picking.hpp>
 
@@ -24,6 +25,7 @@ namespace kr::game {
     namespace {
 
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
+        constexpr std::uint32_t kGameStartedText = 568;
         // While the map is dragged, KaM Remake keeps the pointer one pixel inside the window, "to fix jump
         // viewport when drag-scrolling over the window border".
         constexpr int kDragConfineInset = 1;
@@ -280,8 +282,6 @@ namespace kr::game {
             } else if (!centreOnDead) {
                 return;
             }
-        } else if (entry.isOutcome()) {
-            return; // names nothing to select or centre on
         } else if (const auto leader = groupLeader(m_session.world(), entry.group)) {
             m_input.select(GroupSelection{entry.group, leader->first});
             tile = leader->second;
@@ -291,15 +291,23 @@ namespace kr::game {
         m_input.centreCamera(static_cast<float>(tile.x) + 0.5F, static_cast<float>(tile.y) + 0.5F, m_map);
     }
 
-    void MatchScreen::setChat(menu::ChatLog& log, const menu::LobbyPlayers& players) {
-        if (m_ui != nullptr && m_chatLog != &log) {
-            m_chatLog = &log;
-            m_ui->panel().setChatLog(log);
-            if (!log.unsent.empty()) {
-                setChatOpen(true); // the player was typing in the lobby
-            }
+    void MatchScreen::setChat(menu::ChatLog& log, menu::LobbyPlayers players) {
+        if (m_ui == nullptr || !m_session.isNetworkMatch()) {
+            return;
         }
-        m_chatPlayers = &players;
+        m_chatPlayers = std::move(players);
+        if (m_chatLog == &log) {
+            return;
+        }
+        const bool firstAttachment = m_chatLog == nullptr;
+        m_chatLog = &log;
+        m_ui->panel().setChatLog(log);
+        if (!log.unsent.empty()) {
+            setChatOpen(true); // the player was typing in the lobby
+        }
+        if (firstAttachment) {
+            postPlayerNotice(sim::kNoHand, kGameStartedText);
+        }
     }
 
     void MatchScreen::setChatOpen(bool open, bool audible) {
@@ -437,7 +445,7 @@ namespace kr::game {
         }
         // Enter opens the chat and puts the cursor in its field, in a network match only; it is not a hotkey
         // of the game, and a typing player's Enter posts instead.
-        if (m_ui != nullptr && m_chatPlayers != nullptr && !typing && !m_results &&
+        if (m_ui != nullptr && m_chatLog != nullptr && !typing && !m_results &&
             input.wasPressed(platform::Key::Enter)) {
             setChatOpen(true);
             m_ui->panel().focusChat();
@@ -497,37 +505,15 @@ namespace kr::game {
             // The chat icon sits lowest of all, so it is placed first: it moves the other icons up a cell.
             // The count blinks like the message log's icon.
             constexpr std::int64_t kBlinkNs = 100'000'000;
-            m_ui->panel().showChat(m_chatPlayers, m_chatOpen, m_chatUnread, frame.nowNs / kBlinkNs % 10 >= 5,
-                                   size.height);
+            m_ui->panel().showChat(m_chatLog != nullptr ? &m_chatPlayers : nullptr, m_chatOpen, m_chatUnread,
+                                   frame.nowNs / kBlinkNs % 10 >= 5, size.height);
             // The log icon sits above it and pushes the script icons up by one cell.
             m_ui->panel().showMessages(m_messages.items().size(), m_messages.shown(), messageText,
                                        size.height, m_notices.entries().empty() ? 0 : 1);
             std::array<NoticeRow, NoticeLog::kCapacity> rows{};
             for (std::size_t i = 0; i < m_notices.entries().size(); ++i) {
                 const NoticeLog::Entry& entry = m_notices.entries()[i];
-                std::string argument;
-                std::string second;
-                std::uint32_t text = entry.text;
-                if (entry.isOutcome()) {
-                    const auto hand = static_cast<std::uint8_t>(entry.tile.x);
-                    argument = playerName(hand);
-                    if (argument.empty()) {
-                        argument = handOwnerName(hand, viewHand(), m_ui->panel().texts());
-                    }
-                    if (text == kNoticeVoteText) {
-                        // The deciding vote has its own full line (799) instead of a count of zero.
-                        if (entry.tile.y == 0) {
-                            text = kNoticeVotePassedText;
-                        } else {
-                            second = std::to_string(entry.tile.y);
-                        }
-                    }
-                }
-                rows[i] = {.text = text,
-                           .argument = std::move(argument),
-                           .second = std::move(second),
-                           .group = entry.house.empty(),
-                           .read = entry.read};
+                rows[i] = {.text = entry.text, .group = entry.house.empty(), .read = entry.read};
             }
             // Use wall time so the notice icon keeps blinking at the same pace at any game speed.
             constexpr std::int64_t kFlashUpdateNs = 100'000'000;
@@ -781,11 +767,38 @@ namespace kr::game {
     }
 
     void MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text) {
-        m_notices.addOutcome(hand, text);
+        postPlayerNotice(hand, text, std::nullopt);
     }
 
-    void MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text, std::uint8_t needed) {
-        m_notices.addOutcome(hand, text, needed);
+    void MatchScreen::postPlayerNotice(std::uint8_t hand, std::uint32_t text,
+                                       std::optional<std::uint8_t> needed) {
+        if (m_chatLog == nullptr) {
+            return;
+        }
+        const data::LocalizedTexts& texts = m_ui->panel().texts();
+        std::string line = texts.text(needed == 0 ? kNoticeVotePassedText : text);
+        if (hand != sim::kNoHand) {
+            if (const std::size_t nameAt = line.find("%s"); nameAt != std::string::npos) {
+                if (needed && *needed > 0) {
+                    if (const std::size_t countAt = line.find("%s", nameAt + 2);
+                        countAt != std::string::npos) {
+                        line.replace(countAt, 2, std::to_string(*needed));
+                    }
+                }
+                const std::string& name = playerName(hand);
+                const std::optional<data::Rgb8> color = m_session.playerColor(hand);
+                const std::uint32_t abgr = color ? 0xFF000000U | static_cast<std::uint32_t>(color->r) |
+                                                       static_cast<std::uint32_t>(color->g) << 8 |
+                                                       static_cast<std::uint32_t>(color->b) << 16
+                                                 : 0U;
+                line.replace(
+                    nameAt, 2,
+                    menu::coloredName({.text = name.empty() ? handOwnerName(hand, viewHand(), texts) : name,
+                                       .colorAbgr = abgr}));
+            }
+        }
+        m_chatLog->addLine(std::move(line));
+        onSystemChatLine();
     }
 
     void MatchScreen::postVoteState(const net::VoteState& state) {
@@ -811,13 +824,13 @@ namespace kr::game {
     void MatchScreen::phaseEvents() {
         m_input.onEvents(m_session.world(), m_session.frameEvents());
         const std::vector<sim::Command> issued = m_session.takeIssued();
-        // New script messages get an icon and the horn; a Lost hand still gets them (ADR-0031 E2).
+        // A defeated player can still read new script messages and hears their horn.
         const std::size_t delivered = m_messages.sync(localMessages(m_session.world(), viewHand()).size());
         if (delivered > 0 && m_sound != nullptr) {
             m_sound->playMessageNotice(4.0F);
         }
-        // In a match with several humans nobody holds at the result, so every hand's win or defeat is a row
-        // (Remake prints it as a chat line); a defeated viewer still gets the others' rows.
+        // A multiplayer match keeps running through results, so chat lets every player follow each hand's
+        // outcome, including after their own defeat.
         if (m_ui != nullptr && m_session.multiplayer()) {
             for (const sim::WorldEvent& event : m_session.frameEvents()) {
                 if (const auto* won = std::get_if<sim::HandWon>(&event)) {
@@ -829,9 +842,7 @@ namespace kr::game {
                 }
             }
         }
-        // Hungry-group and house notices of the local hand, unless it has Lost (Remake's ShowMessage): every
-        // event the sound director plays the horn for gets its row. A house type without an "unoccupied" text
-        // posts none, as in Remake.
+        // A defeated player's buildings and troops no longer need their attention.
         if (m_ui != nullptr && m_session.world().handOutcome(viewHand()) != sim::HandOutcome::Lost) {
             const sim::World& world = m_session.world();
             const std::uint8_t hand = viewHand();

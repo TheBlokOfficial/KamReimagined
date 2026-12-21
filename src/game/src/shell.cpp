@@ -68,7 +68,8 @@ namespace kr::game {
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
         constexpr std::uint32_t kReconnectedText = 741;    // "%s has reconnected"
-        constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game", log only
+        constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game"
+        constexpr std::uint32_t kReconnectAttemptText = 754;
         constexpr std::string_view kLobbySaveExtension = ".krsave";
 
         std::filesystem::path lobbySavePath(const std::filesystem::path& directory, const std::string& name) {
@@ -87,7 +88,9 @@ namespace kr::game {
                     match.postPlayerNotice(status.hand, kReconnectedText);
                     break;
                 case net::PeerPresence::Left:
-                    // The turn that removes the hand from the match supplies the quit notice.
+                    if (status.dropped) {
+                        match.postPlayerNotice(status.hand, kHostDroppedText);
+                    }
                     break;
                 }
             }
@@ -594,7 +597,11 @@ namespace kr::game {
             case Transition::Kind::Restart:
                 // Only menu matches carry a Restart, so the menu exists; it draws the loading page, then the
                 // next frame builds the match as StartMission does.
-                m_menuCampaign = m_matchCampaign;       // a restart is the same mission
+                m_menuCampaign = m_matchCampaign; // a restart is the same mission
+                if (m_matchFromLobby && m_router) {
+                    // The room stays with the local restart, but its router must release this match's host.
+                    m_router->endMatch(host::KeepPeers{}, {});
+                }
                 m_lobbyStartPending = m_matchFromLobby; // a solo lobby's restart still returns to the lobby
                 endMatch();
                 m_menu->showLoading();
@@ -1144,12 +1151,17 @@ namespace kr::game {
         }
         const RemoteLobby::MatchLinkUpdate update =
             m_remote->pollMatch(nowMs(), m_match->nextTurnKey(), [this] {
+                m_match->postPlayerNotice(sim::kNoHand, kReconnectAttemptText);
                 return net::EnetTransport::connect(*m_enet, m_remote->hostPeer(), m_joinTarget.address,
                                                    static_cast<std::uint16_t>(m_joinTarget.port));
             });
         m_match->setChat(m_chatLog, m_remote->players());
         for (const LobbyChat& line : m_remote->takeChat()) {
             addMatchChatLine(m_remote->players(), line);
+        }
+        postPeerNotices(*m_match, m_remote->takeStatus());
+        for (const net::VoteState& vote : m_remote->takeVotes()) {
+            m_match->postVoteState(vote);
         }
         if (const auto* accepted = std::get_if<net::RejoinAccepted>(&update)) {
             m_match->resumeGuest({.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
@@ -1210,10 +1222,6 @@ namespace kr::game {
         }
         for (net::TurnBundle& bundle : m_remote->takeTurns()) {
             static_cast<void>(m_match->pushTurn(std::move(bundle)));
-        }
-        postPeerNotices(*m_match, m_remote->takeStatus());
-        for (const net::VoteState& vote : m_remote->takeVotes()) {
-            m_match->postVoteState(vote);
         }
         if (m_match->takeReturnVote()) {
             m_remote->sendReturnVote();
@@ -1303,6 +1311,9 @@ namespace kr::game {
             startGuestMatch(*snapshot);
         }
         if (m_remote->takeBegun()) {
+            if (m_match) {
+                m_match->setChat(m_chatLog, m_remote->players());
+            }
             m_awaitingBegin = false; // the next frame runs the match
         }
     }
@@ -1871,6 +1882,9 @@ namespace kr::game {
                            std::optional<GameSession::GuestLink> guest,
                            std::optional<net::MatchStart> networkStart,
                            std::optional<host::TurnInbox> guestInbox) {
+        if (!guest && !networkStart) {
+            m_chatLog.clear();
+        }
         m_diagnosticBase = {};
         if (!m_saveTemplate) {
             // Before the session takes the world and look. The mission mode is not known here and stays the

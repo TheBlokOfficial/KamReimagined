@@ -345,6 +345,29 @@ namespace {
 
 }
 
+TEST_CASE("a guest retains the final vote and presence notices when the match returns to the lobby",
+          "[game][join][lobby]") {
+    ReconnectingGuest guest;
+    guest.active().feedMessage(kHost, net::TurnBundle{.key = 1, .commands = {}, .ackSeqs = {}});
+    guest.active().feedMessage(
+        kHost, net::PeerStatus{.hand = 2, .status = net::PeerPresence::Left, .owner = 0, .dropped = true});
+    guest.active().feedMessage(kHost,
+                               net::VoteState{.hand = 0, .needMore = 0, .outcome = net::VoteOutcome::Passed});
+    guest.active().feedMessage(kHost, net::ReturnToLobby{});
+
+    static_cast<void>(guest.poll(0));
+    REQUIRE(guest.lobby.takeReturn());
+    CHECK(guest.lobby.takeTurns().empty());
+    const auto statuses = guest.lobby.takeStatus();
+    REQUIRE(statuses.size() == 1);
+    CHECK(statuses.front().dropped);
+    const auto votes = guest.lobby.takeVotes();
+    REQUIRE(votes.size() == 1);
+    CHECK(votes.front().outcome == net::VoteOutcome::Passed);
+    CHECK(votes.front().hand == 0);
+    CHECK(votes.front().needMore == 0);
+}
+
 TEST_CASE("a remote lobby keeps only the running start's snapshot and begins only after it loaded",
           "[game][join][lobby]") {
     auto fake = std::make_unique<FakeTransport>();
