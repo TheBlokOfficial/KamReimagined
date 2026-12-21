@@ -102,6 +102,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-092** (2026-12-14) Phase 8 network gaps left by the phase 7 audit (report `docs/recon/phase7-audit-recon/host-pipeline.md` in git at `50a4190c`); planned for stages 8.1-8.2.
   - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player. The same holds for a room owner's SetMap refused for a hash mismatch ([8.5a3 map](recon/phase8-recon/8.5a3-map.md)).
   - MP outcome lines name hands by `handOwnerName`, not nicknames (e.g. `match_screen.cpp` ~422); `MatchStart` slots now carry the nickname, so this is unblocked.
+- **B-100** (2026-12-21) A match chat line that arrives in the same network batch as a rejoin acceptance is dropped, and the guest's `RemoteLobby` chat path has no test. [aa2b5d50](../src/game/src/remote_lobby.cpp)
 
 ## Campaigns and events
 
