@@ -313,7 +313,7 @@ namespace {
         writer.writeU64(0);
         writer.writeU32(declared);
         std::vector<std::byte> bytes = writer.takeBuffer();
-        bytes.resize(bytes.size() + actual + sizeof(std::uint64_t) + sizeof(std::uint32_t));
+        bytes.resize(bytes.size() + actual + 2 * sizeof(std::uint64_t) + sizeof(std::uint32_t));
         return bytes;
     }
 
@@ -565,7 +565,7 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(VoteReturn{})[1] == std::byte{26});
     CHECK(bytesOf(VoteState{})[1] == std::byte{27});
     CHECK(bytesOf(ReturnToLobby{})[1] == std::byte{28});
-    CHECK(kProtocolVersion == 18);
+    CHECK(kProtocolVersion == 19);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -798,12 +798,14 @@ TEST_CASE("a snapshot over its hand or size bound is refused", "[net]") {
 TEST_CASE("a saved MatchSnapshot carries consecutive sealed turns including empty ones", "[net][save]") {
     MatchSnapshot snapshot = sampleSnapshot();
     snapshot.tick = 0x1'0000'0002ULL;
+    snapshot.firstKey = snapshot.tick + 1;
     snapshot.turns = {{.key = snapshot.tick + 1},
                       {.key = snapshot.tick + 2, .commands = {{.hand = 2, .command = kr::sim::Surrender{}}}}};
     const auto decoded = decodeMessage(bytesOf(snapshot));
     REQUIRE(decoded);
     const auto& back = std::get<MatchSnapshot>(*decoded);
     CHECK(back.tick == snapshot.tick);
+    CHECK(back.firstKey == snapshot.tick + 1);
     REQUIRE(back.turns.size() == 2);
     CHECK(back.turns[0].key == snapshot.tick + 1);
     CHECK(back.turns[0].commands.empty());
@@ -817,6 +819,12 @@ TEST_CASE("a saved MatchSnapshot carries consecutive sealed turns including empt
     }
     SECTION("a key at the saved tick") {
         snapshot.turns[0].key = snapshot.tick;
+    }
+    SECTION("turns on a start that waits from the saved tick") {
+        snapshot.firstKey = snapshot.tick;
+    }
+    SECTION("a first key past the turn after the saved tick") {
+        snapshot.firstKey = snapshot.tick + 2;
     }
     SECTION("too many turns") {
         for (std::size_t i = 2; i < kMaxSnapshotTurns; ++i) {

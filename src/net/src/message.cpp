@@ -359,9 +359,13 @@ namespace kr::net {
                 snapshot.world.assign(world.begin(), world.end());
             }
             snapshot.tick = reader.readU64();
+            snapshot.firstKey = reader.readU64();
             const std::uint32_t turns = reader.readU32();
-            if (turns > kMaxSnapshotTurns ||
-                turns > std::numeric_limits<std::uint64_t>::max() - snapshot.tick) {
+            // Sent turns follow the saved tick, so only a resumed start, which waits from tick + 1, has any.
+            const bool resumed = snapshot.firstKey != snapshot.tick;
+            if (turns > kMaxSnapshotTurns || snapshot.tick == std::numeric_limits<std::uint64_t>::max() ||
+                turns > std::numeric_limits<std::uint64_t>::max() - snapshot.tick ||
+                (resumed && snapshot.firstKey != snapshot.tick + 1) || (!resumed && turns != 0)) {
                 return std::nullopt;
             }
             for (std::uint32_t i = 0; i < turns && reader.ok(); ++i) {
@@ -505,6 +509,7 @@ namespace kr::net {
             writer.writeU64(snapshot->stateHash);
             writer.writeBytes(snapshot->world);
             writer.writeU64(snapshot->tick);
+            writer.writeU64(snapshot->firstKey);
             writer.writeU32(static_cast<std::uint32_t>(snapshot->turns.size()));
             for (const SnapshotTurn& turn : snapshot->turns) {
                 writer.writeU64(turn.key);

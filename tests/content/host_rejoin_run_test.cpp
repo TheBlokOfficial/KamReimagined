@@ -276,3 +276,40 @@ TEST_CASE("a cut and rejoin preserves lockstep and applies guest intents once", 
     run.runTo(kEndTick);
     run.verify();
 }
+
+// A guest's save takes the turn of its tick into the world before the tick runs; a guest that then loses
+// its link rejoins with the tick it ran, so the host stays no more than D ticks ahead.
+TEST_CASE("a guest that took its due turn for a save rejoins at the tick it ran", "[content][host]") {
+    RejoinRun run;
+    run.runTo(16);
+    run.runToGate();
+    run.takeGuestTurns();
+    const std::uint64_t ran = run.guest.ticks();
+    const std::optional<net::TurnBundle> held = run.guest.inbox.take(ran);
+    REQUIRE(held);
+    run.wire.feed(run.guestPeer, net::ReceivedKind::Disconnected, {}, net::DisconnectReason::TimedOut);
+    run.poll();
+    REQUIRE(run.host.slotState(kGuestHand) == host::SlotState::Away);
+
+    ++run.guestPeer;
+    run.wire.feed(run.guestPeer, net::ReceivedKind::Connected);
+    run.wire.feedMessage(run.guestPeer, net::Rejoin{.rejoinKey = run.key, .nextKey = ran});
+    run.wire.feedMessage(run.guestPeer, net::TickDone{.ticks = ran});
+    run.poll();
+    REQUIRE(run.host.slotState(kGuestHand) == host::SlotState::Connected);
+    const auto resent = run.wire.sentOf<net::TurnBundle>();
+    REQUIRE_FALSE(resent.empty());
+    CHECK(resent.front().key == ran);
+    CHECK_FALSE(run.guest.inbox.push(resent.front())); // already taken by the save
+    run.takeGuestTurns();
+    // The gate still stands where the guest's own reports put it, the last tick it lets the host run.
+    CHECK(run.authority.ticks() == ran + run.host.scheduler().delay() + 1);
+    CHECK_FALSE(run.host.mayRun(run.authority.ticks()));
+
+    static_cast<void>(run.guest.step(*held));
+    run.wire.feedMessage(run.guestPeer, net::TickDone{.ticks = run.guest.ticks()});
+    run.stepGuest(run.authority.ticks(), true);
+    REQUIRE(run.host.mayRun(run.authority.ticks()));
+    run.runTo(kEndTick);
+    run.verify();
+}

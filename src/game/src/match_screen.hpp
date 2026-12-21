@@ -148,7 +148,8 @@ namespace kr::game {
         [[nodiscard]] host::Host& matchHost() noexcept { return m_session.host(); }
         // A guest's match: keeps a turn the host sent until its tick (GameSession::pushTurn()).
         bool pushTurn(net::TurnBundle bundle) { return m_session.pushTurn(std::move(bundle)); }
-        // A guest's first unconsumed turn, read between frames when sending Rejoin.
+        // A guest's first turn not yet run (GameSession::nextTurnKey()), read between frames when sending
+        // Rejoin.
         [[nodiscard]] std::uint64_t nextTurnKey() const noexcept { return m_session.nextTurnKey(); }
         // Rebinds the guest session to the accepted link and restores its outstanding sends.
         void resumeGuest(GameSession::GuestLink link, std::uint32_t lastIntentSeq) {

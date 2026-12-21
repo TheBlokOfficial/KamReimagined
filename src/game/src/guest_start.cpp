@@ -58,10 +58,7 @@ namespace kr::game {
         if (loaded.world->tickCount() != snapshot.tick || snapshot.turns.size() > net::kMaxSnapshotTurns) {
             return fail(net::StartFailedReason::Decode, "the snapshot's turn range does not fit the world");
         }
-        // A resumed world already has its due turn queued. Only a save can start at D = 1, so a save taken
-        // at tick 0 with that delay starts at turn 1 even though it has no turns sealed ahead.
-        const bool resumed = snapshot.tick != 0 || !snapshot.turns.empty() || start.inputDelay == 1;
-        host::TurnInbox inbox(snapshot.tick + (resumed ? 1U : 0U));
+        host::TurnInbox inbox(snapshot.firstKey);
         std::uint64_t nextKey = snapshot.tick + 1;
         for (const net::SnapshotTurn& turn : snapshot.turns) {
             if (turn.key != nextKey++) {

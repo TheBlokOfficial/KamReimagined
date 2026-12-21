@@ -1,9 +1,14 @@
 #include <kr/data/deflate.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
+#include <kr/sim/command_codec.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace kr::host {
 
@@ -13,6 +18,41 @@ namespace kr::host {
 
         bool invalidHand(const sim::IssuedCommand& issued) {
             return issued.hand >= sim::kMaxPlayers && issued.hand != sim::kNoHand;
+        }
+
+        // Removes from `commands` (encoded) every departure of a hand a human of `start` plays. Undecodable
+        // bytes are returned as they are, for the restore to treat as it treats any.
+        std::vector<std::byte> dropRetakenDepartures(const std::vector<std::byte>& commands,
+                                                     const net::MatchStart& start) {
+            std::optional<std::vector<sim::IssuedCommand>> decoded = sim::decodeCommands(commands);
+            if (!decoded) {
+                return commands;
+            }
+            const auto retaken = [&start](const sim::IssuedCommand& issued) {
+                const auto* left = std::get_if<sim::HandLeft>(&issued.command);
+                return left != nullptr &&
+                       std::ranges::any_of(start.slots, [left](const net::MatchStartSlot& slot) {
+                           return slot.kind == net::LobbySlotKind::Human && slot.hand == left->target;
+                       });
+            };
+            if (std::erase_if(*decoded, retaken) == 0) {
+                return commands;
+            }
+            return decoded->empty() ? std::vector<std::byte>{} : sim::encodeCommands(*decoded);
+        }
+
+        // `turns` without the departures of hands a human of `start` plays again. A player dropped just
+        // before the save has a departure sealed or waiting that would otherwise run after the resume and
+        // announce, to everyone, that the returned player left.
+        content::SavedTurns withoutRetakenDepartures(content::SavedTurns turns,
+                                                     const net::MatchStart& start) {
+            turns.waiting = dropRetakenDepartures(turns.waiting, start);
+            for (content::CommandLogEntry& entry : turns.sealed) {
+                entry.commands = dropRetakenDepartures(entry.commands, start);
+            }
+            std::erase_if(turns.sealed,
+                          [](const content::CommandLogEntry& entry) { return entry.commands.empty(); });
+            return turns;
         }
 
     }
@@ -159,12 +199,13 @@ namespace kr::host {
              (turns.sealed.front().tick <= tick || turns.sealed.back().tick > tick + turns.sealedAhead))) {
             return corrupt;
         }
-        RestoredTurns restored = restoreTurns(turns, tick);
+        RestoredTurns restored = restoreTurns(withoutRetakenDepartures(turns, start), tick);
         if (std::ranges::any_of(restored.scheduler.waitingCommands(), invalidHand, &SealedCommand::issued)) {
             return corrupt;
         }
         net::MatchSnapshot wire = toMatchSnapshot(snapshot, start.startId, start.inputDelay);
         wire.tick = tick;
+        wire.firstKey = restored.inbox.nextKey();
         for (const auto& [key, bundle] : restored.inbox.keptBundles()) {
             if (std::ranges::any_of(bundle.commands, invalidHand)) {
                 return corrupt;

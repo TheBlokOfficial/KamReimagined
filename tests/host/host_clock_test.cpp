@@ -68,8 +68,8 @@ TEST_CASE("only the owner pauses or changes the speed; clearing a pause is never
     CHECK_FALSE(host.scheduler().held());
 }
 
-TEST_CASE("the owner's key pause is ungated; results pause needs at most one undefeated human, the hold "
-          "exactly one human",
+TEST_CASE("the owner's key pause is ungated; results pause needs no other undefeated human, the "
+          "hold exactly one human",
           "[host]") {
     const kr::sim::World world = playingWorld();
     auto red = kr::net::makeLoopbackPair(0, kOwner);
@@ -113,6 +113,22 @@ TEST_CASE("the owner's key pause is ungated; results pause needs at most one und
         }
         CHECK_FALSE(host.paused());
         CHECK_FALSE(host.scheduler().held());
+    }
+    SECTION("a defeated owner reading statistics does not stop a guest who still plays") {
+        kr::sim::World decided = playingWorld();
+        decided.enqueue(0, kr::sim::Surrender{});
+        decided.tick();
+        REQUIRE(decided.handOutcome(0) == kr::sim::HandOutcome::Lost);
+        Host host;
+        host.addPeer(*red.first, kOwner, 0);
+        host.addPeer(*blue.first, kOther, 1);
+        host.setOwner(kOwner);
+        CHECK_FALSE(host.requestPause(kOwner, PauseSource::Results, true, decided));
+        CHECK_FALSE(host.scheduler().held());
+        decided.enqueue(1, kr::sim::Surrender{});
+        decided.tick();
+        CHECK(host.requestPause(kOwner, PauseSource::Results, true, decided)); // nobody plays on
+        CHECK(host.scheduler().held());
     }
     SECTION("the owner's pause stops the turn gate for every peer, a guest's request is refused") {
         Host host;

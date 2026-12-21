@@ -29,17 +29,18 @@ namespace kr::game {
             }
         }
 
-        // Resends the unreceived suffix before any new intent and reports the current first unconsumed
-        // turn. Both the received prefix and this suffix stay pending until their turns acknowledge them.
+        // Resends the unreceived suffix before any new intent and reports `ticksRun`, the world's tick
+        // count, as a TickDone. Both the received prefix and this suffix stay pending until their turns
+        // acknowledge them.
         void resume(net::Transport& link, net::PeerId host, std::uint32_t lastIntentSeq,
-                    std::uint64_t nextKey) const {
+                    std::uint64_t ticksRun) const {
             for (const Sent& sent : m_pending) {
                 if (lastIntentSeq == net::kNoSeq || sent.clientSeq > lastIntentSeq) {
                     sendIntent(link, host, sent);
                 }
             }
             // Turns already buffered when Rejoin was sent may have run while its answer was in flight.
-            static_cast<void>(link.send(host, net::encodeMessage(net::TickDone{.ticks = nextKey})));
+            static_cast<void>(link.send(host, net::encodeMessage(net::TickDone{.ticks = ticksRun})));
         }
 
     private:

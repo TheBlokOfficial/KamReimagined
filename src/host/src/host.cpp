@@ -381,11 +381,11 @@ namespace kr::host {
         return sealed;
     }
 
-    std::size_t Host::humanCount(const sim::World* world) const noexcept {
+    std::size_t Host::humanCount(const sim::World* world, std::optional<net::PeerId> except) const noexcept {
         // A lost peer's hand stays Playing (leaving decides no outcome), so the peer itself is what stops it
         // from counting.
-        return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world](const Peer& peer) {
-            return peer.hand != sim::kNoHand && peer.state != SlotState::Left &&
+        return static_cast<std::size_t>(std::ranges::count_if(m_peers, [world, except](const Peer& peer) {
+            return peer.hand != sim::kNoHand && peer.state != SlotState::Left && peer.id != except &&
                    (world == nullptr || world->handOutcome(peer.hand) == sim::HandOutcome::Playing);
         }));
     }
@@ -397,7 +397,9 @@ namespace kr::host {
             if (source == PauseSource::Hold) {
                 gate = humanCount(nullptr) == 1;
             } else if (source == PauseSource::Results) {
-                gate = humanCount(&world) <= 1;
+                // Whether the owner still plays does not matter: a defeated owner reading statistics must
+                // not stop a player who is still fighting.
+                gate = humanCount(&world, peer) == 0;
             }
             if (m_owner != peer || !gate) {
                 return false;

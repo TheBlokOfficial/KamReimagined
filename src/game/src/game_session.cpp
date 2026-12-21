@@ -241,7 +241,7 @@ namespace kr::game {
 
     void GameSession::resumeGuest(GuestLink link, std::uint32_t lastIntentSeq) {
         m_guest = link;
-        m_intents.resume(*link.toHost, link.hostPeer, lastIntentSeq, m_inbox.nextKey());
+        m_intents.resume(*link.toHost, link.hostPeer, lastIntentSeq, m_world.tickCount());
     }
 
     bool GameSession::pushTurn(net::TurnBundle bundle) {
