@@ -49,9 +49,9 @@ slot ends with `git checkout --detach` there, so the main checkout can take `mai
 **Briefs and returns.** Every implementer brief says to start with `git checkout -b <branch> main` (main checkout) or
 names the prepared slot, and to run `tools/kr.ps1 format` before committing. A UI brief carries the lossless widget
 table from research (per visible widget: type, style, background sprite or panel, font, colour, alignment, margins,
-anchors, position, size), and the implementer ticks every row before `done`. A `partial` return's handover file is
-`docs/recon/<area>-recon/<slice>-handover.md`, committed on the implementer's branch (a researcher writes into its
-note). An implementer past its budget whose code and tests are written finishes the mechanical rest itself (build,
+anchors, position, size), and the implementer ticks every row before `done`. An implementer writes a details file only for a reader: a `partial`
+return's handover (`docs/recon/<area>-recon/<slice>-handover.md`, committed on its branch) or a path the brief names;
+otherwise `Details: none`, and what lasts goes in the commit message (a researcher writes into its note). An implementer past its budget whose code and tests are written finishes the mechanical rest itself (build,
 test runs, fixes the failures point to, formatting, documentation lines, the final suite) instead of returning
 `partial`: a successor would reread everything to do it. It returns `partial` only when design or code is still
 unwritten.
