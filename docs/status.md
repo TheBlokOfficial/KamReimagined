@@ -32,6 +32,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| 1 | Faza 9 | Mapowanie plasterków fazy 9 do `docs/recon/phase9-recon/` według [core-split.md](design/core-split.md), ADR-0051 i ADR-0052; wpisanie rozmiarów i cięć | 3000/800 | | | |
 
 Kolejność faz przyjęta przez właściciela, do elastycznego dostosowania ([ADR-0034](decisions/0034-roadmap-to-1-0.md)).
 Od 21.12 rdzeń jest osobną fazą 9 i generator stoi przed AI, więc edytor, generator, AI i kampanie mają numery 10–13

@@ -1,21 +1,19 @@
-# Session 207 handover: phase 9 start
+# Session 208 handover: phase 9 mapping and implementation
 
-**Traps.** Game processes launched from the same installation share `SavesMP`. Use separate installations or machines
-when checking multiplayer saves.
+**In flight.** If `git status` shows uncommitted changes in `docs/design/screen-contract.md`,
+`docs/design/terrain-state.md`, `docs/design/core-split.md`, `docs/design/deviations.md`, `docs/decisions/` (ADR-0051
+screen contract and `MatchLauncher`, ADR-0052 `TerrainState`) or `docs/design/reviews/`, they are the finished phase-9
+design work: review them briefly and commit them to `main` first.
 
-**Start with.** Phase 9 (core), planning only, cheaply; another engine implements the slices afterwards, so this
-session reads and writes documents and implements nothing. Plan agreed with the owner (21.12):
-1. A `sonnet` researcher checks whether [core-split.md](design/core-split.md) with
-   [core-files.md](recon/phase9-recon/core-files.md) is already a design note or only a scope, and lists what is missing.
-2. A light walk with the owner through the phase items (screen contract in `Shell`, paths out of `Application`,
-   `MatchLauncher`, multiplayer to `MultiplayerSession`, `TerrainState`, slimmer headers); the owner decides.
-3. A design note with variants and one `opus` design review only for the screen contract (a new mechanism); the
-   rest is a refactor recorded in core-split.md. A `sonnet` doc-writer writes the ADR amending ADR-0034 (phase numbers).
-4. `sonnet` researchers map the slices into `docs/recon/phase9-recon/` (excerpts, `read/write` sizes, cuts to fit
-   the agent budget), so each slice stands on its own brief.
-5. The mapped slices go to the queue in [status.md](status.md); the session ends there.
-
-**Open with the owner.** In-game check of 0.4.0: a guest save made at the very start of a match resumes and runs; a
-defeated host opening the statistics does not pause a guest still playing.
+**Start with.** Every phase-9 decision is taken and recorded; do not reopen them. The holistic choices (screen stack,
+`MatchSource`/`MatchLink`/`MatchSaver`, ownership and teardown order, `TerrainState` variant A with save and hash
+unchanged, editor navigation after Remake, unsaved-changes tracking) are in ADR-0051, ADR-0052 and their design notes.
+What the owner left to the implementer is named in the decisions section of `core-split.md` (the `RunPaths` field
+list, the `MultiplayerSession` destruction order with a test, which headers get forward declarations).
+1. Take queue row 1 in `status.md`: map the phase-9 slices into `docs/recon/phase9-recon/` per the contract `## Workflow`
+   "Mapping" (verbatim excerpts with path and line range, `read/write` sizes, cuts to fit a 150k sonnet agent), starting
+   from the slice rows already in `status.md`.
+2. Write the sizes into the slice rows and remove row 1.
+3. Implement the slices in queue order: thin end-to-end path first, `main` green after each.
 
 To resume, use `faza 9`.
