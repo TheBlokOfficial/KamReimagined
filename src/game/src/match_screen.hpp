@@ -121,6 +121,18 @@ namespace kr::game {
         // F12 was pressed since the last call, once; the shell acts on it in developer mode only, to send a
         // running network match back to the lobby without a vote.
         [[nodiscard]] bool takeDevReturn() noexcept { return std::exchange(m_devReturnRequested, false); }
+        // A network match's chat: the shell's `log` and the room's `players` as this player sees them, set
+        // every frame; both must outlive the frame. A solo match never calls it and has no chat. The first
+        // call opens the panel when the log holds an unsent text.
+        void setChat(menu::ChatLog& log, const menu::LobbyPlayers& players);
+        // A line arrived in the chat log: counts as unread while the panel is closed.
+        void onChatLine() noexcept {
+            if (!m_chatOpen) {
+                ++m_chatUnread;
+            }
+        }
+        // The posts the player entered since the last call, once; the shell sends them to the room.
+        [[nodiscard]] std::vector<ChatAction> takeChatPosts() { return std::exchange(m_chatPosts, {}); }
         // Writes the running match as the named save through the shell's writer (sealing the session's
         // intents in flight first); false when there is no writer or it failed.
         [[nodiscard]] bool saveNamed(const std::string& name) {
@@ -242,6 +254,11 @@ namespace kr::game {
         void applyMessageActions();
         // Applies the clicks on the message log: open and close, mark read, select and centre a group.
         void applyNoticeActions();
+        // Applies the clicks on the chat icon and close image and collects its posts.
+        void applyChatActions();
+        // Opens or closes the chat panel; opening resets the unread count and closes the script message and
+        // the message log, which share its place.
+        void setChatOpen(bool open);
         // Marks a log entry read and shows its group: selected and centred while alive, else its posted tile
         // when `centreOnDead`.
         void showNotice(std::size_t row, bool centreOnDead);
@@ -263,6 +280,11 @@ namespace kr::game {
         MessageStack m_messages;    // the local hand's script messages (ADR-0031 E3)
         NoticeLog m_notices;        // the local hand's hungry-group notices (B-039b)
         bool m_noticesOpen = false; // the message log panel; never with a script message open
+        bool m_chatOpen = false;    // the chat panel; never with a script message or the message log open
+        int m_chatUnread = 0;       // lines that arrived while it was closed
+        menu::ChatLog* m_chatLog = nullptr;
+        const menu::LobbyPlayers* m_chatPlayers = nullptr; // null: no chat in this match
+        std::vector<ChatAction> m_chatPosts;
         const ApplicationOptions& m_options;
         GameSession m_session;
         Minimap m_minimap;   // the sidebar's overview image, rebuilt in render()

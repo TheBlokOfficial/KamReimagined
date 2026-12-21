@@ -62,6 +62,7 @@ namespace kr::menu {
 
     bool ChatLog::addLine(std::string line) {
         m_lines.push_back(std::move(line));
+        ++m_added;
         if (m_lines.size() <= kMaxLines) {
             return false;
         }

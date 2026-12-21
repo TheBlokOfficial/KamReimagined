@@ -402,8 +402,8 @@ namespace kr::game {
         std::size_t row = 0;
     };
 
-    // What the player did with the match chat: clicked its icon or its close image, or entered a post (`mode`,
-    // `target` the whispered lobby row or -1, `text`).
+    // What the player did with the match chat: clicked its icon or its close image, or entered a post
+    // (`mode`, `target` the whispered lobby row or -1, `text`).
     struct ChatAction {
         enum class Kind : std::uint8_t { Toggle, Close, Post };
         Kind kind = Kind::Toggle;
@@ -533,18 +533,16 @@ namespace kr::game {
         // The chat's icon and panel, for the room's `players` as this player sees them (null: no chat in this
         // match, no icon). `open` shows the panel; `unread` is the count of lines that arrived while it was
         // closed, drawn blinking while `blink`. The icon is the lowest of the stack, so the message icons and
-        // the log icon sit one cell higher while it shows. `height` is the window's logical height, `nowMs` a
-        // monotonic clock in milliseconds. Called every frame, before update().
-        void showChat(const menu::LobbyPlayers* players, bool open, int unread, bool blink, std::int32_t height,
-                      std::int64_t nowMs);
+        // the log icon sit one cell higher while it shows, so call it before showMessages(). `height` is the
+        // window's logical height. Called every frame, before update().
+        void showChat(const menu::LobbyPlayers* players, bool open, int unread, bool blink,
+                      std::int32_t height);
 
         // Puts the keyboard focus in the chat's edit; for the frame the panel opens.
         void focusChat();
 
         // The chat clicks and posts since the last call, once, in order.
-        [[nodiscard]] std::vector<ChatAction> takeChatActions() {
-            return std::exchange(m_chatActions, {});
-        }
+        [[nodiscard]] std::vector<ChatAction> takeChatActions() { return std::exchange(m_chatActions, {}); }
 
         // Closes an open menu page whole; false when none was open.
         bool closeMenuPage();
@@ -738,8 +736,11 @@ namespace kr::game {
         ui::ControlId m_chatClose = ui::kNoControl;
         menu::ChatLog* m_chatLog = nullptr;
         const menu::LobbyPlayers* m_chatPlayers = nullptr;
-        bool m_chatShown = false;      // the icon shows, so the message stack sits one cell higher
-        bool m_chatFocusedNow = false; // focusChat() ran since the last update(): its Enter only opened the chat
+        bool m_chatShown = false; // the icon shows, so the message stack sits one cell higher
+        bool m_chatFocusedNow =
+            false; // focusChat() ran since the last update(): its Enter only opened the chat
+        bool m_chatOpenShown = false;       // the panel was visible on the last showChat()
+        std::uint64_t m_chatAddedShown = 0; // the log's addedCount() the memo shows
         int m_chatUnreadShown = -1;
         std::optional<platform::Input> m_chatInput; // the frame's keys for the chat edit, see updateText()
         std::vector<ChatAction> m_chatActions;

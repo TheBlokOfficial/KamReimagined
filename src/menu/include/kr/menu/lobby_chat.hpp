@@ -66,6 +66,9 @@ namespace kr::menu {
         // that appends incrementally must rebuild from text().
         bool addLine(std::string line);
         [[nodiscard]] std::size_t lineCount() const noexcept { return m_lines.size(); }
+        // How many lines were added since the last clear(), including the dropped ones: a view that shows the
+        // text compares it to know whether the text changed once the log is full and the count stays put.
+        [[nodiscard]] std::uint64_t addedCount() const noexcept { return m_added; }
 
         // All lines joined with "|", "[]" put before each break unless the line ends with it, so no colour
         // runs into the next line.
@@ -89,6 +92,7 @@ namespace kr::menu {
         std::deque<std::string> m_history; // newest first
         std::set<std::uint32_t> m_mutes;
         int m_historyIndex = -1;
+        std::uint64_t m_added = 0;
         std::int64_t m_lastPostMs = -kCooldownMs;
     };
 

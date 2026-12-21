@@ -71,6 +71,10 @@ namespace kr::menu {
         // lobby.
         void showLatest(ui::UiTree& tree);
 
+        // Shows the log's lines again, after lines were added to the log elsewhere, and scrolls to the
+        // newest.
+        void refreshMemo(ui::UiTree& tree);
+
         // Appends a line as given, without a sender prefix.
         void addSystemLine(ui::UiTree& tree, std::string line);
 

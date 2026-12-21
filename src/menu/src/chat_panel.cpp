@@ -51,15 +51,18 @@ namespace kr::menu {
         return formatPost(mode, nameInRow(players, senderRow), nameInRow(players, target), text, labels);
     }
 
-    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts, ChatLog& log)
-        : ChatPanel(tree, page, texts, &log, Placement{}) {}
+    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                         ChatLog& log)
+        : ChatPanel(tree, page, texts, &log, Placement{}) {
+    }
 
     ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                          const Placement& placement)
-        : ChatPanel(tree, page, texts, nullptr, placement) {}
+        : ChatPanel(tree, page, texts, nullptr, placement) {
+    }
 
-    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts, ChatLog* log,
-                         const Placement& placement)
+    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                         ChatLog* log, const Placement& placement)
         : m_place(placement), m_log(log), m_labels(chatLabels(texts)),
           m_notConnectedText(texts.text(kNotConnectedText)) {
         m_memo = tree.addMemo({m_place.left, m_place.memoTop, m_place.width, m_place.memoHeight},
@@ -92,6 +95,11 @@ namespace kr::menu {
         tree.scrollMemoDown(m_memo);
     }
 
+    void ChatPanel::refreshMemo(ui::UiTree& tree) {
+        tree.setMemoText(m_memo, m_log->text());
+        tree.scrollMemoDown(m_memo);
+    }
+
     void ChatPanel::addSystemLine(ui::UiTree& tree, std::string line) {
         appendLine(tree, std::move(line));
     }
@@ -110,8 +118,8 @@ namespace kr::menu {
             players.slots[static_cast<std::size_t>(std::clamp(players.myRow, 0, kLobbySlots - 1))];
         const bool lost = (m_log->mode == ChatMode::Team && me.team == 0) ||
                           (m_log->mode == ChatMode::Spectators && !me.spectator) ||
-                          (m_log->mode == ChatMode::Whisper &&
-                           (!isHuman(players, m_log->whisperTarget) || m_log->whisperTarget == players.myRow));
+                          (m_log->mode == ChatMode::Whisper && (!isHuman(players, m_log->whisperTarget) ||
+                                                                m_log->whisperTarget == players.myRow));
         if (lost) {
             m_log->mode = ChatMode::All;
             m_log->whisperTarget = -1;
@@ -231,9 +239,9 @@ namespace kr::menu {
             }
             const int tag = m_menuTags[static_cast<std::size_t>(choice.index)];
             m_log->mode = tag == kMenuAll          ? ChatMode::All
-                         : tag == kMenuTeam       ? ChatMode::Team
-                         : tag == kMenuSpectators ? ChatMode::Spectators
-                                                  : ChatMode::Whisper;
+                          : tag == kMenuTeam       ? ChatMode::Team
+                          : tag == kMenuSpectators ? ChatMode::Spectators
+                                                   : ChatMode::Whisper;
             m_log->whisperTarget = tag >= 0 ? tag : -1;
         }
         const bool enter = tree.focusedEdit() == m_edit && input.wasPressed(platform::Key::Enter);
