@@ -13,7 +13,7 @@ namespace kr::content {
     struct OrderDescriptor {
         std::string_view key;
         ScenarioOrderKind kind;
-        bool handOnly; // a hand order (plan, house, market...), given with `hand`; otherwise with `group`
+        bool handOnly; // requires `hand` rather than `group` when the order has an issuer
         // Reads the keyword's body into `order`; false with the parser's error set.
         bool (*parse)(scenario_parse::Parser& parser, const data::JsonValue& body, const std::string& path,
                       ScenarioOrder& order);
@@ -30,5 +30,8 @@ namespace kr::content {
     };
 
     std::span<const OrderDescriptor> orderTable();
+
+    // Scenario actions do not take a player or group issuer.
+    bool isScenarioAction(ScenarioOrderKind kind);
 
 }
