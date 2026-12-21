@@ -103,6 +103,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player. The same holds for a room owner's SetMap refused for a hash mismatch ([8.5a3 map](recon/phase8-recon/8.5a3-map.md)).
   - MP outcome lines name hands by `handOwnerName`, not nicknames (e.g. `match_screen.cpp` ~422); `MatchStart` slots now carry the nickname, so this is unblocked.
 - **B-100** (2026-12-21) A match chat line that arrives in the same network batch as a rejoin acceptance is dropped, and the guest's `RemoteLobby` chat path has no test. [aa2b5d50](../src/game/src/remote_lobby.cpp)
+- **B-101** (2026-12-21) Move the multiplayer plumbing (lobby host, join, remote lobby, router, discovery, beacon, desync; about 900-1000 lines) out of `shell.cpp` into a `MultiplayerSession`, when `Shell` is next opened for network work (seam S2; owner: not before the editor). [core-files recon](recon/phase9-recon/core-files.md)
 
 ## Campaigns and events
 
