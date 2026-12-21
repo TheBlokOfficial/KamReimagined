@@ -137,6 +137,16 @@ namespace kr::game {
         m_trade = m_audio.addSound(clip.samples, clip.sampleRate);
     }
 
+    void SoundDirector::setChatSound(ChatCue cue, const data::SoundClip& clip) {
+        m_chatSounds[static_cast<std::size_t>(cue)] = m_audio.addSound(clip.samples, clip.sampleRate);
+    }
+
+    void SoundDirector::playChat(ChatCue cue) {
+        if (const auto& sound = m_chatSounds[static_cast<std::size_t>(cue)]) {
+            m_audio.playSound(*sound);
+        }
+    }
+
     void SoundDirector::playHouseWork(const sim::World& world, const sim::HouseWorkSound& sound) {
         const auto& types = world.houseTypes().types;
         if (sound.type >= types.size()) {

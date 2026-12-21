@@ -125,12 +125,8 @@ namespace kr::game {
         // every frame; both must outlive the frame. A solo match never calls it and has no chat. The first
         // call opens the panel when the log holds an unsent text.
         void setChat(menu::ChatLog& log, const menu::LobbyPlayers& players);
-        // A line arrived in the chat log: counts as unread while the panel is closed.
-        void onChatLine() noexcept {
-            if (!m_chatOpen) {
-                ++m_chatUnread;
-            }
-        }
+        // Notifies the player of a delivered post after it is added to the shared log.
+        void onChatLine(menu::ChatMode mode);
         // The posts the player entered since the last call, once; the shell sends them to the room.
         [[nodiscard]] std::vector<ChatAction> takeChatPosts() { return std::exchange(m_chatPosts, {}); }
         // Writes the running match as the named save through the shell's writer (sealing the session's
@@ -257,8 +253,12 @@ namespace kr::game {
         // Applies the clicks on the chat icon and close image and collects its posts.
         void applyChatActions();
         // Opens or closes the chat panel; opening resets the unread count and closes the script message and
-        // the message log, which share its place.
-        void setChatOpen(bool open);
+        // the message log, which share its place. Plays a sound on a change unless `audible` is false.
+        void setChatOpen(bool open, bool audible = true);
+        // Notifies the player of a local system line after it is added to the shared log.
+        void onSystemChatLine();
+        // Plays the line's cue, requests window attention and counts it as unread while chat is closed.
+        void notifyChatLine(SoundDirector::ChatCue cue);
         // Marks a log entry read and shows its group: selected and centred while alive, else its posted tile
         // when `centreOnDead`.
         void showNotice(std::size_t row, bool centreOnDead);

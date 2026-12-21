@@ -220,8 +220,6 @@ namespace kr::game {
         }
     }
 
-    // Remake's message clicks: a left click opens a closed message and closes the open one, a right click
-    // deletes without a sound, the close image closes and Delete closes (with its sound) then deletes.
     void MatchScreen::applyMessageActions() {
         if (m_ui == nullptr) {
             return;
@@ -240,7 +238,7 @@ namespace kr::game {
                 } else {
                     m_messages.open(action.slot);
                     m_noticesOpen = false; // the message and the log share one place
-                    setChatOpen(false);
+                    setChatOpen(false, false);
                     play(true);
                 }
                 break;
@@ -304,7 +302,7 @@ namespace kr::game {
         m_chatPlayers = &players;
     }
 
-    void MatchScreen::setChatOpen(bool open) {
+    void MatchScreen::setChatOpen(bool open, bool audible) {
         if (open == m_chatOpen) {
             return;
         }
@@ -314,6 +312,28 @@ namespace kr::game {
             m_messages.close();
             m_noticesOpen = false;
         }
+        if (audible && m_sound != nullptr) {
+            m_sound->playChat(open ? SoundDirector::ChatCue::Open : SoundDirector::ChatCue::Close);
+        }
+    }
+
+    void MatchScreen::onChatLine(menu::ChatMode mode) {
+        notifyChatLine(mode == menu::ChatMode::All ? SoundDirector::ChatCue::Arrive
+                                                   : SoundDirector::ChatCue::Team);
+    }
+
+    void MatchScreen::onSystemChatLine() {
+        notifyChatLine(SoundDirector::ChatCue::System);
+    }
+
+    void MatchScreen::notifyChatLine(SoundDirector::ChatCue cue) {
+        if (!m_chatOpen) {
+            ++m_chatUnread;
+        }
+        if (m_sound != nullptr) {
+            m_sound->playChat(cue);
+        }
+        m_window.requestAttention();
     }
 
     void MatchScreen::applyChatActions() {
@@ -359,7 +379,7 @@ namespace kr::game {
                 m_noticesOpen = !m_noticesOpen;
                 if (m_noticesOpen) {
                     m_messages.close();
-                    setChatOpen(false);
+                    setChatOpen(false, false);
                     m_notices.markSeen();
                 }
                 play(m_noticesOpen);
@@ -371,7 +391,7 @@ namespace kr::game {
                 }
                 break;
             case NoticeAction::Kind::Select:
-                // A dead group's row only reads (owner decision, B-039b); Remake centres on its tile.
+                // A dead group's row only marks the notice as read.
                 showNotice(action.row, false);
                 break;
             case NoticeAction::Kind::Read:
@@ -405,13 +425,11 @@ namespace kr::game {
         const platform::Input& input = *frame.input;
         // A text field with focus takes the keys: the hotkeys below and in GameInput see none, Esc excepted.
         const bool typing = m_ui != nullptr && m_ui->panel().textFocus();
-        // Esc closes an open message before anything else (Remake), so nothing below sees this frame's keys.
+        // Esc closes an open message first so that the same key press cannot dismiss another panel.
         const bool messageEsc =
             m_ui != nullptr && m_messages.isOpen() && input.wasPressed(platform::Key::Escape);
-        // Then the message log, silently (Remake's Esc chain).
         const bool noticeEsc =
             m_ui != nullptr && !messageEsc && m_noticesOpen && input.wasPressed(platform::Key::Escape);
-        // Then the chat panel.
         const bool chatEsc = m_ui != nullptr && !messageEsc && !noticeEsc && m_chatOpen &&
                              input.wasPressed(platform::Key::Escape);
         if (typing && !messageEsc && !noticeEsc && !chatEsc) {
@@ -427,9 +445,7 @@ namespace kr::game {
         const bool keysTaken = typing || messageEsc || noticeEsc || chatEsc;
         const platform::Input keyless = keysTaken ? input.withoutKeys() : platform::Input{};
         const platform::Input& hotkeys = keysTaken ? keyless : input;
-        // Esc closes the join mode and the build tab first (GameInput), then the menu page's Back; with
-        // nothing to close it does nothing (ingame-menu.md Keys). Without UI there is no menu page and it
-        // closes the game.
+        // Join mode and the build tab handle Esc before the menu. Without a UI, Esc closes the game.
         if (messageEsc) {
             m_messages.close();
             if (m_sound != nullptr) {
@@ -451,7 +467,7 @@ namespace kr::game {
             !paused(PauseSource::Results)) {
             setPause(PauseSource::Key, !paused(PauseSource::Key));
         }
-        // Space (Remake's kfCenterAlert), also while paused: the latest attack alert first, untouched; else
+        // Space, also while paused: the latest attack alert first, untouched; else
         // the newest unread notice, read and shown, which also stops the log icon flashing.
         if (m_ui != nullptr && !blocksInput() && hotkeys.wasPressed(platform::Key::Space)) {
             if (const std::optional<sim::TilePos> alert = m_alerts.latestTile()) {
@@ -513,8 +529,7 @@ namespace kr::game {
                            .group = entry.house.empty(),
                            .read = entry.read};
             }
-            // Remake's flash: lit for 5 of every 10 UI updates (100 ms each, wall clock, so game speed does
-            // not change it) while unseen entries wait and the panel is closed.
+            // Use wall time so the notice icon keeps blinking at the same pace at any game speed.
             constexpr std::int64_t kFlashUpdateNs = 100'000'000;
             const bool flash =
                 m_notices.hasUnseen() && !m_noticesOpen && frame.nowNs / kFlashUpdateNs % 10 >= 5;
@@ -559,9 +574,14 @@ namespace kr::game {
         const auto selectedBefore = m_input.selection();
         const auto citizenBefore = m_input.unitSelection();
         m_input.setMinimapFit(&m_minimap.fit());
+        const auto chatLinesBefore = m_chatLog != nullptr ? m_chatLog->addedCount() : 0;
         m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
                        m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
                        frame.screen, !blocksInput() && mayCommand());
+        // The edit can append a warning for a departed whisper recipient. Posts enter the log on delivery.
+        if (m_chatLog != nullptr && m_chatLog->addedCount() != chatLinesBefore) {
+            onSystemChatLine();
+        }
         applyMessageActions();
         applyNoticeActions();
         applyChatActions();
@@ -569,15 +589,13 @@ namespace kr::game {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && m_saveAs(*name, m_session, m_input.camera())) {
                 m_ui->panel().setLastSaveName(*name);
-                m_ui->panel().closeMenuPage(); // no message (ingame-menu.md); a failure stays on the page
+                m_ui->panel().closeMenuPage();
             }
         }
-        // Quit Yes: the results screen, "Mission canceled" unless the match was decided (Remake's
-        // GameResult).
         if (m_ui != nullptr && m_loadPath.empty()) {
             m_loadPath = m_ui->panel().takeLoadRequest();
         }
-        // The players awaited at the moment of the Yes, not of the question (Remake's behaviour).
+        // Use the current wait list because a player can return while the confirmation is open.
         if (m_ui != nullptr && m_ui->panel().takeDropRequest()) {
             if (!m_session.isGuest()) {
                 const std::vector<host::LostPeer> waited =
@@ -656,7 +674,7 @@ namespace kr::game {
                 break;
             }
         }
-        // Temporary fog animation panel (fog_debug_animation.hpp): F9 shows it in the title, F10 and F11
+        // Temporary fog animation panel: F9 shows it in the title, F10 and F11
         // cycle.
         if (!blocksInput()) {
             FogAnimation& fog = m_session.fogAnimation();
