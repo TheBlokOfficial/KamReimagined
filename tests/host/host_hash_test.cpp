@@ -90,3 +90,14 @@ TEST_CASE("only a paced peer's hash counts", "[host][hash]") {
     CHECK(table.host.takeDesyncs().empty());
     CHECK(table.host.dropped() == 2);
 }
+
+TEST_CASE("a peer that keeps sending wrong hashes is reported once", "[host][hash]") {
+    Table table;
+    for (std::uint64_t i = 1; i <= 5; ++i) {
+        table.host.recordHash(i * 10, i);
+        table.host.receive(kRed, stateHash(i * 10, 1000 + i));
+    }
+    const auto desyncs = table.host.takeDesyncs();
+    REQUIRE(desyncs.size() == 1);
+    CHECK(desyncs[0].ticks == 10);
+}

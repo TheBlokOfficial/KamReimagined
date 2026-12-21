@@ -176,7 +176,8 @@ namespace kr::host {
         // now.
         void recordHash(std::uint64_t ticks, std::uint64_t hash);
         // The mismatches found since the last call, in the order found, each as the notice the host would
-        // send: the host's hash, the guest's and the guest's peer id.
+        // send: the host's hash, the guest's and the guest's peer id. A peer is reported once per match, so
+        // a guest that keeps sending wrong hashes cannot grow the queue or the log.
         [[nodiscard]] std::vector<net::DesyncNotice> takeDesyncs();
         // True when a paced peer is registered, so hashes have someone to be compared with.
         [[nodiscard]] bool hasPacedPeers() const noexcept {
@@ -233,6 +234,7 @@ namespace kr::host {
             SlotState state = SlotState::Connected;
             std::uint64_t ticksDone; // the highest TickDone a paced peer reported
             std::uint32_t lastIntentSeq = net::kNoSeq;
+            bool desyncReported = false; // a mismatch of this peer is already queued for takeDesyncs()
         };
 
         [[nodiscard]] const Peer* findPeer(const net::Transport* transport, net::PeerId id) const noexcept;

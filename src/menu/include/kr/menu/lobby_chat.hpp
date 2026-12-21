@@ -30,6 +30,10 @@ namespace kr::menu {
         std::uint32_t colorAbgr = 0;
     };
 
+    // The longest chat line or room password the edits accept: the most a lobby message carries, so nothing
+    // typed is refused by the host's decoder without feedback.
+    inline constexpr std::size_t kMaxLobbyEditChars = 255;
+
     inline constexpr std::string_view kChatTeamTag = "[$66FF66]";
     inline constexpr std::string_view kChatWhisperTag = "[$00B9FF]";
 

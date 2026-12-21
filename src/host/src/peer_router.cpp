@@ -14,6 +14,7 @@ namespace kr::host {
 
         constexpr std::uint64_t kPendingLimitMs = 60000;
         constexpr std::uint64_t kMatchRttWarmupMs = 2000;
+        constexpr std::size_t kMaxPeerMessageBytes = 64 * 1024;
 
         std::uint32_t disconnectData(net::DisconnectReason reason) {
             return net::packDisconnectData(reason, net::kProtocolVersion);
@@ -478,6 +479,11 @@ namespace kr::host {
             if (member->awaitingRejoin && m_nowMs - member->connectedMs >= kRejoinAnswerMs) {
                 break;
             }
+            // Everything a peer may send is far below this; the large messages (snapshots, bundles) only
+            // travel from the host, so a stranger cannot make the host decode megabytes.
+            if (received.bytes.size() > kMaxPeerMessageBytes) {
+                break;
+            }
             if (const auto message = net::decodeMessage(received.bytes)) {
                 if (const auto* request = std::get_if<net::Rejoin>(&*message);
                     request != nullptr && (member->awaitingRejoin || m_phase != RouterPhase::Match)) {
@@ -500,9 +506,12 @@ namespace kr::host {
     void PeerRouter::routeData(net::PeerId from, const net::Message& message) {
         switch (m_phase) {
         case RouterPhase::Lobby:
+            if (const auto* post = std::get_if<net::LobbyChatPost>(&message)) {
+                static_cast<void>(m_room.relayInLobby(from, *post, m_nowMs));
+                break;
+            }
             if (std::holds_alternative<net::LobbyJoin>(message) ||
-                std::holds_alternative<net::LobbyRequest>(message) ||
-                std::holds_alternative<net::LobbyChatPost>(message)) {
+                std::holds_alternative<net::LobbyRequest>(message)) {
                 m_room.receive(from, message);
                 if (m_room.started()) {
                     enterStart();

@@ -289,6 +289,12 @@ TEST_CASE("the serve config file is key=value, flags override it and mistakes ar
     CHECK_FALSE(badValue.options);
     CHECK(badValue.error.find("line 1") != std::string::npos);
     CHECK_FALSE(server::applyServeConfig("port 80\n", defaults).options);
+    CHECK_FALSE(server::applyServeConfig("=1\n", defaults).options);
+    CHECK_FALSE(server::applyServeConfig("port=99999999999\n", defaults).options);
+    const server::ParsedServeOptions withBom =
+        server::applyServeConfig("\xEF\xBB\xBFport=4001\nname=x\n", defaults);
+    REQUIRE(withBom.options);
+    CHECK(withBom.options->port == 4001);
     CHECK_FALSE(server::loadServeConfig("no/such/server.properties", defaults).options);
 
     // The file the server writes on the first start reads back to the same options.
@@ -415,6 +421,38 @@ TEST_CASE("the lobby server seats a matching client and refuses another build's 
         CHECK(owner.find<net::JoinRefused>()->reason == net::JoinRefusedReason::DataFiles);
         CHECK(lobby->state().slots[0].kind == net::LobbySlotKind::Open);
     }
+}
+
+TEST_CASE("the lobby server logs only the chat posts the room relays, one per gap", "[server]") {
+    net::EnetLibrary library;
+    REQUIRE(library.ok());
+    std::vector<std::string> lines;
+    std::vector<std::unique_ptr<core::LogSink>> sinks;
+    sinks.push_back(std::make_unique<MemorySink>(lines));
+    core::Logger log(core::LogLevel::Info, std::move(sinks));
+
+    server::LobbyServerSetup setup;
+    setup.loopbackOnly = true;
+    setup.policy = {.label = "label", .rulesFingerprint = 7, .playerBuild = false};
+    auto lobby = server::LobbyServer::listen(library, std::move(setup), log);
+    REQUIRE(lobby != nullptr);
+    Client owner = connectClient(library, lobby->port(), "Owner", 7);
+    REQUIRE(pump(*lobby, {&owner}, [&] { return owner.find<net::LobbyStateMsg>() != nullptr; }));
+
+    const std::vector<std::byte> post =
+        net::encodeMessage(net::LobbyChatPost{.mode = net::LobbyChatMode::All, .target = 0, .text = "flood"});
+    const std::vector<std::byte> bad =
+        net::encodeMessage(net::LobbyChatPost{.mode = net::LobbyChatMode::All, .target = 0, .text = "a|b"});
+    for (int i = 0; i < 50; ++i) {
+        REQUIRE(owner.link->send(kServerAtClient, post));
+        REQUIRE(owner.link->send(kServerAtClient, bad));
+    }
+    std::uint64_t nowMs = 5000;
+    static_cast<void>(pumpSteps(*lobby, {&owner}, [] { return false; }, nowMs, 150, 0));
+    const auto chatLines = std::ranges::count_if(
+        lines, [](const std::string& line) { return line.find("event=chat") != std::string::npos; });
+    CHECK(chatLines == 1);
+    CHECK_FALSE(hasLine(lines, "a|b"));
 }
 
 // The server plays the match it starts in step with its guest: every state hash both computed is the same,

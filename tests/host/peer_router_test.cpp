@@ -173,3 +173,44 @@ TEST_CASE("server router's room lets the owner promote and hands the room on whe
     CHECK(room.state().owner == kOwner);
     CHECK(room.state().slots[0].ready);
 }
+
+TEST_CASE("router drops a packet over 64 KiB from a connected member before decoding it", "[host]") {
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
+    room.acceptAnyBuild();
+    FakeTransport transport;
+    PeerRouter router(room);
+    router.addEndpoint(transport);
+
+    transport.feed(kOwner, ReceivedKind::Connected);
+    transport.feed(kGuest, ReceivedKind::Connected);
+    // A join padded past the cap would decode to a valid LobbyJoin if the cap were missing.
+    std::vector<std::byte> padded = join("Owner");
+    padded.resize(64 * 1024 + 1);
+    transport.feed(kOwner, ReceivedKind::Data, padded);
+    transport.feed(kGuest, ReceivedKind::Data, std::vector<std::byte>(16U * 1024 * 1024));
+    router.poll(0);
+    CHECK(room.state().slots[0].kind != LobbySlotKind::Human);
+    transport.feed(kOwner, ReceivedKind::Data, join("Owner"));
+    router.poll(0);
+    CHECK(room.state().slots[0].name == "Owner");
+}
+
+TEST_CASE("router relays a joined peer's lobby chat no more often than the post gap", "[host]") {
+    LobbyRoom room(kOwner, noMaps, 1, kr::testing::testRejoinKeys());
+    room.acceptAnyBuild();
+    FakeTransport transport;
+    PeerRouter router(room);
+    router.addEndpoint(transport);
+    transport.feed(kOwner, ReceivedKind::Connected);
+    transport.feed(kOwner, ReceivedKind::Data, join("Owner"));
+    router.poll(0);
+
+    const auto chat = kr::net::encodeMessage(
+        kr::net::LobbyChatPost{.mode = kr::net::LobbyChatMode::All, .target = 0, .text = "hi"});
+    const std::size_t before = sentTo(transport, kOwner);
+    for (int i = 0; i < 100; ++i) {
+        transport.feed(kOwner, ReceivedKind::Data, chat);
+    }
+    router.poll(1000);
+    CHECK(sentTo(transport, kOwner) == before + 1);
+}

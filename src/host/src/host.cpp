@@ -110,6 +110,11 @@ namespace kr::host {
         if (own.hash == peerHash) {
             return;
         }
+        Peer* sender = findPeer(peer);
+        if (sender == nullptr || sender->desyncReported) {
+            return;
+        }
+        sender->desyncReported = true;
         const net::DesyncNotice notice{
             .ticks = own.ticks, .hostHash = own.hash, .peer = peer, .peerHash = peerHash};
         m_desyncs.push_back(notice);

@@ -122,6 +122,10 @@ namespace kr::server {
 
     ParsedServeOptions applyServeConfig(std::string_view text, const ServeOptions& base) {
         ServeOptions options = base;
+        // Editors that save UTF-8 with a byte order mark would otherwise turn the first key into garbage.
+        if (text.starts_with("\xEF\xBB\xBF")) {
+            text.remove_prefix(3);
+        }
         std::size_t lineNumber = 0;
         while (!text.empty()) {
             ++lineNumber;

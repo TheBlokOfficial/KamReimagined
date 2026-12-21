@@ -1,3 +1,4 @@
+#include <kr/menu/lobby_chat.hpp>
 #include <kr/menu/server_port.hpp>
 #include <kr/menu/server_windows.hpp>
 #include <kr/ui/popup.hpp>
@@ -103,7 +104,7 @@ namespace kr::menu {
         label(m_password, {20, 50, 156, kRowHeight}, kPasswordText, ui::TextAlign::Left);
         // Shown as typed, as in Remake.
         m_passwordEdit = tree.addEdit({kFieldX, 70, 152, kRowHeight}, m_password);
-        tree.setEditLimits(m_passwordEdit, ui::UiTree::kEditDefaultMax, ui::AllowedChars::Ansi7);
+        tree.setEditLimits(m_passwordEdit, kMaxLobbyEditChars, ui::AllowedChars::Ansi7);
         m_passwordOk = button(m_password, {kFieldX, 110, kFieldWidth, kButtonHeight}, kJoinText);
         m_passwordCancel = button(m_password, {kFieldX, 150, kFieldWidth, kButtonHeight}, kFindCancelText);
     }
