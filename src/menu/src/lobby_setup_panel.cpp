@@ -345,7 +345,8 @@ namespace kr::menu {
                 marker.team = 0;
                 continue;
             }
-            // A player who left his colour random has none yet; Remake draws such a marker black.
+            // A random colour stays black until the player picks one, so nobody takes the map's colour for
+            // their choice.
             marker.color = holder->colorAbgr != 0
                                ? data::Rgb8{static_cast<std::uint8_t>(holder->colorAbgr & 0xFFU),
                                             static_cast<std::uint8_t>((holder->colorAbgr >> 8) & 0xFFU),

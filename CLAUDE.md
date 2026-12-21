@@ -45,11 +45,23 @@ closing braces. A module links only the dependencies its entry in overview.md al
 Game data (unit, building and ware stats) lives in data files, not in code tables. No global singletons: dependencies
 are passed explicitly.
 
-**Comments.** A public header comment states what the function or type does and its contract: units, ranges,
-ownership, error behaviour, whether it is deterministic state. Inside implementation a comment explains only a why the
-code does not show: an invariant, a trap, a non-obvious order, behaviour kept from the original. Every comment is
-self-contained: the reason in words, in place; a link to a document may follow a long reason, never replace it. No
-history (slice, session, review-finding or ADR numbers, "changed in"), no restating the code, no commented-out code. Older comments are fixed only in the functions a change touches.
+**Comments.** The code says what and how; a comment says only what the code cannot, as in mature codebases.
+
+- A public header comment states what the function or type does and its contract, for a caller who never opens the
+  implementation: units, ranges, ownership, error behaviour, whether it is deterministic state.
+- Inside implementation a comment explains only a why the code does not show: an invariant, a trap, a non-obvious
+  order, behaviour kept from the original. Behaviour kept from the original gives its reason in game terms, not just
+  that Remake does it: "stays black until the player picks a colour, so nobody takes the map's colour for their
+  choice", not "Remake draws it black".
+- Every comment is self-contained: it reads fully without any other file. It never points to project documents
+  (ADRs, design, research or recon notes, status, backlog), which change or vanish while the code stays; an external
+  standard or file-format specification may be named after the reason is given in words.
+- No history: no slice, session, review-finding or ADR numbers, no "changed in", "now", "previously", "fixed"; git
+  keeps history.
+- No restating the code, no commented-out code. Neutral wording: "the player", "they".
+- Scout rule: a change that touches a function brings that function's comments to these rules (removes document
+  references and history, rewrites a bare "Remake does X"), even when the task did not ask for it. Comments in
+  functions the change does not touch stay as they are.
 
 **Simulation.** It is deterministic: no `float` or `double` in state (fixed-point or int), its own RNG, no wall-clock
 time, no uninitialised data, and no result that depends on hashed-container iteration order or memory addresses. It
