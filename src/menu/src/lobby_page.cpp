@@ -59,9 +59,9 @@ namespace kr::menu {
     LobbyPage::LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                          const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
                          const content::ImportData& importData, const content::MapPreviewRules& previewRules,
-                         bool developerMode)
-        : m_page(page), m_startText(texts.text(kStartText)), m_readyText(texts.text(kReadyText)),
-          m_disconnectText(texts.text(kDisconnectText)),
+                         ChatLog& chatLog, bool developerMode)
+        : m_page(page), m_chatLog(chatLog), m_startText(texts.text(kStartText)),
+          m_readyText(texts.text(kReadyText)), m_disconnectText(texts.text(kDisconnectText)),
           m_spectatorsRefusedText(texts.text(kSpectatorsRefusedText)), m_kickedText(texts.text(kKickedText)),
           m_bannedText(texts.text(kBannedText)), m_promoteRefusedText(texts.text(kPromoteRefusedText)),
           m_hostRightsText(texts.text(kHostRightsText)), m_lastPassword(memory.lastPassword),
@@ -83,7 +83,7 @@ namespace kr::menu {
         m_settings = tree.addMenuButton({kSettingsX, kButtonsY, kButtonWidth, kButtonHeight},
                                         texts.text(kSettingsText), page);
         m_start = tree.addMenuButton({kStartX, kButtonsY, kButtonWidth, kButtonHeight}, m_startText, page);
-        m_chat.emplace(tree, page, texts);
+        m_chat.emplace(tree, page, texts, chatLog);
         m_settingsPopup.emplace(tree, page, texts);
     }
 
@@ -103,7 +103,7 @@ namespace kr::menu {
 
     void LobbyPage::applyMutes() {
         for (LobbySlot& slot : m_playersModel.slots) {
-            slot.muted = slot.kind == LobbySlotKind::Human && m_muted.contains(slot.playerId);
+            slot.muted = slot.kind == LobbySlotKind::Human && m_chatLog.isMuted(slot.playerId);
         }
     }
 
@@ -116,9 +116,7 @@ namespace kr::menu {
         const std::string name = coloredName(chatName);
         switch (event.kind) {
         case PlayersEventKind::Mute:
-            if (slot.playerId != 0 && !m_muted.erase(slot.playerId)) {
-                m_muted.insert(slot.playerId);
-            }
+            m_chatLog.toggleMute(slot.playerId);
             applyMutes();
             m_playersView->show(tree, m_playersModel, m_role == LobbyRole::Host);
             return true;
@@ -151,7 +149,6 @@ namespace kr::menu {
         m_requests.clear();
         m_chat->setExternal(external);
         m_room = std::move(room);
-        m_muted.clear();
         m_simActive = false;
         m_playersModel = std::move(players);
         if (!m_external) {

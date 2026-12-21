@@ -216,6 +216,7 @@ namespace kr::game {
         std::optional<GameUi> m_ui; // empty: a UI file is missing, no menu and the world has the whole window
         render::TerrainRenderer m_terrainRenderer;
         std::optional<render::WorldSpriteLayer> m_sprites;
+        menu::ChatLog m_chatLog; // the lobby's and the match's chat; outlives m_menu, which is rebuilt
         std::optional<menu::Menu> m_menu;
         std::optional<MatchScreen> m_match;
         // What the window is in now: it starts windowed with VSync on, and applyDisplay compares against it.

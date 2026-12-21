@@ -47,11 +47,12 @@ namespace kr::menu {
     // setPlayers() replaces that model with the real state.
     class LobbyPage {
     public:
-        // `memory` supplies the last remembered password; `mpMaps` are the maps the host can pick.
+        // `memory` supplies the last remembered password; `mpMaps` are the maps the host can pick; `chatLog`
+        // holds the chat lines, history and mutes, and must outlive the page.
         LobbyPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                   const data::MenuMemory& memory, const content::MapCatalog& mpMaps,
                   const content::ImportData& importData, const content::MapPreviewRules& previewRules,
-                  bool developerMode = false);
+                  ChatLog& chatLog, bool developerMode = false);
 
         // The password last remembered in the room settings, for the settings file.
         [[nodiscard]] const std::string& lastPassword() const noexcept { return m_lastPassword; }
@@ -134,7 +135,7 @@ namespace kr::menu {
         // Shows the Setup panel's transfer panel while the viewer's own slot lacks the map, or while the
         // developer-mode simulation (F9) runs.
         void refreshDownload(ui::UiTree& tree);
-        // Sets LobbySlot::muted of the model from m_muted.
+        // Sets LobbySlot::muted of the model from the chat log's mutes.
         void applyMutes();
         // Handles a player-menu event here when it is not for the room: Mute toggles the mute, Promote in a
         // room hosted here is refused with a system line (a joined room's Promote goes on). Kick and Ban
@@ -143,6 +144,7 @@ namespace kr::menu {
         [[nodiscard]] bool handlePlayerMenu(ui::UiTree& tree, const PlayersEvent& event);
 
         ui::ControlId m_page;
+        ChatLog& m_chatLog;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_players = ui::kNoControl;
         ui::ControlId m_playersBevel = ui::kNoControl;
@@ -167,7 +169,6 @@ namespace kr::menu {
         std::string m_bannedText;
         std::string m_promoteRefusedText;
         std::string m_hostRightsText;
-        std::set<std::uint32_t> m_muted; // ids of the muted humans; kept until the lobby is left
         std::string m_lastPassword;
         // Developer mode: F9 pretends the viewer lacks the map (kSimMapBytes) so the transfer panel can be
         // checked; the Download click then runs the progress locally. Page-local, never sent to the room.

@@ -42,9 +42,10 @@ namespace kr::menu {
 
     }
 
-    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts)
-        : m_labels{texts.text(kAllText), texts.text(kTeamText), texts.text(kSpectatorsText),
-                   texts.text(kWhisperText)} {
+    ChatPanel::ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
+                         ChatLog& log)
+        : m_log(log), m_labels{texts.text(kAllText), texts.text(kTeamText), texts.text(kSpectatorsText),
+                               texts.text(kWhisperText)} {
         m_memo = tree.addMemo({kLeft, 0, kWidth, 0}, ui::FontId::Arial, page);
         m_button =
             tree.addFlatButton({kLeft, kPostY, kButtonMinWidth, kPostHeight}, render::kNoUiSprite, page);
@@ -63,7 +64,10 @@ namespace kr::menu {
         m_menu = tree.addPopUpMenu(page, ui::PopUpMode::ActOnMouseDownNMove);
     }
 
-    void ChatPanel::showLatest(ui::UiTree& tree) const {
+    void ChatPanel::showLatest(ui::UiTree& tree) {
+        // The log may have been cleared or filled elsewhere since the memo last showed it.
+        tree.setMemoText(m_memo, m_log.text());
+        tree.setEditText(m_edit, m_log.unsent);
         tree.scrollMemoDown(m_memo);
     }
 
@@ -231,6 +235,7 @@ namespace kr::menu {
                 }
             }
         }
+        m_log.unsent = tree.editText(m_edit);
         return posted;
     }
 

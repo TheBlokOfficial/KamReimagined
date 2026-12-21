@@ -660,6 +660,7 @@ namespace kr::game {
             break;
         case menu::MenuRequest::Kind::LobbyOpened: {
             dropLobby();
+            m_chatLog.clear();
             const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
             m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
@@ -1086,6 +1087,7 @@ namespace kr::game {
             JoinedLink link = *m_join->takeLink();
             m_join.reset();
             m_passwordShown = false;
+            m_chatLog.clear();
             m_remote.emplace(std::move(link), m_mpMaps.maps(), m_ui->texts().text(kLocationText),
                              [](const content::MapEntry& map) { return content::mapContentHash(map); });
             const std::string address = m_joinTarget.address;
@@ -1371,7 +1373,7 @@ namespace kr::game {
                        m_options.savesDir, m_rulesFingerprint,
                        content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain(), m_log),
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
-                       data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_log);
+                       data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_chatLog, m_log);
         m_menu->useExternalLobby();
     }
 
