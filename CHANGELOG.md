@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Drag the handle to resize the match chat panel. The chat action toggle enables copying messages and recalling sent text with the arrow keys.
 - Multiplayer match chat plays sounds for panel actions and new messages. New lines flash the taskbar when the game window is unfocused.
 - The multiplayer lobby's Saved list shows the host's saves and seats players by their saved names. Once the required hands are taken and everyone is ready, Start resumes the match from the saved tick.
 - Hosts can save multiplayer matches from the in-game menu. Manual saves and autosaves go to `SavesMP`, and the first periodic autosave is at tick 600.
