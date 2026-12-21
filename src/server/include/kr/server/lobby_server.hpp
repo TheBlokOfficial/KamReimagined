@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -36,6 +37,9 @@ namespace kr::server {
         // How many peers may be connected at once, besides the few that wait without a slot; at most
         // net::kMaxLobbySlots. A connection beyond that is not accepted.
         std::size_t maxPlayers = net::kMaxLobbySlots;
+        // Where the network save "paused" a passed return vote writes is kept and offered from. Empty: none
+        // is offered, and a passed vote fails as its save cannot be written.
+        std::filesystem::path savesMpDir;
     };
 
     // Holds one LobbyRoom behind a PeerRouter with no local player, fed by an ENet listener. The room starts
@@ -44,9 +48,12 @@ namespace kr::server {
     // until the next join). On Start the server builds the match (ServerMatch) and sends its snapshot to
     // every human; once all loaded it runs the match headless, paced by the slowest guest. A start it cannot
     // build is aborted (StartFailed with the reason), as is one a guest fails or leaves. The match ends once
-    // every human has left it; the room then reopens in the same process for the next match. Every event is
-    // logged as one "event=<name> key=value ..." line: connect, disconnect, join, leave, map, ready, chat,
-    // owner (from= and to= peer ids, 0 for none), start, start_aborted, match_end and lobby_reopened, and
+    // every human has left it; the room then reopens in the same process for the next match. A passed
+    // return vote instead saves the match as "paused" in savesMpDir and returns its players to the room,
+    // which keeps them seated and selects that save; "paused" is the only save the room offers, and a Start
+    // with it continues the match at its tick. Every event is logged as one "event=<name> key=value ..."
+    // line: connect, disconnect, join, leave, map, ready, chat, owner (from= and to= peer ids, 0 for none),
+    // start, start_aborted, match_end, match_saved (name= and tick=), save_failed and lobby_reopened, and
     // the match's "tick=N event=hash hash=<16 hex>" every ServerMatch::kHashEveryTicks ticks. Not simulation
     // state.
     class LobbyServer {
@@ -111,12 +118,21 @@ namespace kr::server {
         void beginMatch();
         void runMatch(std::uint64_t nowMs);
         void endMatch(std::uint64_t nowMs);
+        // Saves the match as "paused" and ends it into the lobby with its players kept; false, with the
+        // vote failed and the match going on, when the save cannot be written.
+        bool returnAfterVote(std::uint64_t nowMs);
+        void refreshOfferedSaves();
+        void serviceSaveRequest();
+        // Reads the save `name` and selects it in the room; refuses it when unreadable or not a network save.
+        void selectSave(const std::string& name);
+        [[nodiscard]] std::filesystem::path savePath(std::string_view name) const;
 
         core::Logger& m_log;
         std::vector<content::MapEntry> m_maps;
         std::map<std::string, std::uint32_t, std::less<>> m_mapHashes; // content hashes computed so far
         MatchData m_data;
         std::uint64_t m_entropy = 0;
+        std::filesystem::path m_savesMpDir;
         std::unique_ptr<net::EnetTransport> m_listener;
         std::set<net::PeerId> m_connected; // peers whose link is up, for shutdown
         Tap m_tap;

@@ -330,9 +330,7 @@ namespace kr::host {
                 static_cast<void>(slot.transport->send(slot.peer, bytes));
             }
         }
-        if (m_local) {
-            m_votes.push_back(state);
-        }
+        m_votes.push_back(state);
     }
 
     void PeerRouter::failReturnVote() {

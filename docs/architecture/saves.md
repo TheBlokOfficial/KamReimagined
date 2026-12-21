@@ -40,7 +40,9 @@ the file holds length-prefixed blocks in this order:
 
 The shell builds a solo save in `Shell::currentSave` and restores it in `Shell::loadMatch`; both are in
 `src/game/src/shell.cpp`. Solo saves live in `Saves` beside the executable. Network saves use the separate
-`SavesMP` option so the solo Load list scans only `Saves`. `readSaveHeader` reads the session as well when the
+`SavesMP` option so the solo Load list scans only `Saves`. The dedicated server writes `paused` in the `SavesMP`
+beside its own executable when a return vote passes (`ServerMatch::save`), with `localHand = sim::kNoHand` in header and
+session, as it plays no hand. `readSaveHeader` reads the session as well when the
 header has `sim::kNoHand`, to verify the network block. `readSaveSession` reads and validates the header and
 session for lobby metadata without reading the later blocks.
 

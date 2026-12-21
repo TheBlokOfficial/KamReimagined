@@ -2,6 +2,7 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/host/lobby_maps.hpp>
+#include <kr/host/start_snapshot_wire.hpp>
 #include <kr/net/beacon.hpp>
 #include <kr/server/lobby_server.hpp>
 
@@ -9,6 +10,7 @@
 #include <chrono>
 #include <format>
 #include <random>
+#include <string>
 #include <thread>
 #include <utility>
 #include <variant>
@@ -19,6 +21,11 @@ namespace kr::server {
 
         // The listener's room for peers that connected but hold no slot yet.
         constexpr std::size_t kPendingPeers = 4;
+
+        // The save a passed return vote writes, under the name and extension the game gives its own, so a
+        // player can also pick the file up in a game's lobby.
+        constexpr std::string_view kPausedSave = "paused";
+        constexpr std::string_view kSaveExtension = ".krsave";
 
         std::uint64_t drawRejoinKey() {
             std::random_device device;
@@ -114,7 +121,7 @@ namespace kr::server {
     LobbyServer::LobbyServer(std::unique_ptr<net::EnetTransport> listener, LobbyServerSetup setup,
                              core::Logger& log)
         : m_log(log), m_maps(std::move(setup.maps)), m_data(setup.data), m_entropy(setup.entropy),
-          m_listener(std::move(listener)), m_tap(*m_listener),
+          m_savesMpDir(std::move(setup.savesMpDir)), m_listener(std::move(listener)), m_tap(*m_listener),
           m_room(
               std::nullopt, [this](std::string_view key) { return lookup(key); }, setup.entropy,
               drawRejoinKey),
@@ -122,6 +129,7 @@ namespace kr::server {
         m_room.setJoinPolicy(std::move(setup.policy));
         m_room.setRemoteOwner();
         m_router.addEndpoint(m_tap);
+        refreshOfferedSaves();
     }
 
     std::uint16_t LobbyServer::port() const {
@@ -198,6 +206,9 @@ namespace kr::server {
             m_log.log(core::LogLevel::Info, "event=start_aborted reason=peer peer={}", abort.peer);
             m_match.reset();
         }
+        if (m_router.phase() == host::RouterPhase::Lobby) {
+            serviceSaveRequest();
+        }
         if (m_room.started() && m_router.phase() == host::RouterPhase::Start && !m_match) {
             beginMatch();
         }
@@ -236,8 +247,13 @@ namespace kr::server {
             abort(net::StartFailedReason::Other, "no_data", "the server has no game data");
             return;
         }
+        std::optional<SavedStartSource> saved;
+        if (const std::optional<host::LobbySave>& description = m_room.saveDescription()) {
+            saved = SavedStartSource{.path = savePath(description->name), .description = *description};
+        }
         MatchBuild build = ServerMatch::build(
-            start, m_maps, [this](const content::MapEntry& map) { return mapHash(map); }, m_data, m_log);
+            start, m_maps, [this](const content::MapEntry& map) { return mapHash(map); }, m_data, m_log,
+            saved ? &*saved : nullptr);
         if (!build.match) {
             abort(build.failure, "build", build.detail);
             return;
@@ -249,6 +265,12 @@ namespace kr::server {
     }
 
     void LobbyServer::runMatch(std::uint64_t nowMs) {
+        // Before the step, so the save holds the tick the vote passed at and no turn sealed after it.
+        for (const net::VoteState& vote : m_router.takeVoteStates()) {
+            if (vote.outcome == net::VoteOutcome::Passed && returnAfterVote(nowMs)) {
+                return;
+            }
+        }
         m_match->step(nowMs, m_router.matchRttMs());
         if (m_match->deserted(nowMs)) {
             endMatch(nowMs);
@@ -269,6 +291,66 @@ namespace kr::server {
         m_room.reopen(m_entropy + nowMs);
         m_match.reset();
         m_log.log(core::LogLevel::Info, "event=lobby_reopened");
+    }
+
+    bool LobbyServer::returnAfterVote(std::uint64_t nowMs) {
+        const std::string name(kPausedSave);
+        const std::uint64_t tick = m_match->world().tickCount();
+        if (m_savesMpDir.empty() || !m_match->save(savePath(name), name)) {
+            m_log.log(core::LogLevel::Info, "event=save_failed name={} tick={}", logValue(name), tick);
+            m_router.failReturnVote();
+            return false;
+        }
+        m_log.log(core::LogLevel::Info, "event=match_saved name={} tick={}", logValue(name), tick);
+        // The players are told and stay in the room; the router lets go of the match's Host here, so the
+        // match may go after it.
+        m_router.endMatch(host::KeepPeers{}, {.saveName = name, .tick = tick});
+        m_room.reopen(m_entropy + nowMs);
+        m_match.reset();
+        refreshOfferedSaves();
+        selectSave(name);
+        m_log.log(core::LogLevel::Info, "event=lobby_reopened");
+        return true;
+    }
+
+    std::filesystem::path LobbyServer::savePath(std::string_view name) const {
+        return m_savesMpDir / (std::string(name) + std::string(kSaveExtension));
+    }
+
+    void LobbyServer::refreshOfferedSaves() {
+        std::vector<std::string> offered;
+        if (!m_savesMpDir.empty()) {
+            const content::SaveSessionResult read =
+                content::readSaveSession(savePath(kPausedSave), m_data.rulesFingerprint);
+            if (read.status == content::SaveStatus::Ok && !read.session->netMatch.hands.empty()) {
+                offered.emplace_back(kPausedSave);
+            }
+        }
+        m_room.setOfferedSaves(std::move(offered));
+    }
+
+    void LobbyServer::serviceSaveRequest() {
+        if (const std::optional<std::string> name = m_room.takeSaveRequest()) {
+            selectSave(*name);
+        }
+    }
+
+    void LobbyServer::selectSave(const std::string& name) {
+        if (!m_savesMpDir.empty()) {
+            const content::ReadSaveResult read = content::readSave(savePath(name), m_data.rulesFingerprint);
+            if (read.save && !read.save->session.netMatch.hands.empty()) {
+                host::LobbySave save = host::describeSave(name, *read.save);
+                const auto seated =
+                    std::ranges::count(state().slots, net::LobbySlotKind::Human, &net::LobbySlotState::kind);
+                if (static_cast<std::size_t>(seated) > save.hands.size()) {
+                    return; // the save stays offered for a room with fewer players
+                }
+                if (m_room.enterSaveMode(std::move(save))) {
+                    return;
+                }
+            }
+        }
+        m_room.refuseSave(name);
     }
 
     void LobbyServer::logEntry(const net::Received& received) {
@@ -374,6 +456,7 @@ namespace kr::server {
         setup.maxPlayers = options.maxPlayers;
         setup.policy = {.label = core::versionLabel(), .rulesFingerprint = *fingerprint, .playerBuild = true};
         setup.maps = catalog.maps();
+        setup.savesMpDir = options.savesMpDir;
         setup.data = {.sim = &*sim.data, .importData = &*imported.data, .rulesFingerprint = *fingerprint};
         // The room's draws need only differ between runs; they are not replayed.
         setup.entropy =
