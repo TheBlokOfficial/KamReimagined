@@ -13,6 +13,7 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/game/alert_tracker.hpp>
 #include <kr/game/application.hpp>
+#include <kr/menu/lobby_players.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
 
@@ -107,13 +108,13 @@ namespace kr::game {
             static const std::string kNone;
             return hand < m_playerNames.size() ? m_playerNames[hand] : kNone;
         }
-        // Appends a UI notice for the hand. The game text id must take one %s for the player's name.
-        // The row is part of the saved session UI and stays outside deterministic world state.
+        // Appends a local system chat line. The text may take a %s for the coloured name of `hand`;
+        // kNoHand uses the text as given. Requires an attached chat log and does not enter the save.
         void postPlayerNotice(std::uint8_t hand, std::uint32_t text);
-        // The same for the return vote's text 796, which also shows how many votes are still `needed`;
-        // none needed is the deciding vote and the row reads as text 799.
-        void postPlayerNotice(std::uint8_t hand, std::uint32_t text, std::uint8_t needed);
-        // Shows a return vote's new state as a notice (text 796, 799 or 800) and keeps the menu's vote
+        // Formats a second %s with the number of votes needed. Zero uses the passed-vote text;
+        // nullopt supplies only the player's name.
+        void postPlayerNotice(std::uint8_t hand, std::uint32_t text, std::optional<std::uint8_t> needed);
+        // Shows a return vote's new state in chat and keeps the menu's vote
         // button greyed from the local player's own vote until a vote fails.
         void postVoteState(const net::VoteState& state);
         // The local player clicked the vote button since the last call, once; the shell sends the vote.
@@ -121,10 +122,10 @@ namespace kr::game {
         // F12 was pressed since the last call, once; the shell acts on it in developer mode only, to send a
         // running network match back to the lobby without a vote.
         [[nodiscard]] bool takeDevReturn() noexcept { return std::exchange(m_devReturnRequested, false); }
-        // A network match's chat: the shell's `log` and the room's `players` as this player sees them, set
-        // every frame; both must outlive the frame. A solo match never calls it and has no chat. The first
-        // call opens the panel when the log holds an unsent text.
-        void setChat(menu::ChatLog& log, const menu::LobbyPlayers& players);
+        // A network match's chat: borrows the shell's `log` for the lifetime of the screen and keeps a copy
+        // of the current room roster. Does nothing for a local match. The first
+        // attachment opens the panel when the log holds an unsent text and posts "Game started".
+        void setChat(menu::ChatLog& log, menu::LobbyPlayers players);
         // Notifies the player of a delivered post after it is added to the shared log.
         void onChatLine(menu::ChatMode mode);
         // The posts the player entered since the last call, once; the shell sends them to the room.
@@ -283,7 +284,7 @@ namespace kr::game {
         bool m_chatOpen = false;    // the chat panel; never with a script message or the message log open
         int m_chatUnread = 0;       // lines that arrived while it was closed
         menu::ChatLog* m_chatLog = nullptr;
-        const menu::LobbyPlayers* m_chatPlayers = nullptr; // null: no chat in this match
+        menu::LobbyPlayers m_chatPlayers;
         std::vector<ChatAction> m_chatPosts;
         const ApplicationOptions& m_options;
         GameSession m_session;

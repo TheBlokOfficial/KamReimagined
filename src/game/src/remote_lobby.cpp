@@ -219,8 +219,7 @@ namespace kr::game {
             m_returned = true;
             m_turns.clear();
             m_desync.reset();
-            m_status.clear();
-            m_votes.clear();
+            // The final vote and any queued presence notices still belong in the shared chat history.
             m_localHand = sim::kNoHand;
             m_matchOwner = sim::kNoHand;
             m_waited.clear();

@@ -388,8 +388,6 @@ namespace kr::game {
     // One message log row: its game text, whether it names a group (else a house) and whether it was read.
     struct NoticeRow {
         std::uint32_t text = 0;
-        std::string argument; // replaces the %s of `text` when not empty
-        std::string second;   // replaces the next %s of `text` when not empty
         bool group = false;
         bool read = false;
     };
