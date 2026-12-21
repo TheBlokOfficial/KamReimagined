@@ -88,6 +88,23 @@ namespace kr::menu {
         m_log = &log;
     }
 
+    void ChatPanel::resize(ui::UiTree& tree, int memoHeight, int postY) {
+        ui::Control& memo = tree.control(m_memo);
+        ui::ColumnListState& scroll = tree.columnList(m_memo);
+        const bool atBottom = scroll.topRow == scroll.maxTopRow(memo.box.height);
+        m_place.memoHeight = memoHeight;
+        m_place.postY = postY;
+        memo.box.height = memoHeight;
+        if (atBottom) {
+            tree.scrollMemoDown(m_memo);
+        } else {
+            scroll.scrollTo(scroll.topRow, memoHeight);
+        }
+        tree.control(m_button).box.y = postY;
+        tree.control(m_edit).box.y = postY;
+        tree.control(m_frame).box.y = postY;
+    }
+
     void ChatPanel::showLatest(ui::UiTree& tree) {
         // The log may have been cleared or filled elsewhere since the memo last showed it.
         tree.setMemoText(m_memo, m_log->text());

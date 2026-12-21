@@ -61,6 +61,10 @@ namespace kr::menu {
         // Sets the log the panel shows and posts to; it must outlive the panel or the next bind().
         void bind(ChatLog& log) noexcept;
 
+        // Changes the fixed-height memo and post row in panel pixels. Keeps the latest line in view if
+        // the memo is at the bottom, or keeps the first visible line where the new height allows it.
+        void resize(ui::UiTree& tree, int memoHeight, int postY);
+
         // Whether the edit has the keyboard focus, and the focus into it.
         [[nodiscard]] bool editFocused(const ui::UiTree& tree) const noexcept {
             return tree.focusedEdit() == m_edit;
