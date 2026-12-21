@@ -108,6 +108,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [menu-load-save.md](menu-load-save.md) | Menu | Load game screen, save metadata, in-game save naming |
 | [menu-options.md](menu-options.md) | Menu | Options screen and settings storage |
 | [menu-shell.md](menu-shell.md) | Menu | Menu shell |
+| [editor-navigation.md](editor-navigation.md) | Menu | Map editor navigation: menu page, new/open, save, quit, quick play, return to editor |
 | [match-lobby.md](match-lobby.md) | Menu | Multiplayer lobby, slot types, start validation, start presets, peacetime (phase 7, lobby half) |
 | [menu-single-map.md](menu-single-map.md) | Menu | Single-player map list screen |
 | [match-end.md](match-end.md) | Match | Match end: victory and defeat in skirmish and MP, results screens, return to lobby, disconnect (P7-R(b)) |
