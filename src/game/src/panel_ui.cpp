@@ -22,6 +22,7 @@ namespace kr::game {
         constexpr std::int32_t kChatMinHeight = 190;
         constexpr std::int32_t kChatMaxHeight = 390;
         constexpr std::uint32_t kChatHintText = 340;
+        constexpr std::uint32_t kChatToggleHintText = 1245;
         constexpr std::int32_t kChatUnreadY = 30; // the label's top above the window's bottom edge
         constexpr std::int32_t kChatUnreadHeight = 36;
         constexpr std::uint32_t kChatUnreadColor = 0xFF0000FF; // ABGR red
@@ -225,7 +226,9 @@ namespace kr::game {
         m_chatResize = m_tree.addGameButton(kChatResizeBox, {}, m_chatRoot);
         m_chat.emplace(m_tree, m_chatRoot, m_texts, kChatPlacement);
         m_chat->setExternal(true);
+        m_chat->setTextActions(m_tree, false);
         m_chatToggle = m_tree.addFlatButton(kChatToggleBox, m_tree.gui(kChatToggleSprite), m_chatRoot);
+        m_tree.control(m_chatToggle).hint = m_texts.text(kChatToggleHintText);
         m_chatClose = m_tree.addImage(kChatCloseBox, m_tree.gui(kMessageCloseSprite), m_chatRoot);
         m_tree.control(m_chatClose).interactive = true;
         m_tree.control(m_chatClose).hint = m_texts.text(kMessageCloseHintText);
@@ -460,8 +463,8 @@ namespace kr::game {
         root.box.y = height - root.box.height;
         root.visible = visible;
         if (!visible) {
-            if (m_chat->editFocused(m_tree)) {
-                m_tree.clearFocus(); // a closed chat must not keep the keys from the game
+            if (m_chatOpenShown || m_chat->editFocused(m_tree)) {
+                m_tree.clearFocus();
             }
         } else if (!m_chatOpenShown) {
             m_chat->showLatest(m_tree);
@@ -470,7 +473,7 @@ namespace kr::game {
             m_chatAddedShown = m_chatLog->addedCount();
             m_chat->refreshMemo(m_tree);
         }
-        if (visible && m_chatFocusedNow) {
+        if (visible && (m_chatFocusedNow || !m_chatOpenShown)) {
             m_chat->focusEdit(m_tree);
         }
         m_chatOpenShown = visible;
@@ -925,8 +928,8 @@ namespace kr::game {
     }
 
     void PanelUi::updateText(const platform::Input& input) {
-        if (m_chat && m_chat->editFocused(m_tree)) {
-            m_chatInput = input; // the tree's own update edits the chat field; it needs this frame's keys
+        if (m_chat && (m_chat->editFocused(m_tree) || m_chat->memoFocused(m_tree))) {
+            m_chatInput = input;
         } else if (m_menuPage == MenuPage::Save) {
             m_savePage.updateText(m_tree, input);
         }
@@ -973,9 +976,23 @@ namespace kr::game {
         // Hints are off during the direction choice, so the hint bar stays empty while the player aims.
         m_tree.setHintsEnabled(armyKeys);
         const platform::Input& treeInput = m_chatInput ? *m_chatInput : input;
+        const bool chatEditFocused = m_chat && m_chat->editFocused(m_tree);
         const ui::UiUpdate update = m_tree.update(treeInput);
         const bool resizingChat = updateChatResize(input);
         if (m_chat && m_chatLog && m_chatPlayers && m_tree.control(m_chatRoot).visible) {
+            using platform::MouseButton;
+            // Keep the draft ready for typing or recall when the player presses the toggle from the edit.
+            if (chatEditFocused && m_tree.hovered() == m_chatToggle && !treeInput.focusLost() &&
+                treeInput.wasPressed(MouseButton::Left)) {
+                m_chat->focusEdit(m_tree);
+            }
+            if (std::ranges::any_of(update.clicks, [this](const ui::UiClick& click) {
+                    return click.control == m_chatToggle && click.button == MouseButton::Left;
+                })) {
+                ui::Control& toggle = m_tree.control(m_chatToggle);
+                toggle.down = !toggle.down;
+                m_chat->setTextActions(m_tree, toggle.down);
+            }
             // The Enter that opened the chat must not post.
             const platform::Input keyless = m_chatFocusedNow ? treeInput.withoutKeys() : platform::Input{};
             if (std::optional<menu::ChatPanel::Post> posted = m_chat->update(

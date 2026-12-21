@@ -563,16 +563,14 @@ namespace kr::ui {
         // Replaces the text (cut to the maximum) and puts the caret at its end.
         void setEditText(ControlId id, std::string text) { m_edits.at(id).setText(std::move(text)); }
         [[nodiscard]] const std::string& editText(ControlId id) const { return m_edits.at(id).text(); }
-        // Focuses the edit if it is shown and enabled, else unfocuses; clearFocus unfocuses.
+        // Focuses the edit if it is shown and enabled, else clears keyboard focus.
         void focusEdit(ControlId id);
-        void clearFocus() noexcept { m_focusEdit = kNoControl; }
+        // Unfocuses the edit and memo and clears the memo selection.
+        void clearFocus() noexcept;
         [[nodiscard]] ControlId focusedEdit() const noexcept { return m_focusEdit; }
 
-        // A memo (TKMMemo without its selection and caret, deviation #69): the text wrapped at
-        // the box width less the scroll bar and 8 px, one line per row of the list state's rowHeight
-        // (rowHeight, TKMMemo's default 20 unless the page sets another, as the campaigns page does with 16)
-        // over a bevel (edge 1, back 0.5). With more lines than fit, a scroll bar on the right and the wheel
-        // scroll it as a column list's; a press selects nothing.
+        // A scrollable text box, wrapped to its width less the scroll bar and 8 px, with rowHeight in pixels.
+        // Text selection is off by default.
         static constexpr int kMemoRowHeight = 20;
         ControlId addMemo(Box box, FontId font, ControlId parent = kNoControl,
                           int rowHeight = kMemoRowHeight);
@@ -585,6 +583,10 @@ namespace kr::ui {
         void appendMemoLine(ControlId id, std::string_view line);
         // Scrolls the memo to its last rows.
         void scrollMemoDown(ControlId id);
+        // Allows read-only text selection and copying. Disabling clears the memo's focus and selection.
+        void setMemoSelectable(ControlId id, bool selectable);
+        // The visible, enabled memo taking keyboard input, or kNoControl.
+        [[nodiscard]] ControlId focusedMemo() const;
 
         [[nodiscard]] Control& control(ControlId id) { return m_controls[id]; }
         [[nodiscard]] const Control& control(ControlId id) const { return m_controls[id]; }
@@ -681,7 +683,11 @@ namespace kr::ui {
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
         void drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const;
         void drawMemo(render::UiDrawList& list, ControlId id, Box abs) const;
-        [[nodiscard]] std::optional<TextLayout> memoLayout(const Control& c, Box abs) const;
+        [[nodiscard]] std::optional<TextLayout> memoLayout(const Control& c, Box abs,
+                                                           bool trackCarets = false) const;
+        void updateMemo(const platform::Input& input, bool listPress);
+        void clearMemoFocus() noexcept;
+        void keyMemo(const platform::Input& input, const TextLayout& layout, ControlId id);
         void recountMemoRows(const Control& c, ColumnListState& state) const;
         void drawDropList(render::UiDrawList& list) const;
         [[nodiscard]] Box dropListBox(ControlId id) const;
@@ -722,6 +728,13 @@ namespace kr::ui {
         std::map<ControlId, std::vector<Box>> m_minimapEdges;
         std::map<ControlId, EditBox> m_edits;
         ControlId m_focusEdit = kNoControl;
+        struct MemoSelection {
+            std::size_t anchor = 0;
+            std::size_t caret = 0;
+            bool dragging = false;
+        };
+        std::map<ControlId, MemoSelection> m_memoSelections;
+        ControlId m_focusMemo = kNoControl;
         ControlId m_dragEdit = kNoControl; // the edit whose text a held left button is selecting
         std::int64_t m_blinkStartMs = 0;   // the caret is on at the start of every blink cycle
         std::map<ControlId, PopUpState> m_popups;

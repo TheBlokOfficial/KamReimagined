@@ -17,6 +17,7 @@ namespace kr::ui {
         // One character of the text after tag parsing. Colour tags are gone; their colour sits on the
         // characters that follow, which is how it survives a line break.
         struct Item {
+            std::string_view bytes;
             Kind kind = Kind::Glyph;
             const FntxGlyph* glyph = nullptr; // nullptr: nothing to draw
             int advance = 0;                  // Glyph and Space; a Tab depends on the position
@@ -100,8 +101,9 @@ namespace kr::ui {
             std::vector<Item> items;
             items.reserve(text.size());
             std::uint32_t color = defaultColor;
-            const auto push = [&](char32_t cp) {
+            const auto push = [&](char32_t cp, std::string_view bytes) {
                 Item item;
+                item.bytes = bytes;
                 item.color = color;
                 if (cp == U'|' || cp == U'\n') {
                     item.kind = Kind::LineEnd;
@@ -131,12 +133,12 @@ namespace kr::ui {
                         if (markup == MarkupMode::Apply) {
                             color = tagColor;
                         } else {
-                            // Shown tags keep the old colour, except a reset, which applies at its '['.
+                            // A visible reset tag previews the default colour at its opening bracket.
                             if (tag == 2) {
                                 color = tagColor;
                             }
                             for (std::size_t i = 0; i < tag; ++i) {
-                                push(static_cast<char32_t>(text[pos + i]));
+                                push(static_cast<char32_t>(text[pos + i]), text.substr(pos + i, 1));
                             }
                             color = tagColor;
                         }
@@ -144,7 +146,9 @@ namespace kr::ui {
                         continue;
                     }
                 }
-                push(decodeUtf8(text, pos));
+                const std::size_t begin = pos;
+                const char32_t cp = decodeUtf8(text, pos);
+                push(cp, text.substr(begin, pos - begin));
             }
             return items;
         }
@@ -229,21 +233,28 @@ namespace kr::ui {
              splitLines(items, wrapWidth, options.indentAfterWrap ? 3 * font.wordSpacing : 0)) {
             TextLine line;
             line.firstGlyph = layout.glyphs.size();
+            line.firstCaret = layout.carets.size();
+            if (options.trackCarets && !layout.lines.empty()) {
+                layout.plainText += '\n';
+            }
             line.y = static_cast<int>(layout.lines.size()) * lineHeight;
 
-            // Place left-aligned first, then shift by the alignment once the width is known.
+            // Tab stops belong to the line, so its eventual alignment cannot change their spacing.
             int x = range.indent;
             int tabAdvance = 0; // advance of the last character, used only when it is a tab
             for (std::size_t i = range.begin; i < range.end; ++i) {
                 const Item& item = items[i];
+                if (options.trackCarets) {
+                    layout.carets.push_back({layout.plainText.size(), x});
+                    layout.plainText += item.bytes;
+                }
                 if (item.glyph != nullptr) {
                     layout.glyphs.push_back({item.glyph, x, line.y + item.glyph->yOffset, item.color});
                 }
                 tabAdvance = advanceAt(item, x);
                 x += tabAdvance;
             }
-            // KaM Remake takes the last character's charSpacing off every line (KM_RenderUI.pas WriteText),
-            // blanks included; a tab that ends the whole text loses its advance too.
+            // Inter-character spacing needs a following character. A final tab has no column to align.
             const bool tailTab = range.end == items.size() && range.end > range.begin &&
                                  items[range.end - 1].kind == Kind::Tab;
             line.width = std::max(0, x - font.charSpacing - (tailTab ? tabAdvance : 0));
@@ -256,6 +267,12 @@ namespace kr::ui {
             }
             for (std::size_t g = line.firstGlyph; g < layout.glyphs.size(); ++g) {
                 layout.glyphs[g].x += line.x;
+            }
+            if (options.trackCarets) {
+                layout.carets.push_back({layout.plainText.size(), line.width});
+                for (std::size_t i = line.firstCaret; i < layout.carets.size(); ++i) {
+                    layout.carets[i].x = std::min(layout.carets[i].x, line.width) + line.x;
+                }
             }
             layout.width = std::max(layout.width, line.width);
             layout.lines.push_back(line);

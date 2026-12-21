@@ -8,6 +8,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <variant>
 
@@ -276,4 +278,97 @@ TEST_CASE("a track bar maps the pointer to its value on press and drag, and repo
     frame(input, 50, 35);
     input.onScroll({0.0F, 1.0F});
     CHECK(tree.update(input).changes.empty());
+}
+
+TEST_CASE("Selectable memo copies displayed wrapped UTF-8 text and drops inactive focus", "[ui][memo]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+    const auto font = kr::data::readFntx(std::filesystem::path(dir) / "data/gfx/fonts/outline.fntx");
+    REQUIRE(font.ok());
+    struct FakeClipboard final : kr::platform::Clipboard {
+        std::string value;
+        [[nodiscard]] std::string text() const override { return value; }
+        void setText(std::string_view text) override { value = text; }
+    } clipboard;
+
+    UiTree tree{assetsWith(font.font)};
+    Input input;
+    input.setClipboard(&clipboard);
+    const auto memo = tree.addMemo({10, 10, 48 + kr::ui::kScrollBarWidth + 8, 40}, FontId::Outline);
+    tree.setMemoText(memo, "[$FF0000]AAA aaa[]|S\xC3\xA9");
+    const auto click = [&](float x, float y) {
+        frame(input, x, y);
+        input.onMouseButton(MouseButton::Left, true);
+        input.onMouseButton(MouseButton::Left, false);
+        static_cast<void>(tree.update(input));
+    };
+    const auto ctrl = [&](Key key) {
+        input.beginFrame();
+        input.onKey(Key::Ctrl, true);
+        input.onKey(key, true);
+        input.onKey(key, false);
+        input.onKey(Key::Ctrl, false);
+        static_cast<void>(tree.update(input));
+    };
+
+    click(14, 14);
+    CHECK(tree.focusedMemo() == kr::ui::kNoControl);
+    tree.setMemoSelectable(memo, true);
+    click(10.0F + static_cast<float>(tree.control(memo).box.width - 1), 14);
+    CHECK(tree.focusedMemo() == kr::ui::kNoControl);
+
+    frame(input, 14, 14);
+    input.onMouseButton(MouseButton::Left, true);
+    static_cast<void>(tree.update(input));
+    frame(input, 58, 34);
+    input.onMouseButton(MouseButton::Left, false);
+    static_cast<void>(tree.update(input));
+    REQUIRE(tree.focusedMemo() == memo);
+    ctrl(Key::C);
+    CHECK(clipboard.value == "AAA\naaa");
+
+    click(14, 14);
+    input.beginFrame();
+    input.onKey(Key::Shift, true);
+    input.onKey(Key::Down, true);
+    input.onKey(Key::Down, false);
+    input.onKey(Key::Shift, false);
+    static_cast<void>(tree.update(input));
+    ctrl(Key::C);
+    CHECK(clipboard.value == "AAA\n");
+
+    ctrl(Key::A);
+    ctrl(Key::X);
+    CHECK(clipboard.value == "AAA\naaa\nS\xC3\xA9");
+    clipboard.value.clear();
+    ctrl(Key::C);
+    CHECK(clipboard.value == "AAA\naaa\nS\xC3\xA9");
+
+    const auto noCopy = [&] {
+        clipboard.value.clear();
+        ctrl(Key::C);
+        CHECK(clipboard.value.empty());
+        CHECK(tree.focusedMemo() == kr::ui::kNoControl);
+    };
+    click(200, 200);
+    noCopy();
+
+    click(14, 14);
+    ctrl(Key::A);
+    tree.setMemoSelectable(memo, false);
+    noCopy();
+
+    tree.setMemoSelectable(memo, true);
+    click(14, 14);
+    ctrl(Key::A);
+    tree.control(memo).visible = false;
+    noCopy();
+
+    tree.control(memo).visible = true;
+    click(14, 14);
+    ctrl(Key::A);
+    input.onFocusChanged(false);
+    noCopy();
 }

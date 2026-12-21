@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -50,6 +51,8 @@ namespace kr::ui {
         bool indentAfterWrap = false;
         // Read by the drawing, not by layoutText: only this many lines are drawn, 0 for all of them.
         int maxLines = 0;
+        // Records the displayed text and per-character boundaries for selection.
+        bool trackCarets = false;
     };
 
     // One glyph to draw: its atlas rectangle is `glyph->atlas*`, `x`/`y` are the top-left corner of the
@@ -69,10 +72,20 @@ namespace kr::ui {
         int x = 0;     // left edge after alignment
         int y = 0;     // top of the text cell
         int width = 0; // advance width, without the trailing charSpacing
+        std::size_t firstCaret = 0;
+    };
+
+    // A character boundary, including the start and end of each visual line.
+    struct TextCaret {
+        std::size_t byteOffset = 0; // into TextLayout::plainText
+        int x = 0;                  // pixels after alignment
     };
 
     struct TextLayout {
         std::vector<PlacedGlyph> glyphs;
+        // Filled only with trackCarets. Plain text separates visual lines with '\n'.
+        std::string plainText;
+        std::vector<TextCaret> carets;
         std::vector<TextLine> lines; // empty for empty text
         int width = 0;               // widest line
         int height = 0;              // lines.size() * font.lineHeight()

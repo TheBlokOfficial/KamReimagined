@@ -349,7 +349,13 @@ namespace kr::ui {
         return id;
     }
 
+    void UiTree::clearFocus() noexcept {
+        m_focusEdit = kNoControl;
+        clearMemoFocus();
+    }
+
     void UiTree::focusEdit(ControlId id) {
+        clearMemoFocus();
         if (id != kNoControl && m_controls[id].enabled && shown(id)) {
             if (m_focusEdit != id) {
                 m_blinkStartMs = m_nowMs;
@@ -648,7 +654,7 @@ namespace kr::ui {
         UiUpdate result;
         m_nowMs = nowMs;
         if (input.focusLost()) {
-            m_pressed = kNoControl; // GLFW's artificial releases are cancellations, not clicks
+            m_pressed = kNoControl; // Focus loss cancels a held press.
         }
         const bool pressBefore = m_pressed != kNoControl;
 
@@ -689,7 +695,6 @@ namespace kr::ui {
                     setTrackValue(m_pressed, trackValueAt(m_controls[m_pressed], abs, pointerX), result);
                 }
             } else if (m_pressed == kNoControl && isTrackBar(m_hovered) && input.scroll().y != 0.0F) {
-                // Wheel up raises; Remake's direction is not verified.
                 setTrackValue(m_hovered, m_controls[m_hovered].value + (input.scroll().y > 0.0F ? 1 : -1),
                               result);
             }
@@ -704,12 +709,12 @@ namespace kr::ui {
             return id != kNoControl && (m_controls[id].kind == ControlKind::ColumnList ||
                                         m_controls[id].kind == ControlKind::Memo);
         };
+        bool listPress = false;
         if (!input.focusLost()) {
             if (m_pressed == kNoControl && scrolls(m_hovered)) {
                 m_lists.at(m_hovered).scrollWheel(input.scroll().y, absoluteBox(m_hovered).height);
             }
-            const bool listPress =
-                m_pressed == kNoControl && input.wasPressed(MouseButton::Left) && scrolls(m_hovered);
+            listPress = m_pressed == kNoControl && input.wasPressed(MouseButton::Left) && scrolls(m_hovered);
             if (listPress) {
                 m_pressed = m_hovered;
                 m_pressedButton = MouseButton::Left;
@@ -723,6 +728,7 @@ namespace kr::ui {
         }
 
         updateEdit(input);
+        updateMemo(input, listPress);
 
         const bool underModal = modalActive();
         if (underModal) {
@@ -1506,21 +1512,40 @@ namespace kr::ui {
                    false, false);
     }
 
-    // TKMMemo: the bevel leaves the bar its strip; line i of the view sits at (4, 3 + i * row height) in the
-    // box, and only the rows that fit whole are drawn.
     void UiTree::drawMemo(render::UiDrawList& list, ControlId id, Box abs) const {
         const ColumnListState& state = m_lists.at(id);
         const bool bar = state.hasScrollBar(abs.height);
         drawBevel(list, {abs.x, abs.y, abs.width - (bar ? kScrollBarWidth : 0), abs.height}, 1.0F, 0.5F);
         const Control& c = m_controls[id];
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
-        // Colour 0 draws nothing, as in drawText.
-        if (const std::optional<TextLayout> layout = memoLayout(c, abs); layout && c.textColor != 0) {
+        const bool focused = focusedMemo() == id;
+        if (const auto layout = memoLayout(c, abs, focused); layout && c.textColor != 0) {
             const int last = std::min(static_cast<int>(layout->lines.size()),
                                       state.topRow + state.visibleRows(abs.height));
             for (int row = state.topRow; row < last; ++row) {
                 const TextLine& line = layout->lines[static_cast<std::size_t>(row)];
                 const int top = abs.y + 3 + (row - state.topRow) * state.rowHeight - line.y;
+                if (focused && !layout->carets.empty()) {
+                    const MemoSelection& selection = m_memoSelections.at(id);
+                    const auto [begin, end] = std::minmax(selection.anchor, selection.caret);
+                    const auto next = static_cast<std::size_t>(row + 1);
+                    const std::size_t first = line.firstCaret;
+                    const std::size_t after =
+                        next < layout->lines.size() ? layout->lines[next].firstCaret : layout->carets.size();
+                    if (begin < end && begin < after && end > first) {
+                        const int left = layout->carets[std::max(begin, first)].x;
+                        const int right = end < after ? layout->carets[end].x : line.width + 3;
+                        const int limit = abs.width - (bar ? kScrollBarWidth : 0) - 4;
+                        if (std::min(limit, right) > left) {
+                            list.fillRect({abs.x + 4 + left, top + line.y, std::min(limit, right) - left,
+                                           state.rowHeight - 3, colorOf(kTextSelection)});
+                        }
+                    } else if (begin == end && first <= end && end < after) {
+                        const int x = layout->carets[end].x;
+                        list.fillRect(
+                            {abs.x + 4 + x, top + line.y, 1, state.rowHeight - 3, colorOf(c.textColor)});
+                    }
+                }
                 for (std::size_t i = line.firstGlyph; i < line.firstGlyph + line.glyphCount; ++i) {
                     const PlacedGlyph& placed = layout->glyphs[i];
                     const data::FntxGlyph& g = *placed.glyph;
