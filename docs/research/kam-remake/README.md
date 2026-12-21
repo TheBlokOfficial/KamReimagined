@@ -127,6 +127,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [terrain-mask-selection.md](terrain-mask-selection.md) | Terrain | Choosing tile look from four corner kinds: Combo vs mask layers |
 | [terrain-mask-sprites.md](terrain-mask-sprites.md) | Terrain | Transition sprites: base tile AND mask, `genInfo` mapping |
 | [terrain-render-layers.md](terrain-render-layers.md) | Terrain | Drawing a terrain tile: layers, blending, animations, water light |
+| [terrain-tiles.md](terrain-tiles.md) | Terrain | Tile identity: `tiles.json` flags, terrain kinds, editor brushes, stone mining, role of height, random map generator |
 | [terrain-resources.md](terrain-resources.md) | Terrain | Deposits, fields and terrain flattening under a house (Q1, Q2, Q7) |
 | [sprites-houses.md](sprites-houses.md) | Sprites | House sprites (`Houses.rxx`): semantic names for the importer |
 | [sprites-mapelem.md](sprites-mapelem.md) | Sprites | Map object sprites (`Trees.rxx`) and `mapelem.dat`: semantic names |
