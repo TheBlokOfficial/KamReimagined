@@ -548,7 +548,53 @@ namespace kr::content {
             return sim::HandAbsent{.target = order.leftTarget};
         }
 
+        bool parseVertexHeight(Parser& p, const JsonValue& body, const std::string& path,
+                               ScenarioOrder& order) {
+            return p.isObject(body, path) && p.keys(body, path, {"at", "height"}) &&
+                   requiredPoint(p, body, path, order.at) &&
+                   p.integerMember(body, "height", path, order.vertexHeight);
+        }
+
+        bool parseVertexHeightDelta(Parser& p, const JsonValue& body, const std::string& path,
+                                    ScenarioOrder& order) {
+            return p.isObject(body, path) && p.keys(body, path, {"at", "delta"}) &&
+                   requiredPoint(p, body, path, order.at) &&
+                   p.integerMember(body, "delta", path, order.vertexHeightDelta);
+        }
+
+        bool parseVertexKind(Parser& p, const JsonValue& body, const std::string& path,
+                             ScenarioOrder& order) {
+            return p.isObject(body, path) && p.keys(body, path, {"at", "kind"}) &&
+                   requiredPoint(p, body, path, order.at) &&
+                   p.stringMember(body, "kind", path, order.vertexKind);
+        }
+
+        Cmd vertexHeightCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
+            return sim::SetVertexHeight{.x = order.at.x, .y = order.at.y, .height = order.vertexHeight};
+        }
+
+        Cmd vertexHeightDeltaCommand(const sim::World&, const ScenarioOrder& order, GroupId,
+                                     const ScenarioIds&) {
+            return sim::AdjustVertexHeight{
+                .x = order.at.x, .y = order.at.y, .delta = order.vertexHeightDelta};
+        }
+
+        Cmd vertexKindCommand(const sim::World&, const ScenarioOrder& order, GroupId, const ScenarioIds&) {
+            return sim::SetVertexKind{.x = order.at.x, .y = order.at.y, .kind = order.vertexKindId};
+        }
+
         // Resolve functions: the names in the order to ids; a failure names the order's member.
+
+        std::optional<Failure> resolveVertexKind(const content::SimData& sim, const std::string& source,
+                                                 std::size_t i, ScenarioOrder& order) {
+            const auto kind = sim.terrainKinds.findByName(order.vertexKind);
+            if (!kind) {
+                return fail(source, indexed("orders", i, "setVertexKind.kind"),
+                            "unknown terrain kind '" + order.vertexKind + "'");
+            }
+            order.vertexKindId = static_cast<sim::TerrainKind>(*kind);
+            return std::nullopt;
+        }
 
         std::optional<Failure> resolveHousePlan(const content::SimData& sim, const std::string& source,
                                                 std::size_t i, ScenarioOrder& order) {
@@ -628,7 +674,7 @@ namespace kr::content {
         using Kind = ScenarioOrderKind;
 
         // In ScenarioOrderKind order: the kind is the index. Messages list the keys in this order.
-        constexpr std::array<OrderDescriptor, 33> kOrders{{
+        constexpr std::array<OrderDescriptor, 36> kOrders{{
             {"walk", Kind::Walk, false, parseWalk, walkCommand},
             {"halt", Kind::Halt, false, parseFlag, haltCommand},
             {"formation", Kind::Formation, false, parseFormation, formationCommand},
@@ -666,6 +712,11 @@ namespace kr::content {
             {"handLeft", Kind::HandLeft, false, parseHandLeft, handLeftCommand},
             {"surrender", Kind::Surrender, true, parseFlag, surrenderCommand},
             {"handAbsent", Kind::HandAbsent, false, parseHandLeft, handAbsentCommand},
+            {"setVertexHeight", Kind::SetVertexHeight, false, parseVertexHeight, vertexHeightCommand},
+            {"adjustVertexHeight", Kind::AdjustVertexHeight, false, parseVertexHeightDelta,
+             vertexHeightDeltaCommand},
+            {"setVertexKind", Kind::SetVertexKind, false, parseVertexKind, vertexKindCommand,
+             resolveVertexKind},
         }};
 
         constexpr bool kindsAreIndices() {
@@ -677,12 +728,19 @@ namespace kr::content {
             return true;
         }
 
-        static_assert(kindsAreIndices() && kOrders.size() == static_cast<std::size_t>(Kind::HandAbsent) + 1);
+        static_assert(kindsAreIndices() &&
+                      kOrders.size() == static_cast<std::size_t>(Kind::SetVertexKind) + 1);
 
     }
 
     std::span<const OrderDescriptor> orderTable() {
         return kOrders;
+    }
+
+    bool isScenarioAction(ScenarioOrderKind kind) {
+        return kind == Kind::Kill || kind == Kind::HandLeft || kind == Kind::HandAbsent ||
+               kind == Kind::SetVertexHeight || kind == Kind::AdjustVertexHeight ||
+               kind == Kind::SetVertexKind;
     }
 
 }

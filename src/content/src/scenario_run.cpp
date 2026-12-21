@@ -1,4 +1,5 @@
 #include "scenario_internal.hpp"
+#include "scenario_order_table.hpp"
 
 #include <cstddef>
 #include <span>
@@ -29,13 +30,11 @@ namespace kr::content {
             if (order.tick < world.tickCount() || order.kind == ScenarioOrderKind::Kill) {
                 continue; // a kill is applied by applyScriptedKills
             }
-            // A departure or an absence has no issuing hand: the match host issues it with none.
-            const bool left =
-                order.kind == ScenarioOrderKind::HandLeft || order.kind == ScenarioOrderKind::HandAbsent;
-            if (order.hand || left) {
+            const bool scripted = isScenarioAction(order.kind);
+            if (order.hand || scripted) {
                 for (const auto& command : commandsFor(world, order, {}, ids)) {
                     if (command) {
-                        due.push_back({.hand = left ? sim::kNoHand : *order.hand, .command = *command});
+                        due.push_back({.hand = scripted ? sim::kNoHand : *order.hand, .command = *command});
                     }
                 }
                 continue;

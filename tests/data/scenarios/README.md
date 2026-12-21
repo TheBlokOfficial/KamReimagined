@@ -184,7 +184,8 @@ z `terrain_kinds.json`. Liczby działają bez palety.
 
 ## Rozkazy
 
-Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątki: `kill`, `handLeft` i `handAbsent`, niżej w tabeli).
+Każdy rozkaz zawiera `tick` i dokładnie jeden rodzaj. Rozkazy oddziału podają `group`, a rozkazy ręki podają
+`hand`. Akcje scenariusza pomijają oba pola.
 
 | Rodzaj | Wartość | Dodatkowe pola | Uwagi | Odpowiednik w `.dat` |
 |---|---|---|---|---|
@@ -201,6 +202,17 @@ Każdy rozkaz: `tick`, `group` (id oddziału) i dokładnie jeden rodzaj (wyjątk
 | `kill` | id jednostki | — | bez `group` i bez `hand` (oba są błędem); runner woła wprost `World::kill(jednostka, kNoHand)` na początku ticku, przed `World::tick()`; to nie jest `sim::Command`, więc gracz ani sieć nie mają do tego dostępu i rozkaz nie trafia do logu komend (`replayLog` w `scenario_support.hpp` stosuje go ponownie); martwa lub umierająca jednostka: nic; zdarzenie `UnitDied` czyści kolejny tick (brak dźwięku i komunikatu) | — |
 | `handLeft` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandLeft` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: tylko zdarzenie `HandDropped` w tym ticku; ręka zachowuje wynik (gra dalej bez rozkazów), domy i jednostki; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
 | `handAbsent` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandAbsent` z `kNoHand`, jak od hosta meczu, gdy zapisany mecz rusza bez gracza tej ręki: od tego ticku każdy cel innej ręki, którego warunek dotyczy tej ręki, jest spełniony (zwycięstwo i przetrwanie); cele samej ręki liczą się dalej, ręka nie przegrywa, domy i jednostki zostają; ręka AI lub >= 27: świat pomija komendę; trafia do logu komend | — |
+
+**Edycje terenu w scenariuszu lokalnym.** Pliki z tymi rozkazami umieszczaj w `local/`.
+Rozkazy edycji trafiają do świata z `kNoHand`. Parser odrzuca `hand` i `group`.
+`at` oznacza współrzędne wierzchołka od zera. Wierzchołek na krawędzi mapy jest dozwolony,
+a poprawne współrzędne poza mapą nie wywołują zmiany.
+
+| Rodzaj | Wartość | Uwagi |
+|---|---|---|
+| `setVertexHeight` | `{ "at": [x, y], "height": 30 }` | wysokość 0–255 |
+| `adjustVertexHeight` | `{ "at": [x, y], "delta": -7 }` | 32-bitowa liczba całkowita ze znakiem, wynik ograniczony do 0–255 |
+| `setVertexKind` | `{ "at": [x, y], "kind": "tkDirt" }` | nazwa rodzaju terenu z `terrain_kinds.json` |
 
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 

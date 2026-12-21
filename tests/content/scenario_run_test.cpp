@@ -132,6 +132,63 @@ TEST_CASE("orders of one tick are queued in file order", "[game][scenario]") {
     CHECK(leaderTile(walking) != start);
 }
 
+TEST_CASE("local terrain edits apply at their scheduled tick in file order", "[game][scenario]") {
+    using kr::content::testing::runToTick;
+    auto scenario = kr::content::testing::loadTestScenario("local/terrain_edits");
+    const kr::sim::Terrain& terrain = scenario.world.terrain();
+    std::vector<kr::content::CommandLogEntry> log;
+    kr::content::ScenarioRun run(scenario, {}, &log);
+    run.start();
+
+    runToTick(run, scenario, 99);
+    CHECK(terrain.heightAt(10, 5) == 0);
+    run.advance(1);
+    CHECK(terrain.heightAt(10, 5) == 23);
+
+    runToTick(run, scenario, 199);
+    CHECK(terrain.kindAt(10, 5) == kr::sim::TerrainKind::Grass);
+    run.advance(1);
+    CHECK(terrain.kindAt(10, 5) == kr::sim::TerrainKind::Dirt);
+
+    runToTick(run, scenario, 2401);
+    CHECK(terrain.heightAt(terrain.width(), 6) == 0);
+    run.advance(1);
+    CHECK(terrain.heightAt(terrain.width(), 6) == 20);
+    runToTick(run, scenario, 2500);
+    CHECK(terrain.heightAt(terrain.width(), 6) == 23);
+    CHECK(terrain.heightAt(0, 7) == 0);
+
+    REQUIRE(log.size() == 4);
+    for (const auto& entry : log) {
+        const auto commands = kr::sim::decodeCommands(entry.commands);
+        REQUIRE(commands);
+        for (const auto& issued : *commands) {
+            CHECK(issued.hand == kr::sim::kNoHand);
+        }
+    }
+}
+
+TEST_CASE("local terrain edits reject an unknown terrain kind during load", "[game][scenario]") {
+    const auto* data = kr::content::testing::scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const auto parsed = kr::content::parseScenario(R"({
+        "format": 1, "seed": 1,
+        "terrain": { "legend": { ".": "grass" }, "rows": [ "....", "...." ] },
+        "players": [ { "hand": 0 } ],
+        "orders": [ { "tick": 0, "setVertexKind": { "at": [1, 1], "kind": "unknown_kind" } } ]
+    })");
+    INFO(parsed.error.toString());
+    REQUIRE(parsed.ok());
+    const auto loaded = kr::content::buildScenario(parsed.scenario, "unknown-kind", data->sim, data->import,
+                                                   data->palette, kr::content::testing::testLogger());
+    INFO(loaded.error);
+    REQUIRE_FALSE(loaded.ok());
+    CHECK(loaded.error.find("orders[0].setVertexKind.kind") != std::string::npos);
+    CHECK(loaded.error.find("unknown terrain kind 'unknown_kind'") != std::string::npos);
+}
+
 TEST_CASE("a resumed run starts at the first order not yet due", "[game][scenario]") {
     auto scenario = build(R"({ "tick": 0, "group": "west", "halt": true },
                             { "tick": 4, "group": "west", "halt": true },

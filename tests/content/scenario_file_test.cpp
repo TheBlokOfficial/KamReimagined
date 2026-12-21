@@ -802,6 +802,31 @@ TEST_CASE("scenario file: a handAbsent order takes a hand number and neither gro
     expectError(halt, R"({ "tick": 30, "handAbsent": 256 })", "orders[4].handAbsent");
 }
 
+TEST_CASE("scenario file: terrain edits validate issuer, shape and range", "[data][scenario]") {
+    const std::string halt = R"({ "tick": 30, "group": "west", "halt": true })";
+    for (const std::string body : {R"("setVertexHeight": { "at": [0, 0], "height": 255 })",
+                                   R"("adjustVertexHeight": { "at": [65535, 0], "delta": -2147483648 })",
+                                   R"("setVertexKind": { "at": [0, 0], "kind": "tkDirt" })"}) {
+        const auto good = parseScenario(replaced(kExample, halt, R"({ "tick": 30, )" + body + " }"));
+        INFO(good.error.toString());
+        REQUIRE(good.ok());
+        expectError(halt, R"({ "tick": 30, "hand": 255, )" + body + " }", "neither group nor hand");
+        expectError(halt, R"({ "tick": 30, "group": "west", )" + body + " }", "neither group nor hand");
+    }
+
+    expectError(halt, R"({ "tick": 30, "setVertexHeight": true })", "orders[4].setVertexHeight");
+    expectError(halt, R"({ "tick": 30, "setVertexHeight": { "at": [0, 1], "height": 256 } })",
+                "orders[4].setVertexHeight.height");
+    expectError(halt, R"({ "tick": 30, "adjustVertexHeight": { "at": [0, 1], "delta": 2147483648 } })",
+                "orders[4].adjustVertexHeight.delta");
+    expectError(halt, R"({ "tick": 30, "setVertexKind": { "at": [0], "kind": "tkDirt" } })",
+                "orders[4].setVertexKind.at");
+    expectError(halt, R"({ "tick": 30, "setVertexKind": { "at": [0, -1], "kind": "tkDirt" } })",
+                "orders[4].setVertexKind.at[1]");
+    expectError(halt, R"({ "tick": 30, "setVertexKind": { "at": [0, 1], "kind": 10 } })",
+                "orders[4].setVertexKind.kind");
+}
+
 TEST_CASE("scenario file: a surrender order is a hand order given as true", "[data][scenario]") {
     const std::string halt = R"({ "tick": 30, "group": "west", "halt": true })";
     const auto good =

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "Local terrain edits on a flat map with two growing fields.",
+  "seed": 1,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "fields": [
+    { "at": [1, 0], "kind": "wine", "age": 1 },
+    { "at": [0, 10], "kind": "corn", "age": 1 }
+  ],
+  "orders": [
+    { "tick": 99, "setVertexHeight": { "at": [10, 5], "height": 30 } },
+    { "tick": 99, "adjustVertexHeight": { "at": [10, 5], "delta": -7 } },
+    { "tick": 199, "setVertexKind": { "at": [10, 5], "kind": "tkDirt" } },
+    { "tick": 2401, "setVertexHeight": { "at": [20, 6], "height": 20 } },
+    { "tick": 2499, "adjustVertexHeight": { "at": [20, 6], "delta": 3 } },
+    { "tick": 2499, "setVertexHeight": { "at": [21, 6], "height": 50 } }
+  ]
+}
