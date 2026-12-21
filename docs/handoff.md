@@ -1,5 +1,20 @@
 # Session 208 handover: phase 9 mapping and implementation
 
+**Traps.** Game processes launched from the same installation share `SavesMP`. Use separate installations or machines
+when checking multiplayer saves.
+
+**Owner decisions of 21.12** (step 0 checks each is in the documents; any missing one is added, not re-decided):
+editor navigation follows Remake (`docs/research/kam-remake/editor-navigation.md`): one main-menu editor page (new map
+with size, map list with filters and minimap), in-editor Menu tab (Quick play, Load, Save, Settings, Quit); Quick play
+needs a saved map, plays it as single player and returns to the editor with the map open; entry is a main-menu button
+in the existing stone style, no new graphics; the editor lives inside the game in phase 10; the editor tracks unsaved
+changes and asks only when there are any, on Quit and on Load (deviation #112); the editor writes terrain directly, not
+by commands; trees, fields and JamMeter stay in `World` in phase 9 and write through the `TerrainState` mutators; no
+undo in phase 9, but the API must not block it; `--terrain-editor` stays until the editor screen replaces it; save
+format and state hash stay unchanged through the whole phase. Any new decision that shapes the whole phase (ownership,
+module boundaries, player-visible behaviour) goes to the owner with a recommendation; the implementer decides only what
+`core-split.md` leaves to them.
+
 **Start with.** Every phase-9 decision is taken and recorded; do not reopen them. The holistic choices (screen stack,
 `MatchSource`/`MatchLink`/`MatchSaver`, ownership and teardown order, `TerrainState` variant A with save and hash
 unchanged, editor navigation after Remake, unsaved-changes tracking) are in ADR-0051, ADR-0052 and their design notes.
