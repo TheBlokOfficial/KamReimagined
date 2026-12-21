@@ -5,6 +5,11 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- A multiplayer save resumed from the match start, with a guest taking a saved hand, runs.
+- A defeated host who opens the statistics no longer pauses the players still playing.
+- Chat and password fields stop at 255 characters, the most the network carries, instead of silently dropping a longer text.
+- Player names and chat refuse characters that could fake chat lines.
+- The dedicated server accepts a `server.properties` saved with a UTF-8 BOM and limits what a connected peer can make it write to its log.
 - The single-player map preview shows the selected map when returning from a multiplayer lobby.
 - The match chat leaf stays visible over the open chat panel. Local defeat leaves the playlist playing.
 - Multiplayer lobbies play sounds for room creation, arrivals, departures, and chat messages.
@@ -43,6 +48,17 @@ until the first complete public release; the version lives in the top-level `pro
 - Once the countdown ends, the host of a stalled match gets a Drop button on the waiting overlay, behind a confirmation: it removes the awaited players, who see "You were kicked by the host", and the match goes on. Their hands leave like a disconnected player's, without being defeated.
 - In multiplayer, if the players' game states diverge, the match freezes with "Desync detected at tick N." instead of going on in different worlds.
 - A desync also writes a diagnostic save of that moment into the Saves folder (`desync_<tick>_<time>.krsave`) and shows its path under the message, or says the save failed.
+- Two PCs can play one match over the network by IP address: the guest joins the host's room, the lobby is shared, Start loads every player from the host's world snapshot, and the match runs in lockstep.
+- Players can vote to save the match and return to the lobby, started from the in-game menu; it passes by majority of the connected players, and everyone stays in the same room with the hands they played.
+- Guests can save a multiplayer match too, not only the host.
+- A connection silent for 30 seconds counts as lost.
+- The game speeds are x1, x3, x6 and x10 as in Remake.
+- Players pick their lobby location from the markers on the map preview, coloured by who holds them; a random colour shows black until it is drawn.
+- Text fields support selecting text.
+- The application has its own icon.
+- Clicking a description next to a list greys the list's selection, as the focus has left it.
+- A loaded save no longer shows its notices twice.
+- The server list shows an unknown LAN ping as such instead of a number.
 
 ## [0.3.0] - 2026-12-14
 
