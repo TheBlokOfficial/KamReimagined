@@ -50,6 +50,16 @@ namespace kr::menu {
         return line;
     }
 
+    void ChatLog::toggleMute(std::uint32_t playerId) {
+        if (playerId != 0 && !m_mutes.erase(playerId)) {
+            m_mutes.insert(playerId);
+        }
+    }
+
+    void ChatLog::clear() {
+        *this = ChatLog{};
+    }
+
     bool ChatLog::addLine(std::string line) {
         m_lines.push_back(std::move(line));
         if (m_lines.size() <= kMaxLines) {

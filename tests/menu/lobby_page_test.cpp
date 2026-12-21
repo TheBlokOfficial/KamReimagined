@@ -36,8 +36,9 @@ TEST_CASE("An external lobby page takes the host role while the state names its 
         kr::content::MapCatalog::scan(std::filesystem::temp_directory_path() / "kr_lobby_none", {});
     kr::ui::UiTree tree{kr::ui::UiAssets{}};
     const kr::ui::ControlId root = tree.addPanel({0, 0, 1024, 768}, kr::ui::kNoControl);
+    kr::menu::ChatLog chatLog;
     LobbyPage page(tree, root, texts, kr::data::MenuMemory{}, maps, kr::content::ImportData{},
-                   kr::content::MapPreviewRules{}, false);
+                   kr::content::MapPreviewRules{}, chatLog, false);
 
     const auto state = [](int hostRow, int myRow) {
         LobbyPlayers players;

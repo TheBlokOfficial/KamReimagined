@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -51,6 +52,14 @@ namespace kr::menu {
 
         ChatMode mode = ChatMode::All;
         int whisperTarget = -1; // the recipient's row while mode is Whisper
+        std::string unsent;     // the edit's text as the player left it, restored on entering the lobby again
+
+        // Toggles the mute of the human with player id `playerId` (0 is no player and is ignored).
+        void toggleMute(std::uint32_t playerId);
+        [[nodiscard]] bool isMuted(std::uint32_t playerId) const { return m_mutes.contains(playerId); }
+
+        // Back to a new room's start: no lines, history, cooldown, unsent text or mutes, mode All.
+        void clear();
 
         // Appends a line, dropping the oldest beyond kMaxLines. Returns true when one was dropped, so a view
         // that appends incrementally must rebuild from text().
@@ -77,6 +86,7 @@ namespace kr::menu {
     private:
         std::deque<std::string> m_lines;
         std::deque<std::string> m_history; // newest first
+        std::set<std::uint32_t> m_mutes;
         int m_historyIndex = -1;
         std::int64_t m_lastPostMs = -kCooldownMs;
     };

@@ -15,10 +15,10 @@
 namespace kr::menu {
 
     // The chat of the lobby page: the message memo, the recipient button with its pop-up menu, and the edit
-    // with its outline, below the players panel. The ChatLog behind it lives as long as the panel, so the
-    // text and the mode survive the lobby being left and entered again. A post is shown as the sender's own
-    // line at once (the loopback room), or, in external mode, handed back to the caller and shown only when
-    // the room relays it (addReceived).
+    // with its outline, below the players panel. The ChatLog behind it is the caller's and outlives the
+    // panel, so the text, the mode and the unsent edit survive the lobby being left and entered again, and
+    // the match can share the history. A post is shown as the sender's own line at once (the loopback room),
+    // or, in external mode, handed back to the caller and shown only when the room relays it (addReceived).
     class ChatPanel {
     public:
         // A post the player entered in external mode; `target` is the whispered row, -1 for other modes.
@@ -28,11 +28,13 @@ namespace kr::menu {
             std::string text;
         };
 
-        // Builds the widgets in `page`; they are laid out by update() from the first frame on.
-        ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // Builds the widgets in `page`; they are laid out by update() from the first frame on. `log` must
+        // outlive the panel.
+        ChatPanel(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts, ChatLog& log);
 
-        // Scrolls the memo to the newest line, as on entering the lobby.
-        void showLatest(ui::UiTree& tree) const;
+        // Shows the log's lines and unsent text and scrolls the memo to the newest line, as on entering the
+        // lobby.
+        void showLatest(ui::UiTree& tree);
 
         // Appends a line as given, without a sender prefix.
         void addSystemLine(ui::UiTree& tree, std::string line);
@@ -69,7 +71,7 @@ namespace kr::menu {
         void appendLine(ui::UiTree& tree, std::string line);
 
         bool m_external = false;
-        ChatLog m_log;
+        ChatLog& m_log;
         ChatLabels m_labels;
         std::vector<int> m_menuTags;
         std::string m_caption;
