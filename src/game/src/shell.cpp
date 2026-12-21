@@ -330,6 +330,7 @@ namespace kr::game {
                     static_cast<void>(m_match->matchHost().castReturnVote(LobbySession::kOwnerPeer, nowMs()));
                 }
                 serviceRouter();
+                m_match->setChat(m_chatLog, m_lobby->players());
                 for (const LobbyEvent& event : m_lobby->poll()) {
                     if (const auto* line = std::get_if<LobbyChat>(&event)) {
                         addMatchChatLine(m_lobby->players(), *line);
@@ -374,6 +375,21 @@ namespace kr::game {
             }
         }
         Transition transition = m_match && !waiting ? m_match->frame() : menuFrame();
+        if (m_match && !waiting) {
+            // The posts the player entered this frame go to the room like the lobby's.
+            for (ChatAction& post : m_match->takeChatPosts()) {
+                menu::LobbyRequest request;
+                request.kind = menu::LobbyRequest::Kind::Chat;
+                request.text = std::move(post.text);
+                request.value = post.target;
+                request.chatMode = post.mode;
+                if (m_router) {
+                    m_lobby->send(request);
+                } else if (m_remote) {
+                    m_remote->send(request);
+                }
+            }
+        }
         if (waiting && m_router && m_router->phase() == host::RouterPhase::Match) {
             m_awaitingBegin = false;
             m_netStart.reset();
@@ -1121,6 +1137,7 @@ namespace kr::game {
                 return net::EnetTransport::connect(*m_enet, m_remote->hostPeer(), m_joinTarget.address,
                                                    static_cast<std::uint16_t>(m_joinTarget.port));
             });
+        m_match->setChat(m_chatLog, m_remote->players());
         for (const LobbyChat& line : m_remote->takeChat()) {
             addMatchChatLine(m_remote->players(), line);
         }
@@ -1169,6 +1186,9 @@ namespace kr::game {
             if (sender.kind == menu::LobbySlotKind::Human && m_chatLog.isMuted(sender.playerId)) {
                 return; // a muted player's lines are dropped in every mode
             }
+        }
+        if (m_match) {
+            m_match->onChatLine();
         }
         m_chatLog.addLine(menu::formatReceivedLine(players, line.senderRow, line.mode, line.target, line.text,
                                                    menu::chatLabels(m_ui->texts())));

@@ -17,11 +17,31 @@ namespace kr::game {
 
         constexpr std::uint32_t kWaitReconnectingText = 611;
 
+        // The match chat: the icon on the message stack's lowest cell, the unread count over its lower part,
+        // and the 600 x 190 panel on the message scroll with the memo, the recipient row and the close image.
+        constexpr std::int32_t kChatIconSprite = 494;
+        constexpr std::int32_t kChatToggleSprite = 663;
+        constexpr std::int32_t kChatPanelHeight = 190;
+        constexpr std::uint32_t kChatHintText = 340;
+        constexpr std::int32_t kChatUnreadY = 30; // the label's top above the window's bottom edge
+        constexpr std::int32_t kChatUnreadHeight = 36;
+        constexpr std::uint32_t kChatUnreadColor = 0xFF0000FF; // ABGR red
+        constexpr ui::Box kChatToggleBox{563, 153, 24, 22};
+        constexpr ui::Box kChatCloseBox{520, 18, 32, 32};
+        constexpr menu::ChatPanel::Placement kChatPlacement{.left = 45,
+                                                            .width = 515,
+                                                            .postY = 154,
+                                                            .postHeight = 20,
+                                                            .menuWidth = 120,
+                                                            .memoTop = 50,
+                                                            .memoHeight = 101};
+
     }
 
     PanelUi::PanelUi(ui::UiAssets assets, data::LocalizedTexts texts)
         : m_tree(std::move(assets)), m_texts(std::move(texts)) {
-        // Drawn in this order, so with the swords hidden 404 covers the last rows of 407, as in Remake.
+        // Drawn in this order, so with the swords hidden 404 covers the last rows of 407, which is how the
+        // original stacks them.
         m_tree.addImage({0, 0, kPanelWidth, kSidebarSwordsY}, m_tree.gui(kSidebarTopSprite));
         m_swords = m_tree.addImage({0, kSidebarSwordsY, kPanelWidth, 168}, m_tree.gui(kSidebarSwordsSprite));
         m_bottom = m_tree.addImage({}, m_tree.gui(kSidebarBottomSprite));
@@ -30,8 +50,8 @@ namespace kr::game {
         bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
         m_minimap = m_tree.addMinimap({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
         // One parent for the four tabs. Like every side panel root it windows the stone by screen position
-        // as Remake does: windowed from its own top the tabs took the light top rows of 402, not the
-        // darker middle Remake shows at y 372.
+        // so the tabs show the darker middle of the stone (at y 372); windowed from its own top they took
+        // the light top rows of 402.
         m_tabRow = m_tree.addPanel(tabRowBox(0));
         m_tree.control(m_tabRow).screenStone = true;
         for (std::int32_t i = 0; i < kTabCount; ++i) {
@@ -106,7 +126,7 @@ namespace kr::game {
         m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
         addLine(m_menuRoot, kMenuMapLabelY, ui::FontId::Outline, m_texts.text(kMenuMapText));
         m_menuMap = addLine(m_menuRoot, kMenuMapValueY, ui::FontId::Grey, {});
-        // The music player: title, then the track name between the stone arrows (Remake's Panel_Track).
+        // The music player: title, then the track name between the stone arrows.
         addLine(m_menuRoot, kMenuTrackY, ui::FontId::Outline, m_texts.text(kMenuTrackText));
         m_trackTitle = m_tree.addLabel({kMenuTrackArrowWidth + 3, kMenuTrackRowY + 6,
                                         kMenuPageWidth - 2 * (kMenuTrackArrowWidth + 3), kMenuButtonHeight},
@@ -128,8 +148,7 @@ namespace kr::game {
         applyChrome();
         // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left,
         // top) draw the scroll at its own size from the panel's corner. The icons are created after both
-        // panels so they draw and hit-test above them, as Remake creates its message stack last
-        // (KM_InterfaceGamePlay.pas:889-891).
+        // panels so they draw and hit-test above them.
         m_messageRoot = m_tree.addPanel({});
         m_tree.control(m_messageRoot).visible = false;
         m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
@@ -185,6 +204,35 @@ namespace kr::game {
         m_hold = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
         m_wait = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
         m_desync = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 1);
+        // The chat comes after the overlays, so that it draws over them and can be used while they show.
+        m_chatIcon = m_tree.addImage({}, m_tree.gui(kChatIconSprite));
+        {
+            ui::Control& icon = m_tree.control(m_chatIcon);
+            icon.interactive = true;
+            icon.anchors = {true, false, false, true};
+            icon.visible = false;
+            icon.hint = m_texts.text(kChatHintText);
+        }
+        m_chatUnread = m_tree.addLabel({}, {}, ui::FontId::Outline, ui::kNoControl, ui::TextAlign::Center);
+        {
+            ui::Control& unread = m_tree.control(m_chatUnread);
+            unread.wrap = true;
+            unread.textColor = kChatUnreadColor;
+            unread.anchors = {true, false, false, true};
+            unread.visible = false;
+        }
+        m_chatRoot = m_tree.addPanel({});
+        m_tree.control(m_chatRoot).visible = false;
+        m_tree.addImage({0, 0, kMessageWindowWidth, kMessageScrollHeight}, m_tree.gui(kMessageScrollSprite),
+                        m_chatRoot);
+        m_chat.emplace(m_tree, m_chatRoot, m_texts, kChatPlacement);
+        m_chat->setExternal(true);
+        // The original's toggle that lets the memo be selected and copied; this memo has no selection, so
+        // the button is placed and does nothing.
+        m_tree.addFlatButton(kChatToggleBox, m_tree.gui(kChatToggleSprite), m_chatRoot);
+        m_chatClose = m_tree.addImage(kChatCloseBox, m_tree.gui(kMessageCloseSprite), m_chatRoot);
+        m_tree.control(m_chatClose).interactive = true;
+        m_tree.control(m_chatClose).hint = m_texts.text(kMessageCloseHintText);
         m_resultsRoot = m_tree.addPanel({});
         m_tree.control(m_resultsRoot).visible = false;
         m_resultsWall = m_tree.addImage({}, m_tree.guiMain(kResultsWallSprite), m_resultsRoot);
@@ -379,7 +427,7 @@ namespace kr::game {
                                std::int32_t height, std::int32_t lowestCell) {
         for (std::size_t i = 0; i < m_messageIcons.size(); ++i) {
             ui::Control& icon = m_tree.control(m_messageIcons[i]);
-            const auto cell = static_cast<std::int32_t>(i) + lowestCell;
+            const auto cell = static_cast<std::int32_t>(i) + lowestCell + (m_chatShown ? 1 : 0);
             icon.box = {kPanelWidth, height - kMessageIconHeight - kMessageIconHeight * cell,
                         kMessageIconWidth, kMessageIconHeight};
             icon.visible = i < count;
@@ -393,9 +441,56 @@ namespace kr::game {
         }
     }
 
+    void PanelUi::setChatLog(menu::ChatLog& log) {
+        m_chatLog = &log;
+        m_chat->bind(log);
+    }
+
+    void PanelUi::showChat(const menu::LobbyPlayers* players, bool open, int unread, bool blink,
+                           std::int32_t height) {
+        m_chatPlayers = players;
+        m_chatShown = players != nullptr;
+        const bool visible = open && m_chatShown && m_chatLog != nullptr;
+        ui::Control& icon = m_tree.control(m_chatIcon);
+        icon.box = {kPanelWidth, height - kMessageIconHeight, kMessageIconWidth, kMessageIconHeight};
+        icon.visible = m_chatShown;
+        icon.lightness = open || unread > 0 ? kMessageOpenLift : 0.0F;
+        ui::Control& label = m_tree.control(m_chatUnread);
+        label.box = {kPanelWidth, height - kChatUnreadY, kMessageIconWidth, kChatUnreadHeight};
+        label.visible = m_chatShown && !open && unread > 0 && blink;
+        if (unread != m_chatUnreadShown) {
+            m_chatUnreadShown = unread;
+            label.text = std::to_string(unread);
+        }
+        ui::Control& root = m_tree.control(m_chatRoot);
+        root.box = {kPanelWidth, height - kChatPanelHeight, kMessageWindowWidth, kChatPanelHeight};
+        root.visible = visible;
+        if (!visible) {
+            if (m_chat->editFocused(m_tree)) {
+                m_tree.clearFocus(); // a closed chat must not keep the keys from the game
+            }
+        } else if (!m_chatOpenShown) {
+            m_chat->showLatest(m_tree);
+            m_chatAddedShown = m_chatLog->addedCount();
+        } else if (m_chatLog->addedCount() != m_chatAddedShown) {
+            m_chatAddedShown = m_chatLog->addedCount();
+            m_chat->refreshMemo(m_tree);
+        }
+        if (visible && m_chatFocusedNow) {
+            m_chat->focusEdit(m_tree);
+        }
+        m_chatOpenShown = visible;
+    }
+
+    void PanelUi::focusChat() {
+        m_chatFocusedNow =
+            true; // applied by showChat(), once the panel is shown: a hidden edit takes no focus
+    }
+
     void PanelUi::showNoticeLog(std::span<const NoticeRow> rows, bool open, bool flash, std::int32_t height) {
         ui::Control& icon = m_tree.control(m_noticeIcon);
-        icon.box = {kPanelWidth, height - kMessageIconHeight, kMessageIconWidth, kMessageIconHeight};
+        icon.box = {kPanelWidth, height - kMessageIconHeight * (m_chatShown ? 2 : 1), kMessageIconWidth,
+                    kMessageIconHeight};
         icon.visible = !rows.empty(); // hidden until the first entry
         icon.lightness = flash ? kMessageOpenLift : 0.0F;
         ui::Control& root = m_tree.control(m_noticeRoot);
@@ -836,16 +931,30 @@ namespace kr::game {
     }
 
     void PanelUi::updateText(const platform::Input& input) {
-        if (textFocus()) {
+        if (m_chat && m_chat->editFocused(m_tree)) {
+            m_chatInput = input; // the tree's own update edits the chat field; it needs this frame's keys
+        } else if (m_menuPage == MenuPage::Save) {
             m_savePage.updateText(m_tree, input);
         }
     }
 
     PanelUpdate PanelUi::update(const platform::Input& input, bool armyKeys) {
-        // Remake resets the hint on every mouse move during the direction choice, so the bar stays empty.
+        // Hints are off during the direction choice, so the hint bar stays empty while the player aims.
         m_tree.setHintsEnabled(armyKeys);
-        const ui::UiUpdate update = m_tree.update(input);
-        // The message window's Delete makes no button sound (Remake's MakesSound False): it plays Close.
+        const platform::Input& treeInput = m_chatInput ? *m_chatInput : input;
+        const ui::UiUpdate update = m_tree.update(treeInput);
+        if (m_chat && m_chatLog && m_chatPlayers && m_tree.control(m_chatRoot).visible) {
+            // The Enter that opened the chat must not post.
+            const platform::Input keyless = m_chatFocusedNow ? treeInput.withoutKeys() : platform::Input{};
+            if (std::optional<menu::ChatPanel::Post> posted = m_chat->update(
+                    m_tree, m_chatFocusedNow ? keyless : treeInput, update, *m_chatPlayers, m_tree.nowMs())) {
+                m_chatActions.push_back(
+                    {ChatAction::Kind::Post, posted->mode, posted->target, std::move(posted->text)});
+            }
+        }
+        m_chatFocusedNow = false;
+        m_chatInput.reset();
+        // The message window's Delete makes no button sound of its own: it plays the window's Close sound.
         const bool onlyDelete =
             !update.clicks.empty() && std::ranges::all_of(update.clicks, [this](const ui::UiClick& c) {
                 return c.control == m_messageDelete;
@@ -872,7 +981,7 @@ namespace kr::game {
             update.captured ||
             (input.pointerInside() && input.pointer().x < static_cast<float>(kPanelWidth * m_scale / 100));
         // The scroll is not hit-testable, but the open window keeps the pointer from the world under it.
-        for (const ui::ControlId window : {m_messageRoot, m_noticeRoot}) {
+        for (const ui::ControlId window : {m_messageRoot, m_noticeRoot, m_chatRoot}) {
             if (m_tree.control(window).visible && input.pointerInside()) {
                 const ui::Box box = m_tree.absoluteBox(window);
                 const auto factor = static_cast<float>(m_scale) / 100.0F;
@@ -921,6 +1030,12 @@ namespace kr::game {
                 m_messageActions.push_back({MessageAction::Kind::Close});
             } else if (left && click.control == m_messageDelete) {
                 m_messageActions.push_back({MessageAction::Kind::Delete});
+            } else if (left && click.control == m_chatIcon) {
+                m_chatActions.push_back(
+                    {.kind = ChatAction::Kind::Toggle, .mode = {}, .target = -1, .text = {}});
+            } else if (left && click.control == m_chatClose) {
+                m_chatActions.push_back(
+                    {.kind = ChatAction::Kind::Close, .mode = {}, .target = -1, .text = {}});
             } else if (left && click.control == m_noticeIcon) {
                 m_noticeActions.push_back({NoticeAction::Kind::Toggle});
             } else if (left && click.control == m_noticeClose) {

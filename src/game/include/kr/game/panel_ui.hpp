@@ -4,6 +4,7 @@
 #include <kr/game/goal_text.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/host/wait_timing.hpp>
+#include <kr/menu/chat_panel.hpp>
 #include <kr/menu/game_options_page.hpp>
 #include <kr/menu/ingame_load.hpp>
 #include <kr/menu/ingame_save.hpp>
@@ -401,6 +402,16 @@ namespace kr::game {
         std::size_t row = 0;
     };
 
+    // What the player did with the match chat: clicked its icon or its close image, or entered a post
+    // (`mode`, `target` the whispered lobby row or -1, `text`).
+    struct ChatAction {
+        enum class Kind : std::uint8_t { Toggle, Close, Post };
+        Kind kind = Kind::Toggle;
+        menu::ChatMode mode = menu::ChatMode::All;
+        int target = -1;
+        std::string text;
+    };
+
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load, Save };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
@@ -515,6 +526,24 @@ namespace kr::game {
             return std::exchange(m_noticeActions, {});
         }
 
+        // The match chat: the log it shows and posts to, which must outlive the panel or the next call. Chat
+        // widgets show nothing until it is set.
+        void setChatLog(menu::ChatLog& log);
+
+        // The chat's icon and panel, for the room's `players` as this player sees them (null: no chat in this
+        // match, no icon). `open` shows the panel; `unread` is the count of lines that arrived while it was
+        // closed, drawn blinking while `blink`. The icon is the lowest of the stack, so the message icons and
+        // the log icon sit one cell higher while it shows, so call it before showMessages(). `height` is the
+        // window's logical height. Called every frame, before update().
+        void showChat(const menu::LobbyPlayers* players, bool open, int unread, bool blink,
+                      std::int32_t height);
+
+        // Puts the keyboard focus in the chat's edit; for the frame the panel opens.
+        void focusChat();
+
+        // The chat clicks and posts since the last call, once, in order.
+        [[nodiscard]] std::vector<ChatAction> takeChatActions() { return std::exchange(m_chatActions, {}); }
+
         // Closes an open menu page whole; false when none was open.
         bool closeMenuPage();
         // One level back (Esc): a sub-page returns to the menu root, the root closes; false when none was
@@ -555,7 +584,9 @@ namespace kr::game {
         [[nodiscard]] bool takeVoteRequest() noexcept { return std::exchange(m_voteRequested, false); }
 
         // The Save page's field has the keyboard: the game's hotkeys must ignore the keys.
-        [[nodiscard]] bool textFocus() const noexcept { return m_menuPage == MenuPage::Save; }
+        [[nodiscard]] bool textFocus() const noexcept {
+            return m_menuPage == MenuPage::Save || (m_chat && m_chat->editFocused(m_tree));
+        }
         // Whether a list with the keyboard focus is shown (the Load page's): its arrow and page keys then
         // belong to it, and the camera must not scroll or zoom with them.
         [[nodiscard]] bool listFocus() const noexcept { return m_menuPage == MenuPage::Load; }
@@ -696,6 +727,23 @@ namespace kr::game {
         std::array<ui::ControlId, kNoticeRows> m_noticeRowIcons{};
         std::array<ui::ControlId, kNoticeRows> m_noticeRowTexts{};
         std::vector<NoticeAction> m_noticeActions;
+        // The match chat, made after the wait overlay so that it draws over it and players can chat while
+        // the match waits.
+        std::optional<menu::ChatPanel> m_chat;
+        ui::ControlId m_chatIcon = ui::kNoControl;
+        ui::ControlId m_chatUnread = ui::kNoControl;
+        ui::ControlId m_chatRoot = ui::kNoControl;
+        ui::ControlId m_chatClose = ui::kNoControl;
+        menu::ChatLog* m_chatLog = nullptr;
+        const menu::LobbyPlayers* m_chatPlayers = nullptr;
+        bool m_chatShown = false; // the icon shows, so the message stack sits one cell higher
+        bool m_chatFocusedNow =
+            false; // focusChat() ran since the last update(): its Enter only opened the chat
+        bool m_chatOpenShown = false;       // the panel was visible on the last showChat()
+        std::uint64_t m_chatAddedShown = 0; // the log's addedCount() the memo shows
+        int m_chatUnreadShown = -1;
+        std::optional<platform::Input> m_chatInput; // the frame's keys for the chat edit, see updateText()
+        std::vector<ChatAction> m_chatActions;
         ui::HaltOverlay m_pause;
         ui::HaltOverlay m_hold; // made after the pause, so it draws over it
         HoldChoice m_holdChoice = HoldChoice::None;

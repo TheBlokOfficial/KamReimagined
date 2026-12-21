@@ -239,7 +239,8 @@ namespace kr::game {
                     play(false);
                 } else {
                     m_messages.open(action.slot);
-                    m_noticesOpen = false; // Remake: opening a script message closes the log
+                    m_noticesOpen = false; // the message and the log share one place
+                    setChatOpen(false);
                     play(true);
                 }
                 break;
@@ -292,7 +293,55 @@ namespace kr::game {
         m_input.centreCamera(static_cast<float>(tile.x) + 0.5F, static_cast<float>(tile.y) + 0.5F, m_map);
     }
 
-    // Remake's message log clicks: the icon opens and closes the panel (and closes a script message), a left
+    void MatchScreen::setChat(menu::ChatLog& log, const menu::LobbyPlayers& players) {
+        if (m_ui != nullptr && m_chatLog != &log) {
+            m_chatLog = &log;
+            m_ui->panel().setChatLog(log);
+            if (!log.unsent.empty()) {
+                setChatOpen(true); // the player was typing in the lobby
+            }
+        }
+        m_chatPlayers = &players;
+    }
+
+    void MatchScreen::setChatOpen(bool open) {
+        if (open == m_chatOpen) {
+            return;
+        }
+        m_chatOpen = open;
+        if (open) {
+            m_chatUnread = 0;
+            m_messages.close();
+            m_noticesOpen = false;
+        }
+    }
+
+    void MatchScreen::applyChatActions() {
+        if (m_ui == nullptr) {
+            return;
+        }
+        for (ChatAction& action : m_ui->panel().takeChatActions()) {
+            switch (action.kind) {
+            case ChatAction::Kind::Toggle:
+                setChatOpen(!m_chatOpen);
+                if (m_chatOpen) {
+                    m_ui->panel().focusChat();
+                }
+                break;
+            case ChatAction::Kind::Close:
+                setChatOpen(false);
+                break;
+            case ChatAction::Kind::Post:
+                // A guest that lost its link has nobody to send to; the post would only vanish.
+                if (m_waitMode != WaitMode::Reconnecting) {
+                    m_chatPosts.push_back(std::move(action));
+                }
+                break;
+            }
+        }
+    }
+
+    // The message log clicks: the icon opens and closes the panel (and closes a script message), a left
     // click on a row marks it read and, while its group lives, selects it and centres the camera on it, a
     // right click only marks it read.
     void MatchScreen::applyNoticeActions() {
@@ -310,6 +359,7 @@ namespace kr::game {
                 m_noticesOpen = !m_noticesOpen;
                 if (m_noticesOpen) {
                     m_messages.close();
+                    setChatOpen(false);
                     m_notices.markSeen();
                 }
                 play(m_noticesOpen);
@@ -361,10 +411,20 @@ namespace kr::game {
         // Then the message log, silently (Remake's Esc chain).
         const bool noticeEsc =
             m_ui != nullptr && !messageEsc && m_noticesOpen && input.wasPressed(platform::Key::Escape);
-        if (typing && !messageEsc && !noticeEsc) {
+        // Then the chat panel.
+        const bool chatEsc = m_ui != nullptr && !messageEsc && !noticeEsc && m_chatOpen &&
+                             input.wasPressed(platform::Key::Escape);
+        if (typing && !messageEsc && !noticeEsc && !chatEsc) {
             m_ui->panel().updateText(input);
         }
-        const bool keysTaken = typing || messageEsc || noticeEsc;
+        // Enter opens the chat and puts the cursor in its field, in a network match only; it is not a hotkey
+        // of the game, and a typing player's Enter posts instead.
+        if (m_ui != nullptr && m_chatPlayers != nullptr && !typing && !m_results &&
+            input.wasPressed(platform::Key::Enter)) {
+            setChatOpen(true);
+            m_ui->panel().focusChat();
+        }
+        const bool keysTaken = typing || messageEsc || noticeEsc || chatEsc;
         const platform::Input keyless = keysTaken ? input.withoutKeys() : platform::Input{};
         const platform::Input& hotkeys = keysTaken ? keyless : input;
         // Esc closes the join mode and the build tab first (GameInput), then the menu page's Back; with
@@ -377,6 +437,8 @@ namespace kr::game {
             }
         } else if (noticeEsc) {
             m_noticesOpen = false;
+        } else if (chatEsc) {
+            setChatOpen(false);
         } else if (input.wasPressed(platform::Key::Escape) && !m_input.buildOpen() && !m_input.joining()) {
             if (m_ui != nullptr) {
                 m_ui->panel().backMenuPage();
@@ -416,7 +478,12 @@ namespace kr::game {
                     localMessages(m_session.world(), viewHand());
                 messageText = m_missionTexts.text(log[m_messages.items()[*open]].text);
             }
-            // The log icon sits lowest and pushes the script icons up by one cell.
+            // The chat icon sits lowest of all, so it is placed first: it moves the other icons up a cell.
+            // The count blinks like the message log's icon.
+            constexpr std::int64_t kBlinkNs = 100'000'000;
+            m_ui->panel().showChat(m_chatPlayers, m_chatOpen, m_chatUnread, frame.nowNs / kBlinkNs % 10 >= 5,
+                                   size.height);
+            // The log icon sits above it and pushes the script icons up by one cell.
             m_ui->panel().showMessages(m_messages.items().size(), m_messages.shown(), messageText,
                                        size.height, m_notices.entries().empty() ? 0 : 1);
             std::array<NoticeRow, NoticeLog::kCapacity> rows{};
@@ -497,6 +564,7 @@ namespace kr::game {
                        frame.screen, !blocksInput() && mayCommand());
         applyMessageActions();
         applyNoticeActions();
+        applyChatActions();
         if (m_ui != nullptr && m_saveAs) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && m_saveAs(*name, m_session, m_input.camera())) {
