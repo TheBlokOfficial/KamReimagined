@@ -29,10 +29,10 @@ building, testing and fixing on top of the lines.
 **Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
 along a seam. Small fixes in one module go to one agent together, within the budget.
 
-**Agents.** `sonnet` by default; `opus` only where a mistake costs the most and shows late: `sim`, save and
-determinism slices, a slice that adds a module, and the design review of a new mechanism (owner, 20.12). The design
-note, applying a review, writing the ADR and turning a reviewed note into slice briefs go to `sonnet`; the opus review
-catches the note's mistakes.
+**Agents.** `sonnet` for every agent, including `sim`, save and determinism slices, tests and audits; `opus` only for
+the design review of a new mechanism and for a retry after a `sonnet` agent failed or returned a doubtful result
+(owner, 21.12: opus agents cost several times more and found nothing the audit could not do without). The
+orchestrator stays on `opus`.
 A slice is small and stays in one subsystem.
 
 **Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and
@@ -56,7 +56,7 @@ test runs, fixes the failures point to, formatting, documentation lines, the fin
 `partial`: a successor would reread everything to do it. It returns `partial` only when design or code is still
 unwritten.
 
-**Sizing for opus.** The mapping's `read/write` estimate is doubled for an opus slice before the fit check: opus
+**Sizing for opus.** The mapping's `read/write` estimate is doubled for an opus retry before the fit check: opus
 slices in `host` and `server` ran about twice their mapped size.
 
 **Bug fixes.** A fix return states, per bug, in a sentence or two of plain words, why the bug happened (the cause,
@@ -68,8 +68,9 @@ not the symptom) and why the fix removes that cause rather than covering it; the
 session. At the end of each phase or on request, a risk audit covers what the game does not show at once, from the
 marker in `## Audyt` of `status.md` to `main`: every `sim` state field saved and hashed, determinism hazards
 (hashed-container order, `float`, addresses), data parsers, a long determinism run on a real mission with a mid-game
-save and load, open review fixes. One `reviewer` per risk, `test-writer` for missing critical tests, one `implementer`
-per area for fixes, a full check, then the marker moves. Every end report states the unaudited scope.
+save and load, open review fixes. One or two `reviewer`s for all risks at a phase end (one per risk only before the
+0.9 release), `test-writer` for missing critical tests, one `implementer` per area for fixes, a full check, then the
+marker moves. Every end report states the unaudited scope.
 
 ## Checks
 
