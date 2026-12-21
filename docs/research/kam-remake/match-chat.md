@@ -3,7 +3,7 @@
 Remake r16397 behaviour, read from `D:\Projekty\kam_remake_ref` (checkout `c24539f`, read only). **O** Observable,
 **I** Internal. Paths: GC = `src/gui/pages_game/KM_GUIGameChat.pas`, IGP = `src/gui/KM_InterfaceGamePlay.pas`,
 NW = `src/net/KM_Networking.pas`, CON = `src/KM_Console.pas`. Lobby chat and system lines are in
-[chat-lobby-vs-match.md](../../recon/phase8-recon/chat-lobby-vs-match.md) and [match-network.md](match-network.md)
+the recon note `chat-lobby-vs-match.md` (removed at the close of phase 8, kept in git history) and [match-network.md](match-network.md)
 section 1. No changelog entry after r16397 touches chat (the chat fixes at `Changelog.txt:1450-1453,1501` are older).
 
 ## 1. History and its lifetime

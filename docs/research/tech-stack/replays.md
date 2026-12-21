@@ -109,4 +109,4 @@ JSON; all are small (command streams, tens of KB per hour; unverified, no measur
 
 ## C. Project gap
 
-See [../../recon/phase8-recon/8.7-replay-gap.md](../../recon/phase8-recon/8.7-replay-gap.md).
+See [../../recon/replays-recon/8.7-replay-gap.md](../../recon/replays-recon/8.7-replay-gap.md).

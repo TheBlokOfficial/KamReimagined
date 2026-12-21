@@ -3,8 +3,8 @@
 Design note for saving a network match, loading it from the lobby, and the players' vote that saves the match and
 takes everyone back to the lobby. Inputs: [match-save-lobby.md](../research/kam-remake/match-save-lobby.md) (Remake, "R"
 below), [mp-save-resume.md](../research/tech-stack/mp-save-resume.md) (engines), the gap map
-[8.9-save-lobby-gap.md](../recon/phase8-recon/8.9-save-lobby-gap.md) with its excerpts
-[8.9-save-lobby-excerpts.md](../recon/phase8-recon/8.9-save-lobby-excerpts.md) ("gap" and E1-E9 below),
+`8.9-save-lobby-gap.md` with its excerpts `8.9-save-lobby-excerpts.md` ("gap" and E1-E9 below; both removed at the
+close of phase 8, kept in git history),
 [match-reconnect.md](match-reconnect.md) (8.8, written in parallel), [multiplayer.md](multiplayer.md),
 [network-session.md](network-session.md), [saves.md](../architecture/saves.md),
 [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) and [ADR-0044](../decisions/0044-match-outcome-only-from-sim.md).

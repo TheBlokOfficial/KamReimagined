@@ -2,7 +2,7 @@
 
 Design note for chatting during a network match with one history shared by the lobby and the match, and for the
 player notices of 8.8 and 8.9 becoming chat lines. Inputs: [match-chat.md](../research/kam-remake/match-chat.md)
-(Remake, "R" below), [chat-lobby-vs-match.md](../recon/phase8-recon/chat-lobby-vs-match.md) ("recon"),
+(Remake, "R" below), the recon note `chat-lobby-vs-match.md` ("recon"; removed at the close of phase 8, kept in git history),
 [match-reconnect.md](match-reconnect.md) (P1 and the notice sink), [mp-save-lobby.md](mp-save-lobby.md) (P1-P7) and
 [deviations.md](deviations.md) #98. Review: [match-chat-review.md](reviews/match-chat-review.md), every finding applied
 below. Decision: [ADR-0049](../decisions/0049-match-chat.md). Code cited on `feat/host-return-vote` over main

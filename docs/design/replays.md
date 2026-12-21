@@ -3,7 +3,7 @@
 **State (19.12).** Moved by the owner from stage 8.7 to phase 10; nothing depends on it before then. Owner decisions:
 the recommendations in section 10 are accepted, and seeking must work like a film (a slider to any moment in about a
 second), replacing Remake's few checkpoint marks: a background headless run builds in-memory keyframes and a seek loads
-the nearest one and re-simulates the rest. Measured cost: [8.7-seek-measure.md](../recon/phase8-recon/8.7-seek-measure.md).
+the nearest one and re-simulates the rest. Measured cost: [8.7-seek-measure.md](../recon/replays-recon/8.7-seek-measure.md).
 The replay bar uses Remake's speeds x1, x3, x6, x10. Estimated at about 10 slices, the stage waits for phase 10 or
 later, since few players use replays.
 Not yet applied: that seek design in section 6, and the findings of
@@ -14,7 +14,7 @@ Design note for recording matches and playing them back. Remake's behaviour is i
 [replays.md](../research/kam-remake/replays.md) and its widget lists in
 [replays-ui.md](../research/kam-remake/replays-ui.md); engine practice is in
 [tech-stack/replays.md](../research/tech-stack/replays.md); what the code has now and the gap, with sizes, are in
-[8.7-replay-gap.md](../recon/phase8-recon/8.7-replay-gap.md) (G1-G11 below refer to its table). The container is
+[8.7-replay-gap.md](../recon/replays-recon/8.7-replay-gap.md) (G1-G11 below refer to its table). The container is
 [ADR-0024](../decisions/0024-main-menu.md) "Maps, saves and replays"; the network side is
 [multiplayer.md](multiplayer.md) "Save, load and replays" and [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 Player-visible differences from Remake are collected in section 9 and enter [deviations.md](deviations.md) only once the

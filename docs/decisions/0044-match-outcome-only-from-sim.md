@@ -52,7 +52,7 @@ good, and the network layer, which knows nothing about the game, ends a player's
 - Text 989 ("has quit and is defeated") is no longer used; `HandDropped` loses its `defeated` flag.
 - Scenario vocabulary gains the hand order `surrender`; the order `defeatHand` becomes `handLeft`
   ([ADR-0017](0017-scenario-expectations.md)).
-- Replaces the disconnect rule of stage 8.2a; the recon notes `8.2-slices.md` and `8.2-defeat-hand-map.md` in
-  `docs/recon/phase8-recon/` describe the old rule and are historical. [ADR-0041](0041-match-loop-and-multiplayer.md)
+- Replaces the disconnect rule of stage 8.2a; the recon notes `8.2-slices.md` and `8.2-defeat-hand-map.md` (removed
+  at the close of phase 8, kept in git history) described the old rule and are historical. [ADR-0041](0041-match-loop-and-multiplayer.md)
   gets a "Changed by" line.
 - Work: slice R1 (sim, host, codec, scenarios), slice R2 (Quit sends `Surrender`), then 8.2d2 (host Drop button).

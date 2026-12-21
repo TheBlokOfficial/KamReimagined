@@ -3,7 +3,7 @@
 Design note for automatic reconnect of a live game process to a running match, the owner's variant A (19.12). Inputs:
 [match-reconnect.md](../research/kam-remake/match-reconnect.md) (Remake, "R" below),
 [reconnect.md](../research/tech-stack/reconnect.md) (engines), the gap map
-[8.8-reconnect-gap.md](../recon/phase8-recon/8.8-reconnect-gap.md) (written for a snapshot rejoin; only its identity,
+`8.8-reconnect-gap.md` (removed at the close of phase 8, kept in git history; written for a snapshot rejoin; only its identity,
 slot-hold, overlay and catch-up parts apply), [multiplayer.md](multiplayer.md), [network-session.md](network-session.md),
 [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) and [ADR-0044](../decisions/0044-match-outcome-only-from-sim.md).
 Code cited at main `0baf4bb9`.

@@ -7,7 +7,7 @@ input delay D, each peer ticking only when turn k is present. It feeds the adden
 [network-session-review.md](reviews/network-session-review.md) ("Review": M1-M5, m1-m10; second pass S-M1, S-M2,
 S-m1-S-m8). Stage 8.1 is built; the text now describes the code of main `a9d0385f` (2026-12-16): where it says what
 a type "does", that is the implementation, and the review reasoning stays where it still explains a choice.
-"Design" = [multiplayer.md](multiplayer.md); "Recon" = `docs/recon/phase8-recon/readiness.md`. Backlog
+"Design" = [multiplayer.md](multiplayer.md); "Recon" = the readiness note `readiness.md` (removed at the close of phase 8, kept in git history). Backlog
 items are cited by id. Remake findings are tagged **O** (Observable) or **I** (Internal) and cite `ref:` =
 `D:\Projekty\kam_remake_ref`. Practice of other engines marked *(knowledge)* comes from published descriptions, not
 fetched this session.

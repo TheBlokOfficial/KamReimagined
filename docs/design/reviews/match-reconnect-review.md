@@ -1,7 +1,7 @@
 # Review: return to the match design note (stage 8.8)
 
 Target: `docs/design/match-reconnect.md`, against the Remake note `research/kam-remake/match-reconnect.md`, the engines
-note `research/tech-stack/reconnect.md`, the gap map `recon/phase8-recon/8.8-reconnect-gap.md` (identity, slot hold,
+note `research/tech-stack/reconnect.md`, the gap map `8.8-reconnect-gap.md` (removed at the close of phase 8; identity, slot hold,
 overlay and catch-up parts only), multiplayer.md, network-session.md, ADR-0041, ADR-0044 and the code at `0baf4bb9`.
 The owner's variant A (live process, resend from the last processed tick, no state transfer; a crash goes to 8.9) is
 taken as given.

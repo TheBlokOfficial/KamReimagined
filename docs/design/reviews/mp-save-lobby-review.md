@@ -2,7 +2,7 @@
 
 Target: `docs/design/mp-save-lobby.md` (uncommitted draft), against the Remake note
 `research/kam-remake/match-save-lobby.md`, the engines note `research/tech-stack/mp-save-resume.md`, the gap map
-`recon/phase8-recon/8.9-save-lobby-gap.md` with its excerpts, ADR-0041, ADR-0044, multiplayer.md, network-session.md,
+`8.9-save-lobby-gap.md` with its excerpts (both removed at the close of phase 8), ADR-0041, ADR-0044, multiplayer.md, network-session.md,
 saves.md and the code at `0554b79d` (same code as `0baf4bb9`). The seam is checked against
 `docs/design/match-reconnect.md` as it stands in the working tree (under revision) and its review.
 
