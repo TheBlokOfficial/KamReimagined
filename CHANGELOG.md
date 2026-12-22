@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Imported Remake missions start their houses as the script sets them: damaged, closed to the worker, not taking or giving out wares, and with the barracks' flag point.
 - The map editor's Town tab places houses, roads, fields and vineyards for the active player, with a chosen growth stage, and the right button erases them.
 - The map editor's Players tab has sub-tabs: the player's settings and their locks of houses, units and trade.
 - Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.

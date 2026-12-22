@@ -357,6 +357,29 @@ TEST_CASE("A display world that left something out of its document is rebuilt on
     CHECK(display.builds() == 3);
 }
 
+TEST_CASE("Replacing a house's start values matches a rebuilt display world", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    content::MapDocument document = villageMap();
+    DisplayWorld display = displayOf(document);
+    // The barracks and the sawmill: between them they hold every start value.
+    for (const std::size_t index : {std::size_t{1}, std::size_t{2}}) {
+        INFO("house " << index);
+        const content::MissionHouse before = document.map.houses[index];
+        content::MissionHouse after = before;
+        after.damage = 30;
+        after.deliveryMode = sim::DeliveryMode::Closed;
+        after.closedForWorker = index == 2;
+        if (index == 1) {
+            after.rallyPoint = sim::TilePos{5, 40};
+        }
+        document.map.houses[index] = after;
+        display.mirror(document, Change{.terrain = {}, .removed = {before}, .added = {after}});
+        requireMatchesRebuild(display, document);
+    }
+}
+
 // The mask of unlocked types is hashed state that a world with every house released never shows.
 TEST_CASE("Erasing the only releasing house locks its types again", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {

@@ -36,6 +36,9 @@ namespace kr::content {
         const data::FieldStages& fieldStages;
         // The flag colour of each player number unless the map says otherwise; black past the end.
         std::span<const data::Rgb8> playerColors;
+        // Maximum health by house type id (sim::UnitDefinitions::houseMaxHealth): a house's damage must
+        // be below it. A type without an entry has no limit.
+        std::span<const std::int32_t> houseMaxHealth = {};
     };
 
     enum class MapError : std::uint8_t {

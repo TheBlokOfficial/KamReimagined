@@ -38,6 +38,7 @@ namespace kr::content::detail {
         // Names in the order of the enums they stand for.
         constexpr std::array<std::string_view, 8> kDirections{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
         constexpr std::array<std::string_view, 2> kFieldKinds{"corn", "wine"};
+        constexpr std::array<std::string_view, 3> kDeliveryModes{"delivery", "closed", "takeOut"};
         constexpr std::array<std::string_view, 2> kAlliances{"ally", "enemy"};
         constexpr std::array<std::string_view, 3> kLockModes{"default", "blocked", "granted"};
         constexpr std::array<std::string_view, 2> kGoalKinds{"victory", "survive"};
@@ -158,6 +159,18 @@ namespace kr::content::detail {
                 }
                 if (house.repair) {
                     writer.addBool("repair", true);
+                }
+                if (house.damage != 0) {
+                    writer.addInt("damage", house.damage);
+                }
+                if (house.deliveryMode != sim::DeliveryMode::Delivery) {
+                    addName(writer, "delivery", kDeliveryModes, house.deliveryMode);
+                }
+                if (house.closedForWorker) {
+                    writer.addBool("closed", true);
+                }
+                if (house.rallyPoint) {
+                    addTile(writer, "flag", *house.rallyPoint);
                 }
                 writer.endObject();
             }
@@ -614,9 +627,9 @@ namespace kr::content::detail {
             for (std::size_t i = 0; i < houses.size() && reader.ok(); ++i) {
                 const JsonValue& entry = houses[i];
                 const std::string where = at("houses", i);
-                if (!reader.object(
-                        entry, where,
-                        {"type", "owner", "tile", "stock", "input", "output", "recruits", "repair"})) {
+                if (!reader.object(entry, where,
+                                   {"type", "owner", "tile", "stock", "input", "output", "recruits", "repair",
+                                    "damage", "delivery", "closed", "flag"})) {
                     return;
                 }
                 MissionHouse house;
@@ -633,6 +646,19 @@ namespace kr::content::detail {
                 }
                 if (entry.find("repair").valid()) {
                     house.repair = reader.boolean(entry, where, "repair");
+                }
+                if (entry.find("damage").valid()) {
+                    house.damage = reader.integer<std::uint16_t>(entry, where, "damage", 0, kMaxU16);
+                }
+                if (entry.find("delivery").valid()) {
+                    house.deliveryMode =
+                        reader.name<sim::DeliveryMode>(entry, where, "delivery", kDeliveryModes);
+                }
+                if (entry.find("closed").valid()) {
+                    house.closedForWorker = reader.boolean(entry, where, "closed");
+                }
+                if (entry.find("flag").valid()) {
+                    house.rallyPoint = reader.tile(entry.find("flag"), member(where, "flag"));
                 }
                 map.houses.push_back(house);
             }
@@ -1125,7 +1151,25 @@ namespace kr::content::detail {
                     if (expect(house.type < m_rules.houses.types.size(), member(where, "type"),
                                "unknown house type")) {
                         checkFootprint(house, member(where, "tile"));
+                        checkStart(house, where);
                     }
+                }
+            }
+
+            // Only values the simulation can hold for a standing house of the type.
+            void checkStart(const MissionHouse& house, const std::string& where) {
+                const data::HouseTypeDefinition& type = m_rules.houses.types[house.type];
+                expect(house.type >= m_rules.houseMaxHealth.size() ||
+                           house.damage < m_rules.houseMaxHealth[house.type],
+                       member(where, "damage"), "the house would have no health left");
+                expect(house.deliveryMode <= sim::DeliveryMode::TakeOut &&
+                           (house.deliveryMode == sim::DeliveryMode::Delivery || type.acceptsWares()),
+                       member(where, "delivery"), "the house takes no wares");
+                expect(!house.closedForWorker || type.closableForWorker(), member(where, "closed"),
+                       "the house has no worker to close it to");
+                if (house.rallyPoint && expect(type.accepts == data::HouseAccepts::Arms,
+                                               member(where, "flag"), "only a barracks has a flag point")) {
+                    onTile(*house.rallyPoint, member(where, "flag"));
                 }
             }
 

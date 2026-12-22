@@ -23,7 +23,8 @@ namespace kr::mapdoc {
                     .units = rules.sim.unitDefinitions.types,
                     .wares = rules.sim.wares,
                     .fieldStages = rules.sim.fieldStages,
-                    .playerColors = rules.import.playerColors};
+                    .playerColors = rules.import.playerColors,
+                    .houseMaxHealth = rules.sim.unitDefinitions.houseMaxHealth};
         }
 
         std::vector<content::MapIssue> write(content::MapDocument document, const fs::path& folder,

@@ -158,6 +158,12 @@ namespace kr::data {
             return accepts != HouseAccepts::None || market || !inputs.empty();
         }
 
+        // A house with a worker's post that the player can close to its worker; a barracks, whose recruits
+        // only reside there, has none.
+        [[nodiscard]] bool closableForWorker() const noexcept {
+            return !worker.empty() && workerPost && accepts != HouseAccepts::Arms;
+        }
+
         // 0-based column of the entrance in the bottom row.
         [[nodiscard]] std::size_t entranceColumn() const noexcept;
 

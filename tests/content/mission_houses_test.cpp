@@ -219,6 +219,28 @@ TEST_CASE("SET_HOUSE places a house: entrance road, objects cleared", "[game][mi
     CHECK(world.terrain().lockAt(2, 2) == kr::sim::TileLock::None); // plan row 0 is empty
 }
 
+TEST_CASE("a damaged house of a mission keeps its start values", "[game][mission][house]") {
+    kr::sim::UnitDefinitions units = unitDefinitions();
+    units.houseMaxHealth.assign(houseTypes().types.size(), 550);
+    const auto result = load(flatMap(),
+                             "!SET_CURR_PLAYER 0 !SET_HOUSE 21 4 5 !SET_HOUSE_DAMAGE 100 "
+                             "!SET_HOUSE_DAMAGE 50 !SET_HOUSE_DELIVERY_MODE 2 "
+                             "!SET_HOUSE_CLOSED_FOR_WORKER !SET_RALLY_POINT 2 8 "
+                             "!SET_HOUSE 9 4 8 !SET_HOUSE_DAMAGE 9999 !SET_HOUSE_DELIVERY_MODE 0 "
+                             "!SET_HOUSE_CLOSED_FOR_WORKER !SET_RALLY_POINT 2 8",
+                             nullptr, &units);
+    MissionHouse barracks{.type = typeOf(21), .owner = 0, .x = 4, .y = 5};
+    barracks.damage = 150;
+    barracks.deliveryMode = kr::sim::DeliveryMode::TakeOut;
+    barracks.rallyPoint = kr::sim::TilePos{2, 8};
+    // The woodcutter takes no wares and keeps no flag point; its damage stops short of destroying it.
+    MissionHouse woodcutter{.type = typeOf(9), .owner = 0, .x = 4, .y = 8};
+    woodcutter.damage = 549;
+    woodcutter.closedForWorker = true;
+    CHECK(result.map->houses == std::vector<MissionHouse>{barracks, woodcutter});
+    CHECK(result.mission.warnings.size() == 2);
+}
+
 TEST_CASE("SET_HOUSE is rejected where KaM Remake refuses it", "[game][mission][house]") {
     const kr::data::MapFile flat = flatMap();
     CHECK(placed(flat, "!SET_HOUSE 11 3 3"));       // storehouse x 1..3, y 1..3 (plan row 0 is empty)

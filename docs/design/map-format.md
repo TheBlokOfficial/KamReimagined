@@ -60,7 +60,7 @@ Maps/Twin Lakes/
 The string keys of houses, units and wares are those of `houses.json`, `units.json` and `wares.json`. Every section,
 text and flag is required, except `unitLocks` and `tradeLocks`: the writer always writes them, and a file without one
 has no such locks. Optional in an entry: a location's `color` and `camera`; a house's `stock`, `input`,
-`output`, `recruits` and `repair`; a shoal's `fish`; a group's `walkTo` and `walkDir`. A unit lock forbids training and
+`output`, `recruits`, `repair`, `damage`, `delivery`, `closed` and `flag`; a shoal's `fish`; a group's `walkTo` and `walkDir`. A unit lock forbids training and
 equipping the unit; with `townHall` (`true` or left out, militia only) it forbids the town hall's hire instead. A house
 lock is either `releaseAll` or `type` with `mode`; a clear-up is either `all` or `at` with `radius`. An animal's `owner` is
 `"nature"`. Entries stay on one line (`JsonLayout::Compact`); pretty-printed, 2000 fields take about 20 000 lines.
@@ -79,6 +79,19 @@ Rejected: fields as strings per row (a second encoding).
 Events are not in version 1: campaign maps stay Remake maps with their `events` files, and saving a copy of a map that
 has events warns that they are not carried. Unlock-file rules are carried in `unlockRules`. The writer refuses a
 document with events, default goals or tile locks, so whoever saves a copy drops them first.
+
+**A house's start values.** All are optional; without them a house starts whole, taking deliveries, open and without a
+flag point.
+
+| Key | Values | Allowed on |
+|---|---|---|
+| `damage` | hit points lost, 0 to the type's maximum health - 1 | every house |
+| `delivery` | `"delivery"`, `"closed"`, `"takeOut"` | a house that accepts wares |
+| `closed` | `true`: closed to its worker | a house with a worker's post |
+| `flag` | `[x, y]`, a tile of the map; the tile below the entrance means no flag point | a barracks |
+
+A town hall's gold needs no key: `input` holds up to 65535. A town hall and a woodcutter have no flag point in the
+simulation, so none is stored.
 
 **Disabled locations.** A lobby start drops the houses, units, groups, alliances and goals of a disabled
 location, as `MissionTerrainRules::enabledHands` does for scripts. Its roads stay without an owner; fields are stored
