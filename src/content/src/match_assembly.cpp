@@ -93,18 +93,32 @@ namespace kr::content {
             return locations;
         }
 
-        // Takes out of a stored map what a script lays under a player who does not play: houses, units,
-        // groups with their march orders, alliances and goals. Roads and fields are stored without an owner
-        // and stay; the computer player settings go with applyLobby.
+        // Takes out of a stored map everything it holds for a player who does not play, so that the player
+        // leaves no trace in the match: houses, units, groups with their march orders, alliances and goals
+        // from or about them, house locks and unlock rules, map reveals and the camera tile. Roads and
+        // fields are stored without an owner and stay; the computer player settings go with applyLobby.
         void dropDisabledHands(const std::array<bool, kMaxPlayers>& enabled, OriginalMap& map) {
             const auto disabled = [&enabled](std::uint8_t hand) {
                 return hand < kMaxPlayers && !enabled[hand]; // nature is no player: its animals stay
             };
             std::erase_if(map.houses, [&](const MissionHouse& house) { return disabled(house.owner); });
             std::erase_if(map.units, [&](const MissionUnit& unit) { return disabled(unit.owner); });
-            std::erase_if(map.alliances,
-                          [&](const MissionAlliance& alliance) { return disabled(alliance.hand); });
-            std::erase_if(map.goals, [&](const MissionGoal& goal) { return disabled(goal.hand); });
+            std::erase_if(map.alliances, [&](const MissionAlliance& alliance) {
+                return disabled(alliance.hand) || disabled(alliance.other);
+            });
+            std::erase_if(map.goals, [&](const MissionGoal& goal) {
+                return disabled(goal.hand) || disabled(goal.target);
+            });
+            std::erase_if(map.houseLocks, [&](const MissionHouseLock& lock) { return disabled(lock.hand); });
+            std::erase_if(map.unlockRules,
+                          [&](const MissionUnlockRule& rule) { return disabled(rule.hand); });
+            std::erase_if(map.clearUps,
+                          [&](const MissionClearUp& clearUp) { return disabled(clearUp.hand); });
+            for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+                if (!enabled[hand]) {
+                    map.centerScreens[hand].reset();
+                }
+            }
 
             // Orders name their group by index, so the indices follow the groups that stay.
             std::vector<std::optional<std::size_t>> newIndex(map.groups.size());

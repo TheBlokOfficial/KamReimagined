@@ -166,23 +166,15 @@ TEST_CASE("A test copy starts a match and leaves the document alone", "[mapdoc]"
     fs::remove_all(user);
 }
 
-// A Remake map names its players in its script only; the copy must still be a map the format takes.
-TEST_CASE("Installed Remake maps can be saved as copies that open equal", "[mapdoc][kam][slow]") {
-    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
-    if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
-        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
-    }
-    const testing::GameData& data = testing::gameData();
-    const auto missionRules = content::makeMissionRules(data.sim, data.import);
-    const fs::path out = freshDir("kr_mapdoc_remake_copy_test");
-    int saved = 0;
-    for (const char* root : {"Campaigns", "Maps", "MapsMP"}) {
-        std::error_code error;
-        for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / root, error)) {
-            fs::path path = entry.path();
-            if (path.extension() != ".map" || !fs::exists(fs::path(path).replace_extension(".dat"))) {
-                continue;
-            }
+namespace {
+
+    // A Remake map names its players in its script only; the copy must still be a map the format takes.
+    void checkCopies(const std::vector<fs::path>& maps) {
+        const testing::GameData& data = testing::gameData();
+        const auto missionRules = content::makeMissionRules(data.sim, data.import);
+        const fs::path out = freshDir("kr_mapdoc_remake_copy_test");
+        int saved = 0;
+        for (const fs::path& path : maps) {
             INFO(path.string());
             std::string note;
             auto loaded = content::loadMapFile(path, data.import.transitions, &missionRules, note);
@@ -221,7 +213,26 @@ TEST_CASE("Installed Remake maps can be saved as copies that open equal", "[mapd
             }
             fs::remove_all(out / name);
         }
+        CHECK(saved == static_cast<int>(maps.size()));
+        fs::remove_all(out);
     }
-    CHECK(saved > 0);
-    fs::remove_all(out);
+
+}
+
+TEST_CASE("Varied installed Remake maps can be saved as copies that open equal", "[mapdoc][kam][slow]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    checkCopies(testing::variedRemakeMaps(kamDir));
+}
+
+TEST_CASE("Installed Remake maps can be saved as copies that open equal", "[.all-maps][mapdoc][kam][slow]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const std::vector<fs::path> maps = testing::allRemakeMaps(kamDir);
+    CHECK_FALSE(maps.empty());
+    checkCopies(maps);
 }

@@ -1,5 +1,5 @@
+#include <kr/content/map_catalog.hpp>
 #include <kr/content/map_locations.hpp>
-#include <kr/data/map_info_file.hpp>
 #include <kr/data/mission_script.hpp>
 #include <kr/mapdoc/map_file.hpp>
 
@@ -100,15 +100,25 @@ namespace kr::mapdoc {
             map.playerColors[i] = colors[i];
         }
 
-        fs::path infoPath = mapPath;
-        if (const auto info = data::readMapInfo(infoPath.replace_extension(".txt"))) {
-            meta.playableAsSp = info->playableAsSp;
-            meta.special = info->special;
-            meta.coop = info->coop;
-            meta.blockTeams = info->blockTeamSelection;
-            meta.blockColors = info->blockColorSelection;
-            meta.blockFullMapPreview = info->blockFullMapPreview;
-        }
+        // A map of ours holds one text per field. A text that comes in several languages is taken in
+        // English, which every player of the map can be expected to read.
+        const std::vector<std::string> english{"eng"};
+        const content::MapTextInfo info =
+            content::readMapTextInfo(mapPath.parent_path(), mapPath.stem().string(), english);
+        const std::u8string title = mapPath.stem().u8string();
+        meta.title = content::toMapText(std::string(title.begin(), title.end()), content::kMaxMapTitleBytes);
+        meta.author = content::toMapText(info.author, content::kMaxMapTitleBytes);
+        // The list's grey line is the first line of the description, so a short text of its own is kept
+        // only when there is no long one.
+        std::string description = info.bigDesc.empty() ? info.smallDesc : info.bigDesc;
+        std::ranges::replace(description, '|', '\n'); // Remake's line break
+        meta.description = content::toMapText(description, content::kMaxMapDescriptionBytes);
+        meta.playableAsSp = info.playableAsSp;
+        meta.special = info.special;
+        meta.coop = info.coop;
+        meta.blockTeams = info.blockTeamSelection;
+        meta.blockColors = info.blockColorSelection;
+        meta.blockFullMapPreview = info.blockFullMapPreview;
     }
 
     bool savesInPlace(const fs::path& mapPath) {

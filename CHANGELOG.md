@@ -10,7 +10,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The map editor shows the opened or new map: the player can scroll, zoom and look around it.
 - In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. Ctrl+Z takes back the last drag and Ctrl+Y or Ctrl+Shift+Z repeats it.
 - The map editor paints terrain: pick a ground from pictures, a brush size (also Ctrl+mouse wheel) and a circle or square, drag with the left button to paint and with the right button to remove mountains; Alt+click picks the ground under the pointer.
-- The map editor saves the map (Ctrl+S); a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder, without its texts and scripted events.
+- The map editor saves the map (Ctrl+S); a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder; the copy of a Knights and Merchants map keeps its description and author (in English where the map has several languages), without its mission texts and scripted events.
 - Try in the map editor (Ctrl+T) plays the map as it is, without saving, and returns to the edit when the match ends.
 - The map editor's Close button asks before discarding unsaved changes; closing the game window does not ask.
 - The map editor shows a minimap of the edited map with its roads, houses, warriors and the camera's view; clicking or dragging on it moves the camera.

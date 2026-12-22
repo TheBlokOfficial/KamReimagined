@@ -36,8 +36,8 @@
   "10027": { "eng": "The changes are not saved.", "pol": "Zmiany nie są zapisane." },
   "10028": { "eng": "Discard changes", "pol": "Porzuć zmiany" },
   "10029": {
-    "eng": "The mission's scripted events will not be saved.",
-    "pol": "Zdarzenia skryptowe misji nie zostaną zapisane."
+    "eng": "Scripted events and mission texts will not be saved.",
+    "pol": "Zdarzenia skryptowe i teksty misji nie zostaną zapisane."
   },
   "10030": { "eng": "New map", "pol": "Nowa mapa" },
   "10031": { "eng": "The map cannot be tried: %s", "pol": "Nie można przetestować mapy: %s" },

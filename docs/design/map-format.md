@@ -251,11 +251,11 @@ is an object, so they can be added. Rejected: a text per every game language (an
 ## Tests to write
 
 Round trip, malformed input, refused documents and the installed maps are covered by
-`tests/content/kr_map_test.cpp`, mine sites by `tests/content/mission_houses_test.cpp`. Still to write:
+`tests/content/kr_map_test.cpp`, mine sites by `tests/content/mission_houses_test.cpp`, the conversion of every
+installed Remake map (same state hash as the map loaded directly without its scripted events) by
+`tests/mapdoc/remake_copy_test.cpp`. Still to write:
 
 - Migration: a checked-in version 1 map loads in every later version.
-- Conversion (critical): a Remake map saved as a copy and loaded gives the same world state hash as loading it directly,
-  with all locations enabled.
 - Disabled locations: two locations disabled, march orders of the remaining groups still name their group.
 - Import derivation: `ground` and `target` equal what full mining in today's order leaves, on a fixture where two stone
   tiles with different ground below share a vertex.
@@ -304,12 +304,3 @@ Until F4 a map in our format shows no preview picture in the menu, because the p
 - `sim::deriveGround` (`src/sim/src/ground_derive.cpp`) is built on `digStone` and its flatten. The derivation needs
   today's rule kept apart from the changed match rule, or every imported map's `target` changes.
 - C++ tests that build a terrain by hand keep flat Grass ground until they call `resetGround()`.
-
-### Notes for F8
-
-- The writer and reader already carry `ground` and `target`. `loadOwnMap` derives nothing: a copy holds what the import
-  derived.
-- Texts and the rest of a faithful copy go into `completeRemakeMap` (`src/mapdoc/src/map_file.cpp`). It is in `mapdoc`,
-  which `content` cannot link, so a conversion test that uses it belongs in `tests/mapdoc/`.
-- Before comparing lobby starts: a disabled location still keeps its house locks, unlock rules, map reveals and camera
-  tile, which must be dropped (`dropDisabledHands` in `match_assembly.cpp`).

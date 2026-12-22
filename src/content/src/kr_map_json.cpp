@@ -26,8 +26,6 @@ namespace kr::content::detail {
         constexpr std::size_t kMaxUnits = 50'000; // group members included
         constexpr std::size_t kMaxRules = 10'000; // alliances, locks, unlock rules, goals, clear-ups
         constexpr std::size_t kMaxAiEntries = 1'000;
-        constexpr std::size_t kMaxTitleBytes = 200;
-        constexpr std::size_t kMaxDescriptionBytes = 4'000;
         constexpr std::int32_t kMaxUnitsPerRow = 255;
         // Twice the largest map edge: a larger disc explores nothing more.
         constexpr std::int32_t kMaxClearUpRadius = 2 * sim::Terrain::kMaxEdge;
@@ -878,46 +876,57 @@ namespace kr::content::detail {
 
         // ------------------------------------------------------------------------------------ checking
 
-        // UTF-8 (no overlong forms or surrogates) without control characters other than line breaks.
+        // The length in bytes of the UTF-8 character at `i` (no overlong forms or surrogates), and its code
+        // point; 0 when the bytes there are none.
+        std::size_t utf8Character(std::string_view text, std::size_t i, std::uint32_t& code) {
+            const auto lead = static_cast<std::uint8_t>(text[i]);
+            std::size_t length = 1;
+            std::uint32_t least = 0;
+            code = lead;
+            if (lead >= 0x80) {
+                if ((lead & 0xE0U) == 0xC0U) {
+                    length = 2;
+                    code = lead & 0x1FU;
+                    least = 0x80;
+                } else if ((lead & 0xF0U) == 0xE0U) {
+                    length = 3;
+                    code = lead & 0x0FU;
+                    least = 0x800;
+                } else if ((lead & 0xF8U) == 0xF0U) {
+                    length = 4;
+                    code = lead & 0x07U;
+                    least = 0x10000;
+                } else {
+                    return 0;
+                }
+            }
+            if (length > text.size() - i) {
+                return 0;
+            }
+            for (std::size_t k = 1; k < length; ++k) {
+                const auto next = static_cast<std::uint8_t>(text[i + k]);
+                if ((next & 0xC0U) != 0x80U) {
+                    return 0;
+                }
+                code = (code << 6U) | (next & 0x3FU);
+            }
+            if (code < least || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
+                return 0;
+            }
+            return length;
+        }
+
+        bool isControl(std::uint32_t code) {
+            return code < 0x20 || (code >= 0x7F && code <= 0x9F);
+        }
+
+        // UTF-8 without control characters other than line breaks.
         bool isPlainText(std::string_view text) {
             std::size_t i = 0;
             while (i < text.size()) {
-                const auto lead = static_cast<std::uint8_t>(text[i]);
-                std::size_t length = 1;
-                std::uint32_t code = lead;
-                std::uint32_t least = 0;
-                if (lead >= 0x80) {
-                    if ((lead & 0xE0U) == 0xC0U) {
-                        length = 2;
-                        code = lead & 0x1FU;
-                        least = 0x80;
-                    } else if ((lead & 0xF0U) == 0xE0U) {
-                        length = 3;
-                        code = lead & 0x0FU;
-                        least = 0x800;
-                    } else if ((lead & 0xF8U) == 0xF0U) {
-                        length = 4;
-                        code = lead & 0x07U;
-                        least = 0x10000;
-                    } else {
-                        return false;
-                    }
-                }
-                if (length > text.size() - i) {
-                    return false;
-                }
-                for (std::size_t k = 1; k < length; ++k) {
-                    const auto next = static_cast<std::uint8_t>(text[i + k]);
-                    if ((next & 0xC0U) != 0x80U) {
-                        return false;
-                    }
-                    code = (code << 6U) | (next & 0x3FU);
-                }
-                if (code < least || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
-                    return false;
-                }
-                const bool control = code < 0x20 || (code >= 0x7F && code <= 0x9F);
-                if (control && code != '\n' && code != '\r') {
+                std::uint32_t code = 0;
+                const std::size_t length = utf8Character(text, i, code);
+                if (length == 0 || (isControl(code) && code != '\n' && code != '\r')) {
                     return false;
                 }
                 i += length;
@@ -1001,9 +1010,9 @@ namespace kr::content::detail {
 
             void checkMeta() {
                 const MapMeta& meta = m_document.meta;
-                checkText(meta.title, kMaxTitleBytes, "texts/title");
-                checkText(meta.description, kMaxDescriptionBytes, "texts/description");
-                checkText(meta.author, kMaxTitleBytes, "texts/author");
+                checkText(meta.title, kMaxMapTitleBytes, "texts/title");
+                checkText(meta.description, kMaxMapDescriptionBytes, "texts/description");
+                checkText(meta.author, kMaxMapTitleBytes, "texts/author");
                 listFits(m_locations, kMaxPlayers, "locations");
                 expect(meta.defaultHuman < std::max<std::size_t>(m_locations, 1), "defaultHuman",
                        "not a location of the map");
@@ -1313,9 +1322,9 @@ namespace kr::content::detail {
         readAlliances(reader, root, document.map);
         const MapMeta& meta = document.meta;
         for (const auto& [text, limit, where] :
-             {std::tuple{&meta.title, kMaxTitleBytes, "texts/title"},
-              std::tuple{&meta.description, kMaxDescriptionBytes, "texts/description"},
-              std::tuple{&meta.author, kMaxTitleBytes, "texts/author"}}) {
+             {std::tuple{&meta.title, kMaxMapTitleBytes, "texts/title"},
+              std::tuple{&meta.description, kMaxMapDescriptionBytes, "texts/description"},
+              std::tuple{&meta.author, kMaxMapTitleBytes, "texts/author"}}) {
             if (text->size() > limit || !isPlainText(*text)) {
                 reader.bad(where, "too long, or not UTF-8 text without control characters");
             }
@@ -1328,6 +1337,33 @@ namespace kr::content::detail {
 
     void checkContent(const MapDocument& document, const KrMapRules& rules, std::vector<MapIssue>& issues) {
         Checker(document, rules, issues).run();
+    }
+
+}
+
+namespace kr::content {
+
+    std::string toMapText(std::string_view text, std::size_t maxBytes) {
+        std::string plain;
+        std::size_t i = 0;
+        while (i < text.size()) {
+            std::uint32_t code = 0;
+            const std::size_t length = detail::utf8Character(text, i, code);
+            std::string_view next = text.substr(i, std::max<std::size_t>(length, 1));
+            i += next.size();
+            if (length == 0) {
+                next = "?";
+            } else if (code == '\r') {
+                continue;
+            } else if (code != '\n' && detail::isControl(code)) {
+                next = " ";
+            }
+            if (next.size() > maxBytes - plain.size()) {
+                break;
+            }
+            plain += next;
+        }
+        return plain;
     }
 
 }

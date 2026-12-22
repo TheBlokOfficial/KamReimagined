@@ -16,9 +16,11 @@
 namespace kr::mapdoc {
 
     // Fills in what a document read from the Remake map at `mapPath` lacks to be written: the locations and
-    // who may take them from the .dat next to it, the flags from the .dat and the .txt. Players past the
-    // locations lose their colour, camera and computer settings, which belong to nobody. Without a readable
-    // .dat the document is left as it is.
+    // who may take them from the .dat next to it, the flags from the .dat and the .txt. The title is the
+    // map's file name, the author and description come from the .txt (a text given in several languages in
+    // English; the short description only when there is no long one), cut to what a map may hold. Players
+    // past the locations lose their colour, camera and computer settings, which belong to nobody. Without a
+    // readable .dat the document is left as it is.
     void completeRemakeMap(content::MapDocument& document, const std::filesystem::path& mapPath,
                            const content::ImportData& importData);
 

@@ -20,7 +20,9 @@
 #include <functional>
 #include <iterator>
 #include <string>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 namespace kr::mapdoc::testing {
 
@@ -46,6 +48,41 @@ namespace kr::mapdoc::testing {
 
     inline EditRules rules() {
         return {.sim = gameData().sim, .import = gameData().import};
+    }
+
+    // Every map with a mission script under the Remake installation at `kamDir`.
+    inline std::vector<std::filesystem::path> allRemakeMaps(const std::filesystem::path& kamDir) {
+        std::vector<std::filesystem::path> maps;
+        for (const char* root : {"Campaigns", "Maps", "MapsMP"}) {
+            std::error_code error;
+            for (const auto& entry : std::filesystem::recursive_directory_iterator(kamDir / root, error)) {
+                std::filesystem::path mission = entry.path();
+                if (mission.extension() == ".map" &&
+                    std::filesystem::exists(mission.replace_extension(".dat"))) {
+                    maps.push_back(entry.path());
+                }
+            }
+        }
+        return maps;
+    }
+
+    // A few maps of that installation that differ as much as they can.
+    inline std::vector<std::filesystem::path> variedRemakeMaps(const std::filesystem::path& kamDir) {
+        std::vector<std::filesystem::path> maps;
+        for (const char* name : {
+                 "MapsMP/Paradise Island/Paradise Island",        // the largest size, many computer players
+                 "MapsMP/Arena/Arena",                            // the smallest size, a fight
+                 "Campaigns/The Federation of Neryn/VAS09/VAS09", // far from square, the original map format
+                 "MapsMP/TPR 05/TPR 05",                          // co-operative
+                 "MapsMP/Cursed Land/Cursed Land",                // a fight without houses or roads
+                 "MapsMP/Shallows of Death/Shallows of Death",    // much stone
+                 "MapsMP/Battle Sun/Battle Sun",                  // much ore
+                 "Campaigns/The Shattered Kingdom/TSK09/TSK09",   // campaign: unlocks, events, .libx texts
+                 "MapsMP/Gorges/Gorges",                          // taller than wide
+             }) {
+            maps.push_back(kamDir / (std::string(name) + ".map"));
+        }
+        return maps;
     }
 
     inline constexpr std::int32_t kEdge = 32;
