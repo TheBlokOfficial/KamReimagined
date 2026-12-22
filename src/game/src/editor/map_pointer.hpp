@@ -4,9 +4,17 @@
 
 #include <kr/platform/input.hpp>
 
+#include <cstdint>
 #include <optional>
 
 namespace kr::game {
+
+    // The whole milliseconds a frame adds, from two readings of a clock in nanoseconds. Over any run of
+    // frames they add up to the time passed, so what a held tool does per second does not depend on the
+    // frame rate, however short the frames are.
+    [[nodiscard]] constexpr std::int32_t frameMs(std::int64_t previousNs, std::int64_t nowNs) noexcept {
+        return static_cast<std::int32_t>(nowNs / 1'000'000 - previousNs / 1'000'000);
+    }
 
     // Who has the pointer, and what that means for the tool. A press belongs to where it started, the map or
     // the interface (the side column and whatever floats over the map), until every button is up: one that

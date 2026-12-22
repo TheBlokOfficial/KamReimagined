@@ -196,6 +196,7 @@ namespace kr::game {
         window.pollEvents();
         const std::int64_t nowNs = m_context.clock.nowNs();
         const float seconds = static_cast<float>(nowNs - m_previousNs) * 1e-9F;
+        const std::int32_t elapsedMs = frameMs(m_previousNs, nowNs);
         m_previousNs = nowNs;
         const platform::FramebufferSize size = window.framebufferSize();
         // before the cursor: a change rebuilds it
@@ -278,7 +279,7 @@ namespace kr::game {
                     m_column->escape();
                 }
             }
-            updatePointer(input, overUi, static_cast<std::int32_t>(seconds * 1000.0F));
+            updatePointer(input, overUi, elapsedMs);
             // A running stroke goes on under the box, but its outline would be drawn across it.
             m_mapHovered = m_mapHovered && !overBox;
             m_column->refresh(m_tree, *m_session);

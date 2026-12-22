@@ -6,6 +6,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+
 using kr::game::EditorSession;
 using kr::game::MapPointer;
 using kr::game::MapTool;
@@ -78,6 +80,21 @@ TEST_CASE("a stroke ends when its tool is hidden, and without a tool a left clic
     const MapPointer::Step click = pointer.step(input, false, true, nullptr);
     CHECK(click.select);
     CHECK_FALSE(click.press);
+}
+
+TEST_CASE("the time of a tool adds up to the time passed at any frame rate", "[game][editor]") {
+    // Frames of a sixth of a millisecond and of 6.9 ms, over one second each.
+    for (const std::int64_t frameNs : {166'667, 6'944'444}) {
+        std::int64_t total = 0;
+        std::int64_t previous = 123'456'789;
+        const std::int64_t end = previous + 1'000'000'000;
+        while (previous < end) {
+            const std::int64_t now = std::min(previous + frameNs, end);
+            total += kr::game::frameMs(previous, now);
+            previous = now;
+        }
+        CHECK(total == 1000);
+    }
 }
 
 TEST_CASE("only a press on the minimap starts its drag, which lasts until the release", "[game][editor]") {
