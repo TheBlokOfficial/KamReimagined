@@ -5,6 +5,23 @@
 #include <cstdint>
 #include <vector>
 
+TEST_CASE("MatchSaver offers saves and the last save name only with a template", "[game][save]") {
+    const kr::data::GameplaySettings gameplay;
+    kr::core::Logger log(kr::core::LogLevel::Info, {});
+    kr::content::SaveFile saveTemplate;
+    saveTemplate.session.lastSaveName = "My game";
+    kr::content::SaveFile diagnosticBase;
+    diagnosticBase.session.lastSaveName = "Other";
+
+    const kr::game::MatchSaver saved(saveTemplate, {}, "saves", "saves_mp", gameplay, log);
+    CHECK(saved.canSave());
+    CHECK(saved.lastSaveName() == "My game");
+
+    const kr::game::MatchSaver diagnosed(std::nullopt, diagnosticBase, "saves", "saves_mp", gameplay, log);
+    CHECK_FALSE(diagnosed.canSave());
+    CHECK(diagnosed.lastSaveName().empty());
+}
+
 TEST_CASE("fillNetMatch records the start's map, speed, hash and human hands", "[game][save]") {
     kr::net::MatchStart start;
     start.mapKey = "Valley";

@@ -151,7 +151,7 @@ namespace kr::game {
 
     MatchScreen::MatchScreen(const MatchHost& host, GameSession session,
                              const GameInput::Options& inputOptions, const std::string& scenarioDescription,
-                             Autosave autosave, SaveAs saveAs)
+                             std::unique_ptr<MatchSaver> saver)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
           m_mapName(host.mapName), m_scenarioDescription(scenarioDescription),
           m_saveDirectory(host.saveDirectory), m_rulesFingerprint(host.rulesFingerprint),
@@ -160,22 +160,22 @@ namespace kr::game {
           m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize()) : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
-          m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
-          m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()) {
+          m_input(m_session.world().terrainView(), m_map, inputOptions), m_saver(std::move(saver)),
+          m_previousNs(m_clock.nowNs()) {
         m_session.setViewpoint(inputOptions.viewpoint);
         // A loaded match shows the messages it already had, without the horn, except those deleted before
         // the save.
         m_messages.restore(localMessages(m_session.world(), viewHand()).size(), m_session.deletedMessages());
         m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
-        if (m_autosave && autosaveOnOpen(m_session.world().tickCount(), m_session.isNetworkMatch())) {
-            m_autosave(m_session, m_input.camera());
+        if (autosaveOnOpen(m_session.world().tickCount(), m_session.isNetworkMatch())) {
+            autosaveNow();
         }
     }
 
     void MatchScreen::onEnter() {
         m_session.bindRenderers();
         if (m_ui != nullptr) {
-            m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
+            m_ui->panel().setSaveAvailable(m_saver->canSave());
             if (m_session.isNetworkMatch()) {
                 m_ui->panel().setLoadAvailable(false);
                 m_ui->panel().setReturnVoteButton(true);
@@ -253,9 +253,9 @@ namespace kr::game {
     void MatchScreen::openResults(ResultsKind kind) {
         m_results = kind;
         setPause(PauseSource::Results, true);
-        // Remake's GameFinished: a decided match is autosaved once its results open.
-        if (m_autosave && (kind == ResultsKind::Won || kind == ResultsKind::Lost)) {
-            m_autosave(m_session, m_input.camera());
+        // A decided match is autosaved once its results open, so the save holds the end the player saw.
+        if (kind == ResultsKind::Won || kind == ResultsKind::Lost) {
+            autosaveNow();
         }
         if (m_ui != nullptr) {
             m_ui->panel().closeMenuPage();
@@ -617,9 +617,9 @@ namespace kr::game {
         applyMessageActions();
         applyNoticeActions();
         applyChatActions();
-        if (m_ui != nullptr && m_saveAs) {
+        if (m_ui != nullptr && m_saver->canSave()) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
-                name && m_saveAs(*name, m_session, m_input.camera())) {
+                name && saveNamed(*name)) {
                 m_lastSaveName = *name;
                 m_ui->panel().setLastSaveName(m_lastSaveName);
                 m_ui->panel().closeMenuPage();
@@ -747,10 +747,10 @@ namespace kr::game {
             }
         };
         GameSession::AfterTick autosaveDue;
-        if (m_autosave) {
+        if (m_saver->canSave()) {
             autosaveDue = [this](std::uint32_t tick) {
                 if (tick % kAutosaveInterval == 0) {
-                    m_autosave(m_session, m_input.camera());
+                    autosaveNow();
                 }
             };
         }

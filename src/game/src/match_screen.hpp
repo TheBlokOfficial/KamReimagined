@@ -5,6 +5,7 @@
 #include "game_ui.hpp"
 #include "map_view.hpp"
 #include "match_origin.hpp"
+#include "match_saver.hpp"
 #include "message_stack.hpp"
 #include "minimap.hpp"
 #include "notice_log.hpp"
@@ -27,6 +28,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -87,18 +89,11 @@ namespace kr::game {
     // title and cursor untouched; onEnter() takes them over and onLeave() gives them up.
     class MatchScreen final : public Screen {
     public:
-        // Writes an autosave of the session as it is now, with the player's camera; the shell's. Not const:
-        // a save first seals the intents in flight (GameSession::sealForSave()).
-        using Autosave = std::function<void(GameSession& session, const Camera& camera)>;
-
-        // Writes the session as the named save (the Save page's request); false when it could not be written.
-        using SaveAs =
-            std::function<bool(const std::string& name, GameSession& session, const Camera& camera)>;
-
-        // `autosave`, if set, runs at tick 0 for solo matches and after each multiple of
-        // kAutosaveInterval. `saveAs` empty: the match cannot be saved by hand and the Save button is off.
+        // `saver` is not null. A match it can save is autosaved at tick 0 for solo matches, after each
+        // multiple of kAutosaveInterval and when decided; else it cannot be saved by hand either and the
+        // Save button is off.
         MatchScreen(const MatchHost& host, GameSession session, const GameInput::Options& inputOptions,
-                    const std::string& scenarioDescription, Autosave autosave = {}, SaveAs saveAs = {});
+                    const std::string& scenarioDescription, std::unique_ptr<MatchSaver> saver);
 
         // One frame, from polling the window to presenting. EndMatch once the player left the results
         // screen, Restart when they asked for it there, LoadSave from the sidebar. Once finished() it
@@ -162,17 +157,17 @@ namespace kr::game {
         void onChatLine(menu::ChatMode mode);
         // The posts the player entered since the last call, once; the shell sends them to the room.
         [[nodiscard]] std::vector<ChatAction> takeChatPosts() { return std::exchange(m_chatPosts, {}); }
-        // Writes the running match as the named save through the shell's writer (sealing the session's
-        // intents in flight first); false when there is no writer or it failed.
+        // MatchSaver::saveAs() of the running match.
         [[nodiscard]] bool saveNamed(const std::string& name) {
-            return m_saveAs && m_saveAs(name, m_session, m_input.camera());
+            return m_saver->saveAs(name, m_session, m_input.camera());
         }
-        // Writes an autosave of the running match now through the shell's writer, at the world's tick
-        // count; nothing when the match has none.
-        void autosaveNow() {
-            if (m_autosave) {
-                m_autosave(m_session, m_input.camera());
-            }
+        // MatchSaver::autosave() of the running match, at the world's tick count.
+        void autosaveNow() { m_saver->autosave(m_session, m_input.camera()); }
+        // What the match's saves changed outside it since the last call, those of the constructor included.
+        [[nodiscard]] SaveEvents takeSaveEvents() noexcept { return m_saver->takeEvents(); }
+        // MatchSaver::writeDiagnostic() of the running match.
+        [[nodiscard]] std::string writeDiagnostic(std::uint64_t desyncTick) {
+            return m_saver->writeDiagnostic(desyncTick, m_session, m_input.camera());
         }
         // The world's tick count, which a save taken now holds.
         [[nodiscard]] std::uint64_t worldTick() const noexcept { return m_session.world().tickCount(); }
@@ -201,7 +196,7 @@ namespace kr::game {
         // A hosted network match: the remote players' highest RTT (GameSession::setPeerRtt()).
         void setPeerRtt(std::uint32_t maxRttMs) noexcept { m_session.setPeerRtt(maxRttMs); }
         // Writes the frozen session as a diagnostic save, with the player's camera; the file's path, empty
-        // when it could not be written. The shell's.
+        // when it could not be written.
         using DiagnosticSave = std::function<std::string(const GameSession& session, const Camera& camera)>;
 
         // The host found a state hash mismatch: the match is frozen and the desync overlay, with only a Quit
@@ -330,8 +325,7 @@ namespace kr::game {
         int m_uiScale = 100; // the UI scale of the frame in percent (ui_scale.hpp); the panel is that wide
         MapRect m_map;       // the map view, set every frame
         GameInput m_input;
-        Autosave m_autosave; // empty: this match is never autosaved
-        SaveAs m_saveAs;     // empty: no hand-made saves
+        std::unique_ptr<MatchSaver> m_saver;
         // The desync's diagnostic save: its path, empty when it failed; unset until one was tried.
         std::optional<std::string> m_diagnosticSave;
         std::int64_t m_previousNs;
