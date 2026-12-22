@@ -3,7 +3,7 @@
 Decisions and ideas from the owner's discussion on 2026-12-21, recorded so the design work of phases 10 (editor) and 11
 (generator) starts from them. **Not designed yet:** each topic still goes through research, a design note with
 variants, a review and an ADR. Facts: [terrain tiles in Remake](../research/kam-remake/terrain-tiles.md),
-[our terrain](../recon/phase9-recon/terrain-and-closure.md), [debug tools](../research/kam-remake/debug-tools.md).
+our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e0036`), [debug tools](../research/kam-remake/debug-tools.md).
 
 ## Tile identity
 

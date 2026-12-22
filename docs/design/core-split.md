@@ -5,7 +5,7 @@ before the map editor. Designs, reviews and ADRs: S1 and S3 in [screen-contract.
 ([ADR-0051](../decisions/0051-screen-contract-and-match-launcher.md)), W1 in [terrain-state.md](terrain-state.md)
 ([ADR-0052](../decisions/0052-terrain-state.md)); A1 and W3 are decided below.
 
-Facts and risks: [core-files recon](../recon/phase9-recon/core-files.md) (seams S1-S3, A1-A3, W1-W3, sizes). Earlier
+Facts and risks: core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`) (seams S1-S3, A1-A3, W1-W3, sizes). Earlier
 full World split plan: [world-split assessment](../recon/world-split-recon/assessment.md), with
 [sim.md](../architecture/sim.md). Current screen rules: [ADR-0024](../decisions/0024-main-menu.md). Overlay module:
 [debug tools research](../research/kam-remake/debug-tools.md).
@@ -40,7 +40,7 @@ that reduces the rebuild cost (about 132 s per `world.hpp` touch). The other sta
   neutral draw list for the map renderer and the minimap.
 
 **Decisions for the refactor seams.** The implementer has the leeway named per item; mapping sizes the slices. Facts:
-[core-files recon](../recon/phase9-recon/core-files.md), [terrain recon](../recon/phase9-recon/terrain-and-closure.md).
+core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`), terrain recon (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e0036`).
 
 - **A1 `RunPaths`.** The run paths leave `ApplicationOptions` and travel as one `RunPaths` struct to the launcher and the
   match saver only; `GameSession` and `MatchScreen` take a small options struct of the two or three values they read, and

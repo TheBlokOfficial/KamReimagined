@@ -3,7 +3,7 @@
 Design note, 2026-12-21. Reviewed ([review](reviews/terrain-state-review.md), "adopt with fixes", all fixes applied below);
 decided in [ADR-0052](../decisions/0052-terrain-state.md). Seam W1 of [core-split.md](core-split.md): terrain gets one owner, an
 explicit API and one dirty-rect rule before the editor (phase 10) and generator (phase 11) mutate it. Facts:
-[core-files recon](../recon/phase9-recon/core-files.md), [terrain recon](../recon/phase9-recon/terrain-and-closure.md),
+core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`), terrain recon (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e0036`),
 [sim.md](../architecture/sim.md), [saves.md](../architecture/saves.md), [editor-generator.md](editor-generator.md).
 **Fixed by the owner's lead:** the save format and the state hash do not change; the simulation stays deterministic.
 
@@ -141,7 +141,7 @@ tick journal lifecycle.
 **Migration.** While writers move, unmigrated ones reach the same storage through private `World`-only accessors:
 the mutable `Terrain`, the cache and `pending` itself in place of `m_tickDirty`. There is one buffer, so nothing is
 merged. The last writer slice removes the accessors. Signatures:
-[core map](../recon/phase9-recon/terrain-state-core.md).
+core map (`docs/recon/phase9-recon/terrain-state-core.md` at commit `3e5e0036`).
 
 `publishAll()` publishes the whole-map report immediately through `lastTerrainDirty()` after load
 (`world_save.cpp:557-560`). On editor resume after a test match, the screen rebinds the shared renderer with

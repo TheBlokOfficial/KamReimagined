@@ -3,7 +3,7 @@
 Design note, 2026-12-21. Reviewed ([review](reviews/screen-contract-review.md), "adopt with fixes", all fixes applied
 below); decided in [ADR-0051](../decisions/0051-screen-contract-and-match-launcher.md). Scope and order are in
 [core-split.md](core-split.md);
-code facts are pinned to `main` after `324396c4` ([core-files recon](../recon/phase9-recon/core-files.md)). What the
+code facts are pinned to `main` after `324396c4` (core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`)). What the
 editor needs: [editor-generator.md](editor-generator.md). Current screen rules: [ADR-0024](../decisions/0024-main-menu.md)
 "Screens".
 
@@ -251,7 +251,7 @@ start-abort message. (`shell.cpp:1261-1269,1325-1365`)
 
 ## 6. `MatchLauncher`
 
-The declarations are in the [match-launcher map](../recon/phase9-recon/match-launcher.md): a `MatchSource` variant of
+The declarations are in the match-launcher map (`docs/recon/phase9-recon/match-launcher.md` at commit `3e5e0036`): a `MatchSource` variant of
 `FromMap`, `FromSave` (path and origin), `FromScenario`, `FromLobby` and `AsGuest`; a `LaunchContext` of everything a
 build borrows from the run; and `Launched`, the screen or the failure, with the wire snapshot of a hosted start. The
 launcher never touches the router, the room or the remote lobby: `Shell` passes in what the network side knows and acts

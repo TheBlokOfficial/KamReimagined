@@ -16,8 +16,8 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | 6: Fundament | Paczka ZIP, audyt ryzyk, importer zasobów | ✓ | 0.2 |
 | 7: Pętla meczu | Lobby, zwycięstwo, wyniki, rewanż | ✓ | 0.3 |
 | 8: Multiplayer | Lockstep przez ENet, serwer dedykowany | ✓ | 0.4 |
-| 9: Rdzeń | Porządki w `Shell`, `Application` i `World` przed edytorem ([projekt](design/core-split.md)) | w toku | |
-| 10: Edytor | Edytor map z paneli gry, format mapy z warstwami terenu i moduł nakładek ([projekt](design/editor-generator.md)) | | 0.5 |
+| 9: Rdzeń | Porządki w `Shell`, `Application` i `World` przed edytorem ([projekt](design/core-split.md)) | ✓ | |
+| 10: Edytor | Edytor map z paneli gry, format mapy z warstwami terenu i moduł nakładek ([projekt](design/editor-generator.md)) | w toku | 0.5 |
 | 11: Generator | Generator map od układu graczy w dół ([projekt](design/editor-generator.md#generator)) | | 0.6 |
 | 12: Autonomiczne AI | AI v1 przez `PlayerView`, turnieje AI kontra AI, powtórki ([projekt](design/replays.md)) | | 0.7 |
 | Kandydat | Tylko stabilizacja: pełny audyt, długie biegi determinizmu | | 0.9 |
@@ -25,14 +25,14 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Dalej: kampanie | Kampanie TSK i TPR, rozbudowa edytora; wstrzymane etapy: AI ([0030](decisions/0030-enemy-ai.md), 12/14) i zdarzenia ([0031](decisions/0031-mission-events.md), 7/11) | | |
 | Dalej: reszta | Import z oryginału i zamienniki (przy publikacji), serwer pośredniczący, czat głosowy | | |
 
-## Faza 9: etapy
+## Faza 10: etapy
 
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
-| Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
-| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 9/9 | ✓ |
-| Teren | [0052](decisions/0052-terrain-state.md) | 4/4 | ✓ |
-| Zależności nagłówków | | 0/1 | |
+| Research i projekt | | 0/5 | |
+
+Etapy z kodem powstają z projektu (21), cięte na trzy niezależne tory: najpierw mały plasterek ze wspólnymi
+interfejsami, potem trzy sloty naraz.
 
 ## Plasterki
 
@@ -41,12 +41,16 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
+| 17 | Research i projekt | Research: własny format mapy z warstwami terenu ([ustalenia](design/editor-generator.md#layered-terrain-and-the-map-format)), warianty i wpływ na zapis i hash | ? | | | |
+| 18 | Research i projekt | Research: pędzle i cofanie zmian ([ustalenia](design/editor-generator.md#editor)); odświeżanie tylko zmienianego kawałka mapy ([pomiary](design/terrain-state.md)) | ? | | | |
+| 19 | Research i projekt | Research: osadzenie edytora w grze, czyli panele, kamera i rysowanie bez trwającego meczu ([ekrany](design/screen-contract.md)) | ? | | | |
+| 20 | Research i projekt | Research: moduł nakładek ([ustalenia](design/editor-generator.md#overlays-gizmo)) | ? | | | |
+| 21 | Research i projekt | Projekt edytora z wariantami, przegląd, pytania do właściciela zebrane w jednej wiadomości, ADR-y i podział na tory; po 17–20 | ? | | | |
 
-Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa równoległe tory: ekrany (3–9) i teren (10–13), każdy w swoim slocie; wspólny jest tylko `tests/CMakeLists.txt`. Tor terenu zaczyna się od 11, bo pomiar (10) wymaga maszyny bez innych buildów.
+Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). 17–20 idą równolegle.
 
 ## Audyt
 
-Marker: `e74f7991` (22.12, koniec fazy 9: `TerrainState`, ekrany, zapis i uruchamianie meczu; bez poważnych uwag, dwie drobne
-poprawione). Poza przeglądem zostały wygląd strony edytora i przejście na WinLibs. Nieaudytowane od markera do `main`:
-poprawki po audycie ekranów, filtry strony edytora z nowymi polami ustawień (`editor-page-filters`), mgła w lobby, domyślne zaznaczenie mapy.
+Marker: `35831e00` (22.12, koniec fazy 9: `TerrainState`, ekrany, zapis i uruchamianie meczu, ustawienia strony edytora,
+mgła w lobby; bez poważnych uwag). Poza przeglądem: wygląd strony edytora i lobby, przejście na WinLibs. Nieaudytowane od
+markera do `main`: nic.
