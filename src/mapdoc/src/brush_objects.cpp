@@ -1,9 +1,12 @@
+#include "brush_kind.hpp"
+
 #include <kr/core/random.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <algorithm>
 #include <array>
+#include <type_traits>
 
 namespace kr::mapdoc {
 
@@ -134,13 +137,21 @@ namespace kr::mapdoc {
 
     void paint(Stroke& stroke, const sim::World& display, const Brush& brush, BrushArea area,
                sim::TilePos centre, std::int32_t /*elapsedMs*/, bool erase) {
-        for (const sim::TilePos pos : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
-            // A field's object belongs to its growth stage.
-            if (display.fieldAt(pos)) {
-                continue;
-            }
-            std::visit([&](const auto& kind) { paintTile(stroke, display, kind, pos, erase); }, brush);
-        }
+        std::visit(
+            [&](const auto& which) {
+                if constexpr (std::is_same_v<std::decay_t<decltype(which)>, KindBrush>) {
+                    paintKind(stroke, display, which, area, centre, erase);
+                } else {
+                    for (const sim::TilePos pos :
+                         brushTiles(stroke.data().map.terrain.view(), area, centre)) {
+                        // A field's object belongs to its growth stage.
+                        if (!display.fieldAt(pos)) {
+                            paintTile(stroke, display, which, pos, erase);
+                        }
+                    }
+                }
+            },
+            brush);
     }
 
 }

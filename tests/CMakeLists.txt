@@ -346,6 +346,7 @@ kr_add_tests(mapdoc
         mapdoc/brush_test.cpp
         mapdoc/display_world_test.cpp
         mapdoc/history_test.cpp
+        mapdoc/kind_brush_test.cpp
         mapdoc/map_file_test.cpp
         mapdoc/rebuild_measure_test.cpp)
 target_compile_definitions(kr_mapdoc_tests PRIVATE
