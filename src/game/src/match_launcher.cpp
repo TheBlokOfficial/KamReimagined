@@ -234,7 +234,9 @@ namespace kr::game {
 
         std::optional<content::SaveFile> saveTemplate;
         if (fromMenu && context.rulesFingerprint) {
-            content::SaveFile& save = saveTemplate.emplace(
+            // The untaken hands of a resumed save stay in every save of the match, so the next resume can
+            // still seat a player on them.
+            saveTemplate =
                 makeSaveTemplate({.fingerprint = *context.rulesFingerprint,
                                   .mapName = setup.mapName,
                                   .mapPath = storeMapPath(setup.mapPath, mapRoots(context.paths)),
@@ -242,15 +244,10 @@ namespace kr::game {
                                   .localHand = setup.localHand,
                                   .playerColors = setup.playerColors,
                                   .look = setup.look, // before the session takes it
-                                  .seed = matchSeed}));
-            if (savedStart) {
-                // Kept in every save of the match, so the next resume can still seat a player on such a hand.
-                save.session.netMatch.hands = std::move(savedStart->absentHands);
-            }
-            if (start.campaign) {
-                save.session.campaignId = start.campaign->id;
-                save.session.campaignMission = static_cast<std::uint8_t>(start.campaign->mission);
-            }
+                                  .seed = matchSeed,
+                                  .campaign = start.campaign,
+                                  .absentHands = savedStart ? std::move(savedStart->absentHands)
+                                                            : decltype(content::SaveNetMatch::hands){}});
         }
         printSeed(matchSeed, fromLobby);
         logNotes(setup.notes);
@@ -401,17 +398,17 @@ namespace kr::game {
         std::optional<content::SaveFile> saveTemplate;
         // A guest saves its own match too, so that after a lost host one of the guests can host it on.
         if (context.rulesFingerprint) {
-            content::SaveFile& save = saveTemplate.emplace(
-                makeSaveTemplate({.fingerprint = *context.rulesFingerprint,
-                                  .mapName = match.mapName,
-                                  .mapPath = storeMapPath(match.mapPath, mapRoots(context.paths)),
-                                  .mode = match.mode,
-                                  .localHand = match.localHand,
-                                  .playerColors = match.playerColors,
-                                  .look = match.look, // before the session takes it
-                                  .seed = match.world.seed()}));
-            // As the host keeps them, so a guest hosting on after a lost host can still offer these hands.
-            save.session.netMatch.hands = std::move(source.absentHands);
+            // The untaken hands as the host keeps them, so a guest hosting on after a lost host can still
+            // offer them.
+            saveTemplate = makeSaveTemplate({.fingerprint = *context.rulesFingerprint,
+                                             .mapName = match.mapName,
+                                             .mapPath = storeMapPath(match.mapPath, mapRoots(context.paths)),
+                                             .mode = match.mode,
+                                             .localHand = match.localHand,
+                                             .playerColors = match.playerColors,
+                                             .look = match.look, // before the session takes it
+                                             .seed = match.world.seed(),
+                                             .absentHands = std::move(source.absentHands)});
         }
         Launched launched;
         launched.inputDelay = match.inputDelay;
@@ -599,6 +596,11 @@ namespace kr::game {
         save.session.seed = input.seed;
         save.session.localHand = input.localHand;
         save.session.mode = input.mode;
+        if (input.campaign) {
+            save.session.campaignId = input.campaign->id;
+            save.session.campaignMission = static_cast<std::uint8_t>(input.campaign->mission);
+        }
+        save.session.netMatch.hands = input.absentHands;
         return save;
     }
 

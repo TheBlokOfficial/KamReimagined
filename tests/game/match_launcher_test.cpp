@@ -97,4 +97,13 @@ TEST_CASE("A save template records how the match was started", "[game][match-lau
     CHECK(save.session.mode == content::MissionMode::Fight);
     CHECK(save.session.campaignId.empty());
     CHECK(save.session.netMatch == content::SaveNetMatch{});
+
+    // Without these a campaign save records no win, and a resumed save cannot seat a player on an untaken
+    // hand.
+    input.campaign = kr::menu::CampaignRef{.id = "tsk", .mission = 3};
+    input.absentHands = {{.hand = 1, .name = "gone"}};
+    const content::SaveFile resumed = makeSaveTemplate(input);
+    CHECK(resumed.session.campaignId == "tsk");
+    CHECK(resumed.session.campaignMission == 3);
+    CHECK(resumed.session.netMatch.hands == input.absentHands);
 }
