@@ -31,7 +31,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 |---|---|:---:|:---:|
 | Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
 | Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 1/7 | w toku |
-| Teren | [0052](decisions/0052-terrain-state.md) | 0/4 | |
+| Teren | [0052](decisions/0052-terrain-state.md) | 1/4 | w toku |
 | Zależności nagłówków | | 0/1 | |
 
 ## Plasterki
@@ -48,7 +48,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 8 | Ekrany i uruchamianie meczu | [`match-launcher`](recon/phase9-recon/match-launcher.md) (game): jedno miejsce uruchamiania meczu zamiast czterech funkcji; po 7 | 1000/900 | | | |
 | 9 | Ekrany i uruchamianie meczu | [`editor-play`](recon/phase9-recon/editor-play.md) (game): szybka gra z edytora i powrót do niego, ładowanie i błąd na górnym ekranie; po 6 i 8 | 900/350 | | | |
 | 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar przechodniości i rysowania terenu na mapach 256 i 1024; na bezczynnej maszynie | 570/130 | | | |
-| 11 | Teren | [`terrain-state-core`](recon/phase9-recon/terrain-state-core.md) (sim): `TerrainState` z mutatorami, `World` przekazuje dalej | 1500/820 | | | |
 | 12 | Teren | [`terrain-writers-a`](recon/phase9-recon/terrain-writers-a.md) (sim): drzewa, pola, domy i plany piszą przez mutatory; po 11 | 1250/110 | | | |
 | 13 | Teren | [`terrain-writers-b`](recon/phase9-recon/terrain-writers-b.md) (sim): reszta zapisów `World` i usunięcie starej ewidencji zmian; po 12 | 1250/180 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
@@ -59,4 +58,4 @@ Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa ró
 
 Marker: `958142af` (22.12, przegląd zmian po audycie fazy 8: polecenia edycji terenu w scenariuszach, testy zgodności
 stanu i zapisów, sprawdzone celowo wprowadzonymi błędami). Nieaudytowane od markera do `main`: polecenie `demolish` w
-scenariuszach, testy pilnujące terenu, przejście na WinLibs, stos ekranów (`screen-core`).
+scenariuszach, testy pilnujące terenu, przejście na WinLibs, stos ekranów (`screen-core`), `TerrainState` (`terrain-state-core`).
