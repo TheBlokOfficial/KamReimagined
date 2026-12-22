@@ -1400,7 +1400,16 @@ namespace kr::game {
     }
 
     std::unique_ptr<Screen> Shell::makeEditor(const menu::EditorSource& source) {
-        return std::make_unique<EditorScreen>(m_window, *m_ui, source);
+        return std::make_unique<EditorScreen>(EditorContext{.assets = m_assets,
+                                                            .terrain = m_terrainRenderer,
+                                                            .sprites = m_sprites ? &*m_sprites : nullptr,
+                                                            .window = m_window,
+                                                            .clock = m_clock,
+                                                            .log = m_log,
+                                                            .ui = *m_ui,
+                                                            .settings = m_settings,
+                                                            .mapSeed = m_options.mapSeed},
+                                              source);
     }
 
     bool Shell::launch(MatchSource source, std::string& pageText) {
