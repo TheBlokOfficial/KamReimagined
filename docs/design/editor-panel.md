@@ -14,17 +14,17 @@ generator. So it shows no resource counts and no balance warnings, only [map pro
   - A raised stone button leads somewhere or does something: tabs, sub-tabs, the foot, "Ustaw start", "Usuń gracza".
   - A dark flat field with an outline is one item of a row or grid to pick from: houses and the rest of the match's build
     grid, ground swatches, brush shape, team buttons, player colours, player squares and the plus after the last player.
-- **A chosen stone button is the pressed one with a darker face, without a white frame.** The white outline is only for
-  flat fields (decided by the owner, 2026-12-22).
-- **Tabs, tools and the foot have our own monochrome [icons](#icons)** instead of the game's sprites (decided by the
-  owner, 2026-12-22).
+    These are one widget, differing in size and in what is inside (a picture, a number or a colour).
+- **The editor uses the match's widgets, not its own versions.** A chosen stone button is the match's pressed one,
+  without a darker face or a white frame; the white outline is only for flat fields.
+- **Tabs, tools and the foot take the game's sprites**; the editor has its own [icon](#icons) only where the original
+  has none.
 - **Levels run from top to bottom**, each lower in rank than the one above: players, tabs, smaller sub-tabs, content.
   Actions are in a foot.
-- **It looks like the original game:** the match panel's background, widgets, fonts and steps, apart from the two points
-  above.
+- **It looks like the original game:** the match panel's background, widgets, fonts and steps.
 - **Calm comes from fewer elements, grouping and even gaps**, never from darkening the panel.
 - **Colour only where it carries meaning:** player, ground swatch, error. The rest is the match's own colouring.
-- **The chosen tab and sub-tab are named in words** in the title.
+- **The title names the content** of the chosen tab or sub-tab, without the section in front of it.
 - **Functions that do not exist yet are not shown.** Greyed is kept for real state (nothing to undo).
 - A sub-tab row never has one entry, and there is no third level.
 - Every icon-only control has its name in the hint bar. Texts exist in English and Polish; the Polish ones are below.
@@ -65,28 +65,15 @@ a taller window the stone tiles down and the foot follows the bottom.
 
 | Style | Drawing | Chosen | Disabled |
 |---|---|---|---|
-| Stone button | `addButton`, stone 402, chamfer | pressed with a darker face (below) | black 50 % |
-| Flat field | `addFlatButton` (edge 1.0, back 0.5) | `down`: the game's 1 px white outline, no shift | - |
-| Swatch | flat field with the tileset sprite at 32x32 | as a flat field | - |
-| Player square | bevel, the player's colour 1 px inside, number in Grey, white | white frame 2 px, 25x25 | - |
+| Stone button | `addButton`, stone 402, chamfer | the match's pressed button | black 50 % |
+| Flat field | `addFlatButton` (edge 1.0, back 0.5) | `down`: the game's 1 px white outline, no shift; hover: white 25 % one pixel inside | - |
+| Swatch | flat field 34x34 with the tileset sprite at 32x32, so 1 px of bevel shows | as a flat field | - |
+| Player square, colour | flat field 21x21 filled with the colour 1 px inside; a player's number in Grey | as a flat field | - |
 | Caption on small buttons and fields | Grey font, centred (Metal is too wide: "Ustawienia" is 99 px, in Grey 80) | | |
 | Caption on a large stone button (180x30) | Metal, the `addButton` default | | |
 | Title | Outline font in its own yellow, centred in x 9, width 180 | | |
 | Track bar, checkbox, radio list | as in `widgets.cpp` | unchanged | unchanged |
-| Icon | monochrome PNG tinted 250,250,244 with a copy at (+1, +1) in 20,16,10 at 75 %, the look of the match's tab sprites 439-442 | | |
-
-**Pressed stone button**, layers from bottom to top:
-
-1. Stone 402 with its screen-position texture window, shifted by (+1, +1), as `UiTree::drawButton` does for `down`.
-2. Chamfer (3 px; 2 px if a side is 25 or less), inverted: top and left black (alpha 0.7, 0.6), bottom and right white
-   (0.5, 0.4).
-3. Black, alpha 0.3, over the face inside the chamfer (the rectangle inset by the chamfer width on all sides).
-4. Icon or caption at (+1, +1), at full brightness.
-5. Hover overlay, then disabled overlay.
-
-`down` already draws all layers but the third, which is the only addition to the widget. It applies to every chosen
-stone button. A disabled button stays different: black 50 % over the whole button, bevel and icon included, the bevel
-not inverted.
+| Own icon | monochrome PNG tinted 250,250,244 with a copy at (+1, +1) in 20,16,10 at 75 % | | |
 
 A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/game_ui.cpp`). The match's parts are in
 `src/ui/` (`widgets.cpp`, `build_panel.cpp`) and `src/game/include/kr/game/panel_layout.hpp`.
@@ -99,19 +86,19 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 | Element | x | y | w x h | Style and source of size |
 |---|---|---|---|---|
 | Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + 23*(k/8) | 21x21 | player square; the one part the match does not have |
-| Plus (k = count) | as the squares | | 21x21 | flat field, icon `plus` |
-| Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, icon 24; the match's tabs (`kTab*`) |
+| Plus (k = count) | as the squares | | 21x21 | flat field, own icon `plus` |
+| Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, GUI sprites 381, 589, 392, 442; the match's tabs (`kTab*`) |
 | Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
 
-Titles: "Teren: rodzaj podłoża", "Teren: wysokość", "Teren: złoża", "Teren: drzewa", "Teren: obiekty",
-"Wieś: jednostki", "Gracz N: ustawienia", "Menu". On Town with houses the title is the chosen house's name, as in the match.
+Titles: "Rodzaj podłoża", "Wysokość", "Złoża", "Drzewa", "Obiekty", "Jednostki", "Gracz N", "Menu". On Town with houses
+the title is the chosen house's name, as in the match.
 The title never stands between the tabs and the sub-tabs, because there it separates the two rows.
 
 ## Sub-tabs
 
 | Row | x | y | w x h | Style |
 |---|---|---|---|---|
-| Terrain: kind, height, deposit, tree, object | 14 + 35i | T+40 | 30x26 | stone, icon 20 |
+| Terrain: kind, height, deposit, tree, object | 9 + 37i | T+40 | 32x26 | stone; GUI sprites 383, 388, 355, 385, own icon `object` |
 | Town: "Domy", "Jednostki" | 9, 101 | T+40 | 88x26 | stone, Grey caption |
 
 Players and Menu have none.
@@ -141,10 +128,10 @@ page uses.
 | Page | Element | x | y | w x h | Notes |
 |---|---|---|---|---|---|
 | every tool | track bar "Pędzel" 0..16 | 9 | 0 | 105x40 | 20 + 20 caption |
-| | circle, square | 120, 157 | 8 | 32x32 | flat field, icons 16 |
+| | circle, square | 120, 157 | 8 | 32x32 | flat field, GUI sprites 592, 593 |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..150, default 40 | 9 | 92 | 180x40 | |
-| | radio "Podnieś / obniż", "Pofałduj / wyrównaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | |
+| | radio "Podnieś / obniż", "Pofałduj / wyrównaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | the hint names what the buttons do in the row under the mouse; the last two rows have none |
 | | track bar "Poziom" 0..255 | 9 | 228 | 180x40 | disabled unless the last mode |
 
 | Page | Rows below the brush |
@@ -158,13 +145,13 @@ TODO: which objects the Object grid offers and their pictures.
 
 ### Ground swatches
 
-A swatch is 32x32 in the columns of the match's grid (x = 9 + 37c, c 0..4); the chosen one has the white outline inside
-its own cell. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand
-(Piasek) 4, 8, 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14;
-other (Inne) 19, 22, 29. Alt+click on the map picks a kind.
+A swatch is 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4), a 2 px gap; the chosen one has the white outline.
+Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
+5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14; other (Inne) 19, 22,
+29. Alt+click on the map picks a kind.
 
-All 24 kinds stand at once (ends 289): one family per row r, x 9 + 37i, y 48 + 37r, with no captions; the chosen kind's
-name (Grey, left) at (9, 273). With three rows of players this ends at panel y 660, above the foot at 694.
+All 24 kinds stand at once (ends 260): one family per row r, x 10 + 36i, y 46 + 36r, with no captions. A kind's name is
+the hint over its swatch.
 Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
 
 ### Town
@@ -175,15 +162,15 @@ icons are at +22, the road, field, vineyard and erase row at +60, the house grid
 **Units:** not designed. Remake's page needs about 390 px, more than there is, so it needs its own design (scrolling, or
 fewer things at once).
 
-### Players (ends 287)
+### Players (ends 310)
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
 | Checkboxes "Człowiek", "Komputer" | 9 | 0; 22 | | |
 | "Drużyna"; fields -, 1, 2, 3, 4 | 9; 9 + 37i | 46; 66 | 32x32 | flat field, Grey caption; the house grid's columns |
-| "Kolor"; 24 colours (first 24 of `assets_src/players/mp_player_colors.json`) | 9; 8 + 23c | 106; 126 + 23r | 21x21 | player squares without numbers, 8 per row |
-| "Ustaw start (x, y)"; "Usuń gracza N" | 9 | 200; 236 | 180x30 | stone, Metal; the match's menu buttons |
-| "także 6 domów, 14 ludzi" (Grey, centred) | 9 | 271 | 180x16 | |
+| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; 8 + 23c | 106; 126 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
+| "Ustaw start (x, y)"; "Usuń gracza N" | 9 | 223; 259 | 180x30 | stone, Metal; the match's menu buttons |
+| "także 6 domów, 14 ludzi" (Grey, centred) | 9 | 294 | 180x16 | |
 
 TODO: the control for the default human has no place yet.
 
@@ -201,34 +188,34 @@ Anchored to the bottom of the window.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
-| Undo, Redo, Layers, Problems, Try | 9, 41, 81, 113, 159 | H-74 | 30x26 | stone, icon 20; three groups by the gaps |
-| Layers count, problem count (Mini; white, orange) | ends 4 px inside the button's right edge | button y+15 | plate (text+3)x9 | black 70 % plate under the number |
+| Undo, Redo, Layers, Problems | 9, 55, 101, 147 | H-118 | 42x36 | stone on the tabs' grid, GUI sprites 23, 24, 382, 54 |
+| "Test mapy" | 9 | H-78 | 180x30 | stone, Metal |
+| Layers count, problem count (Mini; white, orange) | ends 4 px inside the button's right edge | button y+25 | plate (text+3)x9 | black 70 % plate under the number |
 | Map name (Grey, centred) | 9 | H-40 | 180x16 | |
 | "Niezapisana," white and "1 błąd" orange | 9 | H-22 | 180x16 | |
 
-The Layers button is pressed while layers are on.
+The Layers button is pressed while layers are on. The box it opens over the map is black at 57 %, and everything in it is
+flat, the closing X included.
+
+**The lowest y a page may use is H-118, panel y 650 at height 768.** The Town page's house grid must fit above it: with
+three rows of players (T = 267) the content of a page with sub-tabs starts at 371 and has 279 px.
 
 ## Icons
 
-New graphics, accepted by the owner: a monochrome set, white with alpha. The shapes follow Phosphor Icons 2.1.1, fill
-weight (MIT), with pixels drawn anew; some are own drawings. Shipping them adds the Phosphor notice to the third-party
-notices. Files are named `<name>_<size>.png`. TODO: their place in the repository.
-
-| Size | Icon: shape |
-|---|---|
-| 24 | `terrain`: two mountains (own); `town`: two houses (own); `players`: flag; `menu`: gear |
-| 20 | `kind`: paint brush; `height`: heavy up-down arrow on a ground line; `deposit`: pickaxe (own); `tree`: fir; `object`: broken trunk and rock (own) |
-| 20 | `undo`, `redo`: U-turn arrows, left and right; `layers`: stacked sheets; `problems`: warning triangle; `try`: play triangle |
-| 16 | `circle`, `square`: brush shapes; `plus`: add a player |
+The sprites named above are the game's (GUI.rxx). Two have no original and are the editor's own, monochrome, white with
+alpha, in `assets_src/ui/icons/`: `object_20` (broken trunk and rock) and `plus_16` (add a player). Their shapes are own
+drawings or follow Phosphor Icons 2.1.1, fill weight (MIT), with pixels drawn anew; the notice ships with them. Files are
+named `<name>_<size>.png`.
 
 ## Known weaknesses
 
 - With 8 or more players the full-brightness squares are the loudest thing on the panel.
 - Short pages leave bare stone below the content, as in the match.
-- The object icon is the weakest tool icon; the team fields are not a control the match has.
+- The object icon is the one monochrome picture among the game's sprites; the team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - The Units page does not fit at window height 768.
-- With 25 to 27 players the build page runs 10 px into the foot at 768.
+- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Kind, Height and Players pages up to
+  18 px into the foot at 768.
 - Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units, Deposit, Tree, Object and Menu pages.
 
 ## Rejected
@@ -236,7 +223,7 @@ notices. Files are named `<name>_<size>.png`. TODO: their place in the repositor
 - The match's tab row under a framed head: full to the last pixel.
 - Stone action buttons above the tabs, or 32x32 sub-tabs: they read as two tab bars.
 - No tabs, one palette: ten equal buttons.
-- Original game sprites or colourful item pictures as icons: unrelated items, and colour everywhere.
+- A monochrome icon set of our own for tabs, tools and the foot: it does not look like the match.
 - A look of our own (darkened panel, thin sliders and checkboxes of our own, sizes off the game's grid): it does not
   look like the original.
 - Icon sub-tabs for Town: words are clearer.

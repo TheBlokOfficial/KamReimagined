@@ -23,15 +23,8 @@ namespace kr::game {
         void refresh(ui::UiTree& tree, const EditorSession& session);
 
     private:
-        struct Square {
-            ui::ControlId button = ui::kNoControl;
-            ui::ControlId fill = ui::kNoControl;
-            ui::ControlId number = ui::kNoControl;
-        };
-
-        std::array<Square, content::kMaxPlayers> m_squares{};
+        std::array<ui::ControlId, content::kMaxPlayers> m_squares{};
         ui::ControlId m_plus = ui::kNoControl;
-        ui::ControlId m_chosen = ui::kNoControl; // the frame around the active player's square
     };
 
 }

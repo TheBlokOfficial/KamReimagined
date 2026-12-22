@@ -15,9 +15,7 @@ foreach (data_file IN ITEMS terrain/terrain_kinds.json terrain/terrain_transitio
         units/units.json units/movement.json units/combat.json scenarios/palette.json wares/wares.json wares/market_ratios.json
         texts/ui_texts.json missions/goal_sets.json sound/voices.json sound/house_work.json sound/worker_steps.json ui/minimap.json
         ui/maturity.json ai/tactics.json
-        ui/icons/terrain_24.png ui/icons/town_24.png ui/icons/players_24.png ui/icons/menu_24.png ui/icons/kind_20.png ui/icons/height_20.png
-        ui/icons/deposit_20.png ui/icons/tree_20.png ui/icons/object_20.png ui/icons/undo_20.png ui/icons/redo_20.png ui/icons/layers_20.png
-        ui/icons/problems_20.png ui/icons/try_20.png ui/icons/circle_16.png ui/icons/square_16.png ui/icons/plus_16.png ui/icons/NOTICE.txt)
+        ui/icons/object_20.png ui/icons/plus_16.png ui/icons/NOTICE.txt)
     set(data_source "${PROJECT_SOURCE_DIR}/assets_src/${data_file}")
     set(data_output "${CMAKE_CURRENT_BINARY_DIR}/data/${data_file}")
     get_filename_component(data_output_dir "${data_output}" DIRECTORY)

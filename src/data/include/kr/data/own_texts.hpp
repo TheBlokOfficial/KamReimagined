@@ -101,6 +101,10 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;
     inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
 
+    // The names of the player colours a list offers: the text of colour i, counted from 0 in the order of
+    // the multiplayer colour list, is this id + i.
+    inline constexpr std::uint32_t kTextColorNameBase = kOwnTextBase + 220;
+
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
     inline constexpr std::uint32_t kTextGizmoTiles = kOwnTextBase + 101;

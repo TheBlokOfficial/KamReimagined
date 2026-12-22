@@ -1,5 +1,6 @@
 #include "players_page.hpp"
 
+#include <kr/content/mp_colors.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -27,9 +28,9 @@ namespace kr::game {
         constexpr int kColorStep = 23;
         constexpr int kColorSize = 21;
         constexpr int kColorColumns = 8;
-        constexpr int kStartY = 200;
-        constexpr int kRemoveY = 236;
-        constexpr int kOwnedY = 271;
+        constexpr int kStartY = 223;
+        constexpr int kRemoveY = 259;
+        constexpr int kOwnedY = 294;
         constexpr int kButtonHeight = 30;
 
         ui::Box colorBox(int index) {
@@ -78,11 +79,6 @@ namespace kr::game {
             edit(session, [&](mapdoc::Stroke& stroke) { stroke.setPlayer(session.player, settings); });
         }
 
-        std::uint32_t abgr(data::Rgb8 color) {
-            return 0xFF000000U | std::uint32_t{color.b} << 16U | std::uint32_t{color.g} << 8U |
-                   std::uint32_t{color.r};
-        }
-
     }
 
     void StartTool::press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) {
@@ -101,8 +97,7 @@ namespace kr::game {
         terrain.drawTileOutlines(camera, view, {&tile, 1}, kOutline);
     }
 
-    PlayersPage::PlayersPage(ui::UiTree& tree, const EditorContext& context)
-        : EditorPage(tree), m_palette(context.assets.importData.mpPlayerColors) {
+    PlayersPage::PlayersPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
         const data::LocalizedTexts& texts = context.ui.texts();
         m_playerTitle = texts.text(data::kTextEditorTitlePlayer);
         m_noPlayers = texts.text(kPlayersText);
@@ -130,26 +125,17 @@ namespace kr::game {
             field.font = ui::FontId::Grey;
         }
 
-        const std::string colorName = texts.text(data::kTextEditorColor);
-        tree.addLabel({0, kColorLabelY, ui::kSidePageWidth, ui::kSidePageLabelHeight}, colorName,
-                      ui::FontId::Metal, m_body);
-        const int colors = std::min(kColors, static_cast<int>(m_palette.size()));
-        for (int i = 0; i < colors; ++i) {
-            const ui::Box box = colorBox(i);
-            const ui::ControlId button = tree.addFlatButton(box, render::kNoUiSprite, m_body);
-            tree.control(button).edgeAlpha = 0.75F;
-            tree.control(button).hint = colorName;
-            // A frame as wide as half its box is a filled square.
-            const ui::ControlId fill =
-                tree.addFrame({box.x + 1, box.y + 1, box.width - 2, box.height - 2}, m_body);
-            tree.control(fill).frameWidth = (kColorSize - 1) / 2;
-            tree.control(fill).frameColor = abgr(m_palette[static_cast<std::size_t>(i)]);
-            m_colors[static_cast<std::size_t>(i)] = button;
+        tree.addLabel({0, kColorLabelY, ui::kSidePageWidth, ui::kSidePageLabelHeight},
+                      texts.text(data::kTextEditorColor), ui::FontId::Metal, m_body);
+        for (int i = 0; i < kColors; ++i) {
+            const auto index = static_cast<std::size_t>(i);
+            const ui::ControlId button = tree.addFlatButton(colorBox(i), render::kNoUiSprite, m_body);
+            tree.control(button).fill = content::kMpColors[index];
+            tree.control(button).hint = texts.text(data::kTextColorNameBase + static_cast<std::uint32_t>(i));
+            m_colors[index] = button;
         }
-        m_chosenColor = addSelectionFrame(tree, {}, m_body);
 
         m_start = tree.addGameButton({0, kStartY, ui::kSidePageWidth, kButtonHeight}, m_setStart, m_body);
-        tree.control(m_start).darkenDown = true;
         m_remove = tree.addGameButton({0, kRemoveY, ui::kSidePageWidth, kButtonHeight}, {}, m_body);
         m_owned = tree.addLabel({0, kOwnedY, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
                                 ui::FontId::Grey, m_body, ui::TextAlign::Center);
@@ -179,7 +165,8 @@ namespace kr::game {
                        color != m_colors.end()) {
                 // Two players may share a colour, as the map format allows it.
                 editPlayer(session, [&](mapdoc::PlayerSettings& s) {
-                    s.color = m_palette[static_cast<std::size_t>(color - m_colors.begin())];
+                    // The list's numbers start at 1; 0 is the lobby's random colour.
+                    s.color = *content::mpColor(static_cast<std::uint8_t>(color - m_colors.begin() + 1));
                 });
             } else if (click.control == m_start) {
                 m_picking = !m_picking;
@@ -211,15 +198,9 @@ namespace kr::game {
         for (std::size_t team = 0; team < m_teams.size(); ++team) {
             tree.control(m_teams[team]).down = team == settings.team;
         }
-        ui::Control& chosen = tree.control(m_chosenColor);
-        chosen.visible = false;
-        for (std::size_t i = 0; i < m_colors.size() && i < m_palette.size(); ++i) {
-            if (m_palette[i] == settings.color) {
-                const ui::Box box = colorBox(static_cast<int>(i));
-                chosen.box = {box.x - 2, box.y - 2, box.width + 4, box.height + 4};
-                chosen.visible = true;
-                break;
-            }
+        for (std::size_t i = 0; i < m_colors.size(); ++i) {
+            tree.control(m_colors[i]).down =
+                content::mpColor(static_cast<std::uint8_t>(i + 1)) == settings.color;
         }
 
         ui::Control& start = tree.control(m_start);

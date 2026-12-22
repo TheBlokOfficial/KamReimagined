@@ -3,7 +3,10 @@
 #include "editor_context.hpp"
 #include "editor_page.hpp"
 
+#include <kr/content/mp_colors.hpp>
+
 #include <array>
+#include <string>
 #include <vector>
 
 namespace kr::game {
@@ -30,7 +33,7 @@ namespace kr::game {
     class PlayersPage final : public EditorPage {
     public:
         static constexpr int kTeams = 4;
-        static constexpr int kColors = 24;
+        static constexpr int kColors = static_cast<int>(content::kMpColorCount);
 
         PlayersPage(ui::UiTree& tree, const EditorContext& context);
 
@@ -54,11 +57,9 @@ namespace kr::game {
         ui::ControlId m_computer = ui::kNoControl;
         std::array<ui::ControlId, kTeams + 1> m_teams{}; // index = team number, 0 for none
         std::array<ui::ControlId, kColors> m_colors{};
-        ui::ControlId m_chosenColor = ui::kNoControl;
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_remove = ui::kNoControl;
         ui::ControlId m_owned = ui::kNoControl; // what goes with the player
-        std::vector<data::Rgb8> m_palette;
         bool m_picking = false;
         StartTool m_startTool{m_picking};
 

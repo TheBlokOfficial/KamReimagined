@@ -17,8 +17,8 @@ namespace kr::gizmo {
         constexpr int kSwatchGap = 4;
         constexpr int kSwatchDrop = 3; // from the top of a legend row to its square, level with the letters
         constexpr int kCloseSide = 20;
-        // Darker than a panel bevel: it lies on the map, which would show through the captions.
-        constexpr float kBackAlpha = 0.85F;
+        // Darker than a panel bevel, so the captions read over snow and sand, yet the map shows through.
+        constexpr float kBackAlpha = 0.57F;
         constexpr std::uint32_t kRimColour = 0xFF909090U;
         constexpr ui::FontId kLegendFont = ui::FontId::Grey;
         constexpr std::uint32_t kBoxRimColour = 0xFF606060U;
@@ -147,8 +147,10 @@ namespace kr::gizmo {
         const int width = box.width - 2 * kPadding;
         tree.addLabel({kPadding, kPadding + 2, width - kCloseSide - kPadding, kRowHeight}, texts.text(title),
                       ui::FontId::Outline, m_background);
-        m_close = tree.addGameButton({box.width - kPadding - kCloseSide, kPadding, kCloseSide, kCloseSide},
-                                     "X", m_background);
+        m_close = tree.addFlatButton({box.width - kPadding - kCloseSide, kPadding, kCloseSide, kCloseSide},
+                                     render::kNoUiSprite, m_background);
+        tree.control(m_close).text = "X";
+        tree.control(m_close).font = kLegendFont;
 
         std::vector<const LayerInfo*> listed;
         for (const auto& layer : registry.layers()) {

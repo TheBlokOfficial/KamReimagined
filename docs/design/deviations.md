@@ -132,7 +132,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#113 Na liście map w menu zawsze coś jest wybrane:** strona pojedynczej misji i strona edytora map otwierają się z wybraną mapą (zapamiętaną, a bez niej pierwszą na liście), a gdy filtr ukryje wybraną, wybór przechodzi na pierwszą widoczną. Ramka podglądu i tło opisu w edytorze są widoczne także przy pustej liście. Zapamiętywana jest tylko mapa kliknięta albo uruchomiona przez gracza. Remake bez zapamiętanej mapy nie wybiera nic. Decyzja właściciela 22.12.
 
 <a id="d116"></a>
-- **#116 Własny układ i ikony lewego panelu edytora:** panel edytora map ma własny układ (gracze, zakładki, podzakładki, stopka z akcjami) i własny jednobarwny zestaw ikon zakładek, narzędzi i stopki zamiast sprite'ów gry (kształty z Phosphor, MIT, i własne rysunki). Wybrany kamienny przycisk w edytorze jest wciśnięty i ma ciemniejsze lico, bez białej ramki; biała obwódka zostaje tylko na płaskich polach wyboru. Faza 10. Decyzja właściciela 22.12 ([editor-panel.md](editor-panel.md)).
+- **#116 Własny układ lewego panelu edytora:** panel edytora map ma własny układ (gracze, zakładki, podzakładki, stopka z akcjami). Przyciski są te same co w meczu, a obrazki to sprite'y gry; własne ikony zostały tylko tam, gdzie oryginał nie ma obrazka (obiekty i dodanie gracza). Kolory graczy to lista 26 kolorów z lobby. Faza 10. Decyzja właściciela 22.12 ([editor-panel.md](editor-panel.md)).
 
 ## Gospodarka
 

@@ -1,8 +1,7 @@
 #include "side_column.hpp"
 
-#include "editor_icons.hpp"
-
 #include <kr/data/own_texts.hpp>
+#include <kr/game/panel_layout.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -11,9 +10,9 @@ namespace kr::game {
 
     namespace {
 
-        // The tabs' pictures and hints: Terrain, Town, Players, Menu.
-        constexpr std::array<EditorIcon, kEditorTabCount> kTabIcons{EditorIcon::Terrain, EditorIcon::Town,
-                                                                    EditorIcon::Players, EditorIcon::Menu};
+        // The tabs' pictures (GUI.rxx) and hints: Terrain, Town, Players, Menu. The menu's is the match's.
+        constexpr std::array<std::int32_t, kEditorTabCount> kTabSprites{381, 589, 392,
+                                                                        kTabIconSprite + kTabCount - 1};
         constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, 892, 520, 397};
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
@@ -25,13 +24,22 @@ namespace kr::game {
         // is resized.
         constexpr int kStoneTop = panelControlsTop(0);
 
-        // The foot, from the window's bottom: the buttons, the map's name and whether it is saved.
-        constexpr int kFootHeight = 74;
+        // GUI.rxx sprites of the bottom buttons.
+        constexpr std::int32_t kUndoSprite = 23;
+        constexpr std::int32_t kRedoSprite = 24;
+
+        // The foot, from the window's bottom: a row of buttons on the tabs' grid, the button that tries the
+        // map, the map's name and whether it is saved.
+        constexpr int kFootHeight = 118;
+        constexpr int kTryY = 40;
+        constexpr int kTryHeight = 30;
         constexpr int kFootNameY = kFootHeight - 40;
         constexpr int kFootStateY = kFootHeight - 22;
 
-        constexpr ui::Box footButton(int x) {
-            return {x, 0, 30, 26};
+        ui::Box footButton(int column) {
+            ui::Box box = tabInRow(column);
+            box.y = 0;
+            return box;
         }
 
         ui::ControlId addStonePanel(ui::UiTree& tree) {
@@ -51,10 +59,11 @@ namespace kr::game {
         : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)), m_terrain(tree, context),
           m_town(tree, context), m_players(tree, context), m_menu(tree, context), m_selection(tree, context),
           m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
-          m_undo(tree.addButton(footButton(9), editorIcon(tree, EditorIcon::Undo), m_foot)),
-          m_redo(tree.addButton(footButton(41), editorIcon(tree, EditorIcon::Redo), m_foot)),
-          m_checks(tree, m_foot, footButton(113), context), m_layers(tree, m_foot, footButton(81), context),
-          m_try(tree.addButton(footButton(159), editorIcon(tree, EditorIcon::Try), m_foot)),
+          m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
+          m_redo(tree.addButton(footButton(1), tree.gui(kRedoSprite), m_foot)),
+          m_checks(tree, m_foot, footButton(3), context), m_layers(tree, m_foot, footButton(2), context),
+          m_try(tree.addGameButton({kGroupPageX, kTryY, ui::kSidePageWidth, kTryHeight},
+                                   context.ui.texts().text(data::kTextEditorTry), m_foot)),
           m_mapName(addFootLine(tree, kFootNameY, m_foot)),
           m_saveState(addFootLine(tree, kFootStateY, m_foot)), m_minimap(tree, m_backdrop.minimap, context),
           m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()),
@@ -64,7 +73,7 @@ namespace kr::game {
             const auto index = static_cast<std::size_t>(i);
             ui::Box box = tabInRow(i);
             box.y = 0;
-            m_tabs[index] = addChoiceButton(tree, box, editorIcon(tree, kTabIcons[index]), m_tabRow);
+            m_tabs[index] = tree.addButton(box, tree.gui(kTabSprites[index]), m_tabRow);
             tree.control(m_tabs[index]).hint = context.ui.texts().text(kTabHints[index]);
         }
         tree.control(m_undo).hint = context.ui.texts().text(kUndoText);
