@@ -4,6 +4,7 @@ kr_add_module(render
         src/gl_program.cpp
         src/map_draw_renderer.cpp
         src/map_object_layer.cpp
+        src/screenshot.cpp
         src/sprite_atlas_gl.cpp
         src/sprite_renderer.cpp
         src/terrain_appearance.cpp
@@ -16,3 +17,5 @@ kr_add_module(render
         src/ui_draw_list.cpp
         src/ui_renderer.cpp
         src/world_sprite_layer.cpp)
+
+target_link_libraries(kr_render PRIVATE thirdparty::stb_image_write)

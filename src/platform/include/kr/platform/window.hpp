@@ -90,7 +90,10 @@ namespace kr::platform {
         // The system's display scale of the monitor the window is on (1.5 for Windows' 150%), horizontal.
         [[nodiscard]] float contentScale() const noexcept;
         void setTitle(std::string_view title);
-        void swapBuffers() noexcept;
+        void swapBuffers();
+        // `handler` is called at the start of each swapBuffers, while the drawn frame is still in the back
+        // buffer; an empty one turns it off.
+        void setPresentHandler(std::function<void()> handler);
         // The smallest size the user can drag the window to, in screen coordinates.
         void setMinimumSize(int width, int height) noexcept;
         // Waits for the display's refresh (true, the state at creation) or presents at once.

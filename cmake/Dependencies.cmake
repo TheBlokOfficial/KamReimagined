@@ -112,6 +112,23 @@ add_library(kr_glad STATIC ${kr_glad_dir}/src/gl.c)
 add_library(thirdparty::glad ALIAS kr_glad)
 target_include_directories(kr_glad SYSTEM PUBLIC ${kr_glad_dir}/include)
 
+# stb (stb_image_write for the game's screenshots, stb_image for tests). stb has no release tags, so the
+# archive is pinned to a commit and verified by hash. Each implementation is compiled once, in its own target
+# without our warning flags.
+FetchContent_Declare(stb
+    URL      https://github.com/nothings/stb/archive/2c980bb59875b0d32144a71867fbdebb2f77cd20.tar.gz
+    URL_HASH SHA256=9A955B1B49A4410088A2E0EE2A9C057C3C907D0C1D75454144CB980ACA0BA515
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR kr-sources-only)
+FetchContent_MakeAvailable(stb)
+
+set(kr_stb_image_write_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_stb_image_write/stb_image_write_impl.c)
+file(CONFIGURE OUTPUT ${kr_stb_image_write_impl}
+    CONTENT "#define STB_IMAGE_WRITE_IMPLEMENTATION\n#include <stb_image_write.h>\n")
+add_library(kr_stb_image_write STATIC ${kr_stb_image_write_impl})
+add_library(thirdparty::stb_image_write ALIAS kr_stb_image_write)
+target_include_directories(kr_stb_image_write SYSTEM PUBLIC ${stb_SOURCE_DIR})
+
 if(KR_BUILD_TESTS)
     set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
     set(CATCH_INSTALL_EXTRAS OFF CACHE BOOL "" FORCE)
@@ -129,16 +146,7 @@ if(KR_BUILD_TESTS)
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     include(Catch)
 
-    # stb_image (tests only): decodes reference PNGs exported by KaM Remake. stb has no release tags,
-    # so the archive is pinned to a commit and verified by hash. The implementation is compiled once,
-    # in its own target without our warning flags.
-    FetchContent_Declare(stb
-        URL      https://github.com/nothings/stb/archive/2c980bb59875b0d32144a71867fbdebb2f77cd20.tar.gz
-        URL_HASH SHA256=9A955B1B49A4410088A2E0EE2A9C057C3C907D0C1D75454144CB980ACA0BA515
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-        SOURCE_SUBDIR kr-sources-only)
-    FetchContent_MakeAvailable(stb)
-
+    # stb_image (tests only): decodes reference PNGs exported by KaM Remake.
     set(kr_stb_image_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_stb_image/stb_image_impl.c)
     file(CONFIGURE OUTPUT ${kr_stb_image_impl}
         CONTENT "#define STB_IMAGE_IMPLEMENTATION\n#include <stb_image.h>\n")

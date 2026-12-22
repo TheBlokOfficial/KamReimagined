@@ -28,6 +28,9 @@ namespace kr::game {
     struct ApplicationOptions {
         // --frames N: quit with exit code 0 after N rendered frames (smoke tests, CI).
         std::optional<std::int64_t> maxFrames;
+        // --screenshot <file.png>: the last of the --frames N frames is also written to this file, at the
+        // framebuffer's size; the exit code is 1 when it cannot be. Empty = none. Needs --frames.
+        std::filesystem::path screenshotPath;
         // --seed N: the match seed behind every random stream of the simulation (ADR-0002 point 5). Without
         // it the game draws one when the mission starts and prints it, so --seed replays that run. A lobby
         // match takes the room's seed; there --seed is the room's entropy, so the same lobby history under
@@ -99,7 +102,7 @@ namespace kr::game {
 
     // One-line usage text for error messages.
     inline constexpr std::string_view kCommandLineUsage =
-        "usage: kam_reimagined [--frames N] [--seed N] "
+        "usage: kam_reimagined [--frames N [--screenshot <file.png>]] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json> | "
         "--editor <file.map | map dir | new [--map-size N|WxH]>] "
         "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] [--gizmo[=id,...]] "
