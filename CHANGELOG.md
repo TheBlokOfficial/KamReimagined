@@ -21,6 +21,8 @@ until the first complete public release; the version lives in the top-level `pro
 - The map editor's Players page sets up each player: human or computer, team, colour and start (a flag on the map shows it), and removes a player with their houses and units; Ctrl+Z brings them back.
 - The map editor shapes the land: on the Height page the player raises and lowers, flattens, smooths or sets a fixed height while holding the mouse button, with a chosen brush size and shape, slope and speed; the right button reverses raising and lowering.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
+- In the map editor group flags wave like the house flags.
+- Opening a map in the editor shows the loading page.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.
 - A player who took their hand back in a resumed multiplayer save is no longer reported as having left the match.

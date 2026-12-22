@@ -98,6 +98,12 @@ namespace {
 
     const kr::menu::CampaignRef kCampaign{.id = "tsk", .mission = 2};
 
+    // Opens the editor and lets the frame after its loading page build it.
+    void openEditor(FakeRun& run) {
+        CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+        CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
+    }
+
     Log endOf(MatchExit exit, MatchResult result = MatchResult::Quit, bool toCampaign = false) {
         FakeRun run;
         run.startMatch();
@@ -180,7 +186,10 @@ TEST_CASE("A failed launch reports on the top screen and pops nothing", "[game][
 TEST_CASE("The editor opens over the menu and closing it uncovers the menu", "[game][screen-flow]") {
     FakeRun run;
     CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
-    CHECK(run.log == Log{"makeEditor a.map"});
+    CHECK(run.log == Log{"menu loading"});
+    CHECK(run.stack.size() == 1);
+    CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
+    CHECK(run.log == Log{"menu loading", "makeEditor a.map"});
     CHECK(run.stack.size() == 2);
     CHECK(&run.stack.top() != run.menuScreen);
     CHECK_FALSE(run.flow.apply(Transition::closeEditor(), std::nullopt));
@@ -192,7 +201,7 @@ TEST_CASE("The editor opens over the menu and closing it uncovers the menu", "[g
 TEST_CASE("Quick play launches above the editor and every end returns to it", "[game][screen-flow]") {
     const MatchExit exit{.origin = MatchOrigin::Editor, .campaign = {}};
     FakeRun run;
-    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    openEditor(run);
     Screen* editor = &run.stack.top();
     kr::content::MatchRequest request;
     request.mapPath = "a.map";
@@ -218,7 +227,7 @@ TEST_CASE("Quick play launches above the editor and every end returns to it", "[
 
 TEST_CASE("A failed Quick play or Restart shows its error on the editor", "[game][screen-flow]") {
     FakeRun run;
-    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    openEditor(run);
     run.launchWorks = false;
 
     run.log.clear();
@@ -291,7 +300,7 @@ TEST_CASE("The latch keeps the first end, and a session end replaces a player's"
 
 TEST_CASE("Closing the editor after a save reads the maps again", "[game][screen-flow]") {
     FakeRun run;
-    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    openEditor(run);
     run.log.clear();
     CHECK_FALSE(run.flow.apply(Transition::closeEditor(true), std::nullopt));
     CHECK(run.log.back() == "reloadMaps");

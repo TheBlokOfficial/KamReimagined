@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 
 namespace kr::game {
 
@@ -65,18 +66,26 @@ namespace kr::game {
                                                const std::string& loadingTitle = {});
         // The next None launches it, so the frame between draws the loading page.
         void queue(MatchSource source);
-        // A launch is queued.
+        // A launch or an editor's map is queued.
         [[nodiscard]] bool launching() const noexcept { return m_pending.has_value(); }
-        // Drops the queued launch.
+        // Drops what is queued.
         void cancel() noexcept { m_pending.reset(); }
 
     private:
+        // The map the editor on top asked for in place of its own.
+        struct EditorMap {
+            menu::EditorSource source;
+        };
+        // A match, a new editor on a map, or another map for the editor.
+        using Pending = std::variant<MatchSource, menu::EditorSource, EditorMap>;
+
         void endMatch(const Transition& transition, const std::optional<MatchExit>& match);
         void launchPending();
+        void launchMatch(MatchSource source);
 
         ScreenStack& m_stack;
         FlowActions& m_actions;
-        std::optional<MatchSource> m_pending; // built once the loading page was drawn
+        std::optional<Pending> m_pending; // built once the loading page was drawn
     };
 
 }
