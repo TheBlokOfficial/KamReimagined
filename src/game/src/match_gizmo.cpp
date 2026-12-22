@@ -17,6 +17,16 @@ namespace kr::game {
 
     }
 
+    MinimapTint gizmoMinimapTint(const gizmo::Registry* registry, const gizmo::Source& source,
+                                 bool multiplayer) {
+        if (registry == nullptr || multiplayer) {
+            return {};
+        }
+        return [registry, source](sim::TilePos tile) {
+            return gizmo::composeMinimapTile(*registry, source, tile);
+        };
+    }
+
     std::unique_ptr<MatchGizmo> MatchGizmo::create(std::span<const std::string> ids, core::Logger& log) {
         render::MapDrawRendererCreateResult created = render::MapDrawRenderer::create();
         if (!created.ok()) {

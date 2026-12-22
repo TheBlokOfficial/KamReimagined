@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -53,6 +54,32 @@ TEST_CASE("walk areas and blocked diagonals follow the passability cache", "[giz
     CHECK(std::ranges::all_of(diagonals.marks, [](const kr::render::MapMark& mark) {
         return mark.at == kr::render::MapPoint{2 * 256, 3 * 256};
     }));
+}
+
+TEST_CASE("a minimap tile takes only the layers that belong on a minimap", "[gizmo]") {
+    class Solid final : public kr::gizmo::Layer {
+    public:
+        Solid(std::string_view id, bool minimap, kr::render::Rgba8 colour)
+            : m_info{id, id, "test", kr::gizmo::kNeedsTerrain, minimap}, m_colour(colour) {}
+        const kr::gizmo::LayerInfo& info() const noexcept override { return m_info; }
+        kr::render::Rgba8 tileColour(const kr::gizmo::Source&, kr::sim::TilePos) const override {
+            return m_colour;
+        }
+
+    private:
+        kr::gizmo::LayerInfo m_info;
+        kr::render::Rgba8 m_colour;
+    };
+    constexpr kr::render::Rgba8 kShown{200, 0, 0, 100};
+    constexpr kr::render::Rgba8 kKeptOff{0, 200, 0, 255};
+    kr::gizmo::Registry registry;
+    registry.add(std::make_unique<Solid>("shown", true, kShown));
+    registry.add(std::make_unique<Solid>("kept_off", false, kKeptOff));
+    registry.setEnabled("shown", true);
+    registry.setEnabled("kept_off", true);
+    const kr::sim::Terrain terrain(4, 4);
+
+    CHECK(kr::gizmo::composeMinimapTile(registry, {&terrain, nullptr, nullptr}, {0, 0}) == kShown);
 }
 
 TEST_CASE("the terrain layers read tiles and vertices", "[gizmo]") {

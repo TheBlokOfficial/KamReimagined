@@ -225,9 +225,8 @@ editor.md.
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
 
-**Notes for G4.** The minimap
-needs the same multiplayer gate, and `composeTile` blends every enabled layer, so G4 adds the filter by
-`LayerInfo::minimap`.
-
 **Notes for C3.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
-`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box.
+`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. A legend is
+shown only for an enabled layer: with every legend shown the panel is about 550 UI pixels high, too much for the editor's
+box over an 800x768 map. The minimap tint is `gizmo::composeMinimapTile`, the composition of the `LayerInfo::minimap`
+layers.

@@ -5,12 +5,14 @@
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/tile_look.hpp>
+#include <kr/render/map_draw_list.hpp>
 #include <kr/sim/fog.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -158,6 +160,14 @@ namespace kr::game {
     // Sets the pixels outside the drawn area (the bands) to transparent black.
     void clearBands(std::vector<std::uint8_t>& image, const MinimapFit& fit);
 
+    // A translucent colour over a tile, straight alpha; a == 0 leaves the tile as it is.
+    using MinimapTint = std::function<render::Rgba8(sim::TilePos)>;
+
+    // Blends `tint` once over every pixel of the drawn area that a tinted tile covers. Where several tiles
+    // share a pixel, the last tinted one in row order gives the colour, so a lone tile is not lost.
+    void paintTint(std::vector<std::uint8_t>& image, const MinimapFit& fit, std::int32_t mapWidth,
+                   std::int32_t mapHeight, const MinimapTint& tint);
+
     // What a rebuilt image depends on besides the 10-tick timer.
     struct MinimapRebuildKey {
         std::uint32_t tickBucket = 0; // tickCount() / 10
@@ -167,6 +177,7 @@ namespace kr::game {
         std::int32_t windowWidth = 0;
         std::int32_t windowHeight = 0;
         std::int32_t imageSize = 0;
+        std::uint32_t tintRevision = 0; // changes with what the tint shows; 0 without one
         friend bool operator==(const MinimapRebuildKey&, const MinimapRebuildKey&) = default;
     };
 
@@ -179,10 +190,11 @@ namespace kr::game {
         [[nodiscard]] bool needsRebuild(const MinimapRebuildKey& key) const noexcept;
 
         // Rebuilds the fit (the whole map) and the image; `seen` is the hand's view of the terrain, `looks`
-        // the tile looks the main view draws for it, `playerColors` the flag colour by hand.
+        // the tile looks the main view draws for it, `playerColors` the flag colour by hand. `tint`, unless
+        // empty, goes over everything, fogged tiles included.
         void rebuild(const sim::World& world, const sim::TerrainView& seen,
                      std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
-                     std::span<const data::Rgb8> playerColors);
+                     std::span<const data::Rgb8> playerColors, const MinimapTint& tint = {});
 
         // Which object layers the next rebuild paints (kMinimap* flags).
         void setLayers(std::uint8_t layers) noexcept { m_layers = layers; }
