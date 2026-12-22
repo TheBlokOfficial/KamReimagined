@@ -5,6 +5,7 @@
 #include "guest_start.hpp"
 #include "join_text.hpp"
 #include "map_path.hpp"
+#include "match_saver.hpp"
 #include "speech_locale.hpp"
 
 #include <kr/ai/classic_controller.hpp>
@@ -13,7 +14,6 @@
 #include <kr/content/scenario.hpp>
 #include <kr/content/start_snapshot.hpp>
 #include <kr/content/world_assembly.hpp>
-#include <kr/core/state_hasher.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/house_work_sounds.hpp>
@@ -31,7 +31,6 @@
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
-#include <kr/sim/world_save.hpp>
 
 #include <algorithm>
 #include <array>
@@ -188,33 +187,6 @@ namespace kr::game {
 
         std::string engineTitle() {
             return std::string(core::engineName());
-        }
-
-        // The Load page's version column: short, as the column is narrow.
-        std::string buildId() {
-            const core::Version version = core::engineVersion();
-            return std::to_string(version.major) + "." + std::to_string(version.minor) + "." +
-                   std::to_string(version.patch);
-        }
-
-        // `base` with the running match's world, history and session state as they are now, without its
-        // turns.
-        content::SaveFile matchSave(content::SaveFile base, const GameSession& session,
-                                    const Camera& camera) {
-            content::SaveFile save = std::move(base);
-            save.header.buildId = buildId(); // also for a resumed save: the build that wrote this file
-            save.header.saveTime = std::chrono::duration_cast<std::chrono::seconds>(
-                                       std::chrono::system_clock::now().time_since_epoch())
-                                       .count();
-            save.header.gameTicks = session.world().tickCount();
-            save.session.camera = {.centreX = camera.centreX, .centreY = camera.centreY, .zoom = camera.zoom};
-            save.startSnapshot = session.startSnapshot();
-            save.commandLog = session.commandLog();
-            save.world = sim::saveWorld(session.world());
-            save.controllers = session.savedControllers();
-            save.session.deletedMessages = session.deletedMessages();
-            storeNotices(session.notices(), save.session);
-            return save;
         }
 
     }
@@ -389,6 +361,7 @@ namespace kr::game {
             }
         }
         Transition transition = m_stack.top().frame();
+        applySaveEvents();
         if (m_match && !waiting) {
             // The posts the player entered this frame go to the room like the lobby's.
             for (ChatAction& post : m_match->takeChatPosts()) {
@@ -1137,6 +1110,7 @@ namespace kr::game {
             if (const std::string name(kPausedSaveName); !m_match->saveNamed(name)) {
                 m_log.log(core::LogLevel::Warning, "cannot write the save {}", name);
             }
+            applySaveEvents(); // before the match closes
             return Transition::returnToLobby({});
         }
         passTurnsToMatch();
@@ -1150,6 +1124,7 @@ namespace kr::game {
         const auto* error = std::get_if<GuestMatchError>(&update);
         if (linkLost || (error != nullptr && *error == GuestMatchError::HostQuit)) {
             m_match->autosaveNow();
+            applySaveEvents(); // the match may close before it runs another frame
         }
         if (error != nullptr) {
             std::string text = guestMatchErrorText(m_ui->texts(), *error, m_remote->hostName());
@@ -1207,23 +1182,9 @@ namespace kr::game {
     void Shell::reportDesync(const net::DesyncNotice& notice) {
         logDesync(notice);
         m_match->showDesync(notice,
-                            [this, tick = notice.ticks](const GameSession& session, const Camera& camera) {
-                                return writeDiagnostic(tick, session, camera);
+                            [match = m_match, tick = notice.ticks](const GameSession&, const Camera&) {
+                                return match->writeDiagnostic(tick);
                             });
-    }
-
-    std::string Shell::writeDiagnostic(std::uint64_t desyncTick, const GameSession& session,
-                                       const Camera& camera) {
-        const DiagnosticSaveResult written = writeDiagnosticSave(
-            m_paths.savesDir, desyncTick,
-            matchSave(m_saveTemplate ? *m_saveTemplate : m_diagnosticBase, session, camera));
-        if (!written.error.empty()) {
-            m_log.log(core::LogLevel::Error, "cannot write the diagnostic save {}: {}", written.path.string(),
-                      written.error);
-            return {};
-        }
-        m_log.log(core::LogLevel::Info, "diagnostic save of the desync written to {}", written.path.string());
-        return written.path.string();
     }
 
     void Shell::remoteLobbyFrame() {
@@ -1378,6 +1339,7 @@ namespace kr::game {
             m_router->failReturnVote();
             return;
         }
+        applySaveEvents(); // before the match closes
         endIntoLobby({.saveName = name, .tick = m_match->worldTick()});
     }
 
@@ -1455,74 +1417,25 @@ namespace kr::game {
         m_menu->showOptions();
     }
 
-    const std::filesystem::path& Shell::saveDirectory(const GameSession& session) const noexcept {
-        return session.isNetworkMatch() ? m_paths.savesMpDir : m_paths.savesDir;
-    }
-
-    bool Shell::saveAs(const std::string& name, GameSession& session, const Camera& camera) {
-        content::SaveFile save = currentSave(session, camera);
-        save.session.lastSaveName = name;
-        if (!writeNamedSave(saveDirectory(session), name, save)) {
-            m_log.log(core::LogLevel::Warning, "cannot write the save {}", name);
-            return false;
-        }
-        if (m_menu && !session.isNetworkMatch()) {
-            m_menu->setLastSave(name);
-        }
-        if (session.isNetworkMatch()) {
-            refreshLobbySaves();
-        }
-        return true;
-    }
-
-    void Shell::autosave(GameSession& session, const Camera& camera) {
-        if (!m_settings.gameplay.autosave) {
-            return; // read at call time: the settings form can switch it during the match
-        }
-        const std::filesystem::path& directory = saveDirectory(session);
-        if (!writeAutosave(directory, currentSave(session, camera))) {
-            m_log.log(core::LogLevel::Warning, "cannot write an autosave to {}", directory.string());
-        } else if (session.isNetworkMatch()) {
-            refreshLobbySaves();
-        }
-    }
-
-    // The running match from m_saveTemplate as it is now; the template already holds the rows of the saved
-    // hands nobody took at a resume.
-    content::SaveFile Shell::currentSave(GameSession& session, const Camera& camera) const {
-        // The saved world owns turn T, so the hash and turns block must both come after the seal.
-        session.sealForSave();
-        content::SaveFile save = matchSave(*m_saveTemplate, session, camera);
-        save.turns = session.savedTurns();
-        if (const auto& start = session.networkStart()) {
-            content::SaveNetMatch& match = save.session.netMatch;
-            match.mapKey = start->mapKey;
-            match.mapHash = start->mapHash;
-            match.speedTenths = start->speedTenths;
-            core::StateHasher hasher;
-            session.world().hashState(hasher);
-            match.stateHash = hasher.value();
-            for (const net::MatchStartSlot& slot : start->slots) {
-                if (slot.kind == net::LobbySlotKind::Human) {
-                    match.hands.push_back(
-                        {.hand = slot.hand,
-                         .location = slot.location,
-                         .team = slot.team,
-                         .color = slot.color,
-                         .name = slot.name,
-                         .inMatch = session.world().handOutcome(slot.hand) == sim::HandOutcome::Playing &&
-                                    !session.handDeparted(slot.hand)});
-                }
-            }
-        }
-        return save;
-    }
-
     void Shell::installMatch() {
         if (!m_pendingMatch) {
             return;
         }
         m_stack.push(std::move(m_pendingMatch));
+        applySaveEvents(); // the autosave made while the match opened
+    }
+
+    void Shell::applySaveEvents() {
+        if (m_match == nullptr) {
+            return;
+        }
+        const SaveEvents events = m_match->takeSaveEvents();
+        if (events.lastSaveName && m_menu) {
+            m_menu->setLastSave(*events.lastSaveName);
+        }
+        if (events.lobbySavesChanged) {
+            refreshLobbySaves();
+        }
     }
 
     void Shell::closeMatch() {
@@ -1532,8 +1445,6 @@ namespace kr::game {
         if (shown && m_menu) {
             m_stack.pop();
         }
-        m_saveTemplate.reset();
-        m_diagnosticBase = {};
         if (!m_menu) {
             openMenu(); // the match came from the command line; the menu takes its place on the stack
         }
@@ -1916,17 +1827,19 @@ namespace kr::game {
         if (!guest && !networkStart) {
             m_chatLog.clear();
         }
-        m_diagnosticBase = {};
+        // The header and session of a match without a save template: its diagnostic save, written on a
+        // desync, carries them.
+        content::SaveFile diagnosticBase;
         if (!m_saveTemplate) {
             // Before the session takes the world and look. The mission mode is not known here and stays the
             // default; it only labels the Load page's entry.
-            content::SaveHeader& header = m_diagnosticBase.header;
+            content::SaveHeader& header = diagnosticBase.header;
             header.rulesFingerprint = m_rulesFingerprint.value_or(0);
             header.mapName =
                 description.empty() ? std::filesystem::path(missionPath).stem().string() : description;
             header.mapPath = storeMapPath(missionPath, mapRoots(m_paths));
             header.localHand = localHand;
-            content::SaveSession& saved = m_diagnosticBase.session;
+            content::SaveSession& saved = diagnosticBase.session;
             saved.playerColors = playerColors;
             saved.look = look;
             saved.seed = world.seed();
@@ -1972,32 +1885,30 @@ namespace kr::game {
         // A new match brings its mission's controllers, a loaded one its saved ones made again; a loaded
         // match must not rerun the start pass.
         session.setControllers(std::move(controllers), !restored);
-        const std::filesystem::path matchSaveDirectory = saveDirectory(session); // before the session moves
-        m_pendingMatch = std::make_unique<MatchScreen>(
-            MatchHost{m_window,
-                      m_clock,
-                      m_title,
-                      m_ui ? &*m_ui : nullptr,
-                      {.terrainEditor = m_options.terrainEditor},
-                      m_assets.minimapSettings,
-                      m_assets.minimapColours,
-                      m_assets.kindWater,
-                      m_soundDirector ? &*m_soundDirector : nullptr,
-                      m_saveTemplate ? m_saveTemplate->header.mapName : description,
-                      missionTexts(missionPath),
-                      matchSaveDirectory,
-                      m_rulesFingerprint,
-                      m_saveTemplate ? m_saveTemplate->session.lastSaveName : std::string{},
-                      &m_settings},
-            std::move(session), inputOptions, description,
-            m_saveTemplate ? MatchScreen::Autosave([this](GameSession& running, const Camera& camera) {
-                autosave(running, camera);
-            })
-                           : MatchScreen::Autosave{},
-            m_saveTemplate
-                ? MatchScreen::SaveAs([this](const std::string& name, GameSession& running,
-                                             const Camera& camera) { return saveAs(name, running, camera); })
-                : MatchScreen::SaveAs{});
+        const std::string mapName = m_saveTemplate ? m_saveTemplate->header.mapName : description;
+        auto saver = std::make_unique<MatchSaver>(std::exchange(m_saveTemplate, std::nullopt),
+                                                  std::move(diagnosticBase), m_paths.savesDir,
+                                                  m_paths.savesMpDir, m_settings.gameplay, m_log);
+        // Read before the session and the saver move.
+        const std::filesystem::path saveDirectory = saver->directory(session);
+        const std::string lastSaveName = saver->lastSaveName();
+        m_pendingMatch =
+            std::make_unique<MatchScreen>(MatchHost{m_window,
+                                                    m_clock,
+                                                    m_title,
+                                                    m_ui ? &*m_ui : nullptr,
+                                                    {.terrainEditor = m_options.terrainEditor},
+                                                    m_assets.minimapSettings,
+                                                    m_assets.minimapColours,
+                                                    m_assets.kindWater,
+                                                    m_soundDirector ? &*m_soundDirector : nullptr,
+                                                    mapName,
+                                                    missionTexts(missionPath),
+                                                    saveDirectory,
+                                                    m_rulesFingerprint,
+                                                    lastSaveName,
+                                                    &m_settings},
+                                          std::move(session), inputOptions, description, std::move(saver));
         m_match = m_pendingMatch.get();
         m_hostDropped = 0;
         m_hostDelay = std::max<std::uint32_t>(inputDelay, 1);

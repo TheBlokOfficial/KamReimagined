@@ -374,6 +374,7 @@ kr_add_tests(game
         game/projectile_sprites_test.cpp
         game/unit_sprites_test.cpp
         game/autosave_test.cpp
+        game/match_saver_test.cpp
         game/alert_tracker_test.cpp
         game/seen_view_test.cpp
         game/minimap_test.cpp

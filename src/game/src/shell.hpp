@@ -130,11 +130,6 @@ namespace kr::game {
         void logDesync(const net::DesyncNotice& notice);
         // Logs the desync and freezes the match on it, which writes the diagnostic save of its first one.
         void reportDesync(const net::DesyncNotice& notice);
-        // Writes the frozen match as the diagnostic save of the desync at `desyncTick` and logs where, or why
-        // it failed; the file's path, empty on failure. The world is saved as it stands, unsealed, so its
-        // state is the one the last tick's hash described.
-        [[nodiscard]] std::string writeDiagnostic(std::uint64_t desyncTick, const GameSession& session,
-                                                  const Camera& camera);
         // Loads the host's `snapshot` of the running start and builds its match, which runs from MatchBegin
         // on under the host's turns, then tells the host it loaded; a failure is logged and reported to the
         // host instead, which abandons the start.
@@ -199,14 +194,8 @@ namespace kr::game {
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         // Puts the match enterMatch() built on the screen stack; nothing when none waits for that.
         void installMatch();
-        // Directory used by the running match's Save page and its writes.
-        [[nodiscard]] const std::filesystem::path& saveDirectory(const GameSession& session) const noexcept;
-        // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
-        void autosave(GameSession& session, const Camera& camera);
-        // The Save page's request: the running match as `<savesDir>/<name>.krsave`.
-        [[nodiscard]] bool saveAs(const std::string& name, GameSession& session, const Camera& camera);
-        // Seals the session's intents in flight into its world first (GameSession::sealForSave()).
-        [[nodiscard]] content::SaveFile currentSave(GameSession& session, const Camera& camera) const;
+        // Passes what the match's saves changed to the menu and the lobby's save list.
+        void applySaveEvents();
         void openMenu();
         [[nodiscard]] bool playerMode() const;
         void applyAudio(const data::AudioSettings& audio);
@@ -312,13 +301,11 @@ namespace kr::game {
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;
-        // What a save of the running match carries besides its world, snapshot, log, time and camera: the
-        // header and session as the match was built (look, colours, map name, mode, seed, hand), which
-        // nothing else keeps. Empty: the match is not saved (command-line or silent start, no fingerprint).
+        // What a save of the match being built carries besides its world, snapshot, log, time and camera:
+        // the header and session as the match was built (look, colours, map name, mode, seed, hand), which
+        // nothing else keeps. Empty: that match is not saved (command-line or silent start, no fingerprint).
+        // enterMatch() hands it to the match's saver.
         std::optional<content::SaveFile> m_saveTemplate;
-        // The header and session of a match without m_saveTemplate, built from what enterMatch() knows: its
-        // diagnostic save, written on a desync, carries them.
-        content::SaveFile m_diagnosticBase;
     };
 
 }
