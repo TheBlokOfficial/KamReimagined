@@ -461,6 +461,9 @@ namespace kr::game {
             session.restoreGuestInbox(std::move(*build.guestInbox));
         }
         session.setPlayerColors(build.playerColors);
+        if (gizmoAllowed(context.options.gizmo, context.options.playerBuild, guest, startSlots)) {
+            session.setGizmo(MatchGizmo::create(context.options.gizmoLayers, context.log));
+        }
         if (build.driver) {
             session.setScenarioDriver(std::move(build.driver));
         }
@@ -582,6 +585,10 @@ namespace kr::game {
         // An edit goes straight into the local world, past the host's turns, so with other machines in the
         // match it would desync them.
         return flag && !guest && startSlots <= 1 && inputDelay == 1;
+    }
+
+    bool gizmoAllowed(bool flag, bool playerBuild, bool guest, std::size_t startSlots) {
+        return flag && !playerBuild && !guest && startSlots <= 1;
     }
 
     content::SaveFile makeSaveTemplate(const TemplateInput& input) {

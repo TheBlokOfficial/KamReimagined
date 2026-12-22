@@ -84,7 +84,8 @@ namespace kr::game {
         platform::Clock& clock;
         TitleStats& title;
         GameUi* ui; // null: a UI file is missing
-        // scenarioPath, matchSeed, hand, terrainEditor, mapSeed and smoothUnits are read.
+        // scenarioPath, matchSeed, hand, terrainEditor, mapSeed, smoothUnits, gizmo, gizmoLayers and
+        // playerBuild are read.
         const ApplicationOptions& options;
         data::Settings& settings; // live
     };
@@ -147,6 +148,11 @@ namespace kr::game {
     // in the match (`guest`, `startSlots` of a hosted start, 0 without one) and the input delay is 1 tick.
     [[nodiscard]] bool terrainEditorAllowed(bool flag, bool guest, std::size_t startSlots,
                                             std::uint32_t inputDelay);
+
+    // Whether this match may have debug layers: they were asked for (`flag`), this is a developer build and
+    // no other machine is in the match (`guest`, `startSlots` of a hosted start, 0 without one). They show
+    // what the fog hides, so no player of a shared match may have them.
+    [[nodiscard]] bool gizmoAllowed(bool flag, bool playerBuild, bool guest, std::size_t startSlots);
 
     // What a new match's saves record about how it was started.
     struct TemplateInput {

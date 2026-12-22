@@ -1,5 +1,5 @@
 kr_add_module(game
-        DEPS core platform data sim content render ui menu audio ai host net
+        DEPS core platform data sim content render gizmo ui menu audio ai host net
         SOURCES
         src/alert_tracker.cpp
         src/application.cpp
@@ -29,6 +29,7 @@ kr_add_module(game
         src/lan_room.cpp
         src/lobby_session.cpp
         src/map_path.cpp
+        src/match_gizmo.cpp
         src/match_launcher.cpp
         src/match_pacer.cpp
         src/match_saver.cpp

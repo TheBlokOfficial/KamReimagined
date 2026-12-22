@@ -236,6 +236,27 @@ TEST_CASE("parseCommandLine reads --lang, --hand and --terrain-editor", "[game][
     CHECK(parse({"--hand", "0"}).options.hand == 0);
 }
 
+TEST_CASE("parseCommandLine reads --gizmo and its layer ids", "[game][cli]") {
+    CHECK_FALSE(parse({}).options.gizmo);
+
+    const auto bare = parse({"--gizmo"});
+    REQUIRE(bare.ok());
+    CHECK(bare.options.gizmo);
+    CHECK(bare.options.gizmoLayers.empty());
+
+    const auto named = parse({"--gizmo=passability.walk,passability.fish"});
+    REQUIRE(named.ok());
+    CHECK(named.options.gizmo);
+    CHECK(named.options.gizmoLayers == std::vector<std::string>{"passability.walk", "passability.fish"});
+
+    for (const std::string_view bad : {"--gizmo=", "--gizmo=passability.walk,", "--gizmo=walk"}) {
+        INFO(bad);
+        const auto result = parse({bad});
+        CHECK_FALSE(result.ok());
+        CHECK(result.error.find("passability.walk_road") != std::string::npos);
+    }
+}
+
 TEST_CASE("parseCommandLine rejects a bad --lang and --hand", "[game][cli]") {
     CHECK_FALSE(parse({"--lang"}).ok());
     CHECK_FALSE(parse({"--lang", ""}).ok());
