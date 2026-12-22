@@ -190,6 +190,14 @@ files. The generator makes the ground and the mountain apart and writes their su
 **What reads them in a match.** Mining, at vertices that touch a stone or coal tile, and the renderer, which reads
 `ground` under the last stone piece. No other write maintains them, so F5 changes nothing in `setHeight`, `setKind`, roads or houses.
 
+**Vertex kinds of Remake maps.** About half of the installed Remake-format maps store kinds in an older numbering
+without `SnowOnGrass`, so every kind from it on is one too low (an iron mountain reads as `GoldMount`), and resaved maps
+mix both. With `tiles.json` at hand `loadOriginalMap` repairs this per vertex: a kind from `SnowOnGrass` on is raised by
+one when a tile picture around the vertex (base or layer corner) shows the next kind and none shows the stored one. A
+vertex no picture speaks for follows the majority of its decided neighbours of the same stored kind, ring by ring; a tie
+or no such neighbour keeps the stored kind. `Custom` and KaM-format files are left as read. Copies saved as `.krmap`
+before the repair keep their kinds.
+
 **Import of Remake maps (once, in `loadOriginalMap`).** One scratch run gives both arrays: mine all stone of a scratch
 `TerrainState` by the quarrying rule of the original (flatten after every unit, ground from the tile south), rows from south to north, columns from west to east, each tile until spent.
 Then every vertex that touched a stone tile gets `ground` = scratch kind and `target` = scratch height; a vertex that
