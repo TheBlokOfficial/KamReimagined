@@ -30,12 +30,11 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   tricks).
 - The game's panels are reused: the build panel places a finished house instead of a plan, units and groups are
   placed at once.
-- Brush ideas: terrain kind with automatic transitions; height raise, lower, flatten, smooth; region or biome;
-  deposit; forest with density; object; barrier zone.
+- Scope, decided on 2026-12-22: the planned, deferred and rejected functions in [editor.md](editor.md#user-and-scope).
 
 ## Overlays (gizmo)
 
-- A separate `overlay` module without screens: layers read state only through views (`sim`, `ai`) and produce a
+- A separate module without screens (named `gizmo`, because "overlay" already means roads and dig stages): layers read state only through views (`sim`, `ai`) and produce a
   neutral draw list drawn on the map and the minimap; a small toggle widget any screen can host.
 - Hosts: the editor always; a match only behind a command-line flag (testing pathfinding and AI); replays and AI
   tournaments later; never in multiplayer. No separate developer tool window like Remake's.
@@ -45,6 +44,10 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
 ## Generator
 
 - A separate module; its output is a map document that opens in the editor.
+- Symmetry is an option of the generator, not of editing by hand. Iron and gold mines fit only south-facing mountain
+  feet, so a mirrored or rotated layout still has to give every player mine sites of their own.
+- Material for the design: [methods](../research/tech-stack/map-generation.md),
+  [measured hand-made maps](../research/tech-stack/map-statistics.md).
 - Composition first, noise only fills it in: a KaM map is an arena, so fairness and player layout come before terrain.
 - Stage idea: parameters (size, players, teams, symmetry, climate, water, resource richness, openness, seed); layout
   (start zones, region graph, paths, chokepoints, crossings); macro fields bound to the layout (temperature, moisture,

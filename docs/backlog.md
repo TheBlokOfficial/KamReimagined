@@ -6,13 +6,11 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 - **B-001** (2026-12-04) Woodcutter's cutting point: deferred by the owner on 2026-12-22, may never be added. [map](recon/gameplay-gaps-recon/map.md)
 - **B-002** (2026-11-03) Known bug left open at phase 2 close, March stalls: troops wait behind their mates and stand still before moving off when going round a mountain.
-  - Tests `march_column_pass` and `march_mountain_detour` (`knownBug`) pin the current behaviour.
+  - Tests `march_column_pass` and `march_mountain_detour` (`knownBug`) pin the current behaviour, but their deadlines are shorter than infantry can walk even on an empty map: re-base both from a metrics run first (tests only, ~200/30). A real excess remains at the one-wide pass, cause unknown. [diagnosis](recon/group-movement-recon/b002-diagnosis.md)
 - **B-003** (2026-11-03) Known bug left open at phase 2 close, archers keep shooting on retreat.
   - Campaign map 20, archers on a bridge about 8-10 tiles from enemy crossbowmen; after a march order to the rear some members stay and keep shooting (in a group of ~30 a few front-row archers shoot long after the rest left), while Remake stops every archer at once.
-  - Research says a forced march ends the fight (AF:390) and a walking shooter looks for no targets (M9).
-  - Likely causes: the idle scan or the 5-tick fight retry pulling the member back (enemy at 4-10.99), or the march order not replacing the shooting task.
-  - Scenario `archer_retreat` does not reproduce it in open field.
-  - Needs a "no new group projectiles" condition (`projectilesMin` must not grow after the order) and a bridge variant with returning fire requiring `inside` for all members by the deadline.
+  - Likely cause: one member still standing in range puts the enemy back on the group's list, and the group's help check pulls the marching members back to shoot. Scenario `archer_retreat` does not reproduce it in open field.
+  - Ready slice (~900/160): the "no new shots" condition and two bridge scenarios first, the fix only if one of them fails. [diagnosis and map](recon/archer-retreat-recon/diagnosis.md)
 
 - **B-084** (2026-12-10) Group movement slices deferred by the owner (work moves to phase 7 onward). Map: [mv2-map.md](recon/group-movement-recon/mv2-map.md).
   - MV2b2 (Sim, opus, 640/290): a group order starts by row from the front, one tick per row, not random ([ADR-0040](decisions/0040-group-movement-slot-claim-and-lanes.md) pt 2, owner 10.12). The row comes from the position at the order, the march direction rounded to 8 directions, one formation row is one start row (owner 10.12; add to ADR-0040 pt 2). The start peak is counted per row: the delay is saved (renamed `stormDelay`, save layout unchanged), with a save scenario at order tick +1, +2 and during the march; a unit already walking changes target at once.
@@ -45,18 +43,13 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-012** (2026-11-22) Brightness option: research what the value does to the image and add render support; left out of the phase 4 options. [ADR-0024](decisions/0024-main-menu.md)
   - Remake: 0..20, default 1.
   - Open: gamma or multiplier, which layers.
-- **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
 - **B-081** (2026-12-09) Script messages are missing from the message log; they arrive with the mission scripts after 1.0.
-- **B-080** (2026-12-09) Order rows (house order -/+ rows) change the amount only by click; add the mouse wheel and press-and-hold repeat.
-- **B-020** (2026-11-23) Single Map page: minimap preview of the selected map and the win/lose goal icons are missing, the space stays empty for now.
-  - Preview in Remake: at 4,332, 191x191, sepia, start-location markers that pick the location.
-  - Goal icons come from the `.dat`; goals need phase 4 research.
+- **B-080** (2026-12-09) Order rows (house order -/+ rows) change the amount only by click; add the mouse wheel and press-and-hold repeat (~600/110). [map](recon/ui-pack-recon/map.md)
+- **B-020** (2026-11-23) Single Map page: the win/lose goal icons are missing (~700/190). [map](recon/ui-pack-recon/map.md)
 - **B-023** (2026-12-04) Minimap roads in the owner's colour as Remake. [#66](design/deviations.md#d66)
-  - Remake: `KM_MinimapGame.pas:105-115`; no fields or vineyards, a road tile with a unit takes the unit's colour.
-  - The sim has no tile owner: needs a per-tile owner array set and cleared at ~8 road writes, saved and hashed with a save version bump, kept in fog memory.
-  - One sim slice of ~130-170 lines with the minimap read folded in.
+  - One ready slice (~1400/180): a per-tile road owner in sim and fog memory, with a save version bump. [map](recon/gameplay-gaps-recon/map.md)
   - Retires "roads without an owner" in #66; session 151 drew roads warm grey cobble (`assets_src/ui/minimap.json`) as the cheap fix.
-- **B-099** (2026-12-20) On launch the window shows a black frame before the loading screen; it should appear only once the textures for the loading screen or main menu are ready. Owner report, session 203.
+- **B-099** (2026-12-20) On launch the window shows a black frame before the loading screen; it should appear only once the textures for the loading screen or main menu are ready. Owner report, session 203. The window is shown before the loading page's textures exist; ready slice (~250/35). [map](recon/ui-pack-recon/map.md)
 
 ## Economy
 
@@ -77,9 +70,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-044** (2026-11-10) Scenarios #11 and #13-#20 from the scenario list; #1-#10 and #12 exist. [scenario-tests.md](design/scenario-tests.md#lista-scenariuszy)
 - **B-051** (2026-11-21) A state name for a unit (task, its phase, action) for debugging and an optional overlay.
   - Today reading what a unit does needs `action`, `task`, `insideHouse`, `home` and, for warriors, the `Group`.
-- **B-052** (2026-11-21) Hard-coded keys `"serf"`, `"builder"`, `"timber"`, `"stone"` in `sim/src/world.cpp` break the data rule and fail silently on a rename; give them roles in the data files.
-  - About :98 and :135.
-- **B-069** (2026-12-08) Rule constants kept in code (`kMaxWareOut`, dig/hit/field ticks, slope limits, assignment cost weights, beast age) move to data files when the code is touched (game data lives in data files).
+- **B-052** (2026-11-21) Hard-coded keys `"serf"`, `"builder"`, `"timber"`, `"stone"` in `sim/src/world.cpp` break the data rule and fail silently on a rename; give them roles in the data files (~900/190). [map](recon/data-rules-recon/map.md)
+- **B-069** (2026-12-08) Rule constants kept in code (`kMaxWareOut`, dig/hit/field ticks, slope limits, assignment cost weights, beast age) move to data files when the code is touched (game data lives in data files). Three slices: slope limits, production and delivery weights, construction ticks; the map also lists constants not named here. [map](recon/data-rules-recon/map.md)
 - **B-053** (2026-11-21) `scenario_palette` still lives in `data`, against ADR-0022. [ADR-0022](decisions/0022-content-module.md)
 - **B-058** (2026-12-04) Fog test gap: no scenario pins that a house plan on grey ground follows remembered heights (S10).
   - Scenario vocabulary cannot change terrain heights without a plan check, so it needs a key that sets heights at a tick (or houses placed as construction sites) first.
@@ -100,7 +92,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - MP outcome lines name hands by `handOwnerName`, not nicknames (e.g. `match_screen.cpp` ~422); `MatchStart` slots now carry the nickname, so this is unblocked.
 - **B-101** (2026-12-21) Phase 8 audit leftovers in saved multiplayer matches (not fixed at the close).
   - A save stores the lobby's start speed (`SaveNetMatch::speedTenths`), not the speed in force at the save, and a guest save records the match's start D, not the adaptive D. Both are pacing only (no hash effect). Open design question: keep two values (the lobby default and the one overridden in play) and restore the overridden one, or document the field as the start speed.
-  - The Results pause gate counts the host's own peer: with the host defeated and one guest still playing, the host reading statistics holds the scheduler and freezes that guest. Unclear whether intended (the header says reading statistics never freezes a live match).
 - **B-102** (2026-12-21) Phase 8 audit nits left as they are.
   - `EnetTransport::disconnect` uses `enet_peer_disconnect_later`, so for an already lost peer the `Disconnected` event arrives only at ENet's timeout (30 s); only a delay in freeing the slot. `enet_peer_disconnect_now` raises no event, and callers wait for it (`PeerRouter` forgets the peer and reports the loss on it, the server logs `disconnect`), so the transport would have to queue a `Disconnected` entry of its own.
   - A scenario goal tree `All(Lost(h1), Lost(h2))` holds with only h1 absent (`World::updateGoals`); real missions name one other hand, so only hand-written scenario trees can hit it.

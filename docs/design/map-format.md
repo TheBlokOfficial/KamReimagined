@@ -236,7 +236,7 @@ on every kind change (would grant mine sites during a match, after mining). A si
 places the deposit. Whether painted mountain edges give enough placeable sites is unmeasured; the follow-up research
 on editing gaps was not available for this note.
 
-## Map texts (proposed, waits for the owner)
+## Map texts
 
 One plain `title` and `description`, with optional overrides `"en"` and `"pl"` (`"texts": {..., "pl": {...}}`); the
 game falls back to the plain text. Rejected: a text per every game language (an author will not fill it).

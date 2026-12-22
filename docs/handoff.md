@@ -1,11 +1,29 @@
-# Session 210 handover: phase 10 starts
+# Session 211 handover: editor designed, code next
 
-**In flight.** Nothing; no unmerged work from phase 9.
+**In flight.** Nothing; no unmerged work. The designs [editor.md](design/editor.md), [map-format.md](design/map-format.md)
+and [gizmo.md](design/gizmo.md) are written but not reviewed and have no ADRs (queue item 21).
 
-**Traps.** The owner follows the next session from a phone: they cannot test the game or open documents. Put every
-question in the chat, self-contained, gathered in one message with a recommendation; show a look as a picture. Collect
-the in-game checks into one list for later instead of asking for them, and take work that tests can prove first. The
-phase 9 screens (editor page, lobby fog, match start and end paths) have had no full in-game check yet, so a
-strange behaviour there may be a phase 9 bug.
+**Traps.**
 
-**Start with.** Queue items 17–20 at once, one researcher each, then 21.
+- The weekly limit stood at 87% on 22 December and resets on 24 December at 21:00. Run few agents at once before that;
+  the owner asked for calm work, not a crowd.
+- The designs contradict each other or older notes; the review settles these:
+  - where mine sites are derived: `content` (editor and format notes) or `sim` on every kind change (`edit-gaps.md`);
+  - Try from a scratch copy (editor note) or only a saved map, and Resize in the menu ([screen-contract.md](design/screen-contract.md) section 8);
+  - S1 waits for F1, F2 and F5, so nothing of the editor shows in the game for five slices: look for a shorter path;
+  - rebuilding the display world on every undo is unmeasured on large maps.
+- `skirmish-ai.md` and the generator research are material for phases 11 and 12, which the owner has not discussed.
+  Now only the editor.
+
+**Open decisions.** Ask in the chat, self-contained:
+
+- Mined mountain: should the ground sink gradually toward a height set in the map (recommended), which looks slightly
+  different from Remake, or as Remake does it? Blocks F6 only.
+- After mined coal: show the ground painted under it (recommended), dirt on Remake maps. Blocks F6 only.
+
+Map texts: one plain text with optional English and Polish, decided without the owner; tell them.
+
+**Start with.** Show the owner, in Polish, the three function lists of [editor.md](design/editor.md#user-and-scope)
+(planned, put off, rejected), which they asked for; then queue item 21, then F1, F7 and G1 in parallel. The owner's
+screenshots of Remake's editor are in `screenshots/remake-editor/` on this computer, described in
+[editor-panels.md](research/kam-remake/editor-panels.md).
