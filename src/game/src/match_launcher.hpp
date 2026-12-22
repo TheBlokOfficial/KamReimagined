@@ -158,8 +158,11 @@ namespace kr::game {
         std::array<data::Rgb8, content::kMaxPlayers> playerColors{};
         data::SavedTerrainLook look;
         std::uint64_t seed = 0;
+        std::optional<menu::CampaignRef> campaign{}; // empty outside a campaign mission
+        // The human hands nobody took when the host resumed a multiplayer save; empty for any other start.
+        decltype(content::SaveNetMatch::hands) absentHands{};
     };
-    // The save template of a match; campaign and saved network hands are left empty.
+    // The save template of a match, as it is before anything was played.
     [[nodiscard]] content::SaveFile makeSaveTemplate(const TemplateInput& input);
 
     // A platform random draw, for seeds nobody chose.
