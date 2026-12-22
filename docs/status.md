@@ -32,7 +32,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 0/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 0/5 | |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 0/3 | w toku |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 1/3 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 0/3 | |
@@ -48,7 +48,6 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S0 | Edytor: szkielet | Edytor pokazuje mapę: otwórz dowolną mapę albo nową, przesuwaj, przybliżaj | 1100/350 | w toku | 212 | |
 | F7 | Format mapy | Wspólna reguła miejsc na kopalnie | 250/100 | w toku | 212 | |
 | F1 | Format mapy | Zapis i odczyt mapy z samym terenem | 500/600 | | | |
 | S1 | Edytor: szkielet | Malowanie drzew i obiektów z cofaniem, pomiar przebudowy świata; po S0 i F1 | 1000/600 | | | |
