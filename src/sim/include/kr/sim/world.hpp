@@ -279,6 +279,20 @@ namespace kr::sim {
         // Ends a batch of edits made without ticking: finishSetup(), drops the change journals and returns
         // the changed rect, which lastTerrainDirty() then holds too. Deterministic.
         TerrainDirty commitTerrainEdits();
+        // Editor only: take back one placement, between ticks, on a world that is never ticked (no tasks,
+        // deliveries or plans). Silent: no events, no lost, destroyed or demolished statistics, no ruin and
+        // no random draw. The explored fog keeps what the erased entity saw; the caller restarts the fog.
+        // False and no change where refused.
+        // A living, finished house with the units inside it: its plan tiles unlocked, passability updated at
+        // once, its residents outside left without a home, and the types its owner has unlocked worked out
+        // from the houses left (lock modes changed by unlock rules stay). Refused for a site, and with a
+        // group member or a stepping unit inside.
+        bool eraseHouse(EntityId<House> id);
+        // A living, standing unit. Refused for a group member.
+        bool eraseUnit(EntityId<Unit> id);
+        // The field on `tile`, whose object becomes `object`, what the tile holds without the field.
+        // Passability follows at finishSetup(). Refused for a tile without a field.
+        bool eraseField(TilePos tile, std::uint8_t object);
         // Every tree, growing or full, by ascending tile index. State: saved and hashed.
         [[nodiscard]] std::span<const TreeAge> trees() const noexcept { return m_trees; }
         // Fells the full tree on `tile` (economy-g1-production.md T6): its object becomes the species' stump

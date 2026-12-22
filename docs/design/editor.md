@@ -89,11 +89,11 @@ importer's placement effects, because it flattens a separate array in Remake uni
 looks, so the change would be a rewrite that risks every imported mission.
 
 **An edit changes only the entity it touches in the display world.** Adding, removing, moving and undoing insert or erase
-that one house, unit or field through `DisplayWorld::mirror`. Slice S3 adds the silent erase functions to `sim`
-(`edit-gaps.md`, starting with `eraseHouse` and `eraseUnit`), kept apart from what a match uses, so that no command or
-tick can reach them. The whole world is built with `content::buildWorld` only when a map opens and in tests, where a
-rebuilt world is the reference for the edited one. Until S3 the display world is rebuilt when an entity is removed.
-Rejected: rebuilding on every removal. Measured in release (`tests/mapdoc/rebuild_measure_test.cpp`, other builds on the
+that one house, unit or field through `DisplayWorld::mirror`. `sim::World` has silent erase functions for it
+(`eraseHouse`, `eraseUnit`, `eraseField`), kept apart from what a match uses, so that no command or tick can reach
+them. The whole world is built with `content::buildWorld` when a map opens, in tests, where a rebuilt world is the
+reference for the edited one, and in the cases `mirror` cannot do in place: a group, a document the world could not take
+in completely, a refused entity. Rejected: rebuilding on every removal. Measured in release (`tests/mapdoc/rebuild_measure_test.cpp`, other builds on the
 machine) it takes 460 ms at 256x256 with 200 houses, 500 units and 1000 fields, 106 ms on the largest installed map and
 4.7 s at 1024, against 33 ms that an edit may take.
 **The kind brush writes vertex kinds only**; the renderer's tables derive the transitions, with masked layers where no
@@ -189,8 +189,8 @@ namespace kr::mapdoc {
     // What a consumer must redo after an edit, undo or redo.
     struct Change {
         sim::TerrainDirty terrain;                      // vertex rect and mask, not widened
-        std::vector<Entity> added;
-        bool removedEntities = false;                   // the display world must be rebuilt
+        std::vector<Entity> removed, added;             // an edit in place: the old value and the new one
+        bool rebuild = false;                           // more changed than these and the terrain say
         bool players = false;
     };
 
@@ -250,7 +250,7 @@ namespace kr::mapdoc {
     public:
         DisplayWorld(const content::MapDocument&, const content::SimData&, core::Logger&);
         [[nodiscard]] const sim::World& world() const noexcept;
-        // Writes the rect, then inserts or rebuilds. Writes objects with `setTreeObject`, which marks
+        // Erases, writes the rect, inserts, or rebuilds. Writes objects with `setTreeObject`, which marks
         // passability when the blocking changes; writes in the order height, kind, tile base, mine site,
         // deposit, overlay, object, because a kind write clears tile base and mine sites.
         void mirror(const content::MapDocument&, const Change&);

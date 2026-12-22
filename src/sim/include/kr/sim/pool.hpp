@@ -82,17 +82,23 @@ namespace kr::sim {
             return true;
         }
 
+        // Frees a living entity at once, leaving Dying ones as they are; its slot is the first reused. False
+        // and no change if the id is not alive.
+        bool erase(Id id) {
+            if (!isAlive(id)) {
+                return false;
+            }
+            --m_aliveCount;
+            release(id.slot);
+            return true;
+        }
+
         // Frees every Dying slot in increasing slot order, so the highest one is the first reused.
         void sweep() {
             for (std::uint32_t index = 0; index < m_slots.size(); ++index) {
-                Slot& slot = m_slots[index];
-                if (slot.state != SlotState::Dying) {
-                    continue;
+                if (m_slots[index].state == SlotState::Dying) {
+                    release(index);
                 }
-                slot.state = SlotState::Free;
-                slot.value = T{};
-                slot.generation = nextGeneration(slot.generation);
-                m_freeSlots.push_back(index);
             }
         }
 
@@ -158,6 +164,14 @@ namespace kr::sim {
 
         static constexpr bool isValidState(SlotState state) noexcept {
             return static_cast<std::uint8_t>(state) <= static_cast<std::uint8_t>(SlotState::Dying);
+        }
+
+        void release(std::uint32_t index) {
+            Slot& slot = m_slots[index];
+            slot.state = SlotState::Free;
+            slot.value = T{};
+            slot.generation = nextGeneration(slot.generation);
+            m_freeSlots.push_back(index);
         }
 
         [[nodiscard]] const Slot* findSlot(Id id) const noexcept {

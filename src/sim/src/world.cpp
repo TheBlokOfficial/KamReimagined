@@ -244,6 +244,26 @@ namespace kr::sim {
         return createUnit(type, owner, tile, direction, condition, fishCount, {});
     }
 
+    bool World::eraseUnit(EntityId<Unit> id) {
+        const Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
+        if (unit == nullptr || !unit->group.empty() || unit->isStepping() || isDeadOrDying(*unit)) {
+            return false;
+        }
+        releaseWorker(id);
+        if (!unit->insideHouse) {
+            m_occupancy.clear(unit->tile);
+        }
+        if (unit->owner < kMaxPlayers) {
+            --m_handStats[unit->owner].units[static_cast<std::size_t>(unit->type)].quantity;
+        }
+        static_cast<void>(m_units.erase(id));
+        // Drawing reads the snapshots, which only a tick would rewrite.
+        m_currentSnapshot.generation[id.slot] = 0;
+        m_previousSnapshot.generation[id.slot] = 0;
+        markLogisticsDirty();
+        return true;
+    }
+
     EntityId<Group> World::insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
                                        std::span<const MemberPlacement> members) {
         if (owner >= kMaxPlayers || static_cast<std::int32_t>(direction) >= kDirectionCount ||
