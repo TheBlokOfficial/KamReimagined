@@ -271,6 +271,46 @@ TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[ma
     }
 }
 
+TEST_CASE("Painted ore replaces a spent deposit and keeps an amount of its own", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    using Resource = data::DepositResource;
+    content::MapDocument map = convertedMap();
+    // An imported bare mountain, with a tree on one tile, and ore already partly dug.
+    sim::Terrain& furnished = map.map.terrain;
+    furnished.setDeposit(15, 15, sim::encodeDeposit({Resource::Iron, 0, true}));
+    furnished.setDeposit(16, 15, sim::encodeDeposit({Resource::Gold, 0, true}));
+    furnished.setDeposit(16, 16, sim::encodeDeposit({Resource::Iron, 2, false}));
+    furnished.setTileObject(15, 15, 0);
+    EditorDocument document(std::move(map), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::Terrain& terrain = document.data().map.terrain;
+    const auto depositAt = [&](std::int32_t x, std::int32_t y) {
+        return sim::decodeDeposit(terrain.depositAt(x, y));
+    };
+
+    Stroke& stroke = document.beginStroke();
+    sample(document, display, stroke, Kind::Iron, Shape::Square, 5, {16, 16});
+    for (const std::int32_t x : {15, 16}) {
+        INFO("tile " << x);
+        const auto laid = depositAt(x, 15);
+        REQUIRE(laid);
+        CHECK(laid->resource == Resource::Iron);
+        CHECK_FALSE(laid->exhausted);
+    }
+    CHECK(terrain.objectAt(15, 15) == 0);
+    const auto kept = depositAt(16, 16);
+    REQUIRE(kept);
+    CHECK(kept->stage == 2);
+
+    sample(document, display, stroke, Kind::IronMount, Shape::Square, 5, {16, 16});
+    const auto bare = depositAt(16, 16);
+    REQUIRE(bare);
+    CHECK(bare->exhausted);
+    document.endStroke();
+}
+
 TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
