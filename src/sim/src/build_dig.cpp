@@ -11,7 +11,7 @@
 #include <optional>
 #include <variant>
 
-// A builder digs its Fenced site tile by tile (economy-g2-construction.md S5-S7, ADR-0018 point 8).
+// A builder digs its Fenced site tile by tile.
 
 namespace kr::sim {
 
@@ -53,8 +53,8 @@ namespace kr::sim {
         const DigOrder order = digOrder(type, *site);
         const TilePos tile = order.tiles[task.tileIndex];
         if (task.ticksLeft == 0) {
-            // S6: an unreachable tile, or a walk that ended away from it, ends the task; the site stays
-            // Fenced (not dropBuild, which demolishes it, S11).
+            // An unreachable tile, or a walk that ended away from it, ends the task; the site stays Fenced
+            // for another builder (not dropBuild, which demolishes it).
             if (unit.tile != tile) {
                 if (task.walking || !walkUnitTo(id, RouteGoal{.target = tile})) {
                     unit.action = StayAction{};
@@ -67,7 +67,7 @@ namespace kr::sim {
             }
             task.walking = false;
             task.ticksLeft = kDigTicks;
-            // S6: the digging plays Work1 from its first frame for the tile's whole work.
+            // The digging plays Work1 from its first frame for the tile's whole work.
             unit.action =
                 StayAction{.ticksLeft = 0, .locked = true, .anim = data::UnitAction::Work1, .animate = true};
             unit.animStep = 0;
@@ -82,24 +82,23 @@ namespace kr::sim {
         }
         flattenSiteTile(tile);
         flattenSiteTile(tile);
-        // S7: the tile is dug.
-        m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::Digged);
-        m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, Terrain::kNoObject);
+        m_terrainState.setLock(tile.x, tile.y, TileLock::Digged);
+        m_terrainState.setObject(tile.x, tile.y, Terrain::kNoObject);
         const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
         if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
             field != m_fields.end() && field->tile == index) {
             m_fieldWrites.emplace_back(index, *field);
             m_fields.erase(field);
-            m_terrainState.legacyPassability().setCropField(index, false);
-            m_terrainState.legacyPending().include(tile.x, tile.y, TerrainDirtyMask::Field);
+            m_terrainState.setCropField(index, false);
+            m_terrainState.markField(tile.x, tile.y);
         }
         const TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
-        // S7: the road appears when the entrance tile's own dig ends, not with the site's first tile.
+        // The road appears when the entrance tile's own dig ends, not with the site's first tile.
         if (tile == toTilePos(data::entranceTile(type, site->x, site->y))) {
             site->entranceHadRoad = terrain().overlayAt(tile.x, tile.y) == TileOverlay::Road;
             setTileOverlay(tile, TileOverlay::Road);
         }
-        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), changed);
+        m_terrainState.settleNow(changed);
         markLogisticsDirty();
         pushOffDugTile(tile, id);
         // The walk-out keeps the last index, so a save checks it against kMaxDigTiles.

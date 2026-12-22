@@ -1,4 +1,5 @@
 #include <kr/sim/ore_dig.hpp>
+#include <kr/sim/terrain_state.hpp>
 
 #include <algorithm>
 #include <array>
@@ -51,7 +52,8 @@ namespace kr::sim {
         return tiles;
     }
 
-    bool digOre(Terrain& terrain, TilePos tile, data::DepositResource ore, TerrainDirty& dirty) {
+    bool digOre(TerrainState& state, TilePos tile, data::DepositResource ore) {
+        const Terrain& terrain = state.terrain();
         if (!terrain.containsTile(tile.x, tile.y)) {
             return false;
         }
@@ -62,24 +64,18 @@ namespace kr::sim {
         if (deposit->stage > 1) {
             data::Deposit lowered = *deposit;
             --lowered.stage;
-            terrain.setDeposit(tile.x, tile.y, encodeDeposit(lowered));
+            state.setDeposit(tile.x, tile.y, encodeDeposit(lowered));
         } else if (ore != data::DepositResource::Coal) {
             // Iron and gold keep a spent mountain look; the tile stays a deposit.
-            terrain.setDeposit(tile.x, tile.y,
-                               encodeDeposit({.resource = ore, .stage = 0, .exhausted = true}));
+            state.setDeposit(tile.x, tile.y, encodeDeposit({.resource = ore, .stage = 0, .exhausted = true}));
         } else {
-            terrain.setDeposit(tile.x, tile.y, kDepositNone);
+            state.setDeposit(tile.x, tile.y, kDepositNone);
             for (const TilePos corner : kCorners) {
                 const std::int32_t x = tile.x + corner.x;
                 const std::int32_t y = tile.y + corner.y;
-                if (terrain.kindAt(x, y) != TerrainKind::Dirt) {
-                    terrain.setVertexKind(x, y, TerrainKind::Dirt);
-                    dirty.include(x, y, TerrainDirtyMask::Kind);
-                }
+                state.setKind(x, y, TerrainKind::Dirt);
             }
         }
-        // The tile's top-left vertex stands for the tile, as for a field.
-        dirty.include(tile.x, tile.y, TerrainDirtyMask::Deposit);
         return true;
     }
 

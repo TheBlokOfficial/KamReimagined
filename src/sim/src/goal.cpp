@@ -178,7 +178,7 @@ namespace kr::sim {
         }
     }
 
-    void World::apply(const HandLeft& command, TerrainDirty& /*dirty*/) {
+    void World::apply(const HandLeft& command) {
         if (command.target < kMaxPlayers) {
             m_events.emplace_back(HandDropped{.hand = command.target});
         }
@@ -186,7 +186,7 @@ namespace kr::sim {
 
     // Applied with the tick's commands, before updateGoals, so the other hands' goals on the hand hold in
     // this same tick. Only a human hand can lack its player; an AI hand always has its controller.
-    void World::apply(const HandAbsent& command, TerrainDirty& /*dirty*/) {
+    void World::apply(const HandAbsent& command) {
         if (command.target < kMaxPlayers && m_handControllers[command.target] == HandController::Human) {
             m_absentHands |= 1U << command.target;
         }

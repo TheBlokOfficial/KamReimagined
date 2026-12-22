@@ -71,7 +71,7 @@ has exactly one owner, the only system that writes it; others read it through th
 | Struct | Owner |
 |---|---|
 | `Rules` (const, built by `WorldBuilder`) | none |
-| `TerrainState` | Terrain; others change tiles through Terrain functions that grow the dirty rect, or update passability for their rect at once (`refreshFieldWork`) |
+| `TerrainState` (exists) | Terrain; others write only through its mutators, which mark what consumers must redo, or also update passability for their rect at once (`settleNow`) |
 | `GrowthState` | Terrain growth |
 | `MovementState` | Unit movement |
 | `GroupState` | Groups |

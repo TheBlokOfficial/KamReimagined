@@ -5,6 +5,7 @@
 #include <kr/sim/stone_dig.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
+#include <kr/sim/terrain_state.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 
 // The stone dig's effect on terrain (economy-g3-production.md D3, D6; research terrain-resources.md Q1:
 // one stage per dig, clean ground of the tile below after stage 1, the flatten after every dig with the
@@ -22,7 +24,6 @@ using kr::data::Deposit;
 using kr::data::DepositResource;
 using kr::sim::PassabilityRules;
 using kr::sim::Terrain;
-using kr::sim::TerrainDirty;
 using kr::sim::TerrainDirtyMask;
 using kr::sim::TerrainKind;
 
@@ -57,50 +58,53 @@ namespace {
 }
 
 TEST_CASE("A stone dig above stage 1 lowers the stage and flattens the tile", "[sim][stone]") {
-    Terrain terrain = slopedTile();
-    setStone(terrain, 3, 3, 5);
-    TerrainDirty dirty;
-    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    Terrain fixture = slopedTile();
+    setStone(fixture, 3, 3, 5);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    REQUIRE(kr::sim::digStone(state, {3, 3}));
     CHECK(kr::sim::decodeDeposit(terrain.depositAt(3, 3)) == Deposit{DepositResource::Stone, 4, false});
     CHECK(remakeAt(terrain, 3, 3) == 12);
     CHECK(remakeAt(terrain, 4, 3) == 6);
     CHECK(remakeAt(terrain, 3, 4) == 6);
     CHECK(remakeAt(terrain, 4, 4) == 2);
-    CHECK(dirty.mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Height));
-    CHECK(dirty.rect == kr::sim::VertexRect{3, 3, 5, 5});
+    CHECK(state.pending().mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Height));
+    CHECK(state.pending().rect == kr::sim::VertexRect{3, 3, 5, 5});
 }
 
 TEST_CASE("The last stone dig leaves no deposit and the stand tile's ground on all four corners",
           "[sim][stone]") {
-    Terrain terrain(8, 8);
+    Terrain fixture(8, 8);
     for (const auto [x, y] : std::array<std::array<std::int32_t, 2>, 4>{{{3, 3}, {4, 3}, {3, 4}, {4, 4}}}) {
-        terrain.setVertexKind(x, y, TerrainKind::Stone);
+        fixture.setVertexKind(x, y, TerrainKind::Stone);
     }
     // Stand tile (3, 4): only Stone and Dirt corners, so Dirt is its ground.
-    terrain.setVertexKind(3, 5, TerrainKind::Stone);
-    terrain.setVertexKind(4, 5, TerrainKind::Dirt);
-    setStone(terrain, 3, 3, 1);
-    TerrainDirty dirty;
-    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    fixture.setVertexKind(3, 5, TerrainKind::Stone);
+    fixture.setVertexKind(4, 5, TerrainKind::Dirt);
+    setStone(fixture, 3, 3, 1);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    REQUIRE(kr::sim::digStone(state, {3, 3}));
     CHECK(terrain.depositAt(3, 3) == kr::sim::kDepositNone);
     CHECK(terrain.kindAt(3, 3) == TerrainKind::Dirt);
     CHECK(terrain.kindAt(4, 3) == TerrainKind::Dirt);
     CHECK(terrain.kindAt(3, 4) == TerrainKind::Dirt);
     CHECK(terrain.kindAt(4, 4) == TerrainKind::Dirt);
     CHECK(terrain.kindAt(3, 5) == TerrainKind::Stone);
-    CHECK(dirty.mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Kind));
-    CHECK(dirty.rect == kr::sim::VertexRect{3, 3, 5, 5});
+    CHECK(state.pending().mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Kind));
+    CHECK(state.pending().rect == kr::sim::VertexRect{3, 3, 5, 5});
 }
 
 // Scenario terrain cannot give a vertex a kind other than its tile's, as drifted map-editor kinds do.
 TEST_CASE("The last stone dig turns a corner shared with remaining stone into Stone whatever its kind",
           "[sim][stone]") {
-    Terrain terrain(8, 8);
-    setStone(terrain, 3, 3, 1);
-    setStone(terrain, 4, 2, 5); // shares only vertex (4, 3) with (3, 3)
-    terrain.setVertexKind(4, 3, TerrainKind::DeepSnow);
-    TerrainDirty dirty;
-    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    Terrain fixture(8, 8);
+    setStone(fixture, 3, 3, 1);
+    setStone(fixture, 4, 2, 5); // shares only vertex (4, 3) with (3, 3)
+    fixture.setVertexKind(4, 3, TerrainKind::DeepSnow);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    REQUIRE(kr::sim::digStone(state, {3, 3}));
     CHECK(terrain.kindAt(4, 3) == TerrainKind::Stone);
     CHECK(terrain.kindAt(3, 3) == TerrainKind::Grass);
     CHECK(terrain.kindAt(3, 4) == TerrainKind::Grass);
@@ -108,23 +112,25 @@ TEST_CASE("The last stone dig turns a corner shared with remaining stone into St
 }
 
 TEST_CASE("A stone dig on a tile without stone gives nothing and changes nothing", "[sim][stone]") {
-    Terrain terrain = slopedTile();
-    terrain.setDeposit(3, 3, kr::sim::encodeDeposit(Deposit{DepositResource::Coal, 3, false}));
-    const Terrain before = terrain;
-    TerrainDirty dirty;
-    CHECK_FALSE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
-    CHECK_FALSE(kr::sim::digStone(terrain, rules(), {5, 5}, dirty));
+    Terrain fixture = slopedTile();
+    fixture.setDeposit(3, 3, kr::sim::encodeDeposit(Deposit{DepositResource::Coal, 3, false}));
+    const Terrain before = fixture;
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    CHECK_FALSE(kr::sim::digStone(state, {3, 3}));
+    CHECK_FALSE(kr::sim::digStone(state, {5, 5}));
     CHECK(std::ranges::equal(terrain.heights(), before.heights()));
     CHECK(std::ranges::equal(terrain.kinds(), before.kinds()));
     CHECK(std::ranges::equal(terrain.deposits(), before.deposits()));
-    CHECK(dirty.empty());
+    CHECK(state.pending().empty());
 }
 
 TEST_CASE("A stone dig flattens a corner touching a House-locked tile", "[sim][stone]") {
-    Terrain terrain = slopedTile();
-    terrain.setTileLock(2, 2, kr::sim::TileLock::House);
-    setStone(terrain, 3, 3, 2);
-    TerrainDirty dirty;
-    REQUIRE(kr::sim::digStone(terrain, rules(), {3, 3}, dirty));
+    Terrain fixture = slopedTile();
+    fixture.setTileLock(2, 2, kr::sim::TileLock::House);
+    setStone(fixture, 3, 3, 2);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    REQUIRE(kr::sim::digStone(state, {3, 3}));
     CHECK(remakeAt(terrain, 3, 3) == 12); // the plain flatten keeps 20 here
 }

@@ -774,13 +774,13 @@ namespace kr::sim {
         [[nodiscard]] SeenTile liveTile(std::uint32_t tile) const noexcept;
         void rememberChangedTiles();
 
-        void apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept;
-        void apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept;
-        void apply(const SetVertexKind& command, TerrainDirty& dirty) noexcept;
-        // goal.cpp, beside the goals that otherwise decide an outcome; touches no terrain.
-        void apply(const HandLeft& command, TerrainDirty& dirty);
+        void apply(const SetVertexHeight& command) noexcept;
+        void apply(const AdjustVertexHeight& command) noexcept;
+        void apply(const SetVertexKind& command) noexcept;
+        // goal.cpp, beside the goals that otherwise decide an outcome.
+        void apply(const HandLeft& command);
         void apply(std::uint8_t hand, const Surrender& command);
-        void apply(const HandAbsent& command, TerrainDirty& dirty);
+        void apply(const HandAbsent& command);
         // Group orders (group_order.cpp): checked by mayOrderGroup, then run.
         void apply(std::uint8_t hand, const OrderGroupWalk& command);
         void apply(std::uint8_t hand, const OrderGroupHalt& command);
@@ -913,7 +913,7 @@ namespace kr::sim {
         // same); an AI hand's command keeps them. The group must be alive.
         void clearPlayerOffenders(std::uint8_t hand, EntityId<Group> id);
 
-        void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, TerrainDirty& dirty) noexcept;
+        void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
 
         [[nodiscard]] bool canPlaceUnit(UnitType type, TilePos tile) const noexcept;
         // Precondition: canPlaceUnit(type, tile) and room in the pool. With `inside`, the unit is inside that
@@ -1275,7 +1275,7 @@ namespace kr::sim {
         // it releases unlocked; the objects blocking the diagonal steps off the entrance go (research 2.13)
         // and every builder hitting it is free (S19).
         void completeSite(House& site);
-        // S8 (terrain_flatten.cpp): one flatten of a dug tile's terrain.
+        // One flatten of a dug tile's terrain (terrain_flatten.cpp).
         void flattenSiteTile(TilePos tile);
         // S6: the Digged tiles of the site a digging builder holds, which only it may walk on; none for any
         // other unit.

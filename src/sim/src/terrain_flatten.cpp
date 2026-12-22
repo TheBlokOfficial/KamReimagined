@@ -1,11 +1,12 @@
 #include <kr/sim/terrain_flatten.hpp>
+#include <kr/sim/terrain_state.hpp>
 #include <kr/sim/world.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-// The flatten of a dug tile (economy-g2-construction.md S8).
+// The flatten of a dug tile.
 
 namespace kr::sim {
 
@@ -59,8 +60,9 @@ namespace kr::sim {
             return (computePassability(tile, rules) & passabilityBit(Passability::Walk)) != 0;
         }
 
-        void flatten(Terrain& terrain, const PassabilityRules& rules, TilePos tile, std::int32_t depth,
-                     bool ignoreElevate, TerrainDirty& dirty) {
+        void flatten(TerrainState& state, TilePos tile, std::int32_t depth, bool ignoreElevate) {
+            const Terrain& terrain = state.terrain();
+            const PassabilityRules& rules = state.rules();
             std::array<bool, 9> wasWalkable{};
             for (std::int32_t dy = -1; dy <= 1; ++dy) {
                 for (std::int32_t dx = -1; dx <= 1; ++dx) {
@@ -92,8 +94,7 @@ namespace kr::sim {
                 const std::int32_t height = remakeAt(terrain, x, y);
                 const std::int32_t flattened = roundHalfEven(average + height, 2);
                 if (flattened != height) {
-                    terrain.setVertexHeight(x, y, scaleMapHeight(static_cast<std::uint8_t>(flattened)));
-                    dirty.include(x, y, TerrainDirtyMask::Height);
+                    state.setHeight(x, y, scaleMapHeight(static_cast<std::uint8_t>(flattened)));
                 }
             }
             if (depth == kMaxDepth) {
@@ -106,7 +107,7 @@ namespace kr::sim {
                         !heightAllowsWalking(
                             tileSurroundings(terrain, next.x, next.y, HeightScale::Terrain).cornerHeights,
                             HeightScale::Terrain)) {
-                        flatten(terrain, rules, next, depth + 1, ignoreElevate, dirty);
+                        flatten(state, next, depth + 1, ignoreElevate);
                     }
                 }
             }
@@ -114,13 +115,12 @@ namespace kr::sim {
 
     }
 
-    void flattenTile(Terrain& terrain, const PassabilityRules& rules, TilePos tile, TerrainDirty& dirty,
-                     bool ignoreElevate) {
-        flatten(terrain, rules, tile, 0, ignoreElevate, dirty);
+    void flattenTile(TerrainState& state, TilePos tile, bool ignoreElevate) {
+        flatten(state, tile, 0, ignoreElevate);
     }
 
     void World::flattenSiteTile(TilePos tile) {
-        flattenTile(m_terrainState.legacyTerrain(), passabilityRules(), tile, m_terrainState.legacyPending());
+        flattenTile(m_terrainState, tile);
     }
 
 }
