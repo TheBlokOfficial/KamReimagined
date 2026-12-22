@@ -49,4 +49,4 @@ Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa ró
 
 Marker: `e74f7991` (22.12, koniec fazy 9: `TerrainState`, ekrany, zapis i uruchamianie meczu; bez poważnych uwag, dwie drobne
 poprawione). Poza przeglądem zostały wygląd strony edytora i przejście na WinLibs. Nieaudytowane od markera do `main`:
-poprawki po audycie ekranów, filtry strony edytora z nowymi polami ustawień (`editor-page-filters`), mgła w lobby.
+poprawki po audycie ekranów, filtry strony edytora z nowymi polami ustawień (`editor-page-filters`), mgła w lobby, domyślne zaznaczenie mapy.
