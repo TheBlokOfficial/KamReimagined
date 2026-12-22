@@ -278,14 +278,10 @@ namespace kr::game {
         } else {
             m_camera.dragging = false;
         }
-        CursorKind cursor = CursorKind::Default;
-        if (m_camera.dragging) {
-            cursor = CursorKind::Drag;
-        } else if (m_view == View::Editing && window.input().focused()) {
-            cursor = edgeScrollCursor(edgeScroll(window.screenPointer(), window.screenBounds()));
-        }
-        window.setCursorConfined(m_camera.dragging ? std::optional<int>(kDragConfineInset) : std::nullopt);
-        m_context.ui.showCursor(window, cursor);
+        window.setCursorConfined(dragConfinement(m_camera));
+        const bool scrolls = m_view == View::Editing && window.input().focused();
+        m_context.ui.showCursor(
+            window, mapViewCursor(m_camera, scrolls, {window.screenPointer(), window.screenBounds()}));
 
         glViewport(0, 0, size.width, size.height);
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);

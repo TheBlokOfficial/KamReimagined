@@ -5,6 +5,7 @@
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/tile_look.hpp>
+#include <kr/game/camera.hpp>
 #include <kr/render/map_draw_list.hpp>
 #include <kr/sim/fog.hpp>
 #include <kr/sim/terrain.hpp>
@@ -86,6 +87,15 @@ namespace kr::game {
     // view partly outside the frame) lies on its border. No pixel is ever emitted outside the drawn area.
     [[nodiscard]] MinimapViewEdges minimapViewEdges(const MinimapFit& fit, MinimapPoint min,
                                                     MinimapPoint max) noexcept;
+
+    // Centres `camera` on what a press at `aim` points at (as minimapControlTile takes it), then clampCamera
+    // from where it was. `fit` must have an image (imageSize > 0).
+    void aimCamera(Camera& camera, const MinimapFit& fit, platform::PointerPosition aim, const CameraMap& map,
+                   render::Viewport view) noexcept;
+    // minimapViewEdges of the tiles `camera` shows in a map view.
+    [[nodiscard]] MinimapViewEdges minimapCameraEdges(const MinimapFit& fit, const Camera& camera,
+                                                      render::Viewport view) noexcept;
+
     // Mean RGB of every present tileset sprite, indexed by tile id (sprite index - 1); black for an empty
     // slot.
     [[nodiscard]] std::vector<data::Rgb8> meanTileColors(std::span<const data::RxxSprite> tileset);

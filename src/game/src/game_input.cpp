@@ -342,10 +342,8 @@ namespace kr::game {
             return minimapControlTile(*m_minimapFit, logical.x, logical.y, m_cameraMap.width,
                                       m_cameraMap.height);
         };
-        constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
         if (update.minimapAim && minimapReady) {
-            const MinimapPoint tile = minimapTile(*update.minimapAim);
-            centreCamera(static_cast<float>(tile.x) / kOne, static_cast<float>(tile.y) / kOne, map);
+            aimCamera(m_camera, *m_minimapFit, *update.minimapAim, m_cameraMap, map.size);
         }
         if (update.minimapOrder && minimapReady && viewHand() < sim::kMaxPlayers) {
             const MinimapPoint point = minimapTile(*update.minimapOrder);

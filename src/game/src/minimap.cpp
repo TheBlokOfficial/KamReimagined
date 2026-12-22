@@ -83,6 +83,23 @@ namespace kr::game {
                               mapHeight);
     }
 
+    void aimCamera(Camera& camera, const MinimapFit& fit, platform::PointerPosition aim, const CameraMap& map,
+                   render::Viewport view) noexcept {
+        const MinimapPoint tile = minimapControlTile(fit, aim.x, aim.y, map.width, map.height);
+        constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
+        const Camera before = camera;
+        camera.centreX = static_cast<float>(tile.x) / kOne;
+        camera.centreY = static_cast<float>(tile.y) / kOne;
+        clampCamera(camera, before, map, view);
+    }
+
+    MinimapViewEdges minimapCameraEdges(const MinimapFit& fit, const Camera& camera,
+                                        render::Viewport view) noexcept {
+        const VisibleTiles tiles = visibleTiles(camera, view);
+        return minimapViewEdges(fit, {toMinimapFixed(tiles.x0), toMinimapFixed(tiles.y0)},
+                                {toMinimapFixed(tiles.x1), toMinimapFixed(tiles.y1)});
+    }
+
     MinimapViewEdges minimapViewEdges(const MinimapFit& fit, MinimapPoint min, MinimapPoint max) noexcept {
         MinimapViewEdges edges;
         if (fit.imageSize <= 0 || fit.drawWidth <= 0 || fit.drawHeight <= 0) {
