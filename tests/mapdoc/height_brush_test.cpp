@@ -178,11 +178,13 @@ TEST_CASE("Roughening level ground repeats from its seed and undoes exactly", "[
     CHECK(roughen(document, 8) != rough);
 }
 
-TEST_CASE("The height brush stops at houses and at the ends of the range", "[mapdoc]") {
+TEST_CASE("The height brush moves the ground under a house and stops at the ends of the range", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
-    EditorDocument document(testing::furnishedMap(), testing::rules());
+    content::MapDocument furnished = testing::furnishedMap();
+    furnished.meta.locations = {{.human = true}}; // the storehouse needs an owner to be saved
+    EditorDocument document(std::move(furnished), testing::rules());
     DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
     const sim::Terrain& terrain = document.data().map.terrain;
     const BrushArea area{.shape = Shape::Square, .radius = kMaxBrushRadius};
@@ -190,7 +192,13 @@ TEST_CASE("The height brush stops at houses and at the ends of the range", "[map
     static_cast<void>(document.beginStroke());
     sample(document, display, {.unitsPerSecond = kMaxHeightSpeed}, area, {16, 16}, 60'000);
     CHECK(terrain.heightAt(16, 16) == sim::Terrain::kMaxHeight);
-    CHECK(terrain.heightAt(10, 12) == 0); // a corner of the storehouse
+    CHECK(terrain.heightAt(10, 12) > 0); // a corner of the storehouse
+    // The storehouse stands on the slope, in the edited world and in one built from the document.
+    CHECK_FALSE(display.world().houseAt({10, 12}).empty());
+    const DisplayWorld rebuilt(document.data(), testing::gameData().sim, content::testing::testLogger());
+    CHECK(stateHash(display.world()) == stateHash(rebuilt.world()));
+    CHECK_FALSE(rebuilt.world().houseAt({10, 12}).empty());
+    CHECK_FALSE(fileBytes(document).empty()); // the save accepts it
     sample(document, display, {.unitsPerSecond = kMaxHeightSpeed}, area, {16, 16}, 60'000, true);
     CHECK(terrain.heightAt(16, 16) == 0);
     document.endStroke();

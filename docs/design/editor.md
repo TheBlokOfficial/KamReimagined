@@ -119,7 +119,8 @@ that a kind stroke removes a deposit whose ground it replaces.
 
 | Target | Valid when |
 |---|---|
-| Kind, height | not a vertex or tile under a house footprint; a kind also never takes a road's footing or a field's soil |
+| Kind | not a vertex or tile under a house footprint, and never one that takes a road's footing or a field's soil |
+| Height | every vertex, those under a house included; the house stays and is drawn on the new ground, as in the original's editor |
 | Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house or object |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
 | Object | tile on the map, no house; a blocking one not on a unit or road |
