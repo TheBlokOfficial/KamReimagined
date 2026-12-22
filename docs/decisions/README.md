@@ -19,6 +19,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 | Mapa drogowa do 1.0 (fazy 6–13) | [0034](0034-roadmap-to-1-0.md), [0050](0050-core-phase-and-generator-before-ai.md), [0051](0051-screen-contract-and-match-launcher.md), [0052](0052-terrain-state.md) |
 | Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md), [0044](0044-match-outcome-only-from-sim.md), [0045](0045-lan-beacon.md), [0047](0047-match-reconnect.md), [0048](0048-mp-save-and-lobby-return.md), [0049](0049-match-chat.md) |
+| Edytor map, format map i gizmo (faza 10) | [0055](0055-own-map-format.md), [0056](0056-gizmo-module.md), [0057](0057-mapdoc-module.md) |
 | Paczki zasobów i pochodzenie (A1) | [0035](0035-runtime-packs-and-provenance-manifest.md) |
 | Numeracja wersji do 1.0 | [0036](0036-version-numbering-to-1-0.md) |
 
@@ -80,3 +81,6 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0052](0052-terrain-state.md) | TerrainState: jeden właściciel terenu, jeden prostokąt zmian, bez zmiany zapisu i skrótu stanu | Accepted (2026-12-21) |
 | [0053](0053-standalone-toolchain-and-zed.md) | Samodzielny toolchain WinLibs i edytor Zed zamiast CLion (zmienia 0001) | Accepted (2026-12-22) |
 | [0054](0054-scope-of-1-0.md) | Zakres 1.0 to kompletna potyczka: przycięta faza 9, mały edytor, generator, AI; kampanie po 1.0 (zmienia 0034, 0050, 0051) | Accepted (2026-12-22) |
+| [0055](0055-own-map-format.md) | Własny format map i warstwy terenu `ground` i `target` | Accepted (2026-12-22) |
+| [0056](0056-gizmo-module.md) | Moduł `gizmo`: warstwy debugowe na mapie | Accepted (2026-12-22) |
+| [0057](0057-mapdoc-module.md) | Moduł `mapdoc`: dokument mapy w edytorze (zmienia 0051, 0054) | Accepted (2026-12-22) |

@@ -44,6 +44,9 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
 ## Generator
 
 - A separate module; its output is a map document that opens in the editor.
+- Ideas for the [map file](map-format.md), not defined yet: `peacetime` with a `barrier` layer, which a build without
+  them must not play; `generator` (seed and parameters); editor layer stacks and masks as layers named `editor.*`. The
+  first writer of an optional part also makes the format skip unknown optional parts and keep them on save.
 - Symmetry is an option of the generator, not of editing by hand. Iron and gold mines fit only south-facing mountain
   feet, so a mirrored or rotated layout still has to give every player mine sites of their own.
 - Material for the design: [methods](../research/tech-stack/map-generation.md),

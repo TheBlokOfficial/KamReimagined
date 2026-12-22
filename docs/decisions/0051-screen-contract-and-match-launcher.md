@@ -1,7 +1,7 @@
 # ADR-0051: Screen contract and MatchLauncher
 
 - **Status:** Accepted (2026-12-21)
-- **Changed by:** ADR-0054
+- **Changed by:** ADR-0054, ADR-0057
 - **Date:** 2026-12-21
 - **Decided by:** user (owner, 2026-12-21)
 

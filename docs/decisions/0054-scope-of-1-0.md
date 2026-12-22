@@ -1,6 +1,7 @@
 # ADR-0054: Scope of 1.0 follows the skirmish
 
 - **Status:** Accepted (2026-12-22)
+- **Changed by:** ADR-0057
 - **Date:** 2026-12-22
 - **Decided by:** user (owner, 2026-12-22)
 

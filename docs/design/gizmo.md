@@ -1,7 +1,6 @@
 # Gizmo: debug layers over the map
 
-Design note, 2026-12-22. Not reviewed, no ADR yet. A new module and new edges need an ADR
-([overview.md](../architecture/overview.md)) before the first slice merges. Sources:
+Design note, 2026-12-22. Reviewed; decided in [ADR-0056](../decisions/0056-gizmo-module.md). Sources:
 research (`docs/recon/editor-recon/overlays.md`, code at commit `d03b9000`), [editor-generator.md](editor-generator.md)
 "Overlays (gizmo)". The interfaces below are proposals; the existing code they name was checked against the sources.
 
@@ -40,8 +39,8 @@ document. Rejected: waiting for the editor screen, which would leave the module 
 
 ## Module
 
-`kr_add_module(gizmo DEPS core data sim ai render ui SOURCES ...)`, added in `src/CMakeLists.txt`. `ai` enters with the
-AI slice and `ui` with the panel slice. Only `game` links `gizmo`; `server` does not, and `sim` and `ai` gain no edge.
+`kr_add_module(gizmo DEPS core data sim render SOURCES ...)`, added in `src/CMakeLists.txt` by G1; G2 adds `ui` and G6
+adds `ai`. Only `game` links `gizmo`; `server` does not, and `sim` and `ai` gain no edge.
 `render` does not know the module: the draw-list types live in `render`, as `UiDrawList` does. Rejected: the code inside
 `game` (tournaments and replays would have to link all of `game`); the layers inside `render` (they need `ai`).
 
@@ -55,8 +54,8 @@ namespace kr::render {
     struct Rgba8    { std::uint8_t r = 0, g = 0, b = 0, a = 0; };
     struct MapPoint { std::int32_t x = 0, y = 0; };   // 1/256 tile from vertex (0, 0), height excluded
     struct MapLine  { MapPoint from, to; Rgba8 colour; };
-    struct MapMark  { MapPoint at; std::uint16_t size = 0; Rgba8 colour; };
-    struct MapLabel { MapPoint at; std::string text; Rgba8 colour; };
+    struct MapMark  { MapPoint at; std::uint16_t size = 0; Rgba8 colour; };   // added by G3, as is MapLine
+    struct MapLabel { MapPoint at; std::string text; Rgba8 colour; };          // added by G5
     struct TileColourField { TileRect rect; std::vector<Rgba8> colours; };   // row-major over rect, a == 0: no tint
     struct MapDrawList {
         TileColourField field;
@@ -89,10 +88,11 @@ namespace kr::gizmo {
         const sim::Terrain* terrain = nullptr;
         const sim::PassabilityCache* passability = nullptr;
         const sim::World* world = nullptr;
-        std::span<const ai::Assignment> controllers;
+        std::span<const ai::Assignment> controllers;    // added by G6
     };
     using Needs = std::uint8_t;
-    inline constexpr Needs kNeedsTerrain = 1, kNeedsPassability = 2, kNeedsWorld = 4, kNeedsAi = 8;
+    inline constexpr Needs kNeedsTerrain = 1, kNeedsPassability = 2, kNeedsWorld = 4;
+    inline constexpr Needs kNeedsAi = 8;                // added by G6
     struct LayerInfo { std::string_view id, name, group; Needs needs; bool minimap; };
 
     class Layer {
@@ -122,7 +122,7 @@ namespace kr::gizmo {
 
 The source holds `Terrain`, not `TerrainView`, because mine-site bits are only on `Terrain::mineSiteAt`. A match passes
 `&world.terrain()`, `&world.passability()` and `&world`: the true state, not the hand's seen view. An editor passes its
-document's terrain and its own `PassabilityCache` built with `rebuild`. One registry filtered by `Needs` serves all
+display world in the same three members. One registry filtered by `Needs` serves all
 hosts; rejected: a layer list per host, which would drift. Grid lines and labels are dropped below a zoom threshold.
 
 | Layers | Data | Drawn as |
@@ -130,6 +130,7 @@ hosts; rejected: a layer list per host, which would drift. Grid lines and labels
 | Passability (5 types), walk areas, diagonal blocks | `PassabilityCache` | field, marks |
 | Locks, overlays, base override, deposit, mine sites | `Terrain` | field |
 | Grid, height, kind | `Terrain` vertex data | lines; field (mean of corners); vertex marks |
+| Steepness (walk, house), slice A4 of [editor.md](editor.md) | `Terrain` heights with `sim::slopeBelow` | field |
 | Routes | `World::units()`, `Unit::next`, `WalkAction::route` and `routeIndex` | lines |
 | Occupancy, jam, unit state | `World::occupancy()`, `vertexOccupancy()`, `jamAt`, `Unit::action` and `task` | field, labels |
 | AI defence and attacks | `ClassicController::setup`, `positionGroups`, `attacksFired` | marks, labels |
@@ -137,7 +138,7 @@ hosts; rejected: a layer list per host, which would drift. Grid lines and labels
 Generator fields (named scalar grids) get a `Source` member when a generator exists, as plain data, so `gizmo` never
 depends on it.
 
-**Missing accessors**, all needed only by the AI slice:
+**Missing accessors**, all needed only by G6:
 
 ```cpp
 // host/host.hpp: the set is private; empty when there is none
@@ -204,15 +205,16 @@ Not tested: colours, pixels, panel layout.
 
 ## Slices
 
-Sizes are estimates (lines read / written). Each slice that changes the module table updates
-[overview.md](../architecture/overview.md).
+Sizes are estimates (lines read / written); the order among all editor slices is in [editor.md](editor.md#slices).
+Each slice that changes the module table updates [overview.md](../architecture/overview.md). Editor hosting is slice C3 of
+editor.md.
 
-| Slice | Goal | Files | Read/write |
-|---|---|---|---|
-| G1 | Thin end to end: `--gizmo=passability.walk` tints a match; gate included | `render`: `map_draw_list.hpp`, `map_draw_renderer.{hpp,cpp}` (field only); `gizmo`: source, layer, registry, passability layers; `game`: command line, launcher, session, match screen; tests; CMake | 1100/550 |
-| G2 | Toggle panel in the match | `gizmo/toggle_panel`, `game` match screen; CMake | 500/180 |
-| G3 | Lines and marks; walk areas, diagonals, tile flags, grid, height, kind | `render` renderer, `gizmo` layers, tests | 600/400 |
-| G4 | Minimap tint | `game/src/minimap.{hpp,cpp}`, `match_screen.cpp` | 350/80 |
-| G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 |
-| G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 |
-| later | Editor hosting; generator fields | with the editor and generator work | ? |
+| Slice | Goal | Files | Read/write | Depends |
+|---|---|---|---|---|
+| G1 | Thin end to end: `--gizmo=passability.walk` tints a match; gate included; nothing of `ai` | `render`: `map_draw_list.hpp`, `map_draw_renderer.{hpp,cpp}` (field only); `gizmo`: source, layer, registry, passability layers; `game`: command line, launcher, session, match screen; tests; CMake | 1100/550 | S0, ADR-0056 |
+| G2 | Toggle panel in the match | `gizmo/toggle_panel`, `game` match screen; CMake | 500/180 | G1 |
+| G3 | Lines and marks; walk areas, diagonals, tile flags, grid, height, kind | `render` renderer, `gizmo` layers, tests | 600/400 | G1 |
+| G4 | Minimap tint | `game/src/minimap.{hpp,cpp}`, `match_screen.cpp` | 350/80 | G1 |
+| G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 | G3 |
+| G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
+| later | Generator fields | with the generator | ? | generator |

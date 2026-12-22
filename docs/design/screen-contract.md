@@ -47,7 +47,8 @@ ADR, and the editor lives in `game` until one exists (`overview.md:56,87-88`), s
 
 ## 2. Requirements
 
-- **Editor.** `OpenEditor` opens an authoring source. Quick play launches a saved map through `MatchLauncher`.
+- **Editor.** `OpenEditor` opens an authoring source. Quick play launches a scratch copy of the edited map through
+  `MatchLauncher`.
   The player can return to the suspended editor with its document, view and tool. (`core-split.md`, "Requirements on
   the screen contract")
 - **Overlay toggle.** Any screen can later compose the gizmo widget: always in the editor, in a match only behind a
@@ -202,7 +203,7 @@ destroys a screen.
 `CloseEditor`, `PlayMap{request}` and `ReturnToLobby{notice}`. `ScreenFlow` replaces the switch at
 `shell.cpp:558-650` and reaches the menu, lobby and builders through a `FlowActions` interface that `Shell` implements
 and tests fake. It handles `OpenEditor` by opening an authoring source (a new map of the chosen size or an existing map
-file and its kind) as an `EditorScreen`, and `PlayMap` by launching the saved file through `MatchLauncher` as
+file and its kind) as an `EditorScreen`, and `PlayMap` by launching the given file through `MatchLauncher` as
 `FromMap`. The loading page stays two-step: the flow stores a `PendingLaunch`, the top screen under the launch draws
 the loading page, and the next frame launches. That screen also receives the launch error (`Screen::showLoading()`,
 `showLaunchError(text)`), implemented by the menu and the editor. A failed `PlayMap` never pops the editor.
@@ -256,9 +257,9 @@ The declarations are in the match-launcher map (`docs/recon/phase9-recon/match-l
 build borrows from the run; and `Launched`, the screen or the failure, with the wire snapshot of a hosted start. The
 launcher never touches the router, the room or the remote lobby: `Shell` passes in what the network side knows and acts
 on what comes back. It replaces `startMatch`, `loadMatch`, `startGuestMatch` and `enterMatch` (the one `enterMatch` body becomes a private
-step and takes one struct). Quick play requires a saved file and runs it as a single-player game
-(`FromMap`, `MatchOrigin::Editor`). The saved file is the full input to the launcher. Opening an editor authoring
-source is a screen flow operation. The map format and `WorldBuilder` are phase 10's.
+step and takes one struct). Quick play runs a file: the editor writes a scratch copy and passes its path, and it runs as
+a single-player game (`FromMap`, `MatchOrigin::Editor`). The file is the full input to the launcher. Opening an editor
+authoring source is a screen flow operation. The map format and `WorldBuilder` are phase 10's.
 
 **Ownership.** `MatchScreen` owns `GameSession` by value, as now (`match_screen.hpp:291`) and a `MatchSaver`; the
 launcher creates both and owns neither afterwards. `MatchSaver` takes the save template, diagnostic base, save
@@ -302,15 +303,16 @@ Decided by the owner on 21.12; the flow follows Remake's ([editor-navigation.md]
 |---|---|---|---|
 | Map editor page: new map with a size, map list; filters, minimap and rename, delete and move popups in phase 10 | menu page in the existing stone style, reached by the main-menu button (no new graphics), enabled in developer mode until phase 10 | main menu | main menu (Back, Esc), `OpenEditor{source}` |
 | Editor | `Screen` in `game`, pushed over the menu | `OpenEditor` | pop to the menu on that page (Quit), `PlayMap` |
-| Editor Menu tab: Resize, Quick play, Load, Save, Settings, Quit | widgets of the editor | the editor | the editor |
+| Editor Menu tab: the buttons listed in [editor.md](editor.md#panel) | widgets of the editor | the editor | the editor |
 | Quick-play game | `MatchScreen`, `MatchOrigin::Editor`, single-player | `PlayMap` | pop to the suspended editor at every end |
 
 **Rules.** The editor is in `game` for phase 10 (an `editor` module would need `Screen` below it and its own ADR). The
-page's selection and last new-map size live in the menu, which persists under the stack. Quick play requires a saved map
-and runs the saved file as a single-player game; every end returns to the editor with the map open, and Restart reruns
-the same request. In-editor Load replaces the open map inside the screen (no transition). The editor asks
+page's selection and last new-map size live in the menu, which persists under the stack. Quick play writes a scratch copy
+and runs it as a single-player game; the opened map and the unsaved state stay as they are. Every end returns to the
+editor with the map open, and Restart reruns the same request. In-editor Load replaces the open map inside the screen (no transition). The editor asks
 before Quit and before in-editor Load only when it holds unsaved changes ([deviation #112](deviations.md#d112)).
-`--terrain-editor` stays until the editor screen paints terrain, then is removed with its flag.
+`--terrain-editor` stays until the editor screen paints terrain, then is removed with its flag (slice A5 of
+[editor.md](editor.md#slices)).
 
 ## 9. Open questions
 

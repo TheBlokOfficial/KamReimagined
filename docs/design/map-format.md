@@ -1,6 +1,6 @@
 # Own map format and terrain layers
 
-Design note, 2026-12-22, not reviewed. Sources: [format research](../recon/editor-recon/map-format.md),
+Design note, 2026-12-22. Reviewed; decided in [ADR-0055](../decisions/0055-own-map-format.md). Sources: [format research](../recon/editor-recon/map-format.md),
 [brush research](../recon/editor-recon/brushes-undo.md), [editor-generator.md](editor-generator.md),
 [saves.md](../architecture/saves.md). The editor document, brushes, undo and UI are in [editor.md](editor.md).
 Signatures marked "new" are proposals; everything cited as existing was read in the code unless marked unverified.
@@ -34,7 +34,6 @@ Maps/Twin Lakes/
   "formatVersion": 1,
   "size": [64, 64],
   "layersHash": "9c41d0b7a2f3e815",
-  "requires": [],
   "texts": { "title": "Twin Lakes", "description": "Two players, one ford.", "author": "" },
   "flags": { "playableAsSp": true, "special": false, "coop": false, "blockTeams": false,
              "blockColors": false, "blockFullMapPreview": false, "fight": false },
@@ -51,6 +50,8 @@ Maps/Twin Lakes/
 ```
 
 The keys above are illustrative: the exact string keys are those of `houses.json`, `units.json` and `wares.json`.
+`JsonWriter` pretty-prints for small settings files, so F2 adds a compact option that keeps an array and its members on
+one line; without it 2000 fields take about 20 000 lines. Rejected: fields as strings per row (a second encoding).
 
 | JSON section | Fills | Notes |
 |---|---|---|
@@ -67,42 +68,51 @@ has events warns that they are not carried. Unlock-file rules are carried in `un
 
 **Disabled locations.** In a lobby start the loader drops the houses, units, groups, alliances and goals of a disabled
 location, as `MissionTerrainRules::enabledHands` does for scripts. Roads and fields are not owned in the stored data, so
-they stay. This differs from a Remake script only for a saved copy of a Remake map (rejected: an owner layer).
+they stay. March orders of dropped groups go and the rest are renumbered; AI settings of the location go too. This
+differs from a Remake script only for a saved copy of a Remake map (rejected: an owner layer).
 
 ## Layer file
 
 All integers little-endian (`BinaryWriter`): `header(magic "KRML", formatVersion)`, `u32 width`, `u32 height` (tiles),
-`u16 layerCount`, then per layer: `string name`, `u8 flags` (bit 0: required), `u32 rawSize`, `bytes` (length-prefixed
-zlib stream). Layers are written in the table's order. A 64x64 map stores `height` as `rawSize` 4225.
+`u16 layerCount`, then per layer: `string name`, `u32 rawSize`, `bytes` (length-prefixed zlib stream). Layers are written in the table's order. A 64x64 map stores `height` as `rawSize` 4225.
 
 | Layer | Grid, bytes per cell | Content | Required |
 |---|---|---|---|
 | `height`, `kind` | vertex, 1 | as in `Terrain` | yes |
-| `ground` | vertex, 1 | kind left once the deposit is gone | yes |
-| `target` | vertex, 1 | height once the stone is gone | yes |
+| `ground` | vertex, 1 | kind left once the deposit is gone | added by F5 |
+| `target` | vertex, 1 | height once the stone is gone | added by F5 |
 | `object`, `overlay`, `deposit`, `tileBase`, `mineSite` | tile, 1 | as in `Terrain` | yes |
 | `look` | tile, 16 | `TileLook`: `u16` base, rotation, blending, 3 x (kind, mask, rotation, corners) | no |
 | `lookKinds` | vertex, 1 | `SavedTerrainLook::kindSnapshot` | with `look` |
 
 `lookKinds` keeps the snapshot the look was made for, so a tile whose corners were repainted draws from its kinds
-instead of its stale saved tile. Painted maps omit both layers. Locks are not stored: a map starts with none.
+instead of its stale saved tile. Painted maps omit both layers. A `look` entry with base `data::kNoSavedLook` (0xFFFF)
+is legal and means "no saved look" ([editor.md](editor.md)). Locks are not stored: a map starts with none. A version 1
+file without `ground` and `target` (saved before F5) gets the import derivation of [Sim layers](#sim-layers).
 
-**Unknown content.** One rule for both files. A layer with the required bit, or a JSON section listed in `requires`,
-that the build does not know rejects the map. Any other unknown layer or top-level section is skipped by the game, and
-the editor keeps it byte for byte on save; a resize drops unknown layers (their grid is unknown). An unknown key inside
-a known object is an error, so a typo in a hand edit is reported.
-
-**Reserved, not defined.** `peacetime` (JSON) with a `barrier` layer: when added they are required, because a build
-without them must not play the map open. `generator` (JSON, seed and parameters): optional. Editor layer stacks and
-masks: optional layers named `editor.*`. The stored playable layers are always baked; the game never runs a generator.
+**Unknown content** is an error in both files: an unknown layer, top-level section or key, so a typo in a hand edit is
+reported. Keeping unknown optional parts waits for the generator, the first thing that would write any
+([editor-generator.md](editor-generator.md)). The stored playable layers are always baked; the game never runs a
+generator.
 
 **Size.** The format accepts 1..1024 tiles a side (`Terrain::kMaxEdge`). The editor offers up to 256 until larger maps
 are measured (passability relabel 24 ms at 1024, [terrain-state.md](terrain-state.md)). Raw layers at 256x256 are about
 0.6 MB without the look and 1.6 MB with it; compressed size and load time are unmeasured.
 
-**Untrusted input.** JSON file cap 16 MB; each layer inflates with `maxOutput` equal to its size from the dimensions and
-must give exactly that size; unknown layers share a 64 MB cap; every byte is validated as `Terrain::visitFields` does;
-houses, units and wares are named by string key.
+**Untrusted input.** Maps come from other people.
+
+- Files: JSON at most 16 MB, layer file at most 64 MB, checked before reading; at most 64 layers. A duplicate layer
+  name, a duplicate JSON key and bytes after the last layer are errors.
+- Layers: each inflates with `maxOutput` equal to its size from the dimensions and must give exactly that size; every
+  byte is validated as `Terrain::visitFields` does. The terrain is allocated only after size and layer lengths agree.
+- Counts: at most 27 locations, 10 000 houses, 50 000 units with group members, one field per tile.
+- Values: houses, units and wares are named by string key; `owner` is below the location count, or nature for animals
+  only; every tile, camera and `walkTo` is on the map; `perRow` is 1 to the member count; stock 0 to 65 535; stage,
+  condition and fish count within the ranges of the import; title at most 200 and description at most 4000 bytes,
+  UTF-8, without control characters other than line breaks.
+- Look: rotation below 4, layer kind valid, tile and mask numbers inside the tables. Kind `Custom` is legal only on a
+  map with `look`, because nothing else can draw it.
+- The map list reads only the JSON, never the layers.
 
 **Writing.** Fixed key and layer order, LF. Both files go through temporary files and renames, layers first;
 `layersHash` (FNV-1a 64 of the layer file, `core::StateHasher`) exposes a mismatched pair after a crash.
@@ -119,17 +129,13 @@ namespace kr::content {
         const data::WareTable& wares;
     };
 
-    struct MapLayer { std::string name; bool required = false; std::vector<std::byte> raw; };
-
-    struct MapDocument {
+    struct MapDocument {                    // declared in its own header, map_document.hpp
         OriginalMap map;                    // the struct buildWorld already takes
         MapMeta meta;                       // texts, flags, MapLocations
-        std::vector<MapLayer> extraLayers;  // unknown optional, kept on save
-        std::string extraSections;          // unknown optional JSON, kept on save
     };
 
     enum class MapError : std::uint8_t {
-        Unreadable, BadJson, BadMagic, UnsupportedVersion, UnknownRequired, BadSize, MissingLayer,
+        Unreadable, BadJson, BadMagic, UnsupportedVersion, UnknownLayer, BadSize, MissingLayer,
         LayerCorrupt, LayerMismatch, BadValue, UnknownKey, OutOfMap, Overlap,
     };
     struct MapIssue { MapError error; std::string where; std::string message; };
@@ -170,7 +176,7 @@ game files and are never committed.
 One `formatVersion` for the pair, equal in the JSON and the layer header. Readers accept every version from 1 to the
 current one and upgrade in memory; writers write the current one; a newer version is `UnsupportedVersion`. The version
 rises when a known section or layer changes meaning or layout, or a required one is added; a new optional one does not
-raise it. Until the editor can write maps for players, version 1 may change without migration. Unlike saves, maps are
+raise it. `ground` and `target` are the exception: F5 adds them to version 1 and derives them where absent. Until the editor can write maps for players, version 1 may change without migration. Unlike saves, maps are
 authored content, so migration starts from the first released version.
 
 ## Map hash and network check
@@ -184,16 +190,22 @@ name and must be dropped on a catalogue rescan. Maps are still copied between ma
 ## Sim layers
 
 **Stored per vertex:** `ground` and `target` in `Terrain`, added to `visitFields` (so save, load, hash and schema), with
-`TerrainState` setters; `ground` also in `TerrainView`, because the renderer guesses it for the last stone piece
-(`terrain_appearance.cpp:482-487`). Rejected: per tile (kinds are per vertex); a sparse list (saves little, more code).
+`TerrainState` setters. F6 also adds `ground` to `TerrainView`, together with its reader: the renderer guesses it for
+the last stone piece (`terrain_appearance.cpp:482-487`). Rejected: per tile (kinds are per vertex); a sparse list (saves
+little, more code).
 
-**Invariant.** Where no stone or coal tile touches a vertex, `ground = kind`; where no stone tile touches it,
-`target = height`. Every write that sets kind or height keeps this, including house and road flattening.
+**Where they mean something.** `ground` and `target` are read only at vertices that touch a stone or coal tile.
+Elsewhere the values have no meaning in a match and no write maintains them, so F5 changes nothing in `setHeight`,
+`setKind`, roads or houses. The import, the generator and the editor's stroke write `ground = kind` and
+`target = height` there, so that equal maps give equal files.
 
-**Import of Remake maps (once, in `loadOriginalMap`).** Ground: today's rule `stoneGroundOfCorners` on the stand tile,
-grass as fallback; `Dirt` for coal where no stone shares the vertex. Target: mine all stone of a scratch terrain with
-today's flatten, south row first, and keep the heights of stone-tile corners; elsewhere `target = height`. Iron and
-gold never change heights.
+**Import of Remake maps (once, in `loadOriginalMap`).** One scratch run gives both arrays: mine all stone of a scratch
+`TerrainState` with today's `digStone`, rows from south to north, columns from west to east, each tile until spent.
+Then every vertex that touched a stone tile gets `ground` = scratch kind and `target` = scratch height; a vertex that
+touched coal and no stone gets `ground` = `Dirt`; elsewhere `ground = kind` and `target = height`. Iron and gold never
+change heights. The order matters, because up to four stone tiles share a vertex and the last one mined decides. F6
+keeps this rule for the derivation when it changes mining. Every load of a Remake map pays for the run, so F5 measures
+the load time on the installed map with the most stone.
 
 **Mining shape (proposed, waits for the owner).** Each stone hit moves the four corners of the dug tile by
 `h += round((target - h) / R)`, `R` being the stone units left on the up to four tiles around that vertex before the
@@ -212,16 +224,24 @@ kind the player painted over.
 **Removing stone.** A corner stays `Stone` while another stone tile shares it, else becomes `ground[v]`, replacing the
 guess from the stand tile (`stone_dig.cpp:57-88`).
 
+If the owner keeps today's flattening for good, `target` stays unread and a later save version removes it.
+
 **Save, hash, memory.** `kWorldSaveVersion` 94 -> 95 with a `kSaveVersions` row; `kSaveContainerVersion` stays.
-Older saves and snapshots become incompatible and state hashes change for every match. Terrain arrays at 256x256 grow by
+Older saves and snapshots become incompatible and state hashes change for every match; network compatibility needs
+nothing more, because the rules fingerprint includes the version. The golden hashes in
+`tests/content/{mission,terrain_edit,terrain_work}_golden_hashes.hpp` are recorded again, and only after the golden
+tests give the old values with the two arrays left out of the hash (a local, uncommitted change), so that no other
+change hides in the new values. Terrain arrays at 256x256 grow by
 132,098 B (525,314 B today, +25%), at 1024x1024 by 2,101,250 B; hashing cost is unmeasured.
 
 ## Mine sites
 
 Painting a kind clears the mine-site bits (`Terrain::setVertexKind`) and only the importer computes them.
 **Chosen: one shared function for the corner half of the importer's rule** (`isGoodForMine`,
-`mission_terrain.cpp:890-912`: ore on both top corners, roadable kinds on both bottom ones); the editor and generator
-rerun it for the four tiles around every painted vertex, and the result is stored in `mineSite`.
+`mission_terrain.cpp:890-912`: ore on both top corners, roadable kinds on both bottom ones). It is the only corner
+rule: the importer uses it for its corner half, and the editor's `Stroke` and the generator call it after every kind
+write, for the four tiles around the vertex. The result is stored in `mineSite`; `sim` reads that byte and derives
+nothing.
 
 ```cpp
 // kr::content, new. Corners in the order top left, top right, then the two bottom ones; returns kMineSite* bits.
@@ -232,40 +252,50 @@ rerun it for the four tiles around every painted vertex, and the result is store
 
 The tile half of the rule (a minable unrotated base tile) needs the look and stays in the importer, so stored bits of
 imported maps are kept until a corner is repainted. Rejected: deriving at load (loses the tile half); deriving in `sim`
-on every kind change (would grant mine sites during a match, after mining). A site alone gives no ore: the editor also
-places the deposit. Whether painted mountain edges give enough placeable sites is unmeasured; the follow-up research
-on editing gaps was not available for this note.
+on every kind change (`sim` keeps no tile id, so it cannot reproduce the tile half, and every match with stone or coal
+mining would get another state hash and other mine places, which the editor does not need). A site alone gives no ore:
+the editor also places the deposit. Whether painted mountain edges give enough placeable sites is unmeasured.
+
+**Mining coal beside a mountain foot** removes a mine place there today: a spent coal tile writes `Dirt` to its corners,
+and each write clears the mine sites and tile bases around the vertex. The original keeps the place. Recommended to the
+owner: fix it together with F6.
 
 ## Map texts
 
-One plain `title` and `description`, with optional overrides `"en"` and `"pl"` (`"texts": {..., "pl": {...}}`); the
-game falls back to the plain text. Rejected: a text per every game language (an author will not fill it).
+One plain text per field: `title`, `description`, `author`. English and Polish variants are an idea for later; `texts`
+is an object, so they can be added. Rejected: a text per every game language (an author will not fill it).
 
 ## Tests to write
 
 - Round trip: write a document with every section and layer, read it, compare all of `OriginalMap`; writing it again
-  gives the same bytes; unknown optional content survives, unknown required content rejects.
-- Malformed input: truncated or oversized streams, wrong sizes, bad enum bytes, unknown keys, a mismatched pair; an
-  error each time, no crash.
-- Migration: a checked-in version 1 map loads in every later version.
+  gives the same bytes.
+- Malformed input: table-driven, one broken file per rule of "Untrusted input", and a valid file cut at every 64th byte;
+  an error each time, no crash.
+- Migration: a checked-in version 1 map loads in every later version, one without `ground` and `target` included.
 - Conversion (critical): a Remake map saved as a copy and loaded gives the same world state hash as loading it directly,
   with all locations enabled.
-- Import derivation: on a stone fixture, `target` equals the heights left by today's full mining south row first.
-- Mining scenario: any hit order ends on `target` and `ground`; save and load mid-way; same seed, same hash.
-- Mine sites: the shared function against the importer's corner half; repaint and repaint back restores the bits.
+- Disabled locations: two locations disabled, march orders of the remaining groups still name their group.
+- Import derivation: `ground` and `target` equal what full mining in today's order leaves, on a fixture where two stone
+  tiles with different ground below share a vertex.
+- Save version 95: the old golden hashes hold with the new arrays left out; save and load in the middle of mining.
+- Mining scenario (F6): any hit order ends on `target` and `ground`; same seed, same hash.
+- Mine sites: the shared function against the corner rule for all kinds, and against the importer's bits on installed
+  maps for tiles without a minable picture.
 - Map hash: a changed byte in either file changes it.
 
 ## Slices
 
-Sizes are estimates, in lines (read/write).
+Sizes are estimates, in lines (read/write); the order among all editor slices is in [editor.md](editor.md#slices).
+Until F4 a map in our format shows no preview picture in the menu, because the pages read `.map` and `.dat` themselves.
 
 | # | Slice and goal | Module | Files | R/W | Depends |
 |---|---|---|---|---|---|
-| F1 | Round-trip a terrain-only map: size, `height kind object overlay deposit tileBase mineSite look lookKinds`, errors | content | new `kr_map.hpp`, `kr_map.cpp`, `tests/content/kr_map_test.cpp`, `.gitattributes` | 500/600 | none |
-| F2 | Entities, rules, locations and texts in JSON; `validateMap` | content | `kr_map*`, the test | 500/600 | F1 |
-| F3 | Load and play: dispatch, map summary, catalogue, hash, lobby hands, disabled locations | content, host | `original_map.cpp`, `map_catalog.*`, `match_assembly.cpp`, `lobby_session.cpp` | 900/450 | F2 |
-| F4 | Preview and menu pages for both formats; copy rule | content, menu | `map_preview.*`, the three pages, `cmake/KrMaps.cmake` | 900/350 | F3 |
-| F5 | `ground` and `target` in sim, import derivation, layers, save version 95 | sim, content | `terrain.*`, `terrain_state.*`, `original_map.cpp`, `kr_map.cpp`, `world_save.hpp` | 700/350 | F1 |
+| F1 | Round-trip a terrain-only map: size, `height kind object overlay deposit tileBase mineSite look lookKinds`, errors; `MapDocument` in its own header | content | new `map_document.hpp`, `kr_map.hpp`, `kr_map.cpp`, `tests/content/kr_map_test.cpp`, `.gitattributes` | 500/600 | ADR-0055 |
+| F2 | Entities, rules, locations and texts in JSON; `validateMap`; compact arrays in `JsonWriter` | content, data | `kr_map*`, `json.*`, the test | 500/600 | F1 |
+| F3a | Load ours, single player only: `loadMapFile` dispatch, the `.dat` and `.txt` reads of `assembleMatch`, `MapCatalog::scan` listing our maps with size, locations and texts; an empty preview in the menu pages, not an error | content, menu | `original_map.cpp`, `map_catalog.*`, `match_assembly.cpp`, the three pages | 700/300 | F2 |
+| F3b | Play ours in a lobby: `mapContentHash`, lobby hands, disabled locations, the lobby's hash cache; check with the dedicated server, which scans and hashes the same catalogue | content, game, server | `match_assembly.cpp`, `lobby_session.cpp`, tests | 500/200 | F3a |
+| F4 | Preview and menu pages for both formats; copy rule | content, menu | `map_preview.*`, the three pages, `cmake/KrMaps.cmake` | 900/350 | F3a |
+| F5 | `ground` and `target` in sim, import derivation, layers, save version 95, golden hashes | sim, content | `terrain.*`, `terrain_state.*`, `original_map.cpp`, `kr_map.cpp`, `world_save.hpp`, the three golden hash files | 700/400 | F1, F3a |
 | F6 | Mining rule, coal ground, render reads `ground` (after the owner decides) | sim, render | `stone_dig.*`, `ore_dig.cpp`, `terrain_appearance.cpp`, scenarios, `deviations.md` | 500/250 | F5 |
-| F7 | Shared mine-site function | content | `mission_terrain.cpp`, new header, test | 250/100 | none |
+| F7 | Shared mine-site function; no new `.cpp` | content | `mission_terrain.cpp`, new header, `tests/content/mission_houses_test.cpp` | 250/100 | none |
 | F8 | Save a Remake map as a copy, with the conversion test | content | `kr_map*`, test | 300/200 | F2, F5 |
