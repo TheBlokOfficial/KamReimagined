@@ -7,10 +7,12 @@
 #include "message_stack.hpp"
 #include "minimap.hpp"
 #include "notice_log.hpp"
+#include "screen.hpp"
 #include "sound_director.hpp"
 #include "transition.hpp"
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/game/alert_tracker.hpp>
 #include <kr/game/application.hpp>
 #include <kr/menu/lobby_players.hpp>
@@ -21,6 +23,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -65,11 +68,16 @@ namespace kr::game {
         const std::vector<std::uint8_t>& kindWater; // per terrain kind, non-zero for water
         SoundDirector* sound = nullptr;             // null: silent run or no sound bank
         std::string mapName;                        // shown on the Menu page; empty when the match has none
-        data::LocalizedTexts missionTexts; // the mission's own libx in the UI language; empty without one
+        data::LocalizedTexts missionTexts;   // the mission's own libx in the UI language; empty without one
+        std::filesystem::path saveDirectory; // where the Save page lists and writes this match's saves
+        std::optional<std::uint64_t> rulesFingerprint; // empty: saves cannot be checked
+        std::string lastSaveName;                      // the Save page's name field; empty: none yet
+        data::Settings* settings = nullptr; // the live settings the panel's form edits; null: no form
     };
 
-    // One running match with its input: the frame of the match phases (moved from the former Application).
-    class MatchScreen {
+    // One running match with its input: the frame of the match phases. Building it leaves the shared panel,
+    // title and cursor untouched; onEnter() takes them over and onLeave() gives them up.
+    class MatchScreen final : public Screen {
     public:
         // Writes an autosave of the session as it is now, with the player's camera; the shell's. Not const:
         // a save first seals the intents in flight (GameSession::sealForSave()).
@@ -86,7 +94,12 @@ namespace kr::game {
 
         // One frame, from polling the window to presenting. EndMatch once the player left the results
         // screen, Restart when they asked for it there.
-        [[nodiscard]] Transition frame();
+        [[nodiscard]] Transition frame() override;
+        void onEnter() override;
+        void onLeave() override;
+        [[nodiscard]] ui::ClickSound takeClickSound() override;
+        [[nodiscard]] int takeTrackStep() override;
+        void setTrackTitle(const std::string& title) override;
 
         // What the results screen's Restart button asks for; without it (--map, --scenario) there is no
         // button.
@@ -278,6 +291,11 @@ namespace kr::game {
         SoundDirector* m_sound;
         AlertTracker m_alerts; // the local hand's attack alerts, sounded through m_sound
         std::string m_mapName; // the Menu page's "Map:" line
+        std::string m_scenarioDescription;
+        std::filesystem::path m_saveDirectory;
+        std::optional<std::uint64_t> m_rulesFingerprint;
+        std::string m_lastSaveName;
+        data::Settings* m_settings;
         data::LocalizedTexts m_missionTexts;
         MessageStack m_messages;    // the local hand's script messages (ADR-0031 E3)
         NoticeLog m_notices;        // the local hand's hungry-group notices (B-039b)

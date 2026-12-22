@@ -6,7 +6,9 @@
 #include "lan_room.hpp"
 #include "lobby_session.hpp"
 #include "match_screen.hpp"
+#include "menu_screen.hpp"
 #include "remote_lobby.hpp"
+#include "screen_stack.hpp"
 #include "startup_assets.hpp"
 #include "transition.hpp"
 
@@ -43,11 +45,14 @@ namespace kr::game {
     // Puts the volumes and the music switch of the options on the audio engine; live, like the sliders.
     void applyAudioSettings(audio::Audio& audio, const data::AudioSettings& settings);
 
-    // What lives for the whole run (ADR-0024 "Screens"): the window, the game data, the UI services and the
-    // renderers, plus the menu and the match screen that is open, if any. A frame returns a Transition, which
-    // the shell applies between frames; screens never create screens.
+    // What lives for the whole run: the window, the game data, the UI services, the renderers, the menu and
+    // the stack of screens. A frame returns a Transition, which the shell applies between frames; screens
+    // never create screens.
     class Shell {
     public:
+        // Destroys the screens while everything they borrow still lives.
+        ~Shell();
+
         // Needs the GL context of `window` for the renderers it is given, which is why they are built by the
         // caller; the members below are declared so that the window outlives them.
         // `audio` (may be null: silent run) outlives the shell; the Options page's sound rows drive it.
@@ -60,7 +65,7 @@ namespace kr::game {
 
     private:
         [[nodiscard]] int runLoop();
-        // One frame of the match, or of the menu without one.
+        // One frame of the top screen, with the network services of a running match before it.
         Transition currentFrame();
         // The frame run from inside the OS's modal size/move loop (Window::setModalFrameHandler).
         void liveFrame();
@@ -176,6 +181,9 @@ namespace kr::game {
                         std::optional<host::TurnInbox> guestInbox = std::nullopt);
         // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
+        // Puts the match enterMatch() built on the screen stack; nothing when none waits for that.
+        void installMatch();
+        // Destroys the match, shown or still waiting, with no menu page change.
         void closeMatch();
         void endMatch();
         // Directory used by the running match's Save page and its writes.
@@ -226,7 +234,6 @@ namespace kr::game {
         // A roster change can also append a system line during the same frame.
         bool m_lobbySystemCue = false;
         std::optional<menu::Menu> m_menu;
-        std::optional<MatchScreen> m_match;
         // What the window is in now: it starts windowed with VSync on, and applyDisplay compares against it.
         bool m_appliedVsync = true;
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
@@ -287,6 +294,12 @@ namespace kr::game {
         // The only reader of the hosted lobby's endpoints (the owner's, the guest's, the listener's);
         // destroyed before all of them.
         std::optional<host::PeerRouter> m_router;
+        // The shown screens: the menu at the bottom (or a command-line match alone), a running match on top.
+        ScreenStack m_stack;
+        // A built match that is not on the stack yet: a network match waiting for MatchBegin.
+        std::unique_ptr<MatchScreen> m_pendingMatch;
+        // The built match, in m_pendingMatch or on the stack; not owning, null without one.
+        MatchScreen* m_match = nullptr;
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;

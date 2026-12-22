@@ -8,6 +8,7 @@
 #include <kr/host/turn_save.hpp>
 #include <kr/net/message.hpp>
 #include <kr/platform/gl.hpp>
+#include <kr/render/sprite_renderer.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <algorithm>
@@ -38,8 +39,8 @@ namespace kr::game {
                              const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
                              data::UnitDatFile unitDat, std::uint32_t inputDelay, int speedTenths,
                              std::optional<GuestLink> guest, std::optional<net::MatchStart> networkStart)
-        : m_smoothUnits(options.smoothUnits), m_world(std::move(world)),
-          m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)), m_guest(guest),
+        : m_smoothUnits(options.smoothUnits), m_world(std::move(world)), m_look(std::move(look)),
+          m_mapSeed(options.mapSeed), m_link(net::makeLoopbackPair(kHostPeer, kPlayerPeer)), m_guest(guest),
           m_networkStart(std::move(networkStart)), m_guestSpeed(speedTenths), m_startSpeed(speedTenths),
           m_inbox(m_world.tickCount()), m_unitDat(std::move(unitDat)), m_terrainRenderer(terrainRenderer),
           m_sprites(sprites) {
@@ -47,10 +48,24 @@ namespace kr::game {
             m_host.emplace(host::TurnScheduler(inputDelay, m_world.tickCount()));
             m_host->setSpeed(speedTenths);
         }
+        // Uploaded at once, not first when the match is shown: a guest acknowledges a network start only with
+        // the world already on the GPU.
+        bindRenderers();
+        m_startSnapshot = sim::saveWorld(m_world);
+    }
+
+    void GameSession::bindRenderers() {
         m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
         m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
-        m_terrainRenderer.setTerrain(m_world.terrainView(), options.mapSeed, std::move(look));
-        m_startSnapshot = sim::saveWorld(m_world);
+        m_terrainRenderer.setTerrain(m_world.terrainView(), m_mapSeed, m_look);
+        // No colours yet during construction; the renderer then keeps what it has.
+        if (m_sprites && !m_playerColors.empty()) {
+            m_sprites->setTeamColors(render::withSelectionColors(m_playerColors));
+        }
+        // The upload shows the live world without fog; the caches would hold the next draw back.
+        m_fogBuilt = false;
+        m_seenView = SeenTerrainView{};
+        m_fogAnimation.reset();
     }
 
     void GameSession::setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver) {

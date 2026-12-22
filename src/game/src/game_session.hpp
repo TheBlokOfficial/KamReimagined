@@ -80,6 +80,10 @@ namespace kr::game {
                     int speedTenths = host::kNormalSpeed, std::optional<GuestLink> guest = std::nullopt,
                     std::optional<net::MatchStart> networkStart = std::nullopt);
 
+        // Uploads this session's world to the shared renderers and forgets the fog and seen-view caches, so
+        // the next draw applies them again.
+        void bindRenderers();
+
         // Runs a scenario's script alongside the match: the driver issues its orders before each tick and
         // observes the world at tick 0 and after every tick. Call before the first advance().
         void setScenarioDriver(std::unique_ptr<ContentScenarioDriver> driver);
@@ -345,6 +349,9 @@ namespace kr::game {
         int m_missedTicks = 0; // consecutive frames whose due tick could not run (waitingForPeers())
         std::optional<net::DesyncNotice> m_desync; // set: the match is frozen
         sim::World m_world;
+        // The renderers are shared with other screens and keep neither, so both are needed to upload again.
+        data::SavedTerrainLook m_look;
+        std::uint64_t m_mapSeed;
         // Not world state: what a save carries so the match replays (ADR-0024), kept in memory for the
         // autosave and saves (m13-map D5).
         std::vector<std::byte> m_startSnapshot;
