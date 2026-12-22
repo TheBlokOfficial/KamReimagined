@@ -955,6 +955,41 @@ namespace kr::sim {
         return m_houseLocks[hand][type];
     }
 
+    void World::setUnitLock(std::uint8_t hand, std::uint8_t type, bool locked) noexcept {
+        if (hand >= kMaxPlayers || type >= m_unitDefinitions.types.types.size() ||
+            type >= kMaxLockableUnitTypes) {
+            return;
+        }
+        const std::uint64_t bit = std::uint64_t{1} << type;
+        m_unitLocks[hand] = locked ? m_unitLocks[hand] | bit : m_unitLocks[hand] & ~bit;
+    }
+
+    bool World::unitLocked(std::uint8_t hand, std::uint8_t type) const noexcept {
+        return hand < kMaxPlayers && type < kMaxLockableUnitTypes && ((m_unitLocks[hand] >> type) & 1U) != 0;
+    }
+
+    void World::setTownHallMilitiaLock(std::uint8_t hand, bool locked) noexcept {
+        if (hand < kMaxPlayers) {
+            m_townHallMilitiaLocks[hand] = locked;
+        }
+    }
+
+    bool World::townHallMilitiaLocked(std::uint8_t hand) const noexcept {
+        return hand < kMaxPlayers && m_townHallMilitiaLocks[hand];
+    }
+
+    void World::setTradeLock(std::uint8_t hand, std::uint8_t ware, bool locked) noexcept {
+        if (hand >= kMaxPlayers || ware >= kWareCount) {
+            return;
+        }
+        const std::uint32_t bit = 1U << ware;
+        m_tradeLocks[hand] = locked ? m_tradeLocks[hand] | bit : m_tradeLocks[hand] & ~bit;
+    }
+
+    bool World::tradeLocked(std::uint8_t hand, std::uint8_t ware) const noexcept {
+        return hand < kMaxPlayers && ware < kWareCount && ((m_tradeLocks[hand] >> ware) & 1U) != 0;
+    }
+
     void World::setUnlockRule(std::uint8_t hand, std::uint8_t when, std::uint8_t type,
                               HouseLock mode) noexcept {
         const std::size_t count = std::min(m_houseTypes.types.size(), kMaxLockableHouseTypes);

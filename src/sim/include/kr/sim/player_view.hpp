@@ -76,7 +76,7 @@ namespace kr::sim {
         // Rules data, not state: the unit types by id (keys, group types, kinds) and the condition rules.
         [[nodiscard]] const data::UnitTypeTable& unitTypes() const noexcept;
         // Of a living own house, false for any other id: its type equips warriors (a barracks), and its
-        // `equips` list names `unitType`, as EquipWarriors requires.
+        // `equips` list names `unitType` and the hand has no unit lock on it, as EquipWarriors requires.
         [[nodiscard]] bool isBarracks(EntityId<House> id) const noexcept;
         [[nodiscard]] bool barracksEquips(EntityId<House> id, std::uint8_t unitType) const noexcept;
         // The ware ids one warrior of `unitType` costs, one piece each (a ware id >= kWareCount is never in

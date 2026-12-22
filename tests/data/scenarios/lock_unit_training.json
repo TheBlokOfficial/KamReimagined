@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "A unit lock refuses the order in the school and in the barracks, and leaves the types without one alone: hand 0 may train no serf and equip no militia. The school takes the builder ordered after the refused serf, and the barracks equips the axe fighter but no militia.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
+    ]
+  },
+  "players": [ { "hand": 0, "unitLock": [ "serf", "militia" ] } ],
+  "houses": [
+    { "id": "school", "type": "school", "owner": 0, "at": [16, 8], "wares": { "gold": 1 } },
+    {
+      "id": "barracks", "type": "barracks", "owner": 0, "at": [5, 8], "recruits": 2,
+      "wares": { "axe": 2, "wooden_shield": 1, "leather_armor": 1 }
+    }
+  ],
+  "orders": [
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "serf", "count": 1 } },
+    { "tick": 1, "hand": 0, "schoolEnqueue": { "house": "school", "type": "builder", "count": 1 } },
+    { "tick": 5, "hand": 0, "equip": { "house": "barracks", "type": "militia", "count": 1 } },
+    { "tick": 6, "hand": 0, "equip": { "house": "barracks", "type": "axe_fighter", "count": 1 } }
+  ],
+  "expect": [
+    { "at": 2, "house": "school", "training": "builder" },
+    { "at": 100, "house": "barracks", "recruits": 1 },
+    { "at": 100, "units": "militia", "max": 0 },
+    { "at": 100, "units": "axe_fighter", "min": 1, "max": 1 }
+  ]
+}

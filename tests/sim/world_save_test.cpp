@@ -403,6 +403,7 @@ namespace {
         SaveVersion{93, 0x0056'B746'F021'A20FULL}, // HandLeft (was DefeatHand) and Surrender commands (8.2r1)
         SaveVersion{94, 0x7A5D'DE30'2DCC'939CULL}, // World m_absentHands and HandAbsent command (8.9j-a)
         SaveVersion{95, 0x7990'0D30'B2EA'E504ULL}, // Terrain ground and target per vertex
+        SaveVersion{96, 0x26CA'6784'739A'4008ULL}, // World unit and trade locks per hand
     };
 }
 
@@ -551,11 +552,11 @@ TEST_CASE("Fields placed between ticks close the tiles before a tick reads them,
 }
 
 TEST_CASE("Both terrain setup windows preserve the tick-zero world bytes", "[sim][save][terrain]") {
-    // Both setup windows give this same archive, recorded with world save version 95. A mismatch means the
+    // Both setup windows give this same archive, recorded with world save version 96. A mismatch means the
     // bytes of a setup world changed; replace the file only for an intended change, never to make a refactor
     // pass. On a version bump, write the bytes before finishSetup() once from a temporary dump and confirm
     // that they differ from the old file only by the format change.
-    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v95.bin";
+    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v96.bin";
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     INFO(path);
     REQUIRE(input);
@@ -2147,4 +2148,19 @@ TEST_CASE(
     std::ranges::copy(handStatsRecord(counted), first.begin());
     World target = makeWorld();
     CHECK(kr::sim::loadWorld(bytes, target) == ReadError::InvalidValue);
+}
+
+TEST_CASE("Unit and trade locks are saved and part of the state hash", "[sim][save]") {
+    World original = makeWorld();
+    const auto unlocked = stateHash(original);
+    original.setUnitLock(1, 0, true);
+    original.setTownHallMilitiaLock(2, true);
+    original.setTradeLock(3, 27, true);
+    CHECK(stateHash(original) != unlocked);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(kr::sim::saveWorld(original), loaded) == ReadError::None);
+    CHECK(stateHash(loaded) == stateHash(original));
+    CHECK(loaded.unitLocked(1, 0));
+    CHECK(loaded.townHallMilitiaLocked(2));
+    CHECK(loaded.tradeLocked(3, 27));
 }

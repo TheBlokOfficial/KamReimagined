@@ -29,7 +29,7 @@ namespace kr::sim {
     }
 
     bool World::canEquip(const House& house, std::uint8_t unitType) const noexcept {
-        if (house.recruits.empty() || unitType >= m_equipCosts.size()) {
+        if (house.recruits.empty() || unitType >= m_equipCosts.size() || unitLocked(house.owner, unitType)) {
             return false;
         }
         return std::ranges::all_of(m_equipCosts[unitType], [&](std::uint8_t ware) {

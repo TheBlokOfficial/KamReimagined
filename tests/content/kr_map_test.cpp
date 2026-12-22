@@ -156,6 +156,8 @@ namespace {
                          {.hand = 1, .other = 26, .alliance = kr::sim::Alliance::Enemy}};
         map.houseLocks = {{.hand = 0, .type = houseType("mill"), .mode = kr::sim::HouseLock::Blocked},
                           {.hand = 1, .mode = kr::sim::HouseLock::Granted, .all = true}};
+        map.unitLocks = {{.hand = 0, .type = 14}, {.hand = 0, .type = 14, .townHall = true}};
+        map.tradeLocks = {{.hand = 1, .ware = 7}};
         map.unlockRules = {{.hand = 0,
                             .when = houseType("mill"),
                             .type = houseType("store"),
@@ -205,6 +207,8 @@ namespace {
         CHECK(left.alliances == right.alliances);
         CHECK(left.houseLocks == right.houseLocks);
         CHECK(left.unlockRules == right.unlockRules);
+        CHECK(left.unitLocks == right.unitLocks);
+        CHECK(left.tradeLocks == right.tradeLocks);
         CHECK(left.goals == right.goals);
         CHECK(left.clearUps == right.clearUps);
         CHECK(left.groupOrders == right.groupOrders);
@@ -443,6 +447,26 @@ TEST_CASE("a map reads back as written and writes the same bytes again", "[conte
     for (const char* file : {"m.krmap", "m.krlayers"}) {
         CHECK(readFile(dir / "first" / file) == readFile(dir / "second" / file));
     }
+}
+
+TEST_CASE("a map without unit and trade lock sections reads as having none", "[content][kr_map]") {
+    const fs::path dir = freshDir("kr_map_without_locks");
+    MapDocument document = makeDocument();
+    document.map.unitLocks = {};
+    document.map.tradeLocks = {};
+    REQUIRE(kr::content::writeKrMap(dir, "m", document, rules()).empty());
+    Parts parts = takeApart(dir);
+    // The writer states both sections even when they are empty.
+    for (const std::string section : {"unitLocks", "tradeLocks"}) {
+        const std::size_t begin = parts.json.find("\"" + section + "\"");
+        REQUIRE(begin != std::string::npos);
+        parts.json.erase(begin, parts.json.find(',', begin) + 1 - begin);
+    }
+
+    const auto read = kr::content::readKrMap(parts.write(dir), rules());
+    REQUIRE(read.ok());
+    CHECK(read.issues.empty());
+    checkSame(document, *read.document);
 }
 
 TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {

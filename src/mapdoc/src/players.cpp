@@ -21,6 +21,8 @@ namespace kr::mapdoc {
             });
             const auto theirs = [&](const auto& rule) { return gone(rule.hand); };
             std::erase_if(map.houseLocks, theirs);
+            std::erase_if(map.unitLocks, theirs);
+            std::erase_if(map.tradeLocks, theirs);
             std::erase_if(map.unlockRules, theirs);
             std::erase_if(map.clearUps, theirs);
         }
@@ -41,7 +43,8 @@ namespace kr::mapdoc {
             return std::ranges::any_of(map.houses, owned) || std::ranges::any_of(map.units, owned) ||
                    std::ranges::any_of(map.groups, owned) || std::ranges::any_of(map.alliances, ruled) ||
                    std::ranges::any_of(map.goals, ruled) || std::ranges::any_of(map.houseLocks, ruled) ||
-                   std::ranges::any_of(map.unlockRules, ruled) || std::ranges::any_of(map.clearUps, ruled);
+                   std::ranges::any_of(map.unlockRules, ruled) || std::ranges::any_of(map.clearUps, ruled) ||
+                   std::ranges::any_of(map.unitLocks, ruled) || std::ranges::any_of(map.tradeLocks, ruled);
         }
 
         // Takes the player's value out of a per-player array of `count` players and leaves `empty` in the
@@ -221,6 +224,12 @@ namespace kr::mapdoc {
             moveDown(goal.target);
         }
         for (content::MissionHouseLock& lock : map.houseLocks) {
+            moveDown(lock.hand);
+        }
+        for (content::MissionUnitLock& lock : map.unitLocks) {
+            moveDown(lock.hand);
+        }
+        for (content::MissionTradeLock& lock : map.tradeLocks) {
             moveDown(lock.hand);
         }
         for (content::MissionUnlockRule& rule : map.unlockRules) {

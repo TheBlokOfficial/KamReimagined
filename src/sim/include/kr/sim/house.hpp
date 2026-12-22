@@ -25,6 +25,9 @@ namespace kr::sim {
     // House type ids a hand's lock state covers (economy-g2-construction.md K1): World keeps the unlocked
     // flags as a u32 per hand. A type at or past it is never buildable.
     inline constexpr std::size_t kMaxLockableHouseTypes = 32;
+    // Unit type ids a hand's lock state covers: World keeps the locks as a u64 per hand. A type at or past
+    // it cannot be locked.
+    inline constexpr std::size_t kMaxLockableUnitTypes = 64;
     // The most pieces one ware order slot holds (economy-g3-production.md O2); SetWareOrder clamps to it.
     inline constexpr std::uint16_t kMaxWareOrder = 999;
     // economy-g4-people.md S1: a school queue's slots, slot 0 in training, and the empty slot's marker.

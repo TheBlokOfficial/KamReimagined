@@ -125,7 +125,8 @@ namespace kr::sim {
         House* house = found == nullptr ? nullptr : marketOf(found->owner, id);
         const auto valid = [](std::uint8_t ware) { return ware < kWareCount || ware == kNoWare; };
         if (house == nullptr || !valid(from) || !valid(to) || (from == to && from != kNoWare) ||
-            amount > kMaxMarketAmount || (amount > 0 && marketRatio(from, to) == nullptr)) {
+            tradeLocked(house->owner, from) || tradeLocked(house->owner, to) || amount > kMaxMarketAmount ||
+            (amount > 0 && marketRatio(from, to) == nullptr)) {
             return false;
         }
         house->marketFrom = from;
@@ -150,8 +151,8 @@ namespace kr::sim {
     }
 
     bool World::changeHouse(std::uint8_t hand, House& house, const SetMarketWares& command) const noexcept {
-        // M6: the wares stay while trades are left; From and To never hold the same ware.
-        if (!ownMarket(hand, house) || house.marketAmount > 0 ||
+        // The wares stay while trades are left; From and To never hold the same ware.
+        if (!ownMarket(hand, house) || house.marketAmount > 0 || tradeLocked(hand, command.ware) ||
             (command.ware >= kWareCount && command.ware != kNoWare) || command.side > MarketSide::To) {
             return false;
         }

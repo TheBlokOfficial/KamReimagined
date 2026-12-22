@@ -496,6 +496,8 @@ namespace kr::content {
         result.map->groupOrders = std::move(applied.groupOrders);
         result.map->alliances = std::move(applied.alliances);
         result.map->houseLocks = std::move(applied.houseLocks);
+        result.map->unitLocks = std::move(applied.unitLocks);
+        result.map->tradeLocks = std::move(applied.tradeLocks);
         result.map->goals = std::move(applied.goals);
         result.map->clearUps = std::move(applied.clearUps);
         result.map->centerScreens = applied.centerScreens;
@@ -731,7 +733,17 @@ namespace kr::content {
                 world.setHouseLock(lock.hand, lock.type, lock.mode);
             }
         }
-        // Before the houses: placing one complete fires its rules (ADR-0026).
+        for (const MissionUnitLock& lock : map.unitLocks) {
+            if (lock.townHall) {
+                world.setTownHallMilitiaLock(lock.hand, true);
+            } else {
+                world.setUnitLock(lock.hand, lock.type, true);
+            }
+        }
+        for (const MissionTradeLock& lock : map.tradeLocks) {
+            world.setTradeLock(lock.hand, lock.ware, true);
+        }
+        // Before the houses: placing one complete fires its rules.
         for (const MissionUnlockRule& rule : map.unlockRules) {
             world.setUnlockRule(rule.hand, rule.when, rule.type, rule.mode);
         }

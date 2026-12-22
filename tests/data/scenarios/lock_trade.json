@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "A market takes a ware with a trade lock on neither side: hand 0 may not trade timber, so the order for wine and timber sets wine alone and the amount command at tick 5 is ignored. With stone, which is allowed, as the bought ware the wine in Out is traded at tick 8.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0, "tradeLock": [ "timber" ] } ],
+  "houses": [
+    { "id": "market", "type": "marketplace", "owner": 0, "at": [10, 10], "marketOut": { "wine": 1 } }
+  ],
+  "orders": [
+    { "tick": 3, "hand": 0, "setMarketWares": { "house": "market", "from": "wine", "to": "timber" } },
+    { "tick": 5, "hand": 0, "setMarketAmount": { "house": "market", "delta": 1 } },
+    { "tick": 7, "hand": 0, "setMarketWares": { "house": "market", "to": "stone" } },
+    { "tick": 8, "hand": 0, "setMarketAmount": { "house": "market", "delta": 1 } }
+  ],
+  "expect": [
+    { "at": 7, "house": "market", "marketOut": { "wine": 1, "timber": 0 } },
+    { "at": 9, "house": "market", "marketOut": { "wine": 0, "stone": 1, "timber": 0 } }
+  ]
+}

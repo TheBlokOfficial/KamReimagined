@@ -7,6 +7,7 @@ kr_add_module(mapdoc
         src/display_world.cpp
         src/document.cpp
         src/history.cpp
+        src/locks.cpp
         src/map_file.cpp
         src/new_map.cpp
         src/place.cpp

@@ -108,6 +108,8 @@ namespace kr::mapdoc {
         std::vector<content::MissionAlliance> alliances;
         std::vector<content::MissionHouseLock> houseLocks;
         std::vector<content::MissionUnlockRule> unlockRules;
+        std::vector<content::MissionUnitLock> unitLocks;
+        std::vector<content::MissionTradeLock> tradeLocks;
         std::vector<content::MissionGoal> goals;
         std::vector<content::MissionClearUp> clearUps;
         std::array<data::Rgb8, content::kMaxPlayers> playerColors{};
@@ -200,10 +202,11 @@ namespace kr::mapdoc {
         // map already had under that number are dropped. Nothing and no value with kMaxMapPlayers or more.
         [[nodiscard]] std::optional<std::uint8_t> addPlayer();
         // Removes the player with their houses, units, groups and march orders, alliances, goals (theirs
-        // and those about them), house locks, unlock rules, reveals, camera, colour and computer settings.
-        // Every later player moves down by one, so the players stay numbered from 0 without a gap. Roads
-        // and fields have no owner and stay. A removed default human passes to the first player a person
-        // may take. False, changing nothing, when there is no such player or it is the only one.
+        // and those about them), house, unit and trade locks, unlock rules, reveals, camera, colour and
+        // computer settings. Every later player moves down by one, so the players stay numbered from 0
+        // without a gap. Roads and fields have no owner and stay. A removed default human passes to the first
+        // player a person may take. False, changing nothing, when there is no such player or it is the only
+        // one.
         bool removePlayer(std::uint8_t player);
         // Sets what the map says about the player. Only what differs from the present settings is
         // rewritten: `ai` sets both kinds of computer player, and turning it off drops the computer
@@ -214,6 +217,17 @@ namespace kr::mapdoc {
         bool setPlayer(std::uint8_t player, const PlayerSettings& settings);
         // False, changing nothing, unless a person may take the place of `player`.
         bool setDefaultHuman(std::uint8_t player);
+        // Sets the start lock of house type `type` for `player`. The player's entries are rewritten as one
+        // per type that is not Default, so a release of all houses becomes a grant of each type. False,
+        // changing nothing, when there is no such player, type or mode.
+        bool setHouseLock(std::uint8_t player, std::uint8_t type, sim::HouseLock mode);
+        // Locks or allows the training and equipping of unit type `type` for `player`; allowing also drops a
+        // town hall lock of the type. False, changing nothing, when there is no such player or the type is no
+        // citizen or warrior.
+        bool setUnitLock(std::uint8_t player, std::uint8_t type, bool locked);
+        // Locks or allows trade in ware id `ware` for `player`. False, changing nothing, when there is no
+        // such player or ware.
+        bool setTradeLock(std::uint8_t player, std::uint8_t ware, bool locked);
         // The changes since the last call. Also clears the document terrain's write journals.
         [[nodiscard]] Change takeChange();
 

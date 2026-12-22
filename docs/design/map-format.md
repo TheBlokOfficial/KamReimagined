@@ -48,6 +48,8 @@ Maps/Twin Lakes/
   "fields": [ { "tile": [8, 9], "kind": "corn", "stage": 0 } ],
   "alliances": [],
   "houseLocks": [],
+  "unitLocks": [ { "player": 0, "type": "militia", "townHall": true } ],
+  "tradeLocks": [ { "player": 0, "ware": "trunk" } ],
   "unlockRules": [],
   "goals": [],
   "clearUps": [],
@@ -56,9 +58,11 @@ Maps/Twin Lakes/
 ```
 
 The string keys of houses, units and wares are those of `houses.json`, `units.json` and `wares.json`. Every section,
-text and flag is required. Optional in an entry: a location's `color` and `camera`; a house's `stock`, `input`,
-`output`, `recruits` and `repair`; a shoal's `fish`; a group's `walkTo` and `walkDir`. A house lock is either
-`releaseAll` or `type` with `mode`; a clear-up is either `all` or `at` with `radius`. An animal's `owner` is
+text and flag is required, except `unitLocks` and `tradeLocks`: the writer always writes them, and a file without one
+has no such locks. Optional in an entry: a location's `color` and `camera`; a house's `stock`, `input`,
+`output`, `recruits` and `repair`; a shoal's `fish`; a group's `walkTo` and `walkDir`. A unit lock forbids training and
+equipping the unit; with `townHall` (`true` or left out, militia only) it forbids the town hall's hire instead. A house
+lock is either `releaseAll` or `type` with `mode`; a clear-up is either `all` or `at` with `radius`. An animal's `owner` is
 `"nature"`. Entries stay on one line (`JsonLayout::Compact`); pretty-printed, 2000 fields take about 20 000 lines.
 Rejected: fields as strings per row (a second encoding).
 
@@ -68,7 +72,7 @@ Rejected: fields as strings per row (a second encoding).
 | `locations`, `defaultHuman`, location `camera` | `MapMeta::locations`, `MapMeta::defaultHuman`, `playerColors`, `centerScreens` | array index = location |
 | `houses` | `houses` | array order is placement order |
 | `units` | `units`, `groups`, `groupOrders` | one ordered array; the index is `command`, so creation order survives; `walkTo` is the march order, one per group |
-| `alliances`, `houseLocks`, `unlockRules`, `goals`, `clearUps` | same names in `OriginalMap` | later entries win where the struct says so |
+| `alliances`, `houseLocks`, `unitLocks`, `tradeLocks`, `unlockRules`, `goals`, `clearUps` | same names in `OriginalMap` | later entries win where the struct says so |
 | `fields` | `fields` | held row by row |
 | `ai` | `aiSetups` | per location, the classic AI settings |
 

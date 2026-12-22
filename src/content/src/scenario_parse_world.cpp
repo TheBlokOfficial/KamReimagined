@@ -88,7 +88,8 @@ namespace kr::content::scenario_parse {
     bool Parser::readPlayer(const JsonValue& value, const std::string& path) {
         ScenarioPlayer player;
         if (!isObject(value, path) || !unsupported(value, path, {"controller"}) ||
-            !keys(value, path, {"hand", "allyOf", "houseLock", "unlockRule", "goals", "ai"}) ||
+            !keys(value, path,
+                  {"hand", "allyOf", "houseLock", "unitLock", "tradeLock", "unlockRule", "goals", "ai"}) ||
             !integerMember(value, "hand", path, player.hand)) {
             return false;
         }
@@ -111,7 +112,8 @@ namespace kr::content::scenario_parse {
                 player.allyOf.push_back(ally);
             }
         }
-        if (!readHouseLocks(value, path, player) || !readUnlockRules(value, path, player) ||
+        if (!readHouseLocks(value, path, player) || !readKeys(value, path, "unitLock", player.unitLock) ||
+            !readKeys(value, path, "tradeLock", player.tradeLock) || !readUnlockRules(value, path, player) ||
             !readGoals(value, path, player) || !readAi(value, path, player)) {
             return false;
         }
@@ -336,6 +338,28 @@ namespace kr::content::scenario_parse {
                 return fail(member.value, memberPath(where, member.key), "release-all can only be 'granted'");
             }
             player.houseLock.push_back(std::move(lock));
+        }
+        return true;
+    }
+
+    // "unitLock" and "tradeLock": ["<key>", ...]; names are checked when built.
+    bool Parser::readKeys(const JsonValue& value, const std::string& path, std::string_view name,
+                          std::vector<std::string>& out) {
+        const JsonValue list = value.find(name);
+        if (!list.valid()) {
+            return true;
+        }
+        const std::string where = memberPath(path, name);
+        std::vector<JsonValue> items;
+        if (!readArray(list, where, items, m_error)) {
+            return false;
+        }
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const auto key = items[i].asString();
+            if (!key) {
+                return fail(items[i], indexPath(where, i), "must be a string");
+            }
+            out.emplace_back(*key);
         }
         return true;
     }

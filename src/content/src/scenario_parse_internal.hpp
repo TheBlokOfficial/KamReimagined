@@ -148,6 +148,8 @@ namespace kr::content::scenario_parse {
         bool legendEntry(const JsonValue& value, const std::string& path, ScenarioLegendEntry& out);
         bool readPlayer(const JsonValue& value, const std::string& path);
         bool readHouseLocks(const JsonValue& value, const std::string& path, ScenarioPlayer& player);
+        bool readKeys(const JsonValue& value, const std::string& path, std::string_view name,
+                      std::vector<std::string>& out);
         bool readUnlockRules(const JsonValue& value, const std::string& path, ScenarioPlayer& player);
         bool readGoals(const JsonValue& value, const std::string& path, ScenarioPlayer& player);
         bool readAi(const JsonValue& value, const std::string& path, ScenarioPlayer& player);

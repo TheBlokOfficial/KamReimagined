@@ -163,6 +163,9 @@ namespace kr::game {
         return count < kStoreCounterKiloFrom ? std::to_string(count) : std::to_string(count / 1000) + "k";
     }
 
+    constexpr std::int32_t kBlockedWareIcon = 41;   // GUI.rxx: a question mark
+    constexpr std::uint32_t kBlockedWareText = 615; // trading the ware is not available in this mission
+
     // The market's counter: '-' for none, the number below 1000, else thousands (cut) and 'k'.
     std::string marketCounter(std::uint32_t count) {
         if (count == 0) {
@@ -186,6 +189,14 @@ namespace kr::game {
             return static_cast<std::uint32_t>(house.stock[ware]) + house.marketOut[ware];
         };
         for (std::size_t ware = 0; ware < wares.types.size() && ware < house.stock.size(); ++ware) {
+            if (world.tradeLocked(house.owner, static_cast<std::uint8_t>(ware))) {
+                // The question mark and a hint saying why, so the player does not read it as an empty stock.
+                page.cells.push_back({.icon = kBlockedWareIcon,
+                                      .counter = "-",
+                                      .hint = texts.text(kBlockedWareText),
+                                      .blocked = true});
+                continue;
+            }
             const std::uint32_t count = total(ware);
             page.cells.push_back(
                 {.icon = wares.types[ware].icon,
@@ -394,7 +405,9 @@ namespace kr::game {
                          .notAccept = placed->notAccept[ware],
                          .notTakeOut = placed->notTakeOut[ware]});
                 }
-                page.chooser.canAct = affordable;
+                page.chooser.locked =
+                    world.unitLocked(placed->owner, static_cast<std::uint8_t>(units[picked.index]));
+                page.chooser.canAct = affordable && !page.chooser.locked;
                 page.recruitRefused = placed->notAcceptRecruit;
                 if (worker) {
                     const auto recruits = static_cast<std::uint32_t>(placed->recruits.size());
@@ -420,7 +433,8 @@ namespace kr::game {
                 };
                 ui::SchoolPage page;
                 page.chooser = chooserOf(world, texts, units, shown).chooser;
-                page.chooser.canAct = placed->schoolQueue.back() == sim::kNoTrainee;
+                page.chooser.locked = world.unitLocked(placed->owner, static_cast<std::uint8_t>(shown));
+                page.chooser.canAct = !page.chooser.locked && placed->schoolQueue.back() == sim::kNoTrainee;
                 const auto icon = [&unitTypes](std::uint8_t type) {
                     return type < unitTypes.size() ? kCitizenIconBase + type : 0;
                 };

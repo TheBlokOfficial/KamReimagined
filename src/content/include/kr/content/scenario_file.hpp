@@ -90,6 +90,8 @@ namespace kr::content {
         std::uint8_t hand = 0;
         std::vector<std::uint8_t> allyOf;           // one-sided alliance, like SET_ALLIANCE
         std::vector<ScenarioHouseLock> houseLock;   // in file order; a later one wins
+        std::vector<std::string> unitLock;          // unit keys the hand may not train or equip
+        std::vector<std::string> tradeLock;         // ware keys the hand may not trade
         std::vector<ScenarioUnlockRule> unlockRule; // in file order
         std::vector<ScenarioGoal> goals;            // in file order
         std::optional<data::AiSetup> ai;            // a computer hand (ADR-0030), like SET_AI_PLAYER

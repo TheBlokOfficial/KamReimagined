@@ -21,6 +21,8 @@ namespace kr::content::detail {
         std::vector<MissionGroupOrder> groupOrders;         // in command order
         std::vector<MissionAlliance> alliances;             // in command order
         std::vector<MissionHouseLock> houseLocks;           // in command order
+        std::vector<MissionUnitLock> unitLocks;             // in command order
+        std::vector<MissionTradeLock> tradeLocks;           // in command order
         std::vector<MissionGoal> goals;                     // in command order
         std::vector<MissionClearUp> clearUps;               // in command order
         std::array<std::optional<sim::TilePos>, kMaxPlayers> centerScreens{}; // CENTER_SCREEN; the last wins

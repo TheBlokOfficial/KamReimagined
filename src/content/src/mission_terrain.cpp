@@ -258,6 +258,14 @@ namespace kr::content::detail {
                     addHouseLock(command);
                     return;
                 }
+                if (name == "BLOCK_UNIT") {
+                    addUnitLock(command);
+                    return;
+                }
+                if (name == "BLOCK_TRADE") {
+                    addTradeLock(command);
+                    return;
+                }
                 if (name == "ADD_WARE" || name == "ADD_WARE_TO_SECOND") {
                     addStoreWare(command, name == "ADD_WARE" ? 0 : 1);
                     return;
@@ -691,6 +699,38 @@ namespace kr::content::detail {
                         command.name == "BLOCK_HOUSE" ? sim::HouseLock::Blocked : sim::HouseLock::Granted;
                 }
                 m_result.houseLocks.push_back(lock);
+            }
+
+            // BLOCK_UNIT id [flag] takes a unit id as SET_GROUP numbers them, of a citizen or warrior. Flag 1
+            // on the militia names its town hall hire, yet the original game keeps one lock per type, so the
+            // militia is then locked in the barracks too.
+            void addUnitLock(const data::MissionCommand& command) {
+                const auto scriptId = command.param(0);
+                if (m_rules.units == nullptr || !scriptId || *scriptId < 0 ||
+                    *scriptId >= data::kUnitScriptGroupIdCount) {
+                    return;
+                }
+                const data::UnitTypeTable& units = m_rules.units->types;
+                const auto type = units.typeOfScriptGroupId(static_cast<std::uint8_t>(*scriptId));
+                if (!type || units.types[*type].kind == data::UnitKind::Animal) {
+                    return;
+                }
+                MissionUnitLock lock{.hand = static_cast<std::uint8_t>(*m_hand),
+                                     .type = static_cast<std::uint8_t>(*type)};
+                m_result.unitLocks.push_back(lock);
+                if (command.param(1) == 1 && units.types[*type].key == "militia") {
+                    lock.townHall = true;
+                    m_result.unitLocks.push_back(lock);
+                }
+            }
+
+            // BLOCK_TRADE ware: the ware id as ADD_WARE takes it.
+            void addTradeLock(const data::MissionCommand& command) {
+                const auto ware = command.param(0);
+                if (ware && *ware >= 0 && static_cast<std::size_t>(*ware) < sim::kWareCount) {
+                    m_result.tradeLocks.push_back({.hand = static_cast<std::uint8_t>(*m_hand),
+                                                   .ware = static_cast<std::uint8_t>(*ware)});
+                }
             }
 
             // KaM Remake passes the integer to a Byte parameter: it keeps the low 8 bits, and a missing

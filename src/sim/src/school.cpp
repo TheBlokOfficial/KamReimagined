@@ -35,7 +35,7 @@ namespace kr::sim {
 
     bool World::schoolEnqueue(std::uint8_t hand, const SchoolEnqueue& command) {
         House* house = schoolOf(hand, command.house);
-        if (house == nullptr || command.count == 0 ||
+        if (house == nullptr || command.count == 0 || unitLocked(hand, command.unitType) ||
             !trains(m_houseTypes.types[house->type], command.unitType, m_unitDefinitions.types)) {
             return false;
         }
