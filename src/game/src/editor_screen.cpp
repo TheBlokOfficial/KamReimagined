@@ -89,6 +89,7 @@ namespace kr::game {
         }
         m_pinnedTile = tile;
         m_paintPinned = m_context.show->paint;
+        m_selectPinned = m_context.show->select;
     }
 
     void EditorScreen::paintPinned() {
@@ -191,6 +192,10 @@ namespace kr::game {
         ++m_mapChanges; // a match leaves its own minimap in the renderer
         if (std::exchange(m_paintPinned, false)) {
             paintPinned();
+        }
+        // After the paint, so that what it placed can be selected.
+        if (std::exchange(m_selectPinned, false)) {
+            m_column->select(*m_session, *m_pinnedTile);
         }
     }
 
@@ -626,7 +631,8 @@ namespace kr::game {
                                .unitDat = m_context.assets.sim.unitDat,
                                // The world stands still, so this clock runs by real time, at a match's
                                // normal speed.
-                               .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs)};
+                               .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs),
+                               .flag = m_column->selectedFlag(world, m_teamColors)};
         const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
         const std::optional<sim::TilePos> under =
             m_hover && m_mapHovered ? std::optional(sim::TilePos{m_hover->tileX, m_hover->tileY})

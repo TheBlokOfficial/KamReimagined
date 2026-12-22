@@ -53,19 +53,22 @@ namespace kr::game {
         tree.control(m_plus).hint = context.ui.texts().text(data::kTextEditorAddPlayer);
     }
 
-    void PlayerSelector::handle(const EditorFrame& frame) {
+    bool PlayerSelector::handle(const EditorFrame& frame) {
         EditorSession& session = frame.session;
+        bool chose = false;
         for (const ui::UiClick& click : frame.update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
             }
             if (click.control == m_plus) {
                 addPlayer(session);
+                chose = true;
                 continue;
             }
             const auto square = std::ranges::find(m_squares, click.control);
             if (square != m_squares.end()) {
                 session.player = static_cast<std::uint8_t>(square - m_squares.begin());
+                chose = true;
             }
         }
         constexpr std::array kKeys{platform::Key::Num1, platform::Key::Num2, platform::Key::Num3,
@@ -74,8 +77,10 @@ namespace kr::game {
         for (std::size_t i = 0; i < kKeys.size() && i < session.document.playerCount(); ++i) {
             if (frame.input.wasPressed(kKeys[i]) && !frame.input.modifiersAtPress(kKeys[i]).ctrl) {
                 session.player = static_cast<std::uint8_t>(i);
+                chose = true;
             }
         }
+        return chose;
     }
 
     void PlayerSelector::refresh(ui::UiTree& tree, const EditorSession& session) {

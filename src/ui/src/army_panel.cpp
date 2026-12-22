@@ -86,16 +86,16 @@ namespace kr::ui {
         return std::nullopt;
     }
 
-    ArmyPanel::ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts) {
-        m_page = addSidePage(tree, {0, 0, kArmyPageWidth, kArmyPanelY + 172});
+    ArmyPanel::ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts, ControlId parent) {
+        m_page = addSidePage(tree, {0, 0, kArmyPageWidth, kArmyPanelY + 172}, parent);
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_scroll = tree.addImage(kScrollBox, render::kNoUiSprite, m_page);
         tree.control(m_scroll).interactive = true; // hover lift and the click that centres the camera
         tree.control(m_scroll).hoverLift = 0.1F;   // Remake lights the unit portrait only a little
         tree.control(m_scroll).hint = texts.text(kScrollHintText);
-        tree.addLabel(kConditionLabelBox, texts.text(kConditionText), FontId::Grey, m_page,
-                      TextAlign::Center);
+        m_conditionLabel = tree.addLabel(kConditionLabelBox, texts.text(kConditionText), FontId::Grey, m_page,
+                                         TextAlign::Center);
         m_bar = tree.addPercentBar(kConditionBarBox, m_page);
         m_activity = tree.addLabel(kActivityBox, {}, FontId::Grey, m_page);
         tree.control(m_activity).wrap = true;
@@ -144,9 +144,11 @@ namespace kr::ui {
         for (const ArmyButtonSpec& spec : kArmyButtons) {
             Control& control = tree.control(button(spec.kind));
             control.enabled = armyButtonEnabled(spec.kind, *model);
-            control.visible = model->showArmy && !model->joining;
+            control.visible = model->showArmy && model->showOrders && !model->joining;
         }
-        tree.control(m_activity).visible = model->showArmy;
+        tree.control(m_conditionLabel).visible = model->showCondition;
+        tree.control(m_bar).visible = model->showCondition;
+        tree.control(m_activity).visible = model->showArmy && model->showOrders;
         tree.control(m_stack).visible = model->showArmy && !model->joining;
         tree.control(m_count).visible = model->showArmy && !model->joining;
         tree.control(m_joinLabel).visible = model->showArmy && model->joining;

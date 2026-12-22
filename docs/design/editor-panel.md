@@ -260,9 +260,11 @@ show no sub-tabs and use the title line for their title.
 no house gets a page of its own. Selecting makes the owner the active player, except for animals. What can be edited is what
 Remake's editor edits ([editor-town.md](../research/kam-remake/editor-town.md), section 6): health, repair, delivery and
 closed for the worker of a house, its wares in and out, the storehouse's wares, the barracks' weapons and recruits, the town hall's
-gold, the flag point; condition with "Domyślne", direction, count and columns of units; fish in a shoal. A value gets a
+gold, the flag point (the values are shown; their controls do not edit yet, and the flag point has none); condition with "Domyślne", direction, count and columns of units; fish in a shoal. A value gets a
 minus and a plus with Remake's steps: left 1, right 10, Shift 100 and 1000. Production orders and the rest a map does not keep
-are not shown.
+are not shown. A house that takes orders lists its outputs as ware rows; a unit shows its name, picture and condition, a
+group also its count and columns, an animal no flag and no condition. The panel's name line stands on the title line. On
+the map a selected group's flag is highlighted, as in a match; houses, citizens and animals get no mark.
 
 ## Foot
 

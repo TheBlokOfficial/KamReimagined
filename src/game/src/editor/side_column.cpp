@@ -50,8 +50,8 @@ namespace kr::game {
                      .buildMenu = context.assets.sim.buildMenu,
                      .units = context.assets.sim.unitDefinitions.types,
                      .wares = context.assets.sim.wares}),
-          m_menu(tree, context.ui.texts()), m_selection(tree, context), m_head(addStonePanel(tree)),
-          m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
+          m_menu(tree, context.ui.texts()), m_selection(tree, context.ui.texts(), context.assets.sim.wares),
+          m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
           m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
           m_redo(tree.addButton(footButton(1), tree.gui(kRedoSprite), m_foot)),
           m_checks(tree, m_foot, footButton(3), context), m_layers(tree, m_foot, footButton(2), context),
@@ -133,7 +133,9 @@ namespace kr::game {
             redo = redo || click.control == m_redo;
         }
         const bool listWasOpen = m_checks.list().isOpen();
-        m_selector.handle(frame);
+        if (m_selector.handle(frame)) {
+            m_selection.close();
+        }
         m_checks.handle(frame);
         if (!listWasOpen && m_checks.list().isOpen()) {
             m_selection.close(); // else the selection would hide the list the player asked for
@@ -170,8 +172,16 @@ namespace kr::game {
         if (textFocus(frame.tree)) {
             m_menu.textKeys(frame.tree, frame.keys);
         }
+        m_selection.animate(frame.nowNs);
         if (EditorPage* page = m_pages.shown()) {
             page->handle(frame.update, input, frame.session);
+        }
+        if (const std::optional<sim::TilePos> tile = m_selection.takeCentre()) {
+            const Camera before = frame.camera;
+            const Camera target = cameraOnTile(*tile);
+            frame.camera.centreX = target.centreX;
+            frame.camera.centreY = target.centreY;
+            clampCamera(frame.camera, before, frame.cameraMap, frame.map.size);
         }
 
         // Taking back the step that added a player leaves the active one past the last.
@@ -181,7 +191,16 @@ namespace kr::game {
         }
     }
 
+    void SideColumn::select(EditorSession& session, sim::TilePos tile) {
+        m_selection.select(session, tile);
+        if (m_selection.isOpen()) {
+            m_checks.list().close(); // else it would come back once the selection closes
+        }
+    }
+
     void SideColumn::refresh(ui::UiTree& tree, const EditorSession& session) {
+        // Before the pages are shown: what is selected may have been undone or erased.
+        m_selection.follow(session.document.data());
         show(tree, m_shown);
         for (int i = 0; i < kEditorTabCount; ++i) {
             tree.control(m_tabs[static_cast<std::size_t>(i)]).down = i == m_pages.tab();

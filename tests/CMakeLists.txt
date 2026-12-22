@@ -429,6 +429,7 @@ kr_add_tests(game
         game/editor_input_test.cpp
         game/editor_layout_kam_remake_test.cpp
         game/editor_menu_page_test.cpp
+        game/editor_selection_test.cpp
         game/height_tool_test.cpp
         game/speech_locale_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.

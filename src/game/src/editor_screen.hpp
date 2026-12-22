@@ -117,6 +117,7 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<sim::TilePos> m_pinnedTile; // takes the pointer's place over the map
         bool m_paintPinned = false;               // a stroke at m_pinnedTile is still to be made
+        bool m_selectPinned = false;              // what stands at m_pinnedTile is still to be selected
         bool m_tileOffMap = false;
         WorldBuffers m_buffers;
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
