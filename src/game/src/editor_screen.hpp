@@ -45,8 +45,9 @@ namespace kr::game {
         EditorScreen(EditorScreen&&) = delete;
         EditorScreen& operator=(EditorScreen&&) = delete;
 
-        // False when the map could not be read and only the error view is left.
-        [[nodiscard]] bool hasMap() const noexcept { return m_document.has_value(); }
+        // False when the map could not be read and only the error view is left, or when the tile of the
+        // context's `show` is not on the map.
+        [[nodiscard]] bool opened() const noexcept { return m_document.has_value() && !m_tileOffMap; }
 
         [[nodiscard]] Transition frame() override;
         void onEnter() override;
@@ -62,6 +63,10 @@ namespace kr::game {
         enum class View : std::uint8_t { Editing, Loading, Error };
 
         void open(const menu::EditorSource& source);
+        // Takes the context's `show`, all but its stroke, which needs the renderers to hold the map.
+        void applyShow();
+        // One left click of the shown page's tool on the pinned tile, held for a second.
+        void paintPinned();
         void show(View view);
         void place(platform::FramebufferSize logical);
         // Moves the camera and picks the tile under the pointer.
@@ -108,6 +113,9 @@ namespace kr::game {
         CameraMap m_cameraMap;
         MapRect m_mapRect;
         std::optional<render::TerrainPick> m_hover;
+        std::optional<sim::TilePos> m_pinnedTile; // takes the pointer's place over the map
+        bool m_paintPinned = false;               // a stroke at m_pinnedTile is still to be made
+        bool m_tileOffMap = false;
         WorldBuffers m_buffers;
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
         render::MapDrawList m_cursorOverlay;                     // reused every frame

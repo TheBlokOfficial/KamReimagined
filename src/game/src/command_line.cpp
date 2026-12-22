@@ -1,3 +1,5 @@
+#include "editor/terrain_page.hpp"
+
 #include <kr/content/original_map.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
@@ -5,6 +7,7 @@
 #include <kr/sim/terrain_generator.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <cstdint>
@@ -123,6 +126,91 @@ namespace kr::game {
                 }
                 list.remove_prefix(comma + 1);
             }
+        }
+
+        // Sets what one "key=value" item of --editor-show names; false on an unknown key or a bad value.
+        bool parseEditorShowItem(std::string_view item, EditorShow& show) {
+            using Page = EditorShow::Page;
+            constexpr std::array<std::pair<std::string_view, Page>, 7> kPages{{{"painting", Page::Painting},
+                                                                               {"height", Page::Height},
+                                                                               {"objects", Page::Objects},
+                                                                               {"houses", Page::Houses},
+                                                                               {"units", Page::Units},
+                                                                               {"players", Page::Players},
+                                                                               {"menu", Page::Menu}}};
+            if (item == "paint") {
+                show.paint = true;
+                return true;
+            }
+            const std::size_t equals = item.find('=');
+            if (equals == std::string_view::npos) {
+                return false;
+            }
+            const std::string_view key = item.substr(0, equals);
+            const std::string_view value = item.substr(equals + 1);
+            if (key == "tab") {
+                const auto page = std::ranges::find(kPages, value, &std::pair<std::string_view, Page>::first);
+                if (page == kPages.end()) {
+                    return false;
+                }
+                show.page = page->second;
+            } else if (key == "kind") {
+                const auto kind = parseUnsigned(value);
+                if (!kind || *kind > 255 || !isPaletteKind(static_cast<std::uint8_t>(*kind))) {
+                    return false;
+                }
+                show.kind = static_cast<std::uint8_t>(*kind);
+            } else if (key == "size") {
+                const auto size = parseUnsigned(value);
+                if (!size || *size > mapdoc::kMaxBrushRadius) {
+                    return false;
+                }
+                show.size = static_cast<std::int32_t>(*size);
+            } else if (key == "shape") {
+                if (value != "circle" && value != "square") {
+                    return false;
+                }
+                show.squareBrush = value == "square";
+            } else if (key == "at") {
+                const std::size_t colon = value.find(':');
+                if (colon == std::string_view::npos) {
+                    return false;
+                }
+                const auto x = parseUnsigned(value.substr(0, colon));
+                const auto y = parseUnsigned(value.substr(colon + 1));
+                if (!x || !y || *x >= kMaxMapEdge || *y >= kMaxMapEdge) {
+                    return false;
+                }
+                show.tile = sim::TilePos{static_cast<std::int32_t>(*x), static_cast<std::int32_t>(*y)};
+            } else {
+                return false;
+            }
+            return true;
+        }
+
+        // The comma-separated list of --editor-show. Returns the error text; empty on success.
+        std::string parseEditorShow(std::string_view list, EditorShow& show) {
+            while (true) {
+                const std::size_t comma = list.find(',');
+                const std::string_view item = list.substr(0, comma);
+                if (!parseEditorShowItem(item, show)) {
+                    return "--editor-show: bad '" + std::string(item) +
+                           "'; it takes tab=painting|height|objects|houses|units|players|menu, kind=N (a "
+                           "ground kind of the Painting page), size=0.." +
+                           std::to_string(mapdoc::kMaxBrushRadius) + ", shape=circle|square, at=X:Y, paint";
+                }
+                if (comma == std::string_view::npos) {
+                    break;
+                }
+                list.remove_prefix(comma + 1);
+            }
+            if (show.paint && !show.tile) {
+                return "--editor-show: paint needs at=X:Y";
+            }
+            if (show.paint && show.page && *show.page > EditorShow::Page::Objects) {
+                return "--editor-show: paint needs tab=painting, height or objects, which have a tool";
+            }
+            return {};
         }
 
         bool hasMapExtension(const std::filesystem::path& path) {
@@ -293,6 +381,17 @@ namespace kr::game {
                 result.options.editorMap = resolved.path;
                 continue;
             }
+            if (arg == "--editor-show") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--editor-show needs a list such as tab=height,size=3,at=40:40";
+                    return result;
+                }
+                result.error = parseEditorShow(args[++i], result.options.editorShow.emplace());
+                if (!result.ok()) {
+                    return result;
+                }
+                continue;
+            }
             if (arg == "--scenario") {
                 if (!hasValue || args[i + 1].empty()) {
                     result.error = "--scenario needs the path of a scenario file";
@@ -360,6 +459,10 @@ namespace kr::game {
         }
         if (!result.options.screenshotPath.empty() && !result.options.maxFrames) {
             result.error = "--screenshot needs --frames: it writes the last of those frames";
+            return result;
+        }
+        if (result.options.editorShow && !result.options.editorMap) {
+            result.error = "--editor-show needs --editor";
             return result;
         }
         if (result.options.editorMap) {

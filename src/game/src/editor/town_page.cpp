@@ -6,16 +6,14 @@ namespace kr::game {
 
     TownPage::TownPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_title = addTitle(tree, texts.text(data::kTextEditorTitleUnits));
-        constexpr int kWidth = 88;
-        const auto addSubTab = [&](int x, std::uint32_t caption) {
-            const ui::ControlId button = tree.addButton(
-                {x, kSubTabStep - kContentStep, kWidth, kSubTabHeight}, render::kNoUiSprite, root());
+        const auto addSubTab = [&](int index, std::uint32_t caption) {
+            const ui::ControlId button = tree.addButton(subTabBox(index, 2), render::kNoUiSprite, root());
             tree.control(button).text = texts.text(caption);
             tree.control(button).font = ui::FontId::Grey;
             return button;
         };
         m_housesButton = addSubTab(0, data::kTextEditorTownHouses);
-        m_unitsButton = addSubTab(ui::kSidePageWidth - kWidth, data::kTextEditorTownUnits);
+        m_unitsButton = addSubTab(1, data::kTextEditorTownUnits);
     }
 
     void TownPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession&) {

@@ -32,10 +32,6 @@ namespace kr::game {
         constexpr int kToolCount = 3;
         // GUI.rxx sprites: the brushes, the elevation and a tree for the objects.
         constexpr std::array<std::int32_t, kToolCount> kToolSprites{383, 388, 385};
-        // The sub-tabs take the size and columns of the main tabs.
-        constexpr int kToolStep = 46;
-        constexpr int kToolWidth = 42;
-        constexpr int kToolHeight = 36;
         constexpr std::int32_t kCircleSprite = 592;
         constexpr std::int32_t kSquareSprite = 593;
         constexpr std::array<std::uint32_t, kToolCount> kToolHints{
@@ -259,6 +255,26 @@ namespace kr::game {
                         kTreeArea.radius * kPoint + kHalfTile);
     }
 
+    bool isPaletteKind(std::uint8_t number) noexcept {
+        return isOffered(static_cast<Kind>(number));
+    }
+
+    void TerrainPage::preset(const EditorShow& show) noexcept {
+        if (show.page && *show.page <= EditorShow::Page::Objects) {
+            m_chosen = static_cast<Tool>(*show.page);
+            m_inHand = true;
+        }
+        if (show.kind) {
+            m_kinds.setKind(static_cast<Kind>(*show.kind));
+        }
+        if (show.size) {
+            setRadius(*show.size);
+        }
+        if (show.squareBrush) {
+            m_area.shape = *show.squareBrush ? mapdoc::Shape::Square : mapdoc::Shape::Circle;
+        }
+    }
+
     TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_noToolTitle = texts.text(kTitleText);
         m_title = addTitle(tree, m_noToolTitle);
@@ -268,8 +284,7 @@ namespace kr::game {
         for (int i = 0; i < kToolCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
             m_toolButtons[index] =
-                tree.addButton({i * kToolStep, kSubTabStep - kContentStep, kToolWidth, kToolHeight},
-                               tree.gui(kToolSprites[index]), root());
+                tree.addButton(subTabBox(i, kToolCount), tree.gui(kToolSprites[index]), root());
             tree.control(m_toolButtons[index]).hint = texts.text(kToolHints[index]);
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }

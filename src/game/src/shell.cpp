@@ -1459,9 +1459,10 @@ namespace kr::game {
                                                          .ui = *m_ui,
                                                          .settings = m_settings,
                                                          .mapSeed = m_options.mapSeed,
-                                                         .camera = m_options.camera},
+                                                         .camera = m_options.camera,
+                                                         .show = m_options.editorShow},
                                            source);
-        m_editorWithoutMap = !editor->hasMap();
+        m_editorWithoutMap = !editor->opened();
         // The loading page took the place of the menu page that closing the editor uncovers.
         if (std::exchange(m_editorFromMapPage, false)) {
             m_menu->showMapEditor();

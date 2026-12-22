@@ -97,9 +97,13 @@ The title never stands between the tabs and the sub-tabs, because there it separ
 
 ## Sub-tabs
 
+A sub-tab row is lower than the tab row, so the two do not read as equals. Every row, of any number n of buttons, fills
+the content box, x 9 to 189, with a 4 px gap between buttons and one height, 26 px. Button i (from 0) starts at
+9 + i*184/n and ends 4 px before the next start (integer division), so the last one ends at 189.
+
 | Row | x | y | w x h | Style |
 |---|---|---|---|---|
-| Terrain: painting, height, objects | 9 + 46i | T+40 | 42x36, as the tabs | stone; GUI sprites 383, 388, 385 |
+| Terrain: painting, height, objects | 9, 70, 131 | T+40 | 57x26, 57x26, 58x26 | stone; GUI sprites 383, 388, 385, unscaled (19 to 20 px high) |
 | Town: "Domy", "Jednostki" | 9, 101 | T+40 | 88x26 | stone, Grey caption |
 
 Players and Menu have none.

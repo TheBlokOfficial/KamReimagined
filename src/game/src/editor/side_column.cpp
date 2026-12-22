@@ -74,6 +74,17 @@ namespace kr::game {
         tree.control(m_backdrop.swords).visible = false;
     }
 
+    void SideColumn::preset(const EditorShow& show) noexcept {
+        if (show.page) {
+            // In EditorShow::Page's order.
+            constexpr std::array<int, 7> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,   kTownTab,
+                                                    kTownTab,    kPlayersTab, kEditorMenuTab};
+            m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
+        }
+        m_terrain.preset(show);
+        m_town.preset(show);
+    }
+
     void SideColumn::show(ui::UiTree& tree, bool shown) {
         m_shown = shown;
         for (const ui::ControlId id : {m_backdrop.top, m_backdrop.bottom, m_tabRow, m_head, m_foot}) {
