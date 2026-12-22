@@ -224,9 +224,13 @@ namespace kr::game {
         return GameUi(std::move(*renderer.renderer), std::move(assets), houses);
     }
 
-    void GameUi::draw(render::Viewport framebuffer, const std::optional<MarchImage>& march) {
+    void GameUi::draw(render::Viewport framebuffer, const std::optional<MarchImage>& march,
+                      const ui::UiTree* underPanel) {
         m_list.clear();
         const std::int32_t height = framebuffer.height * 100 / m_scale; // logical, the UI's pixels
+        if (underPanel != nullptr) {
+            underPanel->draw(m_list, height);
+        }
         m_panel.relayout(height);
         m_panel.draw(m_list, height);
         m_renderer.draw(m_list, framebuffer, m_scale);

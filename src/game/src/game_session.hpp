@@ -218,6 +218,8 @@ namespace kr::game {
         void setPlayerColors(std::span<const data::Rgb8> colors);
         // The debug layers draw() shows over the ground while the match has one human; null for none.
         void setGizmo(std::unique_ptr<MatchGizmo> gizmo) noexcept { m_gizmo = std::move(gizmo); }
+        // The debug layers in force: null without them and once a second human is in the match.
+        [[nodiscard]] MatchGizmo* gizmo() const noexcept { return multiplayer() ? nullptr : m_gizmo.get(); }
         // The colour of `hand`, empty for a hand without one.
         [[nodiscard]] std::optional<data::Rgb8> playerColor(std::uint8_t hand) const noexcept {
             return hand < m_playerColors.size() ? std::optional<data::Rgb8>(m_playerColors[hand])

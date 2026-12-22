@@ -10,6 +10,11 @@ namespace kr::game {
         // Tiles composed beyond the view on each side, so that a scroll does not recompose on every frame.
         constexpr std::int32_t kPadTiles = 8;
 
+        // In UI pixels. The top right corner is free: the message, log and chat windows end at x 824 and the
+        // smallest window is 1024 wide.
+        constexpr int kPanelBoxWidth = 170;
+        constexpr int kPanelMargin = 8;
+
     }
 
     std::unique_ptr<MatchGizmo> MatchGizmo::create(std::span<const std::string> ids, core::Logger& log) {
@@ -48,6 +53,27 @@ namespace kr::game {
             m_renderer.upload(m_list);
         }
         m_renderer.drawGround(camera, view, heightsTexture);
+    }
+
+    bool MatchGizmo::updatePanel(const platform::Input& input, const ui::UiAssets& assets, int logicalWidth,
+                                 int scale, bool uiCaptured) {
+        if (!m_tree) {
+            m_tree.emplace(assets);
+            m_anchor = m_tree->addPanel({});
+            // A match has its whole world, so the source meets every need draw() can fill.
+            m_panel.emplace(*m_tree, m_anchor, ui::Box{0, 0, kPanelBoxWidth, 0}, m_registry,
+                            static_cast<gizmo::Needs>(gizmo::kNeedsTerrain | gizmo::kNeedsPassability |
+                                                      gizmo::kNeedsWorld));
+        }
+        m_tree->control(m_anchor).box = {logicalWidth - kPanelBoxWidth - kPanelMargin, kPanelMargin, 0, 0};
+        m_tree->setPointerScale(scale);
+        // A press that began on the panel is followed to its release wherever the pointer goes.
+        if (uiCaptured && m_tree->pressed() == ui::kNoControl) {
+            return false;
+        }
+        const ui::UiUpdate update = m_tree->update(input);
+        m_panel->handle(update.checkChanges, m_registry);
+        return update.captured;
     }
 
 }

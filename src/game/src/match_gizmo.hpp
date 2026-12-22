@@ -2,18 +2,23 @@
 
 #include <kr/core/logger.hpp>
 #include <kr/gizmo/registry.hpp>
+#include <kr/gizmo/toggle_panel.hpp>
+#include <kr/platform/input.hpp>
 #include <kr/render/map_draw_renderer.hpp>
 #include <kr/sim/world.hpp>
+#include <kr/ui/widgets.hpp>
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 
 namespace kr::game {
 
-    // The debug layers of one match: which are on, their composed drawing and its GL objects. It reads the
-    // world and changes nothing in it. Needs a current GL context for its whole lifetime.
+    // The debug layers of one match: which are on, the panel that switches them, their composed drawing and
+    // its GL objects. It reads the world and changes nothing in it. Needs a current GL context for its whole
+    // lifetime.
     class MatchGizmo {
     public:
         // The standard layers with those named in `ids` on; an id no layer has is ignored. Null, with a
@@ -26,6 +31,16 @@ namespace kr::game {
         void draw(const sim::World& world, const render::TerrainCamera& camera, render::Viewport view,
                   std::uint32_t heightsTexture);
 
+        // Feeds the panel this frame's mouse and switches the layers clicked. The panel sits in the top right
+        // corner of a window `logicalWidth` UI pixels wide at the UI scale `scale` (percent). `uiCaptured`:
+        // the match's own UI, which is drawn over the panel, has the mouse. True when the panel has it, so
+        // the map must not see it. `assets` are read on the first call and their fonts must outlive this.
+        [[nodiscard]] bool updatePanel(const platform::Input& input, const ui::UiAssets& assets,
+                                       int logicalWidth, int scale, bool uiCaptured);
+
+        // The panel's widgets, to draw under the match's UI; null before the first updatePanel().
+        [[nodiscard]] const ui::UiTree* panelTree() const noexcept { return m_tree ? &*m_tree : nullptr; }
+
     private:
         MatchGizmo(gizmo::Registry registry, render::MapDrawRenderer renderer) noexcept;
 
@@ -37,6 +52,9 @@ namespace kr::game {
         std::uint32_t m_revision = 0;
         std::uint64_t m_tick = 0;
         render::TileRect m_rect;
+        std::optional<ui::UiTree> m_tree;
+        ui::ControlId m_anchor = ui::kNoControl; // moved to keep the panel at the right edge
+        std::optional<gizmo::TogglePanel> m_panel;
     };
 
 }

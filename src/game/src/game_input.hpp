@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <utility>
@@ -68,10 +69,13 @@ namespace kr::game {
         // whose last drawn frame the world step hit-tests. `panel` is the side panel; null without UI.
         // `screen` is the OS pointer polled this frame, for edge panning; without it the edge does not pan.
         // `worldInput` false (a pause that blocks input) skips clicks, drags, orders and hotkeys, releases
-        // the drags in progress and the edge panning, and keeps the camera keys.
+        // the drags in progress and the edge panning, and keeps the camera keys. `underPanel` is a UI drawn
+        // over the map and under the panel: it is called once per frame, told whether the panel holds the
+        // mouse, and returns whether it holds it itself, which keeps the mouse from the world.
         void update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                     const MapRect& map, GameSession& session, PanelUi* panel = nullptr,
-                    const std::optional<ScreenPointer>& screen = std::nullopt, bool worldInput = true);
+                    const std::optional<ScreenPointer>& screen = std::nullopt, bool worldInput = true,
+                    const std::function<bool(bool)>& underPanel = {});
 
         // The camera speed changed in the settings form while the match runs.
         void setScrollSpeed(float speed) noexcept { m_options.scrollSpeed = speed; }
@@ -218,8 +222,10 @@ namespace kr::game {
                               bool mouseCaptured, const std::optional<ScreenPointer>& screen,
                               bool wheelAtCentre = false);
         // update() without the world: the UI still runs, so its press state stays in step, but its results
-        // are dropped; the drags end; the camera keys work.
-        void updateFrozen(const platform::Input& input, float seconds, const MapRect& map, PanelUi* panel);
+        // are dropped; the drags end; the camera keys work. `underPanel` as in update(): the layers it
+        // switches are only a view, so it stays live.
+        void updateFrozen(const platform::Input& input, float seconds, const MapRect& map, PanelUi* panel,
+                          const std::function<bool(bool)>& underPanel);
 
         // Clicking: select the group of a hit warrior of the local hand, else the local hand's house on the
         // tile under the pointer; the hover cursor follows the hit.

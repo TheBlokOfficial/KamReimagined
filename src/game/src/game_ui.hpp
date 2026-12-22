@@ -95,8 +95,10 @@ namespace kr::game {
         [[nodiscard]] int frameScale(platform::FramebufferSize framebuffer);
 
         // Draws the UI over the whole framebuffer after the world; sets its own viewport. `march` is the
-        // direction image of a group march, drawn last.
-        void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt);
+        // direction image of a group march, drawn last. `underPanel` is another tree built from assets(),
+        // drawn first, so the panel's windows and overlays cover it.
+        void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt,
+                  const ui::UiTree* underPanel = nullptr);
 
         // The minimap image's side in pixels at the current UI scale: 176 logical pixels times the renderer's
         // raster factor (the whole factor at 100, 200, ..., 1 at other scales), so it maps 1:1 onto the
