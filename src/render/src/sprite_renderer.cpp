@@ -123,7 +123,7 @@ void main() {
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
     vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
-    float fade = 1.0;
+    float fade = vReveal > 65535 ? 0.5 : 1.0; // above 65535: a ghost
     if (uFogOn && vFogTile < 0) {
         vec2 fog = fogPerPixel();
         if (((vFogTile >> 29) & 3) == 1) {

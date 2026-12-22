@@ -97,6 +97,15 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
     inline constexpr std::uint32_t kTextEditorSaveMap = kOwnTextBase + 211;
 
+    // The editor's Units page: the captions of its groups, the numbers a unit is placed with and erasing.
+    inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 260;
+    inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 261;
+    inline constexpr std::uint32_t kTextEditorAnimals = kOwnTextBase + 262;
+    inline constexpr std::uint32_t kTextEditorCount = kOwnTextBase + 263;
+    inline constexpr std::uint32_t kTextEditorColumns = kOwnTextBase + 264;
+    inline constexpr std::uint32_t kTextEditorFish = kOwnTextBase + 265;
+    inline constexpr std::uint32_t kTextEditorEraseUnits = kOwnTextBase + 266;
+
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.
     inline constexpr std::uint32_t kTextMapDeleteQuestion = kOwnTextBase + 212;

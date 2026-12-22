@@ -642,6 +642,9 @@ namespace kr::game {
         layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
             m_column->addMapSprites(*m_session, terrain, m_strokeTool == nullptr ? under : std::nullopt,
                                     sprites);
+            if (tool != nullptr && under) {
+                tool->cursorSprites(*m_session, *under, m_strokeTool != nullptr, sprites);
+            }
             addCursorMarks(terrain, m_cursorMarks, sprites, m_markSprites);
         };
         layers.onTop = [&] {

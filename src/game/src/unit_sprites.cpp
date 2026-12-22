@@ -488,6 +488,41 @@ namespace kr::game {
 
     }
 
+    void addStandingUnit(const data::UnitTypeTable& types, const data::UnitDatFile& unitDat,
+                         const UnitSpriteArchive& archive, const sim::TerrainView& terrain,
+                         const StandingUnit& unit, std::vector<render::SpriteInstance>& out) {
+        const auto index = static_cast<std::size_t>(unit.type);
+        if (index >= types.types.size() || types.types[index].datRecord >= unitDat.records.size()) {
+            return;
+        }
+        const data::UnitTypeDefinition& type = types.types[index];
+        const data::UnitDatRecord& record = unitDat.records[type.datRecord];
+        const auto direction = static_cast<data::UnitDirection>(unit.direction);
+        const std::int32_t footX5 = unit.tile.x * kTileFifths + kFootX5;
+        const std::int32_t footY5 = unit.tile.y * kTileFifths + kFootY5;
+        const auto add = [&](std::int16_t step, std::int32_t shiftX, std::int32_t shiftY,
+                             std::int32_t sortShift5) {
+            const render::SpriteGeometry* sprite = geometryOf(archive.sprites, step);
+            if (sprite == nullptr) {
+                return;
+            }
+            const std::uint32_t slot = archive.archiveBase + static_cast<std::uint32_t>(step);
+            out.push_back({.x = roundFifths(footX5) + sprite->pivotX + shiftX,
+                           .y = liftedPixelY(terrain, footX5, footY5) + sprite->pivotY + shiftY,
+                           .sprite = render::spriteWithTeam(slot, unit.team),
+                           .sortKey = footY5 + sortShift5});
+        };
+        const data::UnitAction action = drawnAction(types, unit.type, data::UnitAction::Walk, unit.fishCount);
+        add(loopStep(record.anim(action, direction),
+                     types.render.stillFrames[static_cast<std::size_t>(direction)]),
+            0, 0, 0);
+        if (unit.flag && type.groupType) {
+            const data::UnitFlagOffset& offset = types.render.flagOffset(*type.groupType, direction);
+            add(loopStep(record.anim(data::UnitAction::WalkArm, direction), 0), offset.x - kFlagLeft,
+                offset.y - kFlagUp, flagBehind(direction) ? -kFlagShift5 : kFlagShift5);
+        }
+    }
+
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
                             const UnitSpriteArchive& archive, core::Fixed alpha, std::uint32_t animTick,
                             const WorldDrawFilter& filter, WorldDrawList& out, const SelectedFlag& selected) {

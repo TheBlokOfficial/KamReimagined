@@ -166,5 +166,12 @@
   "10242": { "eng": "Sand", "pol": "Piaskowy" },
   "10243": { "eng": "White", "pol": "Biały" },
   "10244": { "eng": "Grey", "pol": "Szary" },
-  "10245": { "eng": "Black", "pol": "Czarny" }
+  "10245": { "eng": "Black", "pol": "Czarny" },
+  "10260": { "eng": "In the barracks", "pol": "W warowni" },
+  "10261": { "eng": "In the town hall", "pol": "W ratuszu" },
+  "10262": { "eng": "Animals", "pol": "Zwierzęta" },
+  "10263": { "eng": "Count", "pol": "Liczba" },
+  "10264": { "eng": "Columns", "pol": "Kolumny" },
+  "10265": { "eng": "Fish", "pol": "Ryby" },
+  "10266": { "eng": "Erase units", "pol": "Usuwanie" }
 }

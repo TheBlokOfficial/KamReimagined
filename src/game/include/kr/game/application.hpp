@@ -46,6 +46,12 @@ namespace kr::game {
         std::optional<sim::TilePos> tile;   // the pointer stays on this tile, counted from 0
         std::optional<ui::BuildMode> build; // the tool of the Houses page
         std::optional<std::uint8_t> house;  // a house type of the build grid, chosen in place of `build`
+        std::optional<std::uint8_t> unit;   // a unit type chosen on the Units page
+        // The numbers of the Units page: a group's members and columns, a shoal's fish.
+        std::optional<std::int32_t> count;
+        std::optional<std::int32_t> columns;
+        std::optional<std::int32_t> fish;
+        std::optional<std::uint8_t> direction; // a group's facing, 0..7 clockwise from north
         bool paint = false; // one left click of the page's tool at `tile`, held for a second; needs `tile`
     };
 

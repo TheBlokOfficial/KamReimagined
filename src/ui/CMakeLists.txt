@@ -8,6 +8,7 @@ kr_add_module(ui
         src/edit_box.cpp
         src/house_panel.cpp
         src/memo.cpp
+        src/number_field.cpp
         src/halt_overlay.cpp
         src/popup.cpp
         src/popup_menu.cpp

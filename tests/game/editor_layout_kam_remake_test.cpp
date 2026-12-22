@@ -100,6 +100,7 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
     kr::mapdoc::DisplayWorld display(document.data(), *sim.data, kr::content::testing::testLogger());
     kr::game::EditorSession session{.document = document, .display = display, .mapPath = {}, .apply = {}};
     const std::vector<kr::game::BuildHouse> houses = kr::game::buildMenuHouses(*sim.data);
+    const std::vector<kr::game::UnitField> units = kr::game::editorUnitFields(*sim.data);
 
     const fs::path dataDir = fs::path(dir) / "data";
     const auto locales = kr::data::readLocales(dataDir / "locales.txt");
@@ -134,7 +135,7 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         kr::ui::UiTree tree(std::move(assets));
 
         kr::game::TerrainPage terrain(tree, texts);
-        kr::game::TownPage town(tree, texts, houses);
+        kr::game::TownPage town(tree, texts, *sim.data);
         kr::game::PlayersPage players(tree, texts);
         kr::game::EditorMenuPage menu(tree, texts);
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
@@ -167,6 +168,14 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
                                              kr::ui::BuildMode::Wine, kr::ui::BuildMode::Erase}) {
             checkHousesPage(mode, std::nullopt);
         }
+
+        // The Units page with a warrior, which shows the numbers it is placed with.
+        kr::game::EditorShow warrior;
+        warrior.page = kr::game::EditorShow::Page::Units;
+        warrior.unit = static_cast<std::uint8_t>(
+            std::ranges::find(units, kr::data::UnitKind::Warrior, &kr::game::UnitField::kind)->type);
+        town.preset(warrior);
+        town.refresh(tree, session);
 
         // At their height in the panel; x stays relative to the content box.
         for (kr::game::EditorPage* page :
@@ -219,10 +228,19 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             }
         }
 
+        // The Units page is headed by the chosen unit's name, which like a house's may reach into the
+        // margins.
+        for (const kr::game::UnitField& unit : units) {
+            INFO("unit " << texts.text(unit.nameText));
+            CHECK(fonts.size(FontId::Outline, texts.text(unit.nameText), 0, false).width <=
+                  kr::ui::kSidePageWidth + 2 * kr::game::kGroupPageX);
+        }
+
         // Titles a page sets while it runs.
         namespace data = kr::data;
-        for (const std::uint32_t title : {data::kTextEditorTitleGround, data::kTextEditorTitleHeight,
-                                          data::kTextEditorTitleObjects, data::kTextEditorTitlePlayer}) {
+        for (const std::uint32_t title :
+             {data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects,
+              data::kTextEditorTitlePlayer, data::kTextEditorTitleUnits, data::kTextEditorEraseUnits}) {
             INFO("title " << texts.text(title));
             CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
         }

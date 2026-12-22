@@ -25,6 +25,7 @@ kr_add_module(game
         src/editor/side_column.cpp
         src/editor/terrain_page.cpp
         src/editor/town_page.cpp
+        src/editor/unit_tool.cpp
         src/editor_screen.cpp
         src/fixed_step_loop.cpp
         src/fog_debug_animation.cpp
