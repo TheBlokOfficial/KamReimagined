@@ -72,10 +72,6 @@ slices), and always before a push to `origin/main`, by a `verifier` in a free sl
 merge. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
 itself.
 
-**Screenshots.** After each larger piece of visible work, not after small ones, the owner gets a short update in the
-chat with one to three screenshots, taken with `--screenshot` (`tools/README.md`; it works on a locked session). The
-implementer takes them and looks at them; the return names the files and what was staged.
-
 **No idle time.** While slots build, agents that do not compile (research, slice maps, reviews, design notes) work
 ahead on the next slices. A timing measurement that needs an idle machine is left for the end of the session.
 
