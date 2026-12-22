@@ -368,6 +368,27 @@ TEST_CASE("a guest retains the final vote and presence notices when the match re
     CHECK(votes.front().needMore == 0);
 }
 
+TEST_CASE("a guest keeps the match chat, the lines that arrive with a rejoin acceptance included",
+          "[game][join][reconnect]") {
+    ReconnectingGuest guest;
+    guest.active().feedMessage(kHost, net::LobbyChatLine{.senderRow = 0, .text = "before"});
+    static_cast<void>(guest.poll(0));
+    const std::vector<game::LobbyChat> before = guest.lobby.takeChat();
+    REQUIRE(before.size() == 1);
+    CHECK(before[0].text == "before");
+
+    guest.lose(net::DisconnectReason::TimedOut);
+    static_cast<void>(guest.poll(1000));
+    static_cast<void>(guest.poll(4000, 10));
+    REQUIRE(guest.attempt != nullptr);
+    guest.attempt->feedMessage(kHost, net::RejoinAccepted{.peer = 42});
+    guest.attempt->feedMessage(kHost, net::LobbyChatLine{.senderRow = 0, .text = "welcome back"});
+    REQUIRE(std::holds_alternative<net::RejoinAccepted>(guest.poll(4001)));
+    const std::vector<game::LobbyChat> after = guest.lobby.takeChat();
+    REQUIRE(after.size() == 1);
+    CHECK(after[0].text == "welcome back");
+}
+
 TEST_CASE("a remote lobby keeps only the running start's snapshot and begins only after it loaded",
           "[game][join][lobby]") {
     auto fake = std::make_unique<FakeTransport>();

@@ -136,6 +136,8 @@ namespace kr::game {
     private:
         void handle(const net::Received& received, std::vector<LobbyEvent>& events);
         void handleStart(const net::Message& message);
+        // Moves the chat lines of `events` to the ones takeChat() hands out.
+        void keepChat(std::vector<LobbyEvent>& events);
         void reportMissingMap();
         void retryAfter(std::uint64_t nowMs);
         [[nodiscard]] MatchLinkUpdate pollRejoin(std::uint64_t nowMs, std::uint64_t nextKey,
@@ -165,7 +167,7 @@ namespace kr::game {
         std::optional<net::DesyncNotice> m_desync;
         std::vector<net::PeerStatus> m_status;
         std::vector<net::VoteState> m_votes;
-        std::vector<LobbyChat> m_chat; // read by pollMatch(), not yet taken
+        std::vector<LobbyChat> m_chat; // read during the match, not yet taken
         std::uint8_t m_localHand = sim::kNoHand;
         std::uint8_t m_matchOwner = sim::kNoHand;
         std::vector<std::uint8_t> m_waited;
