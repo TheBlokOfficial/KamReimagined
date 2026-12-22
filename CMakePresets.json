@@ -11,7 +11,7 @@
       "name": "debug",
       "displayName": "Debug",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "CMAKE_EXE_LINKER_FLAGS_DEBUG": "-fuse-ld=lld -Wl,--stack,2097152" }
     },
     {
       "name": "release",
