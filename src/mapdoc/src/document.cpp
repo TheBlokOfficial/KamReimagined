@@ -71,11 +71,13 @@ namespace kr::mapdoc {
         const VertexState before = vertex(x, y);
         VertexState after = before;
         after.kind = static_cast<std::uint8_t>(kind);
-        if (!isMountainKind(kind)) {
+        const auto old = static_cast<sim::TerrainKind>(before.kind);
+        if (!keepsGroundKind(kind)) {
             after.ground = after.kind;
-            after.target = before.height;
-        } else if (!isMountainKind(static_cast<sim::TerrainKind>(before.kind))) {
+        } else if (!keepsGroundKind(old)) {
             after.ground = before.kind;
+        }
+        if (!isMountainKind(kind) || !isMountainKind(old)) {
             after.target = before.height;
         }
         if (after == before) {

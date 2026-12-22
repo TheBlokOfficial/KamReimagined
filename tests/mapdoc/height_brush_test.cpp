@@ -104,6 +104,29 @@ TEST_CASE("Height strokes undo and redo to the same file, and the display world 
     }
 }
 
+TEST_CASE("The height brush moves painted coal together with the ground", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = EditorDocument::flat(kEdge, kEdge, testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::Terrain& terrain = document.data().map.terrain;
+
+    Stroke& painted = document.beginStroke();
+    paint(painted, display.world(), KindBrush{sim::TerrainKind::Coal}, {.shape = Shape::Square, .size = 5},
+          kCentre, 16, false);
+    display.mirror(document.data(), painted.takeChange());
+    document.endStroke();
+    REQUIRE(terrain.kindAt(kCentre.x, kCentre.y) == sim::TerrainKind::Coal);
+
+    static_cast<void>(document.beginStroke());
+    sample(document, display, {.mode = HeightMode::Raise}, {.radius = 4}, kCentre, 500);
+    document.endStroke();
+    CHECK(terrain.heightAt(kCentre.x, kCentre.y) > 0);
+    CHECK(terrain.groundAt(kCentre.x, kCentre.y) == sim::TerrainKind::Grass);
+    checkTargets(terrain);
+}
+
 TEST_CASE("Height painting does not depend on how the time is cut into samples", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

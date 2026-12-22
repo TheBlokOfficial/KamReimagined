@@ -33,7 +33,8 @@ namespace kr::mapdoc {
     // tile around it, or when the kind would leave a road there unroadable or a field there without soil
     // under it. A deposit on a tile around a changed vertex is removed unless the new kind is its own:
     // Stone, Coal, Iron or IronMount, Gold or GoldMount.
-    // Painting a mountain kind keeps the ground and its height underneath; any other kind replaces them.
+    // Painting a mountain kind or Coal keeps the ground kind underneath; any other kind replaces it. Only a
+    // mountain has a height above its ground, kept when one mountain kind is painted over another.
     // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with size 0: around the
     // vertex) whose four corners are that kind and that holds no deposit, object or house. The amount
     // depends on the tile alone.
