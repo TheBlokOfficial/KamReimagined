@@ -95,8 +95,8 @@ namespace kr::game {
     }
 
     void StartTool::drawCursor(const EditorSession&, render::TerrainRenderer& terrain,
-                               const render::TerrainCamera& camera, render::Viewport view,
-                               sim::TilePos tile) const {
+                               const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                               render::MapDrawList&) const {
         constexpr std::array<float, 4> kOutline{1.0F, 1.0F, 1.0F, 1.0F};
         terrain.drawTileOutlines(camera, view, {&tile, 1}, kOutline);
     }

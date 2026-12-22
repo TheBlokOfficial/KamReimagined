@@ -26,8 +26,8 @@ namespace kr::game {
         void release(EditorSession&) override {}
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
         [[nodiscard]] sim::TerrainKind kind() const noexcept { return m_kind; }
         void setKind(sim::TerrainKind kind) noexcept { m_kind = kind; }
@@ -47,8 +47,9 @@ namespace kr::game {
     };
 
     // Shapes the ground around the vertex nearest the pointer for as long as a button is held; the right
-    // button turns raising into lowering and back. A press while picking takes the height under the pointer
-    // as the fixed height instead.
+    // button turns raising into lowering and back. Flattening is the other way round: the left button
+    // roughens and the right one flattens. A press while picking takes the height under the pointer as the
+    // fixed height instead.
     class HeightTool final : public MapTool {
     public:
         // `area` is the brush the page's tools share; it must outlive the tool.
@@ -57,11 +58,11 @@ namespace kr::game {
         // Applies `elapsedMs` of the brush at `session.vertex` alone: the time of a frame is not spread
         // over the vertices the pointer crossed in it.
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
-        void release(EditorSession&) override {}
+        void release(EditorSession&) override { m_held = false; }
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
         [[nodiscard]] const mapdoc::HeightBrush& brush() const noexcept { return m_brush; }
         void setMode(mapdoc::HeightMode mode) noexcept { m_brush.mode = mode; }
@@ -73,8 +74,16 @@ namespace kr::game {
         void setPicking(bool picking) noexcept { m_picking = picking; }
 
     private:
+        // Whether the brush is told to erase: the right button, except when flattening, where the left one
+        // gives the brush's opposite.
+        [[nodiscard]] bool erasing() const noexcept {
+            return (m_brush.mode == mapdoc::HeightMode::Flatten) != m_erase;
+        }
+
         const mapdoc::BrushArea& m_area;
         mapdoc::HeightBrush m_brush;
+        std::uint32_t m_strokeSeed = 0; // new for every stroke
+        bool m_held = false;            // a button is down on the map
         bool m_picking = false;
         bool m_painting = false; // the running stroke paints; not the one that picks
         bool m_erase = false;
@@ -88,8 +97,8 @@ namespace kr::game {
         void leave() override { m_lastSample.reset(); }
         void release(EditorSession&) override {}
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
     private:
         bool m_erase = false;
@@ -138,6 +147,8 @@ namespace kr::game {
         ui::ControlId m_slope = ui::kNoControl;
         ui::ControlId m_speed = ui::kNoControl;
         ui::ControlId m_modes = ui::kNoControl;
+        std::string m_raiseHint; // names what each button does, shown over the modes
+        std::string m_flattenHint;
         ui::ControlId m_level = ui::kNoControl;
         float m_wheel = 0.0F; // wheel travel not yet turned into whole steps of the brush size or speed
         mapdoc::BrushArea m_area{.shape = mapdoc::Shape::Circle, .radius = 2};

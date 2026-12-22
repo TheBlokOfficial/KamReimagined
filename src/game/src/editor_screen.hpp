@@ -11,6 +11,7 @@
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/render/map_draw_renderer.hpp>
 #include <kr/render/terrain_picking.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -103,10 +104,12 @@ namespace kr::game {
         CameraMap m_cameraMap;
         MapRect m_mapRect;
         std::optional<render::TerrainPick> m_hover;
-        WorldDrawList m_drawList;                  // reused every frame
-        std::vector<render::GroundDecal> m_decals; // field fences, reused every frame
-        std::filesystem::path m_tryCopy;           // of the test match under way or just ended
-        bool m_savedMaps = false;                  // the menu's map lists are out of date
+        WorldDrawList m_drawList;                                // reused every frame
+        std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
+        render::MapDrawList m_cursorOverlay;                     // reused every frame
+        std::vector<render::GroundDecal> m_decals;               // field fences, reused every frame
+        std::filesystem::path m_tryCopy;                         // of the test match under way or just ended
+        bool m_savedMaps = false;                                // the menu's map lists are out of date
         std::int64_t m_noticeUntilNs = 0;
         ui::ControlId m_notice = ui::kNoControl;
         std::int64_t m_previousNs = 0;

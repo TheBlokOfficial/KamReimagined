@@ -61,9 +61,13 @@ namespace kr::mapdoc {
     // under the surface goes with it.
     //  Raise, Lower: up or down; erasing swaps the two.
     //  Flatten: towards the height the centre had at the stroke's first Flatten sample, never past it.
+    //  Erasing roughens instead: each vertex moves away from the height of its neighbour one vertex right
+    //  and one up, so differences grow. A vertex level with that neighbour goes up or down, chosen by the
+    //  vertex and `seed` alone, going down 2 to the power (slope + 1) / 6 times as fast as up, whatever its
+    //  distance from the centre. The vertices on the map's border stay.
     //  Smooth: towards the mean of the four neighbours and the two along the mesh diagonal.
     //  Constant: `level` at once.
-    // Erasing changes nothing in the last three.
+    // Erasing changes nothing in the last two.
     //
     // All modes but Constant move at `unitsPerSecond` at the centre, over the time the stroke's samples
     // report. The speed at a vertex d from the centre is that times (1 - d / (radius + 1)) to the power
@@ -76,6 +80,17 @@ namespace kr::mapdoc {
         std::int32_t unitsPerSecond = kDefaultHeightSpeed; // clamped to the speed limits above
         std::int32_t slope = kDefaultHeightSlope;          // clamped to the slope limits above
         std::uint8_t level = 0;                            // Constant only
+        std::uint32_t seed = 0;                            // roughening only
+    };
+
+    // The weight of a vertex that moves at the brush's full speed.
+    inline constexpr std::int32_t kFullHeightWeight = 1 << 16;
+
+    // A vertex a HeightBrush sample changes, and its share of the full speed there, out of
+    // kFullHeightWeight.
+    struct HeightDab {
+        sim::TilePos at;
+        std::int32_t weight = kFullHeightWeight;
     };
 
     using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush>;
@@ -95,6 +110,13 @@ namespace kr::mapdoc {
     // `area.radius` of the vertex `centre` that lie on the map (0 <= x <= width, 0 <= y <= height).
     [[nodiscard]] std::vector<sim::TilePos> brushHeightVertices(const sim::TerrainView& terrain,
                                                                 BrushArea area, sim::TilePos centre);
+
+    // The vertices a HeightBrush sample around the vertex `centre` changes, row-major: those of
+    // brushHeightVertices() without the ones a house keeps, and when roughening without the map's border.
+    // Constant gives every one the full weight.
+    [[nodiscard]] std::vector<HeightDab> heightBrushDabs(const sim::Terrain& terrain,
+                                                         const sim::World& display, const HeightBrush& brush,
+                                                         BrushArea area, sim::TilePos centre, bool erase);
 
     // One sample of `brush` around `centre`. Houses, units and fields are read from `display`, which must
     // show the stroke's document; terrain bytes are read from the stroke. A HeightBrush, and a KindBrush

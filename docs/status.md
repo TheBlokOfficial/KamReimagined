@@ -47,7 +47,7 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (tworzenie, także lekko urozmaiconej, jest gotowe w dokumencie mapy), otwieranie, zapis; otwarta mapa zaczyna na domyślnym graczu, nie na ostatnim | 450/250 | | | |
+| C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (trawa na lekko pofałdowanym terenie, jak w Remake'u; bez opcji urozmaicenia), otwieranie, zapis; otwarta mapa zaczyna na domyślnym graczu, nie na ostatnim | 450/250 | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |

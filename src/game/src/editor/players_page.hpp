@@ -18,8 +18,8 @@ namespace kr::game {
         void drag(EditorSession&, sim::TilePos, std::int32_t) override {}
         void release(EditorSession&) override { *m_picking = false; }
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
     private:
         bool* m_picking;

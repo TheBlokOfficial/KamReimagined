@@ -22,7 +22,7 @@ namespace {
         void drag(EditorSession&, kr::sim::TilePos, std::int32_t) override {}
         void release(EditorSession&) override {}
         void drawCursor(const EditorSession&, kr::render::TerrainRenderer&, const kr::render::TerrainCamera&,
-                        kr::render::Viewport, kr::sim::TilePos) const override {}
+                        kr::render::Viewport, kr::sim::TilePos, kr::render::MapDrawList&) const override {}
     };
 
     void frame(Input& input, MouseButton button, bool down) {

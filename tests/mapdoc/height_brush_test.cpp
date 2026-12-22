@@ -2,6 +2,7 @@
 
 #include <kr/sim/terrain.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -107,13 +108,13 @@ TEST_CASE("Height painting does not depend on how the time is cut into samples",
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
-    const auto painted = [](HeightMode mode, const std::vector<std::int32_t>& times) {
+    const auto painted = [](HeightMode mode, const std::vector<std::int32_t>& times, bool erase = false) {
         EditorDocument document(hillyMap(), testing::rules());
         DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
         static_cast<void>(document.beginStroke());
         for (const std::int32_t time : times) {
             sample(document, display, {.mode = mode, .unitsPerSecond = 13, .slope = 8}, {.radius = 5},
-                   kCentre, time);
+                   kCentre, time, erase);
         }
         document.endStroke();
         return fileBytes(document);
@@ -125,6 +126,33 @@ TEST_CASE("Height painting does not depend on how the time is cut into samples",
         INFO("mode " << static_cast<int>(mode));
         CHECK(painted(mode, {900}) == painted(mode, frames));
     }
+    INFO("roughening");
+    CHECK(painted(HeightMode::Flatten, {900}, true) == painted(HeightMode::Flatten, frames, true));
+}
+
+TEST_CASE("Roughening level ground repeats from its seed and undoes exactly", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const auto roughen = [](EditorDocument& document, std::uint32_t seed) {
+        DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+        static_cast<void>(document.beginStroke());
+        sample(document, display, {.mode = HeightMode::Flatten, .seed = seed}, {.radius = 5}, kCentre, 500,
+               true);
+        document.endStroke();
+        return fileBytes(document);
+    };
+    // Height 0, so that a downward step that wrapped round would show as a peak.
+    EditorDocument document = EditorDocument::flat(kEdge, kEdge, testing::rules());
+    const std::string flat = fileBytes(document);
+    const std::string rough = roughen(document, 7);
+    CHECK(rough != flat);
+    CHECK(std::ranges::max(document.data().map.terrain.heights()) < 128);
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == flat);
+    CHECK(roughen(document, 7) == rough);
+    REQUIRE(document.undo());
+    CHECK(roughen(document, 8) != rough);
 }
 
 TEST_CASE("The height brush stops at houses and at the ends of the range", "[mapdoc]") {

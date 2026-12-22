@@ -31,7 +31,7 @@ The order is the order of work wherever the slices leave a choice.
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
 | 12 | Layers over the map: passability, grid, steepness | yes | A4, C3b |
-| 13 | New map with a chosen size, all grass; an option adds simple random variety (gentle heights, grass kinds, scattered trees) from a seed | partly (generator window) | C1 |
+| 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, nothing else | partly (generator window) | C1 |
 
 ### From Remake, put off
 
@@ -280,8 +280,9 @@ Trees use a density target decided by a hash of tile and stroke seed, so holding
 The height brush works on the vertices around the one under the pointer and advances in fixed 10 ms steps; the stroke
 keeps the time and the fractions not yet applied, so the result does not depend on the frame rate. Flatten takes the
 height under the pointer at the press. Smooth moves towards the mean of the four neighbours and the two along the mesh
-diagonal, all read before the step writes. Constant sets the level at once. Erasing swaps raise and lower and leaves the
-other modes as they are. `elapsedMs` is the time one `paint` call stands for, so a tool that paints several places in a
+diagonal, all read before the step writes. Constant sets the level at once. Erasing swaps raise and lower, turns flatten
+into roughen (away from the neighbour one right and one up; level ground goes up or down by the stroke's seed) and leaves
+the other modes as they are. The height page gives roughen to the left button and flatten to the right one. `elapsedMs` is the time one `paint` call stands for, so a tool that paints several places in a
 frame divides it.
 
 **History limit:** 256 MB and 500 steps, oldest dropped first; a shared `Entities` copy counts once.
@@ -404,7 +405,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | erase; Height: the opposite of raise or lower |
+| Right press and drag | erase; Height: the opposite of raise or lower, flatten (left roughens) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |
@@ -542,7 +543,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
 | B3 | Players page: slots, teams, colours, starts; the player selector and keys 1 to 8; the `Entities` snapshot in the history | mapdoc, game | `mapdoc/src/players.cpp`, `ed/{players_page,player_selector}.cpp` | 400/300 | S2a; page: C4 |
-| C1 | Menu page with [its buttons](editor-panel.md#menu-and-pages-without-a-tab): new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
+| C1 | Menu page with [its buttons](editor-panel.md#menu-and-pages-without-a-tab): new (grass on slightly uneven ground), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
 | C2 | [Map problems](#map-problems): the checks, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 250/200 | S2a, B3 |
 | C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4, A4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |

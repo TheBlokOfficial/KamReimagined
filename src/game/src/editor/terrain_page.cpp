@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -23,8 +24,10 @@ namespace kr::game {
         constexpr std::uint32_t kSizeText = 376;  // "Slide to change brush size"
         constexpr std::uint32_t kCircleText = 381;
         constexpr std::uint32_t kSquareText = 382;
-        constexpr std::uint32_t kSlopeText = 378; // "Slide to change elevation slope: 1 = plateau ..."
-        constexpr std::uint32_t kSpeedText = 379; // "Speed"
+        constexpr std::uint32_t kSlopeText = 378;      // "Slide to change elevation slope: 1 = plateau ..."
+        constexpr std::uint32_t kSpeedText = 379;      // "Speed"
+        constexpr std::uint32_t kRaiseLowerText = 385; // "Elevate (left click) / Lower (right click)"
+        constexpr std::uint32_t kRoughenText = 386;    // "Unequalize (left click) / Flatten (right click)"
 
         // The sub-tabs, in Tool's order: their pictures, names and titles.
         constexpr int kToolCount = 5;
@@ -95,7 +98,44 @@ namespace kr::game {
             }
         }
 
-        constexpr std::array<float, 4> kOutline{1.0F, 1.0F, 1.0F, 1.0F};
+        constexpr render::Rgba8 kOutline{255, 255, 255, 255};
+        constexpr std::int32_t kPoint = render::kMapPointsPerTile;
+        constexpr std::int32_t kHalfTile = kPoint / 2;
+        constexpr std::uint16_t kDotSize = kPoint / 10;
+        constexpr int kCircleSegments = 64;
+
+        render::MapPoint tileCentre(sim::TilePos tile) {
+            return {tile.x * kPoint + kHalfTile, tile.y * kPoint + kHalfTile};
+        }
+
+        render::MapPoint vertexPoint(sim::TilePos vertex) {
+            return {vertex.x * kPoint, vertex.y * kPoint};
+        }
+
+        // The brush's whole shape as one line over the ground: a circle of radius `half` or a square of side
+        // 2 * `half`, in map points. Where it reaches past the map it runs along the map's edge.
+        void addBrushOutline(render::MapDrawList& out, const sim::TerrainView& terrain, mapdoc::Shape shape,
+                             render::MapPoint centre, std::int32_t half) {
+            const auto onMap = [&](std::int32_t x, std::int32_t y) {
+                return render::MapPoint{std::clamp(centre.x + x, 0, terrain.width * kPoint),
+                                        std::clamp(centre.y + y, 0, terrain.height * kPoint)};
+            };
+            std::vector<render::MapPoint> corners;
+            if (shape == mapdoc::Shape::Square) {
+                corners = {onMap(-half, -half), onMap(half, -half), onMap(half, half), onMap(-half, half)};
+            } else {
+                for (int i = 0; i < kCircleSegments; ++i) {
+                    const double angle = 2.0 * std::numbers::pi * i / kCircleSegments;
+                    corners.push_back(onMap(static_cast<std::int32_t>(std::lround(half * std::cos(angle))),
+                                            static_cast<std::int32_t>(std::lround(half * std::sin(angle)))));
+                }
+            }
+            render::MapPoint from = corners.back();
+            for (const render::MapPoint to : corners) {
+                out.lines.push_back({from, to, kOutline});
+                from = to;
+            }
+        }
 
     }
 
@@ -130,19 +170,14 @@ namespace kr::game {
         m_lastSample = to;
     }
 
-    void KindTool::drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                              const render::TerrainCamera& camera, render::Viewport view,
-                              sim::TilePos tile) const {
-        std::vector<sim::TilePos> tiles;
-        if (m_area.radius == 0) {
-            // A single vertex shows on the four tiles that share it.
-            const sim::TilePos at = session.vertex;
-            tiles = {{at.x - 1, at.y - 1}, {at.x, at.y - 1}, {at.x - 1, at.y}, {at.x, at.y}};
-        } else {
-            // The corners of these tiles are the vertices painted.
-            tiles = mapdoc::brushTiles(session.display.world().terrainView(), m_area, tile);
-        }
-        terrain.drawTileOutlines(camera, view, tiles, kOutline);
+    void KindTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
+                              const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
+                              render::MapDrawList& overlay) const {
+        // Half a tile past the radius, so the shape goes round the tiles whose corners are painted; with
+        // radius 0, round the one vertex.
+        addBrushOutline(overlay, session.display.world().terrainView(), m_area.shape,
+                        m_area.radius == 0 ? vertexPoint(session.vertex) : tileCentre(tile),
+                        m_area.radius * kPoint + kHalfTile);
     }
 
     void HeightTool::setSlope(std::int32_t slope) noexcept {
@@ -161,6 +196,8 @@ namespace kr::game {
     void HeightTool::press(EditorSession& session, sim::TilePos, platform::MouseButton button) {
         m_erase = button == platform::MouseButton::Right;
         m_painting = m_erase || !m_picking;
+        m_held = true;
+        m_brush.seed = ++m_strokeSeed;
         if (!m_painting) {
             const sim::TerrainView terrain = session.display.world().terrainView();
             setLevel(terrain.heights[terrain.vertexIndex(session.vertex.x, session.vertex.y)]);
@@ -170,35 +207,31 @@ namespace kr::game {
     void HeightTool::drag(EditorSession& session, sim::TilePos, std::int32_t elapsedMs) {
         if (m_painting) {
             mapdoc::paint(session.document.openStroke(), session.display.world(), mapdoc::Brush{m_brush},
-                          m_area, session.vertex, elapsedMs, m_erase);
+                          m_area, session.vertex, elapsedMs, erasing());
         }
     }
 
-    void HeightTool::drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                                const render::TerrainCamera& camera, render::Viewport view,
-                                sim::TilePos) const {
-        const sim::TilePos at = session.vertex;
-        std::vector<sim::TilePos> tiles;
-        if (m_area.radius == 0) {
-            // A single vertex shows on the four tiles that share it.
-            tiles = {{at.x - 1, at.y - 1}, {at.x, at.y - 1}, {at.x - 1, at.y}, {at.x, at.y}};
-        } else {
-            // The tiles with all four corners among the vertices painted.
-            const std::vector<sim::TilePos> vertices =
-                mapdoc::brushHeightVertices(session.display.world().terrainView(), m_area, at);
-            const auto rowMajor = [](sim::TilePos a, sim::TilePos b) {
-                return a.y != b.y ? a.y < b.y : a.x < b.x;
-            };
-            const auto painted = [&](std::int32_t x, std::int32_t y) {
-                return std::ranges::binary_search(vertices, sim::TilePos{x, y}, rowMajor);
-            };
-            for (const sim::TilePos v : vertices) {
-                if (painted(v.x + 1, v.y) && painted(v.x, v.y + 1) && painted(v.x + 1, v.y + 1)) {
-                    tiles.push_back(v);
-                }
-            }
+    void HeightTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
+                                const render::TerrainCamera&, render::Viewport, sim::TilePos,
+                                render::MapDrawList& overlay) const {
+        // A square's corners are its outermost vertices; a circle needs half a tile more to go round its
+        // vertices. A single vertex gets half a tile either way.
+        std::int32_t half = m_area.radius * kPoint;
+        if (m_area.shape == mapdoc::Shape::Circle || m_area.radius == 0) {
+            half += kHalfTile;
         }
-        terrain.drawTileOutlines(camera, view, tiles, kOutline);
+        addBrushOutline(overlay, session.display.world().terrainView(), m_area.shape,
+                        vertexPoint(session.vertex), half);
+        // A dot on each vertex the brush changes, fainter where it changes less. Which button comes next
+        // is unknown until it is down.
+        for (const mapdoc::HeightDab& dab :
+             mapdoc::heightBrushDabs(session.document.data().map.terrain, session.display.world(), m_brush,
+                                     m_area, session.vertex, m_held && erasing())) {
+            const auto alpha = static_cast<std::uint8_t>(std::min<std::int64_t>(
+                255, std::int64_t{dab.weight} * 255 * 5 / 2 / mapdoc::kFullHeightWeight));
+            overlay.marks.push_back(
+                {.at = vertexPoint(dab.at), .size = kDotSize, .colour = {255, 0, 0, alpha}});
+        }
     }
 
     void TreeTool::press(EditorSession&, sim::TilePos, platform::MouseButton button) {
@@ -219,12 +252,11 @@ namespace kr::game {
         m_lastSample = tile;
     }
 
-    void TreeTool::drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                              const render::TerrainCamera& camera, render::Viewport view,
-                              sim::TilePos tile) const {
-        const std::vector<sim::TilePos> tiles =
-            mapdoc::brushTiles(session.display.world().terrainView(), kTreeArea, tile);
-        terrain.drawTileOutlines(camera, view, tiles, kOutline);
+    void TreeTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
+                              const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
+                              render::MapDrawList& overlay) const {
+        addBrushOutline(overlay, session.display.world().terrainView(), kTreeArea.shape, tileCentre(tile),
+                        kTreeArea.radius * kPoint + kHalfTile);
     }
 
     TerrainPage::TerrainPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
@@ -283,6 +315,8 @@ namespace kr::game {
         tree.control(m_slope).hint = texts.text(kSlopeText);
         m_speed = addSlider(kSpeedY, mapdoc::kMaxHeightSpeed, texts.text(kSpeedText));
         m_modes = tree.addRadioGroup({0, kModesY, ui::kSidePageWidth, kModesHeight}, m_heightControls);
+        m_raiseHint = texts.text(kRaiseLowerText);
+        m_flattenHint = texts.text(kRoughenText);
         tree.setRadioItems(m_modes,
                            {texts.text(data::kTextEditorRaiseLower), texts.text(data::kTextEditorFlatten),
                             texts.text(data::kTextEditorSmooth), texts.text(data::kTextEditorFixedHeight)});
@@ -388,6 +422,9 @@ namespace kr::game {
         tree.control(m_speed).value = heights.unitsPerSecond;
         tree.setRadioSelected(m_modes,
                               static_cast<int>(std::ranges::find(kModes, heights.mode) - kModes.begin()));
+        tree.control(m_modes).hint = heights.mode == mapdoc::HeightMode::Raise     ? m_raiseHint
+                                     : heights.mode == mapdoc::HeightMode::Flatten ? m_flattenHint
+                                                                                   : std::string{};
         tree.control(m_level).value = heights.level;
         tree.control(m_level).enabled = heights.mode == mapdoc::HeightMode::Constant;
         for (const Swatch& swatch : m_swatches) {
