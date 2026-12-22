@@ -73,10 +73,6 @@ namespace kr::sim {
         // Save and load.
         [[nodiscard]] Terrain& archiveTerrain() noexcept { return m_terrain; }
         [[nodiscard]] const Terrain& archiveTerrain() const noexcept { return m_terrain; }
-        // Unchecked access for the writes that record their own marks and cache updates.
-        [[nodiscard]] Terrain& legacyTerrain() noexcept { return m_terrain; }
-        [[nodiscard]] PassabilityCache& legacyPassability() noexcept { return m_passability; }
-        [[nodiscard]] TerrainDirty& legacyPending() noexcept { return m_pending; }
 
         Terrain m_terrain;
         PassabilityRules m_rules;

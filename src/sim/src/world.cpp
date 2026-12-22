@@ -986,7 +986,6 @@ namespace kr::sim {
         // Trees grow before the units act; a stage that changes passability
         // reaches the cache with the commands' changes at the end of the tick.
         // Falls end first, so a stump is gone before this tick's growth and unit work see the tile.
-        TerrainDirty& dirty = m_terrainState.legacyPending();
         updateFallingTrees();
         growTrees();
         // Fields grow right after the trees, before the units.
@@ -1005,7 +1004,7 @@ namespace kr::sim {
         std::ranges::stable_sort(m_pending, {}, &IssuedCommand::hand);
         for (const IssuedCommand& issued : m_pending) {
             std::visit(
-                [this, &dirty, hand = issued.hand](const auto& c) {
+                [this, hand = issued.hand](const auto& c) {
                     if constexpr (kNeedsHand<std::remove_cvref_t<decltype(c)>>) {
                         // A Lost hand gives no more orders, in solo and multiplayer alike, as in the
                         // original: its commands are dropped here, at execution, so every machine drops the
@@ -1019,7 +1018,7 @@ namespace kr::sim {
                         }
                         apply(hand, c);
                     } else {
-                        apply(c, dirty);
+                        apply(c);
                     }
                 },
                 issued.command);

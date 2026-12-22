@@ -4,19 +4,20 @@
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
 #include <kr/sim/terrain_flatten.hpp>
+#include <kr/sim/terrain_state.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 // The flatten of a dug tile (economy-g2-construction.md S8; research house-placement.md §3, §6.3). Heights
 // are written and read in KaM Remake units, so the expectations are the spec's arithmetic on whole numbers.
 
 using kr::sim::PassabilityRules;
 using kr::sim::Terrain;
-using kr::sim::TerrainDirty;
 using kr::sim::TileLock;
 
 namespace {
@@ -50,30 +51,32 @@ namespace {
 
 TEST_CASE("A flatten averages the tile's 4 corners with its 8 outer vertices and moves each corner halfway",
           "[sim][flatten]") {
-    Terrain terrain = slopedTile();
-    TerrainDirty dirty;
-    kr::sim::flattenTile(terrain, rules(), {3, 3}, dirty);
+    Terrain fixture = slopedTile();
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    kr::sim::flattenTile(state, {3, 3});
     CHECK(remakeAt(terrain, 3, 3) == 12); // (3 + 20) / 2 = 11.5, to even
     CHECK(remakeAt(terrain, 4, 3) == 6);  // 6.5, to even
     CHECK(remakeAt(terrain, 3, 4) == 6);
     CHECK(remakeAt(terrain, 4, 4) == 2); // 1.5, to even
     CHECK(remakeAt(terrain, 5, 3) == 0); // outer vertices only count
-    CHECK(dirty.rect == kr::sim::VertexRect{3, 3, 5, 5});
+    CHECK(state.pending().rect == kr::sim::VertexRect{3, 3, 5, 5});
 }
 
 TEST_CASE("A flatten leaves out outer vertices of iron and gold kinds and rounds a half average to even",
           "[sim][flatten]") {
-    Terrain terrain(8, 8);
-    setRemake(terrain, 3, 4, 4);
-    setRemake(terrain, 4, 4, 6);
+    Terrain fixture(8, 8);
+    setRemake(fixture, 3, 4, 4);
+    setRemake(fixture, 4, 4, 6);
     constexpr std::array<std::array<std::int32_t, 2>, 8> kOuter{
         {{3, 2}, {4, 2}, {2, 3}, {5, 3}, {2, 4}, {5, 4}, {3, 5}, {4, 5}}};
     for (const auto [x, y] : kOuter) {
-        setRemake(terrain, x, y, 20);
-        terrain.setVertexKind(x, y, x % 2 == 0 ? kr::sim::TerrainKind::Iron : kr::sim::TerrainKind::Gold);
+        setRemake(fixture, x, y, 20);
+        fixture.setVertexKind(x, y, x % 2 == 0 ? kr::sim::TerrainKind::Iron : kr::sim::TerrainKind::Gold);
     }
-    TerrainDirty dirty;
-    kr::sim::flattenTile(terrain, rules(), {3, 3}, dirty);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    kr::sim::flattenTile(state, {3, 3});
     // 4 corners only: avg = round(10 / 4) = round(2.5) = 2 (half up would give 3: 2, 2, 4, 4).
     CHECK(remakeAt(terrain, 3, 3) == 1);
     CHECK(remakeAt(terrain, 4, 3) == 1);
@@ -83,12 +86,13 @@ TEST_CASE("A flatten leaves out outer vertices of iron and gold kinds and rounds
 
 TEST_CASE("A corner touching a House-locked tile keeps its height; Fenced and Digged tiles do not hold one",
           "[sim][flatten]") {
-    Terrain terrain = slopedTile();
-    terrain.setTileLock(2, 2, TileLock::House);
-    terrain.setTileLock(3, 3, TileLock::Fenced);
-    terrain.setTileLock(4, 4, TileLock::Digged);
-    TerrainDirty dirty;
-    kr::sim::flattenTile(terrain, rules(), {3, 3}, dirty);
+    Terrain fixture = slopedTile();
+    fixture.setTileLock(2, 2, TileLock::House);
+    fixture.setTileLock(3, 3, TileLock::Fenced);
+    fixture.setTileLock(4, 4, TileLock::Digged);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    kr::sim::flattenTile(state, {3, 3});
     CHECK(remakeAt(terrain, 3, 3) == 20);
     CHECK(remakeAt(terrain, 4, 3) == 6);
     CHECK(remakeAt(terrain, 3, 4) == 6);
@@ -98,13 +102,14 @@ TEST_CASE("A corner touching a House-locked tile keeps its height; Fenced and Di
 TEST_CASE("A walkable neighbour the flatten makes too steep is flattened in turn", "[sim][flatten]") {
     // Tile (4, 2) has corners 48, 48 / 30, 48: walkable. Flattening (3, 3): avg = round(126 / 12) = 10,
     // corner (4, 3) -> 20 and (4, 2)'s left side 48 - 20 = 28 fails the limit of 25.
-    Terrain terrain(8, 8);
-    setRemake(terrain, 4, 2, 48);
-    setRemake(terrain, 5, 2, 48);
-    setRemake(terrain, 5, 3, 48);
-    setRemake(terrain, 4, 3, 30);
-    TerrainDirty dirty;
-    kr::sim::flattenTile(terrain, rules(), {3, 3}, dirty);
+    Terrain fixture(8, 8);
+    setRemake(fixture, 4, 2, 48);
+    setRemake(fixture, 5, 2, 48);
+    setRemake(fixture, 5, 3, 48);
+    setRemake(fixture, 4, 3, 30);
+    kr::sim::TerrainState state(std::move(fixture), rules());
+    const Terrain& terrain = state.terrain();
+    kr::sim::flattenTile(state, {3, 3});
     CHECK(remakeAt(terrain, 3, 3) == 5);
     CHECK(remakeAt(terrain, 3, 4) == 5);
     CHECK(remakeAt(terrain, 4, 4) == 5);
@@ -114,5 +119,5 @@ TEST_CASE("A walkable neighbour the flatten makes too steep is flattened in turn
     CHECK(remakeAt(terrain, 4, 3) == 17);
     CHECK(remakeAt(terrain, 5, 3) == 31);
     CHECK(remakeAt(terrain, 6, 2) == 0);
-    CHECK(dirty.rect == kr::sim::VertexRect{3, 2, 6, 5});
+    CHECK(state.pending().rect == kr::sim::VertexRect{3, 2, 6, 5});
 }

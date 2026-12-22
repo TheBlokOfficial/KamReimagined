@@ -429,16 +429,15 @@ namespace kr::sim {
         return {};
     }
 
-    // The effect at the end of the swing. C5: a tree felled by another meanwhile loses the cycle; C4: the
-    // sapling only on a spot that still suits; W6, D3: a stone dug out by another loses it.
+    // The effect at the end of the swing. A tree felled or a stone dug out by another meanwhile loses the
+    // cycle; the sapling goes only on a spot that still suits.
     void World::fieldEffect(WorkTask& task, AreaId area) {
         switch (task.field) {
         case FieldAction::Chop:
             task.lostCycle = !fellTree(task.target);
             return;
         case FieldAction::Stone:
-            task.lostCycle = !digStone(m_terrainState.legacyTerrain(), passabilityRules(), task.target,
-                                       m_terrainState.legacyPending());
+            task.lostCycle = !digStone(m_terrainState, task.target);
             return;
         case FieldAction::Plant:
             if (canPlantAt(task.target, area)) {
@@ -446,24 +445,24 @@ namespace kr::sim {
             }
             return;
         case FieldAction::CornCut:
-            // F4: only a ripe field gives corn, leaving stubble without a crop object.
+            // Only a ripe field gives corn, leaving stubble without a crop object.
             task.lostCycle = fieldAge(*this, task.target, FieldKind::Corn) != kRipeAge ||
                              !placeField(task.target, FieldKind::Corn, 0, true);
             return;
         case FieldAction::CornSow:
-            // F4: a field still cut is sown and grows again; otherwise the cycle is lost, which a sow
+            // A field still cut is sown and grows again; otherwise the cycle is lost, which a sow
             // never shows.
             if (fieldAge(*this, task.target, FieldKind::Corn) == 0) {
                 static_cast<void>(placeField(task.target, FieldKind::Corn, 1, false));
             }
             return;
         case FieldAction::Wine:
-            // W6: only a ripe vine gives grapes and grows again from its first stage.
+            // Only a ripe vine gives grapes and grows again from its first stage.
             task.lostCycle = fieldAge(*this, task.target, FieldKind::Wine) != kRipeAge ||
                              !placeField(task.target, FieldKind::Wine, 1, false);
             return;
         case FieldAction::Fish:
-            // S2: the catch takes one fish from the body's fullest shoal, which leaves once empty; W6: none
+            // The catch takes one fish from the body's fullest shoal, which leaves once empty; none
             // left loses the cycle.
             if (const EntityId<Unit> shoal = fishShoal(task.target); !shoal.empty()) {
                 if (--m_units.get(shoal)->fishCount == 0) {
@@ -782,15 +781,15 @@ namespace kr::sim {
                 .sapling = plant ? pickSapling(id, treeTypeAt(spot.target)) : std::uint8_t{0}};
     }
 
-    // After updateGoHome, so the stay after the entry ends in the tick the first ask comes (W7): a task
-    // released in a tick is followed by the next one in the same tick (E4 §2).
+    // After updateGoHome, so the stay after the entry ends in the tick the first ask comes: a task released
+    // in a tick is followed by the next one in the same tick.
     void World::updateWork(EntityId<Unit> id, Unit& unit) {
         if (auto* field = std::get_if<WorkTask>(&unit.task);
             field != nullptr && field->phase == WorkPhase::Field) {
             updateFieldWork(id, unit, *field);
             return;
         }
-        // A recruit only rests in its barracks (B2): it has no work cycle.
+        // A recruit only rests in its barracks: it has no work cycle.
         if (!unit.insideHouse || unit.home.empty() || m_houses.get(unit.home)->worker != id) {
             return;
         }
@@ -805,14 +804,14 @@ namespace kr::sim {
         // assignWorker gave the unit this home only for a type with an economy entry.
         const data::HouseEconomy& economy = m_houseEconomy[house.type];
         if (task->phase == WorkPhase::Rest) {
-            // I2: between two cycles a hungry worker goes to an inn first; with none in reach it walks out
-            // and back (I8).
+            // Between two cycles a hungry worker goes to an inn first; with none in reach it walks out and
+            // back.
             if (startEat(id, unit) || startHungryWalk(unit)) {
                 return;
             }
             const std::uint32_t retry =
                 static_cast<std::uint32_t>(std::max<std::int32_t>(economy.workerRest, 1)) * 10;
-            // C1: a house with field work plans first (T3); the plan's only product gate is T3's.
+            // A house with field work plans first; its only product gate is the planner's own.
             if (!economy.fieldWork.empty()) {
                 *task = planFieldWork(id, house, economy);
                 if (task->phase == WorkPhase::Rest) {
@@ -820,7 +819,7 @@ namespace kr::sim {
                 }
                 return;
             }
-            // C7: a workshop does not look for work while its outputs hold kMaxWareOut wares together.
+            // A workshop does not look for work while its outputs hold kMaxWareOut wares together.
             if (m_houseTypes.types[house.type].outputSumLimit &&
                 std::accumulate(house.wareOut.begin(), house.wareOut.end(), std::uint32_t{0}) >=
                     kMaxWareOut) {
@@ -834,11 +833,11 @@ namespace kr::sim {
                     *task = WorkTask{.ticksLeft = retry};
                     return;
                 }
-                // O4: the order is spent when the cycle starts, even if it never ends.
+                // The order is spent when the cycle starts, even if it never ends.
                 inputs = economy.recipes[*slot];
                 --house.order[*slot];
                 house.lastOrderProduced = static_cast<std::uint8_t>(*slot + 1);
-                // O6: once after the last ordered piece is picked, until SetWareOrder clears the flag.
+                // Once after the last ordered piece is picked, until SetWareOrder clears the flag.
                 if (!house.orderCompletedShown &&
                     std::ranges::all_of(house.order, [](std::uint16_t count) { return count == 0; })) {
                     house.orderCompletedShown = true;
@@ -849,12 +848,12 @@ namespace kr::sim {
                 *task = WorkTask{.ticksLeft = retry};
                 return;
             }
-            // D2: a mine starts only with an ore tile picked, kept in the task until the dig at the end (D4).
+            // A mine starts only with an ore tile picked, kept in the task until the dig at the end.
             TilePos ore{};
             if (economy.oreArea) {
                 const TilePos door = doorOf(*this, house);
                 const std::vector<TilePos> tiles = oreCandidates(terrain(), door, *economy.oreArea);
-                // E2, E3: reported once, cleared by the next ore tile found.
+                // Reported once, cleared by the next ore tile found.
                 setExhaustion(unit.home, house,
                               tiles.empty() ? oreExhaustion(economy.oreArea->ore) : HouseExhaustion::None);
                 if (tiles.empty()) {
@@ -869,15 +868,15 @@ namespace kr::sim {
                                  .nonce = m_tick});
                 ore = tiles[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(tiles.size())))];
             }
-            // C2, C6: the inputs go now and never come back.
+            // The inputs go now and never come back.
             for (const data::WareAmount& input : inputs) {
                 house.wareIn[slotOf(economy.inputs, input.ware)] -= input.count;
             }
             updateInputDemand(house);
             house.workState = HouseWorkState::Work;
             // Every house step restarts the work animation, even after a step of the same action, and its
-            // repeats do not (KaM Remake SubActionWork, once per step); the house adds this tick's 1 after
-            // the worker's zero.
+            // repeats do not, so each stage of the work is seen from its first frame; the house adds this
+            // tick's 1 after the worker's zero.
             house.workAnimStart = m_tick - 1;
             *task = WorkTask{
                 .phase = WorkPhase::Work, .step = 0, .ticksLeft = stepWait(economy, 0), .target = ore};
@@ -902,9 +901,8 @@ namespace kr::sim {
                               economy.resProduction);
             }
         };
-        // D4: the ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
-        if (economy.oreArea && !digOre(m_terrainState.legacyTerrain(), task->target, economy.oreArea->ore,
-                                       m_terrainState.legacyPending())) {
+        // The ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
+        if (economy.oreArea && !digOre(m_terrainState, task->target, economy.oreArea->ore)) {
             // No ware.
         } else if (economy.beasts) {
             core::RandomStream random(core::RngKey{.seed = m_seed,
@@ -923,7 +921,7 @@ namespace kr::sim {
                 make(slotOf(economy.outputs, ware));
             }
         } else if (house.lastOrderProduced > 0) {
-            // O4: an order house makes the ware of the slot it picked at the start.
+            // An order house makes the ware of the slot it picked at the start.
             make(house.lastOrderProduced - 1U);
         }
         house.workState = HouseWorkState::Idle;

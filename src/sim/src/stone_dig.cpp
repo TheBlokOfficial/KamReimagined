@@ -1,5 +1,6 @@
 #include <kr/sim/stone_dig.hpp>
 #include <kr/sim/terrain_flatten.hpp>
+#include <kr/sim/terrain_state.hpp>
 
 #include <array>
 #include <cstdint>
@@ -63,7 +64,8 @@ namespace kr::sim {
                                     terrain.kindAt(stand.x, stand.y), terrain.kindAt(stand.x + 1, stand.y));
     }
 
-    bool digStone(Terrain& terrain, const PassabilityRules& rules, TilePos stone, TerrainDirty& dirty) {
+    bool digStone(TerrainState& state, TilePos stone) {
+        const Terrain& terrain = state.terrain();
         const std::optional<data::Deposit> deposit = decodeDeposit(terrain.depositAt(stone.x, stone.y));
         if (!deposit || deposit->resource != data::DepositResource::Stone || deposit->exhausted) {
             return false;
@@ -71,25 +73,20 @@ namespace kr::sim {
         if (deposit->stage > 1) {
             data::Deposit lowered = *deposit;
             --lowered.stage;
-            terrain.setDeposit(stone.x, stone.y, encodeDeposit(lowered));
+            state.setDeposit(stone.x, stone.y, encodeDeposit(lowered));
         } else {
             const TerrainKind ground = stoneGroundKind(terrain, stone);
-            terrain.setDeposit(stone.x, stone.y, kDepositNone);
+            state.setDeposit(stone.x, stone.y, kDepositNone);
             for (const TilePos corner : kCorners) {
                 const std::int32_t x = stone.x + corner.x;
                 const std::int32_t y = stone.y + corner.y;
                 // Written as Stone rather than kept: maps imported from KaM Remake can store another kind at
                 // a stone deposit's corner (editor kinds drift from the tiles), which would show there.
                 const TerrainKind kind = vertexUnderStone(terrain, x, y) ? TerrainKind::Stone : ground;
-                if (terrain.kindAt(x, y) != kind) {
-                    terrain.setVertexKind(x, y, kind);
-                    dirty.include(x, y, TerrainDirtyMask::Kind);
-                }
+                state.setKind(x, y, kind);
             }
         }
-        // The tile's top-left vertex stands for the tile, as for a field.
-        dirty.include(stone.x, stone.y, TerrainDirtyMask::Deposit);
-        flattenTile(terrain, rules, stone, dirty, true);
+        flattenTile(state, stone, true);
         return true;
     }
 
