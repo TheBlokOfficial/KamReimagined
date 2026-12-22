@@ -38,7 +38,7 @@ commands stay in the original.
 **Commits and branches.** [Conventional Commits](https://www.conventionalcommits.org/) in English with the module as
 scope (`feat(sim): add deterministic RNG`), `chore(agents)` for agent configuration. Branches `feat/<area>-<short>`,
 `fix/...`, `docs/...`, `chore/...`. Documentation and `chore` changes go straight to `main`; a feature branch merges
-after a green build and quick suite, so `main` always builds.
+after a green build and its area's tests, and `main` is pushed only after a green full quick suite.
 
 **Build.** C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) from the standalone WinLibs toolchain (`tools/env.ps1`);
 warnings are errors. Every library is built with the project (FetchContent in `cmake/Dependencies.cmake`) and ships with
