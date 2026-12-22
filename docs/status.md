@@ -52,5 +52,7 @@ Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa ró
 ## Audyt
 
 Marker: `958142af` (22.12, przegląd zmian po audycie fazy 8: polecenia edycji terenu w scenariuszach, testy zgodności
-stanu i zapisów, sprawdzone celowo wprowadzonymi błędami). Nieaudytowane od markera do `main`: polecenie `demolish` w
-scenariuszach, testy pilnujące terenu, przejście na WinLibs, stos i przepływ ekranów (`screen-core`, `screen-flow`), zaślepka edytora (`editor-page`), zapis i uruchamianie meczu (`match-saver`, `match-launcher`), `TerrainState` (`terrain-state-core`, `terrain-writers-a`, `terrain-writers-b`), ścieżki uruchomienia (`run-paths`).
+stanu i zapisów, sprawdzone celowo wprowadzonymi błędami). Zmiany w `sim` (`TerrainState` i testy
+terenu) audytowane do `12b456b2`. Nieaudytowane od markera do `main`: polecenie `demolish` w scenariuszach, przejście na
+WinLibs, stos i przepływ ekranów (`screen-core`, `screen-flow`), strona i zaślepka edytora (`editor-page`), zapis i
+uruchamianie meczu (`match-saver`, `match-launcher`), ścieżki uruchomienia (`run-paths`).
