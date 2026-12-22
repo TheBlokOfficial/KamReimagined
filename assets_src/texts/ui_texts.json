@@ -129,5 +129,15 @@
   "10192": { "eng": "Gravel", "pol": "Żwir" },
   "10196": { "eng": "Water", "pol": "Woda" },
   "10197": { "eng": "Rapids", "pol": "Rwąca woda" },
-  "10198": { "eng": "Lava", "pol": "Lawa" }
+  "10198": { "eng": "Lava", "pol": "Lawa" },
+  "10200": { "eng": "Human", "pol": "Człowiek" },
+  "10201": { "eng": "Computer", "pol": "Komputer" },
+  "10202": { "eng": "Team", "pol": "Drużyna" },
+  "10203": { "eng": "Colour", "pol": "Kolor" },
+  "10204": { "eng": "Set start", "pol": "Ustaw start" },
+  "10205": { "eng": "Set start (%d, %d)", "pol": "Ustaw start (%d, %d)" },
+  "10206": { "eng": "Remove player %d", "pol": "Usuń gracza %d" },
+  "10207": { "eng": "also %s", "pol": "także %s" },
+  "10208": { "eng": "house;houses;houses", "pol": "dom;domy;domów" },
+  "10209": { "eng": "person;people;people", "pol": "człowiek;ludzi;ludzi" }
 }

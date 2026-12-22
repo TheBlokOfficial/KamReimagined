@@ -55,6 +55,13 @@ namespace kr::game {
                           std::uint64_t mapChanges) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
         }
+        // Adds the shown page's marks to the sprites of the frame.
+        void addMapSprites(const EditorSession& session, const sim::TerrainView& terrain,
+                           render::WorldSpriteLayer& sprites) const {
+            if (&m_pages.shown() == &m_players) {
+                m_players.addStartFlags(session, terrain, sprites);
+            }
+        }
         void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
                        render::Viewport view) const {
             m_layers.drawTop(terrain, camera, view);

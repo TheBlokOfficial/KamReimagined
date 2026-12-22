@@ -532,6 +532,7 @@ namespace kr::game {
                                core::Fixed::fromInt(1), filter, m_drawList);
             sprites->beginFrame(terrain, camera, view, tick);
             addWorldDrawList(m_drawList, *sprites);
+            m_column->addMapSprites(*m_session, terrain, *sprites);
             sprites->finishFrame();
         }
         m_column->drawOnTop(m_context.terrain, camera, view);
