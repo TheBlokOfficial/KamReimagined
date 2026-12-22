@@ -257,6 +257,30 @@ TEST_CASE("parseCommandLine reads --gizmo and its layer ids", "[game][cli]") {
     }
 }
 
+TEST_CASE("parseCommandLine reads --editor with a map file or new", "[game][cli]") {
+    CHECK_FALSE(parse({}).options.editorMap.has_value());
+
+    const auto file = parse({"--editor", "a.map", "--frames", "5"});
+    REQUIRE(file.ok());
+    CHECK(file.options.editorMap == std::filesystem::path("a.map"));
+    CHECK_FALSE(file.options.startMatch);
+
+    const auto fresh = parse({"--map-size", "96x64", "--editor", "new"});
+    REQUIRE(fresh.ok());
+    REQUIRE(fresh.options.editorMap.has_value());
+    CHECK(fresh.options.editorMap->empty());
+    CHECK(fresh.options.mapWidth == 96);
+    CHECK(fresh.options.mapHeight == 64);
+    CHECK_FALSE(fresh.options.startMatch);
+
+    CHECK_FALSE(parse({"--editor"}).ok());
+    CHECK_FALSE(parse({"--editor", ""}).ok());
+    CHECK_FALSE(parse({"--editor", "new", "--map", "a.map"}).ok());
+    CHECK_FALSE(parse({"--editor", "new", "--map-seed", "3"}).ok());
+    CHECK_FALSE(parse({"--editor", "new", "--scenario", "a.json"}).ok());
+    CHECK_FALSE(parse({"--editor", "a.map", "--map-size", "64"}).ok());
+}
+
 TEST_CASE("parseCommandLine rejects a bad --lang and --hand", "[game][cli]") {
     CHECK_FALSE(parse({"--lang"}).ok());
     CHECK_FALSE(parse({"--lang", ""}).ok());

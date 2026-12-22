@@ -455,7 +455,24 @@ namespace kr::game {
 
     int Shell::runLoop() {
         // The UI is shared by the menu and the match; without it there is no menu either.
-        if (m_ui && !m_options.startMatch) {
+        if (const auto& map = m_options.editorMap) {
+            if (!m_ui) {
+                m_log.log(core::LogLevel::Error, "the map editor needs the interface files");
+                return 1;
+            }
+            // The editor would show a missing file on its error page and end a scripted run with code 0.
+            std::error_code ignored;
+            if (!map->empty() && !std::filesystem::is_regular_file(*map, ignored)) {
+                m_log.log(core::LogLevel::Error, "--editor: no map file '{}'", map->string());
+                return 1;
+            }
+            openMenu(); // closing the editor uncovers it
+            static_cast<void>(m_flow.apply(Transition::openEditor({.mapPath = *map,
+                                                                   .multiplayer = false,
+                                                                   .width = m_options.mapWidth,
+                                                                   .height = m_options.mapHeight}),
+                                           std::nullopt));
+        } else if (m_ui && !m_options.startMatch) {
             openMenu();
         } else {
             MatchSource source =
