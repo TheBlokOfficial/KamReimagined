@@ -11,7 +11,7 @@
 
 namespace kr::game {
 
-    // Save, Try map and leaving the editor, under the name of the open map. In their place it asks for a
+    // The Menu tab: Save, Try map and leaving the editor. In their place it asks for a
     // name to save under, or whether unsaved changes may be lost.
     class EditorMenuPage final : public EditorPage {
     public:
@@ -54,8 +54,10 @@ namespace kr::game {
 
         ui::UiTree& m_tree;
         NameEntry m_entry;
-        std::array<ui::ControlId, 5> m_main{}; // hidden while the page asks something
-        ui::ControlId m_mapName = ui::kNoControl;
+        std::array<ui::ControlId, 3> m_main{}; // hidden while the page asks something
+        ui::ControlId m_title = ui::kNoControl;
+        std::string m_titleText;
+        std::string m_entryTitle; // while the page asks for a name
         ui::ControlId m_save = ui::kNoControl;
         ui::ControlId m_try = ui::kNoControl;
         ui::ControlId m_quit = ui::kNoControl;

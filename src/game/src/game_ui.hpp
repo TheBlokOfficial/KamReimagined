@@ -61,6 +61,8 @@ namespace kr::game {
         // after GUIMain's. Filled by loadCampaignImages.
         std::vector<data::RxxSprite> campaigns;
         std::vector<std::string> campaignFolders;
+        // The program's own icons, by EditorIcon; the atlas pictures after the terrain kinds'.
+        std::vector<data::RxxSprite> icons;
     };
 
     // Reads `<campaignsDir>/<folder>/images.rxx` of every folder, in name order, into `assets`; a folder

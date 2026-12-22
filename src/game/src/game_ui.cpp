@@ -1,5 +1,7 @@
 #include "game_ui.hpp"
 
+#include "editor/editor_icons.hpp"
+
 #include <kr/core/logger.hpp>
 #include <kr/data/locales_json.hpp>
 #include <kr/data/own_texts.hpp>
@@ -31,6 +33,13 @@ namespace kr::game {
             blank.height = render::kTileTexels;
             blank.rgba.resize(std::size_t{render::kTileTexels} * render::kTileTexels * 4);
             return std::vector<data::RxxSprite>(sim::kTerrainKindCount, blank);
+        }
+
+        // The atlas's pictures: the terrain kinds', then the icons.
+        std::vector<data::RxxSprite> atlasPictures(const UiFiles& assets) {
+            std::vector<data::RxxSprite> pictures = blankTerrainPictures();
+            pictures.insert(pictures.end(), assets.icons.begin(), assets.icons.end());
+            return pictures;
         }
 
         void warnNoUi(core::Logger& log, const std::filesystem::path& path, const std::string& reason) {
@@ -89,6 +98,7 @@ namespace kr::game {
             return std::nullopt;
         }
         static_cast<UiLanguage&>(assets) = std::move(*text);
+        assets.icons = loadEditorIcons(ownDataDir, log);
         return assets;
     }
 
@@ -191,7 +201,7 @@ namespace kr::game {
             ui::UiAssets result;
             result.atlas = atlas;
             result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses), assets.guiMain,
-                                                   assets.campaigns, blankTerrainPictures());
+                                                   assets.campaigns, atlasPictures(assets));
             std::uint32_t firstPage = 0;
             for (std::size_t i = 0; i < ui::kFontCount; ++i) {
                 const bool tinted = i == static_cast<std::size_t>(ui::FontId::Game) ||
@@ -229,7 +239,7 @@ namespace kr::game {
     std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses,
                                          core::Logger& log) {
         auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain, assets.campaigns,
-                                                   blankTerrainPictures());
+                                                   atlasPictures(assets));
         if (!renderer.ok()) {
             log.log(core::LogLevel::Warning, "{}; the game starts without UI", renderer.error);
             return std::nullopt;

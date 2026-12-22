@@ -13,7 +13,7 @@ namespace kr::game {
         void refresh(ui::UiTree& tree, const EditorSession& session);
     };
 
-    // The list of the map's problems, opened by the count in the fixed strip. Never opens yet.
+    // The list of the map's problems, opened by the Problems button of the foot. Never opens yet.
     class ProblemList final : public TablessPage {
     public:
         explicit ProblemList(ui::UiTree& tree) : TablessPage(tree) {}
@@ -22,8 +22,8 @@ namespace kr::game {
         void close() noexcept override {}
     };
 
-    // The problem count in the fixed strip, its list and the key that steps through the problems. The count
-    // is a disabled button: nothing checks the map yet.
+    // The Problems button of the foot, its list and the key that steps through the problems. The button is
+    // disabled and counts nothing: nothing checks the map yet.
     class CheckView {
     public:
         // Makes its button under `strip`, inside `box`.

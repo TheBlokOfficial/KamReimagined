@@ -1,6 +1,7 @@
 #include "layers.hpp"
 
 #include "../match_gizmo.hpp"
+#include "editor_icons.hpp"
 
 #include <kr/data/own_texts.hpp>
 
@@ -10,7 +11,6 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::int32_t kLayersSprite = 382; // a grid of coloured map squares
         constexpr std::string_view kGridId = "terrain.grid";
 
         gizmo::Source sourceOf(const sim::World& world) {
@@ -32,11 +32,14 @@ namespace kr::game {
         m_storedRevision = m_registry.revision();
 
         const data::LocalizedTexts& texts = context.ui.texts();
-        m_button = tree.addButton(button, tree.gui(kLayersSprite), strip);
+        m_button = addChoiceButton(tree, button, editorIcon(tree, EditorIcon::Layers), strip);
         tree.control(m_button).hint = texts.text(data::kTextEditorLayers);
-        // A label takes no clicks, so the whole button stays one.
-        m_count = tree.addLabel({button.x, button.y + button.height - 16, button.width - 3, 16}, {},
-                                ui::FontId::Outline, strip, ui::TextAlign::Right);
+        // A bevel and a label take no clicks, so the whole button stays one.
+        m_plate = tree.addBevel({}, strip);
+        tree.control(m_plate).edgeAlpha = 0.0F;
+        tree.control(m_plate).backAlpha = 0.7F;
+        m_count = tree.addLabel({button.x, button.y + 15, button.width - 4, 12}, {}, ui::FontId::Mini, strip,
+                                ui::TextAlign::Right);
         m_box = tree.addPanel({0, kBoxMargin, kBoxWidth, 0});
         m_panel.emplace(
             tree, m_box, ui::Box{0, 0, kBoxWidth, 0}, m_registry,
@@ -84,7 +87,16 @@ namespace kr::game {
     void Layers::refresh(ui::UiTree& tree, const EditorSession&) {
         tree.control(m_button).down = m_settings->editor.layersOpen;
         const int count = enabledCount();
-        tree.control(m_count).text = count == 0 ? std::string{} : std::to_string(count);
+        ui::Control& label = tree.control(m_count);
+        label.text = count == 0 ? std::string{} : std::to_string(count);
+        const ui::UiFont& font = tree.assets().fonts[static_cast<std::size_t>(ui::FontId::Mini)];
+        ui::Control& plate = tree.control(m_plate);
+        plate.visible = count != 0 && font.font != nullptr;
+        if (plate.visible) {
+            const int width = ui::measureText(*font.font, font.atlasSet, label.text).width;
+            // A bevel fills one pixel inside its box.
+            plate.box = {label.box.x + label.box.width - width - 3, label.box.y - 2, width + 5, 11};
+        }
     }
 
     MinimapTint Layers::minimapTint(const EditorSession& session) const {

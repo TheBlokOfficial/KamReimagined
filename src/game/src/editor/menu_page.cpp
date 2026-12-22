@@ -8,19 +8,17 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kTitleText = 285;  // "Map Editor"
         constexpr std::uint32_t kCloseText = 172;  // "Close": short enough for the button in every language
         constexpr std::uint32_t kSaveText = 343;   // "Save"
         constexpr std::uint32_t kCancelText = 551; // "Cancel"
-        constexpr int kMapNameY = ui::kSidePageTop + ui::kSidePageLabelStep;
-        constexpr int kSaveY = kMapNameY + ui::kSidePageLabelHeight + 2 * ui::kSidePageGap;
+        constexpr int kSaveY = 0;
         constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
         constexpr int kQuitY = kTryY + ui::kSidePageButtonStep + ui::kSidePageButtonHeight; // apart
         constexpr int kStatusY = kQuitY + ui::kSidePageButtonStep + ui::kSidePageGap;
         constexpr int kStatusHeight = 5 * ui::kSidePageLabelHeight;
         // The question before leaving: what would be lost, then the answers.
         constexpr int kQuestionHeight = 3 * ui::kSidePageLabelHeight;
-        constexpr int kDiscardY = kMapNameY + kQuestionHeight + ui::kSidePageGap;
+        constexpr int kDiscardY = kQuestionHeight + ui::kSidePageGap;
         constexpr int kStayY = kDiscardY + ui::kSidePageButtonStep;
 
     }
@@ -38,17 +36,16 @@ namespace kr::game {
             return tree.addGameButton({0, y, ui::kSidePageWidth, ui::kSidePageButtonHeight}, texts.text(text),
                                       root());
         };
-        const ui::ControlId title =
-            addLine(ui::kSidePageTop, ui::kSidePageLabelHeight, texts.text(kTitleText), ui::FontId::Outline);
-        m_mapName = addLine(kMapNameY, ui::kSidePageLabelHeight, {}, ui::FontId::Grey);
+        m_titleText = texts.text(data::kTextEditorMenu);
+        m_entryTitle = texts.text(data::kTextEditorSaveTitle);
+        m_title = addTitle(tree, m_titleText);
         m_save = addButton(kSaveY, kSaveText);
         m_try = addButton(kTryY, data::kTextEditorTry);
         m_quit = addButton(kQuitY, kCloseText);
         m_statusLabel = addLine(kStatusY, kStatusHeight, {}, ui::FontId::Grey);
-        m_main = {title, m_mapName, m_save, m_try, m_quit};
-        m_confirm = {
-            addLine(kMapNameY, kQuestionHeight, texts.text(data::kTextEditorUnsaved), ui::FontId::Grey),
-            addButton(kDiscardY, data::kTextEditorDiscard), addButton(kStayY, kCancelText)};
+        m_main = {m_save, m_try, m_quit};
+        m_confirm = {addLine(0, kQuestionHeight, texts.text(data::kTextEditorUnsaved), ui::FontId::Grey),
+                     addButton(kDiscardY, data::kTextEditorDiscard), addButton(kStayY, kCancelText)};
     }
 
     void EditorMenuPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
@@ -104,20 +101,17 @@ namespace kr::game {
         return std::exchange(m_confirmingQuit, false);
     }
 
-    void EditorMenuPage::refresh(ui::UiTree& tree, const EditorSession& session) {
+    void EditorMenuPage::refresh(ui::UiTree& tree, const EditorSession&) {
         const bool main = !m_entry.isOpen() && !m_confirmingQuit;
         for (const ui::ControlId id : m_main) {
-            tree.control(id).visible = main || (m_confirmingQuit && id == m_main[0]);
+            tree.control(id).visible = main;
         }
         for (const ui::ControlId id : m_confirm) {
             tree.control(id).visible = m_confirmingQuit;
         }
         tree.control(m_statusLabel).visible = main;
         tree.control(m_statusLabel).text = m_status;
-        const sim::TerrainView terrain = session.display.world().terrainView();
-        tree.control(m_mapName).text =
-            session.mapPath.empty() ? std::to_string(terrain.width) + " x " + std::to_string(terrain.height)
-                                    : session.mapPath.stem().string();
+        tree.control(m_title).text = m_entry.isOpen() ? m_entryTitle : m_titleText;
         m_entry.refresh(tree);
     }
 

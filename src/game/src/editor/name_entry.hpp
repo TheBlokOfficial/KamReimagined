@@ -10,7 +10,7 @@
 
 namespace kr::game {
 
-    // Asks for the name of a map on a side page: a title, a field, a message and the buttons to confirm and
+    // Asks for the name of a map on a side page: a label, a field, a message and the buttons to confirm and
     // to cancel. A name Windows would refuse is answered on the spot; whether it is taken is for the caller,
     // who says so with refuse(). Hidden until open().
     class NameEntry {
@@ -38,7 +38,6 @@ namespace kr::game {
         [[nodiscard]] std::optional<Result> confirm(ui::UiTree& tree);
         void show(ui::UiTree& tree, bool shown);
 
-        ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_label = ui::kNoControl;
         ui::ControlId m_field = ui::kNoControl;
         ui::ControlId m_message = ui::kNoControl;

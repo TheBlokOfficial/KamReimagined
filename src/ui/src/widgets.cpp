@@ -995,6 +995,12 @@ namespace kr::ui {
         quad({x1, y0}, {x1, y1}, {x1 - chamfer, y1 - chamfer}, {x1 - chamfer, y0 + chamfer}, c2, 0.5F);
         quad({x0, y1}, {x0 + chamfer, y1 - chamfer}, {x1 - chamfer, y1 - chamfer}, {x1, y1}, c2, 0.4F);
 
+        // Only for a button that stays down: one held by the mouse keeps its face.
+        if (c.down && c.darkenDown) {
+            list.fillRect(
+                {x0 + chamfer, y0 + chamfer, w - 2 * chamfer, h - 2 * chamfer, {0.0F, 0.0F, 0.0F, 0.3F}});
+        }
+
         const SpriteSize icon = m_assets.spriteSize(c.sprite);
         if (icon.width > 0 && icon.height > 0) {
             Control image;

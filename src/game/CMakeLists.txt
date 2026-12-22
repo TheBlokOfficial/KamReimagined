@@ -11,6 +11,7 @@ kr_add_module(game
         src/data_file_policy.cpp
         src/dev_guest.cpp
         src/editor/check_view.cpp
+        src/editor/editor_icons.cpp
         src/gizmo_drawing.cpp
         src/editor/layers.cpp
         src/editor/menu_page.cpp
@@ -64,3 +65,4 @@ kr_add_module(game
         src/unit_pick.cpp
         src/projectile_sprites.cpp
         src/unit_sprites.cpp)
+target_link_libraries(kr_game PRIVATE thirdparty::stb_image) # the game's own pictures

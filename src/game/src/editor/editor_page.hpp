@@ -43,7 +43,25 @@ namespace kr::game {
         std::string name = {};
     };
 
-    // The outline around the chosen tab or tool of the column.
+    // The column's head under the player row, as steps down from the tabs' top. A page with sub-tabs has
+    // their row close under the tabs, then its title, nearer the content it names than the sub-tabs. A
+    // page without them has its title under the tabs.
+    inline constexpr int kSubTabStep = 40;
+    inline constexpr int kSubTabTitleStep = 82;
+    inline constexpr int kContentStep = 104;
+    inline constexpr int kPlainTitleStep = 44;
+    inline constexpr int kPlainContentStep = 68;
+    inline constexpr int kSubTabHeight = 26;
+
+    // A stone button that leads to a page or a tool and stays pressed, darker, while it is the chosen one.
+    inline ui::ControlId addChoiceButton(ui::UiTree& tree, ui::Box box, render::UiSpriteId icon,
+                                         ui::ControlId parent) {
+        const ui::ControlId button = tree.addButton(box, icon, parent);
+        tree.control(button).darkenDown = true;
+        return button;
+    }
+
+    // The outline around the chosen swatch.
     inline ui::ControlId addSelectionFrame(ui::UiTree& tree, ui::Box box, ui::ControlId parent) {
         const ui::ControlId frame = tree.addFrame(box, parent);
         tree.control(frame).frameWidth = 2;
@@ -64,6 +82,8 @@ namespace kr::game {
 
         [[nodiscard]] ui::ControlId root() const noexcept { return m_root; }
         virtual void place(ui::UiTree& tree, int x, int y) { ui::placePage(tree, m_root, x, y); }
+        // Where root() goes, below the tabs' top.
+        [[nodiscard]] virtual int contentStep() const noexcept { return kPlainContentStep; }
         // The clicks and keys of a frame, while the page is shown.
         virtual void handle(const ui::UiUpdate&, const platform::Input&, EditorSession&) {}
         // Brings the controls up to date, while the page is shown.
@@ -74,6 +94,14 @@ namespace kr::game {
         virtual bool escape() { return false; }
         // True while a text field of the page has the keyboard, which silences the editor's keys.
         [[nodiscard]] virtual bool textFocus(const ui::UiTree&) const { return false; }
+
+    protected:
+        // The page's title line above its content; call once contentStep() is that of the finished class.
+        ui::ControlId addTitle(ui::UiTree& tree, std::string text) {
+            const int step = contentStep() == kContentStep ? kSubTabTitleStep : kPlainTitleStep;
+            return tree.addLabel({0, step - contentStep(), ui::kSidePageWidth, ui::kSidePageTitleHeight},
+                                 std::move(text), ui::FontId::Outline, m_root, ui::TextAlign::Center);
+        }
 
     private:
         ui::ControlId m_root;

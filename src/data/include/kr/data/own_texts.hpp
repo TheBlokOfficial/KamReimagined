@@ -34,10 +34,9 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextDiagnosticSave = kOwnTextBase + 14;
     // The same line when that file could not be written.
     inline constexpr std::uint32_t kTextDiagnosticSaveFailed = kOwnTextBase + 15;
-    // The map editor: the button of the view layers, the problem count and the note on an empty page.
+    // The map editor: the button of the view layers and the problem count.
     inline constexpr std::uint32_t kTextEditorLayers = kOwnTextBase + 16;
     inline constexpr std::uint32_t kTextEditorProblems = kOwnTextBase + 17;
-    inline constexpr std::uint32_t kTextEditorNotReady = kOwnTextBase + 18;
     // The word before the height of the pointer's tile, over the map.
     inline constexpr std::uint32_t kTextEditorHeight = kOwnTextBase + 19;
     // The button that plays the edited map.
@@ -57,6 +56,27 @@ namespace kr::data {
     // The name offered to a map that has none.
     inline constexpr std::uint32_t kTextEditorNewMapName = kOwnTextBase + 30;
     inline constexpr std::uint32_t kTextEditorTryFailed = kOwnTextBase + 31;
+    // The editor's left panel: the Town sub-tabs, the title of every page (the player's with %d for their
+    // number), the Terrain sub-tabs' names, the player row's plus, the saved state and the brush size.
+    inline constexpr std::uint32_t kTextEditorTownHouses = kOwnTextBase + 32;
+    inline constexpr std::uint32_t kTextEditorTownUnits = kOwnTextBase + 33;
+    inline constexpr std::uint32_t kTextEditorTitleGround = kOwnTextBase + 34;
+    inline constexpr std::uint32_t kTextEditorTitleHeight = kOwnTextBase + 35;
+    inline constexpr std::uint32_t kTextEditorTitleDeposits = kOwnTextBase + 36;
+    inline constexpr std::uint32_t kTextEditorTitleTrees = kOwnTextBase + 37;
+    inline constexpr std::uint32_t kTextEditorTitleObjects = kOwnTextBase + 38;
+    inline constexpr std::uint32_t kTextEditorTitleHouses = kOwnTextBase + 39;
+    inline constexpr std::uint32_t kTextEditorTitleUnits = kOwnTextBase + 40;
+    inline constexpr std::uint32_t kTextEditorTitlePlayer = kOwnTextBase + 41;
+    inline constexpr std::uint32_t kTextEditorMenu = kOwnTextBase + 42;
+    inline constexpr std::uint32_t kTextEditorToolGround = kOwnTextBase + 43;
+    inline constexpr std::uint32_t kTextEditorToolDeposits = kOwnTextBase + 44;
+    inline constexpr std::uint32_t kTextEditorToolTrees = kOwnTextBase + 45;
+    inline constexpr std::uint32_t kTextEditorToolObjects = kOwnTextBase + 46;
+    inline constexpr std::uint32_t kTextEditorAddPlayer = kOwnTextBase + 47;
+    inline constexpr std::uint32_t kTextEditorNotSaved = kOwnTextBase + 48;
+    inline constexpr std::uint32_t kTextEditorIsSaved = kOwnTextBase + 49;
+    inline constexpr std::uint32_t kTextEditorBrush = kOwnTextBase + 50;
     // The names of the terrain kinds the editor paints: the text of kind n is this id + n. Kinds it does not
     // offer have no text.
     inline constexpr std::uint32_t kTextEditorKindBase = kOwnTextBase + 169;

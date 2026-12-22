@@ -13,7 +13,7 @@
 
 namespace kr::game {
 
-    // The layers over the edited map: the Layers button of the fixed strip with the number of layers on, the
+    // The layers over the edited map: the Layers button of the foot with the number of layers on, the
     // box over the top right of the map that switches them, L and G, and what the enabled layers draw. Which
     // are on and whether the box is open are kept in the player's settings. Needs a current GL context for
     // its whole lifetime.
@@ -60,6 +60,7 @@ namespace kr::game {
         std::optional<gizmo::TogglePanel> m_panel;
         std::uint32_t m_storedRevision = 0;
         ui::ControlId m_button = ui::kNoControl;
+        ui::ControlId m_plate = ui::kNoControl; // under the number on the button
         ui::ControlId m_count = ui::kNoControl;
         ui::ControlId m_box = ui::kNoControl;
     };
