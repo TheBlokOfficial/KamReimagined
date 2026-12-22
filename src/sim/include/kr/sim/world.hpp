@@ -762,8 +762,10 @@ namespace kr::sim {
 
     private:
         template <class Ar, class Self> static void visitFields(Ar& ar, Self& self);
-        // insertMissionField's rules for one registry entry, the order of entries aside.
-        [[nodiscard]] bool fieldAllowed(const FieldEntry& entry) const noexcept;
+        // insertMissionField's rules for one registry entry, the order of entries aside, judged as if its
+        // tile held `object`, the tile's own object when empty.
+        [[nodiscard]] bool fieldAllowed(const FieldEntry& entry,
+                                        std::optional<std::uint8_t> object = std::nullopt) const noexcept;
         // Puts the entry into the registry, replacing one on the same tile, and a growing one on the field
         // growth wheel; the caller checked it.
         void setField(const FieldEntry& entry);
@@ -939,20 +941,21 @@ namespace kr::sim {
         void matchSnapshotSizes();
         // K3 for a house of `type` created for `owner`: every house creation path calls it.
         void unlockReleasedHouses(std::uint8_t owner, std::uint8_t type) noexcept;
-        // Tree growth (tree_growth.cpp, economy-g1-production.md T7-T9): m_trees from the terrain's objects,
-        // the wheel from m_trees, and the growth phase of tick(), which reports passability changes.
+        // Tree growth: m_trees from the terrain's objects, the wheel from m_trees, and the growth phase of
+        // tick(), which reports passability changes.
         void deriveTrees();
         void rebuildGrowthWheel();
-        void growTrees(TerrainDirty& dirty);
-        // Ends the falls due in this tick (T6).
-        void updateFallingTrees(TerrainDirty& dirty);
-        // Field growth (field_growth.cpp, economy-g3-production.md F2-F3): the wheel from m_fields, a
-        // growing entry onto it, and the growth phase of tick() right after the trees'.
+        void growTrees();
+        // Ends the falls due in this tick.
+        void updateFallingTrees();
+        // Field growth: the wheel from m_fields, a growing entry onto it, and the growth phase of tick()
+        // right after the trees'.
         void rebuildFieldWheel();
         void queueFieldGrowth(const FieldEntry& entry);
-        void growFields(TerrainDirty& dirty);
-        // Reports the change to `dirty` only when the tile's passability changes; field growth uses it too.
-        void setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept;
+        void growFields();
+        // Writes the object of row-major `tile`, reporting the change only when the tile's passability
+        // changes; field growth uses it too.
+        void setTreeObject(std::uint32_t tile, std::uint8_t object) noexcept;
         // Every overlay write during play goes here, so the tick's dirty rectangle tells the renderer.
         void setTileOverlay(TilePos tile, TileOverlay overlay) noexcept;
         [[nodiscard]] bool occupancyMatchesUnits() const;

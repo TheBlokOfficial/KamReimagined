@@ -266,6 +266,29 @@ TEST_CASE("Settling one tile at once keeps a deferred write pending", "[sim][ter
     requireFreshCache(state, {});
 }
 
+TEST_CASE("Tree growth and felling report the tree's tile as an object change", "[sim][terrain][trees]") {
+    // A sapling that blocks nothing grows into a blocking stage, and a full tree that blocks diagonals falls
+    // to a stump that blocks nothing.
+    constexpr std::uint8_t kStump = 4;
+    const std::array<kr::data::TreeSpecies, 1> species{
+        {{kDecoration, kBlocker, kBlocker, kDiagonalBlocker, 5, kStump}}};
+    const std::array<kr::data::MapElement, kr::data::kMapElementCount> elements{};
+    const kr::sim::TreeRules trees(species, {.age1 = 1, .age2 = 2, .age3 = 3, .full = 4}, {}, elements, {});
+    Terrain terrain(kEdge, kEdge);
+    terrain.setTileObject(1, 0, kDecoration); // tile 1 takes its first growth step in tick 1
+    terrain.setTileObject(8, 8, kDiagonalBlocker);
+    World world(std::move(terrain), 1, {}, {}, rules(), trees);
+
+    world.tick();
+    REQUIRE(world.terrain().objectAt(1, 0) == kBlocker);
+    CHECK(world.lastTerrainDirty() == dirtyAt(1, 0, TerrainDirtyMask::Object));
+
+    REQUIRE(world.fellTree({8, 8}));
+    world.tick();
+    REQUIRE(world.terrain().objectAt(8, 8) == kStump);
+    CHECK(world.lastTerrainDirty() == dirtyAt(8, 8, TerrainDirtyMask::Object));
+}
+
 TEST_CASE("Lock marks stay out of the pending terrain changes", "[sim][terrain]") {
     TerrainState state = makeState();
     state.setLock(3, 3, TileLock::Fenced);

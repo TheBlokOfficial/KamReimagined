@@ -34,7 +34,7 @@ namespace kr::sim {
 
     }
 
-    bool World::fieldAllowed(const FieldEntry& entry) const noexcept {
+    bool World::fieldAllowed(const FieldEntry& entry, std::optional<std::uint8_t> object) const noexcept {
         if (entry.tile >= terrain().objects().size() || entry.kind > FieldKind::Wine) {
             return false;
         }
@@ -46,12 +46,11 @@ namespace kr::sim {
             (lockBit(terrain().lockAt(x, y)) & kFootprintLocks) != 0) {
             return false;
         }
-        // Corn stages mostly have no object, so a corn tile lives in the saved look only (F7).
-        const std::uint8_t object = terrain().objectAt(x, y);
+        // Corn stages mostly have no object, so only a wine field can be told by its tile's object.
+        const std::uint8_t seen = object.value_or(terrain().objectAt(x, y));
         return entry.kind == FieldKind::Corn ||
-               (object != Terrain::kNoObject &&
-                std::ranges::any_of(stages, [object](const data::FieldStage& s) {
-                    return !s.keepObject && s.object == object;
+               (seen != Terrain::kNoObject && std::ranges::any_of(stages, [seen](const data::FieldStage& s) {
+                    return !s.keepObject && s.object == seen;
                 }));
     }
 
@@ -97,16 +96,14 @@ namespace kr::sim {
                                .kind = kind,
                                .age = age,
                                .stubble = stubble};
-        // The rules see the stage's object, since a wine field needs one; the tile keeps its own until then.
+        // The rules see the stage's object, since a wine field needs one; the tile keeps its own until they
+        // pass.
         const std::uint8_t before = terrain().objectAt(tile.x, tile.y);
         const std::uint8_t object = stages[*stage].keepObject ? before : stages[*stage].object;
-        m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, object);
-        const bool allowed = fieldAllowed(entry);
-        m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, before);
-        if (!allowed) {
+        if (!fieldAllowed(entry, object)) {
             return false;
         }
-        setTreeObject(entry.tile, object, m_terrainState.legacyPending());
+        setTreeObject(entry.tile, object);
         setField(entry);
         return true;
     }
@@ -124,12 +121,11 @@ namespace kr::sim {
         }
         queueFieldGrowth(entry);
         // Wolves and crabs avoid every field tile; the Field dirty mark below gets the passability updated.
-        m_terrainState.legacyPassability().setCropField(entry.tile, true);
+        m_terrainState.setCropField(entry.tile, true);
         // The renderer draws a field's ground from the registry; the tile's top-left corner covers the tile.
         const auto width = static_cast<std::uint32_t>(terrain().width());
-        m_terrainState.legacyPending().include(static_cast<std::int32_t>(entry.tile % width),
-                                               static_cast<std::int32_t>(entry.tile / width),
-                                               TerrainDirtyMask::Field);
+        m_terrainState.markField(static_cast<std::int32_t>(entry.tile % width),
+                                 static_cast<std::int32_t>(entry.tile / width));
     }
 
     SeenTile World::liveTile(std::uint32_t tile) const noexcept {
@@ -168,8 +164,8 @@ namespace kr::sim {
         return seenTile(hand, tile);
     }
 
-    // Each journal's first row of a tile holds its state before the tick; a tile back to that state, like
-    // placeField's probe of the stage object, is no change.
+    // Each journal's first row of a tile holds its state before the tick; a tile back to that state is no
+    // change.
     void World::rememberChangedTiles() {
         if (m_fog.mode() == FogMode::Dynamic && (!terrain().tileWrites().empty() || !m_fieldWrites.empty())) {
             std::vector<Terrain::TileWrite> terrainWrites(terrain().tileWrites().begin(),

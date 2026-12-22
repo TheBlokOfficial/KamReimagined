@@ -57,9 +57,9 @@ namespace kr::sim {
         }
         forEachPlanTile(terrain(), m_houseTypes.types[type].plan, x, y,
                         [this](std::int32_t tileX, std::int32_t tileY) {
-                            m_terrainState.legacyTerrain().setTileLock(tileX, tileY, TileLock::House);
+                            m_terrainState.setLock(tileX, tileY, TileLock::House);
                         });
-        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), planRect(x, y));
+        m_terrainState.settleNow(planRect(x, y));
         updateInputDemand(*m_houses.get(id));
         unlockReleasedHouses(owner, type);
         HouseStats& stats = m_handStats[owner].houses[type];
@@ -72,15 +72,14 @@ namespace kr::sim {
     void World::completeSite(House& site) {
         site.buildState = BuildState::Done;
         lockSiteFootprint(site);
-        // L2: every build ware was delivered before its band's first hit took it, so nothing is left.
+        // Every build ware was delivered before its band's first hit took it, so nothing is left.
         assert(site.wareIn[0] == 0 && site.wareIn[1] == 0 && site.openDemand[0] == 0 &&
                site.openDemand[1] == 0 && site.inTransitDemand[0] == 0 && site.inTransitDemand[1] == 0 &&
                "World: build demand left at Done");
         updateInputDemand(site);
         if (isStockTarget(m_houseTypes, site)) {
-            // Research 3.7, KM_HouseBarracks.pas:122-140: a new store or barracks copies the accept and
-            // take-out flags of the hand's first complete house of its kind, once (isStore and isBarracks
-            // skip a site).
+            // A new store or barracks copies the accept and take-out flags of the hand's first complete house
+            // of its kind, once, so the player need not set them again (isStore and isBarracks skip a site).
             const bool barracks = sim::isBarracks(m_houseTypes, site);
             bool inherited = false;
             m_houses.forEachAlive([&](EntityId<House>, const House& first) {
@@ -99,9 +98,8 @@ namespace kr::sim {
         ++stats.quantity;
         ++stats.open;
         ++m_handStats[site.owner].housesBuilt;
-        // Research 2.13: a diagonal step from the entrance to either side of the tile below it crosses the
-        // object of the lower-right tile of the two (canStepDiagonal); a blocking one goes unless a tree,
-        // corn or wine.
+        // A diagonal step from the entrance to either side of the tile below it crosses the object of the
+        // lower-right tile of the two (canStepDiagonal); a blocking one goes unless a tree, corn or wine.
         const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
         const TilePos entrance = toTilePos(data::entranceTile(type, site.x, site.y));
         for (const std::int32_t side : {-1, 1}) {
@@ -114,14 +112,12 @@ namespace kr::sim {
             const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
             if (object != Terrain::kNoObject && passabilityRules().diagonalBlocked(object) &&
                 m_treeRules.startAge(object) == 0 && (field == m_fields.end() || field->tile != index)) {
-                m_terrainState.legacyTerrain().setTileObject(corner.x, corner.y, Terrain::kNoObject);
-                m_terrainState.legacyPassability().update(
-                    terrain(), passabilityRules(),
-                    TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
+                m_terrainState.setObject(corner.x, corner.y, Terrain::kNoObject);
+                m_terrainState.settleNow(TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
             }
         }
         markLogisticsDirty();
-        // S19: no task names a Done site.
+        // No task may name a finished site.
         std::vector<EntityId<Unit>> builders;
         m_units.forEachAlive([&](EntityId<Unit> unit, const Unit& builder) {
             const auto* task = std::get_if<BuildTask>(&builder.task);
@@ -428,10 +424,10 @@ namespace kr::sim {
             return;
         }
         forEachPlanTile(terrain(), type.plan, site.x, site.y, [this](std::int32_t x, std::int32_t y) {
-            m_terrainState.legacyTerrain().setTileLock(x, y, TileLock::House);
+            m_terrainState.setLock(x, y, TileLock::House);
         });
-        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), planRect(site.x, site.y));
-        // S22: a unit standing on the footprint goes below the entrance, or the nearest place evictWorker
+        m_terrainState.settleNow(planRect(site.x, site.y));
+        // A unit standing on the footprint goes below the entrance, or the nearest place evictWorker
         // would take, keeping its task; one with no place stays.
         const TilePos door = doorOf(*this, site);
         forEachPlanTile(terrain(), type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
@@ -465,15 +461,15 @@ namespace kr::sim {
             return;
         }
         const House destroyed = *house;
-        // P1: the link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp).
-        // B8: so does every recruit's, inside or on its way; the units loop below clears their homes.
+        // The link goes now; a worker outside ends its walk and task in its update (citizen_home.cpp). So
+        // does every recruit's, inside or on its way; the units loop below clears their homes.
         releaseWorker(destroyed.worker);
         m_houses.get(id)->recruits.clear();
-        // I9: the inn's eaters end their visits in the units loop below.
+        // The inn's eaters end their visits in the units loop below.
         m_houses.get(id)->eaters = {};
-        // L21: the records end and their carriers are free where they stand (L17, L23). L20: a carrier
-        // outside with the piece keeps it; without a target it picks a new one in its update (deliver.cpp).
-        // One inside the house loses the piece with it (L22).
+        // The house's delivery records end and their carriers are free where they stand. A carrier outside
+        // with the piece keeps it; without a target it picks a new one in its update (deliver.cpp). One
+        // inside the house loses the piece with it.
         m_deliveries.forEachAlive([this, id](EntityId<Delivery> record, Delivery& delivery) {
             if (delivery.source != id && delivery.target != id) {
                 return;
@@ -508,11 +504,12 @@ namespace kr::sim {
         HouseStats& stats = owner.houses[destroyed.type];
         if (destroyed.buildState == BuildState::Done) {
             --stats.quantity;
-            // A closed house left `open` when it was closed (ST2).
+            // A closed house left `open` when it was closed.
             if (!destroyed.closedForWorker) {
                 --stats.open;
             }
-            // G5 H2-H5: a site is neither lost nor destroyed; another hand, an ally too, destroys.
+            // Only a finished house counts as lost or destroyed, not a site; another hand, an ally too,
+            // destroys.
             if (hand == destroyed.owner) {
                 ++owner.housesSelfDemolished;
             } else {
@@ -527,11 +524,11 @@ namespace kr::sim {
         // The queue goes with the school, trainee in slot 0 included.
         countTraining(destroyed, -1);
         const data::HouseTypeDefinition& type = m_houseTypes.types[destroyed.type];
-        // S11, S21: a Fenced site leaves no rubble but the Dig3 overlay on its tiles. A road the site was
-        // placed over stays (research 1.13): the dig records it when it digs the entrance tile, and before
-        // that tile is dug any road there is older than the site.
+        // A Fenced site leaves no rubble but the Dig3 overlay on its tiles. A road the site was placed over
+        // stays: the dig records it when it digs the entrance tile, and before that tile is dug any road
+        // there is older than the site.
         const bool fenced = destroyed.buildState == BuildState::Fenced;
-        // S21: a Stone site or a finished house leaves a ruin: Dig3 on every tile, the road on the entrance
+        // A Stone site or a finished house leaves a ruin: Dig3 on every tile, the road on the entrance
         // included, and rubble inside the outline, drawn in plan order.
         const bool ruin =
             destroyed.buildState == BuildState::Stone || destroyed.buildState == BuildState::Done;
@@ -546,7 +543,7 @@ namespace kr::sim {
         forEachPlanTile(
             terrain(), type.plan, destroyed.x, destroyed.y,
             [this, &type, &destroyed, fenced, ruin, &random](std::int32_t tileX, std::int32_t tileY) {
-                m_terrainState.legacyTerrain().setTileLock(tileX, tileY, TileLock::None);
+                m_terrainState.setLock(tileX, tileY, TileLock::None);
                 if (fenced || ruin) {
                     setTileOverlay({.x = tileX, .y = tileY}, TileOverlay::Dig3);
                 }
@@ -555,7 +552,7 @@ namespace kr::sim {
                 const auto column = static_cast<std::size_t>(
                     tileX - destroyed.x + static_cast<std::int32_t>(data::kHousePlanPositionColumn));
                 if (ruin && rubbleTile(type.plan, row, column)) {
-                    m_terrainState.legacyTerrain().setTileObject(
+                    m_terrainState.setObject(
                         tileX, tileY,
                         static_cast<std::uint8_t>(kRubbleObject + random.below(kRubbleVariants)));
                 }
@@ -563,14 +560,14 @@ namespace kr::sim {
         if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
             setTileOverlay(entrance, TileOverlay::Road);
         }
-        // S21: a Wood site leaves no ruin, but the road its dig laid on the entrance turns to dug earth.
+        // A Wood site leaves no ruin, but the road its dig laid on the entrance turns to dug earth.
         if (destroyed.buildState == BuildState::Wood && entranceRoad && !destroyed.entranceHadRoad) {
             setTileOverlay(entrance, TileOverlay::Dig3);
         }
         // The cache keeps a tile's diagonal block with the tile and relabels the whole map, so the plan rect
         // covers the rubble.
         const TileRect tiles = planRect(destroyed.x, destroyed.y);
-        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), tiles);
+        m_terrainState.settleNow(tiles);
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
         // naming a freed house in a walk does not load.
         // The same for a member's attack on it: the member stands; the group's order ends in its check.
@@ -628,7 +625,7 @@ namespace kr::sim {
         });
         m_events.emplace_back(HouseDestroyed{
             .house = id, .type = destroyed.type, .owner = destroyed.owner, .byHand = hand, .tiles = tiles});
-        // P2: on the freed tiles, so the entrance itself comes first; every unit inside, by slot.
+        // On the freed tiles, so the entrance itself comes first; every unit inside, by slot.
         for (const EntityId<Unit> unitId : inside) {
             evictWorker(unitId, entrance);
         }
