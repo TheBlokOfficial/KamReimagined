@@ -72,7 +72,6 @@ namespace kr::game {
         void applyChange(const mapdoc::Change& change);
         void endStroke();
         void cancelStroke();
-        void uploadTeamColors();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;
         // Saves to `name` as a new map, or with an empty name where the map came from, asking for a name
         // when it may not be written over.

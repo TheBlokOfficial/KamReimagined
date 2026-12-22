@@ -1,6 +1,7 @@
 #include "editor_screen.hpp"
 
 #include "ground_decals.hpp"
+#include "world_view.hpp"
 
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
@@ -133,20 +134,11 @@ namespace kr::game {
             return; // the error of the map that could not be read stays up
         }
         show(View::Editing);
-        const sim::World& world = m_display->world();
         const content::OriginalMap& map = m_document->data().map;
-        m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
-        m_context.terrain.setWineSoilTile(render::wineSoilTile(world.fieldStages()));
-        m_context.terrain.setTerrain(world.terrainView(), m_context.mapSeed, map.look);
-        uploadTeamColors();
+        m_teamColors = map.playerColors;
+        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
+                    m_teamColors);
         ++m_mapChanges; // a match leaves its own minimap in the renderer
-    }
-
-    void EditorScreen::uploadTeamColors() {
-        m_teamColors = m_document->data().map.playerColors;
-        if (m_context.sprites != nullptr) {
-            m_context.sprites->setTeamColors(render::withSelectionColors(m_teamColors));
-        }
     }
 
     void EditorScreen::onLeave() {
@@ -470,7 +462,8 @@ namespace kr::game {
         m_display->mirror(m_document->data(), change);
         const bool recoloured = m_document->data().map.playerColors != m_teamColors;
         if (recoloured) {
-            uploadTeamColors();
+            m_teamColors = m_document->data().map.playerColors;
+            uploadTeamColors(m_context.sprites, m_teamColors);
         }
         // A running stroke hands over an empty change on the frames that wrote nothing.
         if (recoloured || change.rebuild || !change.terrain.empty() || !change.removed.empty() ||

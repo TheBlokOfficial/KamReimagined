@@ -1,6 +1,7 @@
 #include "game_session.hpp"
 
 #include "ground_decals.hpp"
+#include "world_view.hpp"
 
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
@@ -55,13 +56,8 @@ namespace kr::game {
     }
 
     void GameSession::bindRenderers() {
-        m_terrainRenderer.setFieldGrounds(render::fieldGrounds(m_world.fields(), m_world.fieldStages()));
-        m_terrainRenderer.setWineSoilTile(render::wineSoilTile(m_world.fieldStages()));
-        m_terrainRenderer.setTerrain(m_world.terrainView(), m_mapSeed, m_look);
         // No colours yet during construction; the renderer then keeps what it has.
-        if (m_sprites && !m_playerColors.empty()) {
-            m_sprites->setTeamColors(render::withSelectionColors(m_playerColors));
-        }
+        uploadWorld(m_terrainRenderer, m_sprites, m_world, m_look, m_mapSeed, m_playerColors);
         // The upload shows the live world without fog; the caches would hold the next draw back.
         m_fogBuilt = false;
         m_seenView = SeenTerrainView{};
