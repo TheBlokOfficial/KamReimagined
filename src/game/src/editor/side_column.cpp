@@ -183,7 +183,7 @@ namespace kr::game {
 
         // Taking back the step that added a player leaves the active one past the last.
         const std::size_t players = frame.session.document.playerCount();
-        if (players != 0 && frame.session.player >= players) {
+        if (frame.session.player >= players) {
             frame.session.player = static_cast<std::uint8_t>(players - 1);
         }
     }

@@ -19,15 +19,16 @@ namespace kr::mapdoc {
     // The edited map. It must not be moved while a stroke is open, because the stroke points into it.
     class EditorDocument {
     public:
-        // What `rules` refers to must outlive the document.
+        // A map that names no players gets the first one, as Stroke::addPlayer() makes them; that is neither
+        // a step to undo nor an unsaved change. What `rules` refers to must outlive the document.
         EditorDocument(content::MapDocument data, const EditRules& rules);
-        // A new map: flat grass with nothing on it and the default player colours. Precondition:
+        // A new map: flat grass with nothing on it, one player and the default player colours. Precondition:
         // 1 <= width, height <= sim::Terrain::kMaxEdge.
         [[nodiscard]] static EditorDocument flat(std::int32_t width, std::int32_t height,
                                                  const EditRules& rules);
 
         [[nodiscard]] const content::MapDocument& data() const noexcept { return m_data; }
-        // The players are numbered from 0 and there is one per location of the map.
+        // The players are numbered from 0 and there is one per location of the map, at least one.
         [[nodiscard]] std::size_t playerCount() const noexcept { return m_data.meta.locations.size(); }
         // Precondition: player < playerCount().
         [[nodiscard]] PlayerSettings player(std::uint8_t player) const noexcept;

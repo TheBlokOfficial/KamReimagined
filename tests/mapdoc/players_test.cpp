@@ -42,6 +42,7 @@ namespace {
         };
         content::MapDocument document = EditorDocument::flat(64, 64, testing::rules()).data();
         content::OriginalMap& map = document.map;
+        document.meta.locations.clear();
         const std::uint8_t store = typeOf(data.sim.houseTypes.types, "store").id;
         for (std::uint8_t player = 0; player < 3; ++player) {
             const std::int32_t x = 10 + 15 * player;
@@ -82,8 +83,6 @@ TEST_CASE("Player edits undo to the start and redo to the end byte for byte", "[
     std::vector<std::string> steps{start};
     const auto step = [&] { steps.push_back(testing::fileBytes(document)); };
 
-    addPlayers(document, 1);
-    step();
     addPlayers(document, 1);
     step();
     addPlayers(document, 1);
@@ -182,7 +181,7 @@ TEST_CASE("A team change keeps the alliances of every pair consistent", "[mapdoc
         SKIP("game data packs are not built");
     }
     EditorDocument document = EditorDocument::flat(16, 16, testing::rules());
-    addPlayers(document, 4);
+    addPlayers(document, 3);
     const auto allied = [&](std::uint8_t hand, std::uint8_t other) {
         return std::ranges::any_of(document.data().map.alliances, [&](const content::MissionAlliance& a) {
             return a.hand == hand && a.other == other && a.alliance == sim::Alliance::Ally;

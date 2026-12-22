@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- A map in the map editor always has at least one player: a new map, or an opened one without any, starts with player 1.
 - The map editor's Menu tab is laid out as the match's menu: a new map of a chosen size, loading a map, Save, Save as, the game's settings and, set apart, closing the editor; unsaved changes are asked about before they are lost.
 - The map editor's brush size is the side in tiles: 1 paints one tile, 2 paints 2x2, up to 32; 0 still paints a single corner. The Height page keeps a size of its own.
 - In the map editor, painting ore over an existing mountain covers every tile under the brush.

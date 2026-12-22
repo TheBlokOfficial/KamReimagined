@@ -30,7 +30,7 @@ namespace kr::game {
     };
 
     // The Players tab: what the active player is (who may take them, team, colour, start) and their removal,
-    // under the title naming them. A map without players shows the title alone.
+    // under a title.
     class PlayersPage final : public EditorPage {
     public:
         static constexpr int kTeams = 4;
@@ -52,7 +52,6 @@ namespace kr::game {
                            render::WorldSpriteLayer& sprites) const;
 
     private:
-        ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_body = ui::kNoControl;
         ui::ControlId m_human = ui::kNoControl;
         ui::ControlId m_computer = ui::kNoControl;
@@ -63,8 +62,6 @@ namespace kr::game {
         bool m_picking = false;
         StartTool m_startTool{m_picking};
 
-        std::string m_playerTitle;
-        std::string m_noPlayers;   // the title of a map without players
         std::string m_startAt;     // with %d for x, then y
         std::string m_also;        // with %s for what goes too
         std::string m_houseForms;  // "one;few;many"

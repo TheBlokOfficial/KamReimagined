@@ -41,8 +41,7 @@ namespace kr::mapdoc {
                                                             const std::filesystem::path& mapsDir,
                                                             std::string_view name, const EditRules& rules);
 
-    // The player a test match is played as: `active` if a human may take it or the map names no locations,
-    // else the map's default human.
+    // The player a test match is played as: `active` if a human may take it, else the map's default human.
     [[nodiscard]] std::uint8_t tryPlayer(const content::MapDocument& document, std::uint8_t active) noexcept;
 
     // Writes the copy a test match plays to tryDir/name/name.krmap, in place of an earlier one. A `player`

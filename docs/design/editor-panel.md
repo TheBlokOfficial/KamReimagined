@@ -121,7 +121,9 @@ Players and Menu have none.
   map's location list is a place in the menu and the lobby, so there are never gaps. The button's hint states how many
   houses and units go (none when they own none). Disabled when one player is left. The selection moves to the
   previous player, or stays on the first.
-- TODO: what the Players and Town pages show on a new map, which has no players until the plus is pressed.
+- A map in the editor always has at least one player (decided by the owner). A new map, and an opened map that names
+  none, gets player 1 as the plus would add them, selected; it is neither an undo step nor an unsaved change. The
+  Players and Town pages therefore always have a player to show.
 
 ## Content box
 

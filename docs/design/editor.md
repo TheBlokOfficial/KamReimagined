@@ -31,7 +31,7 @@ The order is the order of work wherever the slices leave a choice.
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
 | 12 | Layers over the map: passability, grid | yes | C3b |
-| 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, nothing else | partly (generator window) | C1 |
+| 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, one player, nothing else | partly (generator window) | C1 |
 
 ### From Remake, put off
 
@@ -448,8 +448,7 @@ editor after a save reads the menu's map lists again (`Transition::closeEditor(m
 
 ## Try map and return
 
-1. The player to play is the active one if a human may take it (or the map has no locations yet), else the default
-   human.
+1. The player to play is the active one if a human may take it, else the default human.
 2. `writeKrMap` writes a scratch copy to `<folder of settings.json>/EditorTry/<map name>/<map name>.krmap`
    (`Untitled` for a new map). The opened map is untouched and no save is needed. The folder lies outside `Maps` and
    `MapsMP`, because the map list shows every subfolder of those, and the file carries the map's name, because the match
@@ -574,8 +573,8 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
   `EditorDocument::playerCount`, `player`). After one of them, or an undo, `session.player` may be past the last player.
   `Change::players` says the page must be read again.
 - B3: `completeRemakeMap` (`mapdoc/src/map_file.cpp`) fills `meta.locations`; `tryPlayer` reads `human` and
-  `defaultHuman`. A new map has no locations until the Players page makes them, and nothing may be owned by a player
-  without one. A location marked `classicAi` or `advancedAi` with no `aiSetups` entry gets no computer player.
+  `defaultHuman`. An `EditorDocument` always has at least one location (it adds the first player to a map without
+  any), and nothing may be owned by a player without one. A location marked `classicAi` or `advancedAi` with no `aiSetups` entry gets no computer player.
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.
