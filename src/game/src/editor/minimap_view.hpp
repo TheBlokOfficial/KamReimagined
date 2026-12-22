@@ -18,8 +18,9 @@ namespace kr::game {
 
         // Whether the column is on screen at all.
         void show(ui::UiTree& tree, bool columnShown);
-        // Once a frame: aims the camera, redraws the image when due and places the outline.
-        void handle(const EditorFrame& frame);
+        // Once a frame: aims the camera, redraws the image when due and places the outline. `tint`, unless
+        // empty, goes over the image; `tintRevision` rises whenever what it gives changes without the map.
+        void handle(const EditorFrame& frame, const MinimapTint& tint, std::uint32_t tintRevision);
         [[nodiscard]] bool hovered(const ui::UiTree& tree) const { return tree.hovered() == m_minimap; }
 
     private:

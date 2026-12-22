@@ -90,6 +90,14 @@ namespace kr::data {
         readBool(audio, "musicEnabled", settings.audio.musicEnabled);
         readBool(audio, "shuffle", settings.audio.shuffle);
 
+        const JsonValue editor = root.find("editor");
+        readBool(editor, "layersOpen", settings.editor.layersOpen);
+        for (const JsonValue& value : editor.find("layers").elements()) {
+            if (const auto id = value.asString()) {
+                settings.editor.layers.emplace_back(*id);
+            }
+        }
+
         if (const auto language = root.find("language").asString()) {
             settings.language = std::string(*language);
         }
@@ -181,6 +189,15 @@ namespace kr::data {
         writer.addBool("musicEnabled", settings.audio.musicEnabled);
         writer.addBool("shuffle", settings.audio.shuffle);
         writer.keepUnknown(old.find("audio"));
+        writer.endObject();
+        writer.beginObject("editor");
+        writer.addBool("layersOpen", settings.editor.layersOpen);
+        writer.beginArray("layers");
+        for (const std::string& id : settings.editor.layers) {
+            writer.addString({}, id);
+        }
+        writer.endArray();
+        writer.keepUnknown(old.find("editor"));
         writer.endObject();
         writer.beginObject("menu");
         writer.addInt("mapRadio", settings.menu.mapRadio);

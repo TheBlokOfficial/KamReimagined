@@ -19,8 +19,9 @@ namespace kr::gizmo {
 
         class PassabilityLayer final : public Layer {
         public:
-            PassabilityLayer(std::string_view id, std::uint32_t name, sim::Passability passability) noexcept
-                : m_info{id, name, data::kTextGizmoMovement, kNeedsPassability, true},
+            PassabilityLayer(std::string_view id, std::uint32_t name, sim::Passability passability,
+                             std::uint8_t editorRank) noexcept
+                : m_info{id, name, data::kTextGizmoMovement, kNeedsPassability, true, {}, editorRank},
                   m_passability(passability) {}
 
             [[nodiscard]] const LayerInfo& info() const noexcept override { return m_info; }
@@ -63,8 +64,13 @@ namespace kr::gizmo {
             }
 
         private:
-            LayerInfo m_info{"passability.walk_areas", data::kTextGizmoAreas, data::kTextGizmoMovement,
-                             kNeedsPassability, true};
+            LayerInfo m_info{"passability.walk_areas",
+                             data::kTextGizmoAreas,
+                             data::kTextGizmoMovement,
+                             kNeedsPassability,
+                             true,
+                             {},
+                             8};
         };
 
         // A mark on every vertex that no unit may step diagonally across.
@@ -98,10 +104,11 @@ namespace kr::gizmo {
     }
 
     void addPassabilityLayers(Registry& registry) {
-        const auto add = [&registry](std::string_view id, std::uint32_t name, sim::Passability passability) {
-            registry.add(std::make_unique<PassabilityLayer>(id, name, passability));
+        const auto add = [&registry](std::string_view id, std::uint32_t name, sim::Passability passability,
+                                     std::uint8_t editorRank = 0) {
+            registry.add(std::make_unique<PassabilityLayer>(id, name, passability, editorRank));
         };
-        add("passability.walk", data::kTextGizmoPeople, sim::Passability::Walk);
+        add("passability.walk", data::kTextGizmoPeople, sim::Passability::Walk, 7);
         add("passability.wolf", data::kTextGizmoWolves, sim::Passability::Wolf);
         add("passability.fish", data::kTextGizmoFish, sim::Passability::Fish);
         add("passability.crab", data::kTextGizmoCrabs, sim::Passability::Crab);

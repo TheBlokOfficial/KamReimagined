@@ -17,7 +17,7 @@ namespace kr::game {
         tree.control(m_minimap).visible = columnShown;
     }
 
-    void MinimapView::handle(const EditorFrame& frame) {
+    void MinimapView::handle(const EditorFrame& frame, const MinimapTint& tint, std::uint32_t tintRevision) {
         const sim::World& world = frame.session.display.world();
         const sim::TerrainView terrain = world.terrainView();
 
@@ -36,11 +36,12 @@ namespace kr::game {
         }
 
         const std::int32_t side = m_ui.minimapImageSize();
-        if (m_refresh.due(frame.mapChanges, side, frame.nowNs)) {
+        // Both only rise, so their sum differs whenever either does.
+        if (m_refresh.due(frame.mapChanges + tintRevision, side, frame.nowNs)) {
             // No hand: every object and no fog.
             const MinimapRebuildKey key{.hand = sim::kNoHand, .imageSize = side};
             m_image.rebuild(world, terrain, m_terrain.looks(), key,
-                            frame.session.document.data().map.playerColors);
+                            frame.session.document.data().map.playerColors, tint);
             m_ui.setMinimapImage(side, m_image.rgba());
         }
 

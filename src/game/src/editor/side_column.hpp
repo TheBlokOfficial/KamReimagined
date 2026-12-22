@@ -46,10 +46,16 @@ namespace kr::game {
                                    int uiScale) const;
         // The wheel over the minimap still zooms the map.
         [[nodiscard]] bool overMinimap(const ui::UiTree& tree) const { return m_minimap.hovered(tree); }
-        // What is drawn on the map for the column, after the world.
-        void drawOnMap(const EditorSession& session, render::TerrainRenderer& terrain,
-                       const render::TerrainCamera& camera, render::Viewport view) const {
-            m_layers.draw(session, terrain, camera, view);
+        // What is drawn on the map for the column: tile tints over the ground just drawn, lines and marks
+        // after the world. `mapChanges` differs whenever the shown map does.
+        void drawOnGround(const EditorSession& session, render::TerrainRenderer& terrain,
+                          const render::TerrainCamera& camera, render::Viewport view,
+                          std::uint64_t mapChanges) {
+            m_layers.drawGround(session, terrain, camera, view, mapChanges);
+        }
+        void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
+                       render::Viewport view) const {
+            m_layers.drawTop(terrain, camera, view);
         }
 
     private:

@@ -24,6 +24,15 @@ namespace kr::gizmo {
         TogglePanel(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const Registry& registry,
                     Needs available, const data::LocalizedTexts& texts);
 
+        // The same for someone making a map: one list without groups of the layers that have an
+        // editorRank, in its order, under a row with the text `title` and a close button.
+        TogglePanel(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const Registry& registry,
+                    Needs available, const data::LocalizedTexts& texts, std::uint32_t title);
+
+        // Reports its clicks through the tree's updates; closing is the host's to do. kNoControl without a
+        // title row.
+        [[nodiscard]] ui::ControlId closeButton() const noexcept { return m_close; }
+
         // Applies this frame's checkbox changes and heading clicks of the tree to the panel and `registry`
         // (other controls' are ignored), then shows the registry's state, so a host that switches layers by
         // other means calls this every frame too.
@@ -50,12 +59,15 @@ namespace kr::gizmo {
             std::vector<Row> rows;
         };
 
+        void addBackground(ui::UiTree& tree, ui::ControlId parent, ui::Box box);
+        void addRow(Group& group, const LayerInfo& info, int width, const data::LocalizedTexts& texts);
         // Places the open rows under each other and sizes the background to them.
         void layout(const Registry& registry);
 
         ui::UiTree* m_tree;
         ui::ControlId m_background = ui::kNoControl;
-        std::vector<Group> m_groups;
+        ui::ControlId m_close = ui::kNoControl; // set for the list with a title row
+        std::vector<Group> m_groups;            // the flat list is one group without a heading
         int m_height = 0;
     };
 
