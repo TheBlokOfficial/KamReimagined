@@ -385,6 +385,7 @@ kr_add_tests(game
         game/dev_guest_test.cpp
         game/join_flow_test.cpp
         game/guest_start_test.cpp
+        game/own_map_lobby_test.cpp
         game/lobby_text_limit_test.cpp
         game/match_pacer_test.cpp
         game/mp_long_run_test.cpp

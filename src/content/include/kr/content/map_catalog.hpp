@@ -46,11 +46,12 @@ namespace kr::content {
     // or for an empty map.
     [[nodiscard]] std::string mapSizeText(int sizeX, int sizeY);
 
-    // A 32-bit hash of the files that decide how a map plays and what its room allows: the <name>.map,
-    // <name>.dat and <name>.txt next to `map.mapPath`, in that order, each as its byte count and its bytes
-    // (FNV-1a 64 of the stream, low and high halves xor-ed). The name is not part of it, so equal files
-    // hash equal. A missing or unreadable .txt counts as empty; None when the .map or .dat cannot be read,
-    // and for a .krmap map, which has no hash.
+    // A 32-bit hash of the files that decide how a map plays and what its room allows, next to
+    // `map.mapPath`: <name>.map, <name>.dat and <name>.txt for a Remake map, <name>.krmap and
+    // <name>.krlayers for one of the project's own format, in that order, each as its byte count and its
+    // bytes (FNV-1a 64 of the stream, low and high halves xor-ed). The name is not part of it, so equal
+    // files hash equal. A missing or unreadable .txt counts as empty; None when another of the files cannot
+    // be read.
     // Reads the whole files (a 256 x 256 .map is about 1.5 MB), so call it on a pick, not per frame. Not
     // simulation state.
     [[nodiscard]] std::optional<std::uint32_t> mapContentHash(const MapEntry& map);

@@ -76,7 +76,7 @@ Events are not in version 1: campaign maps stay Remake maps with their `events` 
 has events warns that they are not carried. Unlock-file rules are carried in `unlockRules`. The writer refuses a
 document with events, default goals or tile locks, so whoever saves a copy drops them first.
 
-**Disabled locations.** In a lobby start the loader drops the houses, units, groups, alliances and goals of a disabled
+**Disabled locations.** A lobby start drops the houses, units, groups, alliances and goals of a disabled
 location, as `MissionTerrainRules::enabledHands` does for scripts. Roads and fields are not owned in the stored data, so
 they stay. March orders of dropped groups go and the rest are renumbered; AI settings of the location go too. This
 differs from a Remake script only for a saved copy of a Remake map (rejected: an owner layer).
@@ -288,4 +288,3 @@ Until F4 a map in our format shows no preview picture in the menu, because the p
   `events` is empty, `playerColors` is complete and `alliances` holds only the listed pairs.
 - **`KrMapRules`** needs the full ware table (`sim::kWareCount` entries) and `ImportData::tileDefinitions`; the
   installed-maps case in `tests/content/kr_map_test.cpp` shows how to fill it from loaded game data.
-- **Hash.** `mapContentHash` gives nothing for our map until F3b.

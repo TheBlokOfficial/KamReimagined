@@ -6,6 +6,7 @@ until the first complete public release; the version lives in the top-level `pro
 ## [Unreleased]
 
 - A map in the game's own format placed in the Maps folder appears in the single player map list and can be played; it has no preview picture yet.
+- A map in the game's own format placed in the MapsMP folder can be picked in the multiplayer lobby and on the dedicated server; machines with different copies of it do not start together.
 - The map editor shows the opened or new map: the player can scroll, zoom and look around it.
 - In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. Ctrl+Z takes back the last drag and Ctrl+Y or Ctrl+Shift+Z repeats it. The changes are not saved yet.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.

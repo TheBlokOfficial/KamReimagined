@@ -142,14 +142,15 @@ namespace kr::content {
     }
 
     std::optional<std::uint32_t> mapContentHash(const MapEntry& map) {
-        // The folder may hold Remake files too, which are not what this entry plays.
-        if (isKrMapPath(map.mapPath)) {
-            return std::nullopt;
-        }
+        using File = std::pair<const char*, bool>; // extension, required
+        // The folder of a map of the project's own format may hold Remake files too, which are not what
+        // the entry plays.
+        const std::vector<File> files =
+            isKrMapPath(map.mapPath) ? std::vector<File>{{".krmap", true}, {".krlayers", true}}
+                                     : std::vector<File>{{".map", true}, {".dat", true}, {".txt", false}};
         const std::filesystem::path folder = map.mapPath.parent_path();
         core::StateHasher hasher;
-        for (const auto& [extension, required] :
-             {std::pair<const char*, bool>{".map", true}, {".dat", true}, {".txt", false}}) {
+        for (const auto& [extension, required] : files) {
             const auto bytes = data::readTextFile(folder / (map.name + extension));
             if (!bytes && required) {
                 return std::nullopt;
