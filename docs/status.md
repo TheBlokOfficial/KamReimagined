@@ -31,7 +31,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 |---|---|:---:|:---:|
 | Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
 | Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 9/9 | ✓ |
-| Teren | [0052](decisions/0052-terrain-state.md) | 3/4 | w toku |
+| Teren | [0052](decisions/0052-terrain-state.md) | 4/4 | ✓ |
 | Zależności nagłówków | | 0/1 | |
 
 ## Plasterki
@@ -41,7 +41,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar przechodniości i rysowania terenu na mapach 256 i 1024; na bezczynnej maszynie | 570/130 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
 
 Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa równoległe tory: ekrany (3–9) i teren (10–13), każdy w swoim slocie; wspólny jest tylko `tests/CMakeLists.txt`. Tor terenu zaczyna się od 11, bo pomiar (10) wymaga maszyny bez innych buildów.
