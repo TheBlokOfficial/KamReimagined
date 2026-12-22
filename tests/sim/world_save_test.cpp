@@ -550,7 +550,10 @@ TEST_CASE("Fields placed between ticks close the tiles before a tick reads them,
 }
 
 TEST_CASE("Both terrain setup windows preserve the tick-zero world bytes", "[sim][save][terrain]") {
-    // Both setup windows produced this same v94 archive at d3de05d3 with the 4638fcc1 simulation.
+    // Both setup windows give this same archive, recorded with world save version 94. A mismatch means the
+    // bytes of a setup world changed; replace the file only for an intended change, never to make a refactor
+    // pass. On a version bump, write the bytes before finishSetup() once from a temporary dump and confirm
+    // that they differ from the old file only by the format change.
     const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v94.bin";
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     INFO(path);
@@ -605,6 +608,9 @@ TEST_CASE("Replacing a ripe field marks logistics even when the field is unchang
     CHECK(savedLogisticsFlag(after, 1) == std::pair{offset, true});
     before[offset] = std::byte{1};
     CHECK(after == before);
+    // Settling the writes must hand the pending mark over to the saved flag.
+    world.finishSetup();
+    CHECK(kr::sim::saveWorld(world) == after);
 
     world.tick();
     CHECK(world.lastTerrainDirty().mask == kr::sim::TerrainDirtyMask::Field);

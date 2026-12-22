@@ -203,7 +203,8 @@ Każdy rozkaz zawiera `tick` i dokładnie jeden rodzaj. Rozkazy oddziału podaj�
 | `handLeft` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandLeft` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: tylko zdarzenie `HandDropped` w tym ticku; ręka zachowuje wynik (gra dalej bez rozkazów), domy i jednostki; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
 | `handAbsent` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandAbsent` z `kNoHand`, jak od hosta meczu, gdy zapisany mecz rusza bez gracza tej ręki: od tego ticku każdy cel innej ręki, którego warunek dotyczy tej ręki, jest spełniony (zwycięstwo i przetrwanie); cele samej ręki liczą się dalej, ręka nie przegrywa, domy i jednostki zostają; ręka AI lub >= 27: świat pomija komendę; trafia do logu komend | — |
 
-**Edycje terenu w scenariuszu lokalnym.** Pliki z tymi rozkazami umieszczaj w `local/`.
+**Edycje terenu w scenariuszu lokalnym.** Pliki z tymi rozkazami umieszczaj w `local/`. Ogólny test nie czyta
+`local/`; plik musi załadować osobny przypadek testowy.
 Rozkazy edycji trafiają do świata z `kNoHand`. Parser odrzuca `hand` i `group`.
 `at` oznacza współrzędne wierzchołka od zera. Wierzchołek na krawędzi mapy jest dozwolony,
 a poprawne współrzędne poza mapą nie wywołują zmiany.
@@ -228,7 +229,7 @@ pomija od ticku po porażce, jak Remake (także w grze solo); rozkazy bez ręki 
 | `removeHousePlan` | `{ "at": [x, y] }` | `RemoveHousePlan` | plan, którego ślad pokrywa kafel |
 | `removeFieldPlan` | `{ "at": [x, y] }` | `RemoveFieldPlan` | |
 | `repair` | `{ "house": "<id domu>", "on": true \| false }` | `SetRepair` | dom nie istnieje w czasie biegu: rozkaz pominięty |
-| `demolish` | `{ "house": "<id domu>" }` | `DemolishHouse` | jak `repair`; dom innej ręki: świat odrzuca rozkaz |
+| `demolish` | `{ "house": "<id domu>" }` albo `{ "at": [x, y] }` | `DemolishHouse` | jak `repair`; `at` wybiera dom lub plac, którego ślad pokrywa kafel (dom z planu nie ma `id`), a bez domu na kaflu rozkaz jest pomijany; dom innej ręki: świat odrzuca rozkaz |
 | `schoolEnqueue` | `{ "house": "<id domu>", "type": "<klucz jednostki>", "count": 1-6, "moveTo": 0 \| 1 }` | `SchoolEnqueue` | `moveTo` (numer miejsca w kolejce, opcjonalne, tylko z `count` 1) idzie na drut jako 1 lub 2; dom nieistniejący: rozkaz pominięty, typ spoza `trains` szkoły: świat odrzuca rozkaz |
 | `schoolRemove` | `{ "house": "<id domu>", "slot": 0-5, "following": true \| false }` | `SchoolRemove` | `following` (opcjonalne, domyślnie false): to miejsce i wszystkie następne |
 | `schoolMove` | `{ "house": "<id domu>", "from": 1-5, "to": 0-4 }` | `SchoolMove` | `to` musi być mniejsze od `from` |

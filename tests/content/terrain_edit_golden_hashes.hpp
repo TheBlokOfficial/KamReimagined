@@ -6,7 +6,9 @@
 namespace kr::content::testing {
 
     // local/terrain_edits.json (seed 1), after ticks 100, 200, ... 4800.
-    // Captured at d3de05d3 with the 4638fcc1 simulation and world save v94.
+    // Recorded with world save version 94.
+    // A mismatch means simulation behaviour changed. Replace the values only when that change is intended, in
+    // the commit that makes it, from two identical runs; never to make a refactor pass.
     inline constexpr std::array<std::uint64_t, 48> kTerrainEditHashes{
         0x7220'C28D'FB9E'C322ULL, 0x416B'53EA'1362'C58BULL, 0x2708'304C'5F09'A084ULL,
         0xB3A7'BA3E'5001'0E6BULL, 0x69EF'4F4D'1788'953DULL, 0x0CF1'B950'B286'3F34ULL,

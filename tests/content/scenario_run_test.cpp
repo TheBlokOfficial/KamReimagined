@@ -1,5 +1,7 @@
 #include "scenario_support.hpp"
 #include "terrain_edit_golden_hashes.hpp"
+#include "terrain_invariants.hpp"
+#include "terrain_work_golden_hashes.hpp"
 #include "test_logger.hpp"
 
 #include <kr/content/command_loop.hpp>
@@ -11,10 +13,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -217,7 +221,10 @@ TEST_CASE("local terrain edits preserve the world trace across a save", "[game][
     };
     const auto initialVine = original.world.terrain().objectAt(1, 0);
     bool vineChanged = false;
+    auto mirror = loadTestScenario("local/terrain_edits");
+    kr::content::testing::TerrainInvariants invariants(original.world, mirror.world, 100);
     const auto observe = [&](const kr::sim::World& world) {
+        invariants.afterTick(world);
         vineChanged |= world.terrain().objectAt(1, 0) != initialVine;
         sample(world);
     };
@@ -225,6 +232,7 @@ TEST_CASE("local terrain edits preserve the world trace across a save", "[game][
     REQUIRE(original.world.pendingCommands().empty());
     const auto saved = saveToMemory(original.world);
     run.advance(endAt - saveAt, observe);
+    invariants.check();
     REQUIRE(next == kTerrainEditHashes.size());
     REQUIRE(vineChanged);
 
@@ -238,6 +246,105 @@ TEST_CASE("local terrain edits preserve the world trace across a save", "[game][
     resumedRun.advance(endAt - saveAt, sample);
     CHECK(next == kTerrainEditHashes.size());
     CHECK(saveToMemory(resumed.world) == saveToMemory(original.world));
+}
+
+TEST_CASE("local terrain work does every kind of terrain write and keeps cache and report current",
+          "[game][scenario][determinism][slow]") {
+    using kr::content::testing::kTerrainWorkHashes;
+    using kr::sim::TilePos;
+    auto scenario = kr::content::testing::loadTestScenario("local/terrain_work");
+    auto mirror = kr::content::testing::loadTestScenario("local/terrain_work");
+    const kr::sim::World& world = scenario.world;
+    const kr::sim::Terrain& terrain = world.terrain();
+    kr::content::testing::TerrainInvariants invariants(world, mirror.world, 1);
+
+    constexpr std::uint32_t stride = 100;
+    constexpr std::uint32_t saveAt = 1400; // houses, fields and roads half built
+    constexpr std::uint32_t endAt = 8000;
+    static_assert(kTerrainWorkHashes.size() == endAt / stride);
+    CHECK(terrain.depositAt(8, 31) != kr::sim::kDepositNone);
+    CHECK(terrain.depositAt(21, 35) != kr::sim::kDepositNone);
+    std::vector<std::uint64_t> hashes;
+    std::vector<std::byte> saved;
+    const std::vector<std::uint8_t> heights(terrain.heights().begin(), terrain.heights().end());
+    const std::size_t treesAtStart = world.trees().size();
+    bool cornPlanned = false;
+    bool housePlanned = false;
+    bool cornReaped = false;
+    bool winePicked = false;
+    bool siteStood = false;
+    bool sawmillStood = !world.houseAt({36, 10}).empty();
+    std::size_t mostTrees = treesAtStart;
+    bool felled = false;
+    std::map<std::uint32_t, std::uint8_t> plantedObjects;
+    bool grew = false;
+    kr::content::ScenarioRun run(scenario);
+    run.start();
+    const auto observe = [&](const kr::sim::World& w) {
+        invariants.afterTick(w);
+        if (w.tickCount() % stride == 0) {
+            hashes.push_back(kr::content::testing::stateHash(w));
+        }
+        cornPlanned |= !w.plansAt({34, 14}).empty();
+        housePlanned |= !w.plansAt({31, 10}).empty();
+        const auto corn = w.fieldAt({8, 26});
+        const auto wine = w.fieldAt({18, 26});
+        cornReaped |= corn && corn->age < 255;
+        winePicked |= wine && wine->age < 255;
+        const kr::sim::House* site = w.houses().get(w.houseAt({22, 10}));
+        siteStood |= site != nullptr && site->buildState != kr::sim::BuildState::Done;
+        felled |= w.trees().size() < mostTrees;
+        mostTrees = std::max(mostTrees, w.trees().size());
+        for (const auto& tree : w.trees()) {
+            const auto x = static_cast<std::int32_t>(tree.tile % static_cast<std::uint32_t>(terrain.width()));
+            const auto y = static_cast<std::int32_t>(tree.tile / static_cast<std::uint32_t>(terrain.width()));
+            if (x >= 34) {
+                const auto found = plantedObjects.try_emplace(tree.tile, terrain.objectAt(x, y)).first;
+                grew |= found->second != terrain.objectAt(x, y);
+            }
+        }
+    };
+    run.advance(saveAt, observe);
+    REQUIRE(world.pendingCommands().empty());
+    saved = kr::content::testing::saveToMemory(world);
+    run.advance(endAt - saveAt, observe);
+    invariants.check();
+
+    // Building from the plans.
+    CHECK(world.fieldAt({9, 14}).has_value());
+    CHECK(world.fieldAt({13, 14}).has_value());
+    CHECK(terrain.overlayAt(11, 12) == kr::sim::TileOverlay::Road);
+    CHECK(cornPlanned);
+    CHECK(housePlanned);
+    CHECK_FALSE(world.fieldAt({34, 14}).has_value());
+    CHECK(world.houseAt({31, 10}).empty());
+    // The school on uneven ground was levelled and finished, the other one demolished while a site.
+    const kr::sim::House* school = world.houses().get(world.houseAt({13, 10}));
+    REQUIRE(school != nullptr);
+    CHECK(school->buildState == kr::sim::BuildState::Done);
+    CHECK_FALSE(std::ranges::equal(heights, terrain.heights()));
+    CHECK(siteStood);
+    CHECK(world.houseAt({22, 10}).empty());
+    CHECK(sawmillStood);
+    CHECK(world.houseAt({36, 10}).empty());
+    CHECK(world.handStats(0).housesSelfDemolished == 1);
+    // Harvest, trees and deposits.
+    CHECK(cornReaped);
+    CHECK(winePicked);
+    CHECK(felled);
+    CHECK_FALSE(plantedObjects.empty());
+    CHECK(grew);
+    CHECK(terrain.depositAt(8, 31) == kr::sim::kDepositNone);
+    CHECK(terrain.depositAt(21, 35) == kr::sim::kDepositNone);
+
+    auto resumed = kr::content::testing::loadTestScenario("local/terrain_work");
+    kr::content::testing::loadFromMemory(saved, resumed);
+    kr::content::ScenarioRun resumedRun(resumed);
+    resumedRun.advance(endAt - saveAt);
+    CHECK(kr::content::testing::saveToMemory(resumed.world) == kr::content::testing::saveToMemory(world));
+
+    // Last, so stale golden values do not stop the checks above.
+    CHECK(std::ranges::equal(hashes, kTerrainWorkHashes));
 }
 
 TEST_CASE("a resumed run starts at the first order not yet due", "[game][scenario]") {
