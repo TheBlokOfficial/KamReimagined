@@ -153,17 +153,27 @@ namespace kr::game {
                              const GameInput::Options& inputOptions, const std::string& scenarioDescription,
                              Autosave autosave, SaveAs saveAs)
         : m_window(host.window), m_clock(host.clock), m_title(host.title), m_ui(host.ui), m_sound(host.sound),
-          m_mapName(host.mapName), m_missionTexts(host.missionTexts), m_options(host.options),
-          m_session(std::move(session)), m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
+          m_mapName(host.mapName), m_scenarioDescription(scenarioDescription),
+          m_saveDirectory(host.saveDirectory), m_rulesFingerprint(host.rulesFingerprint),
+          m_lastSaveName(host.lastSaveName), m_settings(host.settings), m_missionTexts(host.missionTexts),
+          m_options(host.options), m_session(std::move(session)),
+          m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize()) : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_autosave(std::move(autosave)),
           m_saveAs(std::move(saveAs)), m_previousNs(m_clock.nowNs()) {
         m_session.setViewpoint(inputOptions.viewpoint);
         // A loaded match shows the messages it already had, without the horn, except those deleted before
-        // the save (ADR-0031 E3b).
+        // the save.
         m_messages.restore(localMessages(m_session.world(), viewHand()).size(), m_session.deletedMessages());
         m_notices = m_session.notices(); // a loaded match's message log, read flags and flash included
+        if (m_autosave && autosaveOnOpen(m_session.world().tickCount(), m_session.isNetworkMatch())) {
+            m_autosave(m_session, m_input.camera());
+        }
+    }
+
+    void MatchScreen::onEnter() {
+        m_session.bindRenderers();
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(static_cast<bool>(m_saveAs));
             if (m_session.isNetworkMatch()) {
@@ -173,9 +183,37 @@ namespace kr::game {
                 m_ui->panel().setLoadAvailable(true);
             }
         }
-        m_title.restart(baseTitle(scenarioDescription));
-        if (m_autosave && autosaveOnOpen(m_session.world().tickCount(), m_session.isNetworkMatch())) {
-            m_autosave(m_session, m_input.camera());
+        m_title.restart(baseTitle(m_scenarioDescription));
+        if (m_ui != nullptr) {
+            m_ui->panel().setSaveSource(m_saveDirectory, m_rulesFingerprint);
+            m_ui->panel().setLastSaveName(m_lastSaveName);
+            // The panel is fresh or reset, so the form shows the values of now; the languages stay out (no
+            // language switch in a running match: it rebuilds the UI).
+            if (m_settings != nullptr) {
+                m_ui->panel().attachSettings(*m_settings);
+            }
+        }
+    }
+
+    void MatchScreen::onLeave() {
+        m_window.setCursorConfined(std::nullopt);
+        m_window.setTitle(std::string(core::engineName()));
+        if (m_ui != nullptr) {
+            m_ui->resetPanel();
+        }
+    }
+
+    ui::ClickSound MatchScreen::takeClickSound() {
+        return m_ui != nullptr ? m_ui->panel().takeClickSound() : ui::ClickSound::None;
+    }
+
+    int MatchScreen::takeTrackStep() {
+        return m_ui != nullptr ? m_ui->panel().takeTrackStep() : 0;
+    }
+
+    void MatchScreen::setTrackTitle(const std::string& title) {
+        if (m_ui != nullptr) {
+            m_ui->panel().setTrackTitle(title);
         }
     }
 
@@ -574,7 +612,8 @@ namespace kr::game {
         if (m_ui != nullptr && m_saveAs) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && m_saveAs(*name, m_session, m_input.camera())) {
-                m_ui->panel().setLastSaveName(*name);
+                m_lastSaveName = *name;
+                m_ui->panel().setLastSaveName(m_lastSaveName);
                 m_ui->panel().closeMenuPage();
             }
         }

@@ -310,6 +310,14 @@ namespace kr::game {
         applyAudio(m_settings.audio);
     }
 
+    Shell::~Shell() {
+        // The router borrows the match's host, so it goes before the match.
+        m_router.reset();
+        m_match = nullptr;
+        m_pendingMatch.reset();
+        m_stack.clear();
+    }
+
     Transition Shell::currentFrame() {
         // A network match that waits for MatchBegin is built but not run: the menu's frame draws the loading
         // page, and its lobby frame services the router and steps the test guest.
@@ -377,7 +385,7 @@ namespace kr::game {
                 }
             }
         }
-        Transition transition = m_match && !waiting ? m_match->frame() : menuFrame();
+        Transition transition = m_stack.top().frame();
         if (m_match && !waiting) {
             // The posts the player entered this frame go to the room like the lobby's.
             for (ChatAction& post : m_match->takeChatPosts()) {
@@ -396,6 +404,7 @@ namespace kr::game {
         if (waiting && m_router && m_router->phase() == host::RouterPhase::Match) {
             m_awaitingBegin = false;
             m_netStart.reset();
+            installMatch();
         }
         serviceHostBeacon();
         if (m_match && m_ui && m_ui->panel().takeSettingsClosed()) {
@@ -411,7 +420,7 @@ namespace kr::game {
 
     void Shell::updateMusic() {
         // The track buttons are taken even without sound, so a click is not heard later.
-        const int step = m_ui && m_match ? m_ui->panel().takeTrackStep() : 0;
+        const int step = m_stack.top().takeTrackStep();
         if (m_audio == nullptr) {
             return;
         }
@@ -426,9 +435,7 @@ namespace kr::game {
         if (m_soundDirector) {
             m_soundDirector->update(seconds);
         }
-        if (m_ui && m_match) {
-            m_ui->panel().setTrackTitle(m_audio->musicTitle());
-        }
+        m_stack.top().setTrackTitle(m_audio->musicTitle());
     }
 
     // The briefing plays on its own stream while the music fades out and pauses; the same track comes back
@@ -515,11 +522,7 @@ namespace kr::game {
 
     void Shell::playClicks() {
         // Always taken, so a click made while no sound is loaded is not heard later.
-        ui::ClickSound sound = m_menu ? m_menu->takeClickSound() : ui::ClickSound::None;
-        if (m_ui && m_match) {
-            const ui::ClickSound panel = m_ui->panel().takeClickSound();
-            sound = sound == ui::ClickSound::Flat || panel == ui::ClickSound::None ? sound : panel;
-        }
+        const ui::ClickSound sound = m_stack.top().takeClickSound();
         if (m_audio == nullptr || sound == ui::ClickSound::None) {
             return;
         }
@@ -532,7 +535,7 @@ namespace kr::game {
     // The window is being dragged or resized and the OS has the event loop. One normal frame keeps the
     // picture and the fixed-step clock going; the viewport and layout follow the new size as in any frame.
     void Shell::liveFrame() {
-        if (!m_match && !m_menu) {
+        if (m_stack.empty()) {
             return;
         }
         Transition transition = currentFrame();
@@ -1358,10 +1361,12 @@ namespace kr::game {
             startGuestMatch(*snapshot);
         }
         if (m_remote->takeBegun()) {
+            m_awaitingBegin = false;
+            installMatch(); // the next frame runs the match
             if (m_match) {
+                // After the screen has set up the panel the chat goes into.
                 m_match->setChat(m_chatLog, m_remote->players());
             }
-            m_awaitingBegin = false; // the next frame runs the match
         }
     }
 
@@ -1475,6 +1480,7 @@ namespace kr::game {
     }
 
     void Shell::openMenu() {
+        const bool firstMenu = !m_menu;
         m_discovery.reset();
         dropLobby(); // it reads the catalogue rescanned below
         m_mpMaps = content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain());
@@ -1487,6 +1493,17 @@ namespace kr::game {
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
                        data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_chatLog, m_log);
         m_menu->useExternalLobby();
+        // A rebuilt menu keeps its screen, which may be the one whose frame asked for the rebuild.
+        if (firstMenu) {
+            m_stack.replaceBottom(std::make_unique<MenuScreen>(MenuScreen::Calls{
+                .frame = [this] { return menuFrame(); },
+                .takeClickSound = [this] { return m_menu->takeClickSound(); },
+                .showLoading =
+                    [this](const std::string& title) {
+                        title.empty() ? m_menu->showLoading() : m_menu->showLoading(title);
+                    },
+                .showError = [this](const std::string& text) { m_menu->showError(text); }}));
+        }
     }
 
     // Precedence: the command-line flag, then the Options setting, then the build default.
@@ -1582,16 +1599,24 @@ namespace kr::game {
         return save;
     }
 
-    // Drops the match with no menu page change; endMatch and the in-match Load share it.
+    void Shell::installMatch() {
+        if (!m_pendingMatch) {
+            return;
+        }
+        m_stack.push(std::move(m_pendingMatch));
+    }
+
     void Shell::closeMatch() {
-        m_match.reset();
+        const bool shown = m_match != nullptr && !m_pendingMatch;
+        m_match = nullptr; // before the screen is destroyed
+        m_pendingMatch.reset();
+        if (shown && m_menu) {
+            m_stack.pop();
+        }
         m_saveTemplate.reset();
         m_diagnosticBase = {};
-        m_window.setCursorConfined(std::nullopt);
-        m_window.setTitle(engineTitle());
-        m_ui->resetPanel();
         if (!m_menu) {
-            openMenu(); // the match came from the command line
+            openMenu(); // the match came from the command line; the menu takes its place on the stack
         }
     }
 
@@ -1611,7 +1636,7 @@ namespace kr::game {
                                            : nullptr;
         m_matchFromLobby = false;
         std::uint64_t matchSeed = 0;
-        bool fromMenu = false; // only menu matches are saved, never --map or --scenario (m13-map D6)
+        bool fromMenu = false;             // only menu matches are saved, never --map or --scenario
         std::optional<Transition> restart; // what the results screen's Restart does; none: no button
         if (!m_options.scenarioPath.empty()) {
             scenario = loadStartingScenario(m_options, m_assets, error, m_log);
@@ -1653,7 +1678,7 @@ namespace kr::game {
                 setup = std::move(assembled.setup);
             } else {
                 error = std::move(assembled.error);
-                // Remake's wording: the file, then the detail on a new paragraph.
+                // The page names the file and puts the detail in a paragraph of its own.
                 pageText = request.mapPath.empty() || !m_ui
                                ? error
                                : m_ui->texts().text(630, request.mapPath.string()) + "||" + error;
@@ -1789,7 +1814,7 @@ namespace kr::game {
                      : setup->localHand;
         data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(setup->look);
         content::MissionAiSetups aiSetups = scenario ? scenario->aiSetups : setup->aiSetups;
-        // As for a mission (match_assembly.cpp): the local hand is human even when the scenario makes it AI.
+        // As for a mission: the local hand is human even when the scenario makes it AI.
         if (scenario && localHand < content::kMaxPlayers && aiSetups[localHand]) {
             notes.push_back("warning: hand " + std::to_string(localHand) +
                             " is a computer player in the scenario; a human plays it instead");
@@ -1848,6 +1873,9 @@ namespace kr::game {
             } else {
                 m_netStart.reset();
             }
+        }
+        if (!m_awaitingBegin) {
+            installMatch();
         }
         return true;
     }
@@ -1910,6 +1938,7 @@ namespace kr::game {
                    std::move(restored), missionPath, std::move(*controllers));
         m_match->setCampaign(m_matchCampaign.has_value());
         m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
+        installMatch();
         return true;
     }
 
@@ -1948,10 +1977,6 @@ namespace kr::game {
             saved.look = look;
             saved.seed = world.seed();
             saved.localHand = localHand;
-        }
-        if (m_sprites) {
-            // The two selection flag colours behind the players' (ADR-0010 point 9).
-            m_sprites->setTeamColors(render::withSelectionColors(playerColors));
         }
         const bool remotePlayers = guest || (networkStart && networkStart->slots.size() > 1);
         GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
@@ -1992,19 +2017,14 @@ namespace kr::game {
         // A new match brings its mission's controllers, a loaded one its saved ones made again; a loaded
         // match must not rerun the start pass.
         session.setControllers(std::move(controllers), !restored);
-        if (m_ui) {
-            m_ui->panel().setSaveSource(saveDirectory(session), m_rulesFingerprint);
-            m_ui->panel().setLastSaveName(m_saveTemplate ? m_saveTemplate->session.lastSaveName
-                                                         : std::string{});
-            // After resetPanel, so the form shows the values of now; the languages stay out (no language
-            // switch in a running match: it rebuilds the UI).
-            m_ui->panel().attachSettings(m_settings);
-        }
-        m_match.emplace(
-            MatchHost{
-                m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options, m_assets.minimapSettings,
-                m_assets.minimapColours, m_assets.kindWater, m_soundDirector ? &*m_soundDirector : nullptr,
-                m_saveTemplate ? m_saveTemplate->header.mapName : description, missionTexts(missionPath)},
+        const std::filesystem::path matchSaveDirectory = saveDirectory(session); // before the session moves
+        m_pendingMatch = std::make_unique<MatchScreen>(
+            MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
+                      m_assets.minimapSettings, m_assets.minimapColours, m_assets.kindWater,
+                      m_soundDirector ? &*m_soundDirector : nullptr,
+                      m_saveTemplate ? m_saveTemplate->header.mapName : description,
+                      missionTexts(missionPath), matchSaveDirectory, m_rulesFingerprint,
+                      m_saveTemplate ? m_saveTemplate->session.lastSaveName : std::string{}, &m_settings},
             std::move(session), inputOptions, description,
             m_saveTemplate ? MatchScreen::Autosave([this](GameSession& running, const Camera& camera) {
                 autosave(running, camera);
@@ -2014,6 +2034,7 @@ namespace kr::game {
                 ? MatchScreen::SaveAs([this](const std::string& name, GameSession& running,
                                              const Camera& camera) { return saveAs(name, running, camera); })
                 : MatchScreen::SaveAs{});
+        m_match = m_pendingMatch.get();
         m_hostDropped = 0;
         m_hostDelay = std::max<std::uint32_t>(inputDelay, 1);
     }
