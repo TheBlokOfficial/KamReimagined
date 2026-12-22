@@ -29,6 +29,7 @@ The order is the order of work wherever the slices leave a choice.
 | 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
 | 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
+| 10a | Locks of houses, units and trade per player | yes | B1c |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
 | 12 | Layers over the map: passability, grid | yes | C3b |
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, one player, nothing else | partly (generator window) | C1 |
@@ -42,7 +43,6 @@ The order is the order of work wherever the slices leave a choice.
 | Random map generator window | phase 11 | the generator is its own phase |
 | Economic or tactical map mode | with a use for tactical maps | skirmish maps are economic |
 | Goals, alliances matrix | after 1.0 | a skirmish uses the default victory rule and teams |
-| Locked houses, units and trade | after 1.0 | campaign missions |
 | Fog reveal markers | after 1.0 | campaign missions |
 | Mission texts, difficulties, scripts | after 1.0 | campaign missions |
 

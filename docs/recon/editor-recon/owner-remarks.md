@@ -4,6 +4,8 @@ Work list at `f038c519`, sorted into slices. Requirements are the owner's; where
 editor uses the match's code, moved to a shared place if it is tied to the match. The file goes when the last row is
 done.
 
+UA, UB and UC are on `main`.
+
 ## UA: panel
 
 | # | Requirement |

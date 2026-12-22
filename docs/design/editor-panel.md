@@ -121,7 +121,11 @@ row stays at the left.
 | Terrain: painting, height, objects | 9, 46, 83 | T+40 | 32x28 | stone; GUI sprites 383, 388, 385, unscaled |
 | Town: houses, units | 9, 46 | T+40 | 32x28 | stone; GUI sprites 391, 141, those of Remake's town tabs |
 
-Players and Menu have none.
+| Players: settings, house locks, unit locks, trade locks | 9, 46, 83, 120 | T+40 | 32x28 | stone; settings GUI 392, locks GUI 38, 141, 327, those of Remake's lock pages |
+
+Menu has none. Placing and locking are apart (decided by the owner, 2026-12-22): Town puts things on the map, a lock is a
+rule of the player and lies nowhere on it, and one grid for both would make a click mean two things.
+
 ## Player rules
 
 - A player is a location of the map, numbered without a gap ([editor.md](editor.md#module-and-interfaces), "Players"
@@ -150,7 +154,7 @@ running text wrap, a caption is shortened where the wrapped form looks clumsy, a
 
 ## Page bodies
 
-y is relative to y0: T+104 on a page with sub-tabs, T+68 on Players and Menu. x is absolute. "Ends" is the lowest y a
+y is relative to y0: T+104 on a page with sub-tabs, T+68 on Menu. x is absolute. "Ends" is the lowest y a
 page uses.
 
 ### Terrain tools
@@ -191,10 +195,39 @@ Rejected: choosing the family first and then its kind, because the second row di
 **Houses** (ends 310): the match's build page unchanged (180x312), its house-name title at (9, -2) as the page's only title; inside it the cost
 icons are at +22, the road, field, vineyard and erase row at +60, the house grid at +100.
 
-**Units:** not designed. Remake's page needs about 390 px, more than there is, so it needs its own design (scrolling, or
-fewer things at once).
+The house grid offers every house. Field and vineyard show the growth stage as a number; the first click takes the tool,
+further left and right clicks step the stage, as in Remake. On the map the left button places (roads and fields while
+dragged) and the right one erases. After a house the tool stays the same house.
 
-### Players (ends 278)
+**Units** (ends 337): one page (decided by the owner), in groups under white Grey captions, no caption over the first. A
+flat field here is 32x30 at a step of 37 across and 32 down, five to a row; pictures and order are Remake's
+([editor-town.md](../research/kam-remake/editor-town.md), section 3). The title is the chosen unit's name.
+
+| Element | y | Notes |
+|---|---|---|
+| 14 citizens in the school's order, then "erase" | 0, 32, 64 | in the player's colour |
+| "W warowni"; 9 warriors | 96; 112, 144 | |
+| "W ratuszu"; 5 warriors | 176; 192 | |
+| "Zwierzęta"; 8 animals | 224; 240, 272 | |
+| "Liczba" and "Kolumny", or "Ryby" | 304; 317 | number fields with minus and plus, 20 high; count 1..200 and columns 1..25 for a warrior, fish 1..255 (default 10) for the fish, nothing for the rest |
+
+A placed citizen faces south and has Remake's default condition (60 %), a group 50 %. The pointer carries a ghost of the
+unit or the whole group. The right button turns a group before it is placed, one of eight steps a click, Ctrl the other
+way; with any other unit it erases.
+
+### Locks
+
+Three pages with the title "Blokada budynków", "Blokada jednostek", "Blokada handlu", for the chosen player. The grid is
+that of the placing page without tools and prices: houses as on the Houses page, units as on the Units page without
+erase and animals, trade the storehouse's 28 wares. A 16x16 mark at (15, 15) of a field shows the state (GUI main 32 red
+cross, 33 green tick).
+
+| Page | States | Left click | Right click |
+|---|---|---|---|
+| Houses | normal, locked, granted from the start (only the required house is skipped) | next in that order | previous |
+| Units, trade | allowed, locked | the other one | the other one |
+
+### Players: settings (ends 278)
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
@@ -217,7 +250,15 @@ confirming that name saves in place; another name writes a copy, which the edito
 changes first asks on the match's page for leaving. Esc and the Menu tab lead back.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
-show no sub-tabs and use the title line for their title. Not laid out here.
+show no sub-tabs and use the title line for their title.
+
+**A selected house, unit or group** opens in the match's own panel for it; the house panel already lays itself out for each type, so
+no house gets a page of its own. Selecting makes the owner the active player, except for animals. What can be edited is what
+Remake's editor edits ([editor-town.md](../research/kam-remake/editor-town.md), section 6): health, repair, delivery and
+closed for the worker of a house, its wares in and out, the storehouse's wares, the barracks' weapons and recruits, the town hall's
+gold, the flag point; condition with "Domyślne", direction, count and columns of units; fish in a shoal. A value gets a
+minus and a plus with Remake's steps: left 1, right 10, Shift 100 and 1000. Production orders and the rest a map does not keep
+are not shown.
 
 ## Foot
 
@@ -246,7 +287,6 @@ named `<name>_<size>.png`.
 - Short pages leave bare stone below the content, as in the match.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
-- The Units page does not fit at window height 768.
 - With one row of players there is bare stone between the squares and the tabs.
 - A window 900 px high is just too low for the logo.
 - Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Units and Objects pages.

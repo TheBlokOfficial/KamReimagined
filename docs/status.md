@@ -34,7 +34,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 2/4 | w toku |
-| Edytor: baza i gracze | | 1/3 | w toku |
+| Edytor: baza i gracze | | 1/8 | w toku |
 | Edytor: menu i sprawdzanie | | 4/5 | w toku |
 
 ## Plasterki
@@ -47,10 +47,15 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| B1 | Edytor: baza i gracze | Domy, drogi, pola | 750/400 | | | |
+| B1a | Edytor: baza i gracze | Stawianie i usuwanie domów, dróg i pól w dokumencie mapy | 900/450 | w toku | 218 | |
+| B1b | Edytor: baza i gracze | Strona Budynki | 1100/400 | | | |
+| B1c | Edytor: baza i gracze | Blokady budynków, jednostek i handlu: gra i mapa, potem strony Graczy | 1700/950 | w toku | 218 | |
+| UD | Edytor: baza i gracze | Uwagi właściciela: znak startu, drużyny i cywile na minimapie ([lista](recon/editor-recon/owner-remarks.md)) | 500/200 | w toku | 218 | |
+| B1e | Edytor: baza i gracze | Właściciel drogi oraz HP, dostawy, blokada pracownika i punkt zbiórki domu w mapie i zapisie | 700/400 | | | |
+| B1d | Edytor: baza i gracze | Zaznaczony dom, jednostka lub oddział; po B1e | 1200/600 | | | |
 | A3 | Edytor: teren | Strona obiektów: kamienie, ruiny i reszta obok drzew (złoża są już w Malowaniu) | 400/250 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
-| B2 | Edytor: baza i gracze | Jednostki, oddziały (także obrót, szyk i zmiana liczebności postawionego), towary, edycja postawionego domu; najpierw obrazki strony do wyboru; po B1 | 900/500 | | | |
+| B2 | Edytor: baza i gracze | Strona Jednostki: cywile, wojsko, zwierzęta; po B1b | 1100/600 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
