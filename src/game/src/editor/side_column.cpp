@@ -172,6 +172,10 @@ namespace kr::game {
             m_menu.textKeys(frame.tree, frame.keys);
         }
         m_selection.animate(frame.nowNs);
+        // A page that is no longer shown gets no release of its held button.
+        if (m_pages.shown() != &m_selection) {
+            m_selection.endEdit(frame.session);
+        }
         if (EditorPage* page = m_pages.shown()) {
             page->handle(frame.update, input, frame.session);
         }

@@ -1,6 +1,7 @@
 #include "selection.hpp"
 
 #include <kr/data/house_footprint.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/game/group_panel.hpp>
 #include <kr/game/house_panel.hpp>
 #include <kr/game/panel_ui.hpp>
@@ -10,6 +11,7 @@
 #include <kr/render/sprite_renderer.hpp>
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 namespace kr::game {
@@ -19,7 +21,17 @@ namespace kr::game {
         constexpr std::uint32_t kPlayerText = 273; // "Player %d"
         // The house panel's name line starts this far down its page; the army panel's is 2 px lower.
         constexpr int kNameLineTop = 14;
+        // What one slot of a house that works takes, and all its outputs together where the house stops
+        // working at that many.
+        constexpr int kSlotWares = 5;
+        constexpr int kMaxStock = 0xFFFF;
+        constexpr int kMaxRecruits = 255;
 
+        // `value` stepped by `delta` within 0..limit. A value the map already holds above the limit is
+        // kept by a step up and lowered by a step down.
+        int stepped(int value, int delta, int limit) {
+            return delta > 0 ? std::max(value, std::min(value + delta, limit)) : std::max(value + delta, 0);
+        }
         std::string playerName(const data::LocalizedTexts& texts, std::uint8_t player) {
             std::string name = texts.text(kPlayerText);
             if (const std::size_t at = name.find("%d"); at != std::string::npos) {
@@ -29,8 +41,9 @@ namespace kr::game {
         }
 
         // Leaves of the match's page what a map keeps: nothing of production orders, training, the market,
-        // the woodcutter's mode or why a house stands idle. An order house's output rows take the place of
-        // its order rows.
+        // the woodcutter's mode or why a house stands idle. A house that can be closed to its worker shows it
+        // as working while open, though no worker stands in the edited map. An order house's output rows take
+        // the place of its order rows.
         void keepMapValues(ui::HousePanelModel& model) {
             for (const ui::HouseOrderRow& order : model.orders) {
                 if (order.visible) {
@@ -46,6 +59,7 @@ namespace kr::game {
                 line.ware = -1; // an input row the player could close in a match
             }
             model.exhaustedText.clear();
+            model.hasWorker = true;
             model.school.reset();
             model.market.reset();
             model.woodcutter.reset();
@@ -118,8 +132,18 @@ namespace kr::game {
 
     SelectionPage::SelectionPage(ui::UiTree& tree, const data::LocalizedTexts& texts,
                                  const data::WareTable& wares)
-        : TablessPage(tree), m_texts(&texts), m_wares(&wares), m_house(tree, root()),
+        : TablessPage(tree), m_tree(&tree), m_texts(&texts), m_wares(&wares), m_house(tree, root()),
           m_army(tree, texts, root()) {
+        const auto field = [](ui::StepButtons buttons) {
+            return ui::NumberField(buttons.minus, buttons.plus);
+        };
+        m_health.emplace(field(m_house.healthSteps()));
+        for (std::size_t i = 0; i < ui::kHouseLineSlots; ++i) {
+            m_lineFields.push_back(field(m_house.lineSteps(i)));
+        }
+        m_pickField.emplace(field(m_house.pickSteps()));
+        m_condition.emplace(m_army.conditionMinus(), m_army.conditionPlus());
+        m_amount.emplace(m_army.amountMinus(), m_army.amountPlus());
     }
 
     int SelectionPage::contentStep() const noexcept {
@@ -127,6 +151,9 @@ namespace kr::game {
     }
 
     void SelectionPage::select(EditorSession& session, sim::TilePos tile) {
+        endEdit(session);
+        m_flagOn = false;
+        m_cell = kNoCell;
         const content::MapDocument& document = session.document.data();
         m_target = selectionAt(document, session.display.world().houseTypes(), tile);
         if (!m_target) {
@@ -157,19 +184,342 @@ namespace kr::game {
         }
     }
 
-    void SelectionPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession&) {
-        if (!m_target) {
+    void SelectionPage::endEdit(EditorSession& session) {
+        if (std::exchange(m_editing, false)) {
+            session.document.endStroke();
+        }
+    }
+
+    template <typename Write> void SelectionPage::write(EditorSession& session, const Write& write) {
+        if (!m_editing) {
+            if (session.document.strokeOpen()) {
+                return;
+            }
+            static_cast<void>(session.document.beginStroke());
+            m_editing = true;
+        }
+        mapdoc::Stroke& stroke = session.document.openStroke();
+        write(stroke);
+        session.apply(stroke.takeChange());
+    }
+
+    template <typename Change> void SelectionPage::changeHouse(EditorSession& session, const Change& change) {
+        const content::MapDocument& document = session.document.data();
+        if (const auto index = resolveSelection(document, *m_target)) {
+            content::MissionHouse house = document.map.houses[*index];
+            change(house);
+            write(session,
+                  [&](mapdoc::Stroke& stroke) { stroke.replace(mapdoc::EntityKind::House, *index, house); });
+        }
+    }
+
+    template <typename Change> void SelectionPage::changeUnit(EditorSession& session, const Change& change) {
+        const content::MapDocument& document = session.document.data();
+        const auto index = resolveSelection(document, *m_target);
+        if (!index) {
             return;
         }
-        for (const ui::UiClick& click : update.clicks) {
-            if (click.button != platform::MouseButton::Left) {
+        if (m_target->kind == SelectionTarget::Kind::Unit) {
+            content::MissionUnit unit = document.map.units[*index];
+            change(unit.condition, unit.fishCount);
+            write(session,
+                  [&](mapdoc::Stroke& stroke) { stroke.replace(mapdoc::EntityKind::Unit, *index, unit); });
+        } else if (m_target->kind == SelectionTarget::Kind::Group) {
+            content::MissionGroup group = document.map.groups[*index];
+            std::int32_t condition = group.members.front().condition;
+            std::uint8_t fish = 0;
+            change(condition, fish);
+            for (sim::World::MemberPlacement& member : group.members) {
+                member.condition = condition;
+            }
+            write(session,
+                  [&](mapdoc::Stroke& stroke) { stroke.replace(mapdoc::EntityKind::Group, *index, group); });
+        }
+    }
+
+    void SelectionPage::reshape(EditorSession& session, int turns, int columns, int count) {
+        const content::MapDocument& document = session.document.data();
+        const auto index = resolveSelection(document, *m_target);
+        if (!index || m_target->kind != SelectionTarget::Kind::Group) {
+            return;
+        }
+        const content::MissionGroup& group = document.map.groups[*index];
+        const int direction =
+            (static_cast<int>(group.direction) + turns + sim::kDirectionCount) % sim::kDirectionCount;
+        const int members = static_cast<int>(group.members.size());
+        const int wanted = std::clamp(members + count, 1, std::max(members, mapdoc::kMaxPlacedGroupSize));
+        const int perRow = std::clamp<int>(group.unitsPerRow + columns, 1,
+                                           std::min<int>(mapdoc::kMaxPlacedGroupColumns, wanted));
+        write(session, [&](mapdoc::Stroke& stroke) {
+            static_cast<void>(mapdoc::reshapeGroup(stroke, session.display.world(), *index,
+                                                   static_cast<sim::Direction>(direction), perRow, wanted));
+        });
+    }
+
+    void SelectionPage::click(const ui::UiClick& click, EditorSession& session) {
+        const bool left = click.button == platform::MouseButton::Left;
+        if (const std::optional<ui::HousePanelAction> action = m_house.actionOf(click)) {
+            if (action->action == ui::HouseAction::CycleDelivery) {
+                // The right button goes round the other way.
+                changeHouse(session, [&](content::MissionHouse& house) {
+                    house.deliveryMode = static_cast<sim::DeliveryMode>(
+                        (static_cast<int>(house.deliveryMode) + (left ? 1 : 2)) % 3);
+                });
+                return;
+            }
+            if (!left) {
+                return;
+            }
+            switch (action->action) {
+            case ui::HouseAction::CentreHouse:
+                m_centre = m_target->tile;
+                break;
+            case ui::HouseAction::ToggleRepair:
+                changeHouse(session, [](content::MissionHouse& house) { house.repair = !house.repair; });
+                break;
+            case ui::HouseAction::ToggleClosed:
+                changeHouse(session, [](content::MissionHouse& house) {
+                    house.closedForWorker = !house.closedForWorker;
+                });
+                break;
+            case ui::HouseAction::WareCell:
+                m_cell = action->slot;
+                break;
+            case ui::HouseAction::BarracksRecruit:
+                m_cell = kRecruitCell;
+                break;
+            case ui::HouseAction::FlagPoint:
+                m_flagOn = !m_flagOn;
+                break;
+            default:
+                break;
+            }
+            return;
+        }
+        if (const std::optional<ui::ArmyAction> action = m_army.actionOf(click)) {
+            const int turns = ui::armyRotationSteps(action->button, action->modifiers);
+            const int columns = ui::armyMultiplier(action->button, action->modifiers);
+            switch (action->kind) {
+            case ui::ArmyButton::RotateLeft:
+                reshape(session, -turns, 0, 0);
+                break;
+            case ui::ArmyButton::RotateRight:
+                reshape(session, turns, 0, 0);
+                break;
+            case ui::ArmyButton::FewerRows:
+                reshape(session, 0, -columns, 0);
+                break;
+            case ui::ArmyButton::MoreRows:
+                reshape(session, 0, columns, 0);
+                break;
+            default:
+                break;
+            }
+            return;
+        }
+        if (!left) {
+            return;
+        }
+        if (click.control == m_army.scroll()) {
+            m_centre = m_target->tile;
+        } else if (click.control == m_army.conditionDefault()) {
+            const data::UnitRules& rules = session.display.world().unitDefinitions().types.rules;
+            const std::int32_t value = m_target->kind == SelectionTarget::Kind::Group
+                                           ? mapdoc::groupStartCondition(rules)
+                                           : mapdoc::citizenStartCondition(rules);
+            changeUnit(session, [value](std::int32_t& condition, std::uint8_t&) { condition = value; });
+        }
+    }
+
+    void SelectionPage::stepValues(const ui::UiUpdate& update, const platform::Input& input,
+                                   EditorSession& session) {
+        const sim::World& world = session.display.world();
+        if (const int delta = m_health->steps(*m_tree, update, input); delta != 0) {
+            changeHouse(session, [&](content::MissionHouse& house) {
+                const auto& most = world.unitDefinitions().houseMaxHealth;
+                if (house.type < most.size() && most[house.type] > 0) {
+                    house.damage =
+                        static_cast<std::uint16_t>(std::clamp(house.damage - delta, 0, most[house.type] - 1));
+                }
+            });
+        }
+        for (std::size_t i = 0; i < m_lineFields.size(); ++i) {
+            const int delta = m_lineFields[i].steps(*m_tree, update, input);
+            if (delta == 0 || i >= m_rows.size()) {
                 continue;
             }
-            const std::optional<ui::HousePanelAction> action = m_house.actionOf(click);
-            if ((action && action->action == ui::HouseAction::CentreHouse) ||
-                click.control == m_army.scroll()) {
-                m_centre = m_target->tile;
+            const StockRow row = m_rows[i];
+            changeHouse(session, [&](content::MissionHouse& house) {
+                const data::HouseTypeDefinition& type = world.houseTypes().types[house.type];
+                std::uint16_t& count = row.output ? house.output[row.ware] : house.input[row.ware];
+                int limit = !row.output && (type.market || type.maxGold) ? kMaxStock : kSlotWares;
+                if (row.output && type.outputSumLimit) {
+                    int others = -static_cast<int>(count);
+                    for (const std::uint16_t output : house.output) {
+                        others += output;
+                    }
+                    limit = std::max(kSlotWares - others, 0);
+                }
+                count = static_cast<std::uint16_t>(stepped(count, delta, limit));
+            });
+        }
+        if (const int delta = m_pickField->steps(*m_tree, update, input); delta != 0 && m_cell != kNoCell) {
+            changeHouse(session, [&](content::MissionHouse& house) {
+                if (m_cell == kRecruitCell) {
+                    house.recruits = static_cast<std::uint8_t>(stepped(house.recruits, delta, kMaxRecruits));
+                } else {
+                    std::uint16_t& stock = house.stock[static_cast<std::size_t>(m_cell)];
+                    stock = static_cast<std::uint16_t>(stepped(stock, delta, kMaxStock));
+                }
+            });
+        }
+        if (const int delta = m_condition->steps(*m_tree, update, input); delta != 0) {
+            const std::int32_t most = world.unitDefinitions().types.rules.maxCondition;
+            changeUnit(session, [&](std::int32_t& condition, std::uint8_t&) {
+                condition = stepped(condition, delta, most);
+            });
+        }
+        if (const int delta = m_amount->steps(*m_tree, update, input); delta != 0) {
+            if (m_target->kind == SelectionTarget::Kind::Group) {
+                reshape(session, 0, 0, delta);
+            } else {
+                changeUnit(session, [&](std::int32_t&, std::uint8_t& fish) {
+                    fish = static_cast<std::uint8_t>(
+                        std::clamp(fish + delta, 1, static_cast<int>(mapdoc::kMaxFishAmount)));
+                });
             }
+        }
+    }
+
+    void SelectionPage::handle(const ui::UiUpdate& update, const platform::Input& input,
+                               EditorSession& session) {
+        if (m_target) {
+            for (const ui::UiClick& each : update.clicks) {
+                if (each.button == platform::MouseButton::Left ||
+                    each.button == platform::MouseButton::Right) {
+                    click(each, session);
+                }
+            }
+            stepValues(update, input, session);
+        }
+        if (!input.isDown(platform::MouseButton::Left) && !input.isDown(platform::MouseButton::Right)) {
+            endEdit(session);
+        }
+    }
+
+    void SelectionPage::FlagTool::press(EditorSession& session, sim::TilePos tile,
+                                        platform::MouseButton button) {
+        const std::optional<SelectionTarget>& target = m_page->m_target;
+        if (button != platform::MouseButton::Left || !target) {
+            return;
+        }
+        const content::MapDocument& document = session.document.data();
+        const auto index = resolveSelection(document, *target);
+        if (!index || !document.map.terrain.containsTile(tile.x, tile.y)) {
+            return;
+        }
+        content::MissionHouse house = document.map.houses[*index];
+        const data::FootprintTile entrance =
+            data::entranceTile(session.display.world().houseTypes().types[house.type], house.x, house.y);
+        // The tile below the entrance is where soldiers come out, which is what no point means.
+        house.rallyPoint =
+            tile.x == entrance.x && tile.y == entrance.y + 1 ? std::nullopt : std::optional{tile};
+        session.document.openStroke().replace(mapdoc::EntityKind::House, *index, house);
+    }
+
+    const sim::House* SelectionPage::flaggedHouse(const sim::World& world) const {
+        if (!m_target || m_target->kind != SelectionTarget::Kind::House) {
+            return nullptr;
+        }
+        const sim::House* found = nullptr;
+        world.houses().forEachAlive([&](sim::EntityId<sim::House>, const sim::House& house) {
+            if (house.type == m_target->type && house.x == m_target->tile.x && house.y == m_target->tile.y) {
+                found = &house;
+            }
+        });
+        return found;
+    }
+
+    void SelectionPage::addHouseControls(ui::HousePanelModel& model, const sim::World& world,
+                                         const content::MissionHouse& house) {
+        model.healthSteps = true;
+        m_rows.clear();
+        const data::HouseTypeDefinition& type = world.houseTypes().types[house.type];
+        if (type.accepts == data::HouseAccepts::Arms) {
+            model.flagButton = m_flagOn;
+            model.flagText = m_texts->text(data::kTextEditorFlagPoint);
+        }
+        const auto pickWare = [&](std::uint8_t ware) {
+            model.pick = ui::HousePick{.ware = ware,
+                                       .title = m_texts->text(m_wares->types[ware].nameText),
+                                       .amount = house.stock[ware]};
+        };
+        if (!model.store.empty()) {
+            if (m_cell < 0 || static_cast<std::size_t>(m_cell) >= model.store.size()) {
+                m_cell = 0;
+            }
+            pickWare(static_cast<std::uint8_t>(m_cell));
+        } else if (model.barracks && !model.barracks->wares.empty()) {
+            if (m_cell == kNoCell) {
+                m_cell = model.barracks->wares.front().ware;
+            }
+            if (m_cell == kRecruitCell) {
+                std::string name;
+                if (const auto resident = world.houseEconomy()[house.type].resident) {
+                    const auto& units = world.unitDefinitions().types.types;
+                    name = m_texts->text(kUnitNameFirstText + units[*resident].datRecord);
+                }
+                model.pick =
+                    ui::HousePick{.ware = std::nullopt, .title = std::move(name), .amount = house.recruits};
+            } else {
+                pickWare(static_cast<std::uint8_t>(m_cell));
+            }
+        } else if (house.type < world.houseEconomy().size() && !model.lines.empty()) {
+            // The lines are a caption and the input rows, then a caption and the output rows.
+            const data::HouseEconomy& plan = world.houseEconomy()[house.type];
+            std::size_t line = 0;
+            m_rows.resize(model.lines.size());
+            const auto addRows = [&](const std::vector<std::uint8_t>& wares, bool output) {
+                if (wares.empty()) {
+                    return;
+                }
+                ++line;
+                for (const std::uint8_t ware : wares) {
+                    if (ware < m_wares->types.size() && line < model.lines.size()) {
+                        m_rows[line] = {.ware = ware, .output = output};
+                        const std::uint16_t held = output ? house.output[ware] : house.input[ware];
+                        model.lines[line].stock = held;
+                        model.lines[line].count = std::min<std::int32_t>(held, ui::kHouseLineMaxCount);
+                        ++line;
+                    }
+                }
+            };
+            addRows(plan.inputs, false);
+            addRows(plan.outputs, true);
+        }
+    }
+    void SelectionPage::addUnitControls(ui::GroupPanelModel& model, const EditorSession& session,
+                                        const sim::Unit& unit) {
+        const data::UnitRules& rules = session.display.world().unitDefinitions().types.rules;
+        const content::MapDocument& document = session.document.data();
+        const std::size_t index = *resolveSelection(document, *m_target);
+        const bool group = m_target->kind == SelectionTarget::Kind::Group;
+        if (!group && unit.owner >= document.map.playerColors.size()) {
+            if (rules.fishType == static_cast<std::uint8_t>(unit.type)) {
+                model.amount = document.map.units[index].fishCount;
+                model.amountText = data::kTextEditorFish;
+            }
+            return;
+        }
+        model.editCondition = true;
+        model.defaultText = data::kTextEditorDefault;
+        model.atDefault =
+            group ? document.map.groups[index].members.front().condition == mapdoc::groupStartCondition(rules)
+                  : document.map.units[index].condition == mapdoc::citizenStartCondition(rules);
+        if (group) {
+            model.editFormation = true;
+            model.amount = static_cast<std::int32_t>(document.map.groups[index].members.size());
+            model.amountText = data::kTextEditorCount;
         }
     }
 
@@ -203,6 +553,7 @@ namespace kr::game {
                 if (houseModel) {
                     houseModel->ownerName = playerName(*m_texts, placed.owner);
                     keepMapValues(*houseModel);
+                    addHouseControls(*houseModel, world, placed);
                 }
             } else if (const sim::EntityId<sim::Unit> id = world.unitAt(m_target->tile);
                        const sim::Unit* unit = world.units().get(id)) {
@@ -218,6 +569,7 @@ namespace kr::game {
                     unitModel->showOrders = false;
                     // An animal belongs to nobody and is never hungry.
                     unitModel->showCondition = !ownerless;
+                    addUnitControls(*unitModel, session, *unit);
                     if (!ownerless) {
                         unitModel->ownerName = playerName(*m_texts, owner);
                     }

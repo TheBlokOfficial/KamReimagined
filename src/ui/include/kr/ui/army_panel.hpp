@@ -63,6 +63,16 @@ namespace kr::ui {
         // The join mode: the army controls give way to the "Select group" label and Cancel (Remake's join
         // page).
         bool joining = false;
+        // The editor's controls; a match leaves them out.
+        // Minus, default and plus under the condition bar; tDefault disables the default button.
+        bool editCondition = false;
+        bool atDefault = false;
+        // The turn and column buttons, enabled although showOrders is false.
+        bool editFormation = false;
+        // Set: a caption over a minus button, this number and a plus button (a group's size, a shoal's fish).
+        std::optional<std::int32_t> amount{};
+        std::uint32_t amountText = 0;  // the caption
+        std::uint32_t defaultText = 0; // the default button's caption
     };
 
     // Where a button sits on the page (relative to the page's origin), its icon, hint text and key.
@@ -158,7 +168,20 @@ namespace kr::ui {
         [[nodiscard]] ControlId scroll() const noexcept { return m_scroll; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
 
+        [[nodiscard]] ControlId conditionMinus() const noexcept { return m_conditionMinus; }
+        [[nodiscard]] ControlId conditionDefault() const noexcept { return m_conditionDefault; }
+        [[nodiscard]] ControlId conditionPlus() const noexcept { return m_conditionPlus; }
+        [[nodiscard]] ControlId amountMinus() const noexcept { return m_amountMinus; }
+        [[nodiscard]] ControlId amountPlus() const noexcept { return m_amountPlus; }
+
     private:
+        ControlId m_conditionMinus = kNoControl;
+        ControlId m_conditionDefault = kNoControl;
+        ControlId m_conditionPlus = kNoControl;
+        ControlId m_amountLabel = kNoControl;
+        ControlId m_amountNumber = kNoControl;
+        ControlId m_amountMinus = kNoControl;
+        ControlId m_amountPlus = kNoControl;
         ControlId m_page = kNoControl;
         ControlId m_flag = kNoControl;
         ControlId m_name = kNoControl;

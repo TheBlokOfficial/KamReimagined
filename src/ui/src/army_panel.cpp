@@ -28,6 +28,12 @@ namespace kr::ui {
         constexpr std::uint32_t kScrollHintText = 1186; // TX_UNIT_SCROLL_HINT
         constexpr std::int32_t kStackSprite = 43;
         constexpr std::int32_t kStackHighlightedSprite = 50;
+        // The editor's controls.
+        constexpr Box kConditionMinusBox{65, 76, 18, 22};
+        constexpr Box kConditionDefaultBox{84, 76, 78, 22};
+        constexpr Box kConditionPlusBox{163, 76, 18, 22};
+        constexpr int kGroupAmountY = kArmyPanelY + 138;
+        constexpr int kUnitAmountY = 145; // under the unit picture
 
         bool isRightButton(platform::MouseButton button, const platform::Modifiers& modifiers) noexcept {
             return button == platform::MouseButton::Right ||
@@ -111,6 +117,19 @@ namespace kr::ui {
                                     TextAlign::Center);
         m_joinCancel = tree.addButton(kJoinCancelBox, render::kNoUiSprite, m_page);
         tree.control(m_joinCancel).text = texts.text(kJoinCancelText);
+        const auto addStep = [&tree, this](const Box& box, const char* sign) {
+            const ControlId id = tree.addButton(box, render::kNoUiSprite, m_page);
+            tree.control(id).text = sign;
+            return id;
+        };
+        m_conditionMinus = addStep(kConditionMinusBox, "-");
+        m_conditionDefault = addStep(kConditionDefaultBox, "");
+        m_conditionPlus = addStep(kConditionPlusBox, "+");
+        m_amountLabel =
+            tree.addLabel({0, 0, kArmyPageWidth, 15}, {}, FontId::Grey, m_page, TextAlign::Center);
+        m_amountNumber = tree.addLabel({60, 0, 60, 15}, {}, FontId::Grey, m_page, TextAlign::Center);
+        m_amountMinus = addStep({30, 0, 28, 20}, "-");
+        m_amountPlus = addStep({122, 0, 28, 20}, "+");
     }
 
     void ArmyPanel::place(UiTree& tree, int x, int y) const {
@@ -143,8 +162,11 @@ namespace kr::ui {
 
         for (const ArmyButtonSpec& spec : kArmyButtons) {
             Control& control = tree.control(button(spec.kind));
-            control.enabled = armyButtonEnabled(spec.kind, *model);
-            control.visible = model->showArmy && model->showOrders && !model->joining;
+            const bool shapes = spec.kind == ArmyButton::RotateLeft || spec.kind == ArmyButton::RotateRight ||
+                                spec.kind == ArmyButton::FewerRows || spec.kind == ArmyButton::MoreRows;
+            const bool edited = model->editFormation && shapes;
+            control.enabled = edited || armyButtonEnabled(spec.kind, *model);
+            control.visible = model->showArmy && (model->showOrders || edited) && !model->joining;
         }
         tree.control(m_conditionLabel).visible = model->showCondition;
         tree.control(m_bar).visible = model->showCondition;
@@ -158,6 +180,28 @@ namespace kr::ui {
         stack.columns = std::max(1, model->unitsPerRow);
         stack.highlight = stack.columns / 2;
         tree.control(m_count).text = std::to_string(model->memberCount);
+        for (const ControlId id : {m_conditionMinus, m_conditionDefault, m_conditionPlus}) {
+            tree.control(id).visible = model->editCondition;
+        }
+        if (model->editCondition) {
+            Control& reset = tree.control(m_conditionDefault);
+            reset.text = texts.text(model->defaultText);
+            reset.enabled = !model->atDefault;
+        }
+        for (const ControlId id : {m_amountLabel, m_amountNumber, m_amountMinus, m_amountPlus}) {
+            tree.control(id).visible = model->amount.has_value();
+        }
+        if (model->amount) {
+            const int y = model->showArmy ? kGroupAmountY : kUnitAmountY;
+            Control& caption = tree.control(m_amountLabel);
+            caption.text = texts.text(model->amountText);
+            caption.box.y = y;
+            Control& number = tree.control(m_amountNumber);
+            number.text = std::to_string(*model->amount);
+            number.box.y = y + 21;
+            tree.control(m_amountMinus).box.y = y + 18;
+            tree.control(m_amountPlus).box.y = y + 18;
+        }
     }
 
     std::optional<ArmyAction> ArmyPanel::actionOf(const UiClick& click) const noexcept {

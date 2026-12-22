@@ -1,5 +1,7 @@
 #include "game_session.hpp"
 
+#include "rally_mark.hpp"
+
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/game/pending_view.hpp>
@@ -528,65 +530,21 @@ namespace kr::game {
         m_sprites->addSprites(m_tabletSprites);
     }
 
-    // The rally flag of a selected house (economy-g4-rally-flag.md): GUI sprite 249 in the owner's colour on
-    // the rally tile centre, hanging by its pivot like a cursor mark but sorted by the tile's centre line
-    // like a world object. Any selected barracks shows it, whoever owns it, as in Remake; only a barracks has
-    // a point.
+    // Any selected barracks shows its flag, whoever owns it; only a barracks has a point.
     void GameSession::addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse) {
-        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
-        constexpr std::int32_t kScale = render::kSortKeyScale;
-        constexpr std::size_t kFlagNumber = 249;
         // A queued rally command moves the flag at once (pending_view.hpp).
         const std::optional<sim::House> pending = pendingHouse(m_world, pendingQueue(), selectedHouse);
-        const sim::House* house = pending ? &*pending : nullptr;
-        const std::span<const render::SpriteGeometry> geometry =
-            m_sprites->geometry(render::WorldArchive::Gui);
-        if (house == nullptr || !house->rallyPoint || kFlagNumber > geometry.size() ||
-            house->owner >= m_playerColors.size()) {
-            return;
+        if (pending) {
+            game::addRallyFlag(*m_sprites, terrain, *pending, m_playerColors.size());
         }
-        const render::SpriteGeometry& sprite = geometry[kFlagNumber - 1];
-        const sim::TilePos tile = *house->rallyPoint;
-        const std::int32_t centreY = tile.y * kTile + kTile / 2;
-        const std::int32_t anchorY =
-            liftedPixelY(terrain, (tile.x * kTile + kTile / 2) * kScale, centreY * kScale);
-        const std::uint32_t slot =
-            m_sprites->archiveBase(render::WorldArchive::Gui) + static_cast<std::uint32_t>(kFlagNumber - 1);
-        const render::SpriteInstance flag{
-            .x = tile.x * kTile + kTile / 2 + sprite.pivotX,
-            // Remake anchors the flag at the tile centre plus the RX pivot (KM_RenderPool.pas:531,690-691).
-            .y = anchorY + sprite.pivotY,
-            .sprite = render::spriteWithTeam(slot, static_cast<std::uint8_t>(house->owner + 1)),
-            .sortKey = centreY * kScale};
-        m_sprites->addSprites({&flag, 1});
     }
 
-    // The dotted connector from the entrance to the rally tile in the owner's colour, on the terrain under
-    // the sprites. Both ends are tile centres lifted by the terrain height there.
     void GameSession::drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
                                     sim::EntityId<sim::House> selectedHouse) {
         const std::optional<sim::House> pending = pendingHouse(m_world, pendingQueue(), selectedHouse);
-        const sim::House* house = pending ? &*pending : nullptr;
-        if (house == nullptr || !house->rallyPoint || house->owner >= m_playerColors.size()) {
-            return;
+        if (pending && pending->owner < m_playerColors.size()) {
+            game::drawRallyLine(m_terrainRenderer, camera, view, m_world, *pending,
+                                m_playerColors[pending->owner]);
         }
-        const sim::TerrainView terrain = m_world.terrainView();
-        const auto& type = m_world.houseTypes().types[house->type];
-        const data::FootprintTile entrance = data::entranceTile(type, house->x, house->y);
-        // Sprite pixels (40 a tile) of the centre, lifted, to the terrain's 32 texels a tile.
-        const auto centre = [&](std::int32_t tileX, std::int32_t tileY) {
-            constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
-            const std::int32_t x5 = (tileX * kTile + kTile / 2) * render::kSortKeyScale;
-            const std::int32_t y5 = (tileY * kTile + kTile / 2) * render::kSortKeyScale;
-            constexpr float kToTexels = static_cast<float>(render::kTileTexels) / static_cast<float>(kTile);
-            return std::array<float, 2>{static_cast<float>(x5) / render::kSortKeyScale * kToTexels,
-                                        static_cast<float>(liftedPixelY(terrain, x5, y5)) * kToTexels};
-        };
-        const data::Rgb8 color = m_playerColors[house->owner];
-        m_terrainRenderer.drawDashedLine(
-            camera, view, centre(entrance.x, entrance.y), centre(house->rallyPoint->x, house->rallyPoint->y),
-            {static_cast<float>(color.r) / 255.0F, static_cast<float>(color.g) / 255.0F,
-             static_cast<float>(color.b) / 255.0F, 1.0F});
     }
-
 }

@@ -1,5 +1,6 @@
 #include "editor_screen.hpp"
 
+#include "rally_mark.hpp"
 #include "world_view.hpp"
 
 #include <kr/content/match_assembly.hpp>
@@ -512,6 +513,7 @@ namespace kr::game {
             tool->rightClick();
         }
         if (step.press) {
+            m_column->endEdit(*m_session);
             m_strokeTool = tool;
             static_cast<void>(m_document->beginStroke());
             m_strokeTool->press(*m_session, tile, *step.press);
@@ -571,6 +573,9 @@ namespace kr::game {
     }
 
     void EditorScreen::endStroke() {
+        if (m_session) {
+            m_column->endEdit(*m_session);
+        }
         if (m_strokeTool == nullptr) {
             return;
         }
@@ -651,8 +656,15 @@ namespace kr::game {
         WorldLayers layers;
         layers.onGround = [&] {
             m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
+            if (const sim::House* house = m_column->flaggedHouse(world);
+                house != nullptr && house->owner < m_teamColors.size()) {
+                drawRallyLine(m_context.terrain, camera, view, world, *house, m_teamColors[house->owner]);
+            }
         };
         layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
+            if (const sim::House* house = m_column->flaggedHouse(world)) {
+                addRallyFlag(sprites, terrain, *house, m_teamColors.size());
+            }
             m_column->addMapSprites(*m_session, terrain, m_strokeTool == nullptr ? under : std::nullopt,
                                     sprites);
             if (tool != nullptr && under) {

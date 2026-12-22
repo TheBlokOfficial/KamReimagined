@@ -45,6 +45,11 @@ namespace kr::game {
         void escape() { m_pages.escape(); }
         // A left click on `tile` while no tool works.
         void select(EditorSession& session, sim::TilePos tile);
+        // As SelectionPage::endEdit and SelectionPage::flaggedHouse.
+        void endEdit(EditorSession& session) { m_selection.endEdit(session); }
+        [[nodiscard]] const sim::House* flaggedHouse(const sim::World& world) const {
+            return m_selection.flaggedHouse(world);
+        }
         // The flag of the selected group, as SelectionPage::selectedFlag.
         [[nodiscard]] SelectedFlag selectedFlag(const sim::World& world,
                                                 std::span<const data::Rgb8> playerColors) const {

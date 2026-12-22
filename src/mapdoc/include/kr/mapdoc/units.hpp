@@ -24,6 +24,18 @@ namespace kr::mapdoc {
     [[nodiscard]] bool canPlaceUnit(const content::MapDocument& document, const sim::World& display,
                                     sim::UnitType type, sim::TilePos tile);
 
+    // The condition a placed citizen and the members of a placed group start with.
+    [[nodiscard]] std::int32_t citizenStartCondition(const data::UnitRules& rules) noexcept;
+    [[nodiscard]] std::int32_t groupStartCondition(const data::UnitRules& rules) noexcept;
+
+    // Puts the members of group `index` into formation again around its leader, who stays: `count` of
+    // them, `columns` to a row (no more than there are members), facing `direction`, placed as
+    // placeGroup() places. More than it has may give fewer than asked for, where there is no room. False,
+    // writing nothing, for no such group, a value planGroup() refuses, when members it has would find no
+    // place, or when nothing would change. The march order stays.
+    bool reshapeGroup(Stroke& stroke, const sim::World& display, std::size_t index, sim::Direction direction,
+                      std::int32_t columns, std::int32_t count);
+
     // Places a citizen of `player`, facing south. False also for another kind of unit or no such player.
     bool placeCitizen(Stroke& stroke, const sim::World& display, std::uint8_t player, sim::UnitType type,
                       sim::TilePos tile);

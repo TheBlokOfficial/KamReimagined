@@ -27,6 +27,23 @@ namespace kr::ui {
         std::int32_t count = 0; // a row: wares held, at most kHouseLineMaxCount icons
         std::int32_t ware = -1; // a toggleable input row (armor workshop, D8): the ware id; -1 elsewhere
         bool refused = false;   // that ware is refused: the red triangle
+        // A row whose amount the player edits: a minus button, this number and a plus button before the
+        // ware row.
+        std::optional<std::uint32_t> stock{};
+    };
+
+    // The ware chosen among the store's or the barracks' cells to have its amount edited: its cell is framed
+    // and a row under the cells holds the name, the amount, a minus and a plus button.
+    struct HousePick {
+        std::optional<std::uint8_t> ware; // none: the barracks' recruit cell
+        std::string title;
+        std::uint32_t amount = 0;
+    };
+
+    // The two buttons that lower and raise one value.
+    struct StepButtons {
+        ControlId minus = kNoControl;
+        ControlId plus = kNoControl;
     };
 
     // One ware cell of the store, market and barracks pages.
@@ -171,6 +188,11 @@ namespace kr::ui {
         std::string workerHint;
         bool confirmDemolish =
             false; // the demolish confirmation replaces the body (economy-g2-build-ui.md H4)
+        // The editor's controls; a match leaves them out.
+        bool healthSteps = false;       // a minus and a plus button over the health bar
+        std::optional<HousePick> pick;  // set: the store's or the barracks' amount controls
+        std::optional<bool> flagButton; // set: the barracks' flag point button, drawn down while true
+        std::string flagText;           // its caption
     };
 
     // What a click on the page asked for.
@@ -194,7 +216,8 @@ namespace kr::ui {
         ToggleClosed,    // the worker button (D9)
         CentreHouse,     // the house's logo: the camera goes to the house
         CycleWoodcutter, // the woodcutter's mode button; the mouse button says the direction
-        WoodcutterMode   // a mode entry (slot: the mode)
+        WoodcutterMode,  // a mode entry (slot: the mode)
+        FlagPoint        // the flag point button
     };
 
     // A completed click: the order buttons also say which row's (the output slot).
@@ -228,6 +251,13 @@ namespace kr::ui {
         [[nodiscard]] ControlId page() const noexcept { return m_page; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
         [[nodiscard]] ControlId healthBar() const noexcept { return m_bar; }
+
+        [[nodiscard]] StepButtons healthSteps() const noexcept { return m_healthSteps; }
+        // Those of line index (0..kHouseLineSlots - 1) of the model, and of its pick.
+        [[nodiscard]] StepButtons lineSteps(std::size_t index) const noexcept {
+            return {m_stockRows[index].minus, m_stockRows[index].plus};
+        }
+        [[nodiscard]] StepButtons pickSteps() const noexcept { return m_pickSteps; }
 
     private:
         ControlId m_page = kNoControl;
@@ -294,6 +324,13 @@ namespace kr::ui {
             ControlId label = kNoControl;
             std::array<ControlId, 2> icons{};
         };
+        StepButtons m_healthSteps;
+        std::array<OrderRow, kHouseLineSlots> m_stockRows{}; // the edited ware rows
+        ControlId m_pickFrame = kNoControl;
+        ControlId m_pickTitle = kNoControl;
+        ControlId m_pickNumber = kNoControl;
+        StepButtons m_pickSteps;
+        ControlId m_flagButton = kNoControl;
         ControlId m_costsCaption = kNoControl;
         ControlId m_exhausted = kNoControl;
         std::array<CostRow, kHouseOrderRows> m_costs{};
