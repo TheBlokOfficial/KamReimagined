@@ -150,7 +150,6 @@ namespace kr::game {
             m_document.emplace(std::move(document), rules);
         }
         const content::OriginalMap& map = m_document->data().map;
-        m_tree.control(m_readout).text.clear(); // none of the map before is left on show
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
@@ -158,8 +157,7 @@ namespace kr::game {
         // past the last player.
         const std::uint8_t player = m_document->data().meta.defaultHuman;
         std::optional<Camera> wanted = m_context.camera;
-        m_pinnedTile.reset(); // it was on the map before
-        if (!wanted && m_context.show && m_context.show->tile && !m_session) {
+        if (!wanted && m_context.show && m_context.show->tile) {
             wanted = cameraOnTile(*m_context.show->tile);
         }
         if (!wanted && map.centerScreens[player]) {
@@ -176,7 +174,6 @@ namespace kr::game {
                                             applyChange(change);
                                             m_display->settle(); // large maps do not settle in applyChange
                                         }});
-        m_column->reset();
     }
 
     // The renderers are shared with matches, which leave their own map in them.
@@ -200,13 +197,6 @@ namespace kr::game {
         endStroke();
         m_camera.dragging = false;
         m_context.window.setCursorConfined(std::nullopt);
-    }
-
-    void EditorScreen::openEditorMap(const menu::EditorSource& source) {
-        open(source);
-        if (m_view != View::Error) {
-            onEnter();
-        }
     }
 
     void EditorScreen::showLoading(const std::string& title) {
@@ -325,7 +315,7 @@ namespace kr::game {
                 case EditorRequest::Kind::Save:
                     save(request->name);
                     break;
-                case EditorRequest::Kind::SaveAs:
+                case EditorRequest::Kind::AskName:
                     endStroke();
                     askName();
                     break;
@@ -333,9 +323,6 @@ namespace kr::game {
                     endStroke();
                     m_settings->open();
                     break;
-                case EditorRequest::Kind::Open:
-                    endStroke();
-                    return Transition::openEditorMap(request->source);
                 }
             }
             // An Esc that left the error view must not also put the tool away.
@@ -377,31 +364,25 @@ namespace kr::game {
 
     void EditorScreen::save(const std::string& name) {
         endStroke();
-        const mapdoc::EditRules rules = editRules();
-        const content::MapDocument& document = m_document->data();
-        std::filesystem::path path = m_session->mapPath;
-        std::vector<content::MapIssue> issues;
-        if (!name.empty()) {
-            const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
-            if (mapdoc::isMapNameTaken(name, dirs)) {
-                m_column->menu().refuseName(m_context.ui.texts().text(data::kTextEditorNameTaken));
-                return;
-            }
-            issues = mapdoc::saveNewMap(document, m_context.paths.mapsDir, name, rules);
-            path = m_context.paths.mapsDir / name / (name + ".krmap");
-        } else if (mapdoc::savesInPlace(path)) {
-            issues = mapdoc::saveMap(document, path, rules);
-        } else {
+        const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
+        mapdoc::SaveResult result =
+            mapdoc::saveUnder(m_document->data(), m_session->mapPath, name, dirs, editRules());
+        switch (result.status) {
+        case mapdoc::SaveResult::Status::NeedsName:
             askName();
             return;
-        }
-        if (!issues.empty()) {
-            m_column->menu().saved(); // the entry gives way to the reason
-            showFailure(data::kTextEditorSaveFailed, issues);
+        case mapdoc::SaveResult::Status::NameTaken:
+            m_column->menu().refuseName(m_context.ui.texts().text(data::kTextEditorNameTaken));
             return;
+        case mapdoc::SaveResult::Status::Failed:
+            m_column->menu().saved(); // the entry gives way to the reason
+            showFailure(data::kTextEditorSaveFailed, result.issues);
+            return;
+        case mapdoc::SaveResult::Status::Written:
+            break;
         }
-        m_context.log.log(core::LogLevel::Info, "map saved to {}", path.string());
-        m_session->mapPath = std::move(path);
+        m_context.log.log(core::LogLevel::Info, "map saved to {}", result.path.string());
+        m_session->mapPath = std::move(result.path);
         m_document->markSaved();
         m_savedMaps = true;
         m_column->menu().saved();
@@ -411,12 +392,16 @@ namespace kr::game {
     void EditorScreen::askName() {
         const data::LocalizedTexts& texts = m_context.ui.texts();
         const std::filesystem::path& current = m_session->mapPath;
+        const std::u8string stem = current.stem().u8string();
         const std::string base =
-            current.empty() ? texts.text(data::kTextEditorNewMapName) : current.stem().string();
-        const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
+            current.empty() ? texts.text(data::kTextEditorNewMapName) : std::string(stem.begin(), stem.end());
         std::string preset = base;
-        for (int suffix = 2; suffix <= kMaxNameSuffix && mapdoc::isMapNameTaken(preset, dirs); ++suffix) {
-            preset = base + " " + std::to_string(suffix);
+        // A map that may be written over keeps its name, so that confirming saves it in place.
+        if (!mapdoc::savesInPlace(current)) {
+            const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
+            for (int suffix = 2; suffix <= kMaxNameSuffix && mapdoc::isMapNameTaken(preset, dirs); ++suffix) {
+                preset = base + " " + std::to_string(suffix);
+            }
         }
         m_column->openMenu();
         m_column->menu().askName(std::move(preset), m_document->data().map.events.events.empty()

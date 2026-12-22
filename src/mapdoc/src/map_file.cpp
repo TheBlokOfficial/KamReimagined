@@ -153,6 +153,27 @@ namespace kr::mapdoc {
         return issues;
     }
 
+    SaveResult saveUnder(const content::MapDocument& document, const fs::path& mapPath, std::string_view name,
+                         std::span<const fs::path> mapDirs, const EditRules& rules) {
+        using Status = SaveResult::Status;
+        const std::u8string stem = mapPath.stem().u8string();
+        const bool inPlace =
+            savesInPlace(mapPath) && (name.empty() || name == std::string(stem.begin(), stem.end()));
+        if (!inPlace && name.empty()) {
+            return {.status = Status::NeedsName};
+        }
+        if (!inPlace && isMapNameTaken(name, mapDirs)) {
+            return {.status = Status::NameTaken};
+        }
+        std::vector<content::MapIssue> issues =
+            inPlace ? saveMap(document, mapPath, rules) : saveNewMap(document, mapDirs.front(), name, rules);
+        if (!issues.empty()) {
+            return {.status = Status::Failed, .issues = std::move(issues)};
+        }
+        // A new map is laid out as a test copy is: a folder and a file of its name.
+        return {.path = inPlace ? mapPath : tryCopyPath(mapDirs.front(), name)};
+    }
+
     std::uint8_t tryPlayer(const content::MapDocument& document, std::uint8_t active) noexcept {
         const content::MapMeta& meta = document.meta;
         if (active < meta.locations.size() && meta.locations[active].human) {

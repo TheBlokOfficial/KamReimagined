@@ -42,7 +42,7 @@ active, so it never sits on a page that replaces the tool.
 | Layers box (L; two layers: passability, grid) | toggle action | M | yes | foot; box over the map |
 | Count of [map problems](editor.md#map-problems), opens the list (F3) | readout + action | M | yes | foot |
 | Try (Ctrl+T) | action | M | from any page | foot; also on Menu |
-| Save (Ctrl+S), save as, new, open, settings, close | actions | L | no | Menu tab |
+| Save (Ctrl+S), settings, close | actions | L | no | Menu tab |
 | Map name | readout | M | yes | over the map |
 | Terrain, Town, Players, Menu; later Generator | pages | M | - | tabs |
 | Kind, Height, Deposit, Tree, Object | tools | H | - | Terrain sub-tabs |
@@ -190,15 +190,16 @@ TODO: the control for the default human has no place yet.
 
 ### Menu and pages without a tab
 
-**Menu:** the match's menu page with other texts, built by the same code (`side_menu.hpp`): the same widgets, order,
-positions under the tabs and larger gap before the last button. Buttons: "Nowa mapa", "Załaduj mapę", "Zapisz mapę",
-"Zapisz jako", "Ustawienia" and, after the gap, "Zamknij edytor"; under them the map's name and the music player (no
-game time, as the world stands still). A save or test failure takes the place of the name and the player. "Test mapy"
-is only in the foot. Settings opens the match's settings form.
+**Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
+under the tabs: "Zapisz mapę", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
+map. A save or test failure shows under the buttons. "Test mapy" is only in the foot. Settings opens the match's
+settings form.
 
-"Nowa mapa" and "Załaduj mapę" open pages under the same title: the width and height (radio lists, 32 to 256) with the
-create button, and the single-player or multiplayer list with "Załaduj" (a double click loads too). With unsaved
-changes, creating, loading and closing first ask on the match's page for leaving. Esc and the Menu tab lead back.
+"Zapisz mapę" opens the name entry under its own title. For a map that may be written over, the field holds its name and
+confirming that name saves in place; another name writes a copy, which the editor goes on with. Closing with unsaved
+changes first asks on the match's page for leaving. Esc and the Menu tab lead back.
+
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title. Not laid out here.
 

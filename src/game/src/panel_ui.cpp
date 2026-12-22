@@ -1,7 +1,6 @@
 #include "join_text.hpp"
 #include "panel_backdrop.hpp"
 #include "quit_page.hpp"
-#include "side_menu.hpp"
 
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
@@ -77,26 +76,29 @@ namespace kr::game {
         // The menu page and the quit page: sub-panels under the tab row, shown one at a time.
         m_menuRoot = m_tree.addPanel({});
         m_quitRoot = m_tree.addPanel({});
+        const auto addButton = [this](ui::ControlId parent, std::int32_t y, std::uint32_t text,
+                                      bool enabled) {
+            const ui::ControlId id =
+                m_tree.addGameButton({0, y, kMenuPageWidth, kMenuButtonHeight}, m_texts.text(text), parent);
+            m_tree.control(id).enabled = enabled;
+            return id;
+        };
+        const auto addLine = [this](ui::ControlId parent, std::int32_t y, ui::FontId font, std::string text) {
+            return m_tree.addLabel({0, y, kMenuPageWidth, kMenuLabelHeight}, std::move(text), font, parent,
+                                   ui::TextAlign::Center);
+        };
+        m_menuLoad = addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, true);
         m_loadRoot = m_tree.addPanel({});
         m_loadPage = menu::LoadSidebar(m_tree, m_loadRoot, m_texts);
+        m_menuSave = addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, true);
         m_saveRoot = m_tree.addPanel({});
         m_savePage = menu::SavePage(m_tree, m_saveRoot, m_texts);
         for (const ui::ControlId root : {m_menuRoot, m_quitRoot, m_loadRoot, m_saveRoot}) {
             m_tree.control(root).screenStone = true;
         }
-        const std::array<std::uint32_t, 3> captions{kMenuLoadText, kMenuSaveText, kMenuSettingsText};
-        const SideMenu menu = addSideMenu(m_tree, m_menuRoot, m_texts, captions, kMenuQuitText, true);
-        m_menuLoad = menu.buttons[0];
-        m_menuSave = menu.buttons[1];
-        m_menuSettings = menu.buttons[2];
-        m_tree.control(m_menuSettings).enabled = false; // attachSettings enables
-        m_menuQuit = menu.leave;
-        m_menuTime = menu.timeValue;
-        m_menuMap = menu.mapName;
-        m_trackTitle = menu.trackTitle;
-        m_trackPrevious = menu.trackPrevious;
-        m_trackNext = menu.trackNext;
-        m_menuHeight = menu.height;
+        m_menuSettings =
+            addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false); // attachSettings enables
+        m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
         m_goalsRoot = m_tree.addPanel({});
         // Positions and texts are set by setGoalRows; the slots start hidden.
         m_goalTitle = m_tree.addLabel({0, ui::kSidePageTop, kMenuPageWidth, ui::kSidePageLabelHeight},
@@ -116,13 +118,29 @@ namespace kr::game {
                 m_tree.control(id).visible = false;
             }
         }
+        addLine(m_menuRoot, kMenuTimeLabelY, ui::FontId::Outline, m_texts.text(kMenuGameTimeText));
+        m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
+        addLine(m_menuRoot, kMenuMapLabelY, ui::FontId::Outline, m_texts.text(kMenuMapText));
+        m_menuMap = addLine(m_menuRoot, kMenuMapValueY, ui::FontId::Grey, {});
+        // The music player: title, then the track name between the stone arrows.
+        addLine(m_menuRoot, kMenuTrackY, ui::FontId::Outline, m_texts.text(kMenuTrackText));
+        m_trackTitle = m_tree.addLabel({kMenuTrackArrowWidth + 3, kMenuTrackRowY + 6,
+                                        kMenuPageWidth - 2 * (kMenuTrackArrowWidth + 3), kMenuButtonHeight},
+                                       "-", ui::FontId::Grey, m_menuRoot, ui::TextAlign::Center);
+        m_tree.control(m_trackTitle).wrap = true;
+        m_trackPrevious = m_tree.addGameButton({0, kMenuTrackRowY, kMenuTrackArrowWidth, kMenuButtonHeight},
+                                               "<", m_menuRoot);
+        m_trackNext = m_tree.addGameButton(
+            {kMenuPageWidth - kMenuTrackArrowWidth, kMenuTrackRowY, kMenuTrackArrowWidth, kMenuButtonHeight},
+            ">", m_menuRoot);
+        m_tree.control(m_trackPrevious).hint = m_texts.text(kMenuTrackPreviousHintText);
+        m_tree.control(m_trackNext).hint = m_texts.text(kMenuTrackNextHintText);
         const QuitPage quit = addQuitPage(m_tree, m_quitRoot, m_texts.text(kMenuQuestionText),
                                           m_texts.text(kMenuQuitText), m_texts.text(kMenuGoBackText));
         m_quitYes = quit.yes;
         m_quitBack = quit.back;
         m_quitToEditor =
-            m_tree.addGameButton({0, kQuitBackY + ui::kSidePageButtonStep, kMenuPageWidth, kMenuButtonHeight},
-                                 m_texts.text(kReturnToEditorText), m_quitRoot);
+            addButton(m_quitRoot, kQuitBackY + ui::kSidePageButtonStep, kReturnToEditorText, true);
         m_tree.control(m_quitToEditor).visible = false;
         applyChrome();
         // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left,
@@ -630,6 +648,7 @@ namespace kr::game {
             m_settingsWindow->place(m_tree, width, height);
         }
     }
+
     void PanelUi::relayout(std::int32_t windowHeight) {
         if (windowHeight == m_height) {
             return;
@@ -643,7 +662,8 @@ namespace kr::game {
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_stats.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_ratios.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
-        const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth, m_menuHeight};
+        const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth,
+                              kMenuTrackY + kMenuTrackHeight};
         m_tree.control(m_menuRoot).box = page;
         m_tree.control(m_quitRoot).box = page;
         m_tree.control(m_goalsRoot).box = page;
@@ -802,10 +822,15 @@ namespace kr::game {
     }
 
     void PanelUi::setTrackTitle(const std::string& title) {
-        showTrackTitle(
-            m_tree, {.trackTitle = m_trackTitle, .trackPrevious = m_trackPrevious, .trackNext = m_trackNext},
-            title);
+        const std::string shown = title.empty() ? "-" : title;
+        if (m_tree.control(m_trackTitle).text != shown) {
+            m_tree.control(m_trackTitle).text = shown;
+        }
+        for (const ui::ControlId id : {m_trackTitle, m_trackPrevious, m_trackNext}) {
+            m_tree.control(id).enabled = !title.empty();
+        }
     }
+
     bool PanelUi::closeMenuPage() {
         const bool wasOpen = m_menuPage != MenuPage::None;
         m_menuPage = MenuPage::None;

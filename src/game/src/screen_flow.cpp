@@ -67,10 +67,6 @@ namespace kr::game {
             m_pending.emplace(std::move(transition.editor));
             m_stack.top().showLoading(loadingTitle);
             break;
-        case Transition::Kind::OpenEditorMap:
-            m_pending.emplace(EditorMap{std::move(transition.editor)});
-            m_stack.top().showLoading(loadingTitle);
-            break;
         case Transition::Kind::CloseEditor:
             m_stack.pop();
             if (transition.mapsSaved) {
@@ -127,8 +123,6 @@ namespace kr::game {
         m_pending.reset();
         if (const auto* opened = std::get_if<menu::EditorSource>(&pending)) {
             m_stack.push(m_actions.makeEditor(*opened)); // the editor shows its own load error
-        } else if (const auto* other = std::get_if<EditorMap>(&pending)) {
-            m_stack.top().openEditorMap(other->source);
         } else {
             launchMatch(std::move(std::get<MatchSource>(pending)));
         }
