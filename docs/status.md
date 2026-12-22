@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
-| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 0/5 | |
+| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 0/7 | |
 | Teren | [0052](decisions/0052-terrain-state.md) | 0/4 | |
 | Zależności nagłówków | | 0/1 | |
 
@@ -41,18 +41,20 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 3 | Ekrany i uruchamianie meczu | [`screen-core`](recon/phase9-recon/screen-core.md) (game): `Screen`, `ScreenStack`, `MenuScreen` i `MatchScreen` jako ekrany, testy z fałszywym ekranem; `Shell` woła `top().frame()` | 1867/740 | | | |
-| 4 | Ekrany i uruchamianie meczu | [`run-paths`](recon/phase9-recon/run-paths.md) (game): `RunPaths`, struktury opcji dla `GameSession` i `MatchScreen` | 823/202 | | | |
-| 5 | Ekrany i uruchamianie meczu | [`screen-flow`](recon/phase9-recon/screen-flow.md) (game): rodzaje `Transition`, `ScreenFlow` zastępuje dwa switche i flagi `MatchOrigin`; po 3 | 1600/853 | | | |
-| 6 | Ekrany i uruchamianie meczu | [`match-launcher`](recon/phase9-recon/match-launcher.md) (game): `MatchSource`, `Launched`, `MatchLauncher`, `MatchSaver`; po 4 i 5 | 1129/1459 | | | |
-| 7 | Ekrany i uruchamianie meczu | [`editor-entry`](recon/phase9-recon/editor-entry.md) (game/menu): przycisk w menu, strona edytora i `EditorScreen` jako zaślepki, `OpenEditor`, `PlayMap`, powrót do edytora; po 6 | 717/732 | | | |
-| 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar `PassabilityCache::update` i `TerrainRenderer::update` na mapach 256 i 1024 | 572/126 | | | |
-| 11 | Teren | [`terrain-state-core`](recon/phase9-recon/terrain-state-core.md) (sim): `TerrainState` z mutatorami, reguły przez wartość, `World` przekazuje dalej; po 2 | 1656/819 | | | |
-| 12 | Teren | [`terrain-writers-a`](recon/phase9-recon/terrain-writers-a.md) (sim): drzewa, pola, domy i plany piszą przez mutatory; po 11 | 1430/259 | | | |
-| 13 | Teren | [`terrain-writers-b`](recon/phase9-recon/terrain-writers-b.md) (sim): kopanie, wyrównywanie, komendy edycji, setup, generator; asercja `pending.empty()`; po 12 | 2969/521 | | | |
+| 3 | Ekrany i uruchamianie meczu | [`screen-core`](recon/phase9-recon/screen-core.md) (game): stos ekranów, menu i mecz jako ekrany; `Shell` woła tylko górny | 1500/650 | | | |
+| 4 | Ekrany i uruchamianie meczu | [`run-paths`](recon/phase9-recon/run-paths.md) (game): `RunPaths` i małe struktury opcji dla `GameSession` i `MatchScreen` | 823/202 | | | |
+| 5 | Ekrany i uruchamianie meczu | [`screen-flow`](recon/phase9-recon/screen-flow.md) (game): `ScreenFlow` zastępuje dwa switche i flagi powrotu; po 3 | 1400/700 | | | |
+| 6 | Ekrany i uruchamianie meczu | [`editor-page`](recon/phase9-recon/editor-page.md) (game/menu): przycisk w trybie deweloperskim, strona i ekran edytora jako zaślepki; pierwszy efekt widoczny w grze; po 5 | 900/650 | | | |
+| 7 | Ekrany i uruchamianie meczu | [`match-saver`](recon/phase9-recon/match-saver.md) (game): zapis meczu jako osobna część ekranu meczu; po 4 i 5 | 600/450 | | | |
+| 8 | Ekrany i uruchamianie meczu | [`match-launcher`](recon/phase9-recon/match-launcher.md) (game): jedno miejsce uruchamiania meczu zamiast czterech funkcji; po 7 | 1000/900 | | | |
+| 9 | Ekrany i uruchamianie meczu | [`editor-play`](recon/phase9-recon/editor-play.md) (game): szybka gra z edytora i powrót do niego, ładowanie i błąd na górnym ekranie; po 6 i 8 | 900/350 | | | |
+| 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar przechodniości i rysowania terenu na mapach 256 i 1024; na bezczynnej maszynie | 570/130 | | | |
+| 11 | Teren | [`terrain-state-core`](recon/phase9-recon/terrain-state-core.md) (sim): `TerrainState` z mutatorami, `World` przekazuje dalej | 1500/820 | | | |
+| 12 | Teren | [`terrain-writers-a`](recon/phase9-recon/terrain-writers-a.md) (sim): drzewa, pola, domy i plany piszą przez mutatory; po 11 | 1250/110 | | | |
+| 13 | Teren | [`terrain-writers-b`](recon/phase9-recon/terrain-writers-b.md) (sim): reszta zapisów `World` i usunięcie starej ewidencji zmian; po 12 | 1250/180 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
 
-Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Plasterki terenu (10–13) mogą iść równolegle z ekranami (3–7).
+Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa równoległe tory: ekrany (3–9) i teren (10–13), każdy w swoim slocie; wspólny jest tylko `tests/CMakeLists.txt`.
 
 ## Audyt
 

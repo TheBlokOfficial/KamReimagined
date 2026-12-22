@@ -1,108 +1,88 @@
 # terrain-measure
 
-Mapping pinned to main `4638fcc1eb75dca6df41e223bd3317a3182fe16f`. Scope follows the corrected [terrain-state design](../../design/terrain-state.md), [W1](../../design/core-split.md) and [ADR-0052](../../decisions/0052-terrain-state.md).
+**Goal.** Time `PassabilityCache::update` on a 3x3 rect and `TerrainRenderer::update` over the full map, at map sizes
+256 and 1024, before the terrain slices. Record the numbers in the design note.
 
-## Ordered specification and acceptance
+**Depends on.** Nothing. Run it with no other builds or heavy processes on the machine, since they skew the times.
+Design: [terrain-state.md](../../design/terrain-state.md), paragraph "Unverified".
 
-Queue row 10. Run as the baseline performance slice before the terrain owner or writer migrations. It can run independently of unrelated UI and app seams.
+**Files to change.** `tests/sim/road_route_test.cpp`, `tests/render/terrain_gpu_test.cpp`,
+`docs/design/terrain-state.md`. No production code, no CMake change.
 
-| Order | Requirement and acceptance |
-|---|---|
-| 1 | Extend the existing relabel benchmark with square 256 and 1024 tile maps. Build initial caches outside timed intervals. Sample an unchanged 3×3 tile rect and require `update` to return false. Sample the identical rect while toggling the centre of a one-tile-wide road linking two WalkRoad regions between `Road` and `None`. Require true and check the WalkRoad bit changes and the two regions split/join on each sample. Keep the edit, debug assertions and sampling setup outside the measured interval. |
-| 2 | Measure `TerrainRenderer::update` on an initialized GL test fixture over full vertex bounds `{0,0,n+1,n+1}` at both sizes. Drive `Height | Kind | Overlay` with changed data so it uploads heights and refreshes appearance and overlay, while keeping dimensions unchanged to avoid the `setTerrain` fallback. Create GL context, terrain, synthetic style, textures and baseline outside timing. Reuse the GPU test fixture and record call time; if measuring GPU completion separately, synchronize before and after each sample and label it separately from call time. No pixel test is required. |
-| 3 | Report two sizes × changed/unchanged cache and two sizes × full renderer. Record release configuration, map pattern, rect and masks, sample count and statistic, machine/GPU and units. A skipped GL context leaves the renderer column unmeasured. Use the approximate 4 ms decision threshold from the design, with separate timings for cache and renderer. Editor stroke policy is a downstream decision. |
+**Public signatures to add.** None.
 
-Use `tools/check.ps1 -Config release -Full -Filter '<the two benchmark names>'`. The current `[.benchmark]` case is hidden from normal Catch2 discovery; use a discoverable opt-in `[slow][benchmark]` sim case and the existing GPU label for the renderer case. CTest output/log files supply measurements after the check completes. The quick suite still excludes slow/GPU timing. Do not add a timing-based pass/fail threshold. Source of requirements is [terrain-state.md](../../design/terrain-state.md) “Unverified” and row 10 in [status.md](../../status.md).
+**Write sites this slice moves.** None.
 
-## Read and write size
+## Steps
 
-Proposed status size **572/126**. 118 verbatim excerpt lines below. 572 additional unique pinned source lines. Each pinned line counts once per slice and excerpts are subtracted. At 24 tokens per source/read/write line plus the contract’s fixed 40k, the estimate is **59.6k tokens** versus 150k. Keep this cut intact.
+1. In `road_route_test.cpp` add `TEST_CASE("PassabilityCache update time on a 3x3 rect", "[sim][slow][benchmark]")`.
+   For sizes 256 and 1024: a flat grass map with a one-tile-wide road along row `y = n/2`, across the whole width. Build
+   the cache with `rebuild` outside timing. Rect: `{n/2-1, n/2-1, n/2+2, n/2+2}`. 20 samples of each:
+   - unchanged: `update` without an edit, require false;
+   - changed: toggle the overlay of tile `(n/2, n/2)` between `Road` and `None`, then `update`, require true. After each
+     sample check that `walkConnectAt(n/2-2, n/2, Passability::WalkRoad)` and the same at `n/2+2` differ with the road
+     cut and are equal with it restored.
+   Only the `update` call is timed; the edit and the checks are outside.
+2. In `terrain_gpu_test.cpp` add
+   `TEST_CASE("TerrainRenderer update time on a full map", "[render][gpu][benchmark]")`. Set up as the excerpt below
+   (window, synthetic tileset and style, `setTerrain` on a bare `Terrain(n, n)`, sizes 256 and 1024), outside timing.
+   20 samples: change one vertex height, one vertex kind and one tile's road overlay (different values each sample), then
+   call `update(terrain.view(), dirty)` with
+   `dirty{.rect = {0, 0, n+1, n+1}, .mask = Height | Kind | Overlay}`. Call `glFinish()` before starting the clock.
+   Record two times: the call alone, and the call plus a following `glFinish()`. No pixel check.
+3. Each case prints with `std::cout` the median per size and variant, in ms. No timing threshold passes or fails a test.
+4. Run:
 
-| Additional file | Pinned lines or new section | Lines |
-|---|---|---:|
-| `src/sim/src/walk_connect.cpp` | 18–107 | 90 |
-| `tests/sim/road_route_test.cpp` | 1–47, 230–248 | 66 |
-| `src/render/src/terrain_renderer.cpp` | 422–450 | 29 |
-| `tests/render/terrain_gpu_test.cpp` | 1–53, 330–366 | 90 |
-| `src/sim/include/kr/sim/walk_connect.hpp` | 56–110 | 55 |
-| `src/sim/src/passability.cpp` | 167–224 | 58 |
-| `tests/render/gpu_test_support.hpp` | 1–76 | 76 |
-| `tests/CMakeLists.txt` | 104–152, 181–193 | 62 |
-| `cmake/KrTests.cmake` | 9–24 | 16 |
-| `tools/check.ps1` | 11–29, 99–109 | 30 |
-
-| **Total** | | **572** |
-
-| Implementation write target | Estimated lines |
-|---|---:|
-| `tests/sim/road_route_test.cpp` | 46 |
-| `tests/render/terrain_gpu_test.cpp` | 50 |
-| `docs/recon/phase9-recon/terrain-measure-results.md (implementation result)` | 30 |
-| **Total** | **126** |
-
-## Pinned excerpts
-
-### `src/sim/src/walk_connect.cpp:108–145`
-
-```cpp
-    bool PassabilityCache::update(const Terrain& terrain, const PassabilityRules& rules, TileRect rect,
-                                  HeightScale scale) {
-        assert(terrain.width() == m_width && terrain.height() == m_height);
-        bool changed = false;
-        for (std::int32_t y = std::max(rect.y0, 0); y < std::min(rect.y1, m_height); ++y) {
-            for (std::int32_t x = std::max(rect.x0, 0); x < std::min(rect.x1, m_width); ++x) {
-                changed = recomputeTile(terrain, rules, x, y, scale) || changed;
-            }
-        }
-        // A local relabel (as the Remake tries) would save little on our map sizes and risk ids that differ
-        // from a rebuild.
-        if (changed) {
-            relabel();
-        }
-        return changed;
-    }
-
-    bool PassabilityCache::recomputeTile(const Terrain& terrain, const PassabilityRules& rules,
-                                         std::int32_t x, std::int32_t y, HeightScale scale) {
-        const std::size_t tile = index(x, y);
-        TileSurroundings surroundings = tileSurroundings(terrain, x, y, scale);
-        surroundings.cropField = m_cropField[tile] != 0;
-        const PassabilityMask flags = computePassability(surroundings, rules);
-        const std::uint8_t diagonal = rules.diagonalBlocked(terrain.objectAt(x, y)) ? 1 : 0;
-        const bool changed = flags != m_flags[tile] || diagonal != m_diagonalBlocked[tile];
-        m_flags[tile] = flags;
-        m_diagonalBlocked[tile] = diagonal;
-        return changed;
-    }
-
-    void PassabilityCache::relabel() {
-        for (std::size_t passability = 0; passability < kPassabilityCount; ++passability) {
-            m_areas[passability].resize(m_flags.size());
-            m_areaCounts[passability] =
-                labelWalkConnect(m_width, m_height, m_flags, static_cast<Passability>(passability),
-                                 m_diagonalBlocked, m_areas[passability]);
-        }
-    }
+```
+tools/check.ps1 -Config release -Full -Filter 'PassabilityCache update time|TerrainRenderer update time'
 ```
 
-### `tests/sim/road_route_test.cpp:203–229`
+   The output of passing tests is in `build/release/Testing/Temporary/LastTest.log`, not in the log `check.ps1` names.
+5. In `docs/design/terrain-state.md`, in the "Unverified" paragraph, replace the sentences that ask for these
+   measurements with the results: release build, map pattern, rect and mask, 20 samples, median in ms, machine and GPU,
+   and which side of about 4 ms each falls on (cache and renderer separately). Keep the rule that follows from the 4 ms
+   threshold. If the GL context is skipped, the renderer times stay marked unmeasured.
+
+## Tests
+
+The two new cases are the whole test work. The command of step 4 must report 0 skipped; then `tools/check.ps1` must
+pass. No golden file is touched.
+
+## Done when
+
+Both commands pass and the design note holds the four cache times and the four renderer times (or says the renderer
+is unmeasured and why).
+
+## Excerpts
+
+`src/sim/src/walk_connect.cpp:108-145` (what `update` costs: the rect recompute, then a whole-map relabel on change):
 
 ```cpp
-// Run as `kr_sim_tests "[.benchmark]"`; prints the time of a whole-map relabel (PassabilityCache::update
-// with a changed tile) on 1024 x 1024 and of the WalkRoad pass alone.
+bool PassabilityCache::update(const Terrain& terrain, const PassabilityRules& rules, TileRect rect,
+                              HeightScale scale) {
+    assert(terrain.width() == m_width && terrain.height() == m_height);
+    bool changed = false;
+    for (std::int32_t y = std::max(rect.y0, 0); y < std::min(rect.y1, m_height); ++y) {
+        for (std::int32_t x = std::max(rect.x0, 0); x < std::min(rect.x1, m_width); ++x) {
+            changed = recomputeTile(terrain, rules, x, y, scale) || changed;
+        }
+    }
+    // A local relabel (as the Remake tries) would save little on our map sizes and risk ids that differ
+    // from a rebuild.
+    if (changed) {
+        relabel();
+    }
+    return changed;
+}
+```
+
+`tests/sim/road_route_test.cpp:203-228` (existing hidden benchmark; reuse its clock code and `passabilityRules()`):
+
+```cpp
 TEST_CASE("Whole-map relabel time with the WalkRoad passability", "[.benchmark]") {
     using Clock = std::chrono::steady_clock;
     constexpr std::int32_t kSize = 1024;
-    for (const bool roads : {false, true}) {
-        Terrain terrain(kSize, kSize);
-        if (roads) {
-            for (std::int32_t line = 32; line < kSize; line += 64) {
-                for (std::int32_t i = 0; i < kSize; ++i) {
-                    terrain.setTileOverlay(i, line, TileOverlay::Road);
-                    terrain.setTileOverlay(line, i, TileOverlay::Road);
-                }
-            }
-        }
+    ...
         kr::sim::PassabilityCache cache;
         cache.rebuild(terrain, passabilityRules());
 
@@ -114,68 +94,25 @@ TEST_CASE("Whole-map relabel time with the WalkRoad passability", "[.benchmark]"
         }
         const double updateMs =
             std::chrono::duration<double, std::milli>(Clock::now() - start).count() / kRepeats;
-
 ```
 
-### `src/render/src/terrain_renderer.cpp:461–489`
+`tests/render/terrain_gpu_test.cpp:299-309` (setup; `syntheticTileset` and `syntheticStyle` are in the same file, GL
+functions come with `gpu_test_support.hpp`):
 
 ```cpp
-    void TerrainRenderer::update(const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
-        Impl& impl = *m_impl;
-        if (view.width != impl.width || view.height != impl.height) {
-            setTerrain(view, impl.mapSeed); // a saved look of the old size no longer fits
-            return;
-        }
-        if (dirty.empty()) {
-            return;
-        }
-        // Light is derived in the shader from the height texture, so only the changed heights are uploaded;
-        // the neighbours' light follows automatically.
-        if (hasAny(dirty.mask, sim::TerrainDirtyMask::Height)) {
-            impl.uploadHeights(view, dirty.rect);
-        }
-        // A vertex is a corner of the 4 tiles around it: tiles [x0 - 1, x1) x [y0 - 1, y1).
-        // A field's ground replaces its tile's whole look, so a field change needs the tile's look again;
-        // so does an overlay change, which may lay or lift the wine soil.
-        if (hasAny(dirty.mask, sim::TerrainDirtyMask::Kind | sim::TerrainDirtyMask::Field |
-                                   sim::TerrainDirtyMask::Deposit) ||
-            (impl.wineSoilTile && hasAny(dirty.mask, sim::TerrainDirtyMask::Overlay))) {
-            impl.refreshAppearance(view,
-                                   {dirty.rect.x0 - 1, dirty.rect.y0 - 1, dirty.rect.x1, dirty.rect.y1});
-        } else if (hasAny(dirty.mask, sim::TerrainDirtyMask::Overlay)) {
-            // The appearance refresh above covers the overlays too; a road's picture depends on its 4
-            // neighbours, so the ring around the tiles changes with them.
-            impl.refreshOverlays(
-                view, {dirty.rect.x0 - 2, dirty.rect.y0 - 2, dirty.rect.x1 + 1, dirty.rect.y1 + 1});
-        }
-    }
-```
-
-### `tests/render/terrain_gpu_test.cpp:304–327`
-
-```cpp
-
-    constexpr std::uint64_t kSeed = 1; // a fixed match seed
-    kr::sim::World world(Terrain(12, 10), kSeed);
+TEST_CASE("update() with dirty rectangles gives the same picture as a full upload", "[render][gpu]") {
+    auto window = createWindowOrSkip();
+    OffscreenTarget target(kViewport);
+    REQUIRE(target.complete());
+    const auto tileset = syntheticTileset();
+    ...
     TerrainRenderer incremental = createRenderer(tileset, syntheticStyle());
     incremental.setTerrain(world.terrainView(), 9);
-
-    for (std::int32_t y = 3; y <= 6; ++y) {
-        for (std::int32_t x = 4; x <= 7; ++x) {
-            world.enqueue(kr::sim::SetVertexHeight{x, y, spikyHeight(x, y)});
-        }
-    }
-    world.tick();
-    incremental.update(world.terrainView(), world.lastTerrainDirty());
-    world.enqueue(kr::sim::SetVertexKind{2, 7, TerrainKind::Moss});
-    world.enqueue(kr::sim::SetVertexKind{9, 2, TerrainKind::PaleGrass});
-    world.enqueue(kr::sim::SetVertexKind{10, 2, TerrainKind::PaleGrass});
-    world.tick();
-    incremental.update(world.terrainView(), world.lastTerrainDirty());
-
-    TerrainRenderer full = createRenderer(tileset, syntheticStyle());
-    full.setTerrain(world.terrainView(), 9);
-
-    for (const float texelScale : {1.0F, 1.25F, 2.0F}) {
-        const TerrainCamera camera = cameraAt(6.0F, 5.0F, texelScale);
 ```
+
+`src/render/src/terrain_renderer.cpp:461-489`: `update` falls back to `setTerrain` when the size differs, so keep the
+size; `Height` uploads heights, `Kind` refreshes the appearance over the rect (which covers the overlays).
+
+## Size
+
+About 570 lines read, 130 written.

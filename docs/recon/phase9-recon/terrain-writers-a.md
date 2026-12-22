@@ -1,459 +1,134 @@
 # terrain-writers-a
 
-Mapping pinned to main `4638fcc1eb75dca6df41e223bd3317a3182fe16f`. Scope follows the corrected [terrain-state design](../../design/terrain-state.md), [W1](../../design/core-split.md) and [ADR-0052](../../decisions/0052-terrain-state.md).
+**Goal.** The tree, field, road, house and plan writers of `World` write terrain through `TerrainState` mutators instead
+of the migration seam, with the same hash, save bytes, logistics marks and passability at every step.
 
-## Ordered specification and acceptance
+**Depends on.** terrain-state-core (`TerrainState`, its seam and `tests/sim/terrain_state_test.cpp` are on main).
+The terrain guard tests (`tests/content/terrain_invariants.hpp`, scenario `local/terrain_work`) are on main.
+Design: [terrain-state](../../design/terrain-state.md), [ADR-0052](../../decisions/0052-terrain-state.md).
+terrain-writers-b follows this slice.
 
-Queue row 12, after terrain-state-core. This cut moves the field, tree, house and plan writer families together because field and house callers share overlay and immediate-refresh paths. Flattening and house-site dig stay on the migration bridge until B.
+**Files to change.**
 
-`P` indicates pending plus report. `R` indicates report only, `I` an immediate cache refresh at that existing call site, and `probe` validation with no committed effect.
+- `src/sim/src/`: `tree_growth.cpp`, `field_growth.cpp`, `world_fields.cpp`, `build_field.cpp`, `world_houses.cpp`,
+  `plan.cpp`, `world.cpp` (three calls)
+- `src/sim/include/kr/sim/world.hpp`
 
-| Order | Writer and exact disposition |
+**Public signatures to add.** None. Private `World` declarations become:
+
+```cpp
+[[nodiscard]] bool fieldAllowed(const FieldEntry& entry,
+                                std::optional<std::uint8_t> object = std::nullopt) const noexcept;
+void growTrees();
+void updateFallingTrees();
+void growFields();
+void setTreeObject(std::uint32_t tile, std::uint8_t object) noexcept;
+```
+
+`setTileOverlay`, `refreshFieldWork`, `setField` and `flattenSiteTile` keep their signatures.
+
+**Size.** About 1250 lines to read, 110 to write.
+
+## Mutators used
+
+All are declared by core; this slice adds none. "Pending" reaches the report through `settle()` at the end of the tick
+and marks logistics; "report only" does neither. A mutator does nothing on an equal value, except `markField`.
+
+| Call on `m_terrainState` | Effect |
 |---|---|
-| 1 | `setTreeObject` and its calls from growth, felling (stump), planting (sapling), falling-tree cleanup, `placeField` and field-stage growth: on a changed value compare both `allBlocked` and `diagonalBlocked` before/after. Only a flag change is P Object. A sapling or other sprite with equal flags changes storage/journal and produces no Object dirty bit. Do not classify by object ID or force all Object mutations through the tree predicate. |
-| 2 | `insertMissionField` pre-checks the actual imported object and delegates to `placeField`. The temporary stage-object write/restore in `placeField` is a probe. Pass the prospective object into validation or use an equivalent side-effect-free check; keep save/load `fieldAllowed` checking the live object. Rejection leaves terrain, cache, journals and both rects untouched. Successful placement applies the object via the conditional tree path. `setField`: update registry/journal and wheel, set crop cache input, then unconditionally P Field including an identical mature crop. Growth P Field only at the existing stage-change branch, with a matching first-before journal. |
-| 3 | `setTileOverlay` is P Overlay only for changes. Corn locks/unlocks R Lock; early crop removal and committed corn stage object R Object, followed by I as shown. Wine lock/unlock R Lock, final crop object R Object; its overlays remain P Overlay and field registry write P Field. Road lock/unlock R Lock, crop/object clearing and `killObjectsByRoad` R Object; removal from field registry P Field only when found, with journal and crop input false. Release of a dropped work task R Lock + I. Preserve each `refreshFieldWork` call and its existing explicit logistics mark; `roadRect` is half-open `{x-1,y-1,x+3,y+3}`, covering the neighbouring objects cleared by the road. |
-| 4 | Built house footprints R Lock + I over `planRect`, followed by the existing logistics mark; completion’s corner object clearing R Object + I on the original corner rect. First Stone footprint lock R Lock + I on plan rect without a logistics mark in that path. Destroyed footprint/ruin locks R Lock, rubble R Object and changed entrance/ground overlays P Overlay. Keep destruction’s early explicit logistics mark and its I refresh over the original footprint after the edits. Plan fencing R Lock + I over the same plan rect, then existing explicit logistics mark. |
-| 5 | Keep timing when R/I coexists with P. Tree and crop growth run before units, and a field or house update may add pending itself before its immediate refresh. Do not clear, widen, settle or otherwise consume unrelated pending on I; preserve the order of overlays, crop inputs, object edits, lock changes, cache calls and logistics marks inside each unit/house step. Remove these families’ raw write escape usages, leaving dig/edit paths on the private bridge until B. |
+| `setTreeObject(x, y, object)` | stores; pending Object only when `allBlocked` or `diagonalBlocked` differs, else no mark |
+| `setObject(x, y, object)` | report-only Object; needs a `settleNow` afterwards |
+| `setLock(x, y, lock)` | report-only Lock |
+| `setOverlay(x, y, overlay)` | pending Overlay |
+| `setCropField(tile, crop)` | cache input, no mark |
+| `markField(x, y)` | pending Field, always |
+| `settleNow(rect)` | updates the cache over the `TileRect` at once; pending and report untouched |
 
-Check the saved logistics flag for an identical mature crop with clean pre-setup logistics, and a first Stone hit with no unrelated edits. Verify object flags unchanged vs changed, a rejected placement whose proposed object really differs and a mixed deferred/immediate path against a rebuilt cache with the same crop indices. Keep the live journal order and stable earliest-before fog semantics in `World::rememberChangedTiles` (including existing end-of-tick drains). Existing rectangle tests may add expected report-only bits only on actual writes. Road step 1 (Lock) is distinct from step 2 (Dig1), so preserve the assertions on unchanged timings. Use the mapped pre-W1 hash and save fixtures, run relevant terrain/field/tree/build/house/save tests via the check script, then the quick suite. Use scenarios for behavior their vocabulary expresses; the save windows, dirty masks and probe are lower-level regression checks.
+## Write sites
 
-## Read and write size
+Line numbers are those of main before core. Core shifts them and renames the calls: `m_terrain.set...` reads
+`m_terrainState.legacyTerrain().set...`, `m_passability.update/setCropField` reads
+`m_terrainState.legacyPassability()...`, `m_tickDirty` reads `m_terrainState.legacyPending()`, and reads use
+`terrain()`. Find each site by its function and arguments. Paths are under `src/sim/src/`.
 
-Proposed status size **1430/259**. 296 verbatim excerpt lines below. 1055 additional unique pinned source lines, plus 375 estimated lines for predecessor code introduced after the pin. Each pinned line counts once per slice and excerpts are subtracted. At 24 tokens per source/read/write line plus the contract’s fixed 40k, the estimate is **87.6k tokens** versus 150k. Keep this cut intact.
+| Site | Today | Replacement |
+|---|---|---|
+| `tree_growth.cpp:151-164` `setTreeObject` body | equal check, object write, Object mark when a block flag differs | two-line wrapper over `m_terrainState.setTreeObject` |
+| `tree_growth.cpp:170`, `:188`, `:209`, `:230` | pass `dirty` or `m_tickDirty` | drop the argument |
+| `tree_growth.cpp:166`, `:215` | `growTrees(TerrainDirty&)`, `updateFallingTrees(TerrainDirty&)` | drop the parameter and the lambda capture of `dirty` |
+| `field_growth.cpp:39`, `:61` | `growFields(TerrainDirty&)`, passes `dirty` | drop both |
+| `field_growth.cpp:65-66` | `dirty.include(..., Field)` | `markField(x, y)`, keeping the `width` local |
+| `world.cpp:991`, `:992`, `:994` | `updateFallingTrees(dirty)`, `growTrees(dirty)`, `growFields(dirty)` | no arguments; the `dirty` local at `:990` stays (the command dispatch still uses it) |
+| `world_fields.cpp:103-105` | writes the stage object, probes `fieldAllowed`, writes it back | `const bool allowed = fieldAllowed(entry, object);` |
+| `world_fields.cpp:109` | `setTreeObject(entry.tile, object, m_tickDirty)` | `setTreeObject(entry.tile, object)` |
+| `world_fields.cpp:127` | `m_passability.setCropField(entry.tile, true)` | `setCropField(entry.tile, true)` |
+| `world_fields.cpp:130-131` | `m_tickDirty.include(..., Field)` | `markField(x, y)` |
+| `build_field.cpp:68` `refreshFieldWork` | `m_passability.update(..., roadRect(tile))` | `settleNow(roadRect(tile))`; `markLogisticsDirty()` stays |
+| `build_field.cpp:72-79` `setTileOverlay` | equal check, overlay write, Overlay mark | body is `m_terrainState.setOverlay(tile.x, tile.y, overlay);` |
+| `build_field.cpp:85`, `:118`, `:142`, `:172`, `:214`, `:263`, `:282` | `setTileLock` | `setLock` |
+| `build_field.cpp:96`, `:112`, `:167`, `:246`, `:305` | `setTileObject` | `setObject` |
+| `build_field.cpp:253` | `m_passability.setCropField(index, false)` | `setCropField(index, false)` |
+| `build_field.cpp:254` | `m_tickDirty.include(..., Field)` | `markField(tile.x, tile.y)` |
+| `world_houses.cpp:60`, `:426`, `:542` | `setTileLock` | `setLock` |
+| `world_houses.cpp:62`, `:118`, `:428`, `:566` | `m_passability.update(..., rect)` | `settleNow(sameRect)` |
+| `world_houses.cpp:117`, `:551` | `setTileObject` | `setObject` |
+| `plan.cpp:315` | `setTileLock` | `setLock` |
+| `plan.cpp:320` | `m_passability.update(..., rect)` | `settleNow(sameRect)` |
 
-| Additional file | Pinned lines or new section | Lines |
-|---|---|---:|
-| `src/sim/src/tree_growth.cpp` | 130–150, 173–186, 191–203, 210–227, 232–234 | 69 |
-| `src/sim/src/field_growth.cpp` | 16–54, 68–72 | 44 |
-| `src/sim/src/world_fields.cpp` | 37–95, 172–224 | 112 |
-| `src/sim/src/build_field.cpp` | 36–66, 80–83, 88–92, 120–139, 158–164, 174–209, 223–241, 266–275, 308–323 | 148 |
-| `src/sim/src/world_houses.cpp` | 48–54, 70–113, 125–135, 429–535, 567–616 | 219 |
-| `src/sim/src/plan.cpp` | 278–309, 323–329 | 39 |
-| `src/sim/include/kr/sim/world.hpp` | 280–299, 927–949 | 43 |
-| `src/sim/src/world.cpp` | 975–1004, 1033–1067 | 65 |
-| `src/sim/src/passability.cpp` | 138–146, 167–195 | 38 |
-| `src/sim/src/animal_steer.cpp` | 162–172 | 11 |
-| `src/sim/src/build_task.cpp` | 105–139 | 35 |
-| `src/sim/src/terrain.cpp` | 52–95 | 44 |
-| `src/sim/src/terrain_flatten.cpp` | 117–124 | 8 |
-| `tests/sim/road_task_test.cpp` | 121–170 | 50 |
-| `tests/sim/world_save_test.cpp` | 475–552 | 78 |
-| `tests/sim/state_archive_test.cpp` | 114–165 | 52 |
-| src/sim/include/kr/sim/terrain_state.hpp (core API) | Predecessor implementation estimate | 100 |
-| src/sim/src/terrain_state.cpp (core mutators and lifecycle) | Predecessor implementation estimate | 145 |
-| tests/sim/terrain_state_test.cpp (core cases) | Predecessor implementation estimate | 130 |
-| **Total** | | **1430** |
+Every `setObject` above is already followed by a cache refresh (`build_field.cpp:112` by the one at `:119`,
+`:305` by the one at `:264`). Add none.
 
-| Implementation write target | Estimated lines |
-|---|---:|
-| `src/sim/src/tree_growth.cpp` | 22 |
-| `src/sim/src/field_growth.cpp` | 13 |
-| `src/sim/src/world_fields.cpp` | 39 |
-| `src/sim/src/build_field.cpp` | 28 |
-| `src/sim/src/world_houses.cpp` | 22 |
-| `src/sim/src/plan.cpp` | 8 |
-| `src/sim/include/kr/sim/world.hpp` | 9 |
-| `src/sim/src/world.cpp` | 10 |
-| `tests/sim/world_save_test.cpp` | 55 |
-| `tests/sim/terrain_state_test.cpp` | 43 |
-| `tests/sim/road_task_test.cpp` | 10 |
-| **Total** | **259** |
-
-## Pinned excerpts
-
-### `src/sim/src/tree_growth.cpp:151–172`
+The probe being replaced (`world_fields.cpp:101-108`):
 
 ```cpp
-    void World::setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept {
-        const auto x = static_cast<std::int32_t>(tile % static_cast<std::uint32_t>(m_terrain.width()));
-        const auto y = static_cast<std::int32_t>(tile / static_cast<std::uint32_t>(m_terrain.width()));
-        const std::uint8_t before = m_terrain.objectAt(x, y);
-        if (object == before) {
-            return;
-        }
-        m_terrain.setTileObject(x, y, object);
-        // Only a passability change costs the cache an update (and a whole-map relabel).
-        if (m_passabilityRules.allBlocked(before) != m_passabilityRules.allBlocked(object) ||
-            m_passabilityRules.diagonalBlocked(before) != m_passabilityRules.diagonalBlocked(object)) {
-            dirty.include(x, y, TerrainDirtyMask::Object);
-        }
-    }
-
-    void World::growTrees(TerrainDirty& dirty) {
-        std::erase_if(m_growthWheel[m_tick % kTreeGrowthPeriod], [this, &dirty](std::uint32_t tile) {
-            const auto tree = std::ranges::lower_bound(m_trees, tile, {}, &TreeAge::tile);
-            ++tree->age;
-            setTreeObject(tile, m_treeRules.grownObject(m_terrain.objects()[tile], tree->age), dirty);
-            return tree->age >= m_treeRules.fullAge();
-        });
+const std::uint8_t before = m_terrain.objectAt(tile.x, tile.y);
+const std::uint8_t object = stages[*stage].keepObject ? before : stages[*stage].object;
+m_terrain.setTileObject(tile.x, tile.y, object);
+const bool allowed = fieldAllowed(entry);
+m_terrain.setTileObject(tile.x, tile.y, before);
 ```
 
-### `src/sim/src/tree_growth.cpp:187–190`
+In `fieldAllowed` (`world_fields.cpp:37-56`) only the object read at `:50` changes: the local becomes
+`const std::uint8_t seen = object.value_or(terrain().objectAt(x, y));` and the two later uses read `seen`.
+`insertMissionField` (`:80`) and the load check (`world_save.cpp:350`) pass no object, so they check the live one.
+`before` stays: a `keepObject` stage takes its object from it.
 
-```cpp
-        m_trees.erase(tree);
-        setTreeObject(index, felling.stump, m_tickDirty);
-        m_fallingTrees.push_back(
-            {.tile = index, .dueTick = m_tick + felling.fallTicks, .stump = felling.stump});
+## Steps
+
+1. Trees: `setTreeObject` wrapper, drop the `TerrainDirty&` parameters and arguments (`world.hpp:934-943`).
+2. Fields: `fieldAllowed` argument, `setField`, `growFields`.
+3. Build work: `refreshFieldWork`, `setTileOverlay`, then the lock, object, crop and Field sites.
+4. Houses and plan fencing.
+5. Keep the order of writes, cache calls and `markLogisticsDirty` inside each step. `settleNow` must not be replaced by
+   `settle`: unrelated pending from earlier in the tick stays pending.
+6. Comments in every function touched follow the CLAUDE.md comment rules (no document references, no bare "as in KaM
+   Remake").
+7. Run the tests, then search the six writer files: no `legacy` call remains except what
+   `digStone`, `digOre`, flattening, house-site dig and the commands use (none of those files are in this slice).
+
+## Tests
+
+No test change. The case "Replacing a ripe field marks logistics even when the field is unchanged" in
+`tests/sim/world_save_test.cpp` already calls `finishSetup()` after its checks and compares the save. Do not add an
+earlier call: it would stop the case testing the saved flag while the mark is pending.
+
+Stay green and unedited: every case the first command below matches; `world_test.cpp:34-139`;
+`road_task_test.cpp:144`; `state_archive_test.cpp:114-165`; `terrain_appearance_test.cpp:486`.
+
+Golden files, never regenerated: `tests/content/mission_golden_hashes.hpp` ("a real mission runs alike twice and across
+a mid-run save and load", `[kam][slow]`), `tests/content/terrain_edit_golden_hashes.hpp` ("local terrain edits preserve
+the world trace across a save", `[game][scenario][determinism]`), `KR_TEST_SAVES_DIR/terrain_setup_v94.bin` ("Both
+terrain setup windows preserve the tick-zero world bytes", `[sim][save][terrain]`).
+
+Run both; the first must report 0 skipped:
+
+```powershell
+tools/check.ps1 -Full -Filter 'real mission runs alike|campaign mission with AI|local terrain edits|local terrain work|terrain setup windows|Replacing a ripe field|rejected field probe|world save layout'
+tools/check.ps1
 ```
 
-### `src/sim/src/tree_growth.cpp:204–209`
+## Done when
 
-```cpp
-        m_trees.insert(tree, {.tile = index, .age = m_treeRules.plantAge()});
-        if (m_treeRules.plantAge() < m_treeRules.fullAge()) {
-            auto& bucket = m_growthWheel[index % kTreeGrowthPeriod];
-            bucket.insert(std::ranges::lower_bound(bucket, index), index);
-        }
-        setTreeObject(index, sapling, m_tickDirty);
-```
-
-### `src/sim/src/tree_growth.cpp:228–231`
-
-```cpp
-            if (m_terrain.objects()[falling.tile] == falling.stump &&
-                (entranceAt({x - 1, y - 1}) || entranceAt({x, y - 1}))) {
-                setTreeObject(falling.tile, Terrain::kNoObject, dirty);
-            }
-```
-
-### `src/sim/src/field_growth.cpp:55–67`
-
-```cpp
-            if (const std::optional<std::size_t> after =
-                    data::fieldStageIndex(stages, field->age, field->stubble);
-                after && after != before) {
-                // Journalled like setField, so a hand that does not see the tile remembers the old stage.
-                m_fieldWrites.emplace_back(tile, old);
-                if (!stages[*after].keepObject) {
-                    setTreeObject(tile, stages[*after].object, dirty);
-                }
-                // The renderer draws a field's ground from the registry.
-                const auto width = static_cast<std::uint32_t>(m_terrain.width());
-                dirty.include(static_cast<std::int32_t>(tile % width),
-                              static_cast<std::int32_t>(tile / width), TerrainDirtyMask::Field);
-            }
-```
-
-### `src/sim/src/world_fields.cpp:96–132`
-
-```cpp
-        const FieldEntry entry{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
-                               .kind = kind,
-                               .age = age,
-                               .stubble = stubble};
-        // The rules see the stage's object, since a wine field needs one; the tile keeps its own until then.
-        const std::uint8_t before = m_terrain.objectAt(tile.x, tile.y);
-        const std::uint8_t object = stages[*stage].keepObject ? before : stages[*stage].object;
-        m_terrain.setTileObject(tile.x, tile.y, object);
-        const bool allowed = fieldAllowed(entry);
-        m_terrain.setTileObject(tile.x, tile.y, before);
-        if (!allowed) {
-            return false;
-        }
-        setTreeObject(entry.tile, object, m_tickDirty);
-        setField(entry);
-        return true;
-    }
-
-    void World::setField(const FieldEntry& entry) {
-        const auto found = std::ranges::lower_bound(m_fields, entry.tile, {}, &FieldEntry::tile);
-        if (found != m_fields.end() && found->tile == entry.tile) {
-            if (*found != entry) {
-                m_fieldWrites.emplace_back(entry.tile, *found);
-            }
-            *found = entry;
-        } else {
-            m_fieldWrites.emplace_back(entry.tile, std::nullopt);
-            m_fields.insert(found, entry);
-        }
-        queueFieldGrowth(entry);
-        // Wolves and crabs avoid every field tile; the Field dirty mark below gets the passability updated.
-        m_passability.setCropField(entry.tile, true);
-        // The renderer draws a field's ground from the registry; the tile's top-left corner covers the tile.
-        const auto width = static_cast<std::uint32_t>(m_terrain.width());
-        m_tickDirty.include(static_cast<std::int32_t>(entry.tile % width),
-                            static_cast<std::int32_t>(entry.tile / width), TerrainDirtyMask::Field);
-    }
-```
-
-### `src/sim/src/build_field.cpp:67–79`
-
-```cpp
-    void World::refreshFieldWork(TilePos tile) {
-        m_passability.update(m_terrain, m_passabilityRules, roadRect(tile));
-        markLogisticsDirty();
-    }
-
-    void World::setTileOverlay(TilePos tile, TileOverlay overlay) noexcept {
-        if (m_terrain.overlayAt(tile.x, tile.y) == overlay) {
-            return;
-        }
-        m_terrain.setTileOverlay(tile.x, tile.y, overlay);
-        // A vertex rectangle covers the tiles [x0 - 1, x1), so the tile's top-left corner covers the tile.
-        m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Overlay);
-    }
-```
-
-### `src/sim/src/build_field.cpp:84–87`
-
-```cpp
-            // F3 phase 1 takes no time: the first hit starts in the same update.
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
-            refreshFieldWork(tile);
-            task.step = 2;
-```
-
-### `src/sim/src/build_field.cpp:93–119`
-
-```cpp
-                setTileOverlay(tile, TileOverlay::None);
-            } else if (hit == 6) {
-                if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
-                    m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
-                    refreshFieldWork(tile);
-                }
-                setTileOverlay(tile, TileOverlay::Dig1);
-            } else if (hit == 8) {
-                setTileOverlay(tile, TileOverlay::Dig2);
-            }
-            unit.action = fieldStay(kCornHitTicks, data::UnitAction::Work1);
-        } else if (task.step == kCornPlowStep) {
-            // Phase 3: the field at age 0 without stubble (F7); its plowed tile is the age's stage look, its
-            // object the stage's unless the stage keeps the tile's. The build thought lasts until here.
-            unit.thought = UnitThought::None;
-            setTileOverlay(tile, TileOverlay::None);
-            if (const auto index = data::fieldStageIndex(m_fieldStages.corn, 0, false)) {
-                const data::FieldStage& stage = m_fieldStages.corn[*index];
-                if (!stage.keepObject) {
-                    m_terrain.setTileObject(tile.x, tile.y, stage.object);
-                }
-                setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
-                          .kind = FieldKind::Corn,
-                          .age = 0});
-            }
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
-            refreshFieldWork(tile);
-```
-
-### `src/sim/src/build_field.cpp:140–157`
-
-```cpp
-        case 1:
-            unit.thought = UnitThought::None;
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
-            setTileOverlay(tile, TileOverlay::None);
-            refreshFieldWork(tile);
-            task.wareDemand = true;
-            break;
-        case 2:
-            setTileOverlay(tile, TileOverlay::Dig1);
-            break;
-        case 3:
-            setTileOverlay(tile, TileOverlay::Dig2);
-            break;
-        case 4:
-            // Init wine: Remake lays the plowed soil (stage 0's tile) without grapes; the sim stores no
-            // tile ids, so an overlay carries it until the field's own ground takes over at step 7.
-            setTileOverlay(tile, TileOverlay::WineSoil);
-            unit.thought = UnitThought::Wood;
-```
-
-### `src/sim/src/build_field.cpp:165–173`
-
-```cpp
-            if (const auto index = data::fieldStageIndex(m_fieldStages.wine, 1, false)) {
-                setTileOverlay(tile, TileOverlay::None);
-                m_terrain.setTileObject(tile.x, tile.y, m_fieldStages.wine[*index].object);
-                setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
-                          .kind = FieldKind::Wine,
-                          .age = 1});
-            }
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
-            refreshFieldWork(tile);
-```
-
-### `src/sim/src/build_field.cpp:210–222`
-
-```cpp
-        // Remake thinks of building only on the walk, of the stone through the wait.
-        switch (task.step) {
-        case 1:
-            unit.thought = UnitThought::None;
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::RoadWork);
-            refresh();
-            task.wareDemand = true;
-            stay(kRoadPhaseTicks, data::UnitAction::Work1);
-            break;
-        case 2:
-            setTileOverlay(tile, TileOverlay::None);
-            setTileOverlay(tile, TileOverlay::Dig1);
-            stay(kRoadPhaseTicks, data::UnitAction::Work1);
-```
-
-### `src/sim/src/build_field.cpp:242–265`
-
-```cpp
-            setTileOverlay(tile, TileOverlay::Dig4);
-            flattenSiteTile(tile);
-            // Only a crop goes now; the field under the road ends with it (P15).
-            if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
-                m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
-            }
-            const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
-            if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
-                field != m_fields.end() && field->tile == index) {
-                m_fieldWrites.emplace_back(index, *field);
-                m_fields.erase(field);
-                m_passability.setCropField(index, false);
-                m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Field);
-            }
-            refresh();
-            stay(kRoadPhaseTicks, data::UnitAction::Work2);
-            break;
-        }
-        case 8:
-            setTileOverlay(tile, TileOverlay::Road);
-            killObjectsByRoad(tile);
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
-            refresh();
-            stay(kRoadLastTicks, data::UnitAction::Walk);
-```
-
-### `src/sim/src/build_field.cpp:276–285`
-
-```cpp
-    void World::dropFieldWork(const BuildTask& task) {
-        // From the kind's last step on, its last phase has released the lock already.
-        if (task.phase != BuildPhase::FieldWork || task.step >= fieldWorkSteps(task.kind) ||
-            m_terrain.lockAt(task.tile.x, task.tile.y) != fieldWorkLock(task.kind)) {
-            return;
-        }
-        m_terrain.setTileLock(task.tile.x, task.tile.y, TileLock::None);
-        refreshFieldWork(task.tile);
-    }
-
-```
-
-### `src/sim/src/build_field.cpp:299–307`
-
-```cpp
-    void World::killObjectsByRoad(TilePos road) {
-        const auto hasRoad = [&](std::int32_t x, std::int32_t y) {
-            return m_terrain.containsTile(x, y) && m_terrain.overlayAt(x, y) == TileOverlay::Road;
-        };
-        const auto kill = [&](std::int32_t x, std::int32_t y, data::KillByRoad rule) {
-            if (m_terrain.containsTile(x, y) && m_treeRules.killByRoad(m_terrain.objectAt(x, y)) == rule) {
-                m_terrain.setTileObject(x, y, Terrain::kNoObject);
-            }
-        };
-```
-
-### `src/sim/src/world_houses.cpp:55–69`
-
-```cpp
-        if (id.empty()) {
-            return id;
-        }
-        forEachPlanTile(m_terrain, m_houseTypes.types[type].plan, x, y,
-                        [this](std::int32_t tileX, std::int32_t tileY) {
-                            m_terrain.setTileLock(tileX, tileY, TileLock::House);
-                        });
-        m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
-        updateInputDemand(*m_houses.get(id));
-        unlockReleasedHouses(owner, type);
-        HouseStats& stats = m_handStats[owner].houses[type];
-        ++stats.quantity;
-        ++stats.open;
-        markLogisticsDirty();
-        return id;
-```
-
-### `src/sim/src/world_houses.cpp:114–124`
-
-```cpp
-            const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
-            if (object != Terrain::kNoObject && m_passabilityRules.diagonalBlocked(object) &&
-                m_treeRules.startAge(object) == 0 && (field == m_fields.end() || field->tile != index)) {
-                m_terrain.setTileObject(corner.x, corner.y, Terrain::kNoObject);
-                m_passability.update(m_terrain, m_passabilityRules,
-                                     TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
-            }
-        }
-        markLogisticsDirty();
-        // S19: no task names a Done site.
-        std::vector<EntityId<Unit>> builders;
-```
-
-### `src/sim/src/world_houses.cpp:416–428`
-
-```cpp
-    void World::lockSiteFootprint(const House& site) {
-        const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
-        bool locked = true;
-        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
-            locked = locked && m_terrain.lockAt(x, y) == TileLock::House;
-        });
-        if (locked) {
-            return;
-        }
-        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [this](std::int32_t x, std::int32_t y) {
-            m_terrain.setTileLock(x, y, TileLock::House);
-        });
-        m_passability.update(m_terrain, m_passabilityRules, planRect(site.x, site.y));
-```
-
-### `src/sim/src/world_houses.cpp:536–566`
-
-```cpp
-        const TilePos entrance = toTilePos(data::entranceTile(type, destroyed.x, destroyed.y));
-        const bool entranceRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
-        const bool roadLaid = m_terrain.lockAt(entrance.x, entrance.y) == TileLock::Digged;
-        forEachPlanTile(
-            m_terrain, type.plan, destroyed.x, destroyed.y,
-            [this, &type, &destroyed, fenced, ruin, &random](std::int32_t tileX, std::int32_t tileY) {
-                m_terrain.setTileLock(tileX, tileY, TileLock::None);
-                if (fenced || ruin) {
-                    setTileOverlay({.x = tileX, .y = tileY}, TileOverlay::Dig3);
-                }
-                const auto row = static_cast<std::size_t>(
-                    tileY - destroyed.y + static_cast<std::int32_t>(data::kHousePlanPositionRow));
-                const auto column = static_cast<std::size_t>(
-                    tileX - destroyed.x + static_cast<std::int32_t>(data::kHousePlanPositionColumn));
-                if (ruin && rubbleTile(type.plan, row, column)) {
-                    m_terrain.setTileObject(
-                        tileX, tileY,
-                        static_cast<std::uint8_t>(kRubbleObject + random.below(kRubbleVariants)));
-                }
-            });
-        if (fenced && entranceRoad && (destroyed.entranceHadRoad || !roadLaid)) {
-            setTileOverlay(entrance, TileOverlay::Road);
-        }
-        // S21: a Wood site leaves no ruin, but the road its dig laid on the entrance turns to dug earth.
-        if (destroyed.buildState == BuildState::Wood && entranceRoad && !destroyed.entranceHadRoad) {
-            setTileOverlay(entrance, TileOverlay::Dig3);
-        }
-        // The cache keeps a tile's diagonal block with the tile and relabels the whole map, so the plan rect
-        // covers the rubble.
-        const TileRect tiles = planRect(destroyed.x, destroyed.y);
-        m_passability.update(m_terrain, m_passabilityRules, tiles);
-```
-
-### `src/sim/src/plan.cpp:310–322`
-
-```cpp
-        forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) { unindexPlan(key); });
-        m_housePlans.get(planId)->builder = {};
-        m_housePlans.kill(planId); // the site takes the plan's place in wip (ST2): no counter changes
-        const data::HouseTypeDefinition& type = m_houseTypes.types[plan.type];
-        data::forEachFootprintTile(type, plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
-            m_terrain.setTileLock(at.x, at.y, TileLock::Fenced);
-        });
-        const std::int32_t x0 = plan.x - static_cast<std::int32_t>(data::kHousePlanPositionColumn);
-        const std::int32_t y0 = plan.y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
-        const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
-        m_passability.update(m_terrain, m_passabilityRules, TileRect{x0, y0, x0 + size, y0 + size});
-        markLogisticsDirty();
-        task = BuildTask{.kind = PlanKind::House, .phase = BuildPhase::Dig, .site = site};
-```
+- Every row of the write-site table is converted and no `TerrainDirty` parameter is left in the tree or field growth
+  functions.
+- Both commands pass, the first with 0 skipped, with no golden file or save version changed.

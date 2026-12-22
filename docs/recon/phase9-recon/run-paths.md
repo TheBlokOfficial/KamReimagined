@@ -2,7 +2,30 @@
 
 Source main: **4638fcc1**. Line spans are inclusive and refer to this baseline.
 
-Queue row 4, after screen-core in the serial queue.
+Slice b, after [screen-core](screen-core.md); next is [screen-flow](screen-flow.md).
+
+**Goal.** Run paths leave `ApplicationOptions`; `GameSession` and `MatchScreen` stop including `application.hpp`.
+**Depends on.** screen-core (it adds `bindRenderers()`, which then reads the stored seed).
+**Files to change.** The write table below. **Call sites.** The read table below; line numbers predate screen-core.
+**Public signatures.**
+
+```cpp
+// include/kr/game/run_paths.hpp
+struct RunPaths {
+    std::filesystem::path dataDir = "data", mapsDir = "Maps", mapsMpDir = "MapsMP", campaignsDir = "Campaigns",
+                          settingsPath = "settings.json", savesDir = "Saves", savesMpDir = "SavesMP";
+};
+// application.hpp
+[[nodiscard]] int runApplication(const ApplicationOptions& options, const RunPaths& paths, core::Logger& logger);
+// game_session.hpp
+struct SessionOptions { bool smoothUnits; std::uint64_t mapSeed; };
+// match_screen.hpp
+struct MatchScreenOptions { bool terrainEditor; };
+```
+
+Copy the defaults of `smoothUnits` and `mapSeed` from `ApplicationOptions`. `MatchHost::options` becomes
+`MatchScreenOptions options`. **Steps.** The order table. **Tests.** Existing `kr_game_tests` (no GL); no new ones.
+**Done when.** Quick suite green, and a launch from another working directory finds data, maps and settings.
 
 | Order | Spec and integration | Acceptance |
 |---:|---|---|
