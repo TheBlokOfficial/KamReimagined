@@ -949,6 +949,7 @@ TEST_CASE("a saved match resumed without one of its humans keeps that hand in it
     net::MatchStart start{.mapKey = rig.mapName,
                           .mapHash = rig.mapHash,
                           .seed = 7,
+                          .fog = true,
                           .owner = 1,
                           .inputDelay = 3,
                           .speedTenths = 10};
@@ -967,8 +968,9 @@ TEST_CASE("a saved match resumed without one of its humans keeps that hand in it
 
     content::ReadSaveResult read = content::readSave(firstPath, rig.fingerprint);
     REQUIRE(read.save);
-    const server::SavedStartSource source{.path = firstPath,
-                                          .description = host::describeSave("two", *read.save)};
+    const server::SavedStartSource source{
+        .path = firstPath, .description = host::describeSave("two", *read.save, *rig.sim.data)};
+    CHECK(source.description.fog); // read from the saved world, which plays dynamic fog
     REQUIRE(source.description.hands.size() == 2);
     net::MatchStart resume = start;
     resume.startId = 2;

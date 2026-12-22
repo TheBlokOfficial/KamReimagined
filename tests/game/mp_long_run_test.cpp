@@ -457,7 +457,7 @@ TEST_CASE("a long three-player match with speed and delay changes, a save resume
     const auto accepted = remotes.sentOf<kr::net::JoinAccepted>();
     REQUIRE(accepted.size() == 1);
     const std::uint64_t rejoinKey = accepted.front().rejoinKey;
-    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save);
+    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save, data->sim);
     room.setOfferedSaves({description.name});
     REQUIRE(room.enterSaveMode(description));
     for (std::uint8_t row = 0; row < room.state().slots.size(); ++row) {

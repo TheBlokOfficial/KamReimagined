@@ -189,6 +189,16 @@ TEST_CASE("The lobby room's state comes back to the page in the menu's terms", "
     CHECK(edited.chat[0].senderRow == 0);
     CHECK(edited.chat[0].text == "hello");
     CHECK_FALSE(edited.start);
+    CHECK(edited.players->dynamicFog); // a new room plays dynamic fog
+
+    // The owner's checkbox reaches the room and comes back to the page.
+    menu::LobbyRequest options = pageRequest(menu::LobbyRequest::Kind::SetOptions);
+    options.dynamicFog = false;
+    session.send(options);
+    const Answers changed = collect(session.poll());
+    REQUIRE(changed.players);
+    CHECK_FALSE(changed.players->dynamicFog);
+    CHECK_FALSE(session.room().state().fog);
 }
 
 TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed", "[game][lobby]") {
@@ -211,7 +221,7 @@ TEST_CASE("A lobby Start gives the match request of the lobby's slots and seed",
                                    .hand = std::uint8_t{3},
                                    .color = data::Rgb8{.r = 0xFF, .g = 0xB5, .b = 0x00}, // kMpColors[2]
                                    .fightMode = true,
-                                   .dynamicFog = false,
+                                   .dynamicFog = true,
                                    .slots = {{.kind = content::SlotKind::Human,
                                               .location = 3,
                                               .team = 1,

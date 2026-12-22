@@ -824,7 +824,7 @@ namespace kr::game {
         const content::ReadSaveResult read =
             content::readSave(lobbySavePath(m_paths.savesMpDir, *name), *m_rulesFingerprint);
         if (read.save && !read.save->session.netMatch.hands.empty()) {
-            host::LobbySave save = host::describeSave(*name, *read.save);
+            host::LobbySave save = host::describeSave(*name, *read.save, m_assets.sim);
             const auto seated =
                 std::ranges::count(room.state().slots, net::LobbySlotKind::Human, &net::LobbySlotState::kind);
             if (static_cast<std::size_t>(seated) > save.hands.size()) {
@@ -1264,7 +1264,7 @@ namespace kr::game {
             const content::ReadSaveResult read =
                 content::readSave(lobbySavePath(m_paths.savesMpDir, name), *m_rulesFingerprint);
             // Every kept peer is seated on the hand of its name, as with a save the owner picks.
-            if (read.save && room.enterSaveMode(host::describeSave(name, *read.save))) {
+            if (read.save && room.enterSaveMode(host::describeSave(name, *read.save, m_assets.sim))) {
                 m_lobby->syncState();
                 return;
             }

@@ -17,7 +17,7 @@ namespace kr::menu {
         enum class Kind : std::uint8_t {
             Players,     // `players`: a control of the Players panel, as PlayersEvent says
             SetMap,      // host only; `text` = the chosen map's name, empty when the choice was cleared
-            SetOptions,  // host only; `value` = the match's game speed step 0..kLobbySpeedSteps
+            SetOptions,  // host only; `value` = game speed step 0..kLobbySpeedSteps, plus `dynamicFog`
             SetReady,    // guest; `value` 1 = ready, 0 = not ready (the opposite of the row's current state)
             Chat,        // `chatMode`, `value` = the whispered row (Whisper only), `text` = the post
             Start,       // host only: the Start button was clicked while enabled
@@ -31,6 +31,7 @@ namespace kr::menu {
         std::string text;
         int value = 0;
         ChatMode chatMode = ChatMode::All;
+        bool dynamicFog = true; // SetOptions only: dynamic fog of war, else classic
     };
 
 }

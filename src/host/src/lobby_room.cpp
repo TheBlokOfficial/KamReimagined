@@ -72,6 +72,7 @@ namespace kr::host {
         : m_owner(owner), m_lookup(std::move(lookup)), m_entropy(entropy), m_keySource(std::move(keySource)) {
         m_state.owner = owner.value_or(0);
         m_state.slots.resize(net::kMaxLobbySlots);
+        m_state.fog = true;
     }
 
     void LobbyRoom::setOfferedSaves(std::vector<std::string> names) {
@@ -126,6 +127,9 @@ namespace kr::host {
 
         m_map.reset();
         m_saveRequest.reset();
+        if (!m_save) {
+            m_mapFog = m_state.fog;
+        }
         m_save = std::move(save);
         m_state.saveName = m_save->name;
         m_state.saveTick = m_save->tick;
@@ -133,7 +137,7 @@ namespace kr::host {
         m_state.mapKey = m_save->mapKey;
         m_state.mapHash = m_save->mapHash;
         m_state.fightMode = m_save->fightMode;
-        m_state.fog = false;
+        m_state.fog = m_save->fog;
         m_state.speedStep = static_cast<std::uint8_t>(m_save->speedTenths - net::kMinSpeedTenths);
         m_state.hostDoesSetup = false;
         m_state.randomizeTeamLocations = false;
@@ -501,6 +505,7 @@ namespace kr::host {
                 m_state.saveTick = 0;
                 m_state.savedHands.clear();
                 m_state.fightMode = false;
+                m_state.fog = m_mapFog;
                 m_state.speedStep = 0;
                 for (LobbySlotState& slot : m_state.slots) {
                     if (isHuman(slot)) {
@@ -718,6 +723,7 @@ namespace kr::host {
                                    .mapHash = m_save->mapHash,
                                    .seed = m_save->seed,
                                    .fightMode = m_save->fightMode,
+                                   .fog = m_save->fog,
                                    .owner = m_owner.value_or(0),
                                    .inputDelay = m_save->inputDelay,
                                    .speedTenths = m_save->speedTenths};

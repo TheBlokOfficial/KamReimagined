@@ -8,6 +8,7 @@
 #include <kr/sim/house.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -305,6 +306,34 @@ TEST_CASE("a lobby save fixes the setup and seats humans by saved owner name", "
     }
 }
 
+TEST_CASE("a resumed save keeps its fog, and leaving it restores the owner's choice", "[host]") {
+    Room fixture;
+    fixture.readyGuestOnMap();
+    const bool saved = GENERATE(false, true);
+    // The room's choice is the opposite of the save's.
+    if (saved) {
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 0)));
+    }
+    LobbySave save = savedMatch();
+    save.fog = saved;
+    REQUIRE(fixture.room.enterSaveMode(save));
+    CHECK(fixture.room.state().fog == saved);
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, saved ? 0 : 2)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetLocation, 1, 9)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+
+    SECTION("Start sends the saved fog") {
+        fixture.owner.send(request(LobbyRequestKind::Start));
+        fixture.room.poll();
+        REQUIRE(fixture.room.matchStart());
+        CHECK(fixture.room.matchStart()->fog == saved);
+    }
+    SECTION("SetMap brings back the choice") {
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+        CHECK(fixture.room.state().fog != saved);
+    }
+}
+
 TEST_CASE("a lobby save of three hands starts with two players", "[host]") {
     Room fixture;
     const LobbySave save = savedMatch();
@@ -392,8 +421,11 @@ TEST_CASE("lobby room offers only Open and Closed slot kinds to the owner", "[ho
 TEST_CASE("lobby room takes back the guests' ready on new options or a new map", "[host]") {
     Room fixture;
     fixture.readyGuestOnMap();
-    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 2)));
+    CHECK(fixture.room.state().fog); // a new room plays dynamic fog
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetOptions, 0, 0)));
     CHECK(fixture.room.state().fog);
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 0)));
+    CHECK_FALSE(fixture.room.state().fog);
     CHECK(fixture.room.state().slots[0].ready);
     CHECK_FALSE(fixture.room.state().slots[1].ready);
 

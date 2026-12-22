@@ -29,9 +29,10 @@ namespace kr::menu {
 
         // Match options. The speed bars hold 0..kLobbySpeedSteps, the multiplier is 1 + step / 10. The game
         // has no peacetime, so the peacetime stays 0 and its speed bar is unused.
-        int peacetime = 0;    // minutes
-        int speedPt = 0;      // game speed step during peacetime
-        int speedAfterPt = 0; // game speed step of the match
+        int peacetime = 0;      // minutes
+        int speedPt = 0;        // game speed step during peacetime
+        int speedAfterPt = 0;   // game speed step of the match
+        bool dynamicFog = true; // the match's fog of war: dynamic, else classic
     };
 
     inline constexpr int kLobbySpeedSteps = 15;
