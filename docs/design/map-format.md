@@ -267,7 +267,6 @@ installed Remake map (same state hash as the map loaded directly without its scr
 ## Slices
 
 Sizes are estimates, in lines (read/write); the order among all editor slices is in [editor.md](editor.md#slices).
-Until F4 a map in our format shows no preview picture in the menu, because the pages read `.map` and `.dat` themselves.
 
 | # | Slice and goal | Module | Files | R/W | Depends |
 |---|---|---|---|---|---|
@@ -292,12 +291,11 @@ Until F4 a map in our format shows no preview picture in the menu, because the p
 - **`KrMapRules`** needs the full ware table (`sim::kWareCount` entries) and `ImportData::tileDefinitions`; the
   installed-maps case in `tests/content/kr_map_test.cpp` shows how to fill it from loaded game data.
 
-### Notes for F4
+### Menu preview
 
-- The menu pages still read a map of ours as `.map`, which fails quietly and leaves the preview empty (not looked at on
-  screen).
+- Roads and fields of a map of ours appear as plain terrain, because the format stores no owner for them; otherwise the
+  preview equals that of the same map in the Remake format.
 - The list shows the folder name; `meta.title` is shown nowhere.
-- `cmake/KrMaps.cmake` does not copy `.krmap` or `.krlayers`.
 
 ### Notes for F6
 
