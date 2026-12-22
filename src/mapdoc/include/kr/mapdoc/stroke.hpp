@@ -24,11 +24,32 @@ namespace kr::mapdoc {
         friend bool operator==(const TileState&, const TileState&) = default;
     };
 
-    // A tile a stroke wrote, with its state before the stroke's first write and after its last one.
+    // The bytes of one vertex of the document's terrain, as sim::Terrain stores them.
+    struct VertexState {
+        std::uint8_t height = 0;
+        std::uint8_t kind = 0; // sim::TerrainKind
+
+        friend bool operator==(const VertexState&, const VertexState&) = default;
+    };
+
+    // A vertex a stroke wrote, with its state before the stroke's first write and at its end.
+    struct VertexChange {
+        std::uint32_t vertex = 0; // row-major, (width + 1) per row
+        VertexState before;
+        VertexState after;
+    };
+
+    // A tile a stroke wrote, with its state before the stroke's first write and at its end.
     struct TileChange {
         std::uint32_t tile = 0; // row-major
         TileState before;
         TileState after;
+    };
+
+    // One undoable step: what one stroke changed, each vertex and tile once.
+    struct Edit {
+        std::vector<VertexChange> vertices;
+        std::vector<TileChange> tiles;
     };
 
     // What a consumer of the document must redo after an edit.
@@ -54,6 +75,8 @@ namespace kr::mapdoc {
         // Writes the tile. Preconditions: (x, y) is a tile of the map and every byte is valid for the
         // sim::Terrain setter that takes it.
         void setTile(std::int32_t x, std::int32_t y, const TileState& state);
+        // Writes the height of vertex (x, y). Precondition: 0 <= x <= width, 0 <= y <= height.
+        void setHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
         // The changes since the last call. Also clears the document terrain's write journals.
         [[nodiscard]] Change takeChange();
 
@@ -62,14 +85,20 @@ namespace kr::mapdoc {
 
         Stroke(content::MapDocument& data, const EditRules& rules) : m_data(&data), m_rules(&rules) {}
 
+        [[nodiscard]] VertexState vertex(std::int32_t x, std::int32_t y) const noexcept;
         void write(std::int32_t x, std::int32_t y, const TileState& state);
-        // Gives every written tile its state from before the stroke.
-        void revert();
+        void writeVertex(std::int32_t x, std::int32_t y, const VertexState& state);
+        // Writes every entry of `edit` as it was after the stroke (`redo`) or before it, recording nothing.
+        void apply(const Edit& edit, bool redo);
+        // What the stroke changed, without entries that ended as they began. Leaves the stroke without a
+        // record.
+        [[nodiscard]] Edit takeEdit();
 
         content::MapDocument* m_data;
         const EditRules* m_rules;
-        std::vector<TileChange> m_tiles;                        // in order of first write
-        std::unordered_map<std::uint32_t, std::size_t> m_index; // tile -> place in m_tiles
+        Edit m_edit; // in order of first write; `after` is filled by takeEdit()
+        std::unordered_map<std::uint32_t, std::size_t> m_tileIndex;   // tile -> place in m_edit.tiles
+        std::unordered_map<std::uint32_t, std::size_t> m_vertexIndex; // vertex -> place in m_edit.vertices
         Change m_change;
     };
 

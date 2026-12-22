@@ -215,6 +215,7 @@ namespace kr::game {
             if (escape && m_paintButton) {
                 cancelPaint();
             }
+            updateHistory(window.input());
             updatePaint(window.input(), static_cast<std::int32_t>(seconds * 1000.0F));
         } else {
             m_camera.dragging = false;
@@ -252,6 +253,22 @@ namespace kr::game {
         m_hover = point ? render::pickTerrain(m_display->world().terrainView(), m_camera.terrainCamera(),
                                               m_mapRect.size, *point)
                         : std::nullopt;
+    }
+
+    // Ctrl+Z takes a stroke back; Ctrl+Y and Ctrl+Shift+Z repeat it.
+    void EditorScreen::updateHistory(const platform::Input& input) {
+        const bool z = input.wasPressed(platform::Key::Z) && input.modifiersAtPress(platform::Key::Z).ctrl;
+        const bool y = input.wasPressed(platform::Key::Y) && input.modifiersAtPress(platform::Key::Y).ctrl;
+        if (!z && !y) {
+            return;
+        }
+        const bool redo = y || input.modifiersAtPress(platform::Key::Z).shift;
+        // Empty while a stroke is being painted, so the keys do nothing until the button is released.
+        const std::optional<mapdoc::Change> change = redo ? m_document->redo() : m_document->undo();
+        if (change) {
+            applyChange(*change);
+            m_display->settle(); // large maps do not settle in applyChange
+        }
     }
 
     void EditorScreen::updatePaint(const platform::Input& input, std::int32_t elapsedMs) {

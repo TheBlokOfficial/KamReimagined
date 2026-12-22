@@ -4,10 +4,17 @@
 #include <kr/mapdoc/edit_rules.hpp>
 #include <kr/mapdoc/stroke.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
+#include <vector>
 
 namespace kr::mapdoc {
+
+    // The history keeps at most this many steps and about this many bytes, dropping the oldest first.
+    inline constexpr std::size_t kMaxHistorySteps = 500;
+    inline constexpr std::size_t kMaxHistoryBytes = std::size_t{256} * 1024 * 1024;
 
     // The edited map. It must not be moved while a stroke is open, because the stroke points into it.
     class EditorDocument {
@@ -25,16 +32,29 @@ namespace kr::mapdoc {
         [[nodiscard]] bool strokeOpen() const noexcept { return m_stroke.has_value(); }
         // The stroke beginStroke() opened. Precondition: strokeOpen().
         [[nodiscard]] Stroke& openStroke() noexcept { return *m_stroke; }
-        // Keeps what the stroke wrote and closes it; nothing without an open stroke.
+        // Keeps what the stroke wrote, as one step of the history, and closes it; nothing without an open
+        // stroke. A stroke that changed something drops the steps that could be redone.
         void endStroke();
         // Takes back what the stroke wrote and closes it. The result also holds the changes the stroke
         // has not handed out yet; it is empty without an open stroke.
         [[nodiscard]] Change cancelStroke();
+        // Takes back the last step, or repeats the last one taken back, and returns what that changed.
+        // Nothing happens and the result is empty while a stroke is open or when there is no such step.
+        [[nodiscard]] std::optional<Change> undo();
+        [[nodiscard]] std::optional<Change> redo();
+        // Rises with every step made, undone or redone, so it never returns to an earlier value.
+        [[nodiscard]] std::uint64_t revision() const noexcept { return m_revision; }
 
     private:
+        [[nodiscard]] Change replay(const Edit& edit, bool redo);
+
         content::MapDocument m_data;
         EditRules m_rules;
         std::optional<Stroke> m_stroke;
+        std::deque<Edit> m_undo;        // oldest first
+        std::vector<Edit> m_redo;       // the next one to redo last
+        std::size_t m_historyBytes = 0; // of both lists
+        std::uint64_t m_revision = 0;
     };
 
 }
