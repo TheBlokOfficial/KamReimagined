@@ -47,7 +47,38 @@ namespace kr::mapdoc {
         std::uint8_t object = sim::Terrain::kNoObject;
     };
 
-    using Brush = std::variant<KindBrush, TreeBrush, ObjectBrush>;
+    enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
+
+    inline constexpr std::int32_t kMinHeightSpeed = 1;
+    inline constexpr std::int32_t kMaxHeightSpeed = 150;
+    inline constexpr std::int32_t kDefaultHeightSpeed = 40;
+    inline constexpr std::int32_t kMinHeightSlope = 1;
+    inline constexpr std::int32_t kMaxHeightSlope = 15;
+    inline constexpr std::int32_t kDefaultHeightSlope = 5;
+
+    // Heights of the vertices of brushHeightVertices(), in terrain height units, 0..255. A vertex with a
+    // house on a tile around it is left alone. On a mountain only the mountain moves; elsewhere the ground
+    // under the surface goes with it.
+    //  Raise, Lower: up or down; erasing swaps the two.
+    //  Flatten: towards the height the centre had at the stroke's first Flatten sample, never past it.
+    //  Smooth: towards the mean of the four neighbours and the two along the mesh diagonal.
+    //  Constant: `level` at once.
+    // Erasing changes nothing in the last three.
+    //
+    // All modes but Constant move at `unitsPerSecond` at the centre, over the time the stroke's samples
+    // report. The speed at a vertex d from the centre is that times (1 - d / (radius + 1)) to the power
+    // (slope + 1) / 6, d being Euclidean for a circle and the larger axis distance for a square: slope 5 is
+    // a cone, lower values a flat top with a steep rim, higher ones a narrow peak. The stroke keeps the
+    // time and the fractions of a unit not yet applied, so the same total time over one place gives the
+    // same heights however it is cut into samples.
+    struct HeightBrush {
+        HeightMode mode = HeightMode::Raise;
+        std::int32_t unitsPerSecond = kDefaultHeightSpeed; // clamped to the speed limits above
+        std::int32_t slope = kDefaultHeightSlope;          // clamped to the slope limits above
+        std::uint8_t level = 0;                            // Constant only
+    };
+
+    using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush>;
 
     // The tiles of `area` around `centre` that lie on the map, row-major: what a sample paints and what
     // the cursor outlines.
@@ -60,9 +91,15 @@ namespace kr::mapdoc {
     [[nodiscard]] std::vector<sim::TilePos> brushVertices(const sim::TerrainView& terrain, BrushArea area,
                                                           sim::TilePos centre);
 
+    // The vertices a HeightBrush sample paints, row-major, as vertex coordinates: those within
+    // `area.radius` of the vertex `centre` that lie on the map (0 <= x <= width, 0 <= y <= height).
+    [[nodiscard]] std::vector<sim::TilePos> brushHeightVertices(const sim::TerrainView& terrain,
+                                                                BrushArea area, sim::TilePos centre);
+
     // One sample of `brush` around `centre`. Houses, units and fields are read from `display`, which must
-    // show the stroke's document; terrain bytes are read from the stroke. A KindBrush of radius 0 takes
-    // `centre` as a vertex.
+    // show the stroke's document; terrain bytes are read from the stroke. A HeightBrush, and a KindBrush
+    // of radius 0, take `centre` as a vertex. `elapsedMs` is the time this sample stands for; only a
+    // HeightBrush uses it, so a caller that paints several places for one frame divides the time.
     void paint(Stroke& stroke, const sim::World& display, const Brush& brush, BrushArea area,
                sim::TilePos centre, std::int32_t elapsedMs, bool erase);
 

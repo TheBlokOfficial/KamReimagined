@@ -345,6 +345,7 @@ kr_add_tests(mapdoc
     SOURCES
         mapdoc/brush_test.cpp
         mapdoc/display_world_test.cpp
+        mapdoc/height_brush_test.cpp
         mapdoc/history_test.cpp
         mapdoc/kind_brush_test.cpp
         mapdoc/map_file_test.cpp

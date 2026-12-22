@@ -151,6 +151,32 @@ TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][slow]") {
     CHECK(document.data().map.terrain.kindAt(220, 220) == sim::TerrainKind::Iron);
 }
 
+TEST_CASE("Height brush sample time on a 256 map", "[mapdoc][slow]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    content::MapDocument rough = crowdedMap(256);
+    for (std::int32_t y = 0; y <= 256; ++y) {
+        for (std::int32_t x = 0; x <= 256; ++x) {
+            rough.map.terrain.setVertexHeight(x, y, static_cast<std::uint8_t>((x + y) % 2 * 100));
+        }
+    }
+    EditorDocument document(std::move(rough), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    // The costliest mode with the largest brush on open ground, a tenth of a second in each sample.
+    const BrushArea area{.shape = Shape::Square, .radius = kMaxBrushRadius};
+    Stroke& stroke = document.beginStroke();
+    const double sample = medianMs([&] {
+        paint(stroke, display.world(), HeightBrush{.mode = HeightMode::Smooth, .unitsPerSecond = 150}, area,
+              {220, 220}, 100, false);
+        display.mirror(document.data(), stroke.takeChange());
+        display.settle();
+    });
+    document.endStroke();
+    std::cout << "height sample 256, smooth, radius " << area.radius << ": " << sample << " ms" << std::endl;
+    CHECK(document.data().map.terrain.heightAt(220, 220) != 0);
+}
+
 TEST_CASE("Display world rebuild time on the largest installed map", "[mapdoc][slow]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
     if (dir == nullptr || content::testing::gamePackDir().empty()) {
