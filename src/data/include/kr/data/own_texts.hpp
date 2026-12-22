@@ -57,6 +57,9 @@ namespace kr::data {
     // The name offered to a map that has none.
     inline constexpr std::uint32_t kTextEditorNewMapName = kOwnTextBase + 30;
     inline constexpr std::uint32_t kTextEditorTryFailed = kOwnTextBase + 31;
+    // The names of the terrain kinds the editor paints: the text of kind n is this id + n. Kinds it does not
+    // offer have no text.
+    inline constexpr std::uint32_t kTextEditorKindBase = kOwnTextBase + 169;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
