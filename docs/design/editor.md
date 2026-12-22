@@ -27,12 +27,11 @@ The order is the order of work wherever the slices leave a choice.
 | 6 | Players: slots in use, colour, start, team, human or AI | yes | B3 |
 | 7 | Start base: finished houses, roads, fields, vineyards | yes | B1 |
 | 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
-| 9 | Trees with density, objects, erase | yes, without density | A3 |
+| 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
-| 11 | Map check: missing starts, no way between players, no usable mine site | no | C2 |
-| 12 | Resource and building ground counters per player | no | C2 |
-| 13 | Layers over the map: passability, grid, steepness | yes | A4, C3b |
-| 14 | New map with a chosen size, all grass; an option adds simple random variety (gentle heights, grass kinds, scattered trees) from a seed | partly (generator window) | C1 |
+| 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
+| 12 | Layers over the map: passability, grid, steepness | yes | A4, C3b |
+| 13 | New map with a chosen size, all grass; an option adds simple random variety (gentle heights, grass kinds, scattered trees) from a seed | partly (generator window) | C1 |
 
 ### From Remake, put off
 
@@ -355,36 +354,12 @@ would cost the tool in the middle of the work. It goes in the fixed part of the 
 if it belongs to that tool, and over the map only if neither: there lie one floating box and read-only text. Evidence:
 [editor-ui-layout.md](../research/tech-stack/editor-ui-layout.md).
 
-The panel on the left is that of a match: the same background, width (`kPanelWidth`, 224), minimap (176 x 176 at
-10, 10), tab row, page area (180 x 332) and widgets. The editor does not copy Remake's denser layout and adds no
-graphics. The background and minimap code of `PanelUi` moves to a shared piece; the editor does not add modes to
-`PanelUi` itself, whose pages and overlays belong to matches.
+The look and composition of the panel on the left are in [editor-panel.md](editor-panel.md). The editor does not copy
+Remake's denser layout. The background and minimap code of `PanelUi` moves to a shared piece; the editor does not add
+modes to `PanelUi` itself, whose pages and overlays belong to matches.
 
-Once decided, the layout in [editor-panel.md](editor-panel.md) replaces the fixed strip, the tab sprites and the
-arrangement of the pages described below.
-
-**Fixed strip.** Between the minimap and the tab row, shown on every page, centred in the height of the swords
-decoration, which it covers with plain stone:
-
-1. the active player: a colour square and "Player N", drawn as text; on a click it becomes the selector of the slots
-   the map uses (B3);
-2. four icon buttons of the tabs' size on the tabs' grid: Undo (GUI 23), Redo (24), Layers (382), Problems (54). The
-   number of layers on (C3) and the problem count (C2) are written on their buttons; the problem button opens the
-   validation list.
-
-The strip fits at every window size the game allows (`panel_layout.hpp`). The selector lists the players of the map, then
-a plus that adds the next one.
-
-**Pictures and words.** A control is a picture with its name in the hint bar where an original sprite says it clearly,
-as the tab and tool buttons; the Menu page's actions are words, since they are rare and must be unmistakable. A
-disabled button has no hint, as in a match. The open tab and the chosen tool are pressed and outlined in white. Every
-text exists in English and Polish, the game's own where one fits, else an own text.
-| Tab (GUI sprite) | Page |
-|---|---|
-| Terrain (381) | picture buttons for the tools Kind, Height, Deposit, Tree (666), Object; circle or square; the tool's own controls. Kind: size, picture swatches in rows by family, the name of the chosen one. Height: size, slope and speed track bars, a list of modes (raise / lower, flatten, smooth, constant height), a height level for the last. Tree and Object: size, density. Deposit and Tree: beside the controls, the count of deposits or trees near the active player's start |
-| Town (439) | switch Houses / Units in the title row; Houses is `ui::BuildPanel` (road, field, vineyard, erase, 28 houses); Units lists citizens, warriors (count, columns) and animals |
-| Players (392) | settings of the active player: human, AI, default human, team, colour, set start, remove; that player's counters and warnings |
-| Menu (442) | the map's name under the heading; New, Open, Save, Save as, Try, Settings; Close apart at the end |
+A disabled button has no hint, as in a match. Every text exists in English and Polish, the game's own where one fits,
+else an own text.
 
 Two pages have no tab and replace the current one: the **validation list**, opened by the problem count, and the
 **selected house or group**.
@@ -418,8 +393,7 @@ picture itself.
 - **Remembered.** Open or closed and the enabled layers are kept per user, across sessions and across Try, in the
   `editor` section of the settings file. The match's box does not read them.
 
-The terrain swatches are the base tiles of the tileset, held in the UI atlas as its own pictures. TODO: whether the
-Houses / Units switch fits the build page's title row.
+The terrain swatches are the base tiles of the tileset, held in the UI atlas as its own pictures.
 
 ## Input
 
@@ -428,7 +402,7 @@ Houses / Units switch fits the build page's title row.
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
 | Right press and drag | erase; Height: the opposite of raise or lower |
 | Arrows, screen edge, wheel | camera, as in a match |
-| Ctrl + wheel, Shift + wheel | brush size; strength or density |
+| Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |
 | Q, W, E, R | road, field, vineyard, erase on the Houses page |
 | Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | undo; redo |
@@ -491,21 +465,18 @@ passes `change.terrain` to `TerrainRenderer::update`, which widens it itself.
 | Objects and sprites | read live | none |
 | Minimap | whole map | on a new revision, at most 10 times a second |
 | Gizmo layers | visible rect | keyed on the document revision |
-| Counters and warnings | per player | at stroke end |
+| [Map problems](#map-problems) | whole map | at stroke end |
 
 The relabel costs 1.6 ms at 256 and 24 ms at 1024 ([terrain-state.md](terrain-state.md)). Brush checks during a large
 stroke read terrain bytes, not the stale passability cache.
 
-## Validation and counters
+## Map problems
 
-Counters per player, within 40 tiles of the start: stone, coal, iron, gold and fish deposits, trees (counted as objects
-in the document, not `World::trees()`), buildable ground,
-**legal iron and gold mine sites**, and ore that no legal site reaches. A legal site is one `checkHousePlan` accepts
-for the mine; its ore area is lopsided (`assets_src/houses/work_plans.json`: iron 7 left, 5 right, 11 up, 2 down).
+The editor reports only faults of the map itself. It does not measure resources, compare players or advise the author;
+that is the [generator's](editor-generator.md#generator) job.
 
-The checks run at stroke end, so a problem is seen when it is made. The strip shows their count, which opens the list;
-a click on a problem that has a place moves the camera there, and F3 steps through them. The Players page shows the
-active player's full counters and warnings, the Deposit and Tree controls the counts their stroke changes.
+The checks run at stroke end, so a problem is seen when it is made. The [foot](editor-panel.md#foot) shows their count,
+which opens the list; a click on a problem that has a place moves the camera there, and F3 steps through them.
 
 An error blocks Try; a warning does not. `writeKrMap` writes nothing when `validateMap` fails (values, footprints,
 overlaps); painting rules keep the editor from reaching that, and the checks below never block Save.
@@ -513,12 +484,7 @@ overlaps); painting rules keep the editor from reaching that, and the checks bel
 | Check | Level |
 |---|---|
 | no human slot; a used slot without a start; a used slot without a house or unit | error |
-| no legal iron or gold mine site near a start, or far fewer than another player has | warning, shown at that player |
-| ore near a start that no legal site reaches | warning |
-| starts not connected on foot; no storehouse at a start | warning |
-| a house, deposit, tree or unit made invalid by later painting | warning |
-
-The counters compare players; they do not show that a map is fair.
+| a house, deposit, tree or unit on ground where it cannot be, after later painting | warning |
 
 ## Critical tests
 
@@ -560,32 +526,31 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 
 | Slice | Goal | Module | Files | Read/write | Depends |
 |---|---|---|---|---|---|
-| S2a | The left column with tabs, pages without a tab and `EditorPage` / `MapTool`; the [fixed strip](#panel) with Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `ed/side_column.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 700/350 | F3a |
+| S2a | The left column with tabs, pages without a tab and `EditorPage` / `MapTool`; Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `ed/side_column.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 700/350 | F3a |
 | S2b | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/try_map.cpp` | 500/250 | S2a |
 | S2c | Close the loop: saving over a map never loses the earlier save, the slow copy test of the installed maps, documents | content, mapdoc | `kr_map.cpp`, tests | 400/150 | S2b |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
 | A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
 | A2 | Height brushes, moving `target` where no mountain stands (`mapdoc` done; the controls on the page remain) | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1; page: C4 |
-| A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
+| A3 | Deposit brush; tree and object controls; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
 | B3 | Players page: slots, teams, colours, starts; the player selector and keys 1 to 8; the `Entities` snapshot in the history (`mapdoc` done; the page and selector remain) | mapdoc, game | `mapdoc/src/players.cpp`, `ed/{players_page,player_selector}.cpp` | 400/300 | S2a; page: C4 |
-| C1 | Menu page with the buttons of [Panel](#panel): new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
-| C2 | Validation and counters: counts per player for the Deposit and Tree controls and the Players page, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 500/350 | S2a, B3 |
+| C1 | Menu page with [its buttons](editor-panel.md#menu-and-pages-without-a-tab): new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
+| C2 | [Map problems](#map-problems): the checks, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 250/200 | S2a, B3 |
 | C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4, A4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |
 | C4 | The left panel of [editor-panel.md](editor-panel.md): its picture first, code once the look is decided; the pages of A2 and B3 come after it | game | `ed/side_column.cpp`, pages | 400/300 | C3b, A1 |
 
 **Notes for the next slices.**
 
-- B3, C2, C3: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither
+- B3, C2, C3: the foot and the shortcuts reach tracks B and C through stubs, so those tracks edit neither
   `side_column.cpp` nor `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the
-  list, the counters view and F3 in `ed/check_view.cpp`. The counters view stays a stub until C2; A3 adds its call in
-  `ed/terrain_page.cpp`.
-- A2, A3: the tools live in `ed/terrain_page.cpp`; a tool that works on vertices reads `EditorSession::vertex`. A3 places
-  a `CountersView` from `ed/check_view.hpp`.
+  list and F3 in `ed/check_view.cpp`.
+- C2: the `CountersView` stub in `ed/check_view.hpp` has no use; remove it.
+- A2, A3: the tools live in `ed/terrain_page.cpp`; a tool that works on vertices reads `EditorSession::vertex`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
   `endStroke`. The screen uploads changed player colours.
 - B3: the edits and reads are in `mapdoc` (`Stroke::addPlayer`, `removePlayer`, `setPlayer`, `setDefaultHuman`,
