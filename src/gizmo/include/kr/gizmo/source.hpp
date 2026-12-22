@@ -16,15 +16,7 @@ namespace kr::gizmo {
         const sim::Terrain* terrain = nullptr;
         const sim::PassabilityCache* passability = nullptr;
         const sim::World* world = nullptr;
-        // Derived from `passability` by withMainWalkArea(): the id of its largest walk area, 0 when not
-        // derived. Valid only for the areas it was derived from.
-        std::uint32_t mainWalkArea = 0;
     };
-
-    // `source` with mainWalkArea filled in, unchanged without passability. It scans the whole map, so a
-    // caller that reads many tiles derives it once; without it every tile of an area scans again. Of equally
-    // large areas the one with the lowest id wins.
-    [[nodiscard]] Source withMainWalkArea(const Source& source);
 
     // Bit set of the Source members a layer reads.
     using Needs = std::uint8_t;

@@ -114,7 +114,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoFish = kOwnTextBase + 105;
     inline constexpr std::uint32_t kTextGizmoCrabs = kOwnTextBase + 106;
     inline constexpr std::uint32_t kTextGizmoRoadsOnly = kOwnTextBase + 107;
-    inline constexpr std::uint32_t kTextGizmoAreas = kOwnTextBase + 108;
     inline constexpr std::uint32_t kTextGizmoCorners = kOwnTextBase + 109;
     inline constexpr std::uint32_t kTextGizmoReserved = kOwnTextBase + 110;
     inline constexpr std::uint32_t kTextGizmoRoadWorks = kOwnTextBase + 111;
@@ -124,7 +123,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoGrid = kOwnTextBase + 115;
     inline constexpr std::uint32_t kTextGizmoHeight = kOwnTextBase + 116;
     inline constexpr std::uint32_t kTextGizmoGround = kOwnTextBase + 117;
-    inline constexpr std::uint32_t kTextGizmoSteepness = kOwnTextBase + 118;
     inline constexpr std::uint32_t kTextGizmoHouse = kOwnTextBase + 119;
     inline constexpr std::uint32_t kTextGizmoFence = kOwnTextBase + 120;
     inline constexpr std::uint32_t kTextGizmoDigging = kOwnTextBase + 121;
@@ -141,7 +139,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoBoth = kOwnTextBase + 132;
     inline constexpr std::uint32_t kTextGizmoLow = kOwnTextBase + 133;
     inline constexpr std::uint32_t kTextGizmoHigh = kOwnTextBase + 134;
-    inline constexpr std::uint32_t kTextGizmoNoHouse = kOwnTextBase + 135;
     inline constexpr std::uint32_t kTextGizmoNoWalk = kOwnTextBase + 136;
     inline constexpr std::uint32_t kTextGizmoGrass = kOwnTextBase + 137;
     inline constexpr std::uint32_t kTextGizmoSand = kOwnTextBase + 138;
@@ -152,7 +149,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoSwamp = kOwnTextBase + 143;
     inline constexpr std::uint32_t kTextGizmoLava = kOwnTextBase + 144;
     inline constexpr std::uint32_t kTextGizmoOres = kOwnTextBase + 145;
-    inline constexpr std::uint32_t kTextGizmoCutOff = kOwnTextBase + 150;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

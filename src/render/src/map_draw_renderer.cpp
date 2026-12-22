@@ -4,6 +4,7 @@
 #include <kr/render/map_draw_renderer.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -52,8 +53,8 @@ void main() {
 }
 )glsl";
 
-        // Lines and marks. The height inside a tile is that of the terrain triangle under the point: the
-        // tile is split along its NW-SE diagonal.
+        // Lines, frames and marks. The height inside a tile is that of the terrain triangle under the point:
+        // the tile is split along its NW-SE diagonal.
         constexpr const char* kTopVertex = R"glsl(
 layout(binding = 0) uniform usampler2D uHeights; // R8UI, one texel per vertex
 
@@ -130,6 +131,28 @@ void main() {
             }
         }
 
+        // Appends the frame as triangles, one trapezoid to a side with mitred corners. The north and east
+        // sides lie wholly above the tile's NW-SE diagonal and the other two below it, so each trapezoid is
+        // on one flat triangle of the ground.
+        void appendFrame(const MapFrame& frame, std::vector<TopVertex>& out) {
+            const auto ring = [&frame](std::int32_t inset) {
+                const std::int32_t x0 = frame.x * kMapPointsPerTile + inset;
+                const std::int32_t y0 = frame.y * kMapPointsPerTile + inset;
+                const std::int32_t x1 = (frame.x + 1) * kMapPointsPerTile - inset;
+                const std::int32_t y1 = (frame.y + 1) * kMapPointsPerTile - inset;
+                return std::array<MapPoint, 4>{{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}};
+            };
+            const std::array<MapPoint, 4> outer = ring(frame.inset);
+            const std::array<MapPoint, 4> inner = ring(frame.inset + frame.width);
+            for (std::size_t side = 0; side < 4; ++side) {
+                const std::size_t next = (side + 1) % 4;
+                for (const MapPoint& point :
+                     {outer[side], outer[next], inner[next], outer[side], inner[next], inner[side]}) {
+                    out.push_back({point, {}, frame.colour});
+                }
+            }
+        }
+
         void appendMark(const MapMark& mark, std::vector<TopVertex>& out) {
             const std::int32_t low = -(mark.size / 2);
             const std::int32_t high = low + mark.size;
@@ -164,9 +187,9 @@ void main() {
 
         GlProgram topProgram;
         GlVertexArray topArray;
-        GlBuffer topVertices; // the lines' vertices, then the marks'
+        GlBuffer topVertices; // the lines' vertices, then the triangles of the frames and marks
         GLsizei lineVertices = 0;
-        GLsizei markVertices = 0;
+        GLsizei triangleVertices = 0;
         GLint topOrigin = -1;
         GLint topTexelScale = -1;
         GLint topViewportSize = -1;
@@ -231,10 +254,13 @@ void main() {
             appendLine(line, impl.cuts, impl.staging);
         }
         impl.lineVertices = static_cast<GLsizei>(impl.staging.size());
+        for (const MapFrame& frame : list.frames) {
+            appendFrame(frame, impl.staging);
+        }
         for (const MapMark& mark : list.marks) {
             appendMark(mark, impl.staging);
         }
-        impl.markVertices = static_cast<GLsizei>(impl.staging.size()) - impl.lineVertices;
+        impl.triangleVertices = static_cast<GLsizei>(impl.staging.size()) - impl.lineVertices;
         if (!impl.staging.empty()) {
             glNamedBufferData(impl.topVertices.get(),
                               static_cast<GLsizeiptr>(impl.staging.size() * sizeof(TopVertex)),
@@ -296,7 +322,7 @@ void main() {
     void MapDrawRenderer::drawTop(const TerrainCamera& camera, Viewport viewport,
                                   std::uint32_t heightsTexture) const {
         const Impl& impl = *m_impl;
-        if (heightsTexture == 0 || impl.lineVertices + impl.markVertices == 0) {
+        if (heightsTexture == 0 || impl.lineVertices + impl.triangleVertices == 0) {
             return;
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
@@ -314,7 +340,7 @@ void main() {
         glUseProgram(program);
         glBindVertexArray(impl.topArray.get());
         glDrawArrays(GL_LINES, 0, impl.lineVertices);
-        glDrawArrays(GL_TRIANGLES, impl.lineVertices, impl.markVertices);
+        glDrawArrays(GL_TRIANGLES, impl.lineVertices, impl.triangleVertices);
         glBindVertexArray(0);
         glUseProgram(0);
         glDisable(GL_BLEND);

@@ -3,8 +3,6 @@
 #include "marks.hpp"
 
 #include <kr/data/own_texts.hpp>
-#include <kr/sim/build_query.hpp>
-#include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <algorithm>
@@ -169,20 +167,6 @@ namespace kr::gizmo {
             return {mix(low.r, high.r), mix(low.g, high.g), mix(low.b, high.b), low.a};
         }
 
-        constexpr render::Rgba8 kTooSteep{255, 255, 255, 210};
-        constexpr std::array<LegendEntry, 1> kSteepnessLegend{
-            {{data::kTextGizmoNoHouse, kTooSteep, Swatch::Hatch}}};
-
-        // The slope alone: what else keeps a house off the tile is not shown. A slope too steep to walk has
-        // no colour of its own, as the passability layers show where nobody walks.
-        render::Rgba8 steepnessColour(const sim::Terrain& terrain, sim::TilePos tile) {
-            const sim::TileSurroundings ground =
-                sim::tileSurroundings(terrain, tile.x, tile.y, sim::HeightScale::Terrain);
-            const bool fits = sim::heightAllowsWalking(ground.cornerHeights, ground.heightScale) &&
-                              sim::heightAllowsHouse(ground.cornerHeights, ground.heightScale);
-            return fits ? render::Rgba8{} : kTooSteep;
-        }
-
         // Marks each tile of the map with what `colour` says of it, in the way `swatch` names.
         class TileLayer final : public Layer {
         public:
@@ -216,11 +200,7 @@ namespace kr::gizmo {
                         if (colour.a == 0) {
                             continue;
                         }
-                        if (m_swatch == Swatch::Hatch) {
-                            addHatch(out, x, y, colour);
-                        } else {
-                            addOutline(out, x, y, colour);
-                        }
+                        addOutline(out, x, y, colour);
                     }
                 }
             }
@@ -254,7 +234,7 @@ namespace kr::gizmo {
 
         private:
             LayerInfo m_info{
-                "terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain, 0, {}, 5};
+                "terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain, 0, {}, 3};
         };
 
         // One colour per family of kinds; the kinds of a family differ in shade.
@@ -346,14 +326,12 @@ namespace kr::gizmo {
         add("tiles.base", data::kTextGizmoFixedLook, data::kTextGizmoTiles, kBaseLegend, baseColour, 5);
         add("tiles.deposits", data::kTextGizmoDeposits, data::kTextGizmoTiles, kDepositLegend, depositColour,
             2);
-        add("tiles.mines", data::kTextGizmoMineSites, data::kTextGizmoTiles, kMineLegend, mineColour, 1, 4,
+        add("tiles.mines", data::kTextGizmoMineSites, data::kTextGizmoTiles, kMineLegend, mineColour, 1, 2,
             Swatch::Outline);
         registry.add(std::make_unique<GridLayer>());
         add("terrain.height", data::kTextGizmoHeight, data::kTextGizmoTerrain, kHeightLegend, heightColour,
             13);
         registry.add(std::make_unique<KindLayer>());
-        add("terrain.steepness", data::kTextGizmoSteepness, data::kTextGizmoTerrain, kSteepnessLegend,
-            steepnessColour, 7, 3, Swatch::Hatch);
     }
 
 }

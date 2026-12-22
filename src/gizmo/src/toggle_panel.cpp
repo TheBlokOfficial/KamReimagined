@@ -51,12 +51,6 @@ namespace kr::gizmo {
             case Swatch::Fill:
                 addSquare(tree, parent, box, entry.colour);
                 break;
-            case Swatch::Hatch:
-                for (int at = 0; at + kStroke <= box.width; at += kStroke) {
-                    addSquare(tree, parent, {box.x + at, box.y + box.height - kStroke - at, kStroke, kStroke},
-                              entry.colour);
-                }
-                break;
             case Swatch::Outline:
                 addSquare(tree, parent, {box.x, box.y, box.width, kStroke}, entry.colour);
                 addSquare(tree, parent, {box.x, box.y + box.height - kStroke, box.width, kStroke},

@@ -51,11 +51,23 @@ namespace kr::render {
         Rgba8 colour;
     };
 
-    // What is drawn over the map, as plain data without GL objects. Lines and marks lie on the map (their
-    // points within it); later ones cover earlier ones, and all marks cover all lines.
+    // A solid band running round tile (x, y) just inside its edges, lying on the ground. `inset` is the
+    // gap between the tile's edges and the band, `width` the thickness of the band, both in the units of
+    // MapPoint; together they are at most half a tile.
+    struct MapFrame {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+        std::uint16_t inset = 0;
+        std::uint16_t width = 0;
+        Rgba8 colour;
+    };
+
+    // What is drawn over the map, as plain data without GL objects. Lines, frames and marks lie on the map
+    // (within it); later ones of a kind cover earlier ones, frames cover all lines and marks cover both.
     struct MapDrawList {
         TileColourField field;
         std::vector<MapLine> lines;
+        std::vector<MapFrame> frames;
         std::vector<MapMark> marks;
 
         // Empties the list and keeps its allocations for the next frame.
@@ -63,6 +75,7 @@ namespace kr::render {
             field.rect = {};
             field.colours.clear();
             lines.clear();
+            frames.clear();
             marks.clear();
         }
     };
