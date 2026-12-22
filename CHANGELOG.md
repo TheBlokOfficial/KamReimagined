@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor shows the opened or new map: the player can scroll, zoom and look around it.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.

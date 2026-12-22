@@ -24,9 +24,6 @@ namespace kr::game {
 
     namespace {
 
-        // Longest frame the camera integrates, so a stall (window drag, breakpoint) does not fling the view
-        // away.
-        constexpr float kMaxCameraStepSeconds = 0.1F;
         // Remake's TKMSoundEffectOriginal ordinals for the build actions; cantPlace plays at gain 4.
         constexpr std::size_t kSoundPlaceMarker = 8;
         constexpr std::size_t kSoundClick = 9;
@@ -1084,17 +1081,6 @@ namespace kr::game {
         const CameraPlacement placement{map.x, mouseCaptured, screen, wheelAtCentre};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, map.size,
                      placement, m_options.scrollSpeed);
-    }
-
-    std::optional<render::ScreenPoint> GameInput::mapPoint(platform::PointerPosition pointer,
-                                                           const MapRect& map) {
-        const float x = pointer.x - static_cast<float>(map.x);
-        if (x < 0.0F || pointer.y < 0.0F || x >= static_cast<float>(map.size.width) ||
-            pointer.y >= static_cast<float>(map.size.height)) {
-            return std::nullopt;
-        }
-        // The drawn colour of a pixel is sampled at its centre.
-        return render::ScreenPoint{std::floor(x) + 0.5F, std::floor(pointer.y) + 0.5F};
     }
 
     std::optional<render::TerrainPick> GameInput::pickUnderPointer(platform::PointerPosition pointer,
