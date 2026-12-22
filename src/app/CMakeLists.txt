@@ -33,6 +33,16 @@ endforeach ()
 # House locks of the campaign missions, read by asset_import from the Remake scripts (ADR-0026). Skipped without a
 # Remake installation, as the maps are; a mission with no file there simply has no lock rules.
 include(KrMaps)
+# The imports depend on a copy of the importer that is rewritten only when its bytes change, so a relink of the same
+# code does not run them again; its code is whatever the linker took into it. They name the executable by generator
+# expression, because the bare target name would make them depend on the file itself.
+set(importer_copy "${CMAKE_CURRENT_BINARY_DIR}/importer/asset_import.bin")
+add_custom_command(OUTPUT "${importer_copy}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/importer"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:asset_import>" "${importer_copy}"
+        DEPENDS asset_import
+        COMMENT "Checking whether the asset importer changed")
+
 if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
     # The 22 TSK and TPR missions whose script locks hand 0's houses; the others (TSK03, TPR01, ...) have none.
     set(KR_UNLOCK_MISSIONS TSK01 TSK02 TSK04 TSK05 TSK07 TSK08 TSK09 TSK11 TSK12 TSK14 TSK15 TSK16 TSK18 TSK20
@@ -44,9 +54,9 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
         list(APPEND unlock_scripts ${mission_scripts})
     endforeach ()
     add_custom_command(OUTPUT "${unlock_stamp}"
-            COMMAND asset_import "${KR_KAM_REMAKE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/data" ${KR_UNLOCK_MISSIONS}
+            COMMAND "$<TARGET_FILE:asset_import>" "${KR_KAM_REMAKE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/data" ${KR_UNLOCK_MISSIONS}
             COMMAND ${CMAKE_COMMAND} -E touch "${unlock_stamp}"
-            DEPENDS asset_import ${unlock_scripts}
+            DEPENDS "${importer_copy}" ${unlock_scripts}
             COMMENT "Importing mission unlock files")
     list(APPEND KR_GAME_DATA_OUTPUTS "${unlock_stamp}")
 
@@ -67,9 +77,9 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
         list(APPEND event_scripts ${mission_scripts})
     endforeach ()
     add_custom_command(OUTPUT "${events_stamp}"
-            COMMAND asset_import --events "${KR_KAM_REMAKE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/data" ${KR_EVENT_MISSIONS}
+            COMMAND "$<TARGET_FILE:asset_import>" --events "${KR_KAM_REMAKE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/data" ${KR_EVENT_MISSIONS}
             COMMAND ${CMAKE_COMMAND} -E touch "${events_stamp}"
-            DEPENDS asset_import ${event_scripts}
+            DEPENDS "${importer_copy}" ${event_scripts}
             COMMENT "Importing mission event files")
     list(APPEND KR_GAME_DATA_OUTPUTS "${events_stamp}")
 
@@ -92,9 +102,9 @@ if (KR_KAM_REMAKE_DIR AND IS_DIRECTORY "${KR_KAM_REMAKE_DIR}/Campaigns")
         list(APPEND pack_sounds "${KR_KAM_REMAKE_DIR}/Sounds/${wav}.wav")
     endforeach ()
     add_custom_command(OUTPUT "${packs_stamp}"
-            COMMAND asset_import --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
+            COMMAND "$<TARGET_FILE:asset_import>" --packs "${KR_KAM_REMAKE_DIR}" "${PROJECT_SOURCE_DIR}/assets_src" "${packs_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${packs_stamp}"
-            DEPENDS asset_import "${PROJECT_SOURCE_DIR}/assets_src/import/provenance.json"
+            DEPENDS "${importer_copy}" "${PROJECT_SOURCE_DIR}/assets_src/import/provenance.json"
                     "${PROJECT_SOURCE_DIR}/assets_src/import/input_files.json"
                     "${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
                     "${KR_KAM_REMAKE_DIR}/data/gfx/pal0.bbm" "${KR_KAM_REMAKE_DIR}/data/defines/tiles.json"

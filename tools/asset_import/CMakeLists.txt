@@ -8,3 +8,7 @@ kr_set_warnings(kr_asset_import)
 add_executable(asset_import src/main.cpp)
 target_link_libraries(asset_import PRIVATE kr::asset_import)
 kr_set_warnings(asset_import)
+# A relink of unchanged code gives the same bytes, so the imports do not run again for it (see src/app).
+if(MINGW)
+    target_link_options(asset_import PRIVATE -Wl,--no-insert-timestamp)
+endif()
