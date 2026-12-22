@@ -31,7 +31,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 4/9 | w toku |
-| Nakładki | [0056](decisions/0056-gizmo-module.md) | 4/6 | w toku |
+| Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 4/6 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
@@ -62,9 +62,7 @@ F5 (zapis i `sim`) dostaje mapę przed startem.
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po S2a i B3 | 500/350 | | | |
-| A4 | Nakładki | Warstwa stromości | 250/80 | | | |
-| G4 | Nakładki | Nakładki na minimapie | 350/80 | | | |
-| C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2a i G4 | 600/300 | | | |
+| C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze, legenda okienka w ramce; po S2a | 600/300 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów | 900/350 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)); po F5 | 500/250 | | | |
 
