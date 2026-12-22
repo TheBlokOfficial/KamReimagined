@@ -190,7 +190,10 @@ namespace kr::render {
         std::vector<FieldGround> fieldGrounds;     // by ascending tile, applied over the tiles' looks
         std::optional<std::uint16_t> wineSoilTile; // applied under the field grounds
         std::vector<data::TileLook> looks;         // effective look of every tile
-        std::vector<PackedTileLook> packed; // looks as uploaded, so dirty rectangles can be re-uploaded
+        std::vector<PackedTileLook> packed;       // looks as uploaded, so dirty rectangles can be re-uploaded
+        TileRect previewRect{};                   // tiles whose appearance texels hold a preview
+        std::vector<data::TileLook> previewLooks; // looks of the preview's tiles, the rest unused
+        std::vector<PackedTileLook> previewPacked;                     // likewise, as uploaded
         std::array<std::uint16_t, kOverlayEntryCount> overlayTexels{}; // overlayTexels()
         std::vector<std::uint16_t> overlayPacked;                      // per tile, as uploaded
 
@@ -271,27 +274,38 @@ namespace kr::render {
             }
         }
 
+        // Computes the looks of the tiles in `rect`, which lies on the map, into `into` and uploads them.
+        // `into` and `packedInto` hold one entry per tile of the map.
+        void computeAndUpload(const sim::TerrainView& view, const TileRect& rect,
+                              std::vector<data::TileLook>& into, std::vector<PackedTileLook>& packedInto) {
+            computeTileLooks(view, style, saved, mapSeed, rect, into);
+            if (wineSoilTile) {
+                applyWineSoil(view, *wineSoilTile, rect, into);
+            }
+            applyFieldGrounds(view, fieldGrounds, rect, into);
+            for (std::int32_t y = rect.y0; y < rect.y1; ++y) {
+                for (std::int32_t x = rect.x0; x < rect.x1; ++x) {
+                    const std::size_t index =
+                        static_cast<std::size_t>(y) * static_cast<std::size_t>(view.width) +
+                        static_cast<std::size_t>(x);
+                    packedInto[index] = packTileLook(into[index]);
+                }
+            }
+            uploadAppearance(packedInto, rect);
+        }
+
+        void uploadAppearance(const std::vector<PackedTileLook>& from, const TileRect& rect) const {
+            uploadRect(appearance.get(), GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, from.data(), width, rect.x0,
+                       rect.y0, rect.x1, rect.y1);
+        }
+
         void refreshAppearance(const sim::TerrainView& view, const TileRect& rect) {
             const TileRect clipped{std::max(rect.x0, 0), std::max(rect.y0, 0), std::min(rect.x1, view.width),
                                    std::min(rect.y1, view.height)};
             if (clipped.empty()) {
                 return;
             }
-            computeTileLooks(view, style, saved, mapSeed, clipped, looks);
-            if (wineSoilTile) {
-                applyWineSoil(view, *wineSoilTile, clipped, looks);
-            }
-            applyFieldGrounds(view, fieldGrounds, clipped, looks);
-            for (std::int32_t y = clipped.y0; y < clipped.y1; ++y) {
-                for (std::int32_t x = clipped.x0; x < clipped.x1; ++x) {
-                    const std::size_t index =
-                        static_cast<std::size_t>(y) * static_cast<std::size_t>(view.width) +
-                        static_cast<std::size_t>(x);
-                    packed[index] = packTileLook(looks[index]);
-                }
-            }
-            uploadRect(appearance.get(), GL_RGBA_INTEGER, GL_UNSIGNED_SHORT, packed.data(), view.width,
-                       clipped.x0, clipped.y0, clipped.x1, clipped.y1);
+            computeAndUpload(view, clipped, looks, packed);
             // A road's picture depends on its 4 neighbours, so the ring around the rectangle changes with it.
             refreshOverlays(view, {clipped.x0 - 1, clipped.y0 - 1, clipped.x1 + 1, clipped.y1 + 1});
         }
@@ -446,6 +460,7 @@ namespace kr::render {
         impl.looks.assign(tileCount, data::TileLook{});
         impl.packed.assign(tileCount, PackedTileLook{});
         impl.overlayPacked.assign(tileCount, 0);
+        impl.previewRect = {}; // the new textures hold none
         impl.uploadHeights(view, {0, 0, view.vertexWidth(), view.vertexHeight()});
         impl.refreshAppearance(view, {0, 0, view.width, view.height});
     }
@@ -467,6 +482,7 @@ namespace kr::render {
         if (dirty.empty()) {
             return;
         }
+        clearPreview();
         // Light is derived in the shader from the height texture, so only the changed heights are uploaded;
         // the neighbours' light follows automatically.
         if (hasAny(dirty.mask, sim::TerrainDirtyMask::Height)) {
@@ -485,6 +501,32 @@ namespace kr::render {
             // neighbours, so the ring around the tiles changes with them.
             impl.refreshOverlays(
                 view, {dirty.rect.x0 - 2, dirty.rect.y0 - 2, dirty.rect.x1 + 1, dirty.rect.y1 + 1});
+        }
+    }
+
+    void TerrainRenderer::setPreview(const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
+        clearPreview();
+        Impl& impl = *m_impl;
+        if (view.width != impl.width || view.height != impl.height || dirty.empty()) {
+            return;
+        }
+        // A vertex is a corner of the 4 tiles around it.
+        const TileRect rect{std::max(dirty.rect.x0 - 1, 0), std::max(dirty.rect.y0 - 1, 0),
+                            std::min(dirty.rect.x1, impl.width), std::min(dirty.rect.y1, impl.height)};
+        if (rect.empty()) {
+            return;
+        }
+        impl.previewLooks.resize(impl.looks.size());
+        impl.previewPacked.resize(impl.packed.size());
+        impl.computeAndUpload(view, rect, impl.previewLooks, impl.previewPacked);
+        impl.previewRect = rect;
+    }
+
+    void TerrainRenderer::clearPreview() {
+        Impl& impl = *m_impl;
+        if (!impl.previewRect.empty()) {
+            impl.uploadAppearance(impl.packed, impl.previewRect);
+            impl.previewRect = {};
         }
     }
 

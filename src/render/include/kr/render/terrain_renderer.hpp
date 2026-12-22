@@ -117,6 +117,13 @@ namespace kr::render {
         // drops the saved look).
         void update(const sim::TerrainView& view, const sim::TerrainDirty& dirty);
 
+        // Draws the tiles around the vertices of `dirty` with the looks they have in `view`, in place of the
+        // uploaded ones, until clearPreview(), the next setTerrain() or the next update() with changes; a
+        // further call replaces the preview. Looks only: heights, overlays and looks() stay as uploaded.
+        // Ignored when `view` is not the size of the uploaded terrain.
+        void setPreview(const sim::TerrainView& view, const sim::TerrainDirty& dirty);
+        void clearPreview();
+
         // GL name of the vertex heights texture (R8UI, one texel per vertex), 0 before setTerrain(); for
         // passes that lift their geometry like the terrain. Valid until the next setTerrain().
         [[nodiscard]] std::uint32_t heightsTexture() const noexcept;

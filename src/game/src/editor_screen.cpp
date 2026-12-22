@@ -284,6 +284,7 @@ namespace kr::game {
             m_mapHovered = m_mapHovered && !overBox;
             m_column->refresh(m_tree, *m_session);
             refreshReadout();
+            refreshPreview(input);
             m_tree.control(m_notice).visible = nowNs < m_noticeUntilNs;
         } else {
             m_camera.dragging = false;
@@ -499,6 +500,32 @@ namespace kr::game {
         m_display->settle();
         m_strokeTool = nullptr;
         m_pointer.dropStroke();
+    }
+
+    void EditorScreen::refreshPreview(const platform::Input& input) {
+        const MapTool* tool = m_column->tool();
+        std::optional<std::pair<PaintAim, std::uint64_t>> wanted;
+        // A running stroke shows what it painted.
+        if (tool != nullptr && m_strokeTool == nullptr && m_hover && m_mapHovered && input.pointerInside()) {
+            if (const std::optional<PaintAim> aim =
+                    tool->paintAim(*m_session, {m_hover->tileX, m_hover->tileY})) {
+                wanted = {*aim, m_mapChanges};
+            }
+        }
+        if (wanted == m_previewed) {
+            return;
+        }
+        m_previewed = wanted;
+        if (!wanted) {
+            m_context.terrain.clearPreview();
+            return;
+        }
+        const PaintAim& aim = wanted->first;
+        mapdoc::previewPaint(*m_document, m_display->world(), mapdoc::KindBrush{aim.kind},
+                             {.shape = aim.shape, .radius = aim.radius}, aim.centre,
+                             [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed) {
+                                 m_context.terrain.setPreview(painted, changed);
+                             });
     }
 
     void EditorScreen::drawWorld(std::int64_t nowNs) {

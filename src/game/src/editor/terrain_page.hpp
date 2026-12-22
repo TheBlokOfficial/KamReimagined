@@ -25,9 +25,9 @@ namespace kr::game {
         void leave() override { m_lastSample.reset(); }
         void release(EditorSession&) override {}
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
-        void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
-                        render::MapDrawList& overlay) const override;
+        // None while picking, when a left press paints nothing.
+        [[nodiscard]] std::optional<PaintAim> paintAim(const EditorSession& session,
+                                                       sim::TilePos tile) const override;
 
         [[nodiscard]] sim::TerrainKind kind() const noexcept { return m_kind; }
         void setKind(sim::TerrainKind kind) noexcept { m_kind = kind; }

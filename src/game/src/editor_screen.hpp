@@ -85,6 +85,9 @@ namespace kr::game {
         // Writes the scratch copy and asks to play it; nothing to do when it cannot be written.
         [[nodiscard]] Transition tryMap();
         void removeTryCopy();
+        // Computes the painting preview anew when what it shows changed, and takes it off the map when no
+        // click would paint. Before drawWorld in a frame.
+        void refreshPreview(const platform::Input& input);
         void drawWorld(std::int64_t nowNs);
         EditorContext m_context;
         ui::UiTree m_tree;
@@ -107,6 +110,8 @@ namespace kr::game {
         WorldBuffers m_buffers;
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
         render::MapDrawList m_cursorOverlay;                     // reused every frame
+        // What the renderer's preview shows, with m_mapChanges as it was computed; none: no preview.
+        std::optional<std::pair<PaintAim, std::uint64_t>> m_previewed;
         std::filesystem::path m_tryCopy; // of the test match under way or just ended
         bool m_savedMaps = false;        // the menu's map lists are out of date
         std::int64_t m_noticeUntilNs = 0;
