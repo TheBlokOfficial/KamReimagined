@@ -41,6 +41,17 @@ TEST_CASE("inflate refuses output above the cap and accepts exactly the cap", "[
     CHECK(over.bytes.empty());
 }
 
+TEST_CASE("inflate tells how much of the input the stream took", "[data][deflate]") {
+    const auto raw = sampleBytes(200000);
+    auto packed = kr::data::deflate(raw);
+    const std::size_t length = packed.size();
+    CHECK(kr::data::inflate(packed, raw.size()).inputUsed == length);
+    packed.resize(length + 3);
+    const auto result = kr::data::inflate(packed, raw.size());
+    REQUIRE(result.ok());
+    CHECK(result.inputUsed == length);
+}
+
 TEST_CASE("inflate refuses truncated and corrupt input", "[data][deflate]") {
     const auto raw = sampleBytes(50000);
     const auto packed = kr::data::deflate(raw);

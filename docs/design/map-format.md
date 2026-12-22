@@ -41,7 +41,7 @@ Maps/Twin Lakes/
                    "camera": [10, 12] } ],
   "defaultHuman": 0,
   "alliances": [],
-  "houses": [ { "type": "storehouse", "owner": 0, "tile": [10, 12], "stock": { "trunk": 50 } } ],
+  "houses": [ { "type": "store", "owner": 0, "tile": [10, 12], "stock": { "trunk": 50 } } ],
   "units": [ { "type": "serf", "owner": 0, "tile": [11, 14], "dir": "S" },
              { "group": "militia", "owner": 0, "dir": "S", "perRow": 3, "members": [[14, 14], [15, 14]],
                "walkTo": [20, 20] } ],

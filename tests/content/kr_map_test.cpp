@@ -116,7 +116,7 @@ namespace {
         map.centerScreens[1] = kr::sim::TilePos{kWidth, kHeight};
         map.fightMode = true;
 
-        kr::content::MissionHouse store{.type = houseType("storehouse"), .owner = 0, .x = 3, .y = 5};
+        kr::content::MissionHouse store{.type = houseType("store"), .owner = 0, .x = 3, .y = 5};
         store.stock[0] = 65535;
         store.stock[27] = 1;
         store.recruits = 2;
@@ -156,7 +156,7 @@ namespace {
                           {.hand = 1, .mode = kr::sim::HouseLock::Granted, .all = true}};
         map.unlockRules = {{.hand = 0,
                             .when = houseType("mill"),
-                            .type = houseType("storehouse"),
+                            .type = houseType("store"),
                             .mode = kr::sim::HouseLock::Default}};
         map.goals = {{.hand = 0, .kind = MissionGoalKind::Victory, .condition = 3, .target = 1},
                      {.hand = 1, .kind = MissionGoalKind::Survive, .condition = 4, .target = 1}};
@@ -368,6 +368,7 @@ namespace {
         const char* rule;
         MapError error;
         std::function<void(Parts&)> apply;
+        const char* message = nullptr; // where the error alone does not tell the rule apart
     };
 
     std::function<void(Parts&)> json(std::string text) {
@@ -507,7 +508,14 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
         {"nested duplicate key", MapError::BadJson, edit("\"title\"", "\"title\": \"\", \"title\"")},
         {"nested too deeply", MapError::BadJson,
          edit("\"title\": \"Twin Lakes\"", "\"title\": " + std::string(40, '[') + std::string(40, ']'))},
-        {"missing section", MapError::BadValue, edit("\"goals\"", "\"clearUps2\": 0, \"goals2\"")},
+        {"missing section", MapError::BadValue,
+         [](Parts& p) {
+             const std::size_t from = p.json.find("\"goals\"");
+             const std::size_t to = p.json.find("\"clearUps\"");
+             REQUIRE(from < to);
+             REQUIRE(to != std::string::npos);
+             p.json.erase(from, to - from);
+         }},
         {"unknown key of an entry", MapError::UnknownKey, edit("\"repair\"", "\"repairs\"")},
         {"text type", MapError::BadValue, edit("\"us\"", "1")},
         {"title length", MapError::BadValue, edit("Twin Lakes", std::string(201, 'a'))},
@@ -519,8 +527,8 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
         {"colour", MapError::BadValue, edit("#010203", "#01020g")},
         {"camera", MapError::OutOfMap, edit("\"camera\":[12,10]", "\"camera\":[13,10]")},
         {"default human", MapError::BadValue, edit("\"defaultHuman\": 1", "\"defaultHuman\": 2")},
-        {"house type", MapError::BadValue, edit("\"storehouse\"", "\"castle\"")},
-        {"house owner", MapError::BadValue, edit("\"storehouse\",\"owner\":0", "\"storehouse\",\"owner\":2")},
+        {"house type", MapError::BadValue, edit("\"store\"", "\"castle\"")},
+        {"house owner", MapError::BadValue, edit("\"store\",\"owner\":0", "\"store\",\"owner\":2")},
         {"house off the map", MapError::OutOfMap, edit("\"tile\":[3,5]", "\"tile\":[0,5]")},
         {"house far off the map", MapError::OutOfMap, edit("\"tile\":[3,5]", "\"tile\":[2147483647,5]")},
         {"houses overlap", MapError::Overlap, edit("\"tile\":[8,5]", "\"tile\":[4,5]")},
@@ -555,6 +563,17 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
         {"computer start", MapError::OutOfMap, edit("\"start\": [4,6]", "\"start\": [40,6]")},
         {"computer defence", MapError::OutOfMap, edit("\"tile\":[7,8]", "\"tile\":[70,8]")},
         {"troops", MapError::BadValue, edit("[12,4]", "[12]")},
+        {"not UTF-8", MapError::BadJson, edit("Twin Lakes", "\xFF")},
+        {"too many houses", MapError::BadValue, edit("\"houses\": [", "\"houses\": [" + repeated("0,", 9999)),
+         "too many entries"},
+        {"too many units", MapError::BadValue, edit("\"units\": [", "\"units\": [" + repeated("0,", 49997)),
+         "too many entries"},
+        // 50 000 entries, so that only the group members take the list over the limit.
+        {"too many units with group members", MapError::BadValue,
+         edit("\"units\": [",
+              "\"units\": [" +
+                  repeated(R"({"type":"serf","owner":0,"tile":[0,7],"dir":"N","condition":1},)", 49996)),
+         "too many entries"},
     };
     for (const Broken& broken : cases) {
         INFO(broken.rule);
@@ -564,6 +583,9 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
         CHECK_FALSE(result.document);
         REQUIRE_FALSE(result.issues.empty());
         CHECK(result.issues.front().error == broken.error);
+        if (broken.message != nullptr) {
+            CHECK(result.issues.front().message == broken.message);
+        }
     }
 }
 
@@ -580,14 +602,16 @@ TEST_CASE("a cut, missing or oversized map file is refused", "[content][kr_map]"
         return result.issues.front().error;
     };
 
+    // Every byte would take too long for the file writes it needs.
+    constexpr std::size_t kCutStep = 16;
     // Without its final line break the JSON is still whole.
-    for (std::size_t length = 0; length + 1 < jsonText.size(); ++length) {
+    for (std::size_t length = 0; length + 1 < jsonText.size(); length += kCutStep) {
         INFO("json cut at " << length);
         writeFile(krmap, std::string_view(jsonText).substr(0, length));
         error();
     }
     writeFile(krmap, jsonText);
-    for (std::size_t length = 0; length < layers.size(); ++length) {
+    for (std::size_t length = 0; length < layers.size(); length += kCutStep) {
         INFO("layers cut at " << length);
         writeFile(dir / "m.krlayers", std::string_view(layers).substr(0, length));
         error();
