@@ -14,7 +14,6 @@
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/alert_tracker.hpp>
-#include <kr/game/application.hpp>
 #include <kr/menu/lobby_players.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
@@ -56,13 +55,19 @@ namespace kr::game {
         std::int64_t m_refreshStartNs = 0;
     };
 
+    struct MatchScreenOptions {
+        // Outline the tile under the mouse for the terrain editor. Whether edits are accepted is the input's
+        // own option (GameInput::Options::terrainEditor), which a network match turns off.
+        bool terrainEditor = false;
+    };
+
     // What a match screen borrows from the shell, which outlives it.
     struct MatchHost {
         platform::Window& window;
         platform::Clock& clock;
         TitleStats& title;
         GameUi* ui; // null: a UI file is missing, the world has the whole window
-        const ApplicationOptions& options;
+        MatchScreenOptions options;
         const data::MinimapSettings& minimapSettings;
         const MinimapColours& minimapColours;       // minimap colour tables
         const std::vector<std::uint8_t>& kindWater; // per terrain kind, non-zero for water
@@ -305,7 +310,7 @@ namespace kr::game {
         menu::ChatLog* m_chatLog = nullptr;
         menu::LobbyPlayers m_chatPlayers;
         std::vector<ChatAction> m_chatPosts;
-        const ApplicationOptions& m_options;
+        MatchScreenOptions m_options;
         GameSession m_session;
         Minimap m_minimap;   // the sidebar's overview image, rebuilt in render()
         int m_uiScale = 100; // the UI scale of the frame in percent (ui_scale.hpp); the panel is that wide

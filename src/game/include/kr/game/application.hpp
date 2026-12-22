@@ -2,6 +2,7 @@
 
 #include <kr/content/match_request.hpp>
 #include <kr/core/logger.hpp>
+#include <kr/game/run_paths.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -77,23 +78,6 @@ namespace kr::game {
         // Set by --map, --scenario, --map-seed and --map-size: the game starts that match at once instead of
         // opening the main menu. --seed and --frames alone leave the menu on.
         bool startMatch = false;
-        // Directory with the game's own data files (data/terrain/terrain_kinds.json and
-        // terrain_transitions.json). Not a CLI option: app sets it to the "data" directory next to the
-        // executable.
-        std::filesystem::path dataDir = "data";
-        // Directory with the shipped maps (one folder per map). Not a CLI option: app sets it to the "Maps"
-        // directory next to the executable.
-        std::filesystem::path mapsDir = "Maps";
-        // Directory with the shipped multiplayer maps (one folder per map). Not a CLI option: app sets it to
-        // the "MapsMP" directory next to the executable.
-        std::filesystem::path mapsMpDir = "MapsMP";
-        // Directory with the campaigns (one folder per campaign), copied next to the executable at configure
-        // time. Not a CLI option: app sets it to the "Campaigns" directory next to the executable.
-        std::filesystem::path campaignsDir = "Campaigns";
-        // The settings file and the single-player and multiplayer save directories, next to the executable.
-        std::filesystem::path settingsPath = "settings.json";
-        std::filesystem::path savesDir = "Saves";
-        std::filesystem::path savesMpDir = "SavesMP";
     };
 
     struct CommandLineResult {
@@ -135,7 +119,9 @@ namespace kr::game {
 
     // Opens the game window and runs the main loop: fixed 10 Hz simulation ticks, rendering every frame.
     // Returns the process exit code (0 = closed normally or frame limit reached, 1 = startup failed).
-    // `logger` receives the game shell's diagnostics and outlives the call.
-    [[nodiscard]] int runApplication(const ApplicationOptions& options, core::Logger& logger);
+    // `paths` says where the run reads and writes its files. `logger` receives the game shell's diagnostics
+    // and outlives the call.
+    [[nodiscard]] int runApplication(const ApplicationOptions& options, const RunPaths& paths,
+                                     core::Logger& logger);
 
 }

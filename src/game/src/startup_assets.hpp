@@ -12,7 +12,6 @@
 #include <kr/data/rxx_file.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/data/tile_overlays.hpp>
-#include <kr/game/application.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -62,9 +61,10 @@ namespace kr::game {
     // stops the loading (the window was closed).
     using LoadStepCallback = std::function<bool(std::string_view caption)>;
 
-    // Loads every game file the start needs but the house sprites (loadHouseSprites, which the UI atlas
-    // needs first); nullopt with `error` filled when a required one fails or `onStep` stopped it.
-    [[nodiscard]] std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options,
+    // Loads every game file the start needs from `dataDir` but the house sprites (loadHouseSprites, which
+    // the UI atlas needs first); nullopt with `error` filled when a required one fails or `onStep` stopped
+    // it.
+    [[nodiscard]] std::optional<StartupAssets> loadStartupAssets(const std::filesystem::path& dataDir,
                                                                  std::string& error, core::Logger& log,
                                                                  const LoadStepCallback& onStep = {});
 
