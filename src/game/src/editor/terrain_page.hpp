@@ -15,18 +15,19 @@
 
 namespace kr::game {
 
-    // Paints a terrain kind along the drag with the left button and takes mountains away with the right one.
-    // A press while picking takes the kind under the pointer instead of painting.
+    // Paints a terrain kind along the drag with the left button; the right one does nothing. A press while
+    // picking takes the kind under the pointer instead of painting.
     class KindTool final : public MapTool {
     public:
         // `area` is the brush the page's tools share; it must outlive the tool.
         explicit KindTool(const mapdoc::BrushArea& area) noexcept : m_area(area) {}
+        [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
         void leave() override { m_lastSample.reset(); }
         void release(EditorSession&) override {}
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
-        // None while picking, when a left press paints nothing.
+        // None while picking, when a press paints nothing.
         [[nodiscard]] std::optional<PaintAim> paintAim(const EditorSession& session,
                                                        sim::TilePos tile) const override;
 
@@ -43,8 +44,7 @@ namespace kr::game {
         sim::TerrainKind m_kind = sim::TerrainKind::Grass;
         const mapdoc::BrushArea& m_area; // size 0 paints single vertices
         bool m_picking = false;
-        bool m_painting = false; // the running stroke paints; not the one that picks
-        bool m_erase = false;
+        bool m_painting = false;                  // the running stroke paints; not the one that picks
         std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
         bool m_lastOnVertex = false;              // whether m_lastSample is a vertex
     };

@@ -146,7 +146,9 @@ namespace kr::mapdoc {
         std::visit(
             [&](const auto& which) {
                 if constexpr (std::is_same_v<std::decay_t<decltype(which)>, KindBrush>) {
-                    paintKind(stroke, display, which, area, centre, erase);
+                    if (!erase) {
+                        paintKind(stroke, display, which, area, centre);
+                    }
                 } else if constexpr (std::is_same_v<std::decay_t<decltype(which)>, HeightBrush>) {
                     paintHeight(stroke, display, which, area, centre, elapsedMs, erase);
                 } else {

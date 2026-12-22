@@ -40,8 +40,8 @@ namespace {
     }
 
     void sample(EditorDocument& document, DisplayWorld& display, Stroke& stroke, Kind kind, Shape shape,
-                std::int32_t size, sim::TilePos centre, bool erase = false) {
-        paint(stroke, display.world(), KindBrush{kind}, {.shape = shape, .size = size}, centre, 16, erase);
+                std::int32_t size, sim::TilePos centre) {
+        paint(stroke, display.world(), KindBrush{kind}, {.shape = shape, .size = size}, centre, 16, false);
         display.mirror(document.data(), stroke.takeChange());
         display.settle();
     }
@@ -88,7 +88,7 @@ TEST_CASE("Kind strokes undo and redo to the same file, and the display world fo
 
     Stroke& second = document.beginStroke();
     sample(document, display, second, Kind::Grass, Shape::Square, 7, {6, 23});
-    sample(document, display, second, Kind::Grass, Shape::Circle, 7, {24, 24}, true);
+    sample(document, display, second, Kind::Grass, Shape::Circle, 7, {24, 24});
     document.endStroke();
     const std::string end = fileBytes(document);
     CHECK(stateHash(display.world()) == rebuiltHash());
@@ -135,7 +135,7 @@ TEST_CASE("Undo restores the mine site of a tile whose site a kind stroke left u
     checkMineSites(terrain, 5, 8);
 }
 
-TEST_CASE("Erasing a painted mountain shows the ground beneath", "[mapdoc]") {
+TEST_CASE("A painted mountain keeps the ground beneath", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -150,11 +150,9 @@ TEST_CASE("Erasing a painted mountain shows the ground beneath", "[mapdoc]") {
     sample(document, display, stroke, Kind::GoldMount, Shape::Circle, 0, {8, 8});
     CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
     CHECK(terrain.targetAt(8, 8) == 0);
-    sample(document, display, stroke, Kind::GoldMount, Shape::Circle, 0, {8, 8}, true);
-    CHECK(terrain.kindAt(8, 8) == Kind::Dirt);
-    CHECK(terrain.heightAt(8, 8) == 0);
 
     // A look-less map cannot be saved with a Custom vertex.
+    sample(document, display, stroke, Kind::Dirt, Shape::Circle, 0, {8, 8});
     sample(document, display, stroke, Kind::Custom, Shape::Circle, 0, {8, 8});
     CHECK(terrain.kindAt(8, 8) == Kind::Dirt);
     CHECK(terrain.groundAt(8, 8) == Kind::Dirt);

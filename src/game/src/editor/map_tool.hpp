@@ -52,6 +52,8 @@ namespace kr::game {
         MapTool& operator=(MapTool&&) = delete;
         virtual ~MapTool() = default;
 
+        // False for a tool the right button does nothing with: it opens no stroke and never reaches press().
+        [[nodiscard]] virtual bool usesRightButton() const noexcept { return true; }
         // The left or right button went down on `tile`; drag() follows in the same frame.
         virtual void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) = 0;
         // Every frame of the stroke with the pointer on the map, `elapsedMs` since the last frame.

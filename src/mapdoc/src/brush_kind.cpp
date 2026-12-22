@@ -151,26 +151,6 @@ namespace kr::mapdoc {
             stroke.setTile(pos.x, pos.y, state);
         }
 
-        void eraseMountain(Stroke& stroke, const sim::World& display, sim::TilePos vertex) {
-            const sim::Terrain& terrain = stroke.data().map.terrain;
-            if (!isMountainKind(terrain.kindAt(vertex.x, vertex.y))) {
-                return;
-            }
-            sim::TerrainKind ground = terrain.groundAt(vertex.x, vertex.y);
-            std::uint8_t height = terrain.targetAt(vertex.x, vertex.y);
-            // A converted map names no ground under most mountains and repeats the mountain there.
-            if (isMountainKind(ground)) {
-                ground = sim::TerrainKind::Dirt;
-                height = terrain.heightAt(vertex.x, vertex.y);
-            }
-            if (!mayWrite(terrain, display, vertex, ground)) {
-                return;
-            }
-            // The height first, because a kind that is no mountain takes it as its target.
-            stroke.setHeight(vertex.x, vertex.y, height);
-            paintVertex(stroke, display, vertex, ground);
-        }
-
     }
 
     std::vector<sim::TilePos> brushVertices(const sim::TerrainView& terrain, BrushArea area,
@@ -199,16 +179,12 @@ namespace kr::mapdoc {
     }
 
     void paintKind(Stroke& stroke, const sim::World& display, const KindBrush& brush, BrushArea area,
-                   sim::TilePos centre, bool erase) {
+                   sim::TilePos centre) {
         for (const sim::TilePos vertex : brushVertices(stroke.data().map.terrain.view(), area, centre)) {
-            if (erase) {
-                eraseMountain(stroke, display, vertex);
-            } else {
-                paintVertex(stroke, display, vertex, brush.kind);
-            }
+            paintVertex(stroke, display, vertex, brush.kind);
         }
         const std::span<const std::uint8_t> stages = oreStages(brush.kind);
-        if (erase || stages.empty()) {
+        if (stages.empty()) {
             return;
         }
         if (area.size > 0) {

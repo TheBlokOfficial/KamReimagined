@@ -37,8 +37,7 @@ namespace kr::mapdoc {
     // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with size 0: around the
     // vertex) whose four corners are that kind and that holds no deposit, object or house. The amount
     // depends on the tile alone.
-    // Erasing ignores `kind` and takes mountains away: each mountain vertex gets its ground kind and height
-    // back, or Dirt at the same height where the map names no ground other than rock, ore or coal.
+    // Erasing changes nothing.
     struct KindBrush {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
     };

@@ -145,9 +145,8 @@ namespace kr::game {
         return onVertex() ? session.vertex : tile;
     }
 
-    void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton button) {
-        m_erase = button == platform::MouseButton::Right;
-        m_painting = m_erase || !m_picking;
+    void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton) {
+        m_painting = !m_picking;
         m_lastSample.reset();
         if (!m_painting) {
             const sim::TerrainView terrain = session.display.world().terrainView();
@@ -172,7 +171,7 @@ namespace kr::game {
         }
         forEachOnLine(m_lastSample, to, [&](sim::TilePos centre) {
             mapdoc::paint(session.document.openStroke(), session.display.world(), brush, m_area, centre,
-                          elapsedMs, m_erase);
+                          elapsedMs, false);
         });
         m_lastSample = to;
     }
