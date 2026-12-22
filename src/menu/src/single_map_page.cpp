@@ -1,5 +1,6 @@
 #include <kr/data/own_texts.hpp>
 #include <kr/menu/location_color.hpp>
+#include <kr/menu/map_description.hpp>
 #include <kr/menu/single_map_page.hpp>
 
 #include <algorithm>
@@ -311,9 +312,9 @@ namespace kr::menu {
     }
 
     void SingleMapPage::showSelection(ui::UiTree& tree) {
-        // ADR-0029: a different map resets the fog to its type's default; re-applying the same map keeps the
-        // player's choice. The list holds skirmish maps only (campaign missions are not listed), so the
-        // default is dynamic.
+        // A different map resets the fog to its type's default; re-applying the same map keeps the player's
+        // choice. The list holds skirmish maps only (campaign missions are not listed), so the default is
+        // dynamic.
         if (m_selected != ui::kNoListKey && m_selected != m_fogMap) {
             tree.control(m_dynamicFog).value = 1;
             m_fogDynamic = true;
@@ -326,17 +327,7 @@ namespace kr::menu {
         }
         const content::MapEntry& entry = m_entries[static_cast<std::size_t>(m_selected)];
         tree.control(m_title).text = entry.name;
-        std::string text = entry.texts.bigDesc;
-        if (!entry.texts.author.empty() || !entry.texts.version.empty()) {
-            text += "\n\n";
-        }
-        if (!entry.texts.author.empty()) {
-            text += "[$00B0FF]" + m_authorLabel + ":[] " + entry.texts.author + "\n";
-        }
-        if (!entry.texts.version.empty()) {
-            text += "[$7070FF]" + m_versionLabel + ":[] " + entry.texts.version;
-        }
-        tree.setMemoText(m_description, std::move(text));
+        tree.setMemoText(m_description, mapDescription(entry.texts, m_authorLabel, m_versionLabel));
     }
 
     std::optional<content::MapPreviewImage> SingleMapPage::takePreview() {
