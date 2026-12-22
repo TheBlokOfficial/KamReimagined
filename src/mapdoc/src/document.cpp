@@ -1,6 +1,8 @@
 #include <kr/content/match_assembly.hpp>
+#include <kr/content/mine_sites.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 
+#include <array>
 #include <cassert>
 #include <utility>
 
@@ -18,31 +20,91 @@ namespace kr::mapdoc {
 
     VertexState Stroke::vertex(std::int32_t x, std::int32_t y) const noexcept {
         const sim::Terrain& terrain = m_data->map.terrain;
-        return {.height = terrain.heightAt(x, y), .kind = static_cast<std::uint8_t>(terrain.kindAt(x, y))};
+        return {.height = terrain.heightAt(x, y),
+                .kind = static_cast<std::uint8_t>(terrain.kindAt(x, y)),
+                .ground = static_cast<std::uint8_t>(terrain.groundAt(x, y)),
+                .target = terrain.targetAt(x, y)};
+    }
+
+    void Stroke::recordTile(std::int32_t x, std::int32_t y) {
+        const auto index = static_cast<std::uint32_t>(m_data->map.terrain.tileIndex(x, y));
+        if (m_tileIndex.try_emplace(index, m_edit.tiles.size()).second) {
+            m_edit.tiles.push_back({.tile = index, .before = tile(x, y), .after = {}});
+        }
+    }
+
+    void Stroke::recordVertex(std::int32_t x, std::int32_t y) {
+        const auto index = static_cast<std::uint32_t>(m_data->map.terrain.vertexIndex(x, y));
+        if (m_vertexIndex.try_emplace(index, m_edit.vertices.size()).second) {
+            m_edit.vertices.push_back({.vertex = index, .before = vertex(x, y), .after = {}});
+        }
     }
 
     void Stroke::setTile(std::int32_t x, std::int32_t y, const TileState& state) {
-        const TileState before = tile(x, y);
-        if (before == state) {
+        if (tile(x, y) == state) {
             return;
         }
-        const auto index = static_cast<std::uint32_t>(m_data->map.terrain.tileIndex(x, y));
-        if (m_tileIndex.try_emplace(index, m_edit.tiles.size()).second) {
-            m_edit.tiles.push_back({.tile = index, .before = before, .after = {}});
-        }
+        recordTile(x, y);
         write(x, y, state);
     }
 
     void Stroke::setHeight(std::int32_t x, std::int32_t y, std::uint8_t height) {
-        const VertexState before = vertex(x, y);
-        if (before.height == height) {
+        VertexState state = vertex(x, y);
+        if (state.height == height) {
             return;
         }
-        const auto index = static_cast<std::uint32_t>(m_data->map.terrain.vertexIndex(x, y));
-        if (m_vertexIndex.try_emplace(index, m_edit.vertices.size()).second) {
-            m_edit.vertices.push_back({.vertex = index, .before = before, .after = {}});
+        recordVertex(x, y);
+        state.height = height;
+        writeVertex(x, y, state);
+    }
+
+    void Stroke::setKind(std::int32_t x, std::int32_t y, sim::TerrainKind kind) {
+        // Only a saved look can draw a Custom vertex, so a map without one could not be saved.
+        if (kind == sim::TerrainKind::Custom && m_data->map.look.looks.empty()) {
+            return;
         }
-        writeVertex(x, y, {.height = height, .kind = before.kind});
+        const VertexState before = vertex(x, y);
+        VertexState after = before;
+        after.kind = static_cast<std::uint8_t>(kind);
+        if (!isMountainKind(kind)) {
+            after.ground = after.kind;
+            after.target = before.height;
+        } else if (!isMountainKind(static_cast<sim::TerrainKind>(before.kind))) {
+            after.ground = before.kind;
+            after.target = before.height;
+        }
+        if (after == before) {
+            return;
+        }
+        recordVertex(x, y);
+        if (after.kind == before.kind) {
+            writeVertex(x, y, after);
+            return;
+        }
+
+        const sim::Terrain& terrain = m_data->map.terrain;
+        // A kind write clears the base override and mine sites around it, so they are recorded first.
+        for (std::int32_t ty = y - 1; ty <= y; ++ty) {
+            for (std::int32_t tx = x - 1; tx <= x; ++tx) {
+                if (terrain.containsTile(tx, ty)) {
+                    recordTile(tx, ty);
+                }
+            }
+        }
+        writeVertex(x, y, after);
+        for (std::int32_t ty = y - 1; ty <= y; ++ty) {
+            for (std::int32_t tx = x - 1; tx <= x; ++tx) {
+                if (!terrain.containsTile(tx, ty)) {
+                    continue;
+                }
+                TileState state = tile(tx, ty);
+                state.mineSite =
+                    content::mineSiteFromCorners({terrain.kindAt(tx, ty), terrain.kindAt(tx + 1, ty),
+                                                  terrain.kindAt(tx + 1, ty + 1), terrain.kindAt(tx, ty + 1)},
+                                                 m_rules->sim.terrainKinds, m_rules->import.tileDefinitions);
+                write(tx, ty, state);
+            }
+        }
     }
 
     void Stroke::write(std::int32_t x, std::int32_t y, const TileState& state) {
@@ -85,9 +147,36 @@ namespace kr::mapdoc {
             terrain.setVertexKind(x, y, static_cast<sim::TerrainKind>(state.kind));
             mask |= sim::TerrainDirtyMask::Kind;
         }
+        // The ground is not drawn; it is marked so that a display world copies it.
+        if (before.ground != state.ground) {
+            terrain.setVertexGround(x, y, static_cast<sim::TerrainKind>(state.ground));
+            mask |= sim::TerrainDirtyMask::Kind;
+        }
+        if (before.target != state.target) {
+            terrain.setVertexTarget(x, y, state.target);
+            mask |= sim::TerrainDirtyMask::Height;
+        }
         if (mask != sim::TerrainDirtyMask::None) {
             m_change.terrain.include(x, y, mask);
         }
+    }
+
+    bool Stroke::touchesNewKind(std::uint32_t tile) const noexcept {
+        const sim::Terrain& terrain = m_data->map.terrain;
+        const auto width = static_cast<std::uint32_t>(terrain.width());
+        const auto x = static_cast<std::int32_t>(tile % width);
+        const auto y = static_cast<std::int32_t>(tile / width);
+        for (std::int32_t vy = y; vy <= y + 1; ++vy) {
+            for (std::int32_t vx = x; vx <= x + 1; ++vx) {
+                const auto found =
+                    m_vertexIndex.find(static_cast<std::uint32_t>(terrain.vertexIndex(vx, vy)));
+                if (found != m_vertexIndex.end() &&
+                    m_edit.vertices[found->second].before.kind != m_edit.vertices[found->second].after.kind) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     void Stroke::apply(const Edit& edit, bool redo) {
@@ -117,9 +206,15 @@ namespace kr::mapdoc {
             change.after = tile(static_cast<std::int32_t>(change.tile % width),
                                 static_cast<std::int32_t>(change.tile / width));
         }
+        // Before the vertices are erased, which moves the entries m_vertexIndex points at. A tile that
+        // ended as it began stays if undo or redo writes a kind beside it, which would clear its base
+        // override and mine sites.
+        std::erase_if(m_edit.tiles, [this](const TileChange& change) {
+            const bool cleared = change.before.tileBase != sim::kTileBaseNone || change.before.mineSite != 0;
+            return change.before == change.after && !(cleared && touchesNewKind(change.tile));
+        });
         std::erase_if(m_edit.vertices,
                       [](const VertexChange& change) { return change.before == change.after; });
-        std::erase_if(m_edit.tiles, [](const TileChange& change) { return change.before == change.after; });
         m_tileIndex.clear();
         m_vertexIndex.clear();
         return std::exchange(m_edit, {});

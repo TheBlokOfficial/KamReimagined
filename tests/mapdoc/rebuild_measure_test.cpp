@@ -129,6 +129,28 @@ TEST_CASE("Display world rebuild time with many entities", "[mapdoc][slow]") {
     }
 }
 
+TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][slow]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(crowdedMap(256), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    // The largest brush on open ground, every vertex changing kind in every sample.
+    const BrushArea area{.shape = Shape::Square, .radius = kMaxBrushRadius};
+    Stroke& stroke = document.beginStroke();
+    bool iron = false;
+    const double sample = medianMs([&] {
+        iron = !iron;
+        paint(stroke, display.world(), KindBrush{iron ? sim::TerrainKind::Iron : sim::TerrainKind::Dirt},
+              area, {220, 220}, 16, false);
+        display.mirror(document.data(), stroke.takeChange());
+        display.settle();
+    });
+    document.endStroke();
+    std::cout << "kind sample 256, radius " << area.radius << ": " << sample << " ms" << std::endl;
+    CHECK(document.data().map.terrain.kindAt(220, 220) == sim::TerrainKind::Iron);
+}
+
 TEST_CASE("Display world rebuild time on the largest installed map", "[mapdoc][slow]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
     if (dir == nullptr || content::testing::gamePackDir().empty()) {

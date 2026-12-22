@@ -219,6 +219,8 @@ namespace kr::mapdoc {
             for (std::int32_t x = rect.x0; x < rect.x1; ++x) {
                 target.setHeight(x, y, source.heightAt(x, y));
                 target.setKind(x, y, source.kindAt(x, y));
+                target.setGround(x, y, source.groundAt(x, y));
+                target.setTarget(x, y, source.targetAt(x, y));
             }
         }
         // A vertex is a corner of the four tiles around it.
