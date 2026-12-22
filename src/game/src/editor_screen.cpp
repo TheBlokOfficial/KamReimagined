@@ -74,8 +74,13 @@ namespace kr::game {
                                       .fields = {}};
             sim::World world = content::buildWorld(flat, m_context.assets.sim, content::kDefaultGeneratedSeed,
                                                    m_context.log);
-            m_map.emplace(content::MatchSetup{
-                .world = std::move(world), .look = {}, .playerColors = flat.playerColors});
+            m_map.emplace(content::MatchSetup{.world = std::move(world),
+                                              .look = {},
+                                              .playerColors = flat.playerColors,
+                                              .startTile = std::nullopt,
+                                              .mapName = {},
+                                              .mapPath = {},
+                                              .notes = {}});
         } else {
             content::MatchRequest request;
             request.mapPath = source.mapPath;
