@@ -1503,6 +1503,9 @@ namespace kr::ui {
                     sprite.drawWidth = icon.width;
                     sprite.drawHeight = icon.height;
                     sprite.enabled = cellOn;
+                    if (cellOn && enabled && static_cast<int>(j) == hoverColumn) {
+                        sprite.lightness = state.columns[j].hoverLift;
+                    }
                     if (j < listRow.iconTints.size()) {
                         sprite.teamColor = listRow.iconTints[j];
                     }

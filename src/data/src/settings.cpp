@@ -122,10 +122,29 @@ namespace kr::data {
         readText("findPort", settings.menu.findPort);
         readText("findRoom", settings.menu.findRoom);
         readText("lastPassword", settings.menu.lastPassword);
+        readInt(menu, "editorKind", 0, 1, settings.menu.editorKind);
+        readInt(menu, "editorWidth", 32, 256, settings.menu.editorWidth);
+        readInt(menu, "editorHeight", 32, 256, settings.menu.editorHeight);
+        const auto editorMaps = menu.find("editorMaps").elements();
+        for (std::size_t i = 0; i < std::min(editorMaps.size(), kEditorMapKindCount); ++i) {
+            if (const auto name = editorMaps[i].asString()) {
+                settings.menu.editorMaps[i] = std::string(*name);
+            }
+        }
+        for (const JsonValue& value : menu.find("favouriteMaps").elements()) {
+            if (const auto name = value.asString()) {
+                settings.menu.favouriteMaps.emplace_back(*name);
+            }
+        }
         return settings;
     }
 
     bool writeSettings(const std::filesystem::path& path, const Settings& settings) {
+        // Keys this build does not know may be another build's or the player's own, so they are carried
+        // over. A missing or unreadable file has none.
+        const auto text = readTextFile(path);
+        const JsonParseResult previous = parseJson(text ? *text : std::string{});
+        const JsonValue old = previous.document.root();
         JsonWriter writer;
         writer.beginObject();
         writer.addString("language", settings.language);
@@ -146,18 +165,22 @@ namespace kr::data {
         writer.addBool("vsync", settings.display.vsync);
         writer.addInt("uiScale", settings.display.uiScale);
         writer.addBool("loadFullFonts", settings.display.loadFullFonts);
+        writer.keepUnknown(old.find("display"), {"windowX", "windowY"});
         writer.endObject();
         writer.beginObject("input");
         writer.addInt("scrollSpeed", settings.input.scrollSpeed);
+        writer.keepUnknown(old.find("input"));
         writer.endObject();
         writer.beginObject("gameplay");
         writer.addBool("autosave", settings.gameplay.autosave);
+        writer.keepUnknown(old.find("gameplay"));
         writer.endObject();
         writer.beginObject("audio");
         writer.addInt("sfxVolume", settings.audio.sfxVolume);
         writer.addInt("musicVolume", settings.audio.musicVolume);
         writer.addBool("musicEnabled", settings.audio.musicEnabled);
         writer.addBool("shuffle", settings.audio.shuffle);
+        writer.keepUnknown(old.find("audio"));
         writer.endObject();
         writer.beginObject("menu");
         writer.addInt("mapRadio", settings.menu.mapRadio);
@@ -175,7 +198,22 @@ namespace kr::data {
         writer.addString("findPort", settings.menu.findPort);
         writer.addString("findRoom", settings.menu.findRoom);
         writer.addString("lastPassword", settings.menu.lastPassword);
+        writer.addInt("editorKind", settings.menu.editorKind);
+        writer.addInt("editorWidth", settings.menu.editorWidth);
+        writer.addInt("editorHeight", settings.menu.editorHeight);
+        writer.beginArray("editorMaps");
+        for (const std::string& name : settings.menu.editorMaps) {
+            writer.addString({}, name);
+        }
+        writer.endArray();
+        writer.beginArray("favouriteMaps");
+        for (const std::string& name : settings.menu.favouriteMaps) {
+            writer.addString({}, name);
+        }
+        writer.endArray();
+        writer.keepUnknown(old.find("menu"));
         writer.endObject();
+        writer.keepUnknown(old, {"developerMode"});
         writer.endObject();
         return writeTextFileAtomic(path, writer.finish());
     }

@@ -276,7 +276,7 @@ namespace kr::content {
 
     MapPreview renderMapPreview(const data::MapFile& map, std::span<const data::MissionCommand> commands,
                                 const MapPreviewRules& rules, std::optional<int> revealFor,
-                                std::span<const data::Rgb8> handColors) {
+                                std::span<const data::Rgb8> handColors, bool wholeMap) {
         MapPreview preview;
         const std::int32_t width = map.verticesX - 1;
         const std::int32_t height = map.verticesY - 1;
@@ -300,11 +300,12 @@ namespace kr::content {
         for (std::int32_t y = 0; y < height; ++y) {
             for (std::int32_t x = 0; x < width; ++x) {
                 const PreviewTile& tile = pass.at(x, y);
+                const bool revealed = wholeMap || tile.revealed;
                 // An unrevealed tile stays black: Remake's 88 % black turns opaque in the sepia pass.
                 data::Rgb8 color{};
-                if (tile.revealed && tile.owner >= 0 && std::cmp_less(tile.owner, handColors.size())) {
+                if (revealed && tile.owner >= 0 && std::cmp_less(tile.owner, handColors.size())) {
                     color = handColors[static_cast<std::size_t>(tile.owner)];
-                } else if (tile.revealed) {
+                } else if (revealed) {
                     const std::uint16_t terrain = map.tileAt(x, y).terrain;
                     const data::Rgb8 base =
                         terrain < rules.tileColors.size() ? rules.tileColors[terrain] : data::Rgb8{};

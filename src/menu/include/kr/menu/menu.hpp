@@ -68,6 +68,7 @@ namespace kr::menu {
             memory.lastCampaign = m_campaigns.lastCampaign();
             m_serverList.storeFields(m_tree, memory);
             memory.lastPassword = m_lobby.lastPassword();
+            m_mapEditor.store(memory);
             return memory;
         }
 
@@ -209,7 +210,7 @@ namespace kr::menu {
         [[nodiscard]] MenuRequest updateServerList(const ui::UiUpdate& update, const platform::Input& input);
         [[nodiscard]] MenuRequest updateLobby(const platform::Input& input, const ui::UiUpdate& update);
         [[nodiscard]] MenuRequest updateError(const ui::UiUpdate& update);
-        [[nodiscard]] MenuRequest updateMapEditor(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateMapEditor(const platform::Input& input, const ui::UiUpdate& update);
 
         ui::UiTree m_tree;
         ui::ClickSound m_clickSound = ui::ClickSound::None;

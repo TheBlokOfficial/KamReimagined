@@ -105,6 +105,7 @@ namespace kr::game {
         if (play) {
             content::MatchRequest request;
             request.mapPath = m_mapPath;
+            request.dynamicFog = true; // a test game starts as a single map does from the menu
             return Transition::playMap(std::move(request));
         }
         if (back) {

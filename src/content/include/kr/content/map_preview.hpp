@@ -89,7 +89,8 @@ namespace kr::content {
     };
 
     // Draws `map` with the `commands` of its .dat, revealed for location `revealFor`, or for every
-    // location when it is empty (the lobby preview). `handColors[i]` is the
+    // location when it is empty (the lobby preview). With `wholeMap` every tile shows, fog-free, whatever the
+    // locations see (a view of the map itself, not of a player in it). `handColors[i]` is the
     // flag colour of location i (the caller resolves SET_MAP_COLOR / SET_RGB_COLOR and the player's choice);
     // tiles owned by a location without an entry show their terrain. Commands keep KaM Remake's preview
     // reading, quirks included: missing or non-numeric parameters count as -1, so a SET_STOCK without a
@@ -97,7 +98,7 @@ namespace kr::content {
     [[nodiscard]] MapPreview renderMapPreview(const data::MapFile& map,
                                               std::span<const data::MissionCommand> commands,
                                               const MapPreviewRules& rules, std::optional<int> revealFor,
-                                              std::span<const data::Rgb8> handColors);
+                                              std::span<const data::Rgb8> handColors, bool wholeMap = false);
 
     // `image` scaled into a `side` x `side` square as KaM Remake's minimap view does: the longer side fills
     // it, the shorter is centred, each pixel samples the nearest source pixel; the margins are transparent
