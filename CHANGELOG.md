@@ -14,7 +14,7 @@ until the first complete public release; the version lives in the top-level `pro
 - Try in the map editor (Ctrl+T) plays the map as it is, without saving, and returns to the edit when the match ends.
 - The map editor's Close button asks before discarding unsaved changes; closing the game window does not ask.
 - The map editor shows a minimap of the edited map with its roads, houses, warriors and the camera's view; clicking or dragging on it moves the camera.
-- The map editor has a box of map layers (the Layers button or L; G for the grid): grid, height, ground, steepness, deposits, mine sites, where people can walk and connected areas, remembered between sessions.
+- The map editor has a box of map layers (the Layers button or L; G for the grid): passability, connected areas, steepness, mine sites and grid, remembered between sessions.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.

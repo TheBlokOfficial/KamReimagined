@@ -378,8 +378,9 @@ delete) instead of sending commands. The minimap draws the display world with fo
 
 One box holds the layers and their legend: `gizmo::TogglePanel` with the source set to the display world's terrain,
 passability and world, as one list without groups under a title row. It lists the layers that have an
-`LayerInfo::editorRank`, in that order: Grid, Height, Ground, Steepness, Deposits, Mine sites, People and Connected
-areas.
+`LayerInfo::editorRank`, in that order: Passability, Connected areas, Steepness, Mine sites and Grid. A layer earns its
+place in the editor when the map cannot show the thing; height, the kind of ground and deposits are seen in the terrain
+picture itself.
 
 - **Place.** Top right of the map, 170 px wide, 8 px margin, as the match's gizmo panel. Closed by default.
 - **Pointer.** A press owns the pointer until release: one that starts on the box never reaches the map, and a stroke

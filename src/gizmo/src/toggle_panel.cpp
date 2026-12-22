@@ -35,13 +35,37 @@ namespace kr::gizmo {
                                           : ui::measureText(*source.font, source.atlasSet, "x").height - 3;
         }
 
-        // A filled square: a frame as thick as half its edge covers all of it.
+        // A filled rectangle: a frame as thick as half its shorter edge covers all of it.
         void addSquare(ui::UiTree& tree, ui::ControlId parent, ui::Box box, render::Rgba8 colour) {
             const ui::ControlId square = tree.addFrame(box, parent);
-            tree.control(square).frameWidth = box.width / 2;
+            tree.control(square).frameWidth = std::min(box.width, box.height) / 2;
             // Opaque, unlike on the map, so that dark colours stay apart from the box.
             tree.control(square).frameColor = 0xFF000000U | std::uint32_t{colour.b} << 16U |
                                               std::uint32_t{colour.g} << 8U | std::uint32_t{colour.r};
+        }
+
+        // The colour as the layer puts it on a tile, drawn into the square `box`.
+        void addMark(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const LegendEntry& entry) {
+            constexpr int kStroke = 2;
+            switch (entry.swatch) {
+            case Swatch::Fill:
+                addSquare(tree, parent, box, entry.colour);
+                break;
+            case Swatch::Hatch:
+                for (int at = 0; at + kStroke <= box.width; at += kStroke) {
+                    addSquare(tree, parent, {box.x + at, box.y + box.height - kStroke - at, kStroke, kStroke},
+                              entry.colour);
+                }
+                break;
+            case Swatch::Outline:
+                addSquare(tree, parent, {box.x, box.y, box.width, kStroke}, entry.colour);
+                addSquare(tree, parent, {box.x, box.y + box.height - kStroke, box.width, kStroke},
+                          entry.colour);
+                addSquare(tree, parent, {box.x, box.y, kStroke, box.height}, entry.colour);
+                addSquare(tree, parent, {box.x + box.width - kStroke, box.y, kStroke, box.height},
+                          entry.colour);
+                break;
+            }
         }
 
         // Fills `panel` with the legend of one layer, `width` wide, and returns its height.
@@ -50,11 +74,14 @@ namespace kr::gizmo {
             const auto isScale =
                 std::ranges::any_of(legend, [](const LegendEntry& e) { return e.name == 0; });
             if (isScale) {
-                const std::string first = texts.text(legend.front().name);
                 const std::string last = texts.text(legend.back().name);
                 int x = 0;
-                tree.addLabel({x, 0, textWidth(tree, first), kLegendRowHeight}, first, kLegendFont, panel);
-                x += textWidth(tree, first) + kSwatchGap;
+                if (legend.front().name != 0) {
+                    const std::string first = texts.text(legend.front().name);
+                    tree.addLabel({x, 0, textWidth(tree, first), kLegendRowHeight}, first, kLegendFont,
+                                  panel);
+                    x += textWidth(tree, first) + kSwatchGap;
+                }
                 for (const LegendEntry& entry : legend) {
                     addSquare(tree, panel, {x, kSwatchDrop, kSwatch, kSwatch}, entry.colour);
                     x += kSwatch;
@@ -79,7 +106,7 @@ namespace kr::gizmo {
                 const ui::ControlId rim =
                     tree.addFrame({x, y + kSwatchDrop - 1, kSwatch + 2, kSwatch + 2}, panel);
                 tree.control(rim).frameColor = kRimColour;
-                addSquare(tree, panel, {x + 1, y + kSwatchDrop, kSwatch, kSwatch}, entry.colour);
+                addMark(tree, panel, {x + 1, y + kSwatchDrop, kSwatch, kSwatch}, entry);
                 const int textX = x + kSwatch + 2 + kSwatchGap;
                 tree.addLabel({textX, y, x + cell - textX, kLegendRowHeight}, texts.text(entry.name),
                               kLegendFont, panel);

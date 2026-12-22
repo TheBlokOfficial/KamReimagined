@@ -18,8 +18,8 @@ namespace kr::game {
         if (registry == nullptr || multiplayer) {
             return {};
         }
-        return [registry, source](sim::TilePos tile) {
-            return gizmo::composeMinimapTile(*registry, source, tile);
+        return [registry, derived = gizmo::withMainWalkArea(source)](sim::TilePos tile) {
+            return gizmo::composeMinimapTile(*registry, derived, tile);
         };
     }
 

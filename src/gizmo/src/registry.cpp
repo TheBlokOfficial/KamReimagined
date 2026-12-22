@@ -119,12 +119,13 @@ namespace kr::gizmo {
         if (!anyLayer || rect.empty()) {
             return;
         }
+        const Source derived = withMainWalkArea(source);
         out.field.rect = rect;
         out.field.colours.reserve(static_cast<std::size_t>(rect.x1 - rect.x0) *
                                   static_cast<std::size_t>(rect.y1 - rect.y0));
         for (std::int32_t y = rect.y0; y < rect.y1; ++y) {
             for (std::int32_t x = rect.x0; x < rect.x1; ++x) {
-                out.field.colours.push_back(composeTile(registry, source, {x, y}));
+                out.field.colours.push_back(composeTile(registry, derived, {x, y}));
             }
         }
     }
@@ -143,14 +144,16 @@ namespace kr::gizmo {
 
     render::Rgba8 composeMinimapTile(const Registry& registry, const Source& source, sim::TilePos tile) {
         const Needs available = availableIn(source);
-        render::Rgba8 colour;
+        const Layer* shown = nullptr;
         for (std::size_t i = 0; i < registry.m_layers.size(); ++i) {
             const Layer& layer = *registry.m_layers[i];
-            if (registry.m_enabled[i] && layer.info().minimap && takesPart(layer, available)) {
-                colour = over(layer.tileColour(source, tile), colour);
+            const std::uint8_t rank = layer.info().minimapRank;
+            if (registry.m_enabled[i] && rank != 0 && takesPart(layer, available) &&
+                (shown == nullptr || rank < shown->info().minimapRank)) {
+                shown = &layer;
             }
         }
-        return colour;
+        return shown == nullptr ? render::Rgba8{} : shown->minimapColour(source, tile);
     }
 
 }

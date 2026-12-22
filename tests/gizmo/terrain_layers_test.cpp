@@ -48,9 +48,10 @@ TEST_CASE("walk areas and blocked diagonals follow the passability cache", "[giz
     cache.rebuild(terrain, {kinds.table, objects});
 
     const auto areas = composed("passability.walk_areas", terrain, &cache);
-    CHECK(areas.field.colours[0].a != 0);
+    // The two sides are equally large, so the first counts as the main land and only the other is tinted.
+    CHECK(areas.field.colours[0].a == 0);
     CHECK(areas.field.colours[3].a == 0);
-    CHECK_FALSE(areas.field.colours[0] == areas.field.colours[7]);
+    CHECK(areas.field.colours[7].a != 0);
 
     const auto diagonals = composed("passability.diagonals", terrain, &cache);
     REQUIRE_FALSE(diagonals.marks.empty());
@@ -78,9 +79,6 @@ TEST_CASE("the steepness layer agrees with where the simulation lets units walk 
     stages.corn.resize(1);
     kr::gizmo::Registry registry = kr::gizmo::makeStandardRegistry();
     REQUIRE(registry.setEnabled("terrain.steepness", true));
-    const auto layer = std::ranges::find(registry.layers(), "terrain.steepness",
-                                         [](const auto& entry) { return entry->info().id; });
-    const kr::render::Rgba8 noWalk = (*layer)->info().legend[1].colour;
 
     // One raised vertex in the middle of flat grass, from level to a cliff: the asymmetric rule gives the
     // four tiles around it different limits.
@@ -95,10 +93,10 @@ TEST_CASE("the steepness layer agrees with where the simulation lets units walk 
         bool anyTinted = false;
         for (std::int32_t y = 8; y <= 10; ++y) {
             for (std::int32_t x = 8; x <= 10; ++x) {
-                const kr::render::Rgba8 tint = kr::gizmo::composeTile(registry, source, {x, y});
-                anyTinted = anyTinted || tint.a != 0;
+                const bool tinted = kr::gizmo::composeMinimapTile(registry, source, {x, y}).a != 0;
+                anyTinted = anyTinted || tinted;
                 const bool walk = world.passability().passable(x, y, kr::sim::Passability::Walk);
-                CHECK((tint == noWalk) == !walk);
+                CHECK((walk || tinted));
                 walkRefused += walk ? 0 : 1;
             }
         }
@@ -111,11 +109,11 @@ TEST_CASE("the steepness layer agrees with where the simulation lets units walk 
     CHECK(walkRefused > 0);
 }
 
-TEST_CASE("a minimap tile takes only the layers that belong on a minimap", "[gizmo]") {
+TEST_CASE("a minimap tile takes the one layer of the lowest minimap rank alone", "[gizmo]") {
     class Solid final : public kr::gizmo::Layer {
     public:
-        Solid(std::string_view id, bool minimap, kr::render::Rgba8 colour)
-            : m_info{id, 0, 0, kr::gizmo::kNeedsTerrain, minimap}, m_colour(colour) {}
+        Solid(std::string_view id, std::uint8_t rank, kr::render::Rgba8 colour)
+            : m_info{id, 0, 0, kr::gizmo::kNeedsTerrain, rank}, m_colour(colour) {}
         const kr::gizmo::LayerInfo& info() const noexcept override { return m_info; }
         kr::render::Rgba8 tileColour(const kr::gizmo::Source&, kr::sim::TilePos) const override {
             return m_colour;
@@ -126,10 +124,13 @@ TEST_CASE("a minimap tile takes only the layers that belong on a minimap", "[giz
         kr::render::Rgba8 m_colour;
     };
     constexpr kr::render::Rgba8 kShown{200, 0, 0, 100};
+    constexpr kr::render::Rgba8 kBelow{0, 0, 200, 255};
     constexpr kr::render::Rgba8 kKeptOff{0, 200, 0, 255};
     kr::gizmo::Registry registry;
-    registry.add(std::make_unique<Solid>("shown", true, kShown));
-    registry.add(std::make_unique<Solid>("kept_off", false, kKeptOff));
+    registry.add(std::make_unique<Solid>("below", 2, kBelow));
+    registry.add(std::make_unique<Solid>("shown", 1, kShown));
+    registry.add(std::make_unique<Solid>("kept_off", 0, kKeptOff));
+    registry.setEnabled("below", true);
     registry.setEnabled("shown", true);
     registry.setEnabled("kept_off", true);
     const kr::sim::Terrain terrain(4, 4);

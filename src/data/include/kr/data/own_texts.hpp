@@ -65,7 +65,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
     inline constexpr std::uint32_t kTextGizmoTiles = kOwnTextBase + 101;
     inline constexpr std::uint32_t kTextGizmoTerrain = kOwnTextBase + 102;
-    inline constexpr std::uint32_t kTextGizmoPeople = kOwnTextBase + 103;
+    inline constexpr std::uint32_t kTextGizmoPassability = kOwnTextBase + 103;
     inline constexpr std::uint32_t kTextGizmoWolves = kOwnTextBase + 104;
     inline constexpr std::uint32_t kTextGizmoFish = kOwnTextBase + 105;
     inline constexpr std::uint32_t kTextGizmoCrabs = kOwnTextBase + 106;
@@ -108,6 +108,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoSwamp = kOwnTextBase + 143;
     inline constexpr std::uint32_t kTextGizmoLava = kOwnTextBase + 144;
     inline constexpr std::uint32_t kTextGizmoOres = kOwnTextBase + 145;
+    inline constexpr std::uint32_t kTextGizmoCutOff = kOwnTextBase + 150;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().
