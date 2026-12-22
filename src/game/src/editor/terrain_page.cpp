@@ -1,5 +1,7 @@
 #include "terrain_page.hpp"
 
+#include "editor_icons.hpp"
+
 #include <kr/data/own_texts.hpp>
 #include <kr/ui/panel_kit.hpp>
 
@@ -17,33 +19,40 @@ namespace kr::game {
         constexpr mapdoc::BrushArea kTreeArea{.shape = mapdoc::Shape::Circle, .radius = 2};
         constexpr std::uint8_t kTreeDensityPercent = 50;
 
-        constexpr std::uint32_t kTitleText = 368; // "Terrain editing"
-        constexpr std::uint32_t kBrushText = 369; // "Brushes"
+        constexpr std::uint32_t kTitleText = 368; // "Terrain editing", with no tool in hand
         constexpr std::uint32_t kSizeText = 376;  // "Slide to change brush size"
         constexpr std::uint32_t kCircleText = 381;
         constexpr std::uint32_t kSquareText = 382;
-        constexpr std::uint32_t kTreesText = 1347;
-        constexpr std::int32_t kBrushSprite = 383;
-        constexpr std::int32_t kTreesSprite = 666;
-        constexpr std::int32_t kCircleSprite = 592;
-        constexpr std::int32_t kSquareSprite = 593;
 
-        // From the page's top: the title, the tools, the size with the shape, the swatches, the chosen name.
-        constexpr int kToolY = ui::kSidePageTop + ui::kSidePageTitleHeight + ui::kSidePageGap;
-        constexpr int kSizeY = kToolY + ui::kSidePageIconSize + ui::kSidePageGap;
-        constexpr int kShapeSize = 24;
-        constexpr int kShapeGap = 2;
-        constexpr int kSliderHeight = 20;
-        constexpr int kSwatchY = kSizeY + kShapeSize + ui::kSidePageGap;
+        // The sub-tabs, in Tool's order: their pictures, names and titles.
+        constexpr int kToolCount = 5;
+        constexpr std::array<EditorIcon, kToolCount> kToolIcons{
+            EditorIcon::Kind, EditorIcon::Height, EditorIcon::Deposit, EditorIcon::Tree, EditorIcon::Object};
+        constexpr std::array<std::uint32_t, kToolCount> kToolHints{
+            data::kTextEditorToolGround, data::kTextEditorHeight, data::kTextEditorToolDeposits,
+            data::kTextEditorToolTrees, data::kTextEditorToolObjects};
+        constexpr std::array<std::uint32_t, kToolCount> kToolTitles{
+            data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleDeposits,
+            data::kTextEditorTitleTrees, data::kTextEditorTitleObjects};
+        constexpr int kToolX = 5;
+        constexpr int kToolStep = 35;
+        constexpr int kToolWidth = 30;
+
+        // From the content's top: the brush size with the shape, the swatches, the chosen name.
+        constexpr int kSliderWidth = 105;
+        constexpr int kSliderHeight = 40; // with its caption
+        constexpr int kShapeSize = 32;
+        constexpr int kShapeY = 8;
+        constexpr int kCircleX = 111;
+        constexpr int kSquareX = 148;
+        constexpr int kSwatchY = kSliderHeight + ui::kSidePageGap;
         constexpr int kSwatchSize = ui::kSidePageIconSize; // a tile of the ground, pixel for pixel
         constexpr int kSwatchColumns = 5;
         constexpr int kSwatchStepX = 35;
         constexpr int kSwatchStepY = 34;
         constexpr int kSwatchRows = 6;
         constexpr int kSwatchX = (ui::kSidePageWidth - (kSwatchColumns - 1) * kSwatchStepX - kSwatchSize) / 2;
-        constexpr int kNameY = ui::kSidePageHeight - ui::kSidePageLabelHeight;
-        static_assert(kSwatchY + (kSwatchRows - 1) * kSwatchStepY + kSwatchSize <= kNameY);
-
+        constexpr int kNameY = kSwatchY + (kSwatchRows - 1) * kSwatchStepY + kSwatchSize + ui::kSidePageGap;
         using Kind = sim::TerrainKind;
         // The kinds offered, a family to a row and `Custom` ending a row early. Ores and coal are deposits,
         // not ground to paint.
@@ -156,37 +165,30 @@ namespace kr::game {
 
     TerrainPage::TerrainPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
         const data::LocalizedTexts& texts = context.ui.texts();
-        tree.addLabel({0, ui::kSidePageTop, ui::kSidePageWidth, ui::kSidePageTitleHeight},
-                      texts.text(kTitleText), ui::FontId::Outline, root(), ui::TextAlign::Center);
-
-        constexpr int kToolsX = (ui::kSidePageWidth - ui::kSidePageIconStepX - ui::kSidePageIconSize) / 2;
-        const auto addTool = [&](int index, std::int32_t sprite, std::uint32_t hint, ui::ControlId& button,
-                                 ui::ControlId& frame) {
-            const ui::Box box{kToolsX + index * ui::kSidePageIconStepX, kToolY, ui::kSidePageIconSize,
-                              ui::kSidePageIconSize};
-            button = tree.addButton(box, tree.gui(sprite), root());
-            tree.control(button).hint = texts.text(hint);
-            frame = addSelectionFrame(tree, box, root());
-        };
-        addTool(0, kBrushSprite, kBrushText, m_kindButton, m_kindFrame);
-        addTool(1, kTreesSprite, kTreesText, m_treesButton, m_treesFrame);
+        m_noToolTitle = texts.text(kTitleText);
+        m_title = addTitle(tree, m_noToolTitle);
+        for (int i = 0; i < kToolCount; ++i) {
+            const auto index = static_cast<std::size_t>(i);
+            m_toolButtons[index] = addChoiceButton(
+                tree, {kToolX + i * kToolStep, kSubTabStep - kContentStep, kToolWidth, kSubTabHeight},
+                editorIcon(tree, kToolIcons[index]), root());
+            tree.control(m_toolButtons[index]).hint = texts.text(kToolHints[index]);
+            m_toolTitles[index] = texts.text(kToolTitles[index]);
+        }
 
         m_kindControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
-        constexpr int kSquareX = ui::kSidePageWidth - kShapeSize;
-        constexpr int kCircleX = kSquareX - kShapeGap - kShapeSize;
-        m_size = tree.addTrackBar(
-            {0, kSizeY + (kShapeSize - kSliderHeight) / 2, kCircleX - ui::kSidePageGap, kSliderHeight},
-            mapdoc::kMaxBrushRadius, m_kindControls);
+        m_size =
+            tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushRadius, m_kindControls);
+        tree.control(m_size).text = texts.text(data::kTextEditorBrush);
         tree.control(m_size).hint = texts.text(kSizeText);
-        const auto addShape = [&](int x, std::int32_t sprite, std::uint32_t hint) {
-            const ui::ControlId button =
-                tree.addFlatButton({x, kSizeY, kShapeSize, kShapeSize}, tree.gui(sprite), m_kindControls);
+        const auto addShape = [&](int x, EditorIcon icon, std::uint32_t hint) {
+            const ui::ControlId button = tree.addFlatButton({x, kShapeY, kShapeSize, kShapeSize},
+                                                            editorIcon(tree, icon), m_kindControls);
             tree.control(button).hint = texts.text(hint);
             return button;
         };
-        m_circle = addShape(kCircleX, kCircleSprite, kCircleText);
-        m_square = addShape(kSquareX, kSquareSprite, kSquareText);
-
+        m_circle = addShape(kCircleX, EditorIcon::Circle, kCircleText);
+        m_square = addShape(kSquareX, EditorIcon::Square, kSquareText);
         for (int row = 0; row < kSwatchRows; ++row) {
             for (int column = 0; column < kSwatchColumns; ++column) {
                 const Kind kind = kPalette[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)];
@@ -209,12 +211,17 @@ namespace kr::game {
     }
 
     MapTool* TerrainPage::tool() noexcept {
+        if (!m_inHand) {
+            return nullptr;
+        }
         switch (m_chosen) {
         case Tool::Kind:
             return &m_kinds;
         case Tool::Trees:
             return &m_trees;
-        case Tool::None:
+        case Tool::Height:
+        case Tool::Deposit:
+        case Tool::Object:
             break;
         }
         return nullptr;
@@ -225,10 +232,10 @@ namespace kr::game {
             if (click.button != platform::MouseButton::Left) {
                 continue;
             }
-            if (click.control == m_kindButton) {
-                m_chosen = Tool::Kind;
-            } else if (click.control == m_treesButton) {
-                m_chosen = Tool::Trees;
+            const auto picked = std::ranges::find(m_toolButtons, click.control);
+            if (picked != m_toolButtons.end()) {
+                m_chosen = static_cast<Tool>(picked - m_toolButtons.begin());
+                m_inHand = true;
             } else if (click.control == m_circle) {
                 m_kinds.setShape(mapdoc::Shape::Circle);
             } else if (click.control == m_square) {
@@ -247,7 +254,7 @@ namespace kr::game {
         }
         m_kinds.setPicking(input.isDown(platform::Key::Alt));
         // Over the map only: the wheel over the panel or a box over the map is theirs.
-        if (m_chosen == Tool::Kind && !update.captured && input.isDown(platform::Key::Ctrl)) {
+        if (m_inHand && m_chosen == Tool::Kind && !update.captured && input.isDown(platform::Key::Ctrl)) {
             m_wheel += input.scroll().y;
             const float steps = std::trunc(m_wheel);
             m_wheel -= steps;
@@ -258,13 +265,12 @@ namespace kr::game {
     }
 
     void TerrainPage::refresh(ui::UiTree& tree, const EditorSession&) {
-        const auto choose = [&tree](ui::ControlId button, ui::ControlId frame, bool chosen) {
-            tree.control(button).down = chosen;
-            tree.control(frame).visible = chosen;
-        };
-        choose(m_kindButton, m_kindFrame, m_chosen == Tool::Kind);
-        choose(m_treesButton, m_treesFrame, m_chosen == Tool::Trees);
-        tree.control(m_kindControls).visible = m_chosen == Tool::Kind;
+        for (std::size_t i = 0; i < m_toolButtons.size(); ++i) {
+            tree.control(m_toolButtons[i]).down = m_inHand && i == static_cast<std::size_t>(m_chosen);
+        }
+        tree.control(m_title).text =
+            m_inHand ? m_toolTitles[static_cast<std::size_t>(m_chosen)] : m_noToolTitle;
+        tree.control(m_kindControls).visible = m_inHand && m_chosen == Tool::Kind;
 
         const mapdoc::BrushArea area = m_kinds.area();
         tree.control(m_size).value = area.radius;
@@ -280,8 +286,9 @@ namespace kr::game {
     }
 
     bool TerrainPage::escape() {
-        const bool had = m_chosen != Tool::None;
-        m_chosen = Tool::None;
+        // A sub-tab without a tool has nothing to put away.
+        const bool had = tool() != nullptr;
+        m_inHand = false;
         return had;
     }
 

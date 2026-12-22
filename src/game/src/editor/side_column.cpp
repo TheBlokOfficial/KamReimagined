@@ -1,5 +1,8 @@
 #include "side_column.hpp"
 
+#include "editor_icons.hpp"
+
+#include <kr/data/own_texts.hpp>
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
@@ -9,74 +12,70 @@ namespace kr::game {
     namespace {
 
         // The tabs' pictures and hints: Terrain, Town, Players, Menu.
-        constexpr std::array<std::int32_t, kEditorTabCount> kTabSprites{381, 439, 392, 442};
+        constexpr std::array<EditorIcon, kEditorTabCount> kTabIcons{EditorIcon::Terrain, EditorIcon::Town,
+                                                                    EditorIcon::Players, EditorIcon::Menu};
         constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, 892, 520, 397};
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
-        constexpr std::int32_t kUndoSprite = 23;
-        constexpr std::int32_t kRedoSprite = 24;
 
-        // The strip holds the player's row and a row of buttons on the tabs' grid, centred in the sword
-        // sockets' height between the minimap and the tabs.
-        constexpr int kPlayerRowHeight = 30;
-        constexpr int kStripRowGap = 16;
-        constexpr int kStripHeight = kPlayerRowHeight + kStripRowGap + kTabHeight;
-        constexpr int kStripBottom = panelControlsTop(kSwordsMinHeight) + kTabOffsetY;
-        constexpr int kStripTop = kSidebarSwordsY + (kStripBottom - kSidebarSwordsY - kStripHeight) / 2;
-        constexpr ui::Box kPlayerRow{kGroupPageX, kStripTop, ui::kSidePageWidth, kPlayerRowHeight};
+        // The tabs' top with no row of players; every row moves them down.
+        constexpr int kTabsBase = 198;
+        constexpr int kPlayerRowStep = 23;
+        // The stone under the minimap starts here at every window height, so no control moves when the window
+        // is resized.
+        constexpr int kStoneTop = panelControlsTop(0);
 
-        constexpr ui::Box stripButton(int index) {
-            ui::Box box = tabInRow(index);
-            box.y = kStripTop + kPlayerRowHeight + kStripRowGap;
-            return box;
+        // The foot, from the window's bottom: the buttons, the map's name and whether it is saved.
+        constexpr int kFootHeight = 74;
+        constexpr int kFootNameY = kFootHeight - 40;
+        constexpr int kFootStateY = kFootHeight - 22;
+
+        constexpr ui::Box footButton(int x) {
+            return {x, 0, 30, 26};
         }
 
-        // Plain stone over the sword sockets, which the strip stands on.
-        ui::ControlId addStripStone(ui::UiTree& tree) {
-            const ui::ControlId stone =
-                tree.addImage({0, kSidebarSwordsY, kPanelWidth, panelControlsTop(kSwordsMinHeight)},
-                              tree.gui(kSidebarBottomSprite));
-            ui::Control& control = tree.control(stone);
-            control.box.height -= kSidebarSwordsY;
-            control.tileY = true;
-            control.anchors.right = true; // tiles across the panel's width, as the stone below does
-            return stone;
-        }
-
-        ui::ControlId addStonePanel(ui::UiTree& tree, ui::Box box) {
-            const ui::ControlId panel = tree.addPanel(box);
+        ui::ControlId addStonePanel(ui::UiTree& tree) {
+            const ui::ControlId panel = tree.addPanel({});
             tree.control(panel).screenStone = true;
             return panel;
+        }
+
+        ui::ControlId addFootLine(ui::UiTree& tree, int y, ui::ControlId foot) {
+            return tree.addLabel({kGroupPageX, y, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
+                                 ui::FontId::Grey, foot, ui::TextAlign::Center);
         }
 
     }
 
     SideColumn::SideColumn(ui::UiTree& tree, const EditorContext& context)
-        : m_backdrop(addPanelBackdrop(tree)), m_stripStone(addStripStone(tree)),
-          m_tabRow(addStonePanel(tree, tabRowBox(kSwordsMinHeight))), m_terrain(tree, context),
+        : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)), m_terrain(tree, context),
           m_town(tree, context), m_players(tree, context), m_menu(tree, context), m_selection(tree, context),
-          m_strip(addStonePanel(tree, {0, 0, kPanelWidth, panelControlsTop(kSwordsMinHeight)})),
-          m_selector(tree, m_strip, kPlayerRow, context),
-          m_undo(tree.addButton(stripButton(0), tree.gui(kUndoSprite), m_strip)),
-          m_redo(tree.addButton(stripButton(1), tree.gui(kRedoSprite), m_strip)),
-          m_checks(tree, m_strip, stripButton(3), context), m_layers(tree, m_strip, stripButton(2), context),
-          m_minimap(tree, m_backdrop.minimap, context),
-          m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()) {
+          m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
+          m_undo(tree.addButton(footButton(9), editorIcon(tree, EditorIcon::Undo), m_foot)),
+          m_redo(tree.addButton(footButton(41), editorIcon(tree, EditorIcon::Redo), m_foot)),
+          m_checks(tree, m_foot, footButton(113), context), m_layers(tree, m_foot, footButton(81), context),
+          m_try(tree.addButton(footButton(159), editorIcon(tree, EditorIcon::Try), m_foot)),
+          m_mapName(addFootLine(tree, kFootNameY, m_foot)),
+          m_saveState(addFootLine(tree, kFootStateY, m_foot)), m_minimap(tree, m_backdrop.minimap, context),
+          m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()),
+          m_unsavedText(context.ui.texts().text(data::kTextEditorNotSaved)),
+          m_savedText(context.ui.texts().text(data::kTextEditorIsSaved)) {
         for (int i = 0; i < kEditorTabCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
-            m_tabs[index] = tree.addButton(tabInRow(i), tree.gui(kTabSprites[index]), m_tabRow);
+            ui::Box box = tabInRow(i);
+            box.y = 0;
+            m_tabs[index] = addChoiceButton(tree, box, editorIcon(tree, kTabIcons[index]), m_tabRow);
             tree.control(m_tabs[index]).hint = context.ui.texts().text(kTabHints[index]);
         }
-        // Over the tabs, to outline the open one: a pressed tab alone is hard to tell from the others.
-        m_tabFrame = addSelectionFrame(tree, tabInRow(kTerrainTab), m_tabRow);
         tree.control(m_undo).hint = context.ui.texts().text(kUndoText);
         tree.control(m_redo).hint = context.ui.texts().text(kRedoText);
+        tree.control(m_try).hint = context.ui.texts().text(data::kTextEditorTry);
         tree.control(m_backdrop.swords).visible = false;
     }
 
     void SideColumn::show(ui::UiTree& tree, bool shown) {
         m_shown = shown;
-        for (const ui::ControlId id : {m_backdrop.top, m_backdrop.bottom, m_stripStone, m_tabRow, m_strip}) {
+        for (const ui::ControlId id : {m_backdrop.top, m_backdrop.bottom, m_tabRow, m_head, m_foot}) {
             tree.control(id).visible = shown;
         }
         for (const EditorPage* page :
@@ -90,21 +89,12 @@ namespace kr::game {
         m_layers.show(tree, shown);
     }
 
-    // A window below the smallest the game allows keeps the tabs where the strip fits above them.
     void SideColumn::place(ui::UiTree& tree, platform::FramebufferSize logical) {
-        const int height = std::max(logical.height, kSwordsMinHeight);
-        placePanelBackdrop(tree, m_backdrop, height);
-        tree.control(m_backdrop.swords).visible = false;
-        const int pageY = panelControlsTop(height) + kGroupPageOffsetY;
-        for (EditorPage* page :
-             {static_cast<EditorPage*>(&m_terrain), static_cast<EditorPage*>(&m_town),
-              static_cast<EditorPage*>(&m_players), static_cast<EditorPage*>(&m_menu),
-              static_cast<EditorPage*>(&m_selection), static_cast<EditorPage*>(&m_checks.list())}) {
-            page->place(tree, kGroupPageX, pageY);
-        }
+        ui::Control& stone = tree.control(m_backdrop.bottom);
+        stone.box = {0, kStoneTop, kPanelWidth, std::max(logical.height - kStoneTop, 0)};
+        tree.control(m_foot).box.y = logical.height - kFootHeight;
         m_layers.place(tree, logical.width);
     }
-
     void SideColumn::handle(const EditorFrame& frame) {
         bool undo = false;
         bool redo = false;
@@ -119,6 +109,9 @@ namespace kr::game {
             }
             undo = undo || click.control == m_undo;
             redo = redo || click.control == m_redo;
+            if (click.control == m_try) {
+                m_menu.requestTry();
+            }
         }
         const bool listWasOpen = m_checks.list().isOpen();
         m_selector.handle(frame);
@@ -159,24 +152,36 @@ namespace kr::game {
             m_menu.textKeys(frame.tree, frame.keys);
         }
         m_pages.shown().handle(frame.update, input, frame.session);
+
+        // Taking back the step that added a player leaves the active one past the last.
+        const std::size_t players = frame.session.document.playerCount();
+        if (players != 0 && frame.session.player >= players) {
+            frame.session.player = static_cast<std::uint8_t>(players - 1);
+        }
     }
 
     void SideColumn::refresh(ui::UiTree& tree, const EditorSession& session) {
         show(tree, m_shown);
+        const int tabsY = kTabsBase + kPlayerRowStep * PlayerSelector::rows(session.document.playerCount());
+        tree.control(m_tabRow).box.y = tabsY;
+        EditorPage& page = m_pages.shown();
+        page.place(tree, kGroupPageX, tabsY + page.contentStep());
         for (int i = 0; i < kEditorTabCount; ++i) {
-            tree.control(m_tabs[static_cast<std::size_t>(i)]).down = m_pages.showsTab() && i == m_pages.tab();
+            tree.control(m_tabs[static_cast<std::size_t>(i)]).down = i == m_pages.tab();
         }
-        ui::Control& frame = tree.control(m_tabFrame);
-        frame.visible = m_pages.showsTab();
-        frame.box = tabInRow(m_pages.tab());
         tree.control(m_undo).enabled = session.document.canUndo();
         tree.control(m_redo).enabled = session.document.canRedo();
-        m_selector.refresh(tree, session, m_pages.showsTab() && m_pages.tab() == kPlayersTab);
+        const sim::TerrainView terrain = session.display.world().terrainView();
+        tree.control(m_mapName).text =
+            session.mapPath.empty() ? std::to_string(terrain.width) + " x " + std::to_string(terrain.height)
+                                    : session.mapPath.stem().string();
+        tree.control(m_saveState).text =
+            session.mapPath.empty() || session.document.unsaved() ? m_unsavedText : m_savedText;
+        m_selector.refresh(tree, session);
         m_checks.refresh(tree, session);
         m_layers.refresh(tree, session);
-        m_pages.shown().refresh(tree, session);
+        page.refresh(tree, session);
     }
-
     bool SideColumn::overBox(const ui::UiTree& tree, platform::PointerPosition pointer, int uiScale) const {
         if (!tree.control(m_layers.box()).visible) {
             return false;

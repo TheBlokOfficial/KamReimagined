@@ -120,6 +120,8 @@ namespace kr::ui {
         bool visible = true;
         bool enabled = true;
         bool down = false; // Button: drawn pressed, as a selected mode button stays
+        // Stone Button: while `down`, its face is darkened too, so the chosen one of a row stands out.
+        bool darkenDown = false;
         bool flat =
             false;        // Button: TKMButtonFlat, a bevel with the icon centred, no stone and no press shift
         std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled

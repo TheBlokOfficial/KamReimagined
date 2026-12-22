@@ -15,7 +15,7 @@ namespace kr::game {
         constexpr std::size_t kMaxNameLength = 40;
         constexpr int kFieldHeight = 20;
         constexpr int kMessageHeight = 4 * ui::kSidePageLabelHeight;
-        constexpr int kLabelY = ui::kSidePageTop + ui::kSidePageLabelStep + ui::kSidePageGap;
+        constexpr int kLabelY = 0;
         constexpr int kFieldY = kLabelY + ui::kSidePageLabelStep;
         constexpr int kMessageY = kFieldY + kFieldHeight + ui::kSidePageGap;
         constexpr int kSaveY = kMessageY + kMessageHeight + ui::kSidePageGap;
@@ -25,9 +25,6 @@ namespace kr::game {
 
     NameEntry::NameEntry(ui::UiTree& tree, ui::ControlId parent, const data::LocalizedTexts& texts)
         : m_badName(texts.text(data::kTextEditorBadName)) {
-        m_title = tree.addLabel({0, ui::kSidePageTop, ui::kSidePageWidth, ui::kSidePageLabelHeight},
-                                texts.text(data::kTextEditorSaveTitle), ui::FontId::Outline, parent,
-                                ui::TextAlign::Center);
         m_label = tree.addLabel({0, kLabelY, ui::kSidePageWidth, ui::kSidePageLabelHeight},
                                 texts.text(data::kTextEditorMapName), ui::FontId::Grey, parent);
         m_field = tree.addEdit({0, kFieldY, ui::kSidePageWidth, kFieldHeight}, parent);
@@ -104,7 +101,7 @@ namespace kr::game {
 
     void NameEntry::show(ui::UiTree& tree, bool shown) {
         m_open = shown;
-        for (const ui::ControlId id : {m_title, m_label, m_field, m_message, m_save, m_cancel}) {
+        for (const ui::ControlId id : {m_label, m_field, m_message, m_save, m_cancel}) {
             tree.control(id).visible = shown;
         }
     }

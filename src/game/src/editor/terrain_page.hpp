@@ -6,8 +6,10 @@
 #include <kr/mapdoc/brush.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
+#include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace kr::game {
@@ -70,11 +72,13 @@ namespace kr::game {
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
+        [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
         [[nodiscard]] MapTool* tool() noexcept override;
         bool escape() override;
 
     private:
-        enum class Tool : std::uint8_t { None, Kind, Trees };
+        // The sub-tabs, left to right.
+        enum class Tool : std::uint8_t { Kind, Height, Deposit, Trees, Object };
 
         struct Swatch {
             sim::TerrainKind kind = sim::TerrainKind::Grass;
@@ -84,10 +88,11 @@ namespace kr::game {
         };
 
         Tool m_chosen = Tool::Kind;
-        ui::ControlId m_kindButton = ui::kNoControl;
-        ui::ControlId m_kindFrame = ui::kNoControl;
-        ui::ControlId m_treesButton = ui::kNoControl;
-        ui::ControlId m_treesFrame = ui::kNoControl;
+        bool m_inHand = true; // false once the player put the tool away, so a click on the map selects
+        ui::ControlId m_title = ui::kNoControl;
+        std::array<ui::ControlId, 5> m_toolButtons{};
+        std::array<std::string, 5> m_toolTitles;
+        std::string m_noToolTitle;
         ui::ControlId m_kindControls = ui::kNoControl; // the panel of the kind tool's own controls
         ui::ControlId m_size = ui::kNoControl;
         ui::ControlId m_circle = ui::kNoControl;

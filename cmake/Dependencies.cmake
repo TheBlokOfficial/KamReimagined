@@ -112,7 +112,7 @@ add_library(kr_glad STATIC ${kr_glad_dir}/src/gl.c)
 add_library(thirdparty::glad ALIAS kr_glad)
 target_include_directories(kr_glad SYSTEM PUBLIC ${kr_glad_dir}/include)
 
-# stb (stb_image_write for the game's screenshots, stb_image for tests). stb has no release tags, so the
+# stb (stb_image_write for the game's screenshots, stb_image for the game's own pictures and tests). stb has no release tags, so the
 # archive is pinned to a commit and verified by hash. Each implementation is compiled once, in its own target
 # without our warning flags.
 FetchContent_Declare(stb
@@ -128,6 +128,13 @@ file(CONFIGURE OUTPUT ${kr_stb_image_write_impl}
 add_library(kr_stb_image_write STATIC ${kr_stb_image_write_impl})
 add_library(thirdparty::stb_image_write ALIAS kr_stb_image_write)
 target_include_directories(kr_stb_image_write SYSTEM PUBLIC ${stb_SOURCE_DIR})
+
+set(kr_stb_image_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_stb_image/stb_image_impl.c)
+file(CONFIGURE OUTPUT ${kr_stb_image_impl}
+    CONTENT "#define STB_IMAGE_IMPLEMENTATION\n#include <stb_image.h>\n")
+add_library(kr_stb_image STATIC ${kr_stb_image_impl})
+add_library(thirdparty::stb_image ALIAS kr_stb_image)
+target_include_directories(kr_stb_image SYSTEM PUBLIC ${stb_SOURCE_DIR})
 
 if(KR_BUILD_TESTS)
     set(CATCH_INSTALL_DOCS OFF CACHE BOOL "" FORCE)
@@ -145,12 +152,4 @@ if(KR_BUILD_TESTS)
     # Provides catch_discover_tests().
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     include(Catch)
-
-    # stb_image (tests only): decodes reference PNGs exported by KaM Remake.
-    set(kr_stb_image_impl ${CMAKE_CURRENT_BINARY_DIR}/kr_stb_image/stb_image_impl.c)
-    file(CONFIGURE OUTPUT ${kr_stb_image_impl}
-        CONTENT "#define STB_IMAGE_IMPLEMENTATION\n#include <stb_image.h>\n")
-    add_library(kr_stb_image STATIC ${kr_stb_image_impl})
-    add_library(thirdparty::stb_image ALIAS kr_stb_image)
-    target_include_directories(kr_stb_image SYSTEM PUBLIC ${stb_SOURCE_DIR})
 endif()

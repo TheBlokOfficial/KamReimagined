@@ -16,11 +16,13 @@
 
 #include <array>
 #include <optional>
+#include <string>
 
 namespace kr::game {
 
-    // The editor's left panel, a match's stone and minimap frame with a fixed strip in the place of the
-    // swords, four tabs and a page under them, and the anchor of the box that floats over the map.
+    // The editor's left panel: a match's stone and minimap without the swords, the row of players, four tabs
+    // and a page under them, the foot with undo, redo, layers, problems, try and the map's name, and the
+    // anchor of the box that floats over the map.
     class SideColumn {
     public:
         // Adds its controls to `tree`, over what is there.
@@ -29,7 +31,7 @@ namespace kr::game {
         void show(ui::UiTree& tree, bool shown);
         // For a window of `logical` UI pixels.
         void place(ui::UiTree& tree, platform::FramebufferSize logical);
-        // The tabs, the strip, the keys and the shown page.
+        // The tabs, the player row, the foot, the keys and the shown page.
         void handle(const EditorFrame& frame);
         void refresh(ui::UiTree& tree, const EditorSession& session);
         [[nodiscard]] std::optional<EditorRequest> takeRequest() noexcept { return m_menu.takeRequest(); }
@@ -61,23 +63,27 @@ namespace kr::game {
     private:
         // Controls draw in the order they are made, so the members are declared in that order.
         PanelBackdrop m_backdrop;
-        ui::ControlId m_stripStone = ui::kNoControl;
         ui::ControlId m_tabRow = ui::kNoControl;
         std::array<ui::ControlId, kEditorTabCount> m_tabs{};
-        ui::ControlId m_tabFrame = ui::kNoControl;
         TerrainPage m_terrain;
         TownPage m_town;
         PlayersPage m_players;
         EditorMenuPage m_menu;
         SelectionPage m_selection;
-        ui::ControlId m_strip = ui::kNoControl;
+        ui::ControlId m_head = ui::kNoControl;
         PlayerSelector m_selector;
+        ui::ControlId m_foot = ui::kNoControl;
         ui::ControlId m_undo = ui::kNoControl;
         ui::ControlId m_redo = ui::kNoControl;
         CheckView m_checks;
         Layers m_layers;
+        ui::ControlId m_try = ui::kNoControl;
+        ui::ControlId m_mapName = ui::kNoControl;
+        ui::ControlId m_saveState = ui::kNoControl;
         MinimapView m_minimap;
         PageSwitch m_pages;
+        std::string m_unsavedText;
+        std::string m_savedText;
         bool m_shown = true;
     };
 
