@@ -30,8 +30,8 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
-| Format mapy | [0055](decisions/0055-own-map-format.md) | 0/9 | w toku |
-| Nakładki | [0056](decisions/0056-gizmo-module.md) | 0/6 | w toku |
+| Format mapy | [0055](decisions/0055-own-map-format.md) | 2/9 | w toku |
+| Nakładki | [0056](decisions/0056-gizmo-module.md) | 1/6 | w toku |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 1/4 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
@@ -48,13 +48,10 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| F7 | Format mapy | Wspólna reguła miejsc na kopalnie | 250/100 | w toku | 212 | |
-| F1 | Format mapy | Zapis i odczyt mapy z samym terenem | 500/600 | w toku | 212 | |
-| S1a | Edytor: szkielet | Malowanie i usuwanie drzew i obiektów w edytorze, moduł dokumentu mapy ([mapa](recon/mapdoc-recon/s1.md)); po F1 | 1200/700 | | | |
+| S1a | Edytor: szkielet | Malowanie i usuwanie drzew i obiektów w edytorze, moduł dokumentu mapy ([mapa](recon/mapdoc-recon/s1.md)); po F1 | 1200/700 | w toku | 212 | |
 | S1b | Edytor: szkielet | Cofanie i ponawianie, pomiar przebudowy świata; po S1a | 800/450 | | | |
-| F2 | Format mapy | Domy, jednostki, gracze i teksty w mapie, sprawdzanie poprawności; po F1 | 500/600 | | | |
-| G1a | Nakładki | Moduł nakładek i warstwy przechodniości, bez rysowania ([mapa](recon/gizmo-recon/g1.md)) | 450/390 | w toku | 212 | |
-| G1b | Nakładki | Pierwsza nakładka widoczna w meczu (przechodniość); po G1a | 800/410 | | | |
+| F2 | Format mapy | Domy, jednostki, gracze i teksty w mapie, sprawdzanie poprawności; po F1 | 500/600 | w toku | 212 | |
+| G1b | Nakładki | Pierwsza nakładka widoczna w meczu (przechodniość); po G1a | 800/410 | w toku | 212 | |
 | F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach; po F2 | 700/300 | | | |
 | S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po S1b i F3a | 900/450 | | | |
 | F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95; po F3a | 700/400 | | | |
