@@ -1,44 +1,41 @@
-# Session 215 handover: the editor's panel works; its menu, houses and units come next
+# Session 216 handover: the editor now shares the match's view; its shared menu comes next
 
-**In flight.** No branch is open and the slots are free. `main` passed the full quick suite (1832 tests) at 0f7761c6; only
-documents came after it. The editor has its accepted panel with the pages Terrain kind, Height and Players; Deposit, Tree,
-Object, Town and Menu still have empty or partial pages.
+**In flight.** No branch is open and the slots are free.
 
-**Open decisions.** Ask first, both in one message:
+**What the owner decided about the editor.** The editor is the match with the simulation standing still, plus tools: it
+gets its own version of something the match already has only with the owner's consent
+([editor.md](design/editor.md#decisions)). Put this rule in every editor brief. It is a plain set of tools: no resource
+counts, no advice, no comparison of players. A layer or readout that only repeats what a tool shows anyway goes: steepness,
+connected areas and mine sites were removed for this. The player squares stay under the minimap on every tab, because the
+chosen player is the core of the navigation; the sword ornament of the match's panel does not come back for the same reason.
 
-1. A new map with light random variety (hills, grass kinds, trees): move it to the generator, so that the editor makes only
-   plain grass (recommended), or keep the option. `mapdoc::newMap` can do both. Until the answer, build C1 without the
-   option.
-2. The owner has not yet played with the Height and Players pages; ask what felt wrong.
-
-**What the owner decided about the editor.** It is a plain set of tools: no resource counts, no advice, no comparison of
-players; that belongs to the generator. The problems button shows only faults of the map itself. A yellow title stands right
-above the content it names, never between two rows of buttons. Stone buttons lead somewhere or act, dark outlined fields are
-picked from a set. Controls and swatches share the left edge; nothing hangs centred between left-aligned rows. Everything
-that can be shown at once is shown at once: a second step hidden behind the first was not understood. Exact values are in
-[editor-panel.md](design/editor-panel.md).
-
-**Looks before code.** The Units page (B2) has no design and does not fit at 768 px in Remake's layout, so it needs pictures
-to choose from; the owner asked for turning a placed group and changing its size. The Menu page has a layout in the design
-note but no picture. The owner often reads on the phone: send pictures with SendUserFile, and status in the message itself,
-because documents cannot be opened there.
-
-**Material for pictures** is untracked in `.claude/heliotrop/returns/`; never stage it, it holds game sprites. `panel-mock/`
-has the scripts that compose the panel (`b5/b5.py` is the current one and reads `panel-b3-pages.png` beside it),
-`panel-b5-pages.png` the accepted look (its title row is outdated), `panel-c4-town-units.png` the Units page today.
+**Working with the owner.** Pictures composed from sprites only where there is something to choose from; a change the owner
+describes exactly is coded at once and shown as a real frame. Status and pictures go into the conversation (SendUserFile),
+because the owner often reads on the phone.
 
 **Traps.**
 
-- A map opened in the editor starts on its last player with the camera in the middle, probably because `chooseLocalHand` in
-  `EditorScreen::open` picks a hand without a location; the fix is part of C1.
-- No tool brings the editor into a chosen state for a capture. Agents used a temporary patch and removed it; a small start
-  option for the tab and the player would pay off before B1.
-- Not tried in the running game: hover hints, undo from the Players page, more than 12 players.
-- Scripts that agents write have put files into the main checkout from a slot; check `git status` there before each commit.
-- Parallel slices conflict in `CHANGELOG.md`; when both sides are kept, look for an older version of a changed line.
-- The lobby has 12 places, a map may have 24 players. A player added in the editor has no computer settings, so nobody
-  plays it in a test match until phase 12.
+- No tool brings the editor into a chosen state for a capture; each agent wrote and removed a temporary patch. A small start
+  option for the tab, tool and pointer would pay off before B1.
+- Measure build times only while no other agent builds; the times under load in the first diagnosis were useless.
+- After the change of the build setup each old build folder relinks once and recompiles its tests.
+- Parallel slices conflict in `CHANGELOG.md`, `ui_texts.json` and `editor-panel.md`; when both sides are kept, look for an
+  older version of a changed line.
+- The lobby has 12 places, a map may have 24 players. A player added in the editor has no computer settings, so nobody plays
+  it in a test match until phase 12.
+- A match started with `--map` gives the human the map's default player even where every player is a computer, so such a run
+  is no longer computers only.
 - The runs over every installed map are hidden behind `[all-maps]` (15 minutes); run them after a change of the map format.
 
-**Start with.** The two questions, then C1 (Menu page), with B1 (houses, roads, fields) beside it in another slot; pictures
-of the Units page can be made meanwhile. The phase ends with C2, the risk audit from the marker in `status.md` and 0.5.
+**Material for pictures** is untracked in `.claude/heliotrop/returns/`; never stage it, it holds game sprites.
+`panel-mock/` has the scripts that compose the panel, `panel-b8-players.png` an outline of the Town page with the house
+grid (its player squares are in the rejected place), `panel-c4-town-units.png` the Units page. The `s216-*.md` notes there
+are used up, except `s216-height-brush-kinds.md`, part C, which holds the facts for the talk about terrain kinds.
+
+**Open decisions.** Ask together with the first message:
+
+1. "Test mapy" is in the foot on every tab. Leave it there and out of the menu (recommended), or in both?
+2. Terrain kinds (B-110 in the [backlog](backlog.md)): the owner put it aside for a talk.
+
+**Start with.** C1, the menu page shared with the match, and beside it the map of K1 (splitting the headers), so that later
+slices build faster. Pictures of the Units page (B2) can be made meanwhile.

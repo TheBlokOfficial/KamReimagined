@@ -183,8 +183,10 @@ TODO: the control for the default human has no place yet.
 
 ### Menu and pages without a tab
 
-**Menu:** buttons 180x30, step 36: Nowa mapa, Otwórz, Zapisz, Zapisz jako, Wypróbuj, Ustawienia; "Zamknij" apart by a
-further 30. The map name is over the map and is not repeated.
+**Menu:** the match's menu page with other texts: the same widgets, order, positions and larger gap before the last
+button. The match has load, save, settings and quit; the editor has "Nowa mapa", "Załaduj mapę", "Zapisz mapę", "Zapisz
+jako", "Ustawienia" and, after the gap, "Zamknij edytor". Settings opens the match's settings page. The leave question is
+already one page shared with the match. Trying the map is in the foot on every tab, so whether the menu repeats it is open.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title. Not laid out here.
