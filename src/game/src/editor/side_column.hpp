@@ -64,7 +64,7 @@ namespace kr::game {
         // would act on; none when the pointer is off the map or a stroke is running.
         void addMapSprites(const EditorSession& session, const sim::TerrainView& terrain,
                            std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const {
-            if (m_pages.shown() == &m_players) {
+            if (showsStarts()) {
                 m_players.addStartMarks(session, terrain, pointed, sprites);
             }
         }
@@ -74,6 +74,9 @@ namespace kr::game {
         }
 
     private:
+        // Whether the players' starts are marked, on the map and on the minimap: only while the player
+        // settings are up.
+        [[nodiscard]] bool showsStarts() const noexcept { return m_pages.shown() == &m_players; }
         // The pages of the tabs and those without one.
         [[nodiscard]] std::array<EditorPage*, 6> allPages() noexcept;
 
