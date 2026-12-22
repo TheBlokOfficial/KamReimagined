@@ -18,6 +18,7 @@
 #include <kr/game/data_file_policy.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/platform/gl.hpp>
+#include <kr/render/screenshot.hpp>
 #include <kr/render/terrain_appearance.hpp>
 #include <kr/sim/world.hpp>
 
@@ -485,8 +486,18 @@ namespace kr::game {
             }
         }
         std::int64_t frames = 0;
+        bool screenshotWritten = false;
         while (!m_window.shouldClose()) {
+            if (!m_options.screenshotPath.empty() && m_options.maxFrames &&
+                frames + 1 == *m_options.maxFrames) {
+                m_window.setPresentHandler([this, &screenshotWritten] {
+                    const platform::FramebufferSize size = m_window.framebufferSize();
+                    screenshotWritten =
+                        render::writeScreenshot(m_options.screenshotPath, size.width, size.height);
+                });
+            }
             Transition transition = currentFrame();
+            m_window.setPresentHandler({});
             if (transition.kind == Transition::Kind::None && m_liveTransition) {
                 transition = std::move(*std::exchange(m_liveTransition, std::nullopt));
             }
@@ -504,6 +515,10 @@ namespace kr::game {
             if (m_options.maxFrames && ++frames >= *m_options.maxFrames) {
                 break;
             }
+        }
+        if (!m_options.screenshotPath.empty() && !screenshotWritten) {
+            m_log.log(core::LogLevel::Error, "--screenshot: no picture written");
+            return 1;
         }
         return 0;
     }

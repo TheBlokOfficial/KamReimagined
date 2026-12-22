@@ -160,6 +160,14 @@ namespace kr::game {
                 result.options.maxFrames = frames;
                 continue;
             }
+            if (arg == "--screenshot") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--screenshot needs the path of the .png file to write";
+                    return result;
+                }
+                result.options.screenshotPath = std::filesystem::path(args[++i]);
+                continue;
+            }
             if (arg == "--seed" || arg == "--map-seed") {
                 const auto seed = hasValue ? parseUnsigned(args[++i]) : std::nullopt;
                 if (!seed) {
@@ -283,6 +291,10 @@ namespace kr::game {
                 continue;
             }
             result.error = "unknown argument '" + std::string(arg) + "'";
+            return result;
+        }
+        if (!result.options.screenshotPath.empty() && !result.options.maxFrames) {
+            result.error = "--screenshot needs --frames: it writes the last of those frames";
             return result;
         }
         if (result.options.editorMap) {

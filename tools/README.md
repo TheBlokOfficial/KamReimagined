@@ -51,6 +51,8 @@ Log awarii (`src/platform/src/crash_handler.cpp`): przy awarii gry (naruszenie d
 
 Edytor map ze skryptu: `tools/kr.ps1 run --editor <plik.map|new> --frames 120` otwiera edytor (`new` bierze rozmiar z `--map-size`), rysuje 120 klatek i kończy grę; sprawdza się kod wyjścia 0 i brak wpisów `error` w logu na stderr. Mapa, której nie da się wczytać, nie zmienia kodu wyjścia (brakujący plik daje 1), więc o niej mówi tylko log.
 
+Zrzut ekranu z gry: `--frames N --screenshot <plik.png>` zapisuje ostatnią z N klatek jako PNG, czytając ją z OpenGL, więc działa także przy zablokowanej sesji Windows (kod wyjścia 1, gdy zapis się nie udał).
+
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
 `window_spike` (`tools/window_spike/`): tymczasowy spike, samo okno GLFW z hintami gry (bez własnej procedury okna), do porównania animacji maksymalizacji; cel wyłączony domyślnie: `cmake --preset debug -DKR_BUILD_WINDOW_SPIKE=ON`, potem zbudować cel `window_spike`.

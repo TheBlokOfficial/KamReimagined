@@ -65,6 +65,14 @@ TEST_CASE("parseCommandLine reads --frames N", "[game][cli]") {
     CHECK(*result.options.maxFrames == 120);
 }
 
+TEST_CASE("parseCommandLine takes --screenshot only with --frames", "[game][cli]") {
+    const auto result = parse({"--screenshot", "shot.png", "--frames", "5"});
+    REQUIRE(result.ok());
+    CHECK(result.options.screenshotPath == std::filesystem::path("shot.png"));
+    CHECK_FALSE(parse({"--screenshot", "shot.png"}).ok());
+    CHECK_FALSE(parse({"--frames", "5", "--screenshot"}).ok());
+}
+
 TEST_CASE("settings.json is persisted except in --frames and --scenario runs", "[game][cli]") {
     CHECK(kr::game::shouldPersistSettings(parse({}).options));
     CHECK(kr::game::shouldPersistSettings(parse({"--map-seed", "3"}).options));

@@ -14,7 +14,7 @@ is not carried over.
   ccache
 - Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
-Libraries (zlib, yyjson, GLFW, miniaudio, ENet, and Catch2 and stb_image for tests) are downloaded and built on the first
+Libraries (zlib, yyjson, GLFW, miniaudio, ENet, stb, and Catch2 for tests) are downloaded and built on the first
 configuration. The finished game is an exe with its data, with no separate installs. The game never reads the KaM
 Remake installation: at build time `asset_import` is the only reader of it and writes the runtime packs (sprites,
 texts, fonts, sounds, music) into `data/packs/` next to the exe. Without a sound device the game runs silent.

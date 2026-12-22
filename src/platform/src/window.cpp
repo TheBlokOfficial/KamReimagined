@@ -402,6 +402,7 @@ namespace kr::platform {
         // be re-entered from inside the frame the handler runs.
         std::function<void()> modalFrame;
         bool inModalFrame = false;
+        std::function<void()> present; // Window::setPresentHandler
 #ifdef _WIN32
         static constexpr UINT_PTR kModalTimerId = 0x4B52; // "KR"
         static constexpr UINT kModalTimerMs = 16;
@@ -944,8 +945,15 @@ namespace kr::platform {
         return impl.screenBoundsCache;
     }
 
-    void Window::swapBuffers() noexcept {
+    void Window::swapBuffers() {
+        if (m_impl->present) {
+            m_impl->present();
+        }
         glfwSwapBuffers(m_impl->handle);
+    }
+
+    void Window::setPresentHandler(std::function<void()> handler) {
+        m_impl->present = std::move(handler);
     }
 
 }
