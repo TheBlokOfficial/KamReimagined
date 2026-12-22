@@ -349,6 +349,7 @@ kr_add_tests(mapdoc
         mapdoc/history_test.cpp
         mapdoc/kind_brush_test.cpp
         mapdoc/map_file_test.cpp
+        mapdoc/new_map_test.cpp
         mapdoc/players_test.cpp
         mapdoc/rebuild_measure_test.cpp
         mapdoc/remake_copy_test.cpp)
