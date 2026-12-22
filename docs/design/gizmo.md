@@ -54,12 +54,14 @@ namespace kr::render {
     struct Rgba8    { std::uint8_t r = 0, g = 0, b = 0, a = 0; };
     struct MapPoint { std::int32_t x = 0, y = 0; };   // 1/256 tile from vertex (0, 0), height excluded
     struct MapLine  { MapPoint from, to; Rgba8 colour; };                     // one screen pixel wide
+    struct MapFrame { std::int32_t x, y; std::uint16_t inset, width; Rgba8 colour; };  // solid band inside a tile
     struct MapMark  { MapPoint at; std::uint16_t size = 0; Rgba8 colour; };   // upright square, edge in 1/256 tile
     struct MapLabel { MapPoint at; std::string text; Rgba8 colour; };          // added by G5
     struct TileColourField { TileRect rect; std::vector<Rgba8> colours; };   // row-major over rect, a == 0: no tint
     struct MapDrawList {
         TileColourField field;
         std::vector<MapLine> lines;
+        std::vector<MapFrame> frames;
         std::vector<MapMark> marks;
         std::vector<MapLabel> labels;
         void clear() noexcept;
@@ -73,7 +75,7 @@ the renderer or an error), with:
 ```cpp
 void upload(const MapDrawList& list);
 void drawGround(const TerrainCamera&, Viewport, std::uint32_t heightsTexture) const;   // field, under sprites
-void drawTop(const TerrainCamera&, Viewport, std::uint32_t heightsTexture) const;      // lines and marks, over them
+void drawTop(const TerrainCamera&, Viewport, std::uint32_t heightsTexture) const;      // lines, frames and marks, over them
 ```
 
 The height comes from `TerrainRenderer::heightsTexture()`, so the layers follow the ground as drawn. Lines are split at
@@ -93,7 +95,7 @@ namespace kr::gizmo {
     using Needs = std::uint8_t;
     inline constexpr Needs kNeedsTerrain = 1, kNeedsPassability = 2, kNeedsWorld = 4;
     inline constexpr Needs kNeedsAi = 8;                // added by G6
-    enum class Swatch : std::uint8_t { Fill, Hatch, Outline };          // how a colour lies on a tile
+    enum class Swatch : std::uint8_t { Fill, Outline };                 // how a colour lies on a tile
     struct LegendEntry { std::uint32_t name; render::Rgba8 colour; Swatch swatch; };   // text id; 0: unnamed step of a row
     struct LayerInfo { std::string_view id; std::uint32_t name, group;   // text ids
                        Needs needs; std::uint8_t minimapRank; std::span<const LegendEntry> legend; };
@@ -130,17 +132,16 @@ The source holds `Terrain`, not `TerrainView`, because mine-site bits are only o
 display world in the same three members. One registry filtered by `Needs` serves all
 hosts; rejected: a layer list per host, which would drift. Grid lines are dropped below 8 pixels per tile, marks below 12 (labels likewise, from G5).
 
-The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`, `walk_areas` (areas of walking units),
-`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`,
-`steepness`. Every layer that marks whole tiles belongs on the minimap; diagonals, grid and kind do not.
+The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`,
+`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`.
+Every layer that marks whole tiles belongs on the minimap; diagonals, grid and kind do not.
 
 | Layers | Data | Drawn as |
 |---|---|---|
-| Passability (5 types), walk areas, diagonal blocks | `PassabilityCache` | field, marks |
+| Passability (5 types), diagonal blocks | `PassabilityCache` | field, marks |
 | Locks, overlays, base override, deposit | `Terrain` | field |
-| Mine sites | `Terrain` | tile outlines |
+| Mine sites | `Terrain` | a solid band inside the tile |
 | Grid, height, kind | `Terrain` vertex data | lines; field (mean of corners); vertex marks |
-| Steepness (too steep for a house), slice A4 of [editor.md](editor.md) | `Terrain` heights with `sim::slopeBelow` | hatching |
 | Routes | `World::units()`, `Unit::next`, `WalkAction::route` and `routeIndex` | lines |
 | Occupancy, jam, unit state | `World::occupancy()`, `vertexOccupancy()`, `jamAt`, `Unit::action` and `task` | field, labels |
 | AI defence and attacks | `ClassicController::setup`, `positionGroups`, `attacksFired` | marks, labels |
@@ -188,8 +189,8 @@ match; the editor's are in [editor.md](editor.md#input).
   before the hover highlight. Labels are projected per frame and drawn with the UI glyphs.
 - **Minimap**: one layer alone tints it, because several mix into colours that say nothing: of the enabled layers with a
   `LayerInfo::minimapRank`, the one with the lowest rank, sparse layers first (mine sites, deposits, reserved, roads and
-  digging, fixed look, passability, steepness, the other passability types, connected areas, height). Each tile takes the
-  layer's `minimapColour`, so stripes and frames become a plain colour. `Minimap::rebuild` gains an optional per-tile
+  digging, fixed look, passability, the other passability types, height). Each tile takes the
+  layer's `minimapColour`, so frames become a plain colour. `Minimap::rebuild` gains an optional per-tile
   tint callback applied after `paintObjects`, and `MinimapRebuildKey` gains the registry revision (it already refreshes
   every 10 ticks).
 
@@ -238,8 +239,8 @@ nothing:
 - 170 UI pixels wide with 8 px inside the frame; captions and legends are in the light grey font, and names are short
   enough to fit it in English and Polish.
 - A legend is shown only for an enabled layer, on rows of its own: small squares in the layer's colours, drawn the way
-  the layer marks a tile (filled, striped, framed), with plain labels, in two columns where the names fit. Height is one
-  colour scale between "low" and "high"; connected areas are a row of their colours and "cut off".
+  the layer marks a tile (filled, framed), with plain labels, in two columns where the names fit. Height is one
+  colour scale between "low" and "high".
 - Groups fold on a click of their heading, and only those with an enabled layer start open.
 - Passability tints only what is blocked: a green tint does not show on grass and says nothing.
 - Layers that lie on the same tile differ in the way they mark it, not only in hue, which also serves colour-blind eyes:
@@ -247,16 +248,14 @@ nothing:
   | Layer | Mark | Colours |
   |---|---|---|
   | Passability | tint | red: no way through; no other layer of the editor uses red or orange |
-  | Connected areas | tint of what is cut off from the largest walk area, which stays clear | cyan, blue, yellow, white, violet, magenta, repeating |
-  | Steepness | diagonal stripes | white: no house |
-  | Mine sites | frame inside the tile, dark rim | blue: iron, yellow: gold, magenta: both |
+  | Mine sites | one solid frame inside the tile, dark rim on both sides | blue: iron, yellow: gold, magenta: both |
   | Grid | lines on the tile edges | black |
 
 - Kind marks are small and the sand family is pink, apart from the yellow ground.
 - The match's box is the same widget.
 - Names, group titles and legends are own texts in English and Polish and follow the game's language.
 **Layers in the editor (C3b).** A layer earns its place in the editor's box when the map cannot show the thing. The box
-is one short list without groups: Passability, Connected areas, Steepness, Mine sites and Grid. Height, Ground and
+is one short list without groups: Passability, Mine sites and Grid. Height, Ground and
 Deposits are seen in the terrain picture itself; they and the other layers (Wolves, Fish, Crabs, Roads only, Blocked
 corners, Reserved, Roads and digging, Fixed look) stay in the match's box behind `--gizmo`. A remembered layer the box
 does not offer is not switched on. Which host shows a layer is a property of the layer (`LayerInfo::editorRank`), not a
