@@ -15,7 +15,7 @@
   simulation.
 - **The document holds the terrain as the player sees it**, so loading a map applies no terrain effects again.
 - **One history of strokes:** differences for terrain and tiles, shared snapshots for everything else.
-- **Painting obeys the game's placement rules**; steep ground is allowed.
+- **Painting obeys the game's placement rules**; steepness is shown, not forbidden.
 - **The editor's content is the function table in [editor.md](../design/editor.md#user-and-scope).** It replaces the
   narrower "Editor v1" sentence of [ADR-0054](0054-scope-of-1-0.md).
 - **A test match runs a scratch copy**, so no save is needed, and the editor's Menu tab has no Resize. This replaces what

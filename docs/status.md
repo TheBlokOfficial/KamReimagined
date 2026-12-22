@@ -47,9 +47,10 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (trawa na lekko pofałdowanym terenie, jak w Remake'u; bez opcji urozmaicenia), otwieranie, zapis; otwarta mapa zaczyna na domyślnym graczu, nie na ostatnim | 450/250 | | | |
+| C1 | Edytor: menu i sprawdzanie | [Strona menu](design/editor-panel.md#menu-and-pages-without-a-tab) wspólna z meczem: nowa mapa, wczytanie, zapis, ustawienia, „Zamknij edytor”; pytanie o niezapisane zmiany jest gotowe | 450/250 | | | |
+| K1 | Kompilacje | Zmiana w głównych nagłówkach `sim` i `data` ma przebudowywać kilkadziesiąt plików zamiast ok. 316: rozbicie nagłówków, potem prekompilowane nagłówki, jeśli pomiar pokaże zysk ([diagnoza](recon/build-recon/build-time.md)); przed kodem mapa | ? | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola | 750/400 | | | |
-| A3 | Edytor: teren | Złoża i obiekty | 400/300 | | | |
+| A3 | Edytor: teren | Strona obiektów: kamienie, ruiny i reszta obok drzew (złoża są już w Malowaniu) | 400/250 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały (także obrót, szyk i zmiana liczebności postawionego), towary, edycja postawionego domu; najpierw obrazki strony do wyboru; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
@@ -68,4 +69,4 @@ cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i
 (`content`, `game`, `server`), grunt pod górami i zapis v95 (`sim`, `content`), ciche usuwanie domów, jednostek i pól (`sim`),
 zapis mapy i test z edytora (`mapdoc`, `game`), bezpieczne nadpisywanie mapy, kopia mapy z Remake i zamknięte miejsca
 (`content`, `mapdoc`), pędzle rodzaju i wysokości, gracze w dokumencie mapy (`mapdoc`), minimapa, okienko warstw i strona
-terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora ze stronami terenu, wysokości i graczy (`game`), kopanie odsłaniające grunt i schodzenie z pola, które zrobiło się strome (`sim`, `render`).
+terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora ze stronami terenu, wysokości i graczy (`game`), kopanie odsłaniające grunt i schodzenie z pola, które zrobiło się strome (`sim`, `render`), wspólny widok mapy meczu i edytora, jeden zegar animacji i kolejka ładowania (`game`, `render`), pofałdowanie, podgląd malowania i złoża pod pędzlem (`mapdoc`, `render`, `game`), nowy podział buildów: numer commita, linker lld i cache testów (`cmake`, `tools`).
