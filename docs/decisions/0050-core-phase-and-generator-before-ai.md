@@ -1,6 +1,7 @@
 # ADR-0050: Core phase before the editor, generator before the AI
 
 - **Status:** Accepted (2026-12-21)
+- **Changed by:** ADR-0054
 - **Date:** 2026-12-21
 - **Decided by:** user (owner, 2026-12-21)
 

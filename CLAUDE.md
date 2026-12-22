@@ -5,6 +5,11 @@ the original, built on modern technology and architecture.
 
 ## Project
 
+**Goal.** Skirmishes worth replaying: people on a local network, side by side or against each other, and computer players
+that are a real challenge. A match gets better through strong opponents, fair and varied maps and a dependable network
+game, so work on these comes before breadth of content. When choosing scope or order, take what improves a match and
+defer the rest; the way to 1.0 is in [ADR-0054](docs/decisions/0054-scope-of-1-0.md).
+
 **Layout.** Code in `src/<module>/`, tests in `tests/`, game data in `assets_src/`, documentation in `docs/`. Modules
 and their dependency graph are in [overview.md](docs/architecture/overview.md). The repo is private on GitHub.
 

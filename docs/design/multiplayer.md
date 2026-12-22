@@ -14,7 +14,7 @@ recon [current-state.md](../recon/match-loop-recon/current-state.md), [ai-player
 Owner decisions taken as given: networking is free to design; a headless dedicated server with readable logs plus solo
 play as in Remake; the AI stays a player outside the sim; no peacetime (B-088); no start presets, the map defines the
 start. Competitive AI is our own AI of phase 12 (`docs/status.md`, deviation #10); the classic
-controller stays with missions (phase 13, `docs/status.md`).
+controller stays with missions (after 1.0, `docs/status.md`).
 
 ## Facts the design rests on
 

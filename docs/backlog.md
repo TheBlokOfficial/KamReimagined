@@ -48,7 +48,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Remake: 0..20, default 1.
   - Open: gamma or multiplier, which layers.
 - **B-072** (2026-12-08) The recruit's sprite inside the barracks does not render. Owner report.
-- **B-081** (2026-12-09) Script messages are missing from the message log; they arrive with the mission scripts in phase 13.
+- **B-081** (2026-12-09) Script messages are missing from the message log; they arrive with the mission scripts after 1.0.
 - **B-080** (2026-12-09) Order rows (house order -/+ rows) change the amount only by click; add the mouse wheel and press-and-hold repeat.
 - **B-020** (2026-11-23) Single Map page: minimap preview of the selected map and the win/lose goal icons are missing, the space stays empty for now.
   - Preview in Remake: at 4,332, 191x191, sepia, start-location markers that pick the location.
@@ -113,10 +113,11 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - The server `--help` does not say that `data-dir` and `maps-dir` in `server.properties` resolve against the exe dir while the same flags on the command line resolve against the cwd.
   - `Beacon::tick` returns false both for an invalid snapshot and for a send failure, so the log cannot tell them apart.
   - A scenario goal tree `All(Lost(h1), Lost(h2))` holds with only h1 absent (`World::updateGoals`); real missions name one other hand, so only hand-written scenario trees can hit it.
+- **B-103** (2026-12-22) The multiplayer plumbing stays in `Shell` until a multiplayer feature needs it moved (ADR-0054); the maps for a `MultiplayerSession`, with their known gaps, are `docs/recon/phase9-recon/mp-session-a.md` and `mp-session-b.md` at commit `958142af`.
 
 ## Campaigns and events
 
-- **B-065** (2026-12-07) Paused classic-AI and mission-event slices, back in phase 13 (ADR-0034, ADR-0050); full rows with sizes in `status.md` at commit `524f6dc5`.
+- **B-065** (2026-12-07) Paused classic-AI and mission-event slices, back with the campaigns after 1.0 (ADR-0054); full rows with sizes in `status.md` at commit `524f6dc5`.
   - S4c-2 barracks equipping controller, brief in [S4c-handover.md](recon/ai-recon/S4c-handover.md).
   - E7a `randomCondition` (WIP on `feat/events-e7a-random-condition`, unbuilt), E7b importer P3. [e7-map](recon/mission-events-recon/e7-map.md)
   - E6a fog actions in `sim`, E6c1 keys, E6c2 content, E6b importer P4/P5. [e6-map](recon/mission-events-recon/e6-map.md)
