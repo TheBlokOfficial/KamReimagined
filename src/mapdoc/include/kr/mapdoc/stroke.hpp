@@ -21,7 +21,8 @@ namespace kr::mapdoc {
     struct TileState {
         std::uint8_t object = sim::Terrain::kNoObject;
         std::uint8_t overlay = 0; // sim::TileOverlay
-        std::uint8_t lock = 0;    // sim::TileLock
+        std::uint8_t roadOwner = sim::kRoadOwnerNone;
+        std::uint8_t lock = 0; // sim::TileLock
         std::uint8_t tileBase = sim::kTileBaseNone;
         std::uint8_t mineSite = 0;
         std::uint8_t deposit = sim::kDepositNone;
@@ -204,9 +205,9 @@ namespace kr::mapdoc {
         // Removes the player with their houses, units, groups and march orders, alliances, goals (theirs
         // and those about them), house, unit and trade locks, unlock rules, reveals, camera, colour and
         // computer settings. Every later player moves down by one, so the players stay numbered from 0
-        // without a gap. Roads and fields have no owner and stay. A removed default human passes to the first
-        // player a person may take. False, changing nothing, when there is no such player or it is the only
-        // one.
+        // without a gap. Their roads stay without an owner; fields have none and stay. A removed default
+        // human passes to the first player a person may take. False, changing nothing, when there is no such
+        // player or it is the only one.
         bool removePlayer(std::uint8_t player);
         // Sets what the map says about the player. Only what differs from the present settings is
         // rewritten: `ai` sets both kinds of computer player, and turning it off drops the computer

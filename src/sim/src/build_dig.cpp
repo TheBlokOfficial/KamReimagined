@@ -97,6 +97,7 @@ namespace kr::sim {
         if (tile == toTilePos(data::entranceTile(type, site->x, site->y))) {
             site->entranceHadRoad = terrain().overlayAt(tile.x, tile.y) == TileOverlay::Road;
             setTileOverlay(tile, TileOverlay::Road);
+            m_terrainState.setRoadOwner(tile.x, tile.y, site->owner);
         }
         m_terrainState.settleNow(changed);
         markLogisticsDirty();

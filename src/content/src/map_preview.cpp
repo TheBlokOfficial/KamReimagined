@@ -92,6 +92,17 @@ namespace kr::content {
             // What the commands of a .dat say, taken from a map of the project's own format. Its types are
             // checked by its reader, so they index the rules' tables.
             void apply(const OriginalMap& content) {
+                const sim::Terrain& terrain = content.terrain;
+                for (std::int32_t y = 0; y < terrain.height(); ++y) {
+                    for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                        const std::uint8_t owner = terrain.roadOwnerAt(x, y);
+                        if (owner != sim::kRoadOwnerNone &&
+                            terrain.overlayAt(x, y) == sim::TileOverlay::Road) {
+                            m_hand = owner;
+                            setOwner(x, y);
+                        }
+                    }
+                }
                 for (const MissionHouse& house : content.houses) {
                     m_hand = house.owner;
                     if (house.type < m_rules.housesByType.size()) {

@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.
 - Citizens are shown on the minimap, in a match, when spectating and in the map editor.
 - On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team.
 - The map editor marks a player's start with a small house, which follows the pointer while the start is being set.

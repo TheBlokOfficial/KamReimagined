@@ -40,6 +40,7 @@ namespace kr::content {
             kMineSite,
             kLook,
             kLookKinds,
+            kRoadOwner,
             kLayerCount
         };
 
@@ -62,6 +63,7 @@ namespace kr::content {
             {"mineSite", false, 1, true},
             {"look", false, kLookBytes, false},
             {"lookKinds", true, 1, false},
+            {"roadOwner", false, 1, false}, // absent: no road has an owner
         }};
 
         // Uncompressed; an absent layer is empty.
@@ -137,6 +139,8 @@ namespace kr::content {
                 return sim::isValidTileBase(value);
             case kMineSite:
                 return (value & ~sim::kMineSiteMask) == 0;
+            case kRoadOwner:
+                return value == sim::kRoadOwnerNone || value < kMaxPlayers;
             case kLook:
                 return isValidLook(cell, rules.tiles.size());
             default:
@@ -207,6 +211,10 @@ namespace kr::content {
             layers[kMineSite] = toBytes(terrain.mineSites());
             layers[kLook] = encodeLooks(map.look.looks);
             layers[kLookKinds] = toBytes(map.look.kindSnapshot);
+            if (std::ranges::any_of(terrain.roadOwners(),
+                                    [](std::uint8_t owner) { return owner != sim::kRoadOwnerNone; })) {
+                layers[kRoadOwner] = toBytes(terrain.roadOwners());
+            }
             return layers;
         }
 
@@ -245,6 +253,9 @@ namespace kr::content {
                     terrain.setDeposit(x, y, toByte(layers[kDeposit][i]));
                     terrain.setTileBase(x, y, toByte(layers[kTileBase][i]));
                     terrain.setMineSite(x, y, toByte(layers[kMineSite][i]));
+                    if (!layers[kRoadOwner].empty()) {
+                        terrain.setRoadOwner(x, y, toByte(layers[kRoadOwner][i]));
+                    }
                 }
             }
             // Building the terrain is not a change of it.

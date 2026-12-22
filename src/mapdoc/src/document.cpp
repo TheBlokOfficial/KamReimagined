@@ -56,6 +56,7 @@ namespace kr::mapdoc {
         const std::vector<data::TileLook>& looks = m_data->map.look.looks;
         return {.object = terrain.objectAt(x, y),
                 .overlay = static_cast<std::uint8_t>(terrain.overlayAt(x, y)),
+                .roadOwner = terrain.roadOwnerAt(x, y),
                 .lock = static_cast<std::uint8_t>(terrain.lockAt(x, y)),
                 .tileBase = terrain.tileBaseAt(x, y),
                 .mineSite = terrain.mineSiteAt(x, y),
@@ -167,6 +168,10 @@ namespace kr::mapdoc {
         }
         if (before.overlay != state.overlay) {
             terrain.setTileOverlay(x, y, static_cast<sim::TileOverlay>(state.overlay));
+            mask |= sim::TerrainDirtyMask::Overlay;
+        }
+        if (before.roadOwner != state.roadOwner) {
+            terrain.setRoadOwner(x, y, state.roadOwner);
             mask |= sim::TerrainDirtyMask::Overlay;
         }
         if (before.lock != state.lock || before.tileBase != state.tileBase ||

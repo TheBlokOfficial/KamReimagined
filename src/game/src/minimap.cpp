@@ -392,7 +392,10 @@ namespace kr::game {
                     seen.overlays[seen.tileIndex(x, y)] == static_cast<std::uint8_t>(sim::TileOverlay::Road);
                 // The seen view shows the live overlay on an unexplored tile, so the check is explicit.
                 if (road && (objects.unfiltered || objects.world.fog().isExplored(objects.hand, {x, y}))) {
-                    fillTile(image, objects.fit, x, y, objects.settings.roadColor);
+                    const std::uint8_t owner = seen.roadOwners[seen.tileIndex(x, y)];
+                    fillTile(image, objects.fit, x, y,
+                             owner == sim::kRoadOwnerNone ? objects.settings.roadColor
+                                                          : ownerColour(objects, owner));
                 }
             }
         }

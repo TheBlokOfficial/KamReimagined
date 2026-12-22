@@ -81,9 +81,9 @@ has events warns that they are not carried. Unlock-file rules are carried in `un
 document with events, default goals or tile locks, so whoever saves a copy drops them first.
 
 **Disabled locations.** A lobby start drops the houses, units, groups, alliances and goals of a disabled
-location, as `MissionTerrainRules::enabledHands` does for scripts. Roads and fields are not owned in the stored data, so
-they stay. March orders of dropped groups go and the rest are renumbered; AI settings of the location go too. This
-differs from a Remake script only for a saved copy of a Remake map (rejected: an owner layer).
+location, as `MissionTerrainRules::enabledHands` does for scripts. Its roads stay without an owner; fields are stored
+without one and stay. March orders of dropped groups go and the rest are renumbered; AI settings of the location go too.
+This differs from a Remake script, which lays no road of a disabled location.
 
 ## Layer file
 
@@ -99,6 +99,7 @@ written in the table's order. A 64x64 map stores `height` as `rawSize` 4225.
 | `object`, `overlay`, `deposit`, `tileBase`, `mineSite` | tile, 1 | as in `Terrain` | yes |
 | `look` | tile, 16 | `TileLook`: `u16` base, rotation, blending, 3 x (kind, mask, rotation, corners) | no, only with `lookKinds` |
 | `lookKinds` | vertex, 1 | `SavedTerrainLook::kindSnapshot` | with `look` |
+| `roadOwner` | tile, 1 | player who owns the tile's road, 255 for none; only the colour depends on it | no: absent, every road is neutral |
 
 `lookKinds` keeps the snapshot the look was made for, so a tile whose corners were repainted draws from its kinds
 instead of its stale saved tile. Painted maps omit both layers. A `look` entry with base 0xFFFF is legal and means "no
@@ -303,8 +304,8 @@ Sizes are estimates, in lines (read/write); the order among all editor slices is
 
 ### Menu preview
 
-- Roads and fields of a map of ours appear as plain terrain, because the format stores no owner for them; otherwise the
-  preview equals that of the same map in the Remake format.
+- Fields and roads without an owner of a map of ours appear as plain terrain; otherwise the preview equals that of the
+  same map in the Remake format.
 - The list shows the folder name; `meta.title` is shown nowhere.
 
 ### Notes for F6
