@@ -276,8 +276,9 @@ Trees use a density target decided by a hash of tile and stroke seed, so holding
 The height brush works on the vertices around the one under the pointer and advances in fixed 10 ms steps; the stroke
 keeps the time and the fractions not yet applied, so the result does not depend on the frame rate. Flatten takes the
 height under the pointer at the press. Smooth moves towards the mean of the four neighbours and the two along the mesh
-diagonal, all read before the step writes. Constant sets the level at once. Erasing swaps raise and lower and leaves the
-other modes as they are. `elapsedMs` is the time one `paint` call stands for, so a tool that paints several places in a
+diagonal, all read before the step writes. Constant sets the level at once. Erasing swaps raise and lower, turns flatten
+into roughen (away from the neighbour one right and one up; level ground goes up or down by the stroke's seed) and leaves
+the other modes as they are. The height page gives roughen to the left button and flatten to the right one. `elapsedMs` is the time one `paint` call stands for, so a tool that paints several places in a
 frame divides it.
 
 **History limit:** 256 MB and 500 steps, oldest dropped first; a shared `Entities` copy counts once.
@@ -400,7 +401,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | erase; Height: the opposite of raise or lower |
+| Right press and drag | erase; Height: the opposite of raise or lower, flatten (left roughens) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |

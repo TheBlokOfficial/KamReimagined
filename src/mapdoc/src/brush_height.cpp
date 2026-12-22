@@ -1,5 +1,7 @@
 #include "brush_height.hpp"
 
+#include <kr/core/random.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -12,7 +14,7 @@ namespace kr::mapdoc {
 
         // Heights move in steps of this many milliseconds, whatever the length of the samples.
         constexpr std::int32_t kTickMs = 10;
-        constexpr std::int32_t kWeightOne = 1 << 16;
+        constexpr std::int32_t kWeightOne = kFullHeightWeight;
         // Progress is weight * units per second * milliseconds; this much of it is one height unit.
         constexpr std::int64_t kUnitProgress = std::int64_t{kWeightOne} * 1000;
         constexpr std::int32_t kMaxHeight = sim::Terrain::kMaxHeight;
@@ -64,6 +66,15 @@ namespace kr::mapdoc {
             return static_cast<std::int32_t>(power(sixthRoot, slope + 1) >> 14);
         }
 
+        // 2 to the power (slope + 1) / 6, out of kWeightOne.
+        std::int32_t tieDownWeight(std::int32_t slope) {
+            constexpr std::uint64_t kTwo = std::uint64_t{2} << 30;
+            // The root lies below 1.25, and higher guesses would overflow the sixth power.
+            const std::uint64_t sixthRoot = largest(
+                (std::uint64_t{5} << 30) / 4, [](std::uint64_t root) { return power(root, 6) <= kTwo; });
+            return static_cast<std::int32_t>(power(sixthRoot, slope + 1) >> 14);
+        }
+
         bool underHouse(const sim::Terrain& terrain, const sim::World& display, sim::TilePos vertex) {
             for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
                 for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
@@ -93,24 +104,53 @@ namespace kr::mapdoc {
             return (2 * sum + count) / (2 * count);
         }
 
+        // Adds `delta` to a vertex's progress and applies the whole height units reached.
+        void shift(Stroke& stroke, const Dab& dab, std::int64_t delta) {
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            std::int64_t& progress = stroke.heightProgress().fraction[dab.index];
+            progress += delta;
+            const auto steps = static_cast<std::int32_t>(progress / kUnitProgress);
+            if (steps == 0) {
+                return;
+            }
+            progress -= steps * kUnitProgress;
+            const std::int32_t height = terrain.heightAt(dab.at.x, dab.at.y) + steps;
+            if (height <= 0 || height >= kMaxHeight) {
+                progress = 0;
+            }
+            stroke.setHeight(dab.at.x, dab.at.y,
+                             static_cast<std::uint8_t>(std::clamp(height, 0, kMaxHeight)));
+        }
+
         // Moves every vertex one tick's worth up (`direction` 1) or down (-1).
         void raiseTick(Stroke& stroke, const std::vector<Dab>& dabs, std::int32_t speed,
                        std::int32_t direction) {
-            const sim::Terrain& terrain = stroke.data().map.terrain;
             for (const Dab& dab : dabs) {
-                std::int64_t& progress = stroke.heightProgress().fraction[dab.index];
-                progress += std::int64_t{direction} * dab.weight * speed * kTickMs;
-                const auto steps = static_cast<std::int32_t>(progress / kUnitProgress);
-                if (steps == 0) {
+                shift(stroke, dab, std::int64_t{direction} * dab.weight * speed * kTickMs);
+            }
+        }
+
+        // Moves every vertex one tick's worth away from the height of its neighbour one right and one up.
+        // Vertex by vertex in place, so later ones see the earlier changes, which breaks up level ground
+        // faster. No dab lies on the map's border, so the neighbour exists.
+        void roughenTick(Stroke& stroke, const std::vector<Dab>& dabs, std::int32_t speed, std::int32_t slope,
+                         std::uint32_t seed) {
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            const std::int32_t tieDown = tieDownWeight(slope);
+            for (const Dab& dab : dabs) {
+                if (dab.weight == 0) {
                     continue;
                 }
-                progress -= steps * kUnitProgress;
-                const std::int32_t height = terrain.heightAt(dab.at.x, dab.at.y) + steps;
-                if (height <= 0 || height >= kMaxHeight) {
-                    progress = 0;
+                const std::int32_t height = terrain.heightAt(dab.at.x, dab.at.y);
+                const std::int32_t beside = terrain.heightAt(dab.at.x + 1, dab.at.y - 1);
+                std::int32_t push = height > beside ? dab.weight : -dab.weight;
+                if (height == beside) {
+                    // A function of the vertex and the stroke's seed, so a repeated stroke gives the same
+                    // ground.
+                    const bool down = core::RandomStream({.seed = seed, .subject = dab.index}).below(2) == 0;
+                    push = down ? -tieDown : kWeightOne;
                 }
-                stroke.setHeight(dab.at.x, dab.at.y,
-                                 static_cast<std::uint8_t>(std::clamp(height, 0, kMaxHeight)));
+                shift(stroke, dab, std::int64_t{push} * speed * kTickMs);
             }
         }
 
@@ -161,30 +201,48 @@ namespace kr::mapdoc {
         return vertices;
     }
 
+    std::vector<HeightDab> heightBrushDabs(const sim::Terrain& terrain, const sim::World& display,
+                                           const HeightBrush& brush, BrushArea area, sim::TilePos centre,
+                                           bool erase) {
+        const std::int32_t radius = std::clamp(area.radius, 0, kMaxBrushRadius);
+        const std::int32_t slope = std::clamp(brush.slope, kMinHeightSlope, kMaxHeightSlope);
+        const bool roughening = brush.mode == HeightMode::Flatten && erase;
+        std::vector<HeightDab> dabs;
+        for (const sim::TilePos vertex : brushHeightVertices(terrain.view(), area, centre)) {
+            const bool border =
+                vertex.x == 0 || vertex.y == 0 || vertex.x == terrain.width() || vertex.y == terrain.height();
+            if (underHouse(terrain, display, vertex) || (roughening && border)) {
+                continue;
+            }
+            const std::int32_t weight =
+                brush.mode == HeightMode::Constant
+                    ? kFullHeightWeight
+                    : weightAt(area, radius, slope, vertex.x - centre.x, vertex.y - centre.y);
+            dabs.push_back({.at = vertex, .weight = weight});
+        }
+        return dabs;
+    }
+
     void paintHeight(Stroke& stroke, const sim::World& display, const HeightBrush& brush, BrushArea area,
                      sim::TilePos centre, std::int32_t elapsedMs, bool erase) {
         const sim::Terrain& terrain = stroke.data().map.terrain;
         HeightProgress& progress = stroke.heightProgress();
-        if (brush.mode == HeightMode::Flatten && !progress.flattenTo) {
+        const bool roughening = brush.mode == HeightMode::Flatten && erase;
+        if (brush.mode == HeightMode::Flatten && !erase && !progress.flattenTo) {
             progress.flattenTo = terrain.heightAt(std::clamp(centre.x, 0, terrain.width()),
                                                   std::clamp(centre.y, 0, terrain.height()));
         }
 
-        const std::int32_t radius = std::clamp(area.radius, 0, kMaxBrushRadius);
         const std::int32_t slope = std::clamp(brush.slope, kMinHeightSlope, kMaxHeightSlope);
         std::vector<Dab> dabs;
-        for (const sim::TilePos vertex : brushHeightVertices(terrain.view(), area, centre)) {
-            if (underHouse(terrain, display, vertex)) {
-                continue;
-            }
+        for (const HeightDab& dab : heightBrushDabs(terrain, display, brush, area, centre, erase)) {
             if (brush.mode == HeightMode::Constant) {
-                stroke.setHeight(vertex.x, vertex.y, brush.level);
+                stroke.setHeight(dab.at.x, dab.at.y, brush.level);
                 continue;
             }
-            dabs.push_back(
-                {.at = vertex,
-                 .index = static_cast<std::uint32_t>(terrain.vertexIndex(vertex.x, vertex.y)),
-                 .weight = weightAt(area, radius, slope, vertex.x - centre.x, vertex.y - centre.y)});
+            dabs.push_back({.at = dab.at,
+                            .index = static_cast<std::uint32_t>(terrain.vertexIndex(dab.at.x, dab.at.y)),
+                            .weight = dab.weight});
         }
         if (brush.mode == HeightMode::Constant) {
             return;
@@ -209,7 +267,11 @@ namespace kr::mapdoc {
                 approachTick(stroke, dabs, targets, speed);
                 break;
             case HeightMode::Flatten:
-                approachTick(stroke, dabs, targets, speed);
+                if (roughening) {
+                    roughenTick(stroke, dabs, speed, slope, brush.seed);
+                } else {
+                    approachTick(stroke, dabs, targets, speed);
+                }
                 break;
             case HeightMode::Constant:
                 break;

@@ -23,8 +23,10 @@ namespace kr::game {
         constexpr std::uint32_t kSizeText = 376;  // "Slide to change brush size"
         constexpr std::uint32_t kCircleText = 381;
         constexpr std::uint32_t kSquareText = 382;
-        constexpr std::uint32_t kSlopeText = 378; // "Slide to change elevation slope: 1 = plateau ..."
-        constexpr std::uint32_t kSpeedText = 379; // "Speed"
+        constexpr std::uint32_t kSlopeText = 378;      // "Slide to change elevation slope: 1 = plateau ..."
+        constexpr std::uint32_t kSpeedText = 379;      // "Speed"
+        constexpr std::uint32_t kRaiseLowerText = 385; // "Elevate (left click) / Lower (right click)"
+        constexpr std::uint32_t kRoughenText = 386;    // "Unequalize (left click) / Flatten (right click)"
 
         // The sub-tabs, in Tool's order: their pictures, names and titles.
         constexpr int kToolCount = 5;
@@ -161,6 +163,8 @@ namespace kr::game {
     void HeightTool::press(EditorSession& session, sim::TilePos, platform::MouseButton button) {
         m_erase = button == platform::MouseButton::Right;
         m_painting = m_erase || !m_picking;
+        m_held = true;
+        m_brush.seed = ++m_strokeSeed;
         if (!m_painting) {
             const sim::TerrainView terrain = session.display.world().terrainView();
             setLevel(terrain.heights[terrain.vertexIndex(session.vertex.x, session.vertex.y)]);
@@ -170,7 +174,7 @@ namespace kr::game {
     void HeightTool::drag(EditorSession& session, sim::TilePos, std::int32_t elapsedMs) {
         if (m_painting) {
             mapdoc::paint(session.document.openStroke(), session.display.world(), mapdoc::Brush{m_brush},
-                          m_area, session.vertex, elapsedMs, m_erase);
+                          m_area, session.vertex, elapsedMs, erasing());
         }
     }
 
@@ -283,6 +287,8 @@ namespace kr::game {
         tree.control(m_slope).hint = texts.text(kSlopeText);
         m_speed = addSlider(kSpeedY, mapdoc::kMaxHeightSpeed, texts.text(kSpeedText));
         m_modes = tree.addRadioGroup({0, kModesY, ui::kSidePageWidth, kModesHeight}, m_heightControls);
+        m_raiseHint = texts.text(kRaiseLowerText);
+        m_flattenHint = texts.text(kRoughenText);
         tree.setRadioItems(m_modes,
                            {texts.text(data::kTextEditorRaiseLower), texts.text(data::kTextEditorFlatten),
                             texts.text(data::kTextEditorSmooth), texts.text(data::kTextEditorFixedHeight)});
@@ -388,6 +394,9 @@ namespace kr::game {
         tree.control(m_speed).value = heights.unitsPerSecond;
         tree.setRadioSelected(m_modes,
                               static_cast<int>(std::ranges::find(kModes, heights.mode) - kModes.begin()));
+        tree.control(m_modes).hint = heights.mode == mapdoc::HeightMode::Raise     ? m_raiseHint
+                                     : heights.mode == mapdoc::HeightMode::Flatten ? m_flattenHint
+                                                                                   : std::string{};
         tree.control(m_level).value = heights.level;
         tree.control(m_level).enabled = heights.mode == mapdoc::HeightMode::Constant;
         for (const Swatch& swatch : m_swatches) {

@@ -144,7 +144,7 @@ page uses.
 | | circle, square | 120, 157 | 8 | 32x32 | flat field, icons 16 |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..150, default 40 | 9 | 92 | 180x40 | |
-| | radio "Podnieś / obniż", "Wyrównaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | |
+| | radio "Podnieś / obniż", "Pofałduj / wyrównaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | |
 | | track bar "Poziom" 0..255 | 9 | 228 | 180x40 | disabled unless the last mode |
 
 | Page | Rows below the brush |
