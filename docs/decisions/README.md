@@ -7,7 +7,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 
 | Obszar | ADR |
 |---|---|
-| Fundamenty: `core`, `data`, szkielet `sim` | [0001](0001-tech-stack.md), [0002](0002-simulation-core.md), [0003](0003-asset-pipeline.md), [0005](0005-json.md) |
+| Fundamenty: `core`, `data`, szkielet `sim` | [0001](0001-tech-stack.md), [0002](0002-simulation-core.md), [0003](0003-asset-pipeline.md), [0005](0005-json.md), [0053](0053-standalone-toolchain-and-zed.md) |
 | Teren i kamera | [0004](0004-terrain.md), [0006](0006-terrain-appearance.md) |
 | Obiekty mapy, drogi, pola, skrypt misji | — |
 | Domy z misji | [0007](0007-houses.md) |
@@ -78,3 +78,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0050](0050-core-phase-and-generator-before-ai.md) | Rdzeń jako osobna faza 9, generator przed AI: fazy 9–13 (zmienia 0034) | Accepted (2026-12-21) |
 | [0051](0051-screen-contract-and-match-launcher.md) | Kontrakt ekranów (stos) i MatchLauncher; edytor jako ekran, przepływ jak w Remake'u | Accepted (2026-12-21) |
 | [0052](0052-terrain-state.md) | TerrainState: jeden właściciel terenu, jeden prostokąt zmian, bez zmiany zapisu i skrótu stanu | Accepted (2026-12-21) |
+| [0053](0053-standalone-toolchain-and-zed.md) | Samodzielny toolchain WinLibs i edytor Zed zamiast CLion (zmienia 0001) | Accepted (2026-12-22) |

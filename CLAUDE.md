@@ -35,8 +35,9 @@ scope (`feat(sim): add deterministic RNG`), `chore(agents)` for agent configurat
 `fix/...`, `docs/...`, `chore/...`. Documentation and `chore` changes go straight to `main`; a feature branch merges
 after a green build and quick suite, so `main` always builds.
 
-**Build.** C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) from CLion; warnings are errors. Every library is built with
-the project (FetchContent in `cmake/Dependencies.cmake`) and ships with the game, so the player installs nothing.
+**Build.** C++20, CMake ≥ 3.28, Ninja, MinGW-w64 (GCC) from the standalone WinLibs toolchain (`tools/env.ps1`);
+warnings are errors. Every library is built with the project (FetchContent in `cmake/Dependencies.cmake`) and ships with
+the game, so the player installs nothing.
 
 **Code.** Namespace `kr::<module>`, public headers in `src/<module>/include/kr/<module>/*.hpp`, implementation in
 `src/<module>/src/`. Types `PascalCase`, functions and variables `camelCase`, private fields `m_camelCase`, constants

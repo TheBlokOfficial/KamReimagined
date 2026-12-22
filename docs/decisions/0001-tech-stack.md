@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-10-18, rewizja 2 po uwagach użytkownika)
 - **Changed by:** ADR-0041
+- **Changed by:** ADR-0053
 - **Data:** 2026-10-18
 - **Poziom decyzji:** D2
 
