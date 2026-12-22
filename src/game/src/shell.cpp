@@ -1436,6 +1436,16 @@ namespace kr::game {
         }
     }
 
+    void Shell::reloadMaps() {
+        const bool onEditorPage = m_menu->mapEditorOpen();
+        // What the player set on the old menu goes to the new one through the settings.
+        m_settings.menu = m_menu->memory();
+        openMenu();
+        if (onEditorPage) {
+            m_menu->showMapEditor();
+        }
+    }
+
     std::unique_ptr<Screen> Shell::makeEditor(const menu::EditorSource& source) {
         auto editor =
             std::make_unique<EditorScreen>(EditorContext{.assets = m_assets,

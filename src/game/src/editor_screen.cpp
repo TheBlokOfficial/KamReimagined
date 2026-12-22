@@ -248,7 +248,7 @@ namespace kr::game {
             if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
                 switch (request->kind) {
                 case EditorRequest::Kind::Quit:
-                    return Transition::closeEditor();
+                    return Transition::closeEditor(m_savedMaps);
                 case EditorRequest::Kind::Try:
                     if (Transition transition = tryMap(); transition.kind != Transition::Kind::None) {
                         return transition;
@@ -266,7 +266,8 @@ namespace kr::game {
                     break;
                 }
             }
-            if (escape) {
+            // An Esc that left the error view must not also put the tool away.
+            if (escape && !back) {
                 if (m_strokeTool != nullptr) {
                     cancelStroke();
                 } else {
@@ -330,6 +331,7 @@ namespace kr::game {
         m_context.log.log(core::LogLevel::Info, "map saved to {}", path.string());
         m_session->mapPath = std::move(path);
         m_document->markSaved();
+        m_savedMaps = true;
         m_column->menu().saved();
         m_noticeUntilNs = m_context.clock.nowNs() + kNoticeNs;
     }

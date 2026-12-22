@@ -156,6 +156,7 @@ namespace kr::game {
         void recordCampaignWin(const menu::CampaignRef& campaign) override;
         void setLastSave(const std::string& name) override { m_menu->setLastSave(name); }
         [[nodiscard]] std::unique_ptr<Screen> makeEditor(const menu::EditorSource& source) override;
+        void reloadMaps() override;
         // The source of the hosted lobby's start under way (m_netStart) for the room's `request`.
         [[nodiscard]] FromLobby hostedStart(content::MatchRequest request);
         // Keeps a built match off the stack until installMatch().

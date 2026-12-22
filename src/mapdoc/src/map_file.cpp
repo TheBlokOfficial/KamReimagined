@@ -56,9 +56,6 @@ namespace kr::mapdoc {
                 declared = command.param(0).value_or(0);
                 break;
             }
-            if (command.name == "SET_TACTIC") {
-                map.fightMode = true;
-            }
         }
         map.fightMode =
             map.fightMode || std::ranges::any_of(mission.script.commands, [](const data::MissionCommand& c) {

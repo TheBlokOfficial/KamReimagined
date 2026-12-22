@@ -34,9 +34,11 @@ namespace kr::game {
             m_entry.open(m_tree, std::move(preset), std::move(note));
         }
         void refuseName(std::string message) { m_entry.refuse(m_tree, std::move(message)); }
-        // The map was saved: closes the name entry and clears the last failure.
+        // The map was saved: closes the name entry, drops the question about unsaved changes and clears
+        // the last failure.
         void saved() {
             m_entry.close(m_tree);
+            m_confirmingQuit = false;
             m_status.clear();
         }
         // Shows why the last save or test failed, until the next success.

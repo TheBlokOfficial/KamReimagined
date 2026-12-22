@@ -53,6 +53,11 @@ TEST_CASE("A saved new map reads back as the document and keeps its name", "[map
     const fs::path maps = freshDir("kr_mapdoc_save_test");
     EditorDocument document = EditorDocument::flat(16, 16, testing::rules());
     raise(document, 40);
+    Stroke& planting = document.beginStroke();
+    TileState planted = planting.tile(3, 3);
+    planted.object = 0;
+    planting.setTile(3, 3, planted);
+    document.endStroke();
 
     REQUIRE(saveNewMap(document.data(), maps, "Mine", testing::rules()).empty());
     const fs::path path = maps / "Mine" / "Mine.krmap";
@@ -60,6 +65,7 @@ TEST_CASE("A saved new map reads back as the document and keeps its name", "[map
     REQUIRE(read.ok());
     CHECK(read.document->meta == document.data().meta);
     CHECK(read.document->meta.playableAsSp);
+    CHECK(read.document->map.terrain.objectAt(3, 3) == 0);
     CHECK(std::ranges::equal(read.document->map.terrain.heights(), document.data().map.terrain.heights()));
 
     // A taken name is refused and the map under it stays.

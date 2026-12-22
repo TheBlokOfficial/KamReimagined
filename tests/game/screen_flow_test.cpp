@@ -81,6 +81,7 @@ namespace {
             log.push_back("win " + campaign.id);
         }
         void setLastSave(const std::string& save) override { log.push_back("lastSave " + save); }
+        void reloadMaps() override { log.push_back("reloadMaps"); }
         std::unique_ptr<Screen> makeEditor(const kr::menu::EditorSource& source) override {
             log.push_back("makeEditor " + source.mapPath.string());
             return std::make_unique<FakeScreen>("editor", log);
@@ -286,4 +287,13 @@ TEST_CASE("The latch keeps the first end, and a session end replaces a player's"
     latch.set(Transition::endMatch(MatchResult::Quit));
     latch.set(Transition::returnToLobby({}));
     CHECK(latch.get()->kind == Transition::Kind::ShowError);
+}
+
+TEST_CASE("Closing the editor after a save reads the maps again", "[game][screen-flow]") {
+    FakeRun run;
+    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    run.log.clear();
+    CHECK_FALSE(run.flow.apply(Transition::closeEditor(true), std::nullopt));
+    CHECK(run.log.back() == "reloadMaps");
+    CHECK(run.stack.size() == 1);
 }

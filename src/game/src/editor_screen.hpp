@@ -102,6 +102,7 @@ namespace kr::game {
         WorldDrawList m_drawList;                  // reused every frame
         std::vector<render::GroundDecal> m_decals; // field fences, reused every frame
         std::filesystem::path m_tryCopy;           // of the test match under way or just ended
+        bool m_savedMaps = false;                  // the menu's map lists are out of date
         std::int64_t m_noticeUntilNs = 0;
         ui::ControlId m_notice = ui::kNoControl;
         std::int64_t m_previousNs = 0;
