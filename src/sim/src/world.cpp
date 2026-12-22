@@ -823,6 +823,13 @@ namespace kr::sim {
         m_pending.push_back({.hand = hand, .command = command});
     }
 
+    bool World::dropPendingDepartures(std::uint8_t target) {
+        return std::erase_if(m_pending, [target](const IssuedCommand& issued) {
+                   const auto* left = std::get_if<HandLeft>(&issued.command);
+                   return left != nullptr && left->target == target;
+               }) != 0;
+    }
+
     void World::setHandController(std::uint8_t hand, HandController controller) noexcept {
         if (hand < kMaxPlayers && controller <= HandController::Ai) {
             m_handControllers[hand] = controller;
