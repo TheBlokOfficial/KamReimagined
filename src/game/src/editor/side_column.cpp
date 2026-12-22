@@ -144,6 +144,20 @@ namespace kr::game {
             }
         }
 
+        // Ctrl+S saves and Ctrl+T tries from any page.
+        const auto withCtrl = [&input](platform::Key key) {
+            return input.wasPressed(key) && input.modifiersAtPress(key).ctrl;
+        };
+        if (withCtrl(platform::Key::S)) {
+            m_menu.requestSave();
+        }
+        if (withCtrl(platform::Key::T)) {
+            m_menu.requestTry();
+        }
+
+        if (textFocus(frame.tree)) {
+            m_menu.textKeys(frame.tree, frame.keys);
+        }
         m_pages.shown().handle(frame.update, input, frame.session);
     }
 

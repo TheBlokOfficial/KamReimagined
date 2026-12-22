@@ -47,9 +47,16 @@ namespace kr::mapdoc {
         [[nodiscard]] bool canRedo() const noexcept { return !m_redo.empty(); }
         // Rises with every step made, undone or redone, so it never returns to an earlier value.
         [[nodiscard]] std::uint64_t revision() const noexcept { return m_revision; }
+        // Whether the map differs from what it was when built or at the last markSaved(). Undoing or redoing
+        // back to that step reads as saved again.
+        [[nodiscard]] bool unsaved() const noexcept { return state() != m_savedState; }
+        void markSaved() noexcept { m_savedState = state(); }
 
     private:
         [[nodiscard]] Change replay(const Edit& edit, bool redo);
+        [[nodiscard]] std::uint64_t state() const noexcept {
+            return m_undo.empty() ? m_baseState : m_undo.back().state;
+        }
 
         content::MapDocument m_data;
         EditRules m_rules;
@@ -58,6 +65,9 @@ namespace kr::mapdoc {
         std::vector<Edit> m_redo;       // the next one to redo last
         std::size_t m_historyBytes = 0; // of both lists
         std::uint64_t m_revision = 0;
+        std::uint64_t m_lastState = 0; // the newest name given to a step
+        std::uint64_t m_baseState = 0; // the content before the oldest step kept
+        std::uint64_t m_savedState = 0;
     };
 
 }

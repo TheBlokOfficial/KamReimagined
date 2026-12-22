@@ -473,6 +473,10 @@ namespace kr::game {
                                                                    .width = m_options.mapWidth,
                                                                    .height = m_options.mapHeight}),
                                            std::nullopt));
+            // A scripted run must not report success over the error page.
+            if (m_editorWithoutMap && m_options.maxFrames) {
+                return 1;
+            }
         } else if (m_ui && !m_options.startMatch) {
             openMenu();
         } else {
@@ -1432,18 +1436,32 @@ namespace kr::game {
         }
     }
 
+    void Shell::reloadMaps() {
+        const bool onEditorPage = m_menu->mapEditorOpen();
+        // What the player set on the old menu goes to the new one through the settings.
+        m_settings.menu = m_menu->memory();
+        openMenu();
+        if (onEditorPage) {
+            m_menu->showMapEditor();
+        }
+    }
+
     std::unique_ptr<Screen> Shell::makeEditor(const menu::EditorSource& source) {
-        return std::make_unique<EditorScreen>(EditorContext{.assets = m_assets,
-                                                            .terrain = m_terrainRenderer,
-                                                            .sprites = m_sprites ? &*m_sprites : nullptr,
-                                                            .window = m_window,
-                                                            .clock = m_clock,
-                                                            .log = m_log,
-                                                            .ui = *m_ui,
-                                                            .settings = m_settings,
-                                                            .mapSeed = m_options.mapSeed,
-                                                            .camera = m_options.camera},
-                                              source);
+        auto editor =
+            std::make_unique<EditorScreen>(EditorContext{.assets = m_assets,
+                                                         .paths = m_paths,
+                                                         .terrain = m_terrainRenderer,
+                                                         .sprites = m_sprites ? &*m_sprites : nullptr,
+                                                         .window = m_window,
+                                                         .clock = m_clock,
+                                                         .log = m_log,
+                                                         .ui = *m_ui,
+                                                         .settings = m_settings,
+                                                         .mapSeed = m_options.mapSeed,
+                                                         .camera = m_options.camera},
+                                           source);
+        m_editorWithoutMap = !editor->hasMap();
+        return editor;
     }
 
     bool Shell::launch(MatchSource source, std::string& pageText) {

@@ -40,6 +40,7 @@ namespace kr::game {
         std::string text;                             // ShowError
         net::ReturnToLobby notice;                    // ReturnToLobby
         menu::EditorSource editor;                    // OpenEditor
+        bool mapsSaved = false;                       // CloseEditor
 
         // The network session ended the match, not the player.
         [[nodiscard]] bool fromSession() const noexcept {
@@ -91,8 +92,13 @@ namespace kr::game {
             transition.editor = std::move(source);
             return transition;
         }
-        // Closes the editor, uncovering the screen below as it was left.
-        [[nodiscard]] static Transition closeEditor() { return ofKind(Kind::CloseEditor); }
+        // Closes the editor, uncovering the screen below as it was left. With `mapsSaved` the lists of
+        // installed maps are read again.
+        [[nodiscard]] static Transition closeEditor(bool mapsSaved = false) {
+            Transition transition = ofKind(Kind::CloseEditor);
+            transition.mapsSaved = mapsSaved;
+            return transition;
+        }
         // Plays `request` as a match above the editor, which every end of that match returns to. A seed of
         // 0 is drawn by the launch.
         [[nodiscard]] static Transition playMap(content::MatchRequest request) {

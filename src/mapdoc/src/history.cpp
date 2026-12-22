@@ -29,9 +29,11 @@ namespace kr::mapdoc {
         edit.vertices.shrink_to_fit();
         edit.tiles.shrink_to_fit();
         m_historyBytes += bytesOf(edit);
+        edit.state = ++m_lastState;
         m_undo.push_back(std::move(edit));
         while (m_undo.size() > kMaxHistorySteps || m_historyBytes > kMaxHistoryBytes) {
             m_historyBytes -= bytesOf(m_undo.front());
+            m_baseState = m_undo.front().state;
             m_undo.pop_front();
         }
         ++m_revision;

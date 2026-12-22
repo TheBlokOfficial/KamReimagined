@@ -156,6 +156,7 @@ namespace kr::game {
         void recordCampaignWin(const menu::CampaignRef& campaign) override;
         void setLastSave(const std::string& name) override { m_menu->setLastSave(name); }
         [[nodiscard]] std::unique_ptr<Screen> makeEditor(const menu::EditorSource& source) override;
+        void reloadMaps() override;
         // The source of the hosted lobby's start under way (m_netStart) for the room's `request`.
         [[nodiscard]] FromLobby hostedStart(content::MatchRequest request);
         // Keeps a built match off the stack until installMatch().
@@ -262,6 +263,7 @@ namespace kr::game {
         std::unique_ptr<MatchScreen> m_pendingMatch;
         // The built match, in m_pendingMatch or on the stack; not owning, null without one.
         MatchScreen* m_match = nullptr;
+        bool m_editorWithoutMap = false; // the editor last made could not read its map
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;

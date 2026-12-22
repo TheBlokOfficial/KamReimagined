@@ -14,6 +14,7 @@ kr_add_module(game
         src/editor/layers.cpp
         src/editor/menu_page.cpp
         src/editor/minimap_view.cpp
+        src/editor/name_entry.cpp
         src/editor/player_selector.cpp
         src/editor/players_page.cpp
         src/editor/selection.cpp

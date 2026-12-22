@@ -124,6 +124,10 @@ namespace kr::menu {
         // A menu rebuilt for a language switch lands back on the Options page.
         void showOptions() { show(Page::Options); }
 
+        // The page the map editor was opened from, so a menu rebuilt on its closing lands back there.
+        [[nodiscard]] bool mapEditorOpen() const noexcept { return m_current == Page::MapEditor; }
+        void showMapEditor() { show(Page::MapEditor); }
+
         // The error page with text: a match could not be built.
         void showError(std::string text) {
             m_error.setMessage(m_tree, std::move(text));

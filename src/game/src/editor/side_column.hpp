@@ -33,6 +33,8 @@ namespace kr::game {
         void handle(const EditorFrame& frame);
         void refresh(ui::UiTree& tree, const EditorSession& session);
         [[nodiscard]] std::optional<EditorRequest> takeRequest() noexcept { return m_menu.takeRequest(); }
+        [[nodiscard]] EditorMenuPage& menu() noexcept { return m_menu; }
+        void openMenu() noexcept { m_pages.select(kEditorMenuTab); }
 
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
         // Esc with no stroke running.

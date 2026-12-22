@@ -42,6 +42,21 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorHeight = kOwnTextBase + 19;
     // The button that plays the edited map.
     inline constexpr std::uint32_t kTextEditorTry = kOwnTextBase + 20;
+    // Saving the edited map: the dialog's title and field, why a name or a save was refused, and the note
+    // that it was saved.
+    inline constexpr std::uint32_t kTextEditorSaveTitle = kOwnTextBase + 21;
+    inline constexpr std::uint32_t kTextEditorMapName = kOwnTextBase + 22;
+    inline constexpr std::uint32_t kTextEditorBadName = kOwnTextBase + 23;
+    inline constexpr std::uint32_t kTextEditorNameTaken = kOwnTextBase + 24;
+    inline constexpr std::uint32_t kTextEditorSaveFailed = kOwnTextBase + 25;
+    inline constexpr std::uint32_t kTextEditorSaved = kOwnTextBase + 26;
+    // Asked before leaving the editor with unsaved changes.
+    inline constexpr std::uint32_t kTextEditorUnsaved = kOwnTextBase + 27;
+    inline constexpr std::uint32_t kTextEditorDiscard = kOwnTextBase + 28;
+    inline constexpr std::uint32_t kTextEditorEventsLost = kOwnTextBase + 29;
+    // The name offered to a map that has none.
+    inline constexpr std::uint32_t kTextEditorNewMapName = kOwnTextBase + 30;
+    inline constexpr std::uint32_t kTextEditorTryFailed = kOwnTextBase + 31;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;

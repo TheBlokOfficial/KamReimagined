@@ -8,6 +8,7 @@
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/pending_view.hpp>
+#include <kr/mapdoc/map_file.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -23,6 +24,8 @@ namespace kr::game {
 
         constexpr int kLoadingText = 314;
         constexpr int kReadoutMargin = 8;
+        constexpr std::int64_t kNoticeNs = 2'500'000'000;
+        constexpr int kMaxNameSuffix = 99;
 
         // Connectivity is relabelled over the whole map, which a larger map only affords once per stroke.
         constexpr std::int64_t kLiveSettleTiles = std::int64_t{256} * 256;
@@ -39,6 +42,8 @@ namespace kr::game {
         m_column.emplace(m_tree, m_context);
         m_readout =
             m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin, 320, 20}, {}, ui::FontId::Outline);
+        m_notice = m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin + 20, 320, 20},
+                                   texts.text(data::kTextEditorSaved), ui::FontId::Outline);
         m_loading =
             m_tree.addLabel({212, 354, 600, 20}, {}, ui::FontId::Outline, m_page, ui::TextAlign::Center);
         m_errorHeader = m_tree.addLabel({212, 364, 600, 20}, texts.text(315), ui::FontId::Outline, m_page,
@@ -51,9 +56,17 @@ namespace kr::game {
         open(source);
     }
 
+    EditorScreen::~EditorScreen() {
+        removeTryCopy(); // the program may be left from inside a test match
+    }
+
+    mapdoc::EditRules EditorScreen::editRules() const noexcept {
+        return {.sim = m_context.assets.sim, .import = m_context.assets.importData};
+    }
+
     void EditorScreen::open(const menu::EditorSource& source) {
         const content::ImportData& importData = m_context.assets.importData;
-        const mapdoc::EditRules rules{.sim = m_context.assets.sim, .import = importData};
+        const mapdoc::EditRules rules = editRules();
         if (source.mapPath.empty()) {
             m_document.emplace(mapdoc::EditorDocument::flat(source.width, source.height, rules));
         } else {
@@ -80,6 +93,8 @@ namespace kr::game {
             content::MapDocument document{.map = std::move(*loaded.map)};
             if (loaded.meta) {
                 document.meta = std::move(*loaded.meta);
+            } else if (missionNote.empty()) {
+                mapdoc::completeRemakeMap(document, source.mapPath, importData);
             }
             m_document.emplace(std::move(document), rules);
         }
@@ -156,6 +171,7 @@ namespace kr::game {
         }
         m_column->show(m_tree, view == View::Editing);
         m_tree.control(m_readout).visible = false; // until the pointer is over the map again
+        m_tree.control(m_notice).visible = false;
         // Editing shows the map where the other views have their background and framed page.
         m_tree.control(m_background).visible = view != View::Editing;
         m_tree.control(m_page).visible = view != View::Editing;
@@ -193,6 +209,11 @@ namespace kr::game {
         if (update.clickSound != ui::ClickSound::None) {
             m_clickSound = update.clickSound;
         }
+        // Editing again, so the test match and its restarts are over. Not on onEnter: a restart passes
+        // through there on its way to loading the copy again.
+        if (m_view == View::Editing) {
+            removeTryCopy();
+        }
         const bool textFocus = m_view == View::Editing && m_session && m_column->textFocus(m_tree);
         const platform::Input input = textFocus ? window.input().withoutKeys() : window.input();
         const bool escape = input.wasPressed(platform::Key::Escape);
@@ -221,18 +242,21 @@ namespace kr::game {
                                           .map = m_mapRect,
                                           .logical = logical,
                                           .uiScale = scale,
-                                          .nowNs = nowNs};
+                                          .nowNs = nowNs,
+                                          .keys = window.input()};
             m_column->handle(editorFrame);
             if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
                 switch (request->kind) {
                 case EditorRequest::Kind::Quit:
-                    return Transition::closeEditor();
-                case EditorRequest::Kind::Try: {
-                    content::MatchRequest match;
-                    match.mapPath = m_session->mapPath;
-                    match.dynamicFog = true; // a test game starts as a single map does from the menu
-                    return Transition::playMap(std::move(match));
-                }
+                    return Transition::closeEditor(m_savedMaps);
+                case EditorRequest::Kind::Try:
+                    if (Transition transition = tryMap(); transition.kind != Transition::Kind::None) {
+                        return transition;
+                    }
+                    break;
+                case EditorRequest::Kind::Save:
+                    save(request->name);
+                    break;
                 case EditorRequest::Kind::Open:
                     endStroke();
                     open(request->source);
@@ -242,7 +266,8 @@ namespace kr::game {
                     break;
                 }
             }
-            if (escape) {
+            // An Esc that left the error view must not also put the tool away.
+            if (escape && !back) {
                 if (m_strokeTool != nullptr) {
                     cancelStroke();
                 } else {
@@ -252,6 +277,7 @@ namespace kr::game {
             updatePointer(input, overUi, static_cast<std::int32_t>(seconds * 1000.0F));
             m_column->refresh(m_tree, *m_session);
             refreshReadout();
+            m_tree.control(m_notice).visible = nowNs < m_noticeUntilNs;
         } else {
             m_camera.dragging = false;
         }
@@ -275,6 +301,96 @@ namespace kr::game {
         }
         window.swapBuffers();
         return Transition::none();
+    }
+
+    void EditorScreen::save(const std::string& name) {
+        endStroke();
+        const mapdoc::EditRules rules = editRules();
+        const content::MapDocument& document = m_document->data();
+        std::filesystem::path path = m_session->mapPath;
+        std::vector<content::MapIssue> issues;
+        if (!name.empty()) {
+            const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
+            if (mapdoc::isMapNameTaken(name, dirs)) {
+                m_column->menu().refuseName(m_context.ui.texts().text(data::kTextEditorNameTaken));
+                return;
+            }
+            issues = mapdoc::saveNewMap(document, m_context.paths.mapsDir, name, rules);
+            path = m_context.paths.mapsDir / name / (name + ".krmap");
+        } else if (mapdoc::savesInPlace(path)) {
+            issues = mapdoc::saveMap(document, path, rules);
+        } else {
+            askName();
+            return;
+        }
+        if (!issues.empty()) {
+            m_column->menu().saved(); // the entry gives way to the reason
+            showFailure(data::kTextEditorSaveFailed, issues);
+            return;
+        }
+        m_context.log.log(core::LogLevel::Info, "map saved to {}", path.string());
+        m_session->mapPath = std::move(path);
+        m_document->markSaved();
+        m_savedMaps = true;
+        m_column->menu().saved();
+        m_noticeUntilNs = m_context.clock.nowNs() + kNoticeNs;
+    }
+
+    void EditorScreen::askName() {
+        const data::LocalizedTexts& texts = m_context.ui.texts();
+        const std::filesystem::path& current = m_session->mapPath;
+        const std::string base =
+            current.empty() ? texts.text(data::kTextEditorNewMapName) : current.stem().string();
+        const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
+        std::string preset = base;
+        for (int suffix = 2; suffix <= kMaxNameSuffix && mapdoc::isMapNameTaken(preset, dirs); ++suffix) {
+            preset = base + " " + std::to_string(suffix);
+        }
+        m_column->openMenu();
+        m_column->menu().askName(std::move(preset), m_document->data().map.events.events.empty()
+                                                        ? std::string{}
+                                                        : texts.text(data::kTextEditorEventsLost));
+    }
+
+    void EditorScreen::showFailure(std::uint32_t text, const std::vector<content::MapIssue>& issues) {
+        const std::string reason = issues.front().where + ": " + issues.front().message;
+        const std::string message = m_context.ui.texts().text(text, reason);
+        m_context.log.log(core::LogLevel::Error, "{}", message);
+        m_column->openMenu();
+        m_column->menu().showFailure(message);
+    }
+
+    Transition EditorScreen::tryMap() {
+        endStroke();
+        const content::MapDocument& document = m_document->data();
+        const std::filesystem::path& mapPath = m_session->mapPath;
+        const std::u8string stem = mapPath.empty() ? u8"Untitled" : mapPath.stem().u8string();
+        const std::string name(stem.begin(), stem.end());
+        const std::filesystem::path folder = m_context.paths.settingsPath.parent_path() / "EditorTry";
+        const std::uint8_t player = mapdoc::tryPlayer(document, m_session->player);
+        const std::vector<content::MapIssue> issues =
+            mapdoc::writeTryCopy(document, folder, name, player, editRules());
+        if (!issues.empty()) {
+            showFailure(data::kTextEditorTryFailed, issues);
+            return Transition::none();
+        }
+        m_column->menu().showFailure({});
+        m_tryCopy = mapdoc::tryCopyPath(folder, name);
+        if (!document.map.events.events.empty()) {
+            m_context.log.log(core::LogLevel::Info, "the test match runs without the mission's events");
+        }
+        content::MatchRequest match;
+        match.mapPath = m_tryCopy;
+        match.hand = player;
+        match.dynamicFog = true; // a test game starts as a single map does from the menu
+        return Transition::playMap(std::move(match));
+    }
+
+    void EditorScreen::removeTryCopy() {
+        if (!m_tryCopy.empty()) {
+            mapdoc::removeTryCopy(m_tryCopy);
+            m_tryCopy.clear();
+        }
     }
 
     void EditorScreen::updateView(const platform::Input& input, float seconds, bool overUi) {

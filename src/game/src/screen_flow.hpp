@@ -37,6 +37,8 @@ namespace kr::game {
         // nothing: closing the match already uncovered it.
         virtual void show(Destination destination, const std::string& campaignId) = 0;
         virtual void recordCampaignWin(const menu::CampaignRef& campaign) = 0;
+        // Reads the installed maps again, so the menu lists what was saved since it was built.
+        virtual void reloadMaps() = 0;
         // The save name the Load page offers first.
         virtual void setLastSave(const std::string& name) = 0;
         // The editor screen on `source`, not yet on the stack; never null.

@@ -68,6 +68,9 @@ namespace kr::game {
             break;
         case Transition::Kind::CloseEditor:
             m_stack.pop();
+            if (transition.mapsSaved) {
+                m_actions.reloadMaps();
+            }
             break;
         case Transition::Kind::PlayMap:
             if (transition.request) {
