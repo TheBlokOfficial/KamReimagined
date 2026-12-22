@@ -54,6 +54,13 @@ namespace {
 
 }
 
+TEST_CASE("renderMapPreview: the whole map shows without any reveal", "[content][maps]") {
+    const auto preview = kr::content::renderMapPreview(flatMap(4, 3), script(""), testRules(), std::nullopt,
+                                                       kHandColors, true);
+    REQUIRE(preview.image.rgba.size() == 3 * 2 * 4);
+    CHECK((preview.image.rgba[0] | preview.image.rgba[1] | preview.image.rgba[2]) != 0);
+}
+
 TEST_CASE("renderMapPreview: one opaque pixel per tile, unrevealed tiles black", "[content][maps]") {
     const auto map = flatMap(4, 3);
     const auto commands = script("!SET_CURR_PLAYER 1 !CLEAR_UP 255");

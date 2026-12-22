@@ -2,6 +2,7 @@
 
 #include <yyjson.h>
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -339,6 +340,19 @@ namespace kr::data {
 
     void JsonWriter::addString(std::string_view key, std::string_view value) {
         m_impl->add(key, yyjson_mut_strncpy(m_impl->document, value.data(), value.size()));
+    }
+
+    void JsonWriter::keepUnknown(const JsonValue& previous, std::initializer_list<std::string_view> omitted) {
+        if (m_impl->stack.empty()) {
+            return;
+        }
+        for (const JsonMember& member : previous.members()) {
+            if (std::find(omitted.begin(), omitted.end(), member.key) != omitted.end() ||
+                yyjson_mut_obj_getn(m_impl->stack.back(), member.key.data(), member.key.size()) != nullptr) {
+                continue;
+            }
+            m_impl->add(member.key, yyjson_val_mut_copy(m_impl->document, member.value.m_value));
+        }
     }
 
     std::string JsonWriter::finish() const {

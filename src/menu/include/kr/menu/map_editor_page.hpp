@@ -4,44 +4,59 @@
 #include <kr/content/map_preview.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/menu/map_editor_list.hpp>
+#include <kr/platform/input.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::menu {
 
-    enum class MapEditorAction : std::uint8_t { None, Create, Load, Back };
+    // Store: a choice changed that must reach the settings file at once.
+    enum class MapEditorAction : std::uint8_t { None, Create, Load, Back, Store };
 
     // The page the editor is entered from, laid out as KaM Remake's: map filters and the size of a new map
     // on the left, the map list in the middle, the selected map's preview and description on the right. The
-    // sizes, the list kind and each list's selection stay as the player left them for as long as the page
-    // lives. The filters, the "-"/"+" buttons, typing a size, header sorting, favourites, Rename and Delete
-    // are shown but do nothing.
+    // list kind, each list's selection, the size and the favourites are remembered through MenuMemory; the
+    // filters and the sorting last as long as the page. Rename, Delete and "View readme" are shown disabled,
+    // as is the list of downloaded maps.
     class MapEditorPage {
     public:
-        // Adds the controls under `page`. The maps of both catalogues and the preview rules are copied.
+        // Adds the controls under `page`. The maps of both catalogues and the preview rules are copied;
+        // `memory` gives what the page opens on.
         MapEditorPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                       const content::MapCatalog& maps, const content::MapCatalog& mpMaps,
-                      const content::ImportData& importData, const content::MapPreviewRules& previewRules);
+                      const content::ImportData& importData, const content::MapPreviewRules& previewRules,
+                      const data::MenuMemory& memory);
 
-        // Applies one frame's events. Load is reported only while a map is selected, by its button or a
-        // double-click or Enter on a row.
-        [[nodiscard]] MapEditorAction update(ui::UiTree& tree, const ui::UiUpdate& update);
+        // Applies one frame's events; `input` gives the Up and Down keys of the size fields. Load is reported
+        // only while a map is selected, by its button or a double-click or Enter on a row. It also takes the
+        // keyboard from the list while a size field has it.
+        [[nodiscard]] MapEditorAction update(ui::UiTree& tree, const platform::Input& input,
+                                             const ui::UiUpdate& update);
 
         // What `action` asks the editor to open: for Create a new map of the chosen size, for Load the
         // selected file. Needs Create or Load as update() reported it.
         [[nodiscard]] EditorSource source(MapEditorAction action) const;
 
+        // Writes the page's part of `memory`.
+        void store(data::MenuMemory& memory) const;
+
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
         // Call when the page is shown: takePreview() hands the current preview out again, as other pages
         // use the same image in between.
-        void open() noexcept { m_previewPending = !m_preview.rgba.empty(); }
+        void open() noexcept {
+            m_previewPending = !m_preview.rgba.empty();
+            m_listKeysOff = false;
+        }
 
         // The selected map's preview at one pixel per tile, once per selection or opening; empty otherwise.
         [[nodiscard]] std::optional<content::MapPreviewImage> takePreview();
@@ -49,16 +64,31 @@ namespace kr::menu {
     private:
         static constexpr std::size_t kKindCount = 2; // single-player, multiplayer
 
-        void refill(ui::UiTree& tree);
+        [[nodiscard]] MapEditorFilter readFilter(const ui::UiTree& tree) const;
+        // The favourite flags of the shown kind's maps, by catalogue index.
+        [[nodiscard]] std::vector<bool> favouriteFlags() const;
+        void sortShownKind();
+        // Fills the list with the shown kind's maps that pass the filter and selects the remembered one.
+        // With `keepScroll` the view stays where it was instead of going to the selection.
+        void refill(ui::UiTree& tree, bool keepScroll = false);
         void showSelection(ui::UiTree& tree);
         void showPreview(ui::UiTree& tree, const content::MapEntry& entry);
+        void updateSizes(ui::UiTree& tree, const platform::Input& input, const ui::UiUpdate& update);
 
         std::array<std::vector<content::MapEntry>, kKindCount> m_entries;
-        // The list key, which is the map's index in its catalogue.
-        std::array<int, kKindCount> m_selected{ui::kNoListKey, ui::kNoListKey};
-        std::size_t m_shownKind = 0;
+        // Catalogue indices in the list's order, the filtered-out maps included.
+        std::array<std::vector<int>, kKindCount> m_order;
+        // The selected map of each list by name, also while the filter hides it.
+        std::array<std::string, data::kEditorMapKindCount> m_selected;
+        std::vector<std::string> m_favourites; // "<maps folder>/<map name>"
+        MapEditorFilter m_filter;              // as the list was last filled
+        int m_sortColumn = -1;
+        bool m_sortReversed = false;
         std::array<int, 2> m_size{128, 128}; // width and height of a new map, in tiles
+        bool m_listKeysOff = false;
 
+        // What the info panel shows: the list kind and the map's catalogue index, or kNoListKey.
+        std::pair<int, int> m_shown{0, ui::kNoListKey};
         std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
         std::optional<data::Palette> m_palette;
         content::MapPreviewRules m_previewRules;
@@ -73,9 +103,14 @@ namespace kr::menu {
         ui::ControlId m_kind = ui::kNoControl;
         ui::ControlId m_mode = ui::kNoControl;
         ui::ControlId m_tag = ui::kNoControl;
-        std::vector<ui::ControlId> m_filterChecks; // by player count and the six size classes
+        ui::ControlId m_byPlayers = ui::kNoControl;
+        ui::ControlId m_players = ui::kNoControl; // the slider, value + 1 players
+        std::array<ui::ControlId, 6> m_sizeChecks{};
+        ui::ControlId m_reset = ui::kNoControl;
         std::array<ui::ControlId, 2> m_sizeRadios{ui::kNoControl, ui::kNoControl}; // width, height
         std::array<ui::ControlId, 2> m_sizeEdits{ui::kNoControl, ui::kNoControl};
+        std::array<ui::ControlId, 2> m_minus{ui::kNoControl, ui::kNoControl};
+        std::array<ui::ControlId, 2> m_plus{ui::kNoControl, ui::kNoControl};
         ui::ControlId m_create = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         ui::ControlId m_list = ui::kNoControl;

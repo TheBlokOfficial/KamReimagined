@@ -219,6 +219,13 @@ namespace kr::ui {
         int column = 0;
     };
 
+    // A press on a cell of a column list's action column, with the key of its row.
+    struct UiCellAction {
+        ControlId control = kNoControl;
+        int key = kNoListKey;
+        int column = 0;
+    };
+
     // Two presses on the same row within kDoubleClickMs, or Enter on the selected row of the keyed list.
     struct UiListActivate {
         ControlId control = kNoControl;
@@ -286,6 +293,7 @@ namespace kr::ui {
         std::vector<UiListSelect> selections;
         std::vector<UiHeaderClick> headerClicks;
         std::vector<UiListActivate> activations;
+        std::vector<UiCellAction> cellActions;
         std::vector<UiRadioChange> radioChanges;
         std::vector<UiCheckChange> checkChanges;
         std::vector<UiDropChange> dropChanges;

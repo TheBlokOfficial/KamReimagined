@@ -23,7 +23,8 @@ namespace kr::menu {
     };
 
     // What a page asks of the application. StartMission carries the match to build; its seed is left for the
-    // shell to fill. SettingsClosed: the player left the options page, so the shell stores the settings.
+    // shell to fill. SettingsClosed: a stored choice is complete (the options page was left, or a favourite
+    // map was toggled), so the shell stores the settings.
     // LoadSave carries the file of the save to continue. OpenEditor carries what to edit.
     struct MenuRequest {
         // DeveloperModeChanged: settings.developerMode changed; the shell rebuilds the menu.

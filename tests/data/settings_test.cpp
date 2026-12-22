@@ -84,6 +84,49 @@ TEST_CASE("settings: the server-list fields round-trip and default when absent",
     CHECK(older.menu.lastPassword.empty());
 }
 
+TEST_CASE("settings: the map editor fields round-trip and default in an older file", "[data][settings]") {
+    TempDir dir("kr_settings_test_editor_fields");
+    const auto file = dir.path / "settings.json";
+
+    Settings settings;
+    settings.menu.editorKind = 1;
+    settings.menu.editorWidth = 33;
+    settings.menu.editorHeight = 256;
+    settings.menu.editorMaps = {"A", "Żółw", ""};
+    settings.menu.favouriteMaps = {"Maps/A", "MapsMP/B"};
+    REQUIRE(writeSettings(file, settings));
+    CHECK(readSettings(file) == settings);
+
+    writeFile(file, R"({"menu": {"lastSave": "x"}})");
+    const Settings older = readSettings(file);
+    CHECK(older.menu.editorKind == 0);
+    CHECK(older.menu.editorWidth == 128);
+    CHECK(older.menu.editorHeight == 128);
+    CHECK(older.menu.editorMaps == MenuMemory{}.editorMaps);
+    CHECK(older.menu.favouriteMaps.empty());
+}
+
+TEST_CASE("settings: saving keeps the keys it does not know", "[data][settings]") {
+    TempDir dir("kr_settings_test_unknown");
+    const auto file = dir.path / "settings.json";
+    writeFile(file, R"({"future": {"a": [1, 2.5, "x"]}, "developerMode": true,
+                        "menu": {"other": "kept", "lastSave": "old"},
+                        "display": {"windowX": 5, "windowY": 6, "gamma": 7}})");
+
+    Settings settings;
+    settings.menu.lastSave = "new";
+    REQUIRE(writeSettings(file, settings));
+    CHECK(readSettings(file) == settings); // what was left out on purpose does not come back
+
+    const auto text = readTextFile(file);
+    REQUIRE(text);
+    const JsonParseResult written = parseJson(*text);
+    const JsonValue root = written.document.root();
+    CHECK(root.find("future").find("a").size() == 3);
+    CHECK(root.find("menu").find("other").asString() == "kept");
+    CHECK(root.find("display").find("gamma").asInt64() == 7);
+}
+
 TEST_CASE("settings: a stale minimapClassic key is ignored", "[data][settings]") {
     TempDir dir("kr_settings_test_classic");
     const auto file = dir.path / "settings.json";

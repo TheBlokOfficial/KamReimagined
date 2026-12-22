@@ -34,7 +34,7 @@ namespace kr::menu {
           m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory, mpMaps, importData,
                   previewRules, chatLog, developerMode),
           m_mapEditor(m_tree, m_pages[static_cast<std::size_t>(Page::MapEditor)], texts, maps, mpMaps,
-                      importData, previewRules) {
+                      importData, previewRules, memory) {
         for (const data::LocaleInfo& locale : languages.locales) {
             if (locale.code == languages.current) {
                 m_hostFlagSprite = locale.flagSpriteId;
@@ -185,7 +185,7 @@ namespace kr::menu {
         case Page::Error:
             return updateError(update);
         case Page::MapEditor:
-            return updateMapEditor(update);
+            return updateMapEditor(input, update);
         case Page::Loading:
         case Page::Count:
             break;
@@ -378,9 +378,11 @@ namespace kr::menu {
         return {};
     }
 
-    MenuRequest Menu::updateMapEditor(const ui::UiUpdate& update) {
-        const MapEditorAction action = m_mapEditor.update(m_tree, update);
+    MenuRequest Menu::updateMapEditor(const platform::Input& input, const ui::UiUpdate& update) {
+        const MapEditorAction action = m_mapEditor.update(m_tree, input, update);
         switch (action) {
+        case MapEditorAction::Store:
+            return request(MenuRequest::Kind::SettingsClosed);
         case MapEditorAction::Create:
         case MapEditorAction::Load: {
             MenuRequest result = request(MenuRequest::Kind::OpenEditor);

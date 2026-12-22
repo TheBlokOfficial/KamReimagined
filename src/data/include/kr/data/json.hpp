@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -91,6 +92,7 @@ namespace kr::data {
 
     private:
         friend class JsonDocument;
+        friend class JsonWriter;
 
         JsonValue(const detail::JsonSource* source, yyjson_val* value, std::size_t fallbackOffset) noexcept;
 
@@ -163,6 +165,10 @@ namespace kr::data {
         void addInt(std::string_view key, std::int64_t value);
         void addBool(std::string_view key, bool value);
         void addString(std::string_view key, std::string_view value);
+        // Copies into the open object every member of `previous` whose key it does not have yet and that is
+        // not listed in `omitted` (keys the writer's owner knows and left out on purpose). Does nothing
+        // when `previous` is not an object.
+        void keepUnknown(const JsonValue& previous, std::initializer_list<std::string_view> omitted = {});
 
         // Text of the finished document (all containers closed); empty when nothing was written.
         [[nodiscard]] std::string finish() const;

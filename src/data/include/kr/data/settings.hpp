@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace kr::data {
 
@@ -73,7 +74,10 @@ namespace kr::data {
         bool operator==(const AudioSettings&) const = default;
     };
 
-    // What the Single Map page reopens on. Maps are identified by their folder name.
+    // The map editor page's lists: single-player, multiplayer, downloaded maps.
+    inline constexpr std::size_t kEditorMapKindCount = 3;
+
+    // What the menu pages reopen on. Maps are identified by their folder name.
     struct MenuMemory {
         int mapRadio = 0;                                    // 0..kMapRadioCount-1
         std::array<std::string, kMapRadioCount> mapPerRadio; // empty = nothing remembered
@@ -88,6 +92,14 @@ namespace kr::data {
         std::string findRoom = "0";
         // The password last remembered in the lobby's room settings; plain text, as in Remake.
         std::string lastPassword;
+        // The map editor page: the list it shows (0 single-player, 1 multiplayer), the size of a new map in
+        // tiles (32..256), the map selected in each list (empty = none) and the favourite maps, each as
+        // "<maps folder>/<map name>".
+        int editorKind = 0;
+        int editorWidth = 128;
+        int editorHeight = 128;
+        std::array<std::string, kEditorMapKindCount> editorMaps;
+        std::vector<std::string> favouriteMaps;
 
         bool operator==(const MenuMemory&) const = default;
     };
@@ -114,7 +126,8 @@ namespace kr::data {
     // default and out-of-range values are clamped.
     [[nodiscard]] Settings readSettings(const std::filesystem::path& path, JsonError* error = nullptr);
 
-    // Writes through a temp file and a rename. False when the file could not be written.
+    // Writes through a temp file and a rename. Keys of the file already there that `Settings` does not hold
+    // are kept, at the root and inside each section. False when the file could not be written.
     [[nodiscard]] bool writeSettings(const std::filesystem::path& path, const Settings& settings);
 
 }

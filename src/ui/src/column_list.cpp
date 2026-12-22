@@ -139,6 +139,11 @@ namespace kr::ui {
         if (m_controls[id].kind == ControlKind::Memo) {
             return; // only scrolls
         }
+        if (press) {
+            list.onActionCell = false;
+        } else if (list.onActionCell) {
+            return; // sliding off the pressed cell must not select a row
+        }
         if (!abs.contains(x, y)) {
             return; // a drag that left the list, and rows past the bottom are clipped
         }
@@ -153,11 +158,20 @@ namespace kr::ui {
             return;
         }
         const ListRow& hit = list.rows()[static_cast<std::size_t>(row)];
-        // Remake ignores a press on a disabled cell: no selection, no double-click.
-        if (const int column = list.columnAt(x - abs.x); column >= 0 && !hit.cellEnabled(column)) {
+        // A disabled cell is dead: no selection, no double-click.
+        const int column = list.columnAt(x - abs.x);
+        if (column >= 0 && !hit.cellEnabled(column)) {
             return;
         }
         const int key = hit.key;
+        if (column >= 0 && list.columns[static_cast<std::size_t>(column)].action) {
+            if (press) {
+                list.onActionCell = true;
+                result.cellActions.push_back({id, key, column});
+                m_lastClickList = kNoControl;
+            }
+            return;
+        }
         if (key != list.selectedKey()) {
             list.setSelectedKey(key);
             result.selections.push_back({id, key});
@@ -182,6 +196,29 @@ namespace kr::ui {
         const int count = static_cast<int>(list.rows().size());
         if (input.wasPressed(Key::Enter) && list.selectedRow() >= 0) {
             result.activations.push_back({id, list.selectedKey()});
+        }
+        if (list.searchColumn >= 0 && !input.typedText().empty()) {
+            if (m_nowMs - list.searchTimeMs > kTypeAheadMs) {
+                list.search.clear();
+            }
+            list.search += input.typedText();
+            list.searchTimeMs = m_nowMs;
+            const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+            const auto column = static_cast<std::size_t>(list.searchColumn);
+            for (int row = 0; row < count; ++row) {
+                const ListRow& candidate = list.rows()[static_cast<std::size_t>(row)];
+                if (column >= candidate.cells.size() || candidate.cells[column].size() < list.search.size() ||
+                    !std::equal(list.search.begin(), list.search.end(), candidate.cells[column].begin(),
+                                [&](char a, char b) { return lower(a) == lower(b); })) {
+                    continue;
+                }
+                list.scrollIntoView(row, height);
+                if (candidate.key != list.selectedKey()) {
+                    list.setSelectedKey(candidate.key);
+                    result.selections.push_back({id, candidate.key});
+                }
+                break;
+            }
         }
         // From no selection (-1) Down and PgDn land on a row below the first, Up and PgUp on the first.
         const int current = list.selectedRow();

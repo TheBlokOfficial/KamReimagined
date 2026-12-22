@@ -26,6 +26,11 @@ namespace kr::ui {
         // The text colour (ABGR) of an enabled cell of this column under the pointer, 0 = no hover effect
         // (Remake's cell HighlightOnMouseOver with its HighlightColor).
         std::uint32_t hoverColor = 0;
+        // A cell of this column is a button of its own: a press reports `cellActions` and neither selects
+        // the row nor counts towards a double-click.
+        bool action = false;
+        // The lightness added to the picture of an enabled cell of this column under the pointer.
+        float hoverLift = 0.0F;
     };
 
     // A row is its stable user `key` (the owner's id, not the display position) and one string per column.
@@ -54,6 +59,7 @@ namespace kr::ui {
     inline constexpr int kNoListKey = -1;
     inline constexpr std::int64_t kDoubleClickMs = 500; // Windows' default double-click time, as Remake uses
     inline constexpr int kScrollBarWidth = 20;          // also the height of its two arrow buttons
+    inline constexpr std::int64_t kTypeAheadMs = 1000;  // a longer pause starts a new search
 
     // The state of one ColumnList control, kept in UiTree's side table (UiTree::columnList). The list does
     // not sort: the owner refills it in the order it wants and tells it which column to mark.
@@ -74,6 +80,12 @@ namespace kr::ui {
         int thumbGrab = -1;          // where on the thumb a drag holds it, -1 when not dragging it
         int sortColumn = -1;         // the column drawn with a sort arrow, -1 none
         bool sortDescending = false; // arrow down (Remake's sdDown)
+        bool onActionCell = false;   // the held press began on a cell of an action column
+        // While the list has the keyboard, typed characters select the first row whose cell in this column
+        // starts with them, ignoring ASCII case; -1 none. `search` is what was typed, and when.
+        int searchColumn = -1;
+        std::string search;
+        std::int64_t searchTimeMs = 0;
 
         void clear() { m_rows.clear(); }
         int subTextColumn = -1; // the column whose rows show their subText, -1 none
