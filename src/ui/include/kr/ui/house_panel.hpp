@@ -38,6 +38,7 @@ namespace kr::ui {
         std::uint8_t ware = 0;   // a barracks cell: the ware id, the click's slot
         bool notAccept = false;  // a house refusing the ware: the red triangle (D8); a market cell never
         bool notTakeOut = false; // the house does not evacuate the ware to other stores: the orange triangle
+        bool blocked = false;    // a market cell the player may not trade: disabled
     };
 
     inline constexpr std::int32_t kHouseLineMaxCount = 5; // MAX_WARES_IN_HOUSE
@@ -80,6 +81,7 @@ namespace kr::ui {
         bool canPrevious = false;
         bool canNext = false;
         bool canAct = false; // the middle button: the school's queue has a free slot; the barracks can equip
+        bool locked = false; // the chosen unit is locked for the player: its scroll is dimmed
     };
 
     // The school page's chooser, and above it the training (economy-g4-people-ui.md 1): the unit in

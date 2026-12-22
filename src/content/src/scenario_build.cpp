@@ -173,6 +173,27 @@ namespace kr::content {
                         command(goal.kind == ScenarioGoalKind::Survive ? "ADD_LOST_GOAL" : "ADD_GOAL",
                                 {goal.condition, 0, 0, goal.target}));
                 }
+                for (std::size_t j = 0; j < player.unitLock.size(); ++j) {
+                    const data::UnitTypeTable& units = sim.unitDefinitions.types;
+                    const auto type = units.idOfKey(player.unitLock[j]);
+                    if (!type || !units.types[*type].scriptGroupId) {
+                        return fail(source, indexed("players", i, "unitLock"),
+                                    "unknown unit type '" + player.unitLock[j] + "'");
+                    }
+                    script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
+                    script.commands.push_back(command("BLOCK_UNIT", {*units.types[*type].scriptGroupId, 0}));
+                }
+                for (std::size_t j = 0; j < player.tradeLock.size(); ++j) {
+                    const auto ware =
+                        std::ranges::find(sim.wares.types, player.tradeLock[j], &data::WareDefinition::key);
+                    if (ware == sim.wares.types.end()) {
+                        return fail(source, indexed("players", i, "tradeLock"),
+                                    "unknown ware '" + player.tradeLock[j] + "'");
+                    }
+                    script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));
+                    script.commands.push_back(
+                        command("BLOCK_TRADE", {static_cast<std::int32_t>(ware - sim.wares.types.begin())}));
+                }
                 for (std::size_t j = 0; j < player.houseLock.size(); ++j) {
                     const ScenarioHouseLock& lock = player.houseLock[j];
                     script.commands.push_back(command("SET_CURR_PLAYER", {player.hand}));

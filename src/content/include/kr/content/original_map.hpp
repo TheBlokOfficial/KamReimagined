@@ -142,6 +142,24 @@ namespace kr::content {
         friend bool operator==(const MissionHouseLock&, const MissionHouseLock&) = default;
     };
 
+    // A unit lock of `hand` for sim::World::setUnitLock, `type` a unit type id of a citizen or warrior. With
+    // `townHall` it is sim::World::setTownHallMilitiaLock instead, and `type` is the militia.
+    struct MissionUnitLock {
+        std::uint8_t hand = 0;
+        std::uint8_t type = 0;
+        bool townHall = false;
+
+        friend bool operator==(const MissionUnitLock&, const MissionUnitLock&) = default;
+    };
+
+    // A ware `hand` may not trade, for sim::World::setTradeLock.
+    struct MissionTradeLock {
+        std::uint8_t hand = 0;
+        std::uint8_t ware = 0;
+
+        friend bool operator==(const MissionTradeLock&, const MissionTradeLock&) = default;
+    };
+
     // An unlock rule for sim::World::setUnlockRule (ADR-0026): completing a house of type `when` of `hand`
     // sets the lock of house type `type` to `mode`. Types are house type ids, not script ids.
     struct MissionUnlockRule {
@@ -177,7 +195,9 @@ namespace kr::content {
         std::vector<MissionGroupOrder> groupOrders;       // in mission order
         std::vector<MissionAlliance> alliances;           // in mission order; a later one wins
         std::vector<MissionHouseLock> houseLocks;         // in mission order; a later one wins
-        std::vector<MissionField> fields;                 // row-major by tile, one per tile
+        std::vector<MissionUnitLock> unitLocks = {};      // in mission order
+        std::vector<MissionTradeLock> tradeLocks = {};    // in mission order
+        std::vector<MissionField> fields = {};            // row-major by tile, one per tile
         // The rules of the campaign missions' unlock file (loadMapFile), in file order; its start locks
         // replace its hands' houseLocks (ADR-0026). Rules whose house script id names no type are dropped.
         std::vector<MissionUnlockRule> unlockRules = {};

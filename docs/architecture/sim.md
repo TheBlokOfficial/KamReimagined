@@ -127,7 +127,8 @@ fields.
 Each system serialises its own block, and one archive description serves save, load, hash and schema fingerprint as
 `visit` does today. The world save visits the blocks in today's fixed order (`World::visitFields`), so the layout
 stays byte-identical: tick, seed, logistics due flag; hand settings (controllers, enemies, then per hand its house
-unlock mask followed by its house locks, unit choices, distribution); house and unit type counts; hand statistics;
+unlock mask followed by its house locks, unit locks, the town hall militia lock and trade locks, unit choices,
+distribution); house and unit type counts; hand statistics;
 terrain; `m_jam`; trees and falling trees; fields; houses, units, groups; house and field plans; food demands;
 deliveries; projectiles. Where this order interleaves systems (the due flag after tick and seed, `m_jam` between
 terrain and trees, plans between groups and food demands), a system exposes the segments that order needs until a

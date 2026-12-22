@@ -429,8 +429,9 @@ namespace kr::ui {
             for (std::size_t i = 0; i < controls.scrolls.size(); ++i) {
                 Control& scroll = tree.control(controls.scrolls[i]);
                 scroll.visible = shown && page->scrolls[i] > 0;
-                scroll.enabled =
-                    i == 1; // the side scrolls are disabled in Remake: drawn at a third of the brightness
+                // Only the middle scroll, the chosen unit, is lit; disabled ones are drawn at a third of the
+                // brightness.
+                scroll.enabled = i == 1 && shown && !page->locked;
                 if (scroll.visible) {
                     scroll.sprite = iconOf(tree, page->scrolls[i]);
                     scroll.teamColor = model->teamColor;
@@ -515,7 +516,8 @@ namespace kr::ui {
                 const bool chosen = static_cast<std::int32_t>(i) == model->market->from ||
                                     static_cast<std::int32_t>(i) == model->market->to;
                 applyCell(cell, model->market->cells[i]);
-                tree.control(cell.bevel).enabled = !model->market->locked || chosen;
+                tree.control(cell.bevel).enabled =
+                    !model->market->cells[i].blocked && (!model->market->locked || chosen);
             }
         }
         const auto applyFrame = [&](ControlId frame, std::int32_t ware) {

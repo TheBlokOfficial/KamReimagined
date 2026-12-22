@@ -14,8 +14,9 @@ namespace kr::mapdoc {
         std::size_t bytesOf(const Entities& e) noexcept {
             return sizeof(Entities) + listBytes(e.houses) + listBytes(e.units) + listBytes(e.groups) +
                    listBytes(e.groupOrders) + listBytes(e.fields) + listBytes(e.alliances) +
-                   listBytes(e.houseLocks) + listBytes(e.unlockRules) + listBytes(e.goals) +
-                   listBytes(e.clearUps) + listBytes(e.locations);
+                   listBytes(e.houseLocks) + listBytes(e.unlockRules) + listBytes(e.unitLocks) +
+                   listBytes(e.tradeLocks) + listBytes(e.goals) + listBytes(e.clearUps) +
+                   listBytes(e.locations);
         }
 
         // A step's `before` is the step before's `after`, so only `after` is counted.

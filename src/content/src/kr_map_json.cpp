@@ -49,9 +49,10 @@ namespace kr::content::detail {
         constexpr std::array<std::string_view, data::kAiArmyTypeCount> kArmyTypes{
             "ironThenLeather", "leather", "iron", "ironAndLeather"};
 
-        constexpr std::array<std::string_view, 13> kSections{
-            "texts",  "flags",      "locations",   "defaultHuman", "alliances", "houses", "units",
-            "fields", "houseLocks", "unlockRules", "goals",        "clearUps",  "ai"};
+        constexpr std::array<std::string_view, 15> kSections{
+            "texts",      "flags",       "locations", "defaultHuman", "alliances",
+            "houses",     "units",       "fields",    "houseLocks",   "unitLocks",
+            "tradeLocks", "unlockRules", "goals",     "clearUps",     "ai"};
 
         std::string at(std::string_view list, std::size_t index) {
             return std::string(list) + "/" + std::to_string(index);
@@ -257,6 +258,25 @@ namespace kr::content::detail {
                     writer.addString("type", rules.houses.types[lock.type].key);
                     addName(writer, "mode", kLockModes, lock.mode);
                 }
+                writer.endObject();
+            }
+            writer.endArray();
+            writer.beginArray("unitLocks");
+            for (const MissionUnitLock& lock : map.unitLocks) {
+                writer.beginObject({}, JsonLayout::Compact);
+                writer.addInt("player", lock.hand);
+                writer.addString("type", rules.units.types[lock.type].key);
+                if (lock.townHall) {
+                    writer.addBool("townHall", true);
+                }
+                writer.endObject();
+            }
+            writer.endArray();
+            writer.beginArray("tradeLocks");
+            for (const MissionTradeLock& lock : map.tradeLocks) {
+                writer.beginObject({}, JsonLayout::Compact);
+                writer.addInt("player", lock.hand);
+                writer.addString("ware", rules.wares.types[lock.ware].key);
                 writer.endObject();
             }
             writer.endArray();
@@ -749,6 +769,37 @@ namespace kr::content::detail {
                          }
                          map.houseLocks.push_back(lock);
                      });
+            // A map file may leave out the unit and trade locks; it then has none.
+            if (root.find("unitLocks").valid()) {
+                readEach(reader, root, "unitLocks", {"player", "type", "townHall"},
+                         [&](const JsonValue& entry, const std::string& where) {
+                             MissionUnitLock lock{.hand = player(reader, entry, where, "player")};
+                             lock.type =
+                                 static_cast<std::uint8_t>(unitType(reader, entry, where, "type", rules));
+                             if (entry.find("townHall").valid()) {
+                                 lock.townHall = true;
+                                 if (!reader.boolean(entry, where, "townHall")) {
+                                     reader.bad(where, "townHall is true or left out");
+                                 }
+                             }
+                             map.unitLocks.push_back(lock);
+                         });
+            }
+            if (root.find("tradeLocks").valid()) {
+                readEach(reader, root, "tradeLocks", {"player", "ware"},
+                         [&](const JsonValue& entry, const std::string& where) {
+                             MissionTradeLock lock{.hand = player(reader, entry, where, "player")};
+                             const std::string_view name = reader.text(entry, where, "ware");
+                             const auto found =
+                                 std::ranges::find(rules.wares.types, name, &data::WareDefinition::key);
+                             if (found == rules.wares.types.end()) {
+                                 reader.bad(member(where, "ware"), "unknown ware");
+                             } else {
+                                 lock.ware = static_cast<std::uint8_t>(found - rules.wares.types.begin());
+                             }
+                             map.tradeLocks.push_back(lock);
+                         });
+            }
             readEach(reader, root, "unlockRules", {"player", "when", "type", "mode"},
                      [&](const JsonValue& entry, const std::string& where) {
                          map.unlockRules.push_back(
@@ -1248,6 +1299,23 @@ namespace kr::content::detail {
                     expect(lock.all ? lock.type == 0 && lock.mode == sim::HouseLock::Granted
                                     : lock.type < types && lock.mode <= sim::HouseLock::Granted,
                            where, "unknown house type or mode");
+                }
+                listFits(m_map.unitLocks.size(), kMaxRules, "unitLocks");
+                for (std::size_t i = 0; i < m_map.unitLocks.size(); ++i) {
+                    const MissionUnitLock& lock = m_map.unitLocks[i];
+                    const std::string where = at("unitLocks", i);
+                    handNumber(lock.hand, where);
+                    const bool known = lock.type < m_rules.units.types.size() &&
+                                       m_rules.units.types[lock.type].kind != data::UnitKind::Animal;
+                    expect(known && (!lock.townHall || m_rules.units.types[lock.type].key == "militia"),
+                           where, "a citizen or warrior, with townHall only the militia");
+                }
+                listFits(m_map.tradeLocks.size(), kMaxRules, "tradeLocks");
+                for (std::size_t i = 0; i < m_map.tradeLocks.size(); ++i) {
+                    const MissionTradeLock& lock = m_map.tradeLocks[i];
+                    const std::string where = at("tradeLocks", i);
+                    handNumber(lock.hand, where);
+                    expect(lock.ware < sim::kWareCount, where, "unknown ware");
                 }
                 listFits(m_map.unlockRules.size(), kMaxRules, "unlockRules");
                 for (std::size_t i = 0; i < m_map.unlockRules.size(); ++i) {

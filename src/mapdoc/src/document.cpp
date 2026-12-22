@@ -247,6 +247,8 @@ namespace kr::mapdoc {
                 .alliances = map.alliances,
                 .houseLocks = map.houseLocks,
                 .unlockRules = map.unlockRules,
+                .unitLocks = map.unitLocks,
+                .tradeLocks = map.tradeLocks,
                 .goals = map.goals,
                 .clearUps = map.clearUps,
                 .playerColors = map.playerColors,
@@ -273,6 +275,8 @@ namespace kr::mapdoc {
         map.alliances = entities.alliances;
         map.houseLocks = entities.houseLocks;
         map.unlockRules = entities.unlockRules;
+        map.unitLocks = entities.unitLocks;
+        map.tradeLocks = entities.tradeLocks;
         map.goals = entities.goals;
         map.clearUps = entities.clearUps;
         map.playerColors = entities.playerColors;

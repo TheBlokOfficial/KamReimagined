@@ -89,6 +89,8 @@ przekład.
 | `fields[].stubble` | `true`, `false` | opcjonalne, `false` | ścięte pole kukurydzy (z `age` 0) | — |
 | `players[].hand` | liczba 0–255, musi być < 27 | wymagane | numer ręki; duplikat jest błędem | `SET_CURR_PLAYER` |
 | `players[].allyOf` | tablica liczb 0–255 | opcjonalne, pusta | jednostronny sojusz: ta ręka widzi wymienione jako sojuszników | `SET_ALLIANCE p 1` (poprzedzone `SET_CURR_PLAYER`) |
+| `players[].unitLock` | tablica kluczy jednostek (cywile i wojownicy) | opcjonalne | ręka nie szkoli ich w szkole ani nie zbroi w koszarach | `BLOCK_UNIT` |
+| `players[].tradeLock` | tablica kluczy towarów | opcjonalne | ręka nie handluje nimi na targowisku | `BLOCK_TRADE` |
 | `players[].houseLock` | obiekt typ domu → `"blocked"` albo `"granted"`; klucz `"all"` tylko z `"granted"` | opcjonalne | blokady startowe ręki | `BLOCK_HOUSE`, `RELEASE_HOUSE`, `RELEASE_ALL_HOUSES` |
 | `players[].unlockRule` | tablica `{ "when", "type", "mode" }`: typy domów, `mode` to `"granted"` albo `"default"` | opcjonalne, pusta | ukończenie `when` daje `type` w trybie `mode` ([ADR-0026](../../../docs/decisions/0026-house-unlock.md)) | — |
 | `players[].goals` | tablica `{ "kind": "victory" \| "survive", "condition", "target" }`; `condition` to numer warunku Remake'a ze zbioru w `goal_sets.json` (3, 4, 6, 7, 8; inny jest błędem przekładu), `target` to ręka (0–255) | opcjonalne, pusta | cel misji ręki ([ADR-0025](../../../docs/decisions/0025-mission-goals.md)): ręka bez domu, placu i jednostki na starcie nie liczy się, a cel jej lub o niej jest odrzucany | `ADD_GOAL` (`victory`), `ADD_LOST_GOAL` (`survive`), status i komunikat 0 |

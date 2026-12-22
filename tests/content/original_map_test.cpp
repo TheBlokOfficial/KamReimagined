@@ -1,4 +1,5 @@
 #include "populate_failures_string.hpp"
+#include "scenario_support.hpp"
 
 #include <kr/content/original_map.hpp>
 #include <kr/data/deposit_table.hpp>
@@ -674,6 +675,33 @@ TEST_CASE("ADD_GOAL and ADD_LOST_GOAL keep the goals Remake keeps", "[game][miss
                                  {.hand = 2, .kind = MissionGoalKind::Survive, .condition = 6, .target = 2},
                                  {.hand = 2, .kind = MissionGoalKind::Survive, .condition = 7, .target = 2}});
 }
+// BLOCK_UNIT takes a SET_GROUP unit id and BLOCK_TRADE a ware id. Flag 1 on the militia locks its town
+// hall hire on top of the unit; animals, ids out of range and commands without a player are ignored.
+TEST_CASE("Unit and trade lock commands set the current player's locks", "[game][mission]") {
+    // The script ids are resolved through the unit data.
+    const auto* data = kr::content::testing::scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const kr::content::MissionTerrainRules rules{
+        objectRules(), kindTable(), tileDefinitions(), mapElements(),
+        houseTypes(),  {},          nullptr,           &data->sim.unitDefinitions};
+    const auto result = loadOriginalMap(flatMap(), transitions(),
+                                        script("!BLOCK_TRADE 7 !SET_CURR_PLAYER 1 !BLOCK_UNIT 14 1 "
+                                               "!BLOCK_UNIT 24 !BLOCK_UNIT 30 !BLOCK_UNIT 99 "
+                                               "!BLOCK_TRADE 27 !BLOCK_TRADE 28"),
+                                        rules);
+    INFO(result.error);
+    REQUIRE(result.ok());
+    using kr::content::MissionTradeLock;
+    using kr::content::MissionUnitLock;
+    REQUIRE(result.map.has_value());
+    CHECK(result.map->unitLocks == std::vector<MissionUnitLock>{{.hand = 1, .type = 14},
+                                                                {.hand = 1, .type = 14, .townHall = true},
+                                                                {.hand = 1, .type = 24}});
+    CHECK(result.map->tradeLocks == std::vector<MissionTradeLock>{{.hand = 1, .ware = 27}});
+}
+
 // BLOCK_HOUSE / RELEASE_HOUSE / RELEASE_ALL_HOUSES take the house script id of SET_HOUSE; only the Store is
 // unlocked at the start (house_types.hpp releasedBy). An id out of range, 26 (no type) and a command before
 // SET_CURR_PLAYER are ignored.

@@ -110,6 +110,8 @@ namespace kr::content {
                 return disabled(goal.hand) || disabled(goal.target);
             });
             std::erase_if(map.houseLocks, [&](const MissionHouseLock& lock) { return disabled(lock.hand); });
+            std::erase_if(map.unitLocks, [&](const MissionUnitLock& lock) { return disabled(lock.hand); });
+            std::erase_if(map.tradeLocks, [&](const MissionTradeLock& lock) { return disabled(lock.hand); });
             std::erase_if(map.unlockRules,
                           [&](const MissionUnlockRule& rule) { return disabled(rule.hand); });
             std::erase_if(map.clearUps,

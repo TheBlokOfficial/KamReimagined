@@ -181,6 +181,23 @@ namespace kr::sim {
         // look back at houses completed before it was set. State: saved and hashed.
         void setUnlockRule(std::uint8_t hand, std::uint8_t when, std::uint8_t type, HouseLock mode) noexcept;
 
+        // Locks or allows unit type `type` for `hand`: a locked type is neither trained in the school nor
+        // equipped in the barracks. Every type starts allowed. State: saved and hashed. Ignored for a hand
+        // >= kMaxPlayers, an unknown type or a type >= kMaxLockableUnitTypes.
+        void setUnitLock(std::uint8_t hand, std::uint8_t type, bool locked) noexcept;
+        // Whether `type` is locked for `hand`; false wherever setUnitLock ignores its arguments.
+        [[nodiscard]] bool unitLocked(std::uint8_t hand, std::uint8_t type) const noexcept;
+        // Locks or allows the militia `hand` hires in the town hall, on top of the militia's unit lock,
+        // which covers the town hall too. State: saved and hashed. Ignored for a hand >= kMaxPlayers.
+        void setTownHallMilitiaLock(std::uint8_t hand, bool locked) noexcept;
+        [[nodiscard]] bool townHallMilitiaLocked(std::uint8_t hand) const noexcept;
+        // Locks or allows trade in ware id `ware` for `hand`: a market of the hand takes a locked ware on
+        // neither side. Every ware starts allowed. State: saved and hashed. Ignored for a hand >=
+        // kMaxPlayers or a ware >= kWareCount.
+        void setTradeLock(std::uint8_t hand, std::uint8_t ware, bool locked) noexcept;
+        // Whether trade in `ware` is locked for `hand`; false wherever setTradeLock ignores its arguments.
+        [[nodiscard]] bool tradeLocked(std::uint8_t hand, std::uint8_t ware) const noexcept;
+
         // The unit type `hand`'s school or barracks page shows (economy-g4-people.md X1), set by
         // SetUnitChoice. Each starts as the first entry of the school type's `trains` or the barracks type's
         // `equips` list (serf, militia, as in KaM Remake), or type 0 without such a list; that start for a
@@ -455,10 +472,10 @@ namespace kr::sim {
             markLogisticsDirty();
             return true;
         }
-        // Sets the trade of a finished market (economy-g5-market-panel.md M5-M7) as the commands would leave
-        // it, without the exchange SetMarketAmount runs: wares are ids or kNoWare and never the same, the
-        // amount is at most kMaxMarketAmount and above 0 only for a pair with ratios. False and no change
-        // otherwise. Scenario setup.
+        // Sets the trade of a finished market as the commands would leave it, without the exchange
+        // SetMarketAmount runs: wares are ids or kNoWare, never the same and none with a trade lock of the
+        // market's owner, the amount is at most kMaxMarketAmount and above 0 only for a pair with ratios.
+        // False and no change otherwise. Scenario setup.
         bool setMarketTrade(EntityId<House> house, std::uint8_t from, std::uint8_t to, std::uint16_t amount);
         // Adds `count` of ware id `ware` to a finished market's Out (`out`) or In (`stock`), saturating at
         // 65535. In holds only the From ware of a running trade (M11 moves it to Out otherwise); false and no
@@ -845,7 +862,7 @@ namespace kr::sim {
         void apply(std::uint8_t hand, const EquipWarriors& command);
         // B7: a finished barracks of the hand takes a rally point a foot walk from its door reaches.
         void apply(std::uint8_t hand, const SetRallyPoint& command);
-        // B4: a recruit on the list and one of every cost ware of `unitType` in stock.
+        // `unitType` allowed to the owner, a recruit on the list and one of every cost ware in stock.
         [[nodiscard]] bool canEquip(const House& house, std::uint8_t unitType) const noexcept;
         // Market (market.cpp, economy-g5-market-panel.md M6, M7, M9).
         void apply(std::uint8_t hand, const SetMarketWares& command);
@@ -1565,6 +1582,11 @@ namespace kr::sim {
         };
         // Per hand, by completed type: setUnlockRule, applied in unlockReleasedHouses.
         std::array<std::array<UnlockRuleMasks, kMaxLockableHouseTypes>, kMaxPlayers> m_unlockRules{};
+        // Per hand, bit `type` set while the unit type is locked; no bit at or past the type count.
+        std::array<std::uint64_t, kMaxPlayers> m_unitLocks{};
+        std::array<bool, kMaxPlayers> m_townHallMilitiaLocks{};
+        // Per hand, bit `ware` set while trade in the ware is locked.
+        std::array<std::uint32_t, kMaxPlayers> m_tradeLocks{};
         // Per hand, by UnitChooser (X1).
         std::array<std::array<UnitType, kUnitChooserCount>, kMaxPlayers> m_unitChoices{};
         // Per hand, [row][slot] of m_wareDistribution (R1); 0 past the table.

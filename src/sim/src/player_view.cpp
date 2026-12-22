@@ -138,7 +138,7 @@ namespace kr::sim {
 
     bool PlayerView::barracksEquips(EntityId<House> id, std::uint8_t unitType) const noexcept {
         const auto& types = m_world->unitDefinitions().types.types;
-        if (!isBarracks(id) || unitType >= types.size()) {
+        if (!isBarracks(id) || unitType >= types.size() || m_world->unitLocked(m_hand, unitType)) {
             return false;
         }
         const std::vector<std::string>& equips =

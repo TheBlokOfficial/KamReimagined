@@ -193,6 +193,14 @@ namespace kr::sim {
                 const std::uint32_t allowed = ((houseTypeMask >> when) & 1U) != 0 ? houseTypeMask : 0U;
                 ar.check(((rules.granted | rules.toDefault) & ~allowed) == 0);
             }
+            auto& unitLocks = self.m_unitLocks[hand];
+            ar.value(unitLocks);
+            const std::size_t unitTypes = self.m_unitDefinitions.types.types.size();
+            ar.check(unitTypes >= kMaxLockableUnitTypes || (unitLocks >> unitTypes) == 0);
+            ar.value(self.m_townHallMilitiaLocks[hand]);
+            auto& tradeLocks = self.m_tradeLocks[hand];
+            ar.value(tradeLocks);
+            ar.check((tradeLocks >> kWareCount) == 0);
         }
         for (auto& choices : self.m_unitChoices) {
             for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {

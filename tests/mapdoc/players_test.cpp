@@ -1,6 +1,7 @@
 #include "mapdoc_support.hpp"
 
 #include <kr/content/kr_map.hpp>
+#include <kr/mapdoc/locks.hpp>
 
 #include <string>
 
@@ -56,6 +57,8 @@ namespace {
             map.groupOrders.push_back({.group = player, .tile = {x, 40}, .direction = std::nullopt});
             map.centerScreens[player] = sim::TilePos{x, 12};
             map.houseLocks.push_back({.hand = player, .type = store, .mode = sim::HouseLock::Blocked});
+            map.unitLocks.push_back({.hand = player, .type = static_cast<std::uint8_t>(unit("militia"))});
+            map.tradeLocks.push_back({.hand = player, .ware = player});
             map.clearUps.push_back({.hand = player, .at = {x, 12}, .radius = 3});
             map.goals.push_back({.hand = player,
                                  .kind = content::MissionGoalKind::Victory,
@@ -153,6 +156,10 @@ TEST_CASE("Removing a middle player leaves a valid map with the later players mo
     CHECK(data.map.groupOrders[1].tile == sim::TilePos{40, 40});
     CHECK(data.map.alliances.size() == 2);
     CHECK(data.map.goals.size() == 1); // only the third player's goal is not about the removed one
+    REQUIRE(data.map.unitLocks.size() == 2);
+    CHECK(data.map.unitLocks[1].hand == 1);
+    CHECK(data.map.tradeLocks ==
+          std::vector<content::MissionTradeLock>{{.hand = 0, .ware = 0}, {.hand = 1, .ware = 2}});
 
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapdoc_players_test";
     const content::KrMapRules rules{.tiles = testing::gameData().import.tileDefinitions,
@@ -174,6 +181,33 @@ TEST_CASE("Removing a middle player leaves a valid map with the later players mo
     const auto redone = document.redo();
     REQUIRE(redone);
     matchesRebuilt(*redone);
+}
+
+TEST_CASE("Setting a house lock expands a release of all houses, and undo restores it", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    content::MapDocument start = EditorDocument::flat(16, 16, testing::rules()).data();
+    start.map.houseLocks = {{.hand = 0, .mode = sim::HouseLock::Granted, .all = true}};
+    EditorDocument document(start, testing::rules());
+    const std::uint8_t school = typeOf(testing::gameData().sim.houseTypes.types, "school").id;
+    const std::uint8_t store = typeOf(testing::gameData().sim.houseTypes.types, "store").id;
+    const std::string before = testing::fileBytes(document);
+
+    REQUIRE(document.beginStroke().setHouseLock(0, school, sim::HouseLock::Blocked));
+    document.endStroke();
+    CHECK(houseLock(document.data(), 0, school) == sim::HouseLock::Blocked);
+    CHECK(houseLock(document.data(), 0, store) == sim::HouseLock::Granted);
+    CHECK(std::ranges::none_of(document.data().map.houseLocks, &content::MissionHouseLock::all));
+
+    REQUIRE(document.beginStroke().setHouseLock(0, school, sim::HouseLock::Default));
+    document.endStroke();
+    CHECK(houseLock(document.data(), 0, school) == sim::HouseLock::Default);
+    CHECK(document.data().map.houseLocks.size() == testing::gameData().sim.houseTypes.types.size() - 1);
+
+    REQUIRE(document.undo());
+    REQUIRE(document.undo());
+    CHECK(testing::fileBytes(document) == before);
 }
 
 TEST_CASE("Teams above four are saved, loaded and allied in a match", "[mapdoc]") {
