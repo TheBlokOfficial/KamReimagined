@@ -121,19 +121,21 @@ namespace kr::mapdoc {
             case sim::TerrainKind::Coal:
                 return data::DepositResource::Coal;
             case sim::TerrainKind::Iron:
+            case sim::TerrainKind::IronMount:
                 return data::DepositResource::Iron;
             case sim::TerrainKind::Gold:
+            case sim::TerrainKind::GoldMount:
                 return data::DepositResource::Gold;
             default:
                 return data::DepositResource::Stone;
             }
         }
 
-        // Gives the tile ore when all its corners are `kind` and nothing lies or stands on it. The amount
-        // follows from the tile alone, so holding the brush changes nothing and a preview shows what a
-        // click leaves.
-        void layDeposit(Stroke& stroke, const sim::World& display, sim::TilePos pos, sim::TerrainKind kind,
-                        std::span<const std::uint8_t> stages) {
+        // Makes the deposit of a tile whose corners are all `kind` agree with it, unless a house stands
+        // there. A map object stays, with the ore under it. The amount follows from the tile alone, so
+        // holding the brush changes nothing and a preview shows what a click leaves.
+        void settleDeposit(Stroke& stroke, const sim::World& display, sim::TilePos pos,
+                           sim::TerrainKind kind) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             if (!terrain.containsTile(pos.x, pos.y) || !display.houseAt(pos).empty() ||
                 terrain.kindAt(pos.x, pos.y) != kind || terrain.kindAt(pos.x + 1, pos.y) != kind ||
@@ -141,13 +143,24 @@ namespace kr::mapdoc {
                 return;
             }
             TileState state = stroke.tile(pos.x, pos.y);
-            if (state.deposit != sim::kDepositNone || state.object != sim::Terrain::kNoObject) {
+            const auto deposit = sim::decodeDeposit(state.deposit);
+            const std::span<const std::uint8_t> stages = oreStages(kind);
+            if (!stages.empty()) {
+                if (deposit && !deposit->exhausted && deposit->resource == resourceOf(kind)) {
+                    return;
+                }
+                core::RandomStream random(
+                    {.subject = static_cast<std::uint32_t>(terrain.tileIndex(pos.x, pos.y))});
+                const std::uint8_t stage = stages[random.below(static_cast<std::uint32_t>(stages.size()))];
+                state.deposit = sim::encodeDeposit({resourceOf(kind), stage, false});
+            } else if (deposit &&
+                       (kind == sim::TerrainKind::IronMount || kind == sim::TerrainKind::GoldMount)) {
+                // Exhausted rather than removed: a loaded tile keeps its saved picture while its corners
+                // are unchanged, and that picture may still show ore.
+                state.deposit = sim::encodeDeposit({resourceOf(kind), 0, true});
+            } else {
                 return;
             }
-            core::RandomStream random(
-                {.subject = static_cast<std::uint32_t>(terrain.tileIndex(pos.x, pos.y))});
-            const std::uint8_t stage = stages[random.below(static_cast<std::uint32_t>(stages.size()))];
-            state.deposit = sim::encodeDeposit({resourceOf(kind), stage, false});
             stroke.setTile(pos.x, pos.y, state);
         }
 
@@ -183,20 +196,16 @@ namespace kr::mapdoc {
         for (const sim::TilePos vertex : brushVertices(stroke.data().map.terrain.view(), area, centre)) {
             paintVertex(stroke, display, vertex, brush.kind);
         }
-        const std::span<const std::uint8_t> stages = oreStages(brush.kind);
-        if (stages.empty()) {
-            return;
-        }
         if (area.size > 0) {
             for (const sim::TilePos tile : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
-                layDeposit(stroke, display, tile, brush.kind, stages);
+                settleDeposit(stroke, display, tile, brush.kind);
             }
             return;
         }
         // One vertex covers no tile; it may complete any of the four around it.
         for (std::int32_t y = centre.y - 1; y <= centre.y; ++y) {
             for (std::int32_t x = centre.x - 1; x <= centre.x; ++x) {
-                layDeposit(stroke, display, {x, y}, brush.kind, stages);
+                settleDeposit(stroke, display, {x, y}, brush.kind);
             }
         }
     }
