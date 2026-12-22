@@ -18,6 +18,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The map editor has a box of map layers (the Layers button or L; G for the grid): passability, connected areas, steepness, mine sites and grid, remembered between sessions.
 - The map editor's left panel has a new layout: player squares with a plus, tabs and tool buttons with their own icons, all ground kinds at once in rows by family, and undo, redo, layers and Try at the bottom.
 - The map editor's Players page sets up each player: human or computer, team, colour and start (a flag on the map shows it), and removes a player with their houses and units; Ctrl+Z brings them back.
+- The map editor shapes the land: on the Height page the player raises and lowers, flattens, smooths or sets a fixed height while holding the mouse button, with a chosen brush size and shape, slope and speed; the right button reverses raising and lowering.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.

@@ -23,6 +23,8 @@ namespace kr::game {
         constexpr std::uint32_t kSizeText = 376;  // "Slide to change brush size"
         constexpr std::uint32_t kCircleText = 381;
         constexpr std::uint32_t kSquareText = 382;
+        constexpr std::uint32_t kSlopeText = 378; // "Slide to change elevation slope: 1 = plateau ..."
+        constexpr std::uint32_t kSpeedText = 379; // "Speed"
 
         // The sub-tabs, in Tool's order: their pictures, names and titles.
         constexpr int kToolCount = 5;
@@ -51,6 +53,18 @@ namespace kr::game {
         constexpr int kSwatchStep = 37; // the columns of the match's build grid
         constexpr int kSwatchRows = 6;
         constexpr int kNameY = kSwatchY + (kSwatchRows - 1) * kSwatchStep + kSwatchSize + ui::kSidePageGap;
+        // The height tool's controls under the brush; the radio rows are in HeightMode's order, Raise and
+        // Lower sharing the first.
+        constexpr int kSlopeY = 46;
+        constexpr int kSpeedY = 92;
+        constexpr int kModesY = 142;
+        constexpr int kModesHeight = 80;
+        constexpr int kLevelY = 228;
+        constexpr std::array<mapdoc::HeightMode, 4> kModes{
+            mapdoc::HeightMode::Raise, mapdoc::HeightMode::Flatten, mapdoc::HeightMode::Smooth,
+            mapdoc::HeightMode::Constant};
+        constexpr std::int32_t kSpeedWheelStep = 5; // height units a second for a notch with Shift
+
         using Kind = sim::TerrainKind;
         // The kinds offered, a family to a row and `Custom` ending a row early. Ores and coal are deposits,
         // not ground to paint.
@@ -87,10 +101,6 @@ namespace kr::game {
 
     sim::TilePos KindTool::centreOf(const EditorSession& session, sim::TilePos tile) const noexcept {
         return m_area.radius == 0 ? session.vertex : tile;
-    }
-
-    void KindTool::setRadius(std::int32_t radius) noexcept {
-        m_area.radius = std::clamp(radius, 0, mapdoc::kMaxBrushRadius);
     }
 
     void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton button) {
@@ -135,6 +145,62 @@ namespace kr::game {
         terrain.drawTileOutlines(camera, view, tiles, kOutline);
     }
 
+    void HeightTool::setSlope(std::int32_t slope) noexcept {
+        m_brush.slope = std::clamp(slope, mapdoc::kMinHeightSlope, mapdoc::kMaxHeightSlope);
+    }
+
+    void HeightTool::setSpeed(std::int32_t unitsPerSecond) noexcept {
+        m_brush.unitsPerSecond = std::clamp(unitsPerSecond, mapdoc::kMinHeightSpeed, mapdoc::kMaxHeightSpeed);
+    }
+
+    void HeightTool::setLevel(std::int32_t level) noexcept {
+        m_brush.level =
+            static_cast<std::uint8_t>(std::clamp<std::int32_t>(level, 0, sim::Terrain::kMaxHeight));
+    }
+
+    void HeightTool::press(EditorSession& session, sim::TilePos, platform::MouseButton button) {
+        m_erase = button == platform::MouseButton::Right;
+        m_painting = m_erase || !m_picking;
+        if (!m_painting) {
+            const sim::TerrainView terrain = session.display.world().terrainView();
+            setLevel(terrain.heights[terrain.vertexIndex(session.vertex.x, session.vertex.y)]);
+        }
+    }
+
+    void HeightTool::drag(EditorSession& session, sim::TilePos, std::int32_t elapsedMs) {
+        if (m_painting) {
+            mapdoc::paint(session.document.openStroke(), session.display.world(), mapdoc::Brush{m_brush},
+                          m_area, session.vertex, elapsedMs, m_erase);
+        }
+    }
+
+    void HeightTool::drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
+                                const render::TerrainCamera& camera, render::Viewport view,
+                                sim::TilePos) const {
+        const sim::TilePos at = session.vertex;
+        std::vector<sim::TilePos> tiles;
+        if (m_area.radius == 0) {
+            // A single vertex shows on the four tiles that share it.
+            tiles = {{at.x - 1, at.y - 1}, {at.x, at.y - 1}, {at.x - 1, at.y}, {at.x, at.y}};
+        } else {
+            // The tiles with all four corners among the vertices painted.
+            const std::vector<sim::TilePos> vertices =
+                mapdoc::brushHeightVertices(session.display.world().terrainView(), m_area, at);
+            const auto rowMajor = [](sim::TilePos a, sim::TilePos b) {
+                return a.y != b.y ? a.y < b.y : a.x < b.x;
+            };
+            const auto painted = [&](std::int32_t x, std::int32_t y) {
+                return std::ranges::binary_search(vertices, sim::TilePos{x, y}, rowMajor);
+            };
+            for (const sim::TilePos v : vertices) {
+                if (painted(v.x + 1, v.y) && painted(v.x, v.y + 1) && painted(v.x + 1, v.y + 1)) {
+                    tiles.push_back(v);
+                }
+            }
+        }
+        terrain.drawTileOutlines(camera, view, tiles, kOutline);
+    }
+
     void TreeTool::press(EditorSession&, sim::TilePos, platform::MouseButton button) {
         m_erase = button == platform::MouseButton::Right;
         m_lastSample.reset();
@@ -174,14 +240,15 @@ namespace kr::game {
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }
 
+        m_brushControls = tree.addPanel({0, 0, ui::kSidePageWidth, kSwatchY}, root());
         m_kindControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         m_size =
-            tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushRadius, m_kindControls);
+            tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushRadius, m_brushControls);
         tree.control(m_size).text = texts.text(data::kTextEditorBrush);
         tree.control(m_size).hint = texts.text(kSizeText);
         const auto addShape = [&](int x, EditorIcon icon, std::uint32_t hint) {
             const ui::ControlId button = tree.addFlatButton({x, kShapeY, kShapeSize, kShapeSize},
-                                                            editorIcon(tree, icon), m_kindControls);
+                                                            editorIcon(tree, icon), m_brushControls);
             tree.control(button).hint = texts.text(hint);
             return button;
         };
@@ -204,6 +271,22 @@ namespace kr::game {
         }
         m_kindName = tree.addLabel({0, kNameY, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
                                    ui::FontId::Grey, m_kindControls);
+
+        m_heightControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
+        const auto addSlider = [&](int y, std::int32_t max, std::string caption) {
+            const ui::ControlId bar = tree.addTrackBar({0, y, ui::kSidePageWidth, kSliderHeight},
+                                                       static_cast<int>(max), m_heightControls);
+            tree.control(bar).text = std::move(caption);
+            return bar;
+        };
+        m_slope = addSlider(kSlopeY, mapdoc::kMaxHeightSlope, texts.text(data::kTextEditorSlope));
+        tree.control(m_slope).hint = texts.text(kSlopeText);
+        m_speed = addSlider(kSpeedY, mapdoc::kMaxHeightSpeed, texts.text(kSpeedText));
+        m_modes = tree.addRadioGroup({0, kModesY, ui::kSidePageWidth, kModesHeight}, m_heightControls);
+        tree.setRadioItems(m_modes,
+                           {texts.text(data::kTextEditorRaiseLower), texts.text(data::kTextEditorFlatten),
+                            texts.text(data::kTextEditorSmooth), texts.text(data::kTextEditorFixedHeight)});
+        m_level = addSlider(kLevelY, sim::Terrain::kMaxHeight, texts.text(data::kTextEditorLevel));
     }
 
     MapTool* TerrainPage::tool() noexcept {
@@ -216,6 +299,7 @@ namespace kr::game {
         case Tool::Trees:
             return &m_trees;
         case Tool::Height:
+            return &m_heights;
         case Tool::Deposit:
         case Tool::Object:
             break;
@@ -233,9 +317,9 @@ namespace kr::game {
                 m_chosen = static_cast<Tool>(picked - m_toolButtons.begin());
                 m_inHand = true;
             } else if (click.control == m_circle) {
-                m_kinds.setShape(mapdoc::Shape::Circle);
+                m_area.shape = mapdoc::Shape::Circle;
             } else if (click.control == m_square) {
-                m_kinds.setShape(mapdoc::Shape::Square);
+                m_area.shape = mapdoc::Shape::Square;
             } else {
                 const auto swatch = std::ranges::find(m_swatches, click.control, &Swatch::button);
                 if (swatch != m_swatches.end()) {
@@ -245,19 +329,44 @@ namespace kr::game {
         }
         for (const ui::UiChange& change : update.changes) {
             if (change.control == m_size) {
-                m_kinds.setRadius(change.value);
+                setRadius(change.value);
+            } else if (change.control == m_slope) {
+                m_heights.setSlope(change.value);
+            } else if (change.control == m_speed) {
+                m_heights.setSpeed(change.value);
+            } else if (change.control == m_level) {
+                m_heights.setLevel(change.value);
             }
         }
-        m_kinds.setPicking(input.isDown(platform::Key::Alt));
+        for (const ui::UiRadioChange& change : update.radioChanges) {
+            if (change.control == m_modes && change.index >= 0) {
+                m_heights.setMode(kModes[static_cast<std::size_t>(change.index)]);
+            }
+        }
+        const bool picking = input.isDown(platform::Key::Alt);
+        m_kinds.setPicking(picking);
+        m_heights.setPicking(picking);
         // Over the map only: the wheel over the panel or a box over the map is theirs.
-        if (m_inHand && m_chosen == Tool::Kind && !update.captured && input.isDown(platform::Key::Ctrl)) {
+        const bool sized = m_chosen == Tool::Kind || m_chosen == Tool::Height;
+        const bool ctrl = input.isDown(platform::Key::Ctrl);
+        const bool shift = m_chosen == Tool::Height && input.isDown(platform::Key::Shift);
+        if (m_inHand && sized && !update.captured && (ctrl || shift)) {
             m_wheel += input.scroll().y;
             const float steps = std::trunc(m_wheel);
             m_wheel -= steps;
-            m_kinds.setRadius(m_kinds.area().radius + static_cast<std::int32_t>(steps));
+            const auto notches = static_cast<std::int32_t>(steps);
+            if (ctrl) {
+                setRadius(m_area.radius + notches);
+            } else {
+                m_heights.setSpeed(m_heights.brush().unitsPerSecond + notches * kSpeedWheelStep);
+            }
         } else {
             m_wheel = 0.0F;
         }
+    }
+
+    void TerrainPage::setRadius(std::int32_t radius) noexcept {
+        m_area.radius = std::clamp(radius, 0, mapdoc::kMaxBrushRadius);
     }
 
     void TerrainPage::refresh(ui::UiTree& tree, const EditorSession&) {
@@ -266,12 +375,21 @@ namespace kr::game {
         }
         tree.control(m_title).text =
             m_inHand ? m_toolTitles[static_cast<std::size_t>(m_chosen)] : m_noToolTitle;
+        tree.control(m_brushControls).visible =
+            m_inHand && (m_chosen == Tool::Kind || m_chosen == Tool::Height);
         tree.control(m_kindControls).visible = m_inHand && m_chosen == Tool::Kind;
+        tree.control(m_heightControls).visible = m_inHand && m_chosen == Tool::Height;
 
-        const mapdoc::BrushArea area = m_kinds.area();
-        tree.control(m_size).value = area.radius;
-        tree.control(m_circle).down = area.shape == mapdoc::Shape::Circle;
-        tree.control(m_square).down = area.shape == mapdoc::Shape::Square;
+        tree.control(m_size).value = m_area.radius;
+        tree.control(m_circle).down = m_area.shape == mapdoc::Shape::Circle;
+        tree.control(m_square).down = m_area.shape == mapdoc::Shape::Square;
+        const mapdoc::HeightBrush& heights = m_heights.brush();
+        tree.control(m_slope).value = heights.slope;
+        tree.control(m_speed).value = heights.unitsPerSecond;
+        tree.setRadioSelected(m_modes,
+                              static_cast<int>(std::ranges::find(kModes, heights.mode) - kModes.begin()));
+        tree.control(m_level).value = heights.level;
+        tree.control(m_level).enabled = heights.mode == mapdoc::HeightMode::Constant;
         for (const Swatch& swatch : m_swatches) {
             const bool chosen = swatch.kind == m_kinds.kind();
             tree.control(swatch.button).down = chosen;

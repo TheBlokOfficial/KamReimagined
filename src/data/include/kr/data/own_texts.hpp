@@ -77,6 +77,13 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorNotSaved = kOwnTextBase + 48;
     inline constexpr std::uint32_t kTextEditorIsSaved = kOwnTextBase + 49;
     inline constexpr std::uint32_t kTextEditorBrush = kOwnTextBase + 50;
+    // The height brush's controls.
+    inline constexpr std::uint32_t kTextEditorSlope = kOwnTextBase + 60;
+    inline constexpr std::uint32_t kTextEditorRaiseLower = kOwnTextBase + 61;
+    inline constexpr std::uint32_t kTextEditorFlatten = kOwnTextBase + 62;
+    inline constexpr std::uint32_t kTextEditorSmooth = kOwnTextBase + 63;
+    inline constexpr std::uint32_t kTextEditorFixedHeight = kOwnTextBase + 64;
+    inline constexpr std::uint32_t kTextEditorLevel = kOwnTextBase + 65;
     // The names of the terrain kinds the editor paints: the text of kind n is this id + n. Kinds it does not
     // offer have no text.
     inline constexpr std::uint32_t kTextEditorKindBase = kOwnTextBase + 169;

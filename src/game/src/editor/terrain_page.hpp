@@ -18,6 +18,8 @@ namespace kr::game {
     // A press while picking takes the kind under the pointer instead of painting.
     class KindTool final : public MapTool {
     public:
+        // `area` is the brush the page's tools share; it must outlive the tool.
+        explicit KindTool(const mapdoc::BrushArea& area) noexcept : m_area(area) {}
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
         void leave() override { m_lastSample.reset(); }
@@ -29,10 +31,6 @@ namespace kr::game {
 
         [[nodiscard]] sim::TerrainKind kind() const noexcept { return m_kind; }
         void setKind(sim::TerrainKind kind) noexcept { m_kind = kind; }
-        [[nodiscard]] mapdoc::BrushArea area() const noexcept { return m_area; }
-        void setShape(mapdoc::Shape shape) noexcept { m_area.shape = shape; }
-        // Clamped to 0..mapdoc::kMaxBrushRadius; 0 paints single vertices.
-        void setRadius(std::int32_t radius) noexcept;
         // Whether a left press picks the kind under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
 
@@ -41,11 +39,45 @@ namespace kr::game {
         [[nodiscard]] sim::TilePos centreOf(const EditorSession& session, sim::TilePos tile) const noexcept;
 
         sim::TerrainKind m_kind = sim::TerrainKind::Grass;
-        mapdoc::BrushArea m_area{.shape = mapdoc::Shape::Circle, .radius = 2};
+        const mapdoc::BrushArea& m_area; // radius 0 paints single vertices
         bool m_picking = false;
         bool m_painting = false; // the running stroke paints; not the one that picks
         bool m_erase = false;
         std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
+    };
+
+    // Shapes the ground around the vertex nearest the pointer for as long as a button is held; the right
+    // button turns raising into lowering and back. A press while picking takes the height under the pointer
+    // as the fixed height instead.
+    class HeightTool final : public MapTool {
+    public:
+        // `area` is the brush the page's tools share; it must outlive the tool.
+        explicit HeightTool(const mapdoc::BrushArea& area) noexcept : m_area(area) {}
+        void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
+        // Applies `elapsedMs` of the brush at `session.vertex` alone: the time of a frame is not spread
+        // over the vertices the pointer crossed in it.
+        void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
+        void release(EditorSession&) override {}
+        [[nodiscard]] bool takesWheel() const noexcept override { return true; }
+        void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
+                        const render::TerrainCamera& camera, render::Viewport view,
+                        sim::TilePos tile) const override;
+
+        [[nodiscard]] const mapdoc::HeightBrush& brush() const noexcept { return m_brush; }
+        void setMode(mapdoc::HeightMode mode) noexcept { m_brush.mode = mode; }
+        // Each clamped to the brush's limits.
+        void setSlope(std::int32_t slope) noexcept;
+        void setSpeed(std::int32_t unitsPerSecond) noexcept;
+        void setLevel(std::int32_t level) noexcept;
+        // Whether a left press picks the height under the pointer; read at the press.
+        void setPicking(bool picking) noexcept { m_picking = picking; }
+
+    private:
+        const mapdoc::BrushArea& m_area;
+        mapdoc::HeightBrush m_brush;
+        bool m_picking = false;
+        bool m_painting = false; // the running stroke paints; not the one that picks
+        bool m_erase = false;
     };
 
     // Plants full-grown trees along the drag with the left button and removes objects with the right one.
@@ -86,20 +118,31 @@ namespace kr::game {
             std::string name;
         };
 
+        // Clamped to 0..mapdoc::kMaxBrushRadius.
+        void setRadius(std::int32_t radius) noexcept;
+
         Tool m_chosen = Tool::Kind;
         bool m_inHand = true; // false once the player put the tool away, so a click on the map selects
         ui::ControlId m_title = ui::kNoControl;
         std::array<ui::ControlId, 5> m_toolButtons{};
         std::array<std::string, 5> m_toolTitles;
         std::string m_noToolTitle;
-        ui::ControlId m_kindControls = ui::kNoControl; // the panel of the kind tool's own controls
+        ui::ControlId m_brushControls = ui::kNoControl; // size and shape, for every tool that has them
         ui::ControlId m_size = ui::kNoControl;
         ui::ControlId m_circle = ui::kNoControl;
         ui::ControlId m_square = ui::kNoControl;
+        ui::ControlId m_kindControls = ui::kNoControl; // the panel of the kind tool's own controls
         ui::ControlId m_kindName = ui::kNoControl;
         std::vector<Swatch> m_swatches;
-        float m_wheel = 0.0F; // wheel travel not yet turned into whole steps of the brush size
-        KindTool m_kinds;
+        ui::ControlId m_heightControls = ui::kNoControl; // the panel of the height tool's own controls
+        ui::ControlId m_slope = ui::kNoControl;
+        ui::ControlId m_speed = ui::kNoControl;
+        ui::ControlId m_modes = ui::kNoControl;
+        ui::ControlId m_level = ui::kNoControl;
+        float m_wheel = 0.0F; // wheel travel not yet turned into whole steps of the brush size or speed
+        mapdoc::BrushArea m_area{.shape = mapdoc::Shape::Circle, .radius = 2};
+        KindTool m_kinds{m_area};
+        HeightTool m_heights{m_area};
         TreeTool m_trees;
     };
 
