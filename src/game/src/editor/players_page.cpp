@@ -136,10 +136,6 @@ namespace kr::game {
                                       texts.text(data::kTextEditorRemovePlayer), m_body);
     }
 
-    int PlayersPage::bodyHeight() const noexcept {
-        return kRemoveY + kButtonHeight;
-    }
-
     void PlayersPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
         // An undo of this frame may have taken the active player away.
         if (session.player >= session.document.playerCount()) {

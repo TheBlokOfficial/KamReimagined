@@ -8,7 +8,7 @@ until the first complete public release; the version lives in the top-level `pro
 - In the map editor, the height brush's speed goes up to 255, the largest height.
 - In the map editor, the height brush also moves the ground under houses; a house stays in place and follows the ground.
 - On Knights and Merchants maps, painting next to water and other ground the map stores no kind for draws the transitions, and that water is no longer walkable beside the new ground.
-- The map editor's panel: smaller brush shape buttons, small square-like sub-tabs with pictures (Town included), no count on the Layers button, lower bottom buttons, and in tall windows the match's swords under the minimap.
+- The map editor's panel: smaller brush shape buttons, small square-like sub-tabs with pictures (Town included), no count on the Layers button and lower bottom buttons.
 - The map editor's Menu tab has no title and holds "Try map", and a click on the open tab closes it.
 - On the map editor's Painting page a right click on the map, or a second click on the chosen ground, lets go of it.
 - In Polish the map editor calls the player's village "osada".

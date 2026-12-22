@@ -26,7 +26,6 @@ namespace kr::game {
         // The frame's clicks. With `unsaved`, leaving is asked about before it is requested.
         void click(const ui::UiUpdate& update, bool unsaved);
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
-        [[nodiscard]] int bodyHeight() const noexcept override;
         bool escape() override;
         // Whether the menu itself is up, not the question or the name entry.
         [[nodiscard]] bool atHome() const noexcept { return !m_entry.isOpen() && !m_asked; }

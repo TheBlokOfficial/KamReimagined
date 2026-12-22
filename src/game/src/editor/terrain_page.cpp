@@ -422,11 +422,6 @@ namespace kr::game {
         }
     }
 
-    int TerrainPage::bodyHeight() const noexcept {
-        constexpr int kSwatchesEnd = kSwatchY + (kSwatchRows - 1) * kSwatchStep + kSwatchSize;
-        return std::max(kSwatchesEnd, kLevelY + kSliderHeight);
-    }
-
     std::int32_t TerrainPage::brushSize() const noexcept {
         return m_chosen == Tool::Height ? m_area.radius : m_area.size;
     }

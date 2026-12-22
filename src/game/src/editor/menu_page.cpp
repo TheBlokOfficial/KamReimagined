@@ -128,8 +128,4 @@ namespace kr::game {
         m_entry.refresh(tree);
     }
 
-    int EditorMenuPage::bodyHeight() const noexcept {
-        return kSubPageY + kStatusY + kStatusHeight;
-    }
-
 }
