@@ -251,8 +251,14 @@ namespace kr::content {
     // Tile (x, y) gets the map object and the overlay (neutral roads, dig stages) of record (x, y); ids above
     // 255 (undefined in KaM Remake) become none. The terrain's ground and target equal its kinds and
     // heights, as the map has no deposits.
+    // Many KaM Remake maps number the kinds from SnowOnGrass on one lower than sim::TerrainKind. With
+    // `tiles` (KaM Remake tiles.json, indexed by tile id) such a vertex of a Remake-format map gets the
+    // next kind when the pictures of the tiles around it show that one and not the file's, or, where no tile
+    // shows either, when most decided neighbours of the same file kind did. Deterministic. An empty `tiles`
+    // takes the file's kinds as they are.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
-                                                    const data::TerrainTransitions& transitions);
+                                                    const data::TerrainTransitions& transitions,
+                                                    std::span<const data::TileDefinition> tiles = {});
 
     // Game rules a mission needs to change the terrain, all read from data files.
     struct MissionTerrainRules {

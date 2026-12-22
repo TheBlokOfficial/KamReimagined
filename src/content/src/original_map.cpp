@@ -12,6 +12,7 @@
 #include <kr/sim/terrain_kind.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -211,7 +212,122 @@ namespace kr::content {
             }
         }
 
-        sim::Terrain buildTerrain(const data::MapFile& map) {
+        // Many maps made with KaM Remake store vertex kinds in an older numbering without SnowOnGrass, so
+        // every kind from there on is one too low: an iron mountain reads as a gold one, stone as deep snow.
+        // It hides while tiles show their saved picture and breaks as soon as one is computed from its
+        // corners. Resaved maps mix both numberings, hence the decision per vertex: the file's kind is kept
+        // where a tile around the vertex shows it, and raised by one where the tiles show only the next kind.
+        // A vertex no tile speaks for follows the majority of its decided neighbours of the same file kind,
+        // spreading ring by ring into painted-over areas; a tie or no decided neighbour keeps the file's.
+        std::vector<std::uint8_t> repairedKinds(const data::MapFile& map,
+                                                std::span<const data::TileLook> looks,
+                                                std::span<const data::TileDefinition> tiles) {
+            std::vector<std::uint8_t> kinds = map.vertexKinds;
+            // The original game's format numbers its kinds its own way, which the reader already converts.
+            if (map.format != data::MapFormat::Remake || tiles.empty()) {
+                return kinds;
+            }
+            constexpr auto kFirstShifted = static_cast<std::uint8_t>(sim::TerrainKind::SnowOnGrass);
+            constexpr auto kLast = static_cast<std::uint8_t>(sim::TerrainKind::Lava);
+            const auto canShift = [](std::uint8_t kind) { return kind >= kFirstShifted && kind < kLast; };
+
+            constexpr std::uint8_t kShowsStored = 1;
+            constexpr std::uint8_t kShowsNext = 2;
+            const std::int32_t width = map.verticesX;
+            const std::int32_t height = map.verticesY;
+            std::vector<std::uint8_t> shown(kinds.size(), 0);
+            for (std::int32_t y = 0; y + 1 < height; ++y) {
+                for (std::int32_t x = 0; x + 1 < width; ++x) {
+                    const data::TileLook& look =
+                        looks[static_cast<std::size_t>(y) * static_cast<std::size_t>(width - 1) +
+                              static_cast<std::size_t>(x)];
+                    // Corners clockwise from the top left.
+                    const std::array<std::size_t, 4> vertices{
+                        static_cast<std::size_t>(y * width + x), static_cast<std::size_t>(y * width + x + 1),
+                        static_cast<std::size_t>((y + 1) * width + x + 1),
+                        static_cast<std::size_t>((y + 1) * width + x)};
+                    for (std::size_t corner = 0; corner < 4; ++corner) {
+                        const std::size_t vertex = vertices[corner];
+                        if (!canShift(kinds[vertex])) {
+                            continue;
+                        }
+                        std::uint8_t kind =
+                            look.baseTile < tiles.size()
+                                ? tiles[look.baseTile].cornerKinds[(corner + 4U - look.rotation) % 4U]
+                                : data::kMapTerrainKindCustom;
+                        for (const data::TileLayerLook& layer : look.layers) {
+                            if (layer.kind != data::kMapTerrainKindCustom &&
+                                (layer.corners & (1U << corner)) != 0) {
+                                kind = layer.kind;
+                            }
+                        }
+                        if (kind == kinds[vertex]) {
+                            shown[vertex] |= kShowsStored;
+                        } else if (kind == kinds[vertex] + 1) {
+                            shown[vertex] |= kShowsNext;
+                        }
+                    }
+                }
+            }
+
+            enum class Decision : std::uint8_t { None, Keep, Raise };
+            std::vector<Decision> decisions(kinds.size(), Decision::None);
+            std::vector<std::size_t> pending;
+            for (std::size_t vertex = 0; vertex < kinds.size(); ++vertex) {
+                if (!canShift(kinds[vertex])) {
+                    continue;
+                }
+                if ((shown[vertex] & kShowsStored) != 0) {
+                    decisions[vertex] = Decision::Keep;
+                } else if ((shown[vertex] & kShowsNext) != 0) {
+                    decisions[vertex] = Decision::Raise;
+                } else {
+                    pending.push_back(vertex);
+                }
+            }
+
+            // A whole ring is decided before any of it is applied, so the scan order does not matter.
+            std::vector<std::pair<std::size_t, Decision>> ring;
+            std::vector<std::size_t> rest;
+            do {
+                ring.clear();
+                rest.clear();
+                for (const std::size_t vertex : pending) {
+                    const auto x = static_cast<std::int32_t>(vertex % static_cast<std::size_t>(width));
+                    const auto y = static_cast<std::int32_t>(vertex / static_cast<std::size_t>(width));
+                    std::int32_t raise = 0;
+                    std::int32_t keep = 0;
+                    for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, height - 1); ++ny) {
+                        for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, width - 1); ++nx) {
+                            const auto other = static_cast<std::size_t>(ny * width + nx);
+                            if (kinds[other] == kinds[vertex]) {
+                                raise += decisions[other] == Decision::Raise ? 1 : 0;
+                                keep += decisions[other] == Decision::Keep ? 1 : 0;
+                            }
+                        }
+                    }
+                    if (raise + keep == 0) {
+                        rest.push_back(vertex);
+                    } else {
+                        ring.emplace_back(vertex, raise > keep ? Decision::Raise : Decision::Keep);
+                    }
+                }
+                for (const auto& [vertex, decision] : ring) {
+                    decisions[vertex] = decision;
+                }
+                pending.swap(rest);
+            } while (!ring.empty());
+
+            // Last, as the neighbours above are matched by their file kinds.
+            for (std::size_t vertex = 0; vertex < kinds.size(); ++vertex) {
+                if (decisions[vertex] == Decision::Raise) {
+                    ++kinds[vertex];
+                }
+            }
+            return kinds;
+        }
+
+        sim::Terrain buildTerrain(const data::MapFile& map, std::span<const std::uint8_t> vertexKinds) {
             sim::Terrain terrain(map.verticesX - 1, map.verticesY - 1);
             for (std::int32_t y = 0; y < map.verticesY; ++y) {
                 for (std::int32_t x = 0; x < map.verticesX; ++x) {
@@ -221,7 +337,7 @@ namespace kr::content {
                     terrain.setVertexHeight(x, y, scaleMapHeight(map.tiles[index].height));
                     // The reader already maps unknown kinds to Custom; this keeps sim safe if it ever does
                     // not.
-                    const std::uint8_t raw = map.vertexKinds[index];
+                    const std::uint8_t raw = vertexKinds[index];
                     terrain.setVertexKind(x, y,
                                           sim::isValidTerrainKind(raw) ? static_cast<sim::TerrainKind>(raw)
                                                                        : sim::TerrainKind::Custom);
@@ -287,7 +403,8 @@ namespace kr::content {
 
     }
 
-    OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions) {
+    OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions,
+                                      std::span<const data::TileDefinition> tiles) {
         if (std::string sizeError = checkSize(map); !sizeError.empty()) {
             return fail(std::move(sizeError));
         }
@@ -295,7 +412,7 @@ namespace kr::content {
         if (!looks.ok()) {
             return fail("map tile looks: " + std::string(data::toString(looks.error)) + ": " + looks.message);
         }
-        sim::Terrain terrain = buildTerrain(map);
+        sim::Terrain terrain = buildTerrain(map, repairedKinds(map, looks.looks, tiles));
         const auto kinds = terrain.kinds();
         data::SavedTerrainLook look{std::move(looks.looks),
                                     std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
@@ -306,7 +423,7 @@ namespace kr::content {
 
     OriginalMapResult loadOriginalMap(const data::MapFile& map, const data::TerrainTransitions& transitions,
                                       const data::MissionScript& mission, const MissionTerrainRules& rules) {
-        OriginalMapResult result = loadOriginalMap(map, transitions);
+        OriginalMapResult result = loadOriginalMap(map, transitions, rules.tiles);
         if (!result.ok()) {
             return result;
         }
@@ -368,9 +485,11 @@ namespace kr::content {
         std::filesystem::path missionPath = mapPath;
         missionPath.replace_extension(".dat");
         std::error_code ignored;
+        const std::span<const data::TileDefinition> tiles =
+            rules == nullptr ? std::span<const data::TileDefinition>{} : rules->tiles;
         if (!std::filesystem::is_regular_file(missionPath, ignored)) {
             missionNote = "no mission script '" + missionPath.string() + "'";
-            return loadOriginalMap(file.file, transitions);
+            return loadOriginalMap(file.file, transitions, tiles);
         }
         if (rules == nullptr) {
             missionNote = "the mission rules are missing, '" + missionPath.string() + "' is not applied";
@@ -381,7 +500,7 @@ namespace kr::content {
             missionNote =
                 "cannot read '" + missionPath.string() + "': " +
                 (mission.message.empty() ? std::string(data::toString(mission.error)) : mission.message);
-            return loadOriginalMap(file.file, transitions);
+            return loadOriginalMap(file.file, transitions, tiles);
         }
         OriginalMapResult result = loadOriginalMap(file.file, transitions, mission.script, *rules);
         if (result.ok()) {

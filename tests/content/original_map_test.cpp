@@ -155,6 +155,85 @@ TEST_CASE("loadOriginalMap turns X x Y vertices into (X - 1) x (Y - 1) tiles", "
     CHECK(world.terrainView().width == 2);
 }
 
+namespace {
+
+    constexpr auto kGrass = static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass);
+    constexpr auto kGoldRock = static_cast<std::uint8_t>(kr::sim::TerrainKind::GoldMount);
+    constexpr auto kIronRock = static_cast<std::uint8_t>(kr::sim::TerrainKind::IronMount);
+
+    enum : std::uint16_t { kGrassPicture, kGoldPicture, kIronPicture, kIronBelowPicture };
+
+    // Picture ids above. The last one has grass on top and iron rock below, unrotated.
+    std::vector<kr::data::TileDefinition> pictures() {
+        std::vector<kr::data::TileDefinition> tiles(4);
+        tiles[kGrassPicture].cornerKinds = {kGrass, kGrass, kGrass, kGrass};
+        tiles[kGoldPicture].cornerKinds = {kGoldRock, kGoldRock, kGoldRock, kGoldRock};
+        tiles[kIronPicture].cornerKinds = {kIronRock, kIronRock, kIronRock, kIronRock};
+        tiles[kIronBelowPicture].cornerKinds = {kGrass, kGrass, kIronRock, kIronRock};
+        return tiles;
+    }
+
+    // One row of tiles showing `tiles`, with both vertices of column x of the kind columns[x].
+    kr::data::MapFile strip(const std::vector<std::uint16_t>& tiles,
+                            const std::vector<std::uint8_t>& columns) {
+        kr::data::MapFile map;
+        map.format = kr::data::MapFormat::Remake;
+        map.verticesX = static_cast<std::int32_t>(columns.size());
+        map.verticesY = 2;
+        map.tiles.resize(columns.size() * 2);
+        for (std::size_t x = 0; x < tiles.size(); ++x) {
+            map.tiles[x].terrain = tiles[x];
+        }
+        map.vertexKinds = columns;
+        map.vertexKinds.insert(map.vertexKinds.end(), columns.begin(), columns.end());
+        return map;
+    }
+
+    // The kinds of the loaded map, row by row.
+    std::vector<std::uint8_t> loadedKinds(const kr::data::MapFile& map,
+                                          const std::vector<kr::data::TileDefinition>& tiles) {
+        const auto result = loadOriginalMap(map, transitions(), tiles);
+        INFO(result.error);
+        REQUIRE(result.ok());
+        const auto kinds = result.map->terrain.kinds();
+        return {kinds.begin(), kinds.end()};
+    }
+
+}
+
+TEST_CASE("loadOriginalMap raises vertex kinds the pictures show to be one too low", "[game][map]") {
+    const auto tiles = pictures();
+    const std::uint8_t g = kGoldRock;
+    const std::uint8_t i = kIronRock;
+
+    // A shifted iron mountain, its last vertices under other pictures.
+    CHECK(loadedKinds(strip({kIronPicture, kGrassPicture}, {g, g, g}), tiles) ==
+          strip({kIronPicture, kGrassPicture}, {i, i, i}).vertexKinds);
+    // A correct map, with a vertex that one picture agrees with and the next one does not.
+    const auto correct = strip({kGoldPicture, kIronPicture}, {g, g, i});
+    CHECK(loadedKinds(correct, tiles) == correct.vertexKinds);
+    // Both numberings in one map.
+    const std::vector<std::uint16_t> both{kIronPicture, kGrassPicture, kGoldPicture};
+    CHECK(loadedKinds(strip(both, {g, g, g, g}), tiles) == strip(both, {i, i, g, g}).vertexKinds);
+    // No picture speaks for any vertex.
+    const auto unknown = strip({kGrassPicture, kGrassPicture}, {g, g, g});
+    CHECK(loadedKinds(unknown, tiles) == unknown.vertexKinds);
+    // As many neighbours raised as kept: the middle column stays as stored.
+    const std::vector<std::uint16_t> tie{kIronPicture, kGrassPicture, kGrassPicture, kGoldPicture};
+    CHECK(loadedKinds(strip(tie, {g, g, g, g, g}), tiles) == strip(tie, {i, i, g, g, g}).vertexKinds);
+
+    // A transition picture speaks through its turned corners.
+    auto turned = strip({kIronBelowPicture}, {g, g});
+    turned.tiles[0].rotation = 2;
+    turned.vertexKinds = {g, g, kGrass, kGrass};
+    CHECK(loadedKinds(turned, tiles) == std::vector<std::uint8_t>{i, i, kGrass, kGrass});
+
+    // The original game's format has its own numbering, which the reader converts.
+    auto original = strip({kIronPicture}, {g, g});
+    original.format = kr::data::MapFormat::KaM;
+    CHECK(loadedKinds(original, tiles) == original.vertexKinds);
+}
+
 TEST_CASE("loadOriginalMap copies the object of record (x, y) to tile (x, y)", "[game][map]") {
     kr::data::MapFile map = syntheticMap(); // 3 x 4 vertices, 2 x 3 tiles
     map.tiles[0].object = 0;                // tile (0, 0)
