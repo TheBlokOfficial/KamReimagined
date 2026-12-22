@@ -8,7 +8,10 @@
 # Below-normal priority (inherited by cmake, ninja, gcc and ctest) keeps the desktop responsive while runs go.
 # KR_JOBS overrides the cap.
 #
-# Usage, from the repository or worktree root:
+# Builds and tests the checkout the script itself is in, whatever directory it is called from; -BuildDir is relative to
+# that checkout's root.
+#
+# Usage:
 #   tools/check.ps1                         # main checkout: build/debug via presets, quick suite
 #   tools/check.ps1 -BuildDir build/<name>  # second build dir: configure on first use with the main checkout's dependency sources
 # In any checkout other than $MainCheckout (an agent slot, see tools/slot.ps1) the dependency sources are always the
@@ -48,6 +51,8 @@ $mutexIndex = 0
 try { $mutexIndex = [System.Threading.WaitHandle]::WaitAny($mutexes) } catch [System.Threading.AbandonedMutexException] { $mutexIndex = $_.Exception.MutexIndex }
 $mutex = $mutexes[$mutexIndex]
 $priority = (Get-Process -Id $PID).PriorityClass
+# The caller's directory may be another checkout, whose green build would be reported for this one.
+Push-Location (Split-Path $PSScriptRoot)
 try {
     (Get-Process -Id $PID).PriorityClass = "BelowNormal"
     Write-Host "check: running in $BuildDir"
@@ -117,6 +122,7 @@ try {
 } finally {
     # In-process callers (kr.ps1) must not leave the game they start next at low priority.
     (Get-Process -Id $PID).PriorityClass = $priority
+    Pop-Location
     $mutex.ReleaseMutex()
     $mutexes | ForEach-Object { $_.Dispose() }
 }
