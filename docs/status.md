@@ -53,7 +53,7 @@ F6 (`sim`) dostaje mapę przed startem.
 | A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem | 650/380 | | | |
 | C4 | Edytor: menu i sprawdzanie | Wygląd lewego panelu: 2-3 warianty z oryginalnych grafik do wyboru; po C3b i A1 | 400/300 | | | |
 | B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty | 400/300 | | | |
-| C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis; po S2b | 650/480 | | | |
+| C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis | 650/480 | | | |
 | F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia | 300/200 | | | |
 | A2 | Edytor: teren | Pędzle wysokości; po A1 | 300/300 | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola; po B3 | 750/400 | | | |

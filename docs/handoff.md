@@ -1,29 +1,32 @@
-# Session 213 handover: the editor's column, the layer box and the ground layers are being built
+# Session 213 handover: the editor saves, plays and returns; its look comes next
 
-Written while two slices run, in case the session is cut off. If their branches are merged, that part is done.
+**In flight.** No branch is open and the slots are free. `main` is ahead of `origin/main` and was never tested as a whole
+after F5 and S2b came together: each passed its own checks before merging. Start with the full quick suite on `main`, fix
+what it shows, then push.
 
-**In flight.** Check `git -C .claude/slots/slotN status` and `git log main..<branch>` first: an interrupted agent may
-have left uncommitted work in its slot, so do not release a slot before looking.
-
-| Slot | Branch | Slice | Left |
-|---|---|---|---|
-| 1 | `feat/game-editor-play-loop` | S2b | Save, play, return; started last |
-| 3 | `feat/sim-ground-layers` | F5 | By [f5-map.md](recon/editor-recon/f5-map.md), except that both layers are required in our format (no derivation for older files) |
-
-**Merging.** Look at the slices' screenshots before merging S2a: margins, clutter, readable text, both
-languages. `main` holds G4, A4, F3b, C3a and S2a on top of what `origin/main` has; push only after the full quick suite on the
-merged `main`.
+**What S2c finishes.** [s2b-handover.md](recon/editor-recon/s2b-handover.md) lists the steps and the notes to move into the
+designs. Two more files under `.claude/heliotrop/returns/` hold notes no design has yet; move them too, then delete them:
+`implementer-f3a.md` (section F4) and `implementer-f5-ground.md` (for A1, F6 and F8).
 
 **Traps.**
 
-- `mapContentHash` must cover any new or renamed layer file.
+- Saving over an existing map writes two files one after the other. A failure between them leaves a map that no longer
+  opens, so the player loses the earlier save; S2c fixes it in `kr_map.cpp`.
+- A1 writes `ground` with every kind write, in the stroke, the history and the display world's mirror, or saved maps carry
+  stale ground under their mountains.
 - A disabled location still keeps its house locks, unlock rules, map reveals and camera tile; drop them before F8 compares
   lobby starts.
-- A computer location without AI settings gets no opponent, and a new map has `playableAsSp` off, so it gets no default
-  goals (S2b).
-- `.claude/heliotrop/returns/implementer-f3a.md` holds the notes for S2b and F4; delete it once used.
+- A UI agent fills its context at about one slice with screenshots; both S2 slices came back partial. Cut UI work smaller.
+- Two slots that both add texts conflict in `ui_texts.json`: give each its own id range (texts exist from 10016 on and at
+  10100 to 10145), and check for conflicts before committing a merge.
 
-**The owner** follows on a phone in this session and gets screenshots of larger pieces there; that ends with the session.
+**The owner's view of the look.** They find the editor's left panel weak: an empty minimap, a strip without a frame of its
+own where the swords were, an almost empty page, greyed buttons. The plan they were told: C3b and A1 first, so there is
+something real to judge, then C4 with two or three variants in the game, from original sprites, for them to choose from.
+Good margins, no clutter, icons rather than words where an original icon is clear, English and Polish.
 
-**Start with.** Finish the two branches; S2b completes the editor's skeleton. After it
-the work splits into independent tracks: A1, B3, and C1 with C3b.
+**The owner is away from the computer** and reads the chat on a phone. Whether they want screenshots in the next session
+is theirs to say; `--screenshot`, `--camera` and `--window-size` (`tools/README.md`) work on the locked computer. Nothing
+of phase 10 has been tried by hand yet.
+
+**Start with.** S2c, with C3b and A1 beside it in other slots once the suite is green.
