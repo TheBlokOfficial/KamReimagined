@@ -8,6 +8,7 @@ namespace kr::menu {
         case Page::Options:
         case Page::ServerList:
         case Page::Error:
+        case Page::MapEditor:
             return Page::Main;
         case Page::Load:
         case Page::SingleMap:

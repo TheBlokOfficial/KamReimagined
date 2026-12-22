@@ -59,6 +59,12 @@ namespace kr::game {
             m_actions.leaveLobby();
             m_stack.top().showLaunchError(transition.text);
             break;
+        case Transition::Kind::OpenEditor:
+            m_stack.push(m_actions.makeEditor(transition.editor));
+            break;
+        case Transition::Kind::CloseEditor:
+            m_stack.pop();
+            break;
         case Transition::Kind::None:
             launchPending();
             break;

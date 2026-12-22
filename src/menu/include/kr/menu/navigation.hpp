@@ -18,6 +18,7 @@ namespace kr::menu {
         CampaignMap,
         ServerList,
         Lobby,
+        MapEditor,
         Count
     };
 

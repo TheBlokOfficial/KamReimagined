@@ -10,6 +10,7 @@
 #include <kr/menu/load_page.hpp>
 #include <kr/menu/lobby_page.hpp>
 #include <kr/menu/main_page.hpp>
+#include <kr/menu/map_editor_page.hpp>
 #include <kr/menu/navigation.hpp>
 #include <kr/menu/options_page.hpp>
 #include <kr/menu/server_list_page.hpp>
@@ -42,13 +43,15 @@ namespace kr::menu {
     class Menu {
     public:
         // `assets` as ui::UiTree takes them (the fonts must outlive the menu); `texts` give the captions.
-        // `maps` are listed on the single map page, `mpMaps` in the lobby's map list; `importData` gives the
+        // `maps` are listed on the single map page, `mpMaps` in the lobby's map list, both on the map editor
+        // page; `importData` gives the
         // location flag colours and `previewRules` the ids of the .dat scripts for the map preview; `memory`
         // is what the single map page reopens on; `settings` are the shell's, which the options page shows
         // and edits in place (they must outlive the menu); languages are its language rows. `campaigns` are
         // listed on the Campaigns page with the map images of `campaignImageFolders` (the UI atlas's order);
         // `unlockCampaigns` counts every mission as unlocked; `access` greys out the areas the maturity mode
-        // keeps closed (ADR-0033); `developerMode` is the mode in force, shown by the Options page; `chatLog`
+        // keeps closed; `developerMode` is the mode in force, shown by the Options page and opening the map
+        // editor; `chatLog`
         // is the shell's chat, shared with the match, and `log` must outlive the menu.
         Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
              const content::MapCatalog& mpMaps, const content::ImportData& importData,
@@ -206,6 +209,7 @@ namespace kr::menu {
         [[nodiscard]] MenuRequest updateServerList(const ui::UiUpdate& update, const platform::Input& input);
         [[nodiscard]] MenuRequest updateLobby(const platform::Input& input, const ui::UiUpdate& update);
         [[nodiscard]] MenuRequest updateError(const ui::UiUpdate& update);
+        [[nodiscard]] MenuRequest updateMapEditor(const ui::UiUpdate& update);
 
         ui::UiTree m_tree;
         ui::ClickSound m_clickSound = ui::ClickSound::None;
@@ -226,6 +230,7 @@ namespace kr::menu {
         LoadPage m_load;
         ServerListPage m_serverList;
         LobbyPage m_lobby;
+        MapEditorPage m_mapEditor;
     };
 
 }

@@ -8,6 +8,7 @@
 #include <kr/menu/menu.hpp>
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -46,6 +47,8 @@ namespace kr::game {
         virtual void recordCampaignWin(const menu::CampaignRef& campaign) = 0;
         // The save name the Load page offers first.
         virtual void setLastSave(const std::string& name) = 0;
+        // The editor screen on `source`, not yet on the stack; never null.
+        [[nodiscard]] virtual std::unique_ptr<Screen> makeEditor(const menu::EditorSource& source) = 0;
     };
 
     // How the running match was started.

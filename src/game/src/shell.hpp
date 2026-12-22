@@ -170,6 +170,7 @@ namespace kr::game {
         void show(Destination destination, const std::string& campaignId) override;
         void recordCampaignWin(const menu::CampaignRef& campaign) override;
         void setLastSave(const std::string& name) override { m_menu->setLastSave(name); }
+        [[nodiscard]] std::unique_ptr<Screen> makeEditor(const menu::EditorSource& source) override;
         // What a loaded match brings from its file besides the world.
         struct RestoredStart {
             std::vector<std::byte> snapshot;

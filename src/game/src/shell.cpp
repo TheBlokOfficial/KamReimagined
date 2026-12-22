@@ -1,6 +1,7 @@
 #include "shell.hpp"
 
 #include "content_scenario_driver.hpp"
+#include "editor_screen.hpp"
 #include "guest_start.hpp"
 #include "join_text.hpp"
 #include "map_path.hpp"
@@ -609,6 +610,8 @@ namespace kr::game {
             break;
         case menu::MenuRequest::Kind::LoadSave:
             return Transition::loadSave(request.savePath);
+        case menu::MenuRequest::Kind::OpenEditor:
+            return Transition::openEditor(request.editor);
         case menu::MenuRequest::Kind::DeveloperModeChanged:
             // Rebuilt at once (the language switch needs a frame for its loading page, this does not); what
             // the player set on the old menu goes through the settings.
@@ -1561,6 +1564,10 @@ namespace kr::game {
         if (!m_menu->recordCampaignWin(campaign)) {
             m_log.log(core::LogLevel::Warning, "cannot write the progress of campaign {}", campaign.id);
         }
+    }
+
+    std::unique_ptr<Screen> Shell::makeEditor(const menu::EditorSource& source) {
+        return std::make_unique<EditorScreen>(m_window, *m_ui, source);
     }
 
     bool Shell::launch(const PendingLaunch& launch, std::string& pageText) {
