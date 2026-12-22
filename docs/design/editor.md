@@ -19,8 +19,8 @@ The order is the order of work wherever the slices leave a choice.
 
 | # | Function | In Remake | Slice |
 |---|---|:---:|---|
-| 1 | Open and save a map; Remake maps open and are saved as our copy | yes | S2, F8, C1 |
-| 2 | Try the map and return to the edit, without saving first | partly (saves first) | S2 |
+| 1 | Open and save a map; Remake maps open and are saved as our copy | yes | S2b, F8, C1 |
+| 2 | Try the map and return to the edit, without saving first | partly (saves first) | S2b |
 | 3 | Undo and redo of everything | yes | done for terrain and objects; B1 to B3 |
 | 4 | Terrain kind brush with automatic transitions | yes | A1 |
 | 5 | Heights: raise, lower, flatten, smooth, constant height | yes | A2 |
@@ -382,7 +382,7 @@ from the tileset (else names only), and whether the Houses / Units switch fits t
 | F3 | camera to the next problem, with the validation list open or not |
 | Esc | cancel the running stroke, else the tool or selection, else open the Menu page |
 
-TODO (S2): check 1 to 8 and F3 against the developer keys.
+TODO (S2a): check 1 to 8 and F3 against the developer keys.
 
 Quit, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)). Save never
 overwrites a map that shipped with the game: such a map is saved under a new name among the player's maps.
@@ -474,43 +474,44 @@ Sizes are estimates (lines read / written). The order below covers this note, th
 | Order | Slices | Notes |
 |---|---|---|
 | 1 | F3a, S3 | |
-| 2 | S2, F5 | F5 after F3a: both edit `original_map.cpp` |
+| 2 | S2a, then S2b; F5 | F5 after F3a: both edit `original_map.cpp` |
 | 3 | F3b, F8, A1, B3, C1 | |
 | later | F4, A2 to A5, B1, B2, C2, C3, G3 to G6 | |
 | last | F6 | |
 
-The editor opens every installed map and paints trees with undo; after S2 the whole loop works.
+The editor opens every installed map and paints trees with undo; after S2b the whole loop works.
 
-Tracks A, B and C run on disjoint files: S2 creates and registers their files as stubs, so no track edits a CMake
+Tracks A, B and C run on disjoint files: S2a creates and registers their files as stubs, so no track edits a CMake
 file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/editor/`.
 
 | Slice | Goal | Module | Files | Read/write | Depends |
 |---|---|---|---|---|---|
-| S2 | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera; the left column with tabs, pages without a tab and `EditorPage` / `MapTool`; the [fixed strip](#panel) with Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/{side_column,try_map}.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 1000/550 | F3a |
+| S2a | The left column with tabs, pages without a tab and `EditorPage` / `MapTool`; the [fixed strip](#panel) with Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `ed/side_column.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 700/350 | F3a |
+| S2b | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/try_map.cpp` | 500/250 | S2a |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
-| A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2 |
+| A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2a |
 | A2 | Height brushes | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
 | A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; `ground` and `target` in the stroke and in the kind and height brushes, erasing a mountain; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
-| B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2, S3, B3 |
+| B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
-| B3 | Players page: slots, teams, colours, starts; the player selector in the strip and keys 1 to 8; the `Entities` snapshot in the history | mapdoc, game | `mapdoc/src/players.cpp`, `ed/{players_page,player_selector}.cpp` | 400/300 | S2 |
-| C1 | Menu page with the buttons of [Panel](#panel): new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2 |
-| C2 | Validation and counters: counts per player for the Deposit and Tree controls and the Players page, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 500/350 | S2, B3 |
-| C3 | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2, G2, G4 |
+| B3 | Players page: slots, teams, colours, starts; the player selector in the strip and keys 1 to 8; the `Entities` snapshot in the history | mapdoc, game | `mapdoc/src/players.cpp`, `ed/{players_page,player_selector}.cpp` | 400/300 | S2a |
+| C1 | Menu page with the buttons of [Panel](#panel): new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
+| C2 | Validation and counters: counts per player for the Deposit and Tree controls and the Players page, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 500/350 | S2a, B3 |
+| C3 | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, G2, G4 |
 
 **Notes for the next slices.**
 
-- S2: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither `side_column.cpp` nor
+- S2a: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither `side_column.cpp` nor
   `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the list, the counters
   view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view stays a stub
   until C2; A3 adds its call in `ed/terrain_page.cpp`.
 - C3: the grid layer that G toggles arrives with G3.
-- S2: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
+- S2b: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
   saved state reads as unsaved. A map that exists but cannot be parsed shows the error page and still exits 0 under
   `--editor` with `--frames`; it should exit with an error.
-- S2: the editor opens a Remake map without filling the document's locations, so `validateMap` refuses to save it (owners,
+- S2b: the editor opens a Remake map without filling the document's locations, so `validateMap` refuses to save it (owners,
   colours, cameras and AI settings refer to locations). A mission with events is refused too, because the format does not
   store them; the player must be told before they are dropped.
 - A1: a kind write clears the tile base and mine sites of the four tiles around the vertex, so `setKind` records those
