@@ -31,19 +31,18 @@ namespace kr::game {
 
         // The sub-tabs, in Tool's order: their pictures, names and titles.
         constexpr int kToolCount = 5;
-        constexpr std::array<EditorIcon, kToolCount> kToolIcons{
-            EditorIcon::Kind, EditorIcon::Height, EditorIcon::Deposit, EditorIcon::Tree, EditorIcon::Object};
+        // GUI.rxx sprites: the brushes, the elevation, the gold ore and the objects (a tree). The last
+        // sub-tab, the objects, has no picture in the original and takes the editor's own.
+        constexpr std::array<std::int32_t, kToolCount - 1> kToolSprites{383, 388, 355, 385};
+        constexpr std::int32_t kCircleSprite = 592;
+        constexpr std::int32_t kSquareSprite = 593;
         constexpr std::array<std::uint32_t, kToolCount> kToolHints{
             data::kTextEditorToolGround, data::kTextEditorHeight, data::kTextEditorToolDeposits,
             data::kTextEditorToolTrees, data::kTextEditorToolObjects};
         constexpr std::array<std::uint32_t, kToolCount> kToolTitles{
             data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleDeposits,
             data::kTextEditorTitleTrees, data::kTextEditorTitleObjects};
-        constexpr int kToolX = 5;
-        constexpr int kToolStep = 35;
-        constexpr int kToolWidth = 30;
-
-        // From the content's top: the brush size with the shape, the swatches, the chosen name.
+        // From the content's top: the brush size with the shape, then the swatches.
         constexpr int kSliderWidth = 105;
         constexpr int kSliderHeight = 40; // with its caption
         constexpr int kShapeSize = 32;
@@ -51,11 +50,12 @@ namespace kr::game {
         constexpr int kCircleX = 111;
         constexpr int kSquareX = 148;
         constexpr int kSwatchY = kSliderHeight + ui::kSidePageGap;
-        constexpr int kSwatchSize = ui::kSidePageIconSize; // a tile of the ground, pixel for pixel
+        // A tile of the ground, pixel for pixel, with one pixel of the button's bevel around it.
+        constexpr int kSwatchSize = 34;
         constexpr int kSwatchColumns = 5;
-        constexpr int kSwatchStep = 37; // the columns of the match's build grid
+        constexpr int kSwatchStep = 36;
+        constexpr int kSwatchX = 1; // centres the grid in the column
         constexpr int kSwatchRows = 6;
-        constexpr int kNameY = kSwatchY + (kSwatchRows - 1) * kSwatchStep + kSwatchSize + ui::kSidePageGap;
         // The height tool's controls under the brush; the radio rows are in HeightMode's order, Raise and
         // Lower sharing the first.
         constexpr int kSlopeY = 46;
@@ -265,9 +265,12 @@ namespace kr::game {
         m_title = addTitle(tree, m_noToolTitle);
         for (int i = 0; i < kToolCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
-            m_toolButtons[index] = addChoiceButton(
-                tree, {kToolX + i * kToolStep, kSubTabStep - kContentStep, kToolWidth, kSubTabHeight},
-                editorIcon(tree, kToolIcons[index]), root());
+            const render::UiSpriteId icon = index < kToolSprites.size()
+                                                ? tree.gui(kToolSprites[index])
+                                                : editorIcon(tree, EditorIcon::Object);
+            m_toolButtons[index] = tree.addButton({i * ui::kSidePageIconStepX, kSubTabStep - kContentStep,
+                                                   ui::kSidePageIconSize, kSubTabHeight},
+                                                  icon, root());
             tree.control(m_toolButtons[index]).hint = texts.text(kToolHints[index]);
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }
@@ -278,14 +281,14 @@ namespace kr::game {
             tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushRadius, m_brushControls);
         tree.control(m_size).text = texts.text(data::kTextEditorBrush);
         tree.control(m_size).hint = texts.text(kSizeText);
-        const auto addShape = [&](int x, EditorIcon icon, std::uint32_t hint) {
-            const ui::ControlId button = tree.addFlatButton({x, kShapeY, kShapeSize, kShapeSize},
-                                                            editorIcon(tree, icon), m_brushControls);
+        const auto addShape = [&](int x, std::int32_t sprite, std::uint32_t hint) {
+            const ui::ControlId button =
+                tree.addFlatButton({x, kShapeY, kShapeSize, kShapeSize}, tree.gui(sprite), m_brushControls);
             tree.control(button).hint = texts.text(hint);
             return button;
         };
-        m_circle = addShape(kCircleX, EditorIcon::Circle, kCircleText);
-        m_square = addShape(kSquareX, EditorIcon::Square, kSquareText);
+        m_circle = addShape(kCircleX, kCircleSprite, kCircleText);
+        m_square = addShape(kSquareX, kSquareSprite, kSquareText);
         for (int row = 0; row < kSwatchRows; ++row) {
             for (int column = 0; column < kSwatchColumns; ++column) {
                 const Kind kind = kPalette[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)];
@@ -293,16 +296,14 @@ namespace kr::game {
                     break;
                 }
                 const auto number = static_cast<std::uint32_t>(kind);
-                Swatch swatch{.kind = kind, .name = texts.text(data::kTextEditorKindBase + number)};
+                Swatch swatch{.kind = kind};
                 swatch.button = tree.addFlatButton(
-                    {column * kSwatchStep, kSwatchY + row * kSwatchStep, kSwatchSize, kSwatchSize},
+                    {kSwatchX + column * kSwatchStep, kSwatchY + row * kSwatchStep, kSwatchSize, kSwatchSize},
                     tree.picture(number), m_kindControls);
-                tree.control(swatch.button).hint = swatch.name;
-                m_swatches.push_back(std::move(swatch));
+                tree.control(swatch.button).hint = texts.text(data::kTextEditorKindBase + number);
+                m_swatches.push_back(swatch);
             }
         }
-        m_kindName = tree.addLabel({0, kNameY, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
-                                   ui::FontId::Grey, m_kindControls);
 
         m_heightControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         const auto addSlider = [&](int y, std::int32_t max, std::string caption) {
@@ -315,11 +316,11 @@ namespace kr::game {
         tree.control(m_slope).hint = texts.text(kSlopeText);
         m_speed = addSlider(kSpeedY, mapdoc::kMaxHeightSpeed, texts.text(kSpeedText));
         m_modes = tree.addRadioGroup({0, kModesY, ui::kSidePageWidth, kModesHeight}, m_heightControls);
-        m_raiseHint = texts.text(kRaiseLowerText);
-        m_flattenHint = texts.text(kRoughenText);
         tree.setRadioItems(m_modes,
                            {texts.text(data::kTextEditorRaiseLower), texts.text(data::kTextEditorFlatten),
                             texts.text(data::kTextEditorSmooth), texts.text(data::kTextEditorFixedHeight)});
+        // What each button does; smoothing and the fixed height have no such line.
+        tree.setRadioItemHints(m_modes, {texts.text(kRaiseLowerText), texts.text(kRoughenText)});
         m_level = addSlider(kLevelY, sim::Terrain::kMaxHeight, texts.text(data::kTextEditorLevel));
     }
 
@@ -422,17 +423,10 @@ namespace kr::game {
         tree.control(m_speed).value = heights.unitsPerSecond;
         tree.setRadioSelected(m_modes,
                               static_cast<int>(std::ranges::find(kModes, heights.mode) - kModes.begin()));
-        tree.control(m_modes).hint = heights.mode == mapdoc::HeightMode::Raise     ? m_raiseHint
-                                     : heights.mode == mapdoc::HeightMode::Flatten ? m_flattenHint
-                                                                                   : std::string{};
         tree.control(m_level).value = heights.level;
         tree.control(m_level).enabled = heights.mode == mapdoc::HeightMode::Constant;
         for (const Swatch& swatch : m_swatches) {
-            const bool chosen = swatch.kind == m_kinds.kind();
-            tree.control(swatch.button).down = chosen;
-            if (chosen) {
-                tree.control(m_kindName).text = swatch.name;
-            }
+            tree.control(swatch.button).down = swatch.kind == m_kinds.kind();
         }
     }
 

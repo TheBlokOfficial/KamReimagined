@@ -124,7 +124,6 @@ namespace kr::game {
         struct Swatch {
             sim::TerrainKind kind = sim::TerrainKind::Grass;
             ui::ControlId button = ui::kNoControl;
-            std::string name;
         };
 
         // Clamped to 0..mapdoc::kMaxBrushRadius.
@@ -141,14 +140,11 @@ namespace kr::game {
         ui::ControlId m_circle = ui::kNoControl;
         ui::ControlId m_square = ui::kNoControl;
         ui::ControlId m_kindControls = ui::kNoControl; // the panel of the kind tool's own controls
-        ui::ControlId m_kindName = ui::kNoControl;
         std::vector<Swatch> m_swatches;
         ui::ControlId m_heightControls = ui::kNoControl; // the panel of the height tool's own controls
         ui::ControlId m_slope = ui::kNoControl;
         ui::ControlId m_speed = ui::kNoControl;
         ui::ControlId m_modes = ui::kNoControl;
-        std::string m_raiseHint; // names what each button does, shown over the modes
-        std::string m_flattenHint;
         ui::ControlId m_level = ui::kNoControl;
         float m_wheel = 0.0F; // wheel travel not yet turned into whole steps of the brush size or speed
         mapdoc::BrushArea m_area{.shape = mapdoc::Shape::Circle, .radius = 2};

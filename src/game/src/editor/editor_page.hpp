@@ -53,21 +53,6 @@ namespace kr::game {
     inline constexpr int kPlainContentStep = 68;
     inline constexpr int kSubTabHeight = 26;
 
-    // A stone button that leads to a page or a tool and stays pressed, darker, while it is the chosen one.
-    inline ui::ControlId addChoiceButton(ui::UiTree& tree, ui::Box box, render::UiSpriteId icon,
-                                         ui::ControlId parent) {
-        const ui::ControlId button = tree.addButton(box, icon, parent);
-        tree.control(button).darkenDown = true;
-        return button;
-    }
-
-    // The outline around the chosen swatch.
-    inline ui::ControlId addSelectionFrame(ui::UiTree& tree, ui::Box box, ui::ControlId parent) {
-        const ui::ControlId frame = tree.addFrame(box, parent);
-        tree.control(frame).frameWidth = 2;
-        return frame;
-    }
-
     // One page of the side panel. It makes its controls under root(), which the column shows while the page
     // is the shown one, at coordinates from the page's top left corner.
     class EditorPage {

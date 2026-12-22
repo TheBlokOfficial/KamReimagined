@@ -1,7 +1,6 @@
 #include "layers.hpp"
 
 #include "../match_gizmo.hpp"
-#include "editor_icons.hpp"
 
 #include <kr/data/own_texts.hpp>
 
@@ -12,6 +11,7 @@ namespace kr::game {
     namespace {
 
         constexpr std::string_view kGridId = "terrain.grid";
+        constexpr std::int32_t kLayersSprite = 382; // GUI.rxx
 
         gizmo::Source sourceOf(const sim::World& world) {
             return {&world.terrain(), &world.passability(), &world};
@@ -32,14 +32,14 @@ namespace kr::game {
         m_storedRevision = m_registry.revision();
 
         const data::LocalizedTexts& texts = context.ui.texts();
-        m_button = addChoiceButton(tree, button, editorIcon(tree, EditorIcon::Layers), strip);
+        m_button = tree.addButton(button, tree.gui(kLayersSprite), strip);
         tree.control(m_button).hint = texts.text(data::kTextEditorLayers);
         // A bevel and a label take no clicks, so the whole button stays one.
         m_plate = tree.addBevel({}, strip);
         tree.control(m_plate).edgeAlpha = 0.0F;
         tree.control(m_plate).backAlpha = 0.7F;
-        m_count = tree.addLabel({button.x, button.y + 15, button.width - 4, 12}, {}, ui::FontId::Mini, strip,
-                                ui::TextAlign::Right);
+        m_count = tree.addLabel({button.x, button.y + button.height - 11, button.width - 4, 12}, {},
+                                ui::FontId::Mini, strip, ui::TextAlign::Right);
         m_box = tree.addPanel({0, kBoxMargin, kBoxWidth, 0});
         m_panel.emplace(
             tree, m_box, ui::Box{0, 0, kBoxWidth, 0}, m_registry,

@@ -1,7 +1,5 @@
 #include "check_view.hpp"
 
-#include "editor_icons.hpp"
-
 #include <kr/data/own_texts.hpp>
 
 namespace kr::game {
@@ -14,7 +12,8 @@ namespace kr::game {
 
     CheckView::CheckView(ui::UiTree& tree, ui::ControlId strip, ui::Box box, const EditorContext& context)
         : m_list(tree) {
-        const ui::ControlId button = tree.addButton(box, editorIcon(tree, EditorIcon::Problems), strip);
+        constexpr std::int32_t kProblemsSprite = 54; // GUI.rxx
+        const ui::ControlId button = tree.addButton(box, tree.gui(kProblemsSprite), strip);
         tree.control(button).hint = context.ui.texts().text(data::kTextEditorProblems);
         tree.control(button).enabled = false;
     }

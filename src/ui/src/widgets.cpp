@@ -995,12 +995,6 @@ namespace kr::ui {
         quad({x1, y0}, {x1, y1}, {x1 - chamfer, y1 - chamfer}, {x1 - chamfer, y0 + chamfer}, c2, 0.5F);
         quad({x0, y1}, {x0 + chamfer, y1 - chamfer}, {x1 - chamfer, y1 - chamfer}, {x1, y1}, c2, 0.4F);
 
-        // Only for a button that stays down: one held by the mouse keeps its face.
-        if (c.down && c.darkenDown) {
-            list.fillRect(
-                {x0 + chamfer, y0 + chamfer, w - 2 * chamfer, h - 2 * chamfer, {0.0F, 0.0F, 0.0F, 0.3F}});
-        }
-
         const SpriteSize icon = m_assets.spriteSize(c.sprite);
         if (icon.width > 0 && icon.height > 0) {
             Control image;
@@ -1032,12 +1026,15 @@ namespace kr::ui {
         }
     }
 
-    // TKMButtonFlat: the bevel, the icon at native size in the middle, a white 0x40 veil one pixel inside
-    // under the pointer, the caption (colour markup applied) when there is no icon, and a one pixel white
-    // outline while down; nothing shifts.
+    // TKMButtonFlat: the bevel, the fill if any, the icon at native size in the middle, a white 0x40 veil one
+    // pixel inside under the pointer, the caption (colour markup applied) when there is no icon, and a one
+    // pixel white outline while down; nothing shifts.
     void UiTree::drawFlatButton(render::UiDrawList& list, const Control& c, Box abs, bool hover,
                                 bool down) const {
         drawBevel(list, abs, c.edgeAlpha, c.backAlpha);
+        if (c.fill) {
+            list.fillRect({abs.x + 1, abs.y + 1, abs.width - 2, abs.height - 2, colorOf(*c.fill)});
+        }
         const SpriteSize icon = m_assets.spriteSize(c.sprite);
         if (icon.width > 0 && icon.height > 0) {
             Control image;
@@ -1976,7 +1973,20 @@ namespace kr::ui {
         if (!m_hintsEnabled || m_hovered == kNoControl || !shown(m_hovered)) {
             return {};
         }
-        return m_controls[m_hovered].hint;
+        const Control& c = m_controls[m_hovered];
+        if (const auto radio = m_radios.find(m_hovered);
+            c.kind == ControlKind::Radio && radio != m_radios.end()) {
+            const RadioState& state = radio->second;
+            const int count = static_cast<int>(state.items.size());
+            const Box abs = absoluteBox(m_hovered);
+            if (count > 0 && abs.height >= count) {
+                const auto row = static_cast<std::size_t>(radioRowAt(m_pointerY - abs.y, count, abs.height));
+                if (row < state.hints.size() && !state.hints[row].empty()) {
+                    return state.hints[row];
+                }
+            }
+        }
+        return c.hint;
     }
 
     std::optional<Box> clippedCellHint(const ColumnListState& state, Box list, int row, std::size_t column,

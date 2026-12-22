@@ -120,8 +120,9 @@ namespace kr::ui {
         bool visible = true;
         bool enabled = true;
         bool down = false; // Button: drawn pressed, as a selected mode button stays
-        // Stone Button: while `down`, its face is darkened too, so the chosen one of a row stands out.
-        bool darkenDown = false;
+        // Flat button: a colour painted one pixel inside the box, under the icon or caption, the hover veil
+        // and the outline; ABGR as `textColor`.
+        std::optional<std::uint32_t> fill;
         bool flat =
             false;        // Button: TKMButtonFlat, a bevel with the icon centred, no stone and no press shift
         std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled
@@ -360,6 +361,7 @@ namespace kr::ui {
         std::vector<bool> enabled; // per item, shorter = enabled
         int selected = 0;          // -1 none
         bool allowUncheck = false;
+        std::vector<std::string> hints; // per item; where empty or missing, the group's Control::hint shows
 
         [[nodiscard]] bool itemEnabled(int index) const noexcept {
             const auto i = static_cast<std::size_t>(index);
@@ -482,6 +484,10 @@ namespace kr::ui {
         // not report.
         ControlId addRadioGroup(Box box, ControlId parent = kNoControl);
         void setRadioItems(ControlId id, std::vector<std::string> items);
+        // The hint of each item, shown while the pointer is over its row, instead of the group's.
+        void setRadioItemHints(ControlId id, std::vector<std::string> hints) {
+            m_radios.at(id).hints = std::move(hints);
+        }
         // -1 selects none; other values are clamped to the items.
         void setRadioSelected(ControlId id, int index);
         // Lets a click on the selected item clear the selection, reported as index -1. Off by default.

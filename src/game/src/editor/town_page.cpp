@@ -9,8 +9,8 @@ namespace kr::game {
         m_title = addTitle(tree, texts.text(data::kTextEditorTitleUnits));
         constexpr int kWidth = 88;
         const auto addSubTab = [&](int x, std::uint32_t caption) {
-            const ui::ControlId button = addChoiceButton(
-                tree, {x, kSubTabStep - kContentStep, kWidth, kSubTabHeight}, render::kNoUiSprite, root());
+            const ui::ControlId button = tree.addButton(
+                {x, kSubTabStep - kContentStep, kWidth, kSubTabHeight}, render::kNoUiSprite, root());
             tree.control(button).text = texts.text(caption);
             tree.control(button).font = ui::FontId::Grey;
             return button;
