@@ -14,6 +14,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -102,6 +103,12 @@ namespace {
 
     const WalkAction* walkOf(const World& world, EntityId<Unit> id) {
         return std::get_if<WalkAction>(&unitOf(world, id).action);
+    }
+
+    // Precondition: an even, non-zero number of samples.
+    double median(std::vector<double> samples) {
+        std::sort(samples.begin(), samples.end());
+        return (samples[samples.size() / 2 - 1] + samples[samples.size() / 2]) / 2.0;
     }
 }
 
@@ -244,5 +251,49 @@ TEST_CASE("Whole-map relabel time with the WalkRoad passability", "[.benchmark]"
             std::chrono::duration<double, std::milli>(Clock::now() - roadStart).count() / kRepeats;
         std::cout << "roads=" << roads << " relabel(5 passabilities)=" << updateMs
                   << " ms, WalkRoad pass alone=" << roadMs << " ms\n";
+    }
+}
+
+// Prints median times and has no threshold, since they depend on the machine. A changed tile makes update
+// relabel the whole map, so the two variants separate the cost of the rectangle from that of the relabel.
+TEST_CASE("PassabilityCache update time on a 3x3 rect", "[sim][slow][benchmark]") {
+    using Clock = std::chrono::steady_clock;
+    constexpr int kSamples = 20;
+    for (const std::int32_t size : {256, 1024}) {
+        CAPTURE(size);
+        const std::int32_t mid = size / 2;
+        Terrain terrain(size, size);
+        for (std::int32_t x = 0; x < size; ++x) {
+            terrain.setTileOverlay(x, mid, TileOverlay::Road);
+        }
+        kr::sim::PassabilityCache cache;
+        cache.rebuild(terrain, passabilityRules());
+        const kr::sim::TileRect rect{mid - 1, mid - 1, mid + 2, mid + 2};
+
+        std::vector<double> unchangedMs;
+        for (int i = 0; i < kSamples; ++i) {
+            const auto start = Clock::now();
+            const bool changed = cache.update(terrain, passabilityRules(), rect);
+            const auto end = Clock::now();
+            REQUIRE_FALSE(changed);
+            unchangedMs.push_back(std::chrono::duration<double, std::milli>(end - start).count());
+        }
+
+        std::vector<double> changedMs;
+        for (int i = 0; i < kSamples; ++i) {
+            const bool cut = i % 2 == 0;
+            terrain.setTileOverlay(mid, mid, cut ? TileOverlay::None : TileOverlay::Road);
+            const auto start = Clock::now();
+            const bool changed = cache.update(terrain, passabilityRules(), rect);
+            const auto end = Clock::now();
+            REQUIRE(changed);
+            changedMs.push_back(std::chrono::duration<double, std::milli>(end - start).count());
+            const auto west = cache.walkConnectAt(mid - 2, mid, Passability::WalkRoad);
+            const auto east = cache.walkConnectAt(mid + 2, mid, Passability::WalkRoad);
+            REQUIRE((west != east) == cut);
+        }
+
+        std::cout << "PassabilityCache::update 3x3, size " << size << ": unchanged median "
+                  << median(unchangedMs) << " ms, changed median " << median(changedMs) << " ms\n";
     }
 }

@@ -23,12 +23,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
+#include <iostream>
 #include <optional>
 #include <set>
 #include <span>
@@ -268,6 +270,12 @@ namespace {
         return terrain;
     }
 
+    // Precondition: an even, non-zero number of samples.
+    double median(std::vector<double> samples) {
+        std::sort(samples.begin(), samples.end());
+        return (samples[samples.size() / 2 - 1] + samples[samples.size() / 2]) / 2.0;
+    }
+
 }
 
 TEST_CASE("terrain has no cracks on flat and hilly maps over a camera sweep", "[render][gpu]") {
@@ -364,6 +372,47 @@ TEST_CASE("update() with an Overlay rectangle gives the same picture as a full u
     for (const float texelScale : {1.0F, 1.25F, 2.0F}) {
         const TerrainCamera camera = cameraAt(6.0F, 5.0F, texelScale);
         CHECK(target.render(incremental, camera) == target.render(full, camera));
+    }
+}
+
+// Prints median times and has no threshold, since they depend on the machine. The time of the call alone is
+// what the caller's thread pays; with glFinish() it also covers the driver's and GPU's share of the uploads.
+TEST_CASE("TerrainRenderer update time on a full map", "[render][gpu][benchmark]") {
+    using Clock = std::chrono::steady_clock;
+    constexpr int kSamples = 20;
+    auto window = createWindowOrSkip();
+    const auto tileset = syntheticTileset();
+
+    for (const std::int32_t size : {256, 1024}) {
+        CAPTURE(size);
+        const std::int32_t mid = size / 2;
+        Terrain terrain(size, size);
+        TerrainRenderer renderer = createRenderer(tileset, syntheticStyle());
+        renderer.setTerrain(terrain.view(), 9);
+        const kr::sim::TerrainDirty dirty{.rect = {0, 0, size + 1, size + 1},
+                                          .mask = kr::sim::TerrainDirtyMask::Height |
+                                                  kr::sim::TerrainDirtyMask::Kind |
+                                                  kr::sim::TerrainDirtyMask::Overlay};
+
+        std::vector<double> callMs;
+        std::vector<double> finishedMs;
+        for (int i = 0; i < kSamples; ++i) {
+            terrain.setVertexHeight(mid, mid, static_cast<std::uint8_t>(i + 1));
+            terrain.setVertexKind(mid, mid, static_cast<TerrainKind>(i % 3 + 1));
+            terrain.setTileOverlay(mid, mid,
+                                   i % 2 == 0 ? kr::sim::TileOverlay::Road : kr::sim::TileOverlay::None);
+            glFinish();
+            const auto start = Clock::now();
+            renderer.update(terrain.view(), dirty);
+            const auto returned = Clock::now();
+            glFinish();
+            const auto finished = Clock::now();
+            callMs.push_back(std::chrono::duration<double, std::milli>(returned - start).count());
+            finishedMs.push_back(std::chrono::duration<double, std::milli>(finished - start).count());
+        }
+
+        std::cout << "TerrainRenderer::update full map, size " << size << ": call median " << median(callMs)
+                  << " ms, call with glFinish median " << median(finishedMs) << " ms\n";
     }
 }
 
