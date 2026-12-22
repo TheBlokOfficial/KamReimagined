@@ -112,6 +112,8 @@ namespace kr::game {
         // The view rectangle's edges in image pixels (minimapViewEdges), drawn over the image by draw() every
         // frame until the next call.
         void setMinimapView(const MinimapViewEdges& edges);
+        // The same edges as UiTree::setMinimapEdges takes them, for a minimap control of another tree.
+        [[nodiscard]] std::vector<ui::Box> minimapEdgeBoxes(const MinimapViewEdges& edges) const;
 
         // The single map page's preview: one pixel per tile, scaled into the page's square (191 logical
         // pixels times the raster factor) with transparent margins and uploaded to the image slot the

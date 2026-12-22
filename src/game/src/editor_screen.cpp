@@ -139,6 +139,7 @@ namespace kr::game {
         m_context.terrain.setWineSoilTile(render::wineSoilTile(world.fieldStages()));
         m_context.terrain.setTerrain(world.terrainView(), m_context.mapSeed, map.look);
         uploadTeamColors();
+        ++m_mapChanges; // a match leaves its own minimap in the renderer
     }
 
     void EditorScreen::uploadTeamColors() {
@@ -243,7 +244,9 @@ namespace kr::game {
                                           .logical = logical,
                                           .uiScale = scale,
                                           .nowNs = nowNs,
-                                          .keys = window.input()};
+                                          .keys = window.input(),
+                                          .cameraMap = m_cameraMap,
+                                          .mapChanges = m_mapChanges};
             m_column->handle(editorFrame);
             if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
                 switch (request->kind) {
@@ -399,7 +402,8 @@ namespace kr::game {
         const bool toolWheel = tool != nullptr && tool->takesWheel() &&
                                (input.isDown(platform::Key::Ctrl) || input.isDown(platform::Key::Shift));
         const CameraPlacement placement{m_mapRect.x, (overUi && m_strokeTool == nullptr) || toolWheel,
-                                        ScreenPointer{window.screenPointer(), window.screenBounds()}, false};
+                                        ScreenPointer{window.screenPointer(), window.screenBounds()},
+                                        m_column->overMinimap(m_tree) && !toolWheel};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, m_mapRect.size,
                      placement, scrollSpeedOfPosition(m_context.settings.input.scrollSpeed));
         const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), m_mapRect);
@@ -452,8 +456,14 @@ namespace kr::game {
 
     void EditorScreen::applyChange(const mapdoc::Change& change) {
         m_display->mirror(m_document->data(), change);
-        if (m_document->data().map.playerColors != m_teamColors) {
+        const bool recoloured = m_document->data().map.playerColors != m_teamColors;
+        if (recoloured) {
             uploadTeamColors();
+        }
+        // A running stroke hands over an empty change on the frames that wrote nothing.
+        if (recoloured || change.rebuild || !change.terrain.empty() || !change.removed.empty() ||
+            !change.added.empty()) {
+            ++m_mapChanges;
         }
         if (change.terrain.empty()) {
             return;

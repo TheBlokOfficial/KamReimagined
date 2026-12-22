@@ -2,6 +2,7 @@
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/game/goal_text.hpp>
+#include <kr/game/minimap_drag.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/host/wait_timing.hpp>
 #include <kr/menu/chat_panel.hpp>
@@ -806,7 +807,7 @@ namespace kr::game {
         std::array<ui::ControlId, kTabCount> m_tabs{};
         std::int32_t m_height = -1;
         int m_scale = 100;
-        bool m_minimapDrag = false; // a left press began on the minimap image and the button is still held
+        MinimapDrag m_minimapDrag;
     };
 
 }

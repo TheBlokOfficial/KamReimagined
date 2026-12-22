@@ -1,5 +1,8 @@
 #include "editor/map_pointer.hpp"
+#include "editor/minimap_refresh.hpp"
 #include "editor/page_switch.hpp"
+
+#include <kr/game/minimap_drag.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -75,6 +78,35 @@ TEST_CASE("a stroke ends when its tool is hidden, and without a tool a left clic
     const MapPointer::Step click = pointer.step(input, false, true, nullptr);
     CHECK(click.select);
     CHECK_FALSE(click.press);
+}
+
+TEST_CASE("only a press on the minimap starts its drag, which lasts until the release", "[game][editor]") {
+    kr::game::MinimapDrag drag;
+    Input input;
+    frame(input, MouseButton::Left, true); // pressed elsewhere
+    CHECK_FALSE(drag.update(input, false, false, 100));
+    input.beginFrame(); // and dragged over the minimap
+    CHECK_FALSE(drag.update(input, true, false, 100));
+    frame(input, MouseButton::Left, false);
+    CHECK_FALSE(drag.update(input, true, false, 100));
+    frame(input, MouseButton::Left, true);
+    CHECK(drag.update(input, true, false, 100));
+    input.beginFrame(); // held off the minimap
+    CHECK(drag.update(input, false, false, 100));
+    frame(input, MouseButton::Left, false);
+    CHECK_FALSE(drag.update(input, false, false, 100));
+}
+
+TEST_CASE("the editor's minimap is drawn again only for a changed map, at most every interval",
+          "[game][editor]") {
+    constexpr std::int64_t kInterval = kr::game::MinimapRefresh::kIntervalNs;
+    kr::game::MinimapRefresh refresh;
+    CHECK(refresh.due(1, 176, 0));
+    CHECK_FALSE(refresh.due(1, 176, 10 * kInterval));
+    CHECK(refresh.due(2, 176, 10 * kInterval));
+    CHECK_FALSE(refresh.due(3, 176, 10 * kInterval + 1));
+    CHECK(refresh.due(3, 176, 11 * kInterval)); // the change held back is not lost
+    CHECK(refresh.due(3, 352, 11 * kInterval + 1));
 }
 
 namespace {

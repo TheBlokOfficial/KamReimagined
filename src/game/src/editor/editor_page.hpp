@@ -26,6 +26,8 @@ namespace kr::game {
         int uiScale;                       // percent
         std::int64_t nowNs;
         const platform::Input& keys; // with the keys a focused text field takes
+        const CameraMap& cameraMap;  // the bounds `camera` is clamped to
+        std::uint64_t mapChanges;    // rises whenever the shown map changes
     };
 
     // What a page asks of the editor's screen.

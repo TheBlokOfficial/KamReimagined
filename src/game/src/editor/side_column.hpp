@@ -44,6 +44,8 @@ namespace kr::game {
         // Whether `pointer`, in framebuffer pixels, is over what the column floats over the map.
         [[nodiscard]] bool overBox(const ui::UiTree& tree, platform::PointerPosition pointer,
                                    int uiScale) const;
+        // The wheel over the minimap still zooms the map.
+        [[nodiscard]] bool overMinimap(const ui::UiTree& tree) const { return m_minimap.hovered(tree); }
         // What is drawn on the map for the column, after the world.
         void drawOnMap(const EditorSession& session, render::TerrainRenderer& terrain,
                        const render::TerrainCamera& camera, render::Viewport view) const {

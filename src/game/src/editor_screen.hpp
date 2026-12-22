@@ -95,6 +95,7 @@ namespace kr::game {
         MapTool* m_strokeTool = nullptr; // set while its stroke is open
         bool m_mapHovered = false;       // the map has the pointer
         std::array<data::Rgb8, content::kMaxPlayers> m_teamColors{};
+        std::uint64_t m_mapChanges = 0; // of what is shown, live during a stroke
         Camera m_camera;
         CameraMap m_cameraMap;
         MapRect m_mapRect;

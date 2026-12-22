@@ -252,6 +252,10 @@ namespace kr::game {
     }
 
     void GameUi::setMinimapView(const MinimapViewEdges& edges) {
+        m_panel.setMinimapEdges(minimapEdgeBoxes(edges));
+    }
+
+    std::vector<ui::Box> GameUi::minimapEdgeBoxes(const MinimapViewEdges& edges) const {
         // The edges are image pixels; the list's pixels are 1 / rasterFactor of them, so a 1 px edge stays
         // 1 logical px.
         const std::int32_t factor = render::UiRenderer::rasterFactor(m_scale);
@@ -263,7 +267,7 @@ namespace kr::game {
                                  edge->y1 / factor - edge->y0 / factor + 1});
             }
         }
-        m_panel.setMinimapEdges(std::move(boxes));
+        return boxes;
     }
 
     void GameUi::setMinimapImage(std::int32_t side, std::span<const std::uint8_t> rgba) {
