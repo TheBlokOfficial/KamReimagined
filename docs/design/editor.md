@@ -508,6 +508,9 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
   view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view stays a stub
   until C2; A3 adds its call in `ed/terrain_page.cpp`.
 - C3: the grid layer that G toggles arrives with G3.
+- B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
+  B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
+  cannot say. Groups always rebuild, and so does a house added over a field.
 - S2b: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
   saved state reads as unsaved. A map that exists but cannot be parsed shows the error page and still exits 0 under
   `--editor` with `--frames`; it should exit with an error.
