@@ -65,7 +65,8 @@ namespace kr::mapdoc {
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
 
     inline constexpr std::int32_t kMinHeightSpeed = 1;
-    inline constexpr std::int32_t kMaxHeightSpeed = 150;
+    // The largest height a second: the whole range of the terrain in one.
+    inline constexpr std::int32_t kMaxHeightSpeed = sim::Terrain::kMaxHeight;
     inline constexpr std::int32_t kDefaultHeightSpeed = 40;
     inline constexpr std::int32_t kMinHeightSlope = 1;
     inline constexpr std::int32_t kMaxHeightSlope = 15;

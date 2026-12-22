@@ -256,7 +256,7 @@ namespace kr::mapdoc {
     struct BrushArea { Shape shape = Shape::Circle; std::int32_t size = 5, radius = 2; };
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
     struct KindBrush { sim::TerrainKind kind; };
-    // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
+    // Speed 1..255 (the largest height) units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
     // weight at distance d is (1 - d / (radius + 1)) ^ ((slope + 1) / 6). `level` is the Constant height.
     struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond, slope; std::uint8_t level; };
     struct TreeBrush { std::uint8_t densityPercent; std::uint32_t seed; };
