@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
-| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 7/9 | w toku |
+| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 8/9 | w toku |
 | Teren | [0052](decisions/0052-terrain-state.md) | 3/4 | w toku |
 | Zależności nagłówków | | 0/1 | |
 
@@ -41,7 +41,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 15 | Ekrany i uruchamianie meczu | [`editor-page-look`](recon/phase9-recon/editor-page-layout.md) (menu/ui): strona edytora w menu wygląda jak w remake'u; plasterek A mapy | 1100/700 | | | |
 | 16 | Ekrany i uruchamianie meczu | [`editor-page-filters`](recon/phase9-recon/editor-page-layout.md) (menu/ui): filtry, sortowanie, pola rozmiaru i ulubione na stronie edytora; plasterek B mapy, po 15 | 900/550 | | | |
 | 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar przechodniości i rysowania terenu na mapach 256 i 1024; na bezczynnej maszynie | 570/130 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
@@ -53,5 +52,5 @@ Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa ró
 Marker: `958142af` (22.12, przegląd zmian po audycie fazy 8: polecenia edycji terenu w scenariuszach, testy zgodności
 stanu i zapisów, sprawdzone celowo wprowadzonymi błędami). Zmiany w `sim` (`TerrainState` i testy
 terenu) audytowane do `12b456b2`. Nieaudytowane od markera do `main`: polecenie `demolish` w scenariuszach, przejście na
-WinLibs, stos i przepływ ekranów (`screen-core`, `screen-flow`), strona i zaślepka edytora (`editor-page`, `editor-play`), zapis i
+WinLibs, stos i przepływ ekranów (`screen-core`, `screen-flow`), strona i zaślepka edytora (`editor-page`, `editor-page-look`, `editor-play`), zapis i
 uruchamianie meczu (`match-saver`, `match-launcher`), ścieżki uruchomienia (`run-paths`).
