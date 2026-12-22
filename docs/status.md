@@ -32,7 +32,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 5/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 4/6 | w toku |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 5/6 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 1/4 | w toku |
@@ -48,20 +48,19 @@ F5 (zapis i `sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S2a | Edytor: szkielet | Lewa kolumna: stały pasek, zakładki, puste strony pod dalsze plasterki | 700/350 | w toku | 213 | |
-| S2b | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; po S2a | 500/250 | | | |
+| S2b | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć | 500/250 | w toku | 213 | |
 | F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95 | 700/400 | w toku | 213 | |
-| A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem; po S2a i F5 | 650/380 | | | |
-| B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty; po S2a | 400/300 | | | |
+| A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem; po F5 | 650/380 | | | |
+| B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty | 400/300 | | | |
 | C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis; po S2b | 650/480 | | | |
 | F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia; po F5 | 300/200 | | | |
 | A2 | Edytor: teren | Pędzle wysokości; po A1 | 300/300 | | | |
-| B1 | Edytor: baza i gracze | Domy, drogi, pola; po S2a i B3 | 750/400 | | | |
+| B1 | Edytor: baza i gracze | Domy, drogi, pola; po B3 | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty; po A2 i F5 | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
-| C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po S2a i B3 | 500/350 | | | |
-| C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze (8 przydatnych warstw, bez grup); po S2a | 600/300 | | | |
+| C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po B3 | 500/350 | | | |
+| C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze (8 przydatnych warstw, bez grup) | 600/300 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów | 900/350 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)); po F5 | 500/250 | | | |
 

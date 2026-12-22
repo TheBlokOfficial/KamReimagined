@@ -34,6 +34,14 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextDiagnosticSave = kOwnTextBase + 14;
     // The same line when that file could not be written.
     inline constexpr std::uint32_t kTextDiagnosticSaveFailed = kOwnTextBase + 15;
+    // The map editor: the button of the view layers, the problem count and the note on an empty page.
+    inline constexpr std::uint32_t kTextEditorLayers = kOwnTextBase + 16;
+    inline constexpr std::uint32_t kTextEditorProblems = kOwnTextBase + 17;
+    inline constexpr std::uint32_t kTextEditorNotReady = kOwnTextBase + 18;
+    // The word before the height of the pointer's tile, over the map.
+    inline constexpr std::uint32_t kTextEditorHeight = kOwnTextBase + 19;
+    // The button that plays the edited map.
+    inline constexpr std::uint32_t kTextEditorTry = kOwnTextBase + 20;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;

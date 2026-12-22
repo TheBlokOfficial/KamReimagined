@@ -4,6 +4,7 @@
 
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/pending_view.hpp>
@@ -21,37 +22,23 @@ namespace kr::game {
     namespace {
 
         constexpr int kLoadingText = 314;
-        constexpr int kColumnButtonWidth = 196;
-        constexpr int kColumnMargin = (kPanelWidth - kColumnButtonWidth) / 2;
-        constexpr mapdoc::BrushArea kBrushArea{.shape = mapdoc::Shape::Circle, .radius = 2};
-        constexpr std::uint8_t kTreeDensityPercent = 50;
+        constexpr int kReadoutMargin = 8;
+
         // Connectivity is relabelled over the whole map, which a larger map only affords once per stroke.
         constexpr std::int64_t kLiveSettleTiles = std::int64_t{256} * 256;
 
     }
 
     EditorScreen::EditorScreen(const EditorContext& context, const menu::EditorSource& source)
-        : m_context(context), m_tree(context.ui.assets()), m_mapPath(source.mapPath),
-          m_previousNs(context.clock.nowNs()) {
+        : m_context(context), m_tree(context.ui.assets()), m_previousNs(context.clock.nowNs()) {
         const data::LocalizedTexts& texts = context.ui.texts();
         m_background = m_tree.addImage({}, m_tree.guiMain(17)); // first, so the page draws over it
         m_tree.control(m_background).tileX = true;
         m_tree.control(m_background).tileY = true;
         m_page = menu::addFramedPage(m_tree);
-        m_column = m_tree.addImage({}, m_tree.guiMain(17)); // before its controls, which draw over it
-        m_tree.control(m_column).tileX = true;
-        m_tree.control(m_column).tileY = true;
-        m_title = m_tree.addLabel({0, 20, kPanelWidth, 20}, texts.text(285), ui::FontId::Outline,
-                                  ui::kNoControl, ui::TextAlign::Center);
-        const std::string name = source.mapPath.empty()
-                                     ? std::to_string(source.width) + " x " + std::to_string(source.height)
-                                     : source.mapPath.stem().string();
-        m_sourceName = m_tree.addLabel({kColumnMargin, 50, kColumnButtonWidth, 40}, name, ui::FontId::Metal,
-                                       ui::kNoControl, ui::TextAlign::Center);
-        m_tree.control(m_sourceName).wrap = true;
-        m_play = m_tree.addMenuButton({kColumnMargin, 100, kColumnButtonWidth, 30}, texts.text(1076));
-        m_tree.control(m_play).enabled = !m_mapPath.empty();
-        m_quit = m_tree.addMenuButton({kColumnMargin, 140, kColumnButtonWidth, 30}, texts.text(117));
+        m_column.emplace(m_tree, m_context);
+        m_readout =
+            m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin, 320, 20}, {}, ui::FontId::Outline);
         m_loading =
             m_tree.addLabel({212, 354, 600, 20}, {}, ui::FontId::Outline, m_page, ui::TextAlign::Center);
         m_errorHeader = m_tree.addLabel({212, 364, 600, 20}, texts.text(315), ui::FontId::Outline, m_page,
@@ -114,6 +101,14 @@ namespace kr::game {
         const platform::FramebufferSize size = m_context.window.framebufferSize();
         m_mapRect = makeMapRect(size, true, m_context.ui.frameScale(size));
         placeCamera(m_camera, m_cameraMap, m_mapRect.size);
+        m_session.emplace(EditorSession{.document = *m_document,
+                                        .display = *m_display,
+                                        .player = hand < content::kMaxPlayers ? hand : std::uint8_t{0},
+                                        .mapPath = source.mapPath,
+                                        .apply = [this](const mapdoc::Change& change) {
+                                            applyChange(change);
+                                            m_display->settle(); // large maps do not settle in applyChange
+                                        }});
     }
 
     // The renderers are shared with matches, which leave their own map in them.
@@ -128,13 +123,18 @@ namespace kr::game {
         m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
         m_context.terrain.setWineSoilTile(render::wineSoilTile(world.fieldStages()));
         m_context.terrain.setTerrain(world.terrainView(), m_context.mapSeed, map.look);
+        uploadTeamColors();
+    }
+
+    void EditorScreen::uploadTeamColors() {
+        m_teamColors = m_document->data().map.playerColors;
         if (m_context.sprites != nullptr) {
-            m_context.sprites->setTeamColors(render::withSelectionColors(map.playerColors));
+            m_context.sprites->setTeamColors(render::withSelectionColors(m_teamColors));
         }
     }
 
     void EditorScreen::onLeave() {
-        endPaint();
+        endStroke();
         m_camera.dragging = false;
         m_context.window.setCursorConfined(std::nullopt);
     }
@@ -152,11 +152,10 @@ namespace kr::game {
     void EditorScreen::show(View view) {
         m_view = view;
         if (view != View::Editing) {
-            endPaint();
+            endStroke();
         }
-        for (const ui::ControlId id : {m_column, m_title, m_sourceName, m_play, m_quit}) {
-            m_tree.control(id).visible = view == View::Editing;
-        }
+        m_column->show(m_tree, view == View::Editing);
+        m_tree.control(m_readout).visible = false; // until the pointer is over the map again
         // Editing shows the map where the other views have their background and framed page.
         m_tree.control(m_background).visible = view != View::Editing;
         m_tree.control(m_page).visible = view != View::Editing;
@@ -169,7 +168,7 @@ namespace kr::game {
     // Never scaled: the page keeps its size and is centred, clipped to the window's height.
     void EditorScreen::place(platform::FramebufferSize logical) {
         ui::placeCentredTiling(m_tree, m_background, logical.width, logical.height);
-        m_tree.control(m_column).box = {0, 0, kPanelWidth, logical.height};
+        m_column->place(m_tree, logical);
         const int height = std::min(logical.height, menu::kPageHeight);
         m_tree.control(m_page).box.height = height;
         ui::placePage(m_tree, m_page, (logical.width - menu::kPageWidth) / 2, (logical.height - height) / 2);
@@ -188,42 +187,71 @@ namespace kr::game {
             m_mapRect = makeMapRect(size, true, scale); // minimised: keep the map view
         }
         m_tree.setPointerScale(scale);
-        place({size.width * 100 / scale, size.height * 100 / scale});
+        const platform::FramebufferSize logical{size.width * 100 / scale, size.height * 100 / scale};
+        place(logical);
         const ui::UiUpdate update = m_tree.update(window.input());
         if (update.clickSound != ui::ClickSound::None) {
             m_clickSound = update.clickSound;
         }
-        const bool escape = window.input().wasPressed(platform::Key::Escape);
-        bool quit = escape && m_view == View::Editing && !m_paintButton;
+        const bool textFocus = m_view == View::Editing && m_session && m_column->textFocus(m_tree);
+        const platform::Input input = textFocus ? window.input().withoutKeys() : window.input();
+        const bool escape = input.wasPressed(platform::Key::Escape);
         bool back = escape && m_view == View::Error;
-        bool play = false;
         for (const ui::UiClick& click : update.clicks) {
             if (click.button == platform::MouseButton::Left) {
-                play = play || click.control == m_play;
-                quit = quit || click.control == m_quit;
                 back = back || click.control == m_errorBack;
             }
         }
         // Without a map there is nothing to go back to.
-        if (quit || (back && !m_document)) {
+        if (back && !m_document) {
             return Transition::closeEditor();
-        }
-        if (play) {
-            content::MatchRequest request;
-            request.mapPath = m_mapPath;
-            request.dynamicFog = true; // a test game starts as a single map does from the menu
-            return Transition::playMap(std::move(request));
         }
         if (back) {
             show(View::Editing);
         }
         if (m_view == View::Editing) {
-            updateView(seconds);
-            if (escape && m_paintButton) {
-                cancelPaint();
+            const bool overUi = update.captured || input.pointer().x < static_cast<float>(m_mapRect.x) ||
+                                m_column->overBox(m_tree, input.pointer(), scale);
+            updateView(input, seconds, overUi);
+            const EditorFrame editorFrame{.tree = m_tree,
+                                          .update = update,
+                                          .input = input,
+                                          .session = *m_session,
+                                          .camera = m_camera,
+                                          .map = m_mapRect,
+                                          .logical = logical,
+                                          .uiScale = scale,
+                                          .nowNs = nowNs};
+            m_column->handle(editorFrame);
+            if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
+                switch (request->kind) {
+                case EditorRequest::Kind::Quit:
+                    return Transition::closeEditor();
+                case EditorRequest::Kind::Try: {
+                    content::MatchRequest match;
+                    match.mapPath = m_session->mapPath;
+                    match.dynamicFog = true; // a test game starts as a single map does from the menu
+                    return Transition::playMap(std::move(match));
+                }
+                case EditorRequest::Kind::Open:
+                    endStroke();
+                    open(request->source);
+                    if (m_view == View::Editing) {
+                        onEnter();
+                    }
+                    break;
+                }
             }
-            updateHistory(window.input());
-            updatePaint(window.input(), static_cast<std::int32_t>(seconds * 1000.0F));
+            if (escape) {
+                if (m_strokeTool != nullptr) {
+                    cancelStroke();
+                } else {
+                    m_column->escape();
+                }
+            }
+            updatePointer(input, overUi, static_cast<std::int32_t>(seconds * 1000.0F));
+            m_column->refresh(m_tree, *m_session);
+            refreshReadout();
         } else {
             m_camera.dragging = false;
         }
@@ -249,10 +277,12 @@ namespace kr::game {
         return Transition::none();
     }
 
-    void EditorScreen::updateView(float seconds) {
+    void EditorScreen::updateView(const platform::Input& input, float seconds, bool overUi) {
         platform::Window& window = m_context.window;
-        const platform::Input& input = window.input();
-        const CameraPlacement placement{m_mapRect.x, false,
+        MapTool* tool = m_column->tool();
+        const bool toolWheel = tool != nullptr && tool->takesWheel() &&
+                               (input.isDown(platform::Key::Ctrl) || input.isDown(platform::Key::Shift));
+        const CameraPlacement placement{m_mapRect.x, (overUi && m_strokeTool == nullptr) || toolWheel,
                                         ScreenPointer{window.screenPointer(), window.screenBounds()}, false};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, m_mapRect.size,
                      placement, scrollSpeedOfPosition(m_context.settings.input.scrollSpeed));
@@ -262,70 +292,56 @@ namespace kr::game {
                         : std::nullopt;
     }
 
-    // Ctrl+Z takes a stroke back; Ctrl+Y and Ctrl+Shift+Z repeat it.
-    void EditorScreen::updateHistory(const platform::Input& input) {
-        const bool z = input.wasPressed(platform::Key::Z) && input.modifiersAtPress(platform::Key::Z).ctrl;
-        const bool y = input.wasPressed(platform::Key::Y) && input.modifiersAtPress(platform::Key::Y).ctrl;
-        if (!z && !y) {
+    void EditorScreen::refreshReadout() {
+        ui::Control& readout = m_tree.control(m_readout);
+        readout.visible = m_hover && m_mapHovered;
+        if (!readout.visible) {
             return;
         }
-        const bool redo = y || input.modifiersAtPress(platform::Key::Z).shift;
-        // Empty while a stroke is being painted, so the keys do nothing until the button is released.
-        const std::optional<mapdoc::Change> change = redo ? m_document->redo() : m_document->undo();
-        if (change) {
-            applyChange(*change);
-            m_display->settle(); // large maps do not settle in applyChange
-        }
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        const auto vertex =
+            static_cast<std::size_t>(m_hover->tileY) * static_cast<std::size_t>(terrain.width + 1) +
+            static_cast<std::size_t>(m_hover->tileX);
+        readout.text = "X " + std::to_string(m_hover->tileX) + "   Y " + std::to_string(m_hover->tileY) +
+                       "   " + m_context.ui.texts().text(data::kTextEditorHeight) + " " +
+                       std::to_string(terrain.heights[vertex]);
     }
 
-    void EditorScreen::updatePaint(const platform::Input& input, std::int32_t elapsedMs) {
-        if (!m_paintButton) {
-            for (const platform::MouseButton button :
-                 {platform::MouseButton::Left, platform::MouseButton::Right}) {
-                if (m_hover && input.wasPressed(button)) {
-                    m_paintButton = button;
-                    m_lastSample.reset();
-                    ++m_strokeSeed;
-                    static_cast<void>(m_document->beginStroke());
-                    break;
-                }
-            }
-            if (!m_paintButton) {
-                return;
-            }
+    void EditorScreen::updatePointer(const platform::Input& input, bool overUi, std::int32_t elapsedMs) {
+        MapTool* tool = m_column->tool();
+        const MapPointer::Step step = m_pointer.step(input, overUi, m_hover.has_value(), tool);
+        m_mapHovered = step.hover;
+        const sim::TilePos tile = m_hover ? sim::TilePos{m_hover->tileX, m_hover->tileY} : sim::TilePos{};
+        if (step.press) {
+            m_strokeTool = tool;
+            static_cast<void>(m_document->beginStroke());
+            m_strokeTool->press(*m_session, tile, *step.press);
         }
-        mapdoc::Stroke& stroke = m_document->openStroke();
-        if (m_hover) {
-            const sim::TilePos to{m_hover->tileX, m_hover->tileY};
-            const sim::TilePos from = m_lastSample.value_or(to);
-            const bool erase = *m_paintButton == platform::MouseButton::Right;
-            const mapdoc::Brush brush =
-                erase ? mapdoc::Brush{mapdoc::ObjectBrush{}}
-                      : mapdoc::Brush{
-                            mapdoc::TreeBrush{.densityPercent = kTreeDensityPercent, .seed = m_strokeSeed}};
-            // Every tile on the line from the last sample, so a fast drag leaves no gaps.
-            const std::int32_t steps = std::max(std::abs(to.x - from.x), std::abs(to.y - from.y));
-            for (std::int32_t step = std::min(steps, 1); step <= steps; ++step) {
-                const sim::TilePos centre{from.x + (to.x - from.x) * step / std::max(steps, 1),
-                                          from.y + (to.y - from.y) * step / std::max(steps, 1)};
-                mapdoc::paint(stroke, m_display->world(), brush, kBrushArea, centre, elapsedMs, erase);
-            }
-            m_lastSample = to;
-        } else {
-            m_lastSample.reset(); // no line across what the pointer left out
+        if (step.drag) {
+            m_strokeTool->drag(*m_session, tile, elapsedMs);
         }
-        applyChange(stroke.takeChange());
-        // A release after the window lost focus is made up by the window and ends the stroke all the same.
-        if (!input.isDown(*m_paintButton) || input.focusLost()) {
-            endPaint();
+        if (step.leave) {
+            m_strokeTool->leave();
+        }
+        if (m_strokeTool != nullptr) {
+            applyChange(m_document->openStroke().takeChange());
+        }
+        if (step.release) {
+            endStroke();
+        }
+        if (step.select && m_hover) {
+            m_column->select(*m_session, tile);
         }
     }
 
     void EditorScreen::applyChange(const mapdoc::Change& change) {
+        m_display->mirror(m_document->data(), change);
+        if (m_document->data().map.playerColors != m_teamColors) {
+            uploadTeamColors();
+        }
         if (change.terrain.empty()) {
             return;
         }
-        m_display->mirror(m_document->data(), change);
         const sim::TerrainView terrain = m_display->world().terrainView();
         if (std::int64_t{terrain.width} * terrain.height <= kLiveSettleTiles) {
             m_display->settle();
@@ -333,19 +349,23 @@ namespace kr::game {
         m_context.terrain.update(m_display->world().terrainView(), change.terrain);
     }
 
-    void EditorScreen::endPaint() {
-        if (!m_paintButton) {
+    void EditorScreen::endStroke() {
+        if (m_strokeTool == nullptr) {
             return;
         }
+        m_strokeTool->release(*m_session);
+        applyChange(m_document->openStroke().takeChange());
         m_document->endStroke();
         m_display->settle();
-        m_paintButton.reset();
+        m_strokeTool = nullptr;
+        m_pointer.dropStroke();
     }
 
-    void EditorScreen::cancelPaint() {
+    void EditorScreen::cancelStroke() {
         applyChange(m_document->cancelStroke());
         m_display->settle();
-        m_paintButton.reset();
+        m_strokeTool = nullptr;
+        m_pointer.dropStroke();
     }
 
     void EditorScreen::drawWorld(std::int64_t nowNs) {
@@ -378,10 +398,10 @@ namespace kr::game {
             addWorldDrawList(m_drawList, *sprites);
             sprites->finishFrame();
         }
-        if (m_hover) {
-            const std::vector<sim::TilePos> tiles =
-                mapdoc::brushTiles(terrain, kBrushArea, {m_hover->tileX, m_hover->tileY});
-            m_context.terrain.drawTileOutlines(camera, view, tiles, {1.0F, 1.0F, 1.0F, 1.0F});
+        m_column->drawOnMap(*m_session, m_context.terrain, camera, view);
+        const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
+        if (tool != nullptr && m_hover && m_mapHovered) {
+            tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY});
         }
     }
 

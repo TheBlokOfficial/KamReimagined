@@ -22,6 +22,11 @@
     "eng": "The diagnostic save could not be written.",
     "pol": "Nie udało się utworzyć zapisu diagnostycznego."
   },
+  "10016": { "eng": "Layers", "pol": "Warstwy" },
+  "10017": { "eng": "Problems", "pol": "Problemy" },
+  "10018": { "eng": "Not available yet", "pol": "Jeszcze niedostępne" },
+  "10019": { "eng": "Height", "pol": "Wysokość" },
+  "10020": { "eng": "Try map", "pol": "Test mapy" },
   "10100": { "eng": "Movement", "pol": "Ruch" },
   "10101": { "eng": "Tiles", "pol": "Pola" },
   "10102": { "eng": "Terrain", "pol": "Teren" },
