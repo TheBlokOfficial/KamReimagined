@@ -33,7 +33,8 @@ namespace kr::menu {
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
           m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory, mpMaps, importData,
                   previewRules, chatLog, developerMode),
-          m_mapEditor(m_tree, m_pages[static_cast<std::size_t>(Page::MapEditor)], texts, maps, mpMaps) {
+          m_mapEditor(m_tree, m_pages[static_cast<std::size_t>(Page::MapEditor)], texts, maps, mpMaps,
+                      importData, previewRules) {
         for (const data::LocaleInfo& locale : languages.locales) {
             if (locale.code == languages.current) {
                 m_hostFlagSprite = locale.flagSpriteId;
@@ -88,6 +89,7 @@ namespace kr::menu {
             m_serverList.open(m_tree); // each entry polls afresh
             keyList = m_serverList.list();
         } else if (page == Page::MapEditor) {
+            m_mapEditor.open();
             keyList = m_mapEditor.list();
         }
         m_tree.setKeyList(keyList);
@@ -102,6 +104,9 @@ namespace kr::menu {
         }
         if (m_current == Page::Lobby) {
             return m_lobby.takePreview();
+        }
+        if (m_current == Page::MapEditor) {
+            return m_mapEditor.takePreview();
         }
         return std::nullopt;
     }
@@ -379,7 +384,7 @@ namespace kr::menu {
         case MapEditorAction::Create:
         case MapEditorAction::Load: {
             MenuRequest result = request(MenuRequest::Kind::OpenEditor);
-            result.editor = m_mapEditor.source(m_tree, action);
+            result.editor = m_mapEditor.source(action);
             return result;
         }
         case MapEditorAction::Back:

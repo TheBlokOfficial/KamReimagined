@@ -345,7 +345,14 @@ namespace kr::ui {
     // The state of a radio group (TKMRadioGroup): the captions, one row each over the box's height.
     struct RadioState {
         std::vector<std::string> items;
-        int selected = 0;
+        std::vector<bool> enabled; // per item, shorter = enabled
+        int selected = 0;          // -1 none
+        bool allowUncheck = false;
+
+        [[nodiscard]] bool itemEnabled(int index) const noexcept {
+            const auto i = static_cast<std::size_t>(index);
+            return i >= enabled.size() || enabled[i];
+        }
     };
 
     // One line of a chart: `values` are the samples, evenly spread over the chart's width.
@@ -453,11 +460,18 @@ namespace kr::ui {
         // over it toggles and checkChanges reports. Set the state through Control::value (no report).
         ControlId addCheckbox(Box box, std::string caption, ControlId parent = kNoControl);
 
-        // A radio group: the items stacked in rows of height / count, the mouse release over an item selects
-        // it and `radioChanges` reports a different one. The setters do not report.
+        // A radio group: the items stacked in rows of height / count (row tops rounded, halves to even), the
+        // mouse release over an item selects it and `radioChanges` reports a different one. The setters do
+        // not report.
         ControlId addRadioGroup(Box box, ControlId parent = kNoControl);
         void setRadioItems(ControlId id, std::vector<std::string> items);
+        // -1 selects none; other values are clamped to the items.
         void setRadioSelected(ControlId id, int index);
+        // Lets a click on the selected item clear the selection, reported as index -1. Off by default.
+        void setRadioAllowUncheck(ControlId id, bool allow) { m_radios.at(id).allowUncheck = allow; }
+        // A disabled item is drawn grey and ignores the pointer; disabling the selected one selects none
+        // without a report. `index` must not be negative.
+        void setRadioItemEnabled(ControlId id, int index, bool enabled);
         [[nodiscard]] const std::vector<std::string>& radioItems(ControlId id) const {
             return m_radios.at(id).items;
         }
@@ -678,7 +692,7 @@ namespace kr::ui {
         void drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const;
         // One bevel square with its caption, the look radio items and checkboxes share.
         void drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, int width, bool checked,
-                           const std::string& caption) const;
+                           const std::string& caption, bool enabled) const;
         void drawSwatch(render::UiDrawList& list, const data::Rgb8& color, Box box) const;
         void drawDropdown(render::UiDrawList& list, const Control& c, const DropState& state, Box abs) const;
         void drawChart(render::UiDrawList& list, const ChartState& state, Box abs) const;

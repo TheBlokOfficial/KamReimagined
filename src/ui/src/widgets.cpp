@@ -265,12 +265,46 @@ namespace kr::ui {
         RadioState& state = m_radios.at(id);
         state.items = std::move(items);
         state.selected =
-            ensureRange(state.selected, 0, std::max(static_cast<int>(state.items.size()) - 1, 0));
+            ensureRange(state.selected, -1, std::max(static_cast<int>(state.items.size()) - 1, 0));
     }
 
     void UiTree::setRadioSelected(ControlId id, int index) {
         RadioState& state = m_radios.at(id);
-        state.selected = ensureRange(index, 0, std::max(static_cast<int>(state.items.size()) - 1, 0));
+        state.selected = ensureRange(index, -1, std::max(static_cast<int>(state.items.size()) - 1, 0));
+    }
+
+    void UiTree::setRadioItemEnabled(ControlId id, int index, bool enabled) {
+        RadioState& state = m_radios.at(id);
+        const auto i = static_cast<std::size_t>(index);
+        if (i >= state.enabled.size()) {
+            state.enabled.resize(i + 1, true);
+        }
+        state.enabled[i] = enabled;
+        if (!enabled && state.selected == index) {
+            state.selected = -1;
+        }
+    }
+
+    namespace {
+
+        // Top of row `index` of `count` rows over `height`, halves rounded to even, so a height that does not
+        // divide evenly spreads its spare pixels over the group instead of leaving them under the last row.
+        int radioRowTop(int index, int count, int height) {
+            const int scaled = index * height;
+            const int top = scaled / count;
+            const int twice = 2 * (scaled % count);
+            return twice > count || (twice == count && top % 2 != 0) ? top + 1 : top;
+        }
+
+        // The row holding `localY`, the first or last one outside the rows.
+        int radioRowAt(int localY, int count, int height) {
+            int row = 0;
+            while (row + 1 < count && radioRowTop(row + 1, count, height) <= localY) {
+                ++row;
+            }
+            return row;
+        }
+
     }
 
     ControlId UiTree::addDropdown(Box box, ControlId parent) {
@@ -753,15 +787,21 @@ namespace kr::ui {
             if (input.wasReleased(button)) {
                 if (m_hovered == m_pressed && clickable(m_pressed) &&
                     m_controls[m_pressed].kind == ControlKind::Radio) {
-                    // The release picks the item; a click on the selected one changes nothing.
+                    // The release picks the item; a click on the selected one changes nothing unless the
+                    // group lets it be unchecked.
                     RadioState& radio = m_radios.at(m_pressed);
                     const int count = static_cast<int>(radio.items.size());
                     const Box abs = absoluteBox(m_pressed);
                     if (count > 0 && abs.height >= count) {
-                        const int index = std::min((pointerY - abs.y) / (abs.height / count), count - 1);
-                        if (index != radio.selected) {
-                            radio.selected = index;
-                            result.radioChanges.push_back({m_pressed, index});
+                        int index = radioRowAt(pointerY - abs.y, count, abs.height);
+                        if (radio.itemEnabled(index)) {
+                            if (index == radio.selected && radio.allowUncheck) {
+                                index = -1;
+                            }
+                            if (index != radio.selected) {
+                                radio.selected = index;
+                                result.radioChanges.push_back({m_pressed, index});
+                            }
                         }
                     }
                 } else if (m_hovered == m_pressed && clickable(m_pressed) &&
@@ -1121,20 +1161,28 @@ namespace kr::ui {
                            Box abs) const {
         const int count = static_cast<int>(state.items.size());
         for (int i = 0; i < count; ++i) {
-            drawCheckItem(list, c, abs.x, abs.y + i * (abs.height / count), abs.width, i == state.selected,
-                          state.items[static_cast<std::size_t>(i)]);
+            drawCheckItem(list, c, abs.x, abs.y + radioRowTop(i, count, abs.height), abs.width,
+                          i == state.selected, state.items[static_cast<std::size_t>(i)],
+                          c.enabled && state.itemEnabled(i));
         }
     }
 
-    // Remake's TKMRadioGroup hits only the text: an item reaches from the box's left edge to the end of its
-    // caption (the check square included). Without a font the whole row counts.
+    // An item is hit only on its text, so a click beside a short caption does nothing: from the box's left
+    // edge to the end of the caption (the check square included). Without a font the whole row counts. A
+    // disabled item is never hit.
     bool UiTree::radioContains(const Control& c, const RadioState& state, Box abs, int x, int y) const {
         const int count = static_cast<int>(state.items.size());
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
-        if (count <= 0 || abs.height < count || source.font == nullptr) {
+        if (count <= 0 || abs.height < count) {
             return true;
         }
-        const int index = std::min((y - abs.y) / (abs.height / count), count - 1);
+        const int index = radioRowAt(y - abs.y, count, abs.height);
+        if (!state.itemEnabled(index)) {
+            return false;
+        }
+        if (source.font == nullptr) {
+            return true;
+        }
         const int checkSize = measureText(*source.font, source.atlasSet, "x").height + 1;
         const int textWidth =
             measureText(*source.font, source.atlasSet, state.items[static_cast<std::size_t>(index)]).width;
@@ -1142,13 +1190,13 @@ namespace kr::ui {
     }
 
     void UiTree::drawCheckbox(render::UiDrawList& list, const Control& c, Box abs) const {
-        drawCheckItem(list, c, abs.x, abs.y, abs.width, c.value != 0, c.text);
+        drawCheckItem(list, c, abs.x, abs.y, abs.width, c.value != 0, c.text, c.enabled);
     }
 
     // `width` is the item's box; the caption wraps to what is left of it when the control asks
     // (Control::wrap).
     void UiTree::drawCheckItem(render::UiDrawList& list, const Control& c, int x, int y, int width,
-                               bool checked, const std::string& caption) const {
+                               bool checked, const std::string& caption, bool enabled) const {
         const UiFont& source = m_assets.fonts[static_cast<std::size_t>(c.font)];
         const int markHeight =
             source.font != nullptr ? measureText(*source.font, source.atlasSet, "x").height : 0;
@@ -1159,13 +1207,13 @@ namespace kr::ui {
         if (checked) {
             options.align = TextAlign::Center;
             options.boxWidth = side;
-            options.defaultColor = c.enabled ? kWhite : kLabelDisabled;
+            options.defaultColor = enabled ? kWhite : kLabelDisabled;
             drawText(list, c.font, "x", x, y + (side - markHeight) / 2, options);
         }
         options = {};
         options.boxWidth = width - checkSize;
         options.wrap = c.wrap;
-        options.defaultColor = c.enabled ? c.textColor : kLabelDisabled;
+        options.defaultColor = enabled ? c.textColor : kLabelDisabled;
         drawText(list, c.font, caption, x + checkSize, y, options);
     }
 
