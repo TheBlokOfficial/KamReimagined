@@ -178,7 +178,10 @@ namespace kr::menu {
             tree.addMemo({0, kTypeY, kInfoBox.width, kMemoHeight}, ui::FontId::Game, m_info, kMemoRowHeight);
         m_readme = tree.addMenuButton({0, kReadmeY, kInfoBox.width, 25}, texts.text(825), m_info);
         tree.control(m_readme).enabled = false; // there is no PDF viewer
-        tree.control(m_info).visible = false;
+        // Empty until a map is selected, the frames around them staying.
+        tree.control(m_previewView).visible = false;
+        tree.control(m_type).visible = false;
+        tree.control(m_readme).visible = false;
 
         for (std::size_t kind = 0; kind < kKindCount; ++kind) {
             m_order[kind].resize(m_entries[kind].size());
@@ -227,11 +230,12 @@ namespace kr::menu {
         list.sortColumn = m_sortColumn;
         list.sortDescending = !m_sortReversed; // the first click on a column shows the arrow pointing down
         const std::vector<std::uint32_t> colors(list.columns.size(), kRowColor);
-        int selected = ui::kNoListKey;
+        const int current = m_shown.first == m_filter.kind ? m_shown.second : ui::kNoListKey;
+        int remembered = ui::kNoListKey;
         for (const int index : m_order[kind]) {
             const content::MapEntry& entry = entries[static_cast<std::size_t>(index)];
             if (entry.name == m_selected[kind]) {
-                selected = index;
+                remembered = index;
             }
             if (!passesEditorFilter(entry, m_filter)) {
                 continue;
@@ -244,7 +248,12 @@ namespace kr::menu {
                         {tree.guiMain(star), tree.gui(entry.fightMode ? kFightIcon : kBuildIcon)}, {},
                         colors);
         }
-        list.setSelectedKey(selected);
+        // The map on show stays while listed. A page or a list kind with none yet opens on the remembered
+        // one; otherwise, and when that one is not listed either, on the first.
+        list.setSelectedKey(current != ui::kNoListKey ? current : remembered);
+        if (list.selectedRow() < 0 && !list.rows().empty()) {
+            list.setSelectedKey(list.rows().front().key);
+        }
         if (!keepScroll) {
             list.topRow = 0;
             if (list.selectedRow() >= 0) {
@@ -258,7 +267,6 @@ namespace kr::menu {
         const ui::ColumnListState& list = tree.columnList(m_list);
         const int selected = list.selectedRow() >= 0 ? list.selectedKey() : ui::kNoListKey;
         tree.control(m_load).enabled = selected != ui::kNoListKey;
-        tree.control(m_info).visible = selected != ui::kNoListKey;
         // Reading and rendering a map takes too long to repeat for the one already shown.
         const std::pair<int, int> shown{m_filter.kind, selected};
         if (shown == m_shown) {
@@ -268,6 +276,12 @@ namespace kr::menu {
         m_preview = {};
         m_previewPending = false;
         if (selected == ui::kNoListKey) {
+            tree.control(m_previewView).visible = false;
+            tree.control(m_type).visible = false;
+            tree.control(m_readme).visible = false;
+            ui::Box& memo = tree.control(m_description).box;
+            memo.y = kTypeY;
+            memo.height = kMemoHeight;
             tree.setMemoText(m_description, {});
             return;
         }
@@ -323,6 +337,20 @@ namespace kr::menu {
         m_preview = std::move(preview.image);
         m_previewPending = true;
         tree.control(m_previewView).visible = true;
+    }
+
+    void MapEditorPage::open(ui::UiTree& tree) {
+        m_previewPending = !m_preview.rgba.empty();
+        m_listKeysOff = false;
+        ui::ColumnListState& list = tree.columnList(m_list);
+        if (list.selectedRow() >= 0) {
+            list.scrollIntoView(list.selectedRow(), tree.control(m_list).box.height);
+        }
+    }
+
+    void MapEditorPage::rememberShown() {
+        const auto kind = static_cast<std::size_t>(m_shown.first);
+        m_selected[kind] = m_entries[kind][static_cast<std::size_t>(m_shown.second)].name;
     }
 
     std::optional<content::MapPreviewImage> MapEditorPage::takePreview() {
@@ -445,6 +473,7 @@ namespace kr::menu {
         }
         for (const ui::UiListActivate& activate : update.activations) {
             if (activate.control == m_list && tree.control(m_load).enabled) {
+                rememberShown();
                 return MapEditorAction::Load;
             }
         }
@@ -456,6 +485,7 @@ namespace kr::menu {
                 return MapEditorAction::Create;
             }
             if (click.control == m_load) {
+                rememberShown();
                 return MapEditorAction::Load;
             }
             if (click.control == m_back) {

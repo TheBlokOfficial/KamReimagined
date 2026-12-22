@@ -77,7 +77,7 @@ namespace kr::menu {
         m_current = page;
         ui::ControlId keyList = ui::kNoControl;
         if (page == Page::SingleMap) {
-            m_singleMap.open();
+            m_singleMap.open(m_tree);
             keyList = m_singleMap.list();
         } else if (page == Page::Load) {
             m_load.open(m_tree); // a fresh scan on every opening
@@ -89,7 +89,7 @@ namespace kr::menu {
             m_serverList.open(m_tree); // each entry polls afresh
             keyList = m_serverList.list();
         } else if (page == Page::MapEditor) {
-            m_mapEditor.open();
+            m_mapEditor.open(m_tree);
             keyList = m_mapEditor.list();
         }
         m_tree.setKeyList(keyList);

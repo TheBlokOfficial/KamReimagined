@@ -21,7 +21,8 @@ namespace kr::menu {
 
     // The single map page: a map-type radio filter and the map names in a scrolling column list on the right,
     // the selected map's title and description on the left, Start enabled only with a selection and Back to
-    // the single player page.
+    // the single player page. A map is selected whenever the list shows one: the one remembered for the map
+    // type, else the first. Only a map the player picks or starts is remembered.
     class SingleMapPage {
     public:
         // `previewRules` are what the map preview needs to read a .dat (copied).
@@ -50,9 +51,9 @@ namespace kr::menu {
         // The "Dynamic fog" checkbox (ADR-0029); reset to the map type's default when a map is selected.
         [[nodiscard]] bool selectedDynamicFog() const noexcept { return m_fogDynamic; }
 
-        // Request the selected map's preview when the page is opened and the shared image may have been
-        // replaced.
-        void open() noexcept { m_previewPending = !m_preview.rgba.empty(); }
+        // Call when the page is shown: scrolls the selected map into view and requests its preview again, as
+        // the shared image may have been replaced.
+        void open(ui::UiTree& tree);
 
         // Copies the preview once per update or opening, at one pixel per tile, with its location markers.
         // Returns empty when the view is hidden or the image has already been sent for this update.
@@ -78,8 +79,12 @@ namespace kr::menu {
         // key.
         void sortBy(ui::UiTree& tree, int column);
         void refill(ui::UiTree& tree);
-        // Selects the map remembered for the chosen radio, if listed, and shows it.
+        // Fills the list for the chosen radio, selects the map remembered for it, else the first, and shows
+        // it.
         void restoreSelection(ui::UiTree& tree);
+        void scrollToSelection(ui::UiTree& tree);
+        // Makes the selected map the remembered one of the chosen radio. Needs a selection.
+        void rememberSelected();
         void showSelection(ui::UiTree& tree);
 
         std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
