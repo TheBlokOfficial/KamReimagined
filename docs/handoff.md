@@ -5,8 +5,8 @@ and [gizmo.md](design/gizmo.md) are written but not reviewed and have no ADRs (q
 
 **Traps.**
 
-- The weekly limit stood at 87% on 22 December and resets on 24 December at 21:00. Run few agents at once before that;
-  the owner asked for calm work, not a crowd.
+- Pace: a fresh 5-hour budget and no hurry; work steadily and efficiently, without a crowd of agents. The weekly limit
+  (87% on 22 December, resets on 24 December at 21:00) may end sooner than the 5 hours.
 - The designs contradict each other or older notes; the review settles these:
   - where mine sites are derived: `content` (editor and format notes) or `sim` on every kind change (`edit-gaps.md`);
   - Try from a scratch copy (editor note) or only a saved map, and Resize in the menu ([screen-contract.md](design/screen-contract.md) section 8);
