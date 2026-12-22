@@ -146,7 +146,10 @@ namespace kr::mapdoc {
                                  .alliances = {},
                                  .houseLocks = {},
                                  .fields = {}};
-        return EditorDocument(content::MapDocument{.map = std::move(map)}, rules);
+        // Playable alone, so a test match on it has the goals of a single map.
+        content::MapDocument document{.map = std::move(map)};
+        document.meta.playableAsSp = true;
+        return EditorDocument(std::move(document), rules);
     }
 
     Stroke& EditorDocument::beginStroke() {

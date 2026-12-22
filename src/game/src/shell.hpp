@@ -262,6 +262,7 @@ namespace kr::game {
         std::unique_ptr<MatchScreen> m_pendingMatch;
         // The built match, in m_pendingMatch or on the stack; not owning, null without one.
         MatchScreen* m_match = nullptr;
+        bool m_editorWithoutMap = false; // the editor last made could not read its map
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;

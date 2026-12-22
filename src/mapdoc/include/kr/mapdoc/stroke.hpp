@@ -51,6 +51,7 @@ namespace kr::mapdoc {
     struct Edit {
         std::vector<VertexChange> vertices;
         std::vector<TileChange> tiles;
+        std::uint64_t state = 0; // names the map's content after this step; the history sets it
     };
 
     // One thing placed on a map.

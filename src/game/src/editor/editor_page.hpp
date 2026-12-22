@@ -10,6 +10,7 @@
 #include <kr/ui/widgets.hpp>
 
 #include <cstdint>
+#include <string>
 
 namespace kr::game {
 
@@ -24,6 +25,7 @@ namespace kr::game {
         platform::FramebufferSize logical; // the window in UI pixels
         int uiScale;                       // percent
         std::int64_t nowNs;
+        const platform::Input& keys; // with the keys a focused text field takes
     };
 
     // What a page asks of the editor's screen.
@@ -31,10 +33,12 @@ namespace kr::game {
         enum class Kind : std::uint8_t {
             Try,  // play the map
             Quit, // leave the editor
-            Open  // edit `source` instead of the map that is open
+            Open, // edit `source` instead of the map that is open
+            Save  // write the map: to `name` as a new one, or where it came from when `name` is empty
         };
         Kind kind = Kind::Quit;
-        menu::EditorSource source;
+        menu::EditorSource source = {};
+        std::string name = {};
     };
 
     // The outline around the chosen tab or tool of the column.
