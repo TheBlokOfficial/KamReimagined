@@ -130,6 +130,12 @@ that a kind stroke removes a deposit whose ground it replaces.
 | House, road, field | `sim::checkHousePlan` / `sim::canPlanField` with the base class `sim::BuildQueryInputs` (live, everything revealed, no plans) on a display world with all house types released, no unit on it |
 | Unit, group | walkable and free (`insertUnit` checks only that the tile is free) |
 
+**A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
+mountain kind or a deposit keeps the ground kind and height under it; painting a ground kind over a mountain replaces
+both. A height brush on a mountain moves the mountain only, elsewhere the ground. Erasing a mountain shows its ground
+again, and changing barren rock into stone needs no height work. A3 brings this to the kind and height brushes, because
+the two layers arrive with F5.
+
 **Mine sites are recomputed around every vertex whose kind a stroke changes** with `content::mineSiteFromCorners`
 ([map-format.md](map-format.md) "Mine sites"), because a kind write clears them. A usable site is a south-facing
 mountain foot: both top corners of the tile iron or iron mount (gold likewise) and both bottom corners roadable kinds.
@@ -197,7 +203,7 @@ namespace kr::mapdoc {
 
     // Records one press-to-release. The only way to write the document. Keeps the first old value per
     // vertex or tile and the fraction of slow height painting; keeps `ground` equal to the kind and
-    // `target` to the height wherever no deposit holds them apart.
+    // `target` to the height wherever no mountain stands on the ground.
     class Stroke {
     public:
         [[nodiscard]] const content::MapDocument& data() const noexcept;
@@ -452,7 +458,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S2 | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera; the left column with tabs and `EditorPage` / `MapTool`; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/{side_column,try_map}.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 900/450 | S1, F3a |
 | A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2, F7 |
 | A2 | Height brushes | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
-| A3 | Deposit brush; tree and object controls; `ground` and `target` in the stroke; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
+| A3 | Deposit brush; tree and object controls; `ground` and `target` in the stroke and in the kind and height brushes, erasing a mountain; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2, B3 |

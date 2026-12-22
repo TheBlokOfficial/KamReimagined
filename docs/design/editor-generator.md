@@ -21,6 +21,8 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
 - Sim state (saved and hashed) gets the ground kind under a deposit and the target vertex heights once the mountain is
   gone; the editor and the generator set them, mining only reveals them.
 - The full layer stack lives only in the map file and the editor.
+- A mountain of any type, barren rock included, has a height of its own over the ground, and the map keeps the ground
+  under it (2026-12-22, [ADR-0058](../decisions/0058-ground-under-every-mountain.md)).
 - Remake maps: the importer derives both once with today's rule (neighbours, grass as fallback), so the sim has one
   path. Open: whether the derived target heights reproduce today's per-stone flattening or a simpler rule.
 

@@ -1,6 +1,7 @@
 # ADR-0055: Own map format and the terrain layers `ground` and `target`
 
 - **Status:** Accepted (2026-12-22)
+- **Changed by:** ADR-0058
 - **Date:** 2026-12-22
 - **Decided by:** orchestrator; storing the two layers in the simulation was decided by the user (2026-12-21)
 
