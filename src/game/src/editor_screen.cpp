@@ -410,6 +410,9 @@ namespace kr::game {
         m_hover = point ? render::pickTerrain(m_display->world().terrainView(), m_camera.terrainCamera(),
                                               m_mapRect.size, *point)
                         : std::nullopt;
+        if (m_hover) {
+            m_session->vertex = {m_hover->vertexX, m_hover->vertexY};
+        }
     }
 
     void EditorScreen::refreshReadout() {

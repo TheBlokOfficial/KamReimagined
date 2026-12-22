@@ -446,10 +446,12 @@ void main() {
                                               std::span<const data::RxxSprite> houses,
                                               std::span<const data::RxxSprite> guiMain,
                                               std::span<const data::RxxSprite> campaignImages,
+                                              std::span<const data::RxxSprite> pictures,
                                               std::int32_t pageSize) {
         UiRendererCreateResult result;
         const std::vector<data::RxxSprite> flags = uiFlagSprites(houses);
-        const std::array<std::span<const data::RxxSprite>, 4> archives{gui, flags, guiMain, campaignImages};
+        const std::array<std::span<const data::RxxSprite>, 5> archives{gui, flags, guiMain, campaignImages,
+                                                                       pictures};
         std::vector<const data::RxxSprite*> sprites;
         for (const std::span<const data::RxxSprite> archive : archives) {
             for (const data::RxxSprite& sprite : archive) {
@@ -501,7 +503,7 @@ void main() {
 
         impl->atlas = uploadSpritePages(sprites, layout);
         impl->layout = std::move(layout);
-        impl->map.emplace(gui.size(), guiMain.size(), campaignImages.size());
+        impl->map.emplace(gui.size(), guiMain.size(), campaignImages.size(), pictures.size());
         result.renderer.emplace(UiRenderer(std::move(impl)));
         return result;
     }
@@ -511,6 +513,22 @@ void main() {
     UiRenderer::UiRenderer(UiRenderer&& other) noexcept = default;
     UiRenderer& UiRenderer::operator=(UiRenderer&& other) noexcept = default;
     UiRenderer::~UiRenderer() = default;
+
+    void UiRenderer::setPicture(std::size_t index, const data::RxxSprite& sprite) {
+        const UiSpriteId slot = m_impl->map->picture(index);
+        if (slot >= m_impl->layout.entries.size()) {
+            return;
+        }
+        const SpriteAtlasEntry& entry = m_impl->layout.entries[slot];
+        if (entry.width == 0 || sprite.width != entry.width || sprite.height != entry.height ||
+            sprite.rgba.size() != std::size_t{entry.width} * entry.height * 4) {
+            return;
+        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTextureSubImage3D(m_impl->atlas.atlas.get(), 0, entry.x, entry.y, entry.page, entry.width,
+                            entry.height, 1, GL_RGBA, GL_UNSIGNED_BYTE, sprite.rgba.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    }
 
     const UiAtlasMap& UiRenderer::atlas() const noexcept {
         return *m_impl->map;

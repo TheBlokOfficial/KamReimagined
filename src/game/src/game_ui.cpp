@@ -5,6 +5,7 @@
 #include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/game/panel_layout.hpp>
+#include <kr/sim/terrain_kind.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,17 @@ namespace kr::game {
 
         constexpr std::array<std::string_view, ui::kFontCount> kFontFileNames{
             "outline", "grey", "metal", "game", "mini", "antiqua", "arial"};
+
+        // One blank tile per terrain kind: the tileset is read after the UI is built, but the atlas is laid
+        // out once.
+        std::vector<data::RxxSprite> blankTerrainPictures() {
+            data::RxxSprite blank;
+            blank.present = true;
+            blank.width = render::kTileTexels;
+            blank.height = render::kTileTexels;
+            blank.rgba.resize(std::size_t{render::kTileTexels} * render::kTileTexels * 4);
+            return std::vector<data::RxxSprite>(sim::kTerrainKindCount, blank);
+        }
 
         void warnNoUi(core::Logger& log, const std::filesystem::path& path, const std::string& reason) {
             log.log(core::LogLevel::Warning, "cannot load '{}': {}; the game starts without UI",
@@ -179,7 +191,7 @@ namespace kr::game {
             ui::UiAssets result;
             result.atlas = atlas;
             result.spriteSizes = ui::spriteSizesOf(assets.gui, render::uiFlagSprites(houses), assets.guiMain,
-                                                   assets.campaigns);
+                                                   assets.campaigns, blankTerrainPictures());
             std::uint32_t firstPage = 0;
             for (std::size_t i = 0; i < ui::kFontCount; ++i) {
                 const bool tinted = i == static_cast<std::size_t>(ui::FontId::Game) ||
@@ -216,12 +228,24 @@ namespace kr::game {
 
     std::optional<GameUi> GameUi::create(UiFiles assets, std::span<const data::RxxSprite> houses,
                                          core::Logger& log) {
-        auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain, assets.campaigns);
+        auto renderer = render::UiRenderer::create(assets.gui, houses, assets.guiMain, assets.campaigns,
+                                                   blankTerrainPictures());
         if (!renderer.ok()) {
             log.log(core::LogLevel::Warning, "{}; the game starts without UI", renderer.error);
             return std::nullopt;
         }
         return GameUi(std::move(*renderer.renderer), std::move(assets), houses);
+    }
+
+    void GameUi::setTerrainPictures(std::span<const data::TerrainBaseTile> baseTiles,
+                                    std::span<const data::RxxSprite> tileset) {
+        for (std::size_t kind = 0; kind < baseTiles.size(); ++kind) {
+            const std::int32_t index = baseTiles[kind].tileId + 1; // sprite indices are 1-based
+            const auto sprite = std::ranges::find(tileset, index, &data::RxxSprite::index);
+            if (sprite != tileset.end()) {
+                m_renderer.setPicture(kind, *sprite);
+            }
+        }
     }
 
     void GameUi::draw(render::Viewport framebuffer, const std::optional<MarchImage>& march,
