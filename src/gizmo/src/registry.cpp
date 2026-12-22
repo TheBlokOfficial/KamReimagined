@@ -143,14 +143,16 @@ namespace kr::gizmo {
 
     render::Rgba8 composeMinimapTile(const Registry& registry, const Source& source, sim::TilePos tile) {
         const Needs available = availableIn(source);
-        render::Rgba8 colour;
+        const Layer* shown = nullptr;
         for (std::size_t i = 0; i < registry.m_layers.size(); ++i) {
             const Layer& layer = *registry.m_layers[i];
-            if (registry.m_enabled[i] && layer.info().minimap && takesPart(layer, available)) {
-                colour = over(layer.tileColour(source, tile), colour);
+            const std::uint8_t rank = layer.info().minimapRank;
+            if (registry.m_enabled[i] && rank != 0 && takesPart(layer, available) &&
+                (shown == nullptr || rank < shown->info().minimapRank)) {
+                shown = &layer;
             }
         }
-        return colour;
+        return shown == nullptr ? render::Rgba8{} : shown->minimapColour(source, tile);
     }
 
 }

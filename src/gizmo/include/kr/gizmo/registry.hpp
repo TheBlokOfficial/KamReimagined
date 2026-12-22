@@ -55,7 +55,9 @@ namespace kr::gizmo {
     [[nodiscard]] render::Rgba8 composeTile(const Registry& registry, const Source& source,
                                             sim::TilePos tile);
 
-    // composeTile of the layers that belong on a minimap (LayerInfo::minimap) alone.
+    // The minimapColour of one layer alone, because several would mix into colours that say nothing: of the
+    // enabled layers that belong on a minimap, the one with the lowest LayerInfo::minimapRank, the first
+    // added among equals. a == 0 where that layer marks nothing.
     [[nodiscard]] render::Rgba8 composeMinimapTile(const Registry& registry, const Source& source,
                                                    sim::TilePos tile);
 

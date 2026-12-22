@@ -93,9 +93,10 @@ namespace kr::gizmo {
     using Needs = std::uint8_t;
     inline constexpr Needs kNeedsTerrain = 1, kNeedsPassability = 2, kNeedsWorld = 4;
     inline constexpr Needs kNeedsAi = 8;                // added by G6
-    struct LegendEntry { std::uint32_t name; render::Rgba8 colour; };   // text id; 0: a step of a colour scale
+    enum class Swatch : std::uint8_t { Fill, Hatch, Outline };          // how a colour lies on a tile
+    struct LegendEntry { std::uint32_t name; render::Rgba8 colour; Swatch swatch; };   // text id; 0: unnamed step of a row
     struct LayerInfo { std::string_view id; std::uint32_t name, group;   // text ids
-                       Needs needs; bool minimap; std::span<const LegendEntry> legend; };
+                       Needs needs; std::uint8_t minimapRank; std::span<const LegendEntry> legend; };
     [[nodiscard]] constexpr int zoomBand(float pixelsPerTile) noexcept;   // same primitives within a band
 
     class Layer {
@@ -103,6 +104,7 @@ namespace kr::gizmo {
         virtual ~Layer() = default;
         [[nodiscard]] virtual const LayerInfo& info() const noexcept = 0;
         [[nodiscard]] virtual render::Rgba8 tileColour(const Source&, sim::TilePos) const;   // a == 0: none
+        [[nodiscard]] virtual render::Rgba8 minimapColour(const Source&, sim::TilePos) const;   // default: tileColour
         virtual void primitives(const Source&, const render::TileRect& visible, float pixelsPerTile,
                                 render::MapDrawList& out) const;
     };
@@ -130,14 +132,15 @@ hosts; rejected: a layer list per host, which would drift. Grid lines are droppe
 
 The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`, `walk_areas` (areas of walking units),
 `diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`,
-`steepness`. All tile fields belong on the minimap; diagonals, grid and kind do not.
+`steepness`. Every layer that marks whole tiles belongs on the minimap; diagonals, grid and kind do not.
 
 | Layers | Data | Drawn as |
 |---|---|---|
 | Passability (5 types), walk areas, diagonal blocks | `PassabilityCache` | field, marks |
-| Locks, overlays, base override, deposit, mine sites | `Terrain` | field |
+| Locks, overlays, base override, deposit | `Terrain` | field |
+| Mine sites | `Terrain` | tile outlines |
 | Grid, height, kind | `Terrain` vertex data | lines; field (mean of corners); vertex marks |
-| Steepness (walk, house), slice A4 of [editor.md](editor.md) | `Terrain` heights with `sim::slopeBelow` | field |
+| Steepness (too steep for a house), slice A4 of [editor.md](editor.md) | `Terrain` heights with `sim::slopeBelow` | hatching |
 | Routes | `World::units()`, `Unit::next`, `WalkAction::route` and `routeIndex` | lines |
 | Occupancy, jam, unit state | `World::occupancy()`, `vertexOccupancy()`, `jamAt`, `Unit::action` and `task` | field, labels |
 | AI defence and attacks | `ClassicController::setup`, `positionGroups`, `attacksFired` | marks, labels |
@@ -183,9 +186,12 @@ match; the editor's are in [editor.md](editor.md#input).
   `kCommandLineUsage`; new `ApplicationOptions` members hold the flag and the ids. An unknown id is a warning.
 - **Drawing** in `GameSession::draw`: `drawGround` after `TerrainRenderer::draw`, `drawTop` after the tile outlines and
   before the hover highlight. Labels are projected per frame and drawn with the UI glyphs.
-- **Minimap**: field only, for layers with `LayerInfo::minimap`. `Minimap::rebuild` gains an optional per-tile tint
-  callback applied after `paintObjects`, and `MinimapRebuildKey` gains the registry revision (it already refreshes every
-  10 ticks).
+- **Minimap**: one layer alone tints it, because several mix into colours that say nothing: of the enabled layers with a
+  `LayerInfo::minimapRank`, the one with the lowest rank, sparse layers first (mine sites, deposits, reserved, roads and
+  digging, fixed look, passability, steepness, the other passability types, connected areas, height). Each tile takes the
+  layer's `minimapColour`, so stripes and frames become a plain colour. `Minimap::rebuild` gains an optional per-tile
+  tint callback applied after `paintObjects`, and `MinimapRebuildKey` gains the registry revision (it already refreshes
+  every 10 ticks).
 
 ## Never in multiplayer
 
@@ -231,19 +237,30 @@ nothing:
 
 - 170 UI pixels wide with 8 px inside the frame; captions and legends are in the light grey font, and names are short
   enough to fit it in English and Polish.
-- A legend is shown only for an enabled layer, on rows of its own: small squares in the layer's colours with plain
-  labels, in two columns where the names fit. Height is one colour scale between "low" and "high".
+- A legend is shown only for an enabled layer, on rows of its own: small squares in the layer's colours, drawn the way
+  the layer marks a tile (filled, striped, framed), with plain labels, in two columns where the names fit. Height is one
+  colour scale between "low" and "high"; connected areas are a row of their colours and one word.
 - Groups fold on a click of their heading, and only those with an enabled layer start open.
 - Passability tints only what is blocked: a green tint does not show on grass and says nothing.
-- Steepness is light enough for the terrain to stay readable under it; kind marks are small and the sand family is
-  pink, apart from the yellow ground.
+- Layers that lie on the same tile differ in the way they mark it, not only in hue, which also serves colour-blind eyes:
+
+  | Layer | Mark | Colours |
+  |---|---|---|
+  | Passability | tint | red: no way through; no other layer of the editor uses red or orange |
+  | Connected areas | lighter tint | cyan, blue, yellow, white, violet, magenta, repeating |
+  | Steepness | diagonal stripes | white: no house |
+  | Mine sites | frame inside the tile, dark rim | blue: iron, yellow: gold, magenta: both |
+  | Grid | lines on the tile edges | black |
+
+- Kind marks are small and the sand family is pink, apart from the yellow ground.
 - The match's box is the same widget.
 - Names, group titles and legends are own texts in English and Polish and follow the game's language.
-**Layers in the editor (C3b).** The editor's box offers only what helps to make a map, as one short list without groups:
-Grid, Height, Ground, Steepness, Deposits, Mine sites, People and Connected areas. The other layers (Wolves, Fish,
-Crabs, Roads only, Blocked corners, Reserved, Roads and digging, Fixed look) serve finding faults in the game and stay in
-the match's box behind `--gizmo`. Which host shows a layer is a property of the layer (`LayerInfo::editorRank`), not a
+**Layers in the editor (C3b).** A layer earns its place in the editor's box when the map cannot show the thing. The box
+is one short list without groups: Passability, Connected areas, Steepness, Mine sites and Grid. Height, Ground and
+Deposits are seen in the terrain picture itself; they and the other layers (Wolves, Fish, Crabs, Roads only, Blocked
+corners, Reserved, Roads and digging, Fixed look) stay in the match's box behind `--gizmo`. A remembered layer the box
+does not offer is not switched on. Which host shows a layer is a property of the layer (`LayerInfo::editorRank`), not a
 list in the host.
 
-**Open in the box.** The Ground layer can draw purple marks that its legend does not name, and in the match's box a
+**Open in the box.** In the match's box the Ground layer can draw purple marks that its legend does not name, and a
 legend's last row sits close to the next checkbox. Folding by a click on a heading was not tried with a mouse.

@@ -16,12 +16,19 @@ namespace kr::gizmo {
         // Only the blocked tiles are tinted: they are the few, and a tint of the others would hide the ground
         // and say nothing.
         constexpr render::Rgba8 kImpassableColour{220, 40, 40, 110};
+        constexpr std::array<LegendEntry, 1> kImpassableLegend{{{data::kTextGizmoNoWalk, kImpassableColour}}};
 
         class PassabilityLayer final : public Layer {
         public:
             PassabilityLayer(std::string_view id, std::uint32_t name, sim::Passability passability,
-                             std::uint8_t editorRank) noexcept
-                : m_info{id, name, data::kTextGizmoMovement, kNeedsPassability, true, {}, editorRank},
+                             std::uint8_t minimapRank, std::uint8_t editorRank) noexcept
+                : m_info{id,
+                         name,
+                         data::kTextGizmoMovement,
+                         kNeedsPassability,
+                         minimapRank,
+                         kImpassableLegend,
+                         editorRank},
                   m_passability(passability) {}
 
             [[nodiscard]] const LayerInfo& info() const noexcept override { return m_info; }
@@ -39,15 +46,23 @@ namespace kr::gizmo {
             sim::Passability m_passability;
         };
 
-        // Repeats after eight areas: neighbouring ids rarely touch, and any two that differ are apart.
-        constexpr std::array<render::Rgba8, 8> kAreaColours{{{230, 0, 200, 130},
-                                                             {0, 200, 230, 130},
-                                                             {255, 140, 0, 130},
-                                                             {130, 60, 230, 130},
-                                                             {255, 230, 0, 130},
-                                                             {0, 90, 255, 130},
-                                                             {220, 30, 30, 130},
-                                                             {0, 110, 110, 150}}};
+        // Repeats after six areas: neighbouring ids rarely touch, and any two that differ are apart.
+        // No red or orange, which would read as blocked ground. The first ids take most of a map, so magenta,
+        // coral over sand, comes last.
+        constexpr std::array<render::Rgba8, 6> kAreaColours{{{0, 220, 230, 70},
+                                                             {0, 90, 255, 80},
+                                                             {255, 230, 0, 80},
+                                                             {255, 255, 255, 80},
+                                                             {130, 60, 230, 80},
+                                                             {230, 0, 200, 80}}};
+
+        // One unnamed square per colour, then what they all mean.
+        constexpr std::array<LegendEntry, 6> kAreaLegend{{{0, kAreaColours[0]},
+                                                          {0, kAreaColours[1]},
+                                                          {0, kAreaColours[2]},
+                                                          {0, kAreaColours[3]},
+                                                          {0, kAreaColours[4]},
+                                                          {data::kTextGizmoSeparate, kAreaColours[5]}}};
 
         class WalkAreaLayer final : public Layer {
         public:
@@ -68,9 +83,9 @@ namespace kr::gizmo {
                              data::kTextGizmoAreas,
                              data::kTextGizmoMovement,
                              kNeedsPassability,
-                             true,
-                             {},
-                             8};
+                             12,
+                             kAreaLegend,
+                             2};
         };
 
         // A mark on every vertex that no unit may step diagonally across.
@@ -98,21 +113,21 @@ namespace kr::gizmo {
 
         private:
             LayerInfo m_info{"passability.diagonals", data::kTextGizmoCorners, data::kTextGizmoMovement,
-                             kNeedsPassability, false};
+                             kNeedsPassability};
         };
 
     }
 
     void addPassabilityLayers(Registry& registry) {
         const auto add = [&registry](std::string_view id, std::uint32_t name, sim::Passability passability,
-                                     std::uint8_t editorRank = 0) {
-            registry.add(std::make_unique<PassabilityLayer>(id, name, passability, editorRank));
+                                     std::uint8_t minimapRank, std::uint8_t editorRank = 0) {
+            registry.add(std::make_unique<PassabilityLayer>(id, name, passability, minimapRank, editorRank));
         };
-        add("passability.walk", data::kTextGizmoPeople, sim::Passability::Walk, 7);
-        add("passability.wolf", data::kTextGizmoWolves, sim::Passability::Wolf);
-        add("passability.fish", data::kTextGizmoFish, sim::Passability::Fish);
-        add("passability.crab", data::kTextGizmoCrabs, sim::Passability::Crab);
-        add("passability.walk_road", data::kTextGizmoRoadsOnly, sim::Passability::WalkRoad);
+        add("passability.walk", data::kTextGizmoPassability, sim::Passability::Walk, 6, 1);
+        add("passability.wolf", data::kTextGizmoWolves, sim::Passability::Wolf, 8);
+        add("passability.fish", data::kTextGizmoFish, sim::Passability::Fish, 9);
+        add("passability.crab", data::kTextGizmoCrabs, sim::Passability::Crab, 10);
+        add("passability.walk_road", data::kTextGizmoRoadsOnly, sim::Passability::WalkRoad, 11);
         registry.add(std::make_unique<WalkAreaLayer>());
         registry.add(std::make_unique<DiagonalLayer>());
     }
