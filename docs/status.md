@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
-| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 8/9 | w toku |
+| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 9/9 | ✓ |
 | Teren | [0052](decisions/0052-terrain-state.md) | 3/4 | w toku |
 | Zależności nagłówków | | 0/1 | |
 
@@ -41,7 +41,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 16 | Ekrany i uruchamianie meczu | [`editor-page-filters`](recon/phase9-recon/editor-page-layout.md) (menu/ui): filtry, sortowanie, pola rozmiaru i ulubione na stronie edytora; plasterek B mapy, po 15 | 900/550 | | | |
 | 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar przechodniości i rysowania terenu na mapach 256 i 1024; na bezczynnej maszynie | 570/130 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
 
@@ -51,4 +50,4 @@ Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa ró
 
 Marker: `e74f7991` (22.12, koniec fazy 9: `TerrainState`, ekrany, zapis i uruchamianie meczu; bez poważnych uwag, dwie drobne
 poprawione). Poza przeglądem zostały wygląd strony edytora i przejście na WinLibs. Nieaudytowane od markera do `main`:
-poprawki po audycie ekranów.
+poprawki po audycie ekranów, filtry strony edytora z nowymi polami ustawień (`editor-page-filters`).
