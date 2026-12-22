@@ -1,6 +1,5 @@
 #include "editor_screen.hpp"
 
-#include "ground_decals.hpp"
 #include "world_view.hpp"
 
 #include <kr/content/match_assembly.hpp>
@@ -505,38 +504,32 @@ namespace kr::game {
         const sim::TerrainView terrain = world.terrainView();
         const render::TerrainCamera camera = m_camera.terrainCamera();
         const render::Viewport view = m_mapRect.size;
-        // The world stands still, so the animation clock runs by real time, at a match's normal speed.
-        const auto animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs);
-        glViewport(m_mapRect.x, 0, view.width, view.height);
-        m_context.terrain.draw(camera, view, animTick);
-        m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
-        if (render::WorldSpriteLayer* sprites = m_context.sprites) {
-            sprites->setFogTexture(m_context.terrain.fogTexture());
-            m_decals.clear();
-            // No hand: the field fences without any player's plans.
-            appendGroundDecals(world, terrain, world.fields(), sim::kNoHand,
-                               render::visibleTiles(camera, view, terrain.width, terrain.height),
-                               sprites->archiveBase(render::WorldArchive::Gui),
-                               sprites->geometry(render::WorldArchive::Gui).size(), PendingPlans(world, {}),
-                               {}, m_decals);
-            sprites->drawDecals(m_decals, m_context.terrain.heightsTexture(), camera, view);
-            const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
-                                         .visibleTiles = {},
-                                         .ownHand = std::nullopt};
-            buildWorldDrawList(world, m_context.assets.sim.unitDat,
-                               {sprites->geometry(render::WorldArchive::Units),
-                                sprites->archiveBase(render::WorldArchive::Units)},
-                               core::Fixed::fromInt(1), animTick, filter, m_drawList);
-            sprites->beginFrame(terrain, camera, view, animTick);
-            addWorldDrawList(m_drawList, *sprites);
-            m_column->addMapSprites(*m_session, terrain, *sprites);
-            sprites->finishFrame();
-        }
-        m_column->drawOnTop(m_context.terrain, camera, view);
-        const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
-        if (tool != nullptr && m_hover && m_mapHovered) {
-            tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY});
-        }
+        const PendingPlans noPlans(world, {});
+        // No hand: the field fences without any player's plans.
+        const WorldScene scene{.world = world,
+                               .terrain = terrain,
+                               .fields = world.fields(),
+                               .pending = noPlans,
+                               .unitDat = m_context.assets.sim.unitDat,
+                               // The world stands still, so this clock runs by real time, at a match's
+                               // normal speed.
+                               .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs)};
+        WorldLayers layers;
+        layers.onGround = [&] {
+            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
+        };
+        layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
+            m_column->addMapSprites(*m_session, terrain, sprites);
+        };
+        layers.onTop = [&] {
+            m_column->drawOnTop(m_context.terrain, camera, view);
+            const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
+            if (tool != nullptr && m_hover && m_mapHovered) {
+                tool->drawCursor(*m_session, m_context.terrain, camera, view,
+                                 {m_hover->tileX, m_hover->tileY});
+            }
+        };
+        game::drawWorld(m_context.terrain, m_context.sprites, m_mapRect, camera, scene, layers, m_buffers);
     }
 
 }

@@ -1,8 +1,5 @@
 #include "game_session.hpp"
 
-#include "ground_decals.hpp"
-#include "world_view.hpp"
-
 #include <kr/core/fixed.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/game/pending_view.hpp>
@@ -337,7 +334,7 @@ namespace kr::game {
         if (!m_sprites) {
             return {};
         }
-        return pickUnit(m_drawList, m_frameSprites, m_sprites->lastFrameOrder(),
+        return pickUnit(m_buffers.drawList, m_buffers.frameSprites, m_sprites->lastFrameOrder(),
                         m_sprites->geometry(render::WorldArchive::Units),
                         m_sprites->archiveBase(render::WorldArchive::Units), spritePointOf(point),
                         [this](sim::EntityId<sim::Unit> id) { return isPickableUnit(m_world, id); });
@@ -348,35 +345,66 @@ namespace kr::game {
                            sim::EntityId<sim::Group> selectedGroup, sim::EntityId<sim::House> selectedHouse,
                            std::span<const CursorMark> marks, std::uint8_t hand,
                            const PendingPlans& pending) {
-        glViewport(map.x, 0, map.size.width, map.size.height);
-        // The animation clock of the whole map: it follows the game speed and stops with a pause.
-        const auto animTick = static_cast<std::uint32_t>(m_world.tickCount());
         updateFog(hand);
         updateSeenView(camera, map.size, hand);
-        m_terrainRenderer.draw(camera, map.size, animTick);
+        SelectedFlag flag;
+        const sim::Group* selected = m_world.groups().get(selectedGroup);
+        if (selected != nullptr && selected->owner < m_playerColors.size()) {
+            flag = {selectedGroup,
+                    render::selectedFlagTeam(m_playerColors.size(), m_playerColors[selected->owner])};
+        }
+        // Map objects and fields come from the hand's memory: under grey fog a tree keeps its last seen stage
+        // and a felled forest stays standing until the tile is seen again.
+        const WorldScene scene{.world = m_world,
+                               .terrain = m_seenView.view(m_world),
+                               .fields = m_seenView.fields(m_world),
+                               .hand = hand,
+                               .pending = pending,
+                               .explored = m_fog.exploredTiles,
+                               .unitDat = m_unitDat,
+                               // It follows the game speed and stops with a pause.
+                               .animTick = static_cast<std::uint32_t>(m_world.tickCount()),
+                               .unitAlpha = unitAlpha(frameAlpha(), m_smoothUnits),
+                               .filter = {.visibleTiles = m_fog.visibleTiles,
+                                          .ownHand = hand,
+                                          .seenHouses = m_world.fog().seenHouses(hand)},
+                               .flag = flag};
+        WorldLayers layers;
         // Under the plans, sprites and cursor, which stay readable. Asked again each frame: the layers ignore
         // the fog, so they go dark as soon as a second human is in the match.
-        if (m_gizmo && !multiplayer()) {
-            m_gizmo->drawGround(m_world, camera, map.size, m_terrainRenderer.heightsTexture());
-        }
-        if (m_sprites) {
-            drawGroundDecals(camera, map.size, hand, pending);
-            drawRallyLine(camera, map.size, selectedHouse);
-            drawWorldSprites(map.size, camera, animTick, selectedGroup, selectedHouse, marks, hand, pending);
-        }
-        m_quadTiles.clear();
-        for (const CursorMark& mark : marks) {
-            if (mark.kind == CursorMarkKind::OkQuad) {
-                m_quadTiles.push_back(mark.tile);
+        layers.onGround = [&] {
+            if (m_gizmo && !multiplayer()) {
+                m_gizmo->drawGround(m_world, camera, map.size, m_terrainRenderer.heightsTexture());
             }
-        }
-        m_terrainRenderer.drawTileOutlines(camera, map.size, m_quadTiles, {0.0F, 1.0F, 1.0F, 1.0F});
-        if (m_gizmo && !multiplayer()) {
-            m_gizmo->drawTop(camera, map.size, m_terrainRenderer.heightsTexture());
-        }
-        if (hover) {
-            m_terrainRenderer.drawHighlight(camera, map.size, *hover);
-        }
+        };
+        layers.underSprites = [&](render::WorldSpriteLayer& sprites) {
+            drawRallyLine(camera, map.size, selectedHouse);
+            sprites.addFallingTrees(m_fallingTrees);
+        };
+        layers.withSprites = [&](render::WorldSpriteLayer&, const render::TileRect& visible) {
+            const sim::TerrainView terrain = m_world.terrainView();
+            // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the
+            // edge.
+            addPlanTablets(terrain, visible, hand, pending);
+            addRallyFlag(terrain, selectedHouse);
+            addCursorMarks(terrain, marks);
+        };
+        layers.onTop = [&] {
+            m_quadTiles.clear();
+            for (const CursorMark& mark : marks) {
+                if (mark.kind == CursorMarkKind::OkQuad) {
+                    m_quadTiles.push_back(mark.tile);
+                }
+            }
+            m_terrainRenderer.drawTileOutlines(camera, map.size, m_quadTiles, {0.0F, 1.0F, 1.0F, 1.0F});
+            if (m_gizmo && !multiplayer()) {
+                m_gizmo->drawTop(camera, map.size, m_terrainRenderer.heightsTexture());
+            }
+            if (hover) {
+                m_terrainRenderer.drawHighlight(camera, map.size, *hover);
+            }
+        };
+        drawWorld(m_terrainRenderer, m_sprites, map, camera, scene, layers, m_buffers);
     }
 
     void GameSession::updateFog(std::uint8_t hand) {
@@ -429,19 +457,6 @@ namespace kr::game {
         m_seenView.syncRect(m_world, {visible.x0 - 1, visible.y0 - 1, visible.x1 + 1, visible.y1 + 1});
     }
 
-    void GameSession::drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view,
-                                       std::uint8_t hand, const PendingPlans& pending) {
-        const sim::TerrainView terrain = m_seenView.view(m_world);
-        const render::TileRect visible = render::visibleTiles(camera, view, terrain.width, terrain.height);
-        const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
-        const std::size_t guiCount = m_sprites->geometry(render::WorldArchive::Gui).size();
-        m_decals.clear();
-        appendGroundDecals(m_world, terrain, m_seenView.fields(m_world), hand, visible, base, guiCount,
-                           pending, m_fog.exploredTiles, m_decals);
-        m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
-        m_sprites->drawDecals(m_decals, m_terrainRenderer.heightsTexture(), camera, view);
-    }
-
     core::Fixed GameSession::frameAlpha() const {
         return core::Fixed::fromRaw(static_cast<std::int32_t>(
             std::lround(std::clamp(m_alpha, 0.0F, 1.0F) * static_cast<float>(core::Fixed::kOneRaw))));
@@ -457,41 +472,6 @@ namespace kr::game {
         constexpr auto kTileFifths = static_cast<float>(render::kSpritePixelsPerTile * render::kSortKeyScale);
         return std::pair{static_cast<float>(pose.footX5) / kTileFifths,
                          static_cast<float>(pose.footY5) / kTileFifths};
-    }
-
-    // Map objects, then units, flags and houses hand by hand, sorted once. The fog of war goes into the
-    // filter's visible tiles.
-    void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
-                                       std::uint32_t animTick, sim::EntityId<sim::Group> selectedGroup,
-                                       sim::EntityId<sim::House> selectedHouse,
-                                       std::span<const CursorMark> marks, std::uint8_t hand,
-                                       const PendingPlans& pending) {
-        const sim::TerrainView terrain = m_world.terrainView();
-        const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
-                                     .visibleTiles = m_fog.visibleTiles,
-                                     .ownHand = hand,
-                                     .seenHouses = m_world.fog().seenHouses(hand)};
-        SelectedFlag flag;
-        const sim::Group* selected = m_world.groups().get(selectedGroup);
-        if (selected != nullptr && selected->owner < m_playerColors.size()) {
-            flag = {selectedGroup,
-                    render::selectedFlagTeam(m_playerColors.size(), m_playerColors[selected->owner])};
-        }
-        buildWorldDrawList(m_world, m_unitDat,
-                           {m_sprites->geometry(render::WorldArchive::Units),
-                            m_sprites->archiveBase(render::WorldArchive::Units)},
-                           unitAlpha(frameAlpha(), m_smoothUnits), animTick, filter, m_drawList, flag);
-        m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
-        // Map objects come from the hand's memory: under grey fog a tree keeps its last seen stage and a
-        // felled forest stays standing until the tile is seen again.
-        m_sprites->beginFrame(m_seenView.view(m_world), camera, view, animTick);
-        m_sprites->addFallingTrees(m_fallingTrees);
-        addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
-        // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.
-        addPlanTablets(terrain, filter.unitClip, hand, pending);
-        addRallyFlag(terrain, selectedHouse);
-        addCursorMarks(terrain, marks);
-        m_sprites->finishFrame();
     }
 
     // GUI.rxx sprite number (1-based) of each mark that is a sprite, 0 for the cyan quad.

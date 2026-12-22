@@ -10,6 +10,7 @@
 #include "player_intents.hpp"
 #include "seen_view.hpp"
 #include "viewpoint.hpp"
+#include "world_view.hpp"
 
 #include <kr/content/command_loop.hpp>
 #include <kr/content/match_request.hpp>
@@ -340,17 +341,10 @@ namespace kr::game {
         // Tablets with the house icon on the house plans of `hand` in view, sorted with the objects.
         void addPlanTablets(const sim::TerrainView& terrain, const render::TileRect& visible,
                             std::uint8_t hand, const PendingPlans& pending);
-        // Fills m_decals with the ground decals of `hand` in view and draws them.
         // Rebuilds m_fog and uploads it to the terrain when the tick or `hand` changed since the last call.
         void updateFog(std::uint8_t hand);
         // Updates m_seenView and the terrain for the tiles the hand's memory changed since the last frame.
         void updateSeenView(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
-        void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
-                              const PendingPlans& pending);
-        void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
-                              std::uint32_t animTick, sim::EntityId<sim::Group> selectedGroup,
-                              sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
-                              std::uint8_t hand, const PendingPlans& pending);
 
         bool m_smoothUnits;
         Viewpoint m_viewpoint = Viewpoint::of(0);
@@ -398,9 +392,7 @@ namespace kr::game {
         std::vector<render::SpriteInstance> m_markSprites;   // cursor marks, reused every frame
         std::vector<sim::TilePos> m_quadTiles;               // cyan wire quads, reused every frame
         std::vector<render::SpriteInstance> m_tabletSprites; // house plan tablets, reused every frame
-        std::vector<render::GroundDecal> m_decals;           // markups and ropes, reused every frame
-        WorldDrawList m_drawList;                            // reused every frame
-        std::vector<std::int32_t> m_frameSprites;            // frame index -> m_drawList.sprites, see unitAt
+        WorldBuffers m_buffers;                              // of the last draw, see unitAt
         std::vector<data::Rgb8> m_playerColors;
         std::vector<sim::WorldEvent> m_frameEvents;   // cleared at the start of advance()
         std::vector<std::uint32_t> m_frameEventTicks; // parallel to m_frameEvents

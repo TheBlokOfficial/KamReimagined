@@ -4,6 +4,7 @@
 #include "editor/side_column.hpp"
 #include "map_view.hpp"
 #include "screen.hpp"
+#include "world_view.hpp"
 
 #include <kr/content/kr_map.hpp>
 #include <kr/game/camera.hpp>
@@ -102,10 +103,9 @@ namespace kr::game {
         CameraMap m_cameraMap;
         MapRect m_mapRect;
         std::optional<render::TerrainPick> m_hover;
-        WorldDrawList m_drawList;                  // reused every frame
-        std::vector<render::GroundDecal> m_decals; // field fences, reused every frame
-        std::filesystem::path m_tryCopy;           // of the test match under way or just ended
-        bool m_savedMaps = false;                  // the menu's map lists are out of date
+        WorldBuffers m_buffers;
+        std::filesystem::path m_tryCopy; // of the test match under way or just ended
+        bool m_savedMaps = false;        // the menu's map lists are out of date
         std::int64_t m_noticeUntilNs = 0;
         ui::ControlId m_notice = ui::kNoControl;
         std::int64_t m_previousNs = 0;
