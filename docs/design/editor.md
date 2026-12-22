@@ -14,14 +14,51 @@ The editor is for one person, the owner, and has to be comfortable and readable 
 other players comes last. Remake's editor is the default reference for what a function does, only functions that help a
 skirmish map are taken, and the implementation is ours.
 
-**First version.** New, open and save a map (Remake maps open and are saved as our copy). Kind, height (raise, lower,
-flatten, smooth), deposit, tree and object brushes. Players: colour, start, team, who may take the slot (human, AI). A
-hand-placed start base: finished houses, roads, fields, units, groups, wares. Undo and redo. Try map and return.
-Validation, resource counters, overlays.
+### Planned, most important first
 
-**Not in it.** A single-tile palette, AI settings in the map (the map only says which slots the AI may take).
-**Later.** Symmetry, region copy, resize, balance analysis, peacetime barriers.
-**After 1.0.** Goals, scripts, blocked houses, fog settings.
+The order is the order of work wherever the slices leave a choice.
+
+| # | Function | In Remake | Slice |
+|---|---|:---:|---|
+| 1 | Open and save a map; Remake maps open and are saved as our copy | yes | S2, C1 |
+| 2 | Try the map and return to the edit, without saving first | partly (saves first) | S2 |
+| 3 | Undo and redo of everything | yes | S1, C1 |
+| 4 | Terrain kind brush with automatic transitions | yes | A1 |
+| 5 | Heights: raise, lower, flatten, smooth, constant height | yes | A2 |
+| 6 | Players: slots in use, colour, start, team, human or AI | yes | B3 |
+| 7 | Start base: finished houses, roads, fields, vineyards | yes | B1 |
+| 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
+| 9 | Trees with density, objects, erase | yes, without density | S2, A3 |
+| 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
+| 11 | Map check: missing starts, no way between players, no usable mine site | no | C2 |
+| 12 | Resource and building ground counters per player | no | C2 |
+| 13 | Layers over the map: passability, grid, steepness | yes | A4, C3 |
+| 14 | New map with a chosen size | yes | C1 |
+
+### From Remake, put off
+
+| Function | Until | Reason |
+|---|---|---|
+| Copy, paste and flip a region | later in phase 10, if missed | speeds work up, not needed to make a map |
+| Resize a map | later in phase 10, if missed | the size is chosen when the map is made |
+| Random map generator window | phase 11 | the generator is its own phase |
+| Economic or tactical map mode | with a use for tactical maps | skirmish maps are economic |
+| Goals, alliances matrix | after 1.0 | a skirmish uses the default victory rule and teams |
+| Locked houses, units and trade | after 1.0 | campaign missions |
+| Fog reveal markers | after 1.0 | campaign missions |
+| Mission texts, difficulties, scripts | after 1.0 | campaign missions |
+
+### From Remake, rejected
+
+| Function | Reason |
+|---|---|
+| Single tiles, their palette and rotation | the brush picks them; hand-picked tiles break when the ground is repainted |
+| Transition masks, magic brush, "fix brushes", replacing hand-placed tiles | technical switches that automatic transitions make needless |
+| Water flow tricks, "smooth coal", painted dig stages | workarounds for tiles; layered terrain removes the need |
+| AI defence positions, scripted attacks, AI building settings | our AI decides by itself on any map |
+
+Ideas of our own for later: balance analysis with the generator, peacetime barriers. Mirroring belongs to the
+generator, not to editing by hand.
 
 ## Decisions
 
