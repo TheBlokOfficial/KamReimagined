@@ -278,6 +278,7 @@ kr_add_tests(host
 kr_add_tests(content
     SOURCES
         content/original_map_test.cpp
+        content/kr_map_test.cpp
         content/mission_houses_test.cpp
         content/mission_units_test.cpp
         content/world_assembly_test.cpp
