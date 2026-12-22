@@ -274,7 +274,7 @@ first. Rejected: another layer.
 
 ```cpp
 struct EditorContext {                          // ed/editor_context.hpp
-    const StartupAssets& assets;                // S2b adds `const RunPaths& paths`
+    const StartupAssets& assets; const RunPaths& paths;   // maps are saved under mapsDir
     render::TerrainRenderer& terrain; render::WorldSpriteLayer* sprites;   // may be null
     platform::Window& window; platform::Clock& clock; core::Logger& log;
     GameUi& ui; data::Settings& settings; std::uint64_t mapSeed; std::optional<Camera> camera;
@@ -403,20 +403,35 @@ from the tileset (else names only), and whether the Houses / Units switch fits t
 
 The developer keys of a match are F5 to F12, so the editor's 1 to 8 and F3 meet none of them.
 
-Quit, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)). Save never
-overwrites a map that shipped with the game: such a map is saved under a new name among the player's maps.
+Quit, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)); Close offers
+Discard changes or Cancel.
+
+**Save** (Ctrl+S or the Menu page; Ctrl+S and Ctrl+T work from any page) writes in place only a map in our format. A new
+map or a Remake map asks for a name and becomes a new folder in `Maps`; a name that `Maps` or `MapsMP` already has is
+refused. So a map that shipped with the game is never overwritten. A saved Remake map gets its locations, default human,
+fight mode and `.txt` flags. It loses the title, description and author (with their translations), the mission text
+files and the `.script`, and its scripted events, which the format does not store; the name entry says so before they
+are dropped. Closing the editor after a save reads the menu's map lists again (`Transition::closeEditor(mapsSaved)`,
+`FlowActions::reloadMaps`).
 
 ## Try map and return
 
-1. Choose the player to play (the active one, if a human may take it).
-2. `writeKrMap` a scratch copy to `<user folder>/EditorTry/<map name>/<map name>.krmap`. The opened map is untouched and
-   no save is needed. The folder lies outside `Maps` and `MapsMP`, because the map list shows every subfolder of those,
-   and the file carries the map's name, because the match takes its name from the file.
+1. The player to play is the active one if a human may take it (or the map has no locations yet), else the default
+   human.
+2. `writeKrMap` writes a scratch copy to `<folder of settings.json>/EditorTry/<map name>/<map name>.krmap`
+   (`Untitled` for a new map). The opened map is untouched and no save is needed. The folder lies outside `Maps` and
+   `MapsMP`, because the map list shows every subfolder of those, and the file carries the map's name, because the match
+   takes its name from the file. A copy that cannot be written shows the reason on the Menu page.
 3. Return `Transition::playMap` with that path, the player as `hand` and dynamic fog. The editor stays suspended under
    the match ([screen-contract.md](screen-contract.md)); restart and in-match saves reuse the scratch path. A save made
-   in a test match keeps working after the scratch file is overwritten, because it holds its own world and start
-   snapshot ([saves.md](../architecture/saves.md)).
-4. Every end of the match returns to the editor, whose document, history, camera and tool are unchanged.
+   in a test match keeps working after the scratch file is gone, because it holds its own world and start snapshot
+   ([saves.md](../architecture/saves.md)).
+4. Every end of the match returns to the editor, whose document, history, camera and tool are unchanged. The scratch
+   copy is removed then, not on entering the screen, which a restart passes through on its way to loading the copy.
+
+A test match runs without the mission's events. A player who owns nothing gets the whole map revealed in the copy, seen
+as explored but dimmed; no goals arise for them, so the match does not end by itself. New maps are flagged playable as
+single player.
 
 A failed launch shows its error on the editor. Quitting the program from inside a test match loses unsaved edits; the
 first version has no editor autosave. TODO: what the other slots do in a test match of a map with no AI settings until
@@ -525,29 +540,30 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 
 **Notes for the next slices.**
 
-- S2a: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither `side_column.cpp` nor
-  `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the list, the counters
-  view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view stays a stub
-  until C2; A3 adds its call in `ed/terrain_page.cpp`. `ed/minimap_view.cpp` (C3) hides its control and the Layers
-  button and box (C3) are disabled and hidden until then.
-- S2b: `EditorScreen::frame` answers `EditorRequest::Try` by playing the file on disk. Save needs a new
-  `EditorRequest::Kind` and a button in `ed/menu_page.cpp`; `EditorContext` gets `paths`.
+- B3, C2, C3: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither
+  `side_column.cpp` nor `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the
+  list, the counters view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view
+  stays a stub until C2; A3 adds its call in `ed/terrain_page.cpp`. `ed/minimap_view.cpp` (C3) hides its control and the
+  Layers button and box (C3) are disabled and hidden until then.
 - A1 to A3: the tools live in `ed/terrain_page.cpp`; read Alt for picking in `TerrainPage::handle`, which runs before
   the press. A3 places a `CountersView` from `ed/check_view.hpp`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
   `endStroke`. The screen uploads changed player colours.
-- C1: `EditorRequest::Open` already reopens the editor on another map.
+- B3: `completeRemakeMap` (`mapdoc/src/map_file.cpp`) fills `meta.locations`; `tryPlayer` reads `human` and
+  `defaultHuman`. A new map has no locations until the Players page makes them, and nothing may be owned by a player
+  without one. A location marked `classicAi` or `advancedAi` with no `aiSetups` entry gets no computer player.
+- C1: `EditorRequest::Open` already reopens the editor on another map. `ed/name_entry.hpp` is the dialog for Save as
+  (`open`, `refuse`, a result with or without a name). Open and New need the unsaved question of `EditorMenuPage`, which
+  today only Close asks; closing the window with unsaved changes does not ask.
 - A4: a new gizmo source file needs its line in the gizmo CMake list.
 - C3b: the grid layer that G toggles arrives with G3.
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.
-- S2b: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
-  saved state reads as unsaved. A map that exists but cannot be parsed shows the error page and still exits 0 under
-  `--editor` with `--frames`; it should exit with an error.
-- S2b: the editor opens a Remake map without filling the document's locations, so `validateMap` refuses to save it (owners,
-  colours, cameras and AI settings refer to locations). A mission with events is refused too, because the format does not
-  store them; the player must be told before they are dropped.
+- A1: a kind write does not maintain `ground`. Where there is no mountain the stroke writes it (`setVertexGround`);
+  `VertexState` needs it for undo, and `DisplayWorld::mirror` has to copy it (`TerrainState::setGround`, which marks no
+  dirty rect). A `ground` of Custom is refused on a map without a look, like a `kind`.
+- A2: the same holds for `target` with any height brush; `Stroke::setHeight` leaves it stale today.
 - A1: a kind write clears the tile base and mine sites of the four tiles around the vertex, so `setKind` records those
   tiles before it writes, or undo does not restore them. Needs a test.
 - A mirrored display world does not update its tree registry, so its state hash may differ from a rebuilt one once trees

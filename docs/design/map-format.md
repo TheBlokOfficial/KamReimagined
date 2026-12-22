@@ -273,7 +273,7 @@ Until F4 a map in our format shows no preview picture in the menu, because the p
 | F4 | Preview and menu pages for both formats; copy rule | content, menu | `map_preview.*`, the three pages, `cmake/KrMaps.cmake` | 900/350 | F3a |
 | F5 | `ground` and `target` in sim, import derivation, layers, save version 95, golden hashes | sim, content | `terrain.*`, `terrain_state.*`, `original_map.cpp`, `kr_map.cpp`, `world_save.hpp`, the three golden hash files | 700/400 | F3a |
 | F6 | Mining rule, coal ground, mine places kept beside mined coal, render reads `ground` | sim, render | `stone_dig.*`, `ore_dig.cpp`, `terrain_appearance.cpp`, scenarios, `deviations.md` | 500/250 | F5 |
-| F8 | Save a Remake map as a copy, with the conversion test | content | `kr_map*`, test | 300/200 | F5 |
+| F8 | Save a Remake map as a copy, with the conversion test | content, mapdoc | `kr_map*`, `map_file.cpp`, test | 300/200 | F5 |
 
 ### Notes for F3a
 
@@ -288,3 +288,25 @@ Until F4 a map in our format shows no preview picture in the menu, because the p
   `events` is empty, `playerColors` is complete and `alliances` holds only the listed pairs.
 - **`KrMapRules`** needs the full ware table (`sim::kWareCount` entries) and `ImportData::tileDefinitions`; the
   installed-maps case in `tests/content/kr_map_test.cpp` shows how to fill it from loaded game data.
+
+### Notes for F4
+
+- The menu pages still read a map of ours as `.map`, which fails quietly and leaves the preview empty (not looked at on
+  screen).
+- The list shows the folder name; `meta.title` is shown nowhere.
+- `cmake/KrMaps.cmake` does not copy `.krmap` or `.krlayers`.
+
+### Notes for F6
+
+- `sim::deriveGround` (`src/sim/src/ground_derive.cpp`) is built on `digStone` and its flatten. The derivation needs
+  today's rule kept apart from the changed match rule, or every imported map's `target` changes.
+- C++ tests that build a terrain by hand keep flat Grass ground until they call `resetGround()`.
+
+### Notes for F8
+
+- The writer and reader already carry `ground` and `target`. `loadOwnMap` derives nothing: a copy holds what the import
+  derived.
+- Texts and the rest of a faithful copy go into `completeRemakeMap` (`src/mapdoc/src/map_file.cpp`). It is in `mapdoc`,
+  which `content` cannot link, so a conversion test that uses it belongs in `tests/mapdoc/`.
+- Before comparing lobby starts: a disabled location still keeps its house locks, unlock rules, map reveals and camera
+  tile, which must be dropped (`dropDisabledHands` in `match_assembly.cpp`).
