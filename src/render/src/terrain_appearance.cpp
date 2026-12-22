@@ -498,7 +498,8 @@ namespace kr::render {
     data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
                             const data::SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                             std::uint64_t mapSeed) noexcept {
-        const bool hasSaved = terrainLookFits(saved, view);
+        const bool hasSaved =
+            terrainLookFits(saved, view) && saved.looks[tileIndex(view, x, y)].baseTile != data::kNoSavedLook;
         if (const std::optional<data::TileLook> deposit =
                 depositTileLook(view, style, saved, hasSaved, x, y, mapSeed)) {
             return *deposit;

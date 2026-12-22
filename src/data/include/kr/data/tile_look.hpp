@@ -16,6 +16,8 @@ namespace kr::data {
     inline constexpr std::uint8_t kTileLookMaxLayers = 3;
     inline constexpr std::uint8_t kMaskImageCount = 20;
     inline constexpr std::uint8_t kTileLookMaxBlending = 15;
+    // As TileLook::baseTile: the tile has no look of its own and is drawn from its corner kinds.
+    inline constexpr std::uint16_t kNoSavedLook = 0xFFFF;
 
     struct TileLayerLook {
         std::uint8_t kind = 0;      // terrain kind number (sim::TerrainKind numbering); 0 (Custom) = no layer

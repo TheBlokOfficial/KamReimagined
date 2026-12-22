@@ -191,7 +191,7 @@ namespace kr::mapdoc {
     struct VertexChange { std::uint32_t vertex; VertexState before, after; };
     struct TileState {
         std::uint8_t object, overlay, lock, tileBase, mineSite, deposit;
-        data::TileLook look;                            // added by A3 or B1
+        data::TileLook look;                            // default on a map without a saved look
     };
     struct TileChange { std::uint32_t tile; TileState before, after; };
     using Entity = std::variant<content::MissionHouse, content::MissionUnit,
@@ -221,10 +221,11 @@ namespace kr::mapdoc {
         void setHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
         void setKind(std::int32_t x, std::int32_t y, sim::TerrainKind kind);  // also tile base, mine sites
         void setTile(std::int32_t x, std::int32_t y, const TileState& state);
-        void add(Entity entity);
+        void add(Entity entity);                        // appends; a field goes to its row-major place
         // `index` is the place in that kind's list. Removing a group drops its march orders and renumbers
         // the later groups in the others.
         void remove(EntityKind kind, std::size_t index);
+        void replace(EntityKind kind, std::size_t index, Entity entity);   // same kind; a field keeps its tile
         std::optional<std::uint8_t> addPlayer();        // after the last one; none at kMaxMapPlayers
         bool removePlayer(std::uint8_t player);         // later players move down by one
         bool setPlayer(std::uint8_t player, const PlayerSettings& settings);
@@ -268,6 +269,18 @@ namespace kr::mapdoc {
     void paint(Stroke&, const sim::World& display, const Brush&, BrushArea, sim::TilePos centre,
                std::int32_t elapsedMs, bool erase);
 
+    // place.hpp. `display` is DisplayWorld::world(), up to date with the changes handed out. False: nothing written.
+    bool canPlaceHouse(const content::MapDocument&, const sim::World& display, std::uint8_t player,
+                       std::uint8_t type, sim::TilePos entrance);
+    bool placeHouse(Stroke&, const sim::World& display, std::uint8_t player, std::uint8_t type, sim::TilePos entrance);
+    bool placeRoad(Stroke&, const sim::World& display, std::uint8_t player, sim::TilePos);
+    bool placeField(Stroke&, const sim::World& display, std::uint8_t player, sim::TilePos, sim::FieldKind,
+                    std::uint8_t stage);                // index into the data's stages; re-stages the same kind
+    enum class EraseKind : std::uint8_t { Nothing, House, Field, Road };
+    struct EraseTarget { EraseKind kind; std::size_t index; };
+    EraseTarget eraseTargetAt(const content::MapDocument&, const sim::World& display, sim::TilePos);
+    bool eraseAt(Stroke&, const sim::World& display, sim::TilePos);   // house, else field, else road
+
     // Never ticked, saved or sent. Between rebuilds ids, unit slots and tree ages may differ from a loaded
     // match; read them for drawing and checks only. Releases every house type of every hand on each build.
     class DisplayWorld {
@@ -310,8 +323,8 @@ slots, so at most 12 people play, plus the locations only a computer may take.
 **Erasing a picture.** The import writes a field's or deposit's ground into the saved look, which the renderer shows
 while the corner kinds match. A `TileLook` with `baseTile == data::kNoSavedLook` (new, 0xFFFF) means "no saved look,
 draw from the kinds": `tileLook` and `depositTileLook` treat it as no saved look. Removing a field or deposit, or
-placing a deposit, sets it and clears `tileBase`, and undo restores both. It lands with whichever of A3 and B1 merges
-first. Rejected: another layer.
+placing a deposit, sets it and clears `tileBase`, and undo restores both (fields do; deposits do not yet). Rejected:
+another layer.
 
 **Host screen.** `game::EditorScreen` gets the run's parts, like `LaunchContext`:
 
@@ -581,9 +594,6 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - B3: `completeRemakeMap` (`mapdoc/src/map_file.cpp`) fills `meta.locations`; `tryPlayer` reads `human` and
   `defaultHuman`. An `EditorDocument` always has at least one location (it adds the first player to a map without
   any), and nothing may be owned by a player without one. A location marked `classicAi` or `advancedAi` with no `aiSetups` entry gets no computer player.
-- B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
-  B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
-  cannot say. Groups always rebuild, and so does a house added over a field.
 - A2: the height tool passes a frame's time to `paint` once, also when the pointer crossed several vertices, and outlines
   `mapdoc::brushHeightVertices`.
 - A mirrored display world does not update its tree registry, so its state hash may differ from a rebuilt one once trees

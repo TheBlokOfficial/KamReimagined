@@ -105,6 +105,10 @@ namespace kr::render {
         void setTerrain(const sim::TerrainView& view, std::uint64_t mapSeed,
                         data::SavedTerrainLook saved = {});
 
+        // Replaces the saved look of tile (x, y); it shows from the next update() whose dirty rectangle
+        // recomputes the tile's look. Ignored off the map and on a map set without a saved look.
+        void setSavedLook(std::int32_t x, std::int32_t y, const data::TileLook& look);
+
         // The fields' grounds (fieldGrounds()), drawn over the tiles' looks from the next setTerrain or the
         // next update whose dirty rectangle covers them (TerrainDirtyMask::Field).
         void setFieldGrounds(std::vector<FieldGround> grounds);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/map_document.hpp>
+#include <kr/data/tile_look.hpp>
 #include <kr/mapdoc/edit_rules.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
@@ -24,6 +25,8 @@ namespace kr::mapdoc {
         std::uint8_t tileBase = sim::kTileBaseNone;
         std::uint8_t mineSite = 0;
         std::uint8_t deposit = sim::kDepositNone;
+        // The saved look; default and never written on a map without one.
+        data::TileLook look{};
 
         friend bool operator==(const TileState&, const TileState&) = default;
     };
@@ -130,6 +133,9 @@ namespace kr::mapdoc {
     using Entity = std::variant<content::MissionHouse, content::MissionUnit, content::MissionGroup,
                                 content::MissionField>;
 
+    // The list an entity is in; in the order of Entity's alternatives.
+    enum class EntityKind : std::uint8_t { House, Unit, Group, Field };
+
     // What a consumer of the document must redo after an edit. An entity changed in place is in `removed` as
     // it was and in `added` as it is.
     struct Change {
@@ -178,6 +184,17 @@ namespace kr::mapdoc {
         // a map without a saved look. Placement rules are the caller's. Precondition: 0 <= x <= width, 0 <= y
         // <= height.
         void setKind(std::int32_t x, std::int32_t y, sim::TerrainKind kind);
+        // The three entity writers change the lists only, not the terrain under an entity; placement rules
+        // are the caller's.
+        // Appends to the list of the entity's kind, except a field, which goes to its row-major place.
+        // Precondition: no field stands on an added field's tile.
+        void add(Entity entity);
+        // `index` is the place in that kind's list. Removing a group drops its march orders and renumbers
+        // the later groups in the others. Precondition: the list holds `index`.
+        void remove(EntityKind kind, std::size_t index);
+        // Puts `entity` in the place of the one at `index`. Preconditions: the list holds `index`, `entity`
+        // is of that kind, and a field keeps its tile.
+        void replace(EntityKind kind, std::size_t index, Entity entity);
         // Adds a player after the last one and returns their number: a person and a computer may take the
         // place, the colour is the first of the default ones no player has, no team, no start. Rules the
         // map already had under that number are dropped. Nothing and no value with kMaxMapPlayers or more.
@@ -211,6 +228,11 @@ namespace kr::mapdoc {
         // Keeps the entities as they are before the stroke's first change of them; call before writing.
         void recordEntities();
         void writeEntities(const Entities& entities);
+        // Enter an entity into the change not yet handed out.
+        void noteAdded(Entity entity);
+        void noteRemoved(Entity entity);
+        // Notes what differs between the present lists and those of `target`.
+        void noteDifference(const Entities& target);
 
         [[nodiscard]] VertexState vertex(std::int32_t x, std::int32_t y) const noexcept;
         // Keep the state before the stroke's first write of a tile or vertex.

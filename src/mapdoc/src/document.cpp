@@ -4,20 +4,63 @@
 #include <kr/content/mine_sites.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
+#include <tuple>
 #include <utility>
 
 namespace kr::mapdoc {
 
+    namespace {
+
+        bool sameEntity(const content::MissionGroup& a, const content::MissionGroup& b) {
+            return a.command == b.command && a.owner == b.owner && a.direction == b.direction &&
+                   a.unitsPerRow == b.unitsPerRow &&
+                   std::ranges::equal(a.members, b.members, [](const auto& left, const auto& right) {
+                       return left.type == right.type && left.tile == right.tile &&
+                              left.condition == right.condition;
+                   });
+        }
+
+        template <typename T> bool sameEntity(const T& a, const T& b) {
+            return a == b;
+        }
+
+        bool sameEntity(const Entity& a, const Entity& b) {
+            return a.index() == b.index() && std::visit(
+                                                 [&b](const auto& value) {
+                                                     using T = std::decay_t<decltype(value)>;
+                                                     return sameEntity(value, std::get<T>(b));
+                                                 },
+                                                 a);
+        }
+
+        // The place in `change` of an entity equal to `entity`, or its end.
+        auto findEntity(std::vector<Entity>& change, const Entity& entity) {
+            return std::ranges::find_if(change,
+                                        [&entity](const Entity& other) { return sameEntity(other, entity); });
+        }
+
+        std::vector<content::MissionField>::iterator fieldPlace(std::vector<content::MissionField>& fields,
+                                                                sim::TilePos tile) {
+            return std::ranges::lower_bound(
+                fields, std::tuple{tile.y, tile.x}, {},
+                [](const content::MissionField& field) { return std::tuple{field.tile.y, field.tile.x}; });
+        }
+
+    }
+
     TileState Stroke::tile(std::int32_t x, std::int32_t y) const noexcept {
         const sim::Terrain& terrain = m_data->map.terrain;
+        const std::vector<data::TileLook>& looks = m_data->map.look.looks;
         return {.object = terrain.objectAt(x, y),
                 .overlay = static_cast<std::uint8_t>(terrain.overlayAt(x, y)),
                 .lock = static_cast<std::uint8_t>(terrain.lockAt(x, y)),
                 .tileBase = terrain.tileBaseAt(x, y),
                 .mineSite = terrain.mineSiteAt(x, y),
-                .deposit = terrain.depositAt(x, y)};
+                .deposit = terrain.depositAt(x, y),
+                .look = looks.empty() ? data::TileLook{} : looks[terrain.tileIndex(x, y)]};
     }
 
     VertexState Stroke::vertex(std::int32_t x, std::int32_t y) const noexcept {
@@ -137,6 +180,12 @@ namespace kr::mapdoc {
             terrain.setDeposit(x, y, state.deposit);
             mask |= sim::TerrainDirtyMask::Deposit;
         }
+        std::vector<data::TileLook>& looks = m_data->map.look.looks;
+        if (!looks.empty() && before.look != state.look) {
+            looks[terrain.tileIndex(x, y)] = state.look;
+            // A deposit change is what makes the renderer work the tile's look out again.
+            mask |= sim::TerrainDirtyMask::Deposit;
+        }
         if (mask != sim::TerrainDirtyMask::None) {
             m_change.terrain.include(x, y, mask);
         }
@@ -190,6 +239,7 @@ namespace kr::mapdoc {
         const auto width = static_cast<std::uint32_t>(m_data->map.terrain.width());
         const auto vertexWidth = width + 1;
         if (const auto& entities = redo ? edit.after : edit.before) {
+            noteDifference(*entities);
             writeEntities(*entities);
             *m_snapshot = entities;
             m_change.players = true;
@@ -281,6 +331,144 @@ namespace kr::mapdoc {
         m_data->meta.locations = entities.locations;
         m_data->meta.defaultHuman = entities.defaultHuman;
         *m_teams = entities.teams;
+    }
+
+    // An entity added and removed again before the change is handed out reaches no consumer, so the two
+    // entries cancel instead of asking for the erase of something never shown.
+    void Stroke::noteRemoved(Entity entity) {
+        if (const auto* field = std::get_if<content::MissionField>(&entity)) {
+            m_change.terrain.include(field->tile.x, field->tile.y, sim::TerrainDirtyMask::Field);
+        }
+        const auto added = findEntity(m_change.added, entity);
+        if (added != m_change.added.end()) {
+            m_change.added.erase(added);
+        } else {
+            m_change.removed.push_back(std::move(entity));
+        }
+    }
+
+    void Stroke::noteAdded(Entity entity) {
+        if (const auto* field = std::get_if<content::MissionField>(&entity)) {
+            m_change.terrain.include(field->tile.x, field->tile.y, sim::TerrainDirtyMask::Field);
+        }
+        m_change.added.push_back(std::move(entity));
+    }
+
+    void Stroke::noteDifference(const Entities& target) {
+        const content::OriginalMap& map = m_data->map;
+        const auto diff = [this](const auto& from, const auto& to) {
+            const auto same = [](const auto& a, const auto& b) { return sameEntity(a, b); };
+            // Most of a list stays as it is, so its equal ends are cut off before the search.
+            std::size_t head = 0;
+            while (head < from.size() && head < to.size() && same(from[head], to[head])) {
+                ++head;
+            }
+            std::size_t tail = 0;
+            while (head + tail < from.size() && head + tail < to.size() &&
+                   same(from[from.size() - 1 - tail], to[to.size() - 1 - tail])) {
+                ++tail;
+            }
+            std::vector<bool> kept(to.size() - head - tail, false);
+            for (std::size_t i = head; i < from.size() - tail; ++i) {
+                std::size_t j = 0;
+                while (j < kept.size() && (kept[j] || !same(from[i], to[head + j]))) {
+                    ++j;
+                }
+                if (j < kept.size()) {
+                    kept[j] = true;
+                } else {
+                    noteRemoved(from[i]);
+                }
+            }
+            for (std::size_t j = 0; j < kept.size(); ++j) {
+                if (!kept[j]) {
+                    noteAdded(to[head + j]);
+                }
+            }
+        };
+        diff(map.houses, target.houses);
+        diff(map.units, target.units);
+        diff(map.groups, target.groups);
+        diff(map.fields, target.fields);
+    }
+
+    void Stroke::add(Entity entity) {
+        recordEntities();
+        content::OriginalMap& map = m_data->map;
+        if (const auto* house = std::get_if<content::MissionHouse>(&entity)) {
+            map.houses.push_back(*house);
+        } else if (const auto* unit = std::get_if<content::MissionUnit>(&entity)) {
+            map.units.push_back(*unit);
+        } else if (const auto* group = std::get_if<content::MissionGroup>(&entity)) {
+            map.groups.push_back(*group);
+        } else {
+            const auto& field = std::get<content::MissionField>(entity);
+            map.fields.insert(fieldPlace(map.fields, field.tile), field);
+        }
+        noteAdded(std::move(entity));
+    }
+
+    void Stroke::remove(EntityKind kind, std::size_t index) {
+        recordEntities();
+        content::OriginalMap& map = m_data->map;
+        const auto take = [this, index](auto& list) {
+            assert(index < list.size());
+            const auto at = list.begin() + static_cast<std::ptrdiff_t>(index);
+            noteRemoved(*at);
+            list.erase(at);
+        };
+        switch (kind) {
+        case EntityKind::House:
+            take(map.houses);
+            break;
+        case EntityKind::Unit:
+            take(map.units);
+            break;
+        case EntityKind::Group:
+            take(map.groups);
+            std::erase_if(map.groupOrders,
+                          [index](const content::MissionGroupOrder& order) { return order.group == index; });
+            for (content::MissionGroupOrder& order : map.groupOrders) {
+                if (order.group > index) {
+                    --order.group;
+                }
+            }
+            break;
+        case EntityKind::Field:
+            take(map.fields);
+            break;
+        }
+    }
+
+    void Stroke::replace(EntityKind kind, std::size_t index, Entity entity) {
+        assert(entity.index() == static_cast<std::size_t>(kind));
+        content::OriginalMap& map = m_data->map;
+        const auto put = [this, index, &entity](auto& list) {
+            assert(index < list.size());
+            using T = typename std::decay_t<decltype(list)>::value_type;
+            const T& value = std::get<T>(entity);
+            if (sameEntity(list[index], value)) {
+                return;
+            }
+            recordEntities();
+            noteRemoved(list[index]);
+            list[index] = value;
+            noteAdded(value);
+        };
+        switch (kind) {
+        case EntityKind::House:
+            put(map.houses);
+            break;
+        case EntityKind::Unit:
+            put(map.units);
+            break;
+        case EntityKind::Group:
+            put(map.groups);
+            break;
+        case EntityKind::Field:
+            put(map.fields);
+            break;
+        }
     }
 
     Change Stroke::takeChange() {
