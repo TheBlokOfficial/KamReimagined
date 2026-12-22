@@ -32,10 +32,6 @@ namespace kr::game {
         constexpr int kToolCount = 3;
         // GUI.rxx sprites: the brushes, the elevation and a tree for the objects.
         constexpr std::array<std::int32_t, kToolCount> kToolSprites{383, 388, 385};
-        // The sub-tabs take the size and columns of the main tabs.
-        constexpr int kToolStep = 46;
-        constexpr int kToolWidth = 42;
-        constexpr int kToolHeight = 36;
         constexpr std::int32_t kCircleSprite = 592;
         constexpr std::int32_t kSquareSprite = 593;
         constexpr std::array<std::uint32_t, kToolCount> kToolHints{
@@ -288,8 +284,7 @@ namespace kr::game {
         for (int i = 0; i < kToolCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
             m_toolButtons[index] =
-                tree.addButton({i * kToolStep, kSubTabStep - kContentStep, kToolWidth, kToolHeight},
-                               tree.gui(kToolSprites[index]), root());
+                tree.addButton(subTabBox(i, kToolCount), tree.gui(kToolSprites[index]), root());
             tree.control(m_toolButtons[index]).hint = texts.text(kToolHints[index]);
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }

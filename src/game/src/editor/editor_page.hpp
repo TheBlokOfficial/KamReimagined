@@ -51,7 +51,18 @@ namespace kr::game {
     inline constexpr int kContentStep = 104;
     inline constexpr int kPlainTitleStep = 44;
     inline constexpr int kPlainContentStep = 68;
-    inline constexpr int kSubTabHeight = 26;
+    inline constexpr int kSubTabHeight = 26; // lower than the tabs, so the two rows do not read as equals
+    inline constexpr int kSubTabGap = 4;
+
+    // The box, from the page's top left corner, of sub-tab `index` (from 0) in a row of `count` on a page
+    // whose content starts at kContentStep. The row fills the page's width; where it does not divide evenly,
+    // some buttons are a pixel wider.
+    [[nodiscard]] constexpr ui::Box subTabBox(int index, int count) noexcept {
+        const int span = ui::kSidePageWidth + kSubTabGap; // the buttons, each with a gap after it
+        const int left = index * span / count;
+        return {left, kSubTabStep - kContentStep, (index + 1) * span / count - kSubTabGap - left,
+                kSubTabHeight};
+    }
 
     // One page of the side panel. It makes its controls under root(), which the column shows while the page
     // is the shown one, at coordinates from the page's top left corner.
