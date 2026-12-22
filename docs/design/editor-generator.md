@@ -69,6 +69,10 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
 - In the editor every stage is a layer that can be previewed, locked and regenerated with other parameters. Editing a
   layer's mask is part of the generator and affects the layers after it. Work with the ordinary brushes is the last
   layer, on top of all: it does not come from the generator and is never regenerated (non-destructive stack).
+  It holds everything the editor of phase 10 can do. Heights are kept as a difference from the layers below, so a hill
+  made by hand follows ground that is generated again, except the constant-height brush, which keeps its value. Kinds,
+  objects, deposits and houses replace what is below; what no longer fits stays and the map check reports it. Erasing
+  brush work shows the generated ground again. A map made wholly by hand has no layers below.
 - Working in the editor (the owner's direction of 2026-12-22, live on the map, about 8 layers, each with a mask that can
   be edited by hand; to be settled in phase 11). Open is how to go through the layers:
   - the owner's idea A: step by step, a layer is applied when the next one starts, and editing an earlier layer clears
