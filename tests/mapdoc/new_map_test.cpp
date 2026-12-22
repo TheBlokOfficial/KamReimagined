@@ -14,10 +14,15 @@ TEST_CASE("A new map depends only on its size and seed", "[mapdoc]") {
     }
     const EditRules rules = testing::rules();
     const NewMap spec{.width = 64, .height = 48, .seed = 7};
-    const EditorDocument document = newMap(spec, rules);
+    EditorDocument document = newMap(spec, rules);
     CHECK_FALSE(document.canUndo());
     CHECK_FALSE(document.unsaved());
-    CHECK(document.playerCount() == 0);
+    CHECK(document.playerCount() == 1);
+    // The only player stays: neither undo nor removal takes them.
+    CHECK_FALSE(document.undo());
+    CHECK_FALSE(document.beginStroke().removePlayer(0));
+    document.endStroke();
+    CHECK_FALSE(document.canUndo());
 
     const std::string bytes = testing::fileBytes(document);
     CHECK(testing::fileBytes(newMap(spec, rules)) == bytes);
@@ -43,6 +48,21 @@ TEST_CASE("A new map survives saving and loading", "[mapdoc]") {
                                                             .playerColors = data.import.playerColors});
     REQUIRE(read.ok());
     const EditorDocument loaded(std::move(*read.document), rules);
+    CHECK(loaded.playerCount() == 1);
     CHECK(testing::fileBytes(loaded) == testing::fileBytes(document));
     std::filesystem::remove_all(maps);
+}
+
+TEST_CASE("A map opened without players gets one and stays unchanged", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const EditRules rules = testing::rules();
+    content::MapDocument bare = newMap({.width = 32, .height = 32, .seed = 1}, rules).data();
+    bare.meta.locations.clear();
+
+    const EditorDocument opened(std::move(bare), rules);
+    CHECK(opened.playerCount() == 1);
+    CHECK_FALSE(opened.canUndo());
+    CHECK_FALSE(opened.unsaved());
 }

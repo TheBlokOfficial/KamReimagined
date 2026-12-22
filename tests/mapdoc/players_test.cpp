@@ -42,6 +42,7 @@ namespace {
         };
         content::MapDocument document = EditorDocument::flat(64, 64, testing::rules()).data();
         content::OriginalMap& map = document.map;
+        document.meta.locations.clear();
         const std::uint8_t store = typeOf(data.sim.houseTypes.types, "store").id;
         for (std::uint8_t player = 0; player < 3; ++player) {
             const std::int32_t x = 10 + 15 * player;
@@ -82,8 +83,6 @@ TEST_CASE("Player edits undo to the start and redo to the end byte for byte", "[
     std::vector<std::string> steps{start};
     const auto step = [&] { steps.push_back(testing::fileBytes(document)); };
 
-    addPlayers(document, 1);
-    step();
     addPlayers(document, 1);
     step();
     addPlayers(document, 1);
@@ -177,12 +176,56 @@ TEST_CASE("Removing a middle player leaves a valid map with the later players mo
     matchesRebuilt(*redone);
 }
 
+TEST_CASE("Teams above four are saved, loaded and allied in a match", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const testing::GameData& data = testing::gameData();
+    EditorDocument document = EditorDocument::flat(64, 64, testing::rules());
+    addPlayers(document, 13);
+    // Two players to a team, in order: a reopened map numbers its teams by their first member.
+    for (std::uint8_t player = 0; player < 14; ++player) {
+        setTeam(document, player, static_cast<std::uint8_t>(player / 2 + 1));
+    }
+
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapdoc_teams_test";
+    const content::KrMapRules rules{.tiles = data.import.tileDefinitions,
+                                    .houses = data.sim.houseTypes,
+                                    .units = data.sim.unitDefinitions.types,
+                                    .wares = data.sim.wares,
+                                    .fieldStages = data.sim.fieldStages,
+                                    .playerColors = data.import.playerColors};
+    REQUIRE(content::writeKrMap(folder, "teams", document.data(), rules).empty());
+    const auto read = content::readKrMap(folder / "teams.krmap", rules);
+    REQUIRE(read.document);
+    const EditorDocument reopened(*read.document, testing::rules());
+    for (std::uint8_t player = 0; player < 14; ++player) {
+        CHECK(reopened.player(player).team == player / 2 + 1);
+    }
+
+    content::MatchRequest request;
+    request.mapPath = folder / "teams.krmap";
+    request.seed = 1;
+    const content::AssembleResult match =
+        content::assembleMatch(request, data.sim, data.import, content::testing::testLogger());
+    INFO(match.error);
+    REQUIRE(match.ok());
+    const sim::World& world = match.setup->world;
+    for (const std::uint8_t first : {std::uint8_t{8}, std::uint8_t{10}, std::uint8_t{12}}) {
+        const auto second = static_cast<std::uint8_t>(first + 1);
+        CHECK(world.alliance(first, second) == sim::Alliance::Ally);
+        CHECK(world.alliance(second, first) == sim::Alliance::Ally);
+        CHECK(world.alliance(first, 0) == sim::Alliance::Enemy);
+    }
+    std::filesystem::remove_all(folder);
+}
+
 TEST_CASE("A team change keeps the alliances of every pair consistent", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
     EditorDocument document = EditorDocument::flat(16, 16, testing::rules());
-    addPlayers(document, 4);
+    addPlayers(document, 3);
     const auto allied = [&](std::uint8_t hand, std::uint8_t other) {
         return std::ranges::any_of(document.data().map.alliances, [&](const content::MissionAlliance& a) {
             return a.hand == hand && a.other == other && a.alliance == sim::Alliance::Ally;

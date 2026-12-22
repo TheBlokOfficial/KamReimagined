@@ -601,44 +601,52 @@ namespace kr::game {
         m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming || dropAllowed;
     }
 
-    void PanelUi::attachSettings(data::Settings& settings) {
-        m_settingsRoot = m_tree.addPanel({});
-        m_tree.control(m_settingsRoot).visible = false;
+    SettingsWindow::SettingsWindow(ui::UiTree& tree, const data::LocalizedTexts& texts,
+                                   data::Settings& settings) {
+        m_root = tree.addPanel({});
+        tree.control(m_root).visible = false;
         // Remake's modal form: a dim over the running game, the parchment, the content area on it.
-        m_tree.addBevel(
+        tree.addBevel(
             {-kSettingsDimExtent, -kSettingsDimExtent, 2 * kSettingsDimExtent, 2 * kSettingsDimExtent},
-            m_settingsRoot);
-        m_settingsForm = m_tree.addImage({}, m_tree.guiMain(kSettingsFormSprite), m_settingsRoot);
-        // The parchment is 1071x822; all four anchors stretch it over the form box, as Remake does.
-        m_tree.control(m_settingsForm).anchors = {true, true, true, true};
-        m_settingsItems = m_tree.addPanel({}, m_settingsRoot);
-        m_options.emplace(m_tree, m_settingsItems, m_texts, settings);
-        static_cast<void>(m_tree.addLabel({0, kSettingsTitleY, menu::GameOptionsPage::kContentWidth, 20},
-                                          m_texts.text(kGameSettingsText), ui::FontId::Outline,
-                                          m_settingsItems, ui::TextAlign::Center));
+            m_root);
+        m_form = tree.addImage({}, tree.guiMain(kSettingsFormSprite), m_root);
+        // The parchment is 1071x822; all four anchors stretch it over the form box, as the original does.
+        tree.control(m_form).anchors = {true, true, true, true};
+        m_items = tree.addPanel({}, m_root);
+        m_options.emplace(tree, m_items, texts, settings);
+        static_cast<void>(tree.addLabel({0, kSettingsTitleY, menu::GameOptionsPage::kContentWidth, 20},
+                                        texts.text(kGameSettingsText), ui::FontId::Outline, m_items,
+                                        ui::TextAlign::Center));
+    }
+
+    void SettingsWindow::place(ui::UiTree& tree, std::int32_t width, std::int32_t height) {
+        tree.control(m_root).visible = m_open;
+        if (!m_open) {
+            if (tree.modal() == m_root) {
+                tree.clearModal();
+            }
+            return;
+        }
+        tree.control(m_root).box = {0, 0, width, height};
+        // Centred on the whole window; a window smaller than the form clips its right and bottom.
+        const std::int32_t formX = std::max((width - kSettingsFormWidth) / 2, 0);
+        const std::int32_t formY = std::max((height - kSettingsFormHeight) / 2, 0);
+        tree.control(m_form).box = {formX, formY, kSettingsFormWidth, kSettingsFormHeight};
+        tree.control(m_items).box = {formX + kSettingsMarginSide, formY + kSettingsMarginTop,
+                                     menu::GameOptionsPage::kContentWidth,
+                                     menu::GameOptionsPage::kContentHeight};
+        tree.setModal(m_root);
+    }
+
+    void PanelUi::attachSettings(data::Settings& settings) {
+        m_settingsWindow.emplace(m_tree, m_texts, settings);
         m_tree.control(m_menuSettings).enabled = true;
     }
 
     void PanelUi::showSettings(std::int32_t width, std::int32_t height) {
-        if (!m_options) {
-            return;
+        if (m_settingsWindow) {
+            m_settingsWindow->place(m_tree, width, height);
         }
-        m_tree.control(m_settingsRoot).visible = m_settingsOpen;
-        if (!m_settingsOpen) {
-            if (m_tree.modal() == m_settingsRoot) {
-                m_tree.clearModal();
-            }
-            return;
-        }
-        m_tree.control(m_settingsRoot).box = {0, 0, width, height};
-        // Centred on the whole window; a window smaller than the form clips its right and bottom.
-        const std::int32_t formX = std::max((width - kSettingsFormWidth) / 2, 0);
-        const std::int32_t formY = std::max((height - kSettingsFormHeight) / 2, 0);
-        m_tree.control(m_settingsForm).box = {formX, formY, kSettingsFormWidth, kSettingsFormHeight};
-        m_tree.control(m_settingsItems).box = {formX + kSettingsMarginSide, formY + kSettingsMarginTop,
-                                               menu::GameOptionsPage::kContentWidth,
-                                               menu::GameOptionsPage::kContentHeight};
-        m_tree.setModal(m_settingsRoot);
     }
 
     void PanelUi::relayout(std::int32_t windowHeight) {
@@ -831,8 +839,7 @@ namespace kr::game {
     }
 
     bool PanelUi::backMenuPage() {
-        if (m_settingsOpen) { // the form is on top of the menu page
-            m_settingsOpen = false;
+        if (m_settingsWindow && m_settingsWindow->close()) { // the form is on top of the menu page
             m_settingsClosed = true;
             return true;
         }
@@ -1021,8 +1028,7 @@ namespace kr::game {
                 m_saveRequest = std::move(name);
             }
         }
-        if (m_settingsOpen && m_options && m_options->update(update)) {
-            m_settingsOpen = false;
+        if (m_settingsWindow && m_settingsWindow->update(update)) {
             m_settingsClosed = true;
         }
         PanelUpdate result;
@@ -1101,8 +1107,8 @@ namespace kr::game {
                     m_savePage.open(m_tree, m_savesDir, m_fingerprint,
                                     menu::isValidSaveName(m_lastSaveName) ? m_lastSaveName : m_mapName);
                     openMenuPage(MenuPage::Save);
-                } else if (click.control == m_menuSettings && m_options) {
-                    m_settingsOpen = true;
+                } else if (click.control == m_menuSettings && m_settingsWindow) {
+                    m_settingsWindow->open();
                 } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
                 } else if (click.control == m_quitBack) {

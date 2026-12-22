@@ -166,7 +166,7 @@ namespace kr::mapdoc {
     bool Stroke::removePlayer(std::uint8_t player) {
         content::MapMeta& meta = m_data->meta;
         const std::size_t count = meta.locations.size();
-        if (player >= count) {
+        if (player >= count || count == 1) {
             return false;
         }
         recordEntities();

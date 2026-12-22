@@ -41,8 +41,27 @@ namespace kr::mapdoc {
                                                             const std::filesystem::path& mapsDir,
                                                             std::string_view name, const EditRules& rules);
 
-    // The player a test match is played as: `active` if a human may take it or the map names no locations,
-    // else the map's default human.
+    struct SaveResult {
+        enum class Status : std::uint8_t {
+            Written,   // `path` is where the map now lives
+            NeedsName, // nothing written: the map may not be written over and no name was given
+            NameTaken, // nothing written: another map has the name
+            Failed     // `issues` says why
+        };
+        Status status = Status::Written;
+        std::filesystem::path path = {};
+        std::vector<content::MapIssue> issues = {};
+    };
+
+    // Saves the map opened from `mapPath`, empty for a new one. Without a `name`, or with the name of the
+    // file at `mapPath`, writes over that file if savesInPlace holds. Any other name becomes a new map in the
+    // first of `mapDirs` unless one of them has it already. `mapDirs` must not be empty.
+    [[nodiscard]] SaveResult saveUnder(const content::MapDocument& document,
+                                       const std::filesystem::path& mapPath, std::string_view name,
+                                       std::span<const std::filesystem::path> mapDirs,
+                                       const EditRules& rules);
+
+    // The player a test match is played as: `active` if a human may take it, else the map's default human.
     [[nodiscard]] std::uint8_t tryPlayer(const content::MapDocument& document, std::uint8_t active) noexcept;
 
     // Writes the copy a test match plays to tryDir/name/name.krmap, in place of an earlier one. A `player`

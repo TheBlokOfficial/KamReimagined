@@ -7,33 +7,40 @@
 
 #include <kr/data/localized_texts.hpp>
 
-#include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 
 namespace kr::game {
 
-    // The Menu tab: Save, Try map and leaving the editor. In their place it asks for a
-    // name to save under, or whether unsaved changes may be lost.
+    // The Menu tab: saving, settings and, set apart, leaving the editor. In its place come the name to save
+    // under and the question whether unsaved changes may be lost.
     class EditorMenuPage final : public EditorPage {
     public:
         EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
+        // The frame's clicks. With `unsaved`, leaving is asked about before it is requested.
+        void click(const ui::UiUpdate& update, bool unsaved);
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
         bool escape() override;
+        // The part of refresh() that needs no map: shows the controls of the view the page is on.
+        void showView(ui::UiTree& tree);
         [[nodiscard]] bool textFocus(const ui::UiTree& tree) const override { return m_entry.hasFocus(tree); }
         // The keys of a frame while textFocus().
         void textKeys(ui::UiTree& tree, const platform::Input& keys);
 
-        // As the page's own buttons, for the shortcuts.
+        // Back to the menu itself, dropping the question and the name entry.
+        void home();
+
+        // As the page's own button or the shortcut: save where the map came from, or try it.
         void requestSave() { m_request = EditorRequest{.kind = EditorRequest::Kind::Save}; }
         void requestTry() { m_request = EditorRequest{.kind = EditorRequest::Kind::Try}; }
         // Asks for the name to save under.
         void askName(std::string preset, std::string note) {
-            m_confirmingQuit = false;
+            home();
             m_entry.open(m_tree, std::move(preset), std::move(note));
         }
         void refuseName(std::string message) { m_entry.refuse(m_tree, std::move(message)); }
@@ -41,7 +48,7 @@ namespace kr::game {
         // the last failure.
         void saved() {
             m_entry.close(m_tree);
-            m_confirmingQuit = false;
+            m_asked = false;
             m_status.clear();
         }
         // Shows why the last save or test failed, until the next success.
@@ -56,19 +63,18 @@ namespace kr::game {
         void apply(const NameEntry::Result& result);
 
         ui::UiTree& m_tree;
+        const data::LocalizedTexts& m_texts;
         NameEntry m_entry;
-        std::array<ui::ControlId, 3> m_main{}; // hidden while the page asks something
         ui::ControlId m_title = ui::kNoControl;
-        std::string m_titleText;
-        std::string m_entryTitle; // while the page asks for a name
+        ui::ControlId m_menuRoot = ui::kNoControl;
         ui::ControlId m_save = ui::kNoControl;
-        ui::ControlId m_try = ui::kNoControl;
-        ui::ControlId m_quit = ui::kNoControl;
+        ui::ControlId m_settings = ui::kNoControl;
+        ui::ControlId m_leave = ui::kNoControl;
         ui::ControlId m_statusLabel = ui::kNoControl;
         ui::ControlId m_quitRoot = ui::kNoControl; // holds m_confirm
         QuitPage m_confirm;
         std::string m_status;
-        bool m_confirmingQuit = false;
+        bool m_asked = false; // leaving waits for the player to agree to lose the changes
         std::optional<EditorRequest> m_request;
     };
 

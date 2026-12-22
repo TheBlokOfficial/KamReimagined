@@ -36,8 +36,11 @@ namespace kr::mapdoc {
     // Painting a mountain kind or Coal keeps the ground kind underneath; any other kind replaces it. Only a
     // mountain has a height above its ground, kept when one mountain kind is painted over another.
     // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with size 0: around the
-    // vertex) whose four corners are that kind and that holds no deposit, object or house. The amount
-    // depends on the tile alone.
+    // vertex) whose four corners are that kind and that has no house, replacing an exhausted deposit or
+    // one of another resource; ore of the kind's own resource keeps its amount. The amount laid depends on
+    // the tile alone. A map object stays on its tile, with the deposit under it.
+    // IronMount and GoldMount turn any deposit on such a tile into an exhausted one of their resource;
+    // they lay none on a tile without one.
     // Erasing changes nothing.
     struct KindBrush {
         sim::TerrainKind kind = sim::TerrainKind::Grass;

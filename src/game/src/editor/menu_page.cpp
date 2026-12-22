@@ -1,51 +1,51 @@
 #include "menu_page.hpp"
 
-#include "../quit_page.hpp"
-
 #include <kr/data/own_texts.hpp>
 #include <kr/game/panel_layout.hpp>
-
-#include <string>
+#include <kr/game/panel_ui.hpp>
 
 namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kCloseText = 172; // "Close": short enough for the button in every language
-        constexpr std::uint32_t kSaveText = 343;  // "Save"
-        constexpr int kSaveY = 0;
-        constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
-        constexpr int kQuitY = kTryY + ui::kSidePageButtonStep + ui::kSidePageButtonHeight; // apart
-        constexpr int kStatusY = kQuitY + ui::kSidePageButtonStep + ui::kSidePageGap;
+        // As far under the tabs as the match's page is under its own.
+        constexpr int kSubPageY = kGroupPageOffsetY - kTabOffsetY - kPlainContentStep;
+
+        // The match's menu column, one button shorter above the gap.
+        constexpr int kSaveY = ui::kSidePageTop;
+        constexpr int kSettingsY = kSaveY + ui::kSidePageButtonStep;
+        constexpr int kLeaveY = kSettingsY + kMenuButtonHeight + kMenuQuitGap;
+
+        constexpr int kStatusY = kLeaveY + kMenuButtonHeight + ui::kSidePageGap;
         constexpr int kStatusHeight = 5 * ui::kSidePageLabelHeight;
 
     }
 
     EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts)
-        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts) {
-        const auto addLine = [&](int y, int height, std::string text, ui::FontId font) {
-            const ui::ControlId line = tree.addLabel({0, y, ui::kSidePageWidth, height}, std::move(text),
-                                                     font, root(), ui::TextAlign::Center);
-            tree.control(line).wrap = true;
-            return line;
+        : EditorPage(tree), m_tree(tree), m_texts(texts), m_entry(tree, root(), texts) {
+        const auto addPage = [&] {
+            return tree.addPanel({0, kSubPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
         };
+        m_title = addTitle(tree, texts.text(data::kTextEditorMenu));
+
+        m_menuRoot = addPage();
         const auto addButton = [&](int y, std::uint32_t text) {
-            return tree.addGameButton({0, y, ui::kSidePageWidth, ui::kSidePageButtonHeight}, texts.text(text),
-                                      root());
+            return tree.addGameButton({0, y, kMenuPageWidth, kMenuButtonHeight}, texts.text(text),
+                                      m_menuRoot);
         };
-        m_titleText = texts.text(data::kTextEditorMenu);
-        m_entryTitle = texts.text(data::kTextEditorSaveTitle);
-        m_title = addTitle(tree, m_titleText);
-        m_save = addButton(kSaveY, kSaveText);
-        m_try = addButton(kTryY, data::kTextEditorTry);
-        m_quit = addButton(kQuitY, kCloseText);
-        m_statusLabel = addLine(kStatusY, kStatusHeight, {}, ui::FontId::Grey);
-        m_main = {m_save, m_try, m_quit};
-        // As far under the tabs as the match's page is under its own.
-        constexpr int kQuitPageY = kGroupPageOffsetY - kTabOffsetY - kPlainContentStep;
-        m_quitRoot = tree.addPanel({0, kQuitPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
+        m_save = addButton(kSaveY, data::kTextEditorSaveMap);
+        m_settings = addButton(kSettingsY, kMenuSettingsText);
+        m_leave = addButton(kLeaveY, data::kTextEditorDiscard);
+        m_statusLabel = tree.addLabel({0, kStatusY, kMenuPageWidth, kStatusHeight}, {}, ui::FontId::Grey,
+                                      m_menuRoot, ui::TextAlign::Center);
+        tree.control(m_statusLabel).wrap = true;
+
+        m_quitRoot = addPage();
         m_confirm = addQuitPage(tree, m_quitRoot, texts.text(data::kTextEditorUnsaved),
                                 texts.text(data::kTextEditorDiscard), texts.text(kMenuGoBackText));
+        for (const ui::ControlId id : {m_statusLabel, m_quitRoot}) {
+            tree.control(id).visible = false;
+        }
     }
 
     void EditorMenuPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
@@ -55,23 +55,28 @@ namespace kr::game {
             }
             return;
         }
+        click(update, session.document.unsaved());
+    }
+
+    void EditorMenuPage::click(const ui::UiUpdate& update, bool unsaved) {
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
             }
-            if (m_confirmingQuit) {
+            if (m_asked) {
                 if (click.control == m_confirm.yes) {
+                    m_asked = false;
                     m_request = EditorRequest{.kind = EditorRequest::Kind::Quit};
                 } else if (click.control == m_confirm.back) {
-                    m_confirmingQuit = false;
+                    m_asked = false;
                 }
             } else if (click.control == m_save) {
-                requestSave();
-            } else if (click.control == m_try) {
-                requestTry();
-            } else if (click.control == m_quit) {
-                if (session.document.unsaved()) {
-                    m_confirmingQuit = true;
+                m_request = EditorRequest{.kind = EditorRequest::Kind::AskName};
+            } else if (click.control == m_settings) {
+                m_request = EditorRequest{.kind = EditorRequest::Kind::Settings};
+            } else if (click.control == m_leave) {
+                if (unsaved) {
+                    m_asked = true;
                 } else {
                     m_request = EditorRequest{.kind = EditorRequest::Kind::Quit};
                 }
@@ -93,24 +98,31 @@ namespace kr::game {
         }
     }
 
+    void EditorMenuPage::home() {
+        m_entry.close(m_tree);
+        m_asked = false;
+    }
+
     bool EditorMenuPage::escape() {
         if (m_entry.isOpen()) {
             m_entry.close(m_tree);
             return true;
         }
-        return std::exchange(m_confirmingQuit, false);
+        return std::exchange(m_asked, false);
     }
 
     void EditorMenuPage::refresh(ui::UiTree& tree, const EditorSession&) {
-        const bool main = !m_entry.isOpen() && !m_confirmingQuit;
-        for (const ui::ControlId id : m_main) {
-            tree.control(id).visible = main;
-        }
-        tree.control(m_quitRoot).visible = m_confirmingQuit;
-        tree.control(m_title).visible = !m_confirmingQuit;
-        tree.control(m_statusLabel).visible = main;
+        showView(tree);
+    }
+
+    void EditorMenuPage::showView(ui::UiTree& tree) {
+        tree.control(m_menuRoot).visible = !m_entry.isOpen() && !m_asked;
+        tree.control(m_quitRoot).visible = m_asked;
+        tree.control(m_statusLabel).visible = !m_status.empty();
         tree.control(m_statusLabel).text = m_status;
-        tree.control(m_title).text = m_entry.isOpen() ? m_entryTitle : m_titleText;
+        tree.control(m_title).visible = !m_asked;
+        tree.control(m_title).text =
+            m_texts.text(m_entry.isOpen() ? data::kTextEditorSaveTitle : data::kTextEditorMenu);
         m_entry.refresh(tree);
     }
 

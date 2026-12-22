@@ -42,7 +42,7 @@ active, so it never sits on a page that replaces the tool.
 | Layers box (L; two layers: passability, grid) | toggle action | M | yes | foot; box over the map |
 | Count of [map problems](editor.md#map-problems), opens the list (F3) | readout + action | M | yes | foot |
 | Try (Ctrl+T) | action | M | from any page | foot; also on Menu |
-| Save (Ctrl+S), save as, new, open, settings, close | actions | L | no | Menu tab |
+| Save (Ctrl+S), settings, close | actions | L | no | Menu tab |
 | Map name | readout | M | yes | over the map |
 | Terrain, Town, Players, Menu; later Generator | pages | M | - | tabs |
 | Kind, Height, Deposit, Tree, Object | tools | H | - | Terrain sub-tabs |
@@ -81,8 +81,10 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 
 ## Head
 
-`shown = count + 1` below 24 players (the plus), else `count`; `rows = ceil(shown / 8)`; `T = 198 + 23 * rows`, which is
-221, 244 and 267 for 1, 2 and 3 rows. `k / 8` is integer division.
+The head always keeps room for three rows of squares, the most the editor can add, plus 8 px: `T = 267` for any number
+of players, so nothing below moves when a player is added or removed. The squares grow downwards into that room, eight to
+a row with the plus after the last one below 24 players. On an opened map with 25 to 27 players only the first 24 have a
+square. `k / 8` is integer division.
 
 | Element | x | y | w x h | Style and source of size |
 |---|---|---|---|---|
@@ -115,13 +117,17 @@ Players and Menu have none.
 - **Plus:** adds a player after the last one, always the next number, in one undo step, and selects them. It is absent
   from 24 players on (`mapdoc::kMaxMapPlayers`). The lobby has 12 places, so players beyond that can only be computer
   players.
-- An opened map may have up to 27 players; all are shown, from 25 in a fourth row.
+- An opened map may have up to 27 players. Those past 24 have no square and cannot be selected (if the map's default
+  human is one of them, player 1 is selected on opening); they stay in the document and are saved with the map. Removing
+  an earlier player moves them down, into the squares. None of the installed maps has more than 24.
 - **Remove** (decided by the owner, 2026-12-22): removes the player together with their houses and units in one undo
   step; roads and fields stay. Later players move down by one with their content and colour, because every entry of the
   map's location list is a place in the menu and the lobby, so there are never gaps. The button's hint states how many
   houses and units go (none when they own none). Disabled when one player is left. The selection moves to the
   previous player, or stays on the first.
-- TODO: what the Players and Town pages show on a new map, which has no players until the plus is pressed.
+- A map in the editor always has at least one player (decided by the owner). A new map, and an opened map that names
+  none, gets player 1 as the plus would add them, selected; it is neither an undo step nor an unsaved change. The
+  Players and Town pages therefore always have a player to show.
 
 ## Content box
 
@@ -175,23 +181,28 @@ icons are at +22, the road, field, vineyard and erase row at +60, the house grid
 **Units:** not designed. Remake's page needs about 390 px, more than there is, so it needs its own design (scrolling, or
 fewer things at once).
 
-### Players (ends 289)
+### Players (ends 278)
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
-| Checkboxes "Człowiek", "Komputer" | 9 | 0; 22 | | |
-| "Drużyna"; fields -, 1, 2, 3, 4 | 9; 9 + 37i | 46; 66 | 32x32 | flat field, Grey caption; the house grid's columns |
-| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 106; 126 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
-| "Ustaw start"; "Usuń gracza" | 9 | 223; 259 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
+| Checkboxes "Człowiek", "SI" | 9 | 0; 22 | | |
+| "Drużyna"; fields -, 1 to 7 | 9; the eight colour columns | 46; 66 | 21x21 | flat field, Grey caption |
+| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 95; 115 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
+| "Ustaw start"; "Usuń gracza" | 9 | 212; 248 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
 
 TODO: the control for the default human has no place yet.
 
 ### Menu and pages without a tab
 
-**Menu:** the match's menu page with other texts: the same widgets, order, positions and larger gap before the last
-button. The match has load, save, settings and quit; the editor has "Nowa mapa", "Załaduj mapę", "Zapisz mapę", "Zapisz
-jako", "Ustawienia" and, after the gap, "Zamknij edytor". Settings opens the match's settings page. The leave question is
-already one page shared with the match. Trying the map is in the foot on every tab, so whether the menu repeats it is open.
+**Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
+under the tabs: "Zapisz mapę", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
+map. A save or test failure shows under the buttons. "Test mapy" is only in the foot. Settings opens the match's
+settings form.
+
+"Zapisz mapę" opens the name entry under its own title. For a map that may be written over, the field holds its name and
+confirming that name saves in place; another name writes a copy, which the editor goes on with. Closing with unsaved
+changes first asks on the match's page for leaving. Esc and the Menu tab lead back.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title. Not laid out here.
@@ -209,8 +220,8 @@ Anchored to the bottom of the window.
 The Layers button is pressed while layers are on. The box it opens over the map is black at 57 %, and everything in it is
 flat, the closing X included.
 
-**The lowest y a page may use is H-79, panel y 689 at height 768.** The Town page's house grid must fit above it: with
-three rows of players (T = 267) the content of a page with sub-tabs starts at 371 and has 318 px.
+**The lowest y a page may use is H-79, panel y 689 at height 768.** The Town page's house grid must fit above it: the
+content of a page with sub-tabs starts at 371 and has 318 px, 8 px more than the Houses page takes.
 
 ## Icons
 
@@ -226,9 +237,8 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - The Units page does not fit at window height 768.
-- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Houses page 15 px and the Painting page
-  1 px into the foot at 768; up to 24 players every page fits.
-- Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units, Objects and Menu pages.
+- With one row of players there is bare stone between the squares and the tabs.
+- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Units and Objects pages.
 
 ## Rejected
 

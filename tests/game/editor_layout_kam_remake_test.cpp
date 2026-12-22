@@ -1,8 +1,10 @@
 // The editor's column has one content box, its width the side pages': on the real fonts and texts every
-// control of every page stays inside it, and every caption inside its control, in every language. Runs only
-// when KR_KAM_REMAKE_DIR points at a KaM Remake installation.
+// control of every page stays inside it, and every caption inside its control, in every language. These run
+// only when KR_KAM_REMAKE_DIR points at a KaM Remake installation. The tabs stand at one height for any
+// number of players, with the players' squares above them and every page between them and the foot.
 
 #include "editor/menu_page.hpp"
+#include "editor/player_selector.hpp"
 #include "editor/players_page.hpp"
 #include "editor/terrain_page.hpp"
 #include "editor/town_page.hpp"
@@ -11,6 +13,8 @@
 #include <kr/data/libx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/own_texts.hpp>
+#include <kr/game/panel_layout.hpp>
+#include <kr/mapdoc/stroke.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
 
@@ -32,6 +36,7 @@ namespace {
 
     constexpr std::uint32_t kSpeedText = 379; // "Speed", the game's own text
     constexpr int kButtonMargin = 4;          // a caption this close to a button's side looks cut
+    constexpr int kWindowHeight = 768;        // the lowest window the layout must fit
 
     struct Fonts {
         std::array<kr::data::FntxFont, 3> fonts; // outline, grey, metal
@@ -52,6 +57,20 @@ namespace {
         }
     };
 
+}
+
+TEST_CASE("The players' squares stay above the editor's tabs and apart", "[game][editor]") {
+    for (std::size_t i = 0; i < kr::mapdoc::kMaxMapPlayers; ++i) {
+        INFO("square " << i);
+        const kr::ui::Box box = kr::game::PlayerSelector::squareBox(i);
+        CHECK(box.x >= 0);
+        CHECK(box.x + box.width <= kr::game::kPanelWidth);
+        CHECK(box.y + box.height < kr::game::kTabsTop);
+        for (std::size_t other = 0; other < i; ++other) {
+            const kr::ui::Box before = kr::game::PlayerSelector::squareBox(other);
+            CHECK((before.y + before.height <= box.y || before.x + before.width <= box.x));
+        }
+    }
 }
 
 TEST_CASE("Every editor page keeps its widgets and captions inside the column in every language",
@@ -92,11 +111,18 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         assets.fonts[static_cast<std::size_t>(FontId::Metal)].font = &fonts.fonts[2];
         kr::ui::UiTree tree(std::move(assets));
 
-        const kr::game::TerrainPage terrain(tree, texts);
-        const kr::game::TownPage town(tree, texts);
-        const kr::game::PlayersPage players(tree, texts);
-        const kr::game::EditorMenuPage menu(tree, texts);
+        kr::game::TerrainPage terrain(tree, texts);
+        kr::game::TownPage town(tree, texts);
+        kr::game::PlayersPage players(tree, texts);
+        kr::game::EditorMenuPage menu(tree, texts);
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
+
+        // At their height in the panel; x stays relative to the content box.
+        for (kr::game::EditorPage* page :
+             {static_cast<kr::game::EditorPage*>(&terrain), static_cast<kr::game::EditorPage*>(&town),
+              static_cast<kr::game::EditorPage*>(&players), static_cast<kr::game::EditorPage*>(&menu)}) {
+            page->place(tree, 0, kr::game::kTabsTop + page->contentStep());
+        }
 
         for (kr::ui::ControlId id = terrain.root(); id < end; ++id) {
             const kr::ui::Control& control = tree.control(id);
@@ -104,6 +130,10 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             INFO("control " << id << " \"" << control.text << "\" at " << box.x << " width " << box.width);
             CHECK(box.x >= 0);
             CHECK(box.x + box.width <= kr::ui::kSidePageWidth);
+            // A panel only holds other controls and draws nothing of its own at its lower edge.
+            if (control.kind != ControlKind::Panel) {
+                CHECK(box.y + box.height <= kWindowHeight - kr::game::kFootHeight);
+            }
             if (control.kind == ControlKind::Radio) {
                 const std::vector<std::string>& items = tree.radioItems(id);
                 const int mark = fonts.size(control.font, "x", 0, false).height + 1;

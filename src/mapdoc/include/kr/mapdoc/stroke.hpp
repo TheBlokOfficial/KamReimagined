@@ -186,7 +186,7 @@ namespace kr::mapdoc {
         // and those about them), house locks, unlock rules, reveals, camera, colour and computer settings.
         // Every later player moves down by one, so the players stay numbered from 0 without a gap. Roads
         // and fields have no owner and stay. A removed default human passes to the first player a person
-        // may take. False, changing nothing, when there is no such player.
+        // may take. False, changing nothing, when there is no such player or it is the only one.
         bool removePlayer(std::uint8_t player);
         // Sets what the map says about the player. Only what differs from the present settings is
         // rewritten: `ai` sets both kinds of computer player, and turning it off drops the computer

@@ -94,6 +94,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAlsoRemoved = kOwnTextBase + 207;
     inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;
     inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
+    inline constexpr std::uint32_t kTextEditorSaveMap = kOwnTextBase + 211;
 
     // The names of the player colours a list offers: the text of colour i, counted from 0 in the order of
     // the multiplayer colour list, is this id + i.

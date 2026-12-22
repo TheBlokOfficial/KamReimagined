@@ -13,28 +13,28 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kPlayersText = 520; // "Players"
-
         // Body coordinates, from the page's top left corner.
         constexpr int kCheckHeight = 20;
         constexpr int kComputerY = 22;
         constexpr int kTeamLabelY = 46;
         constexpr int kTeamY = 66;
-        constexpr int kTeamStep = 37;
-        constexpr int kTeamSize = 32;
-        constexpr int kColorLabelY = 106;
-        constexpr int kColorY = 126;
+        constexpr int kColorLabelY = 95;
+        constexpr int kColorY = 115;
         constexpr int kColorRowStep = 23;
-        constexpr int kColorSize = 21;
+        constexpr int kColorSize = 21; // a team field's too
         constexpr int kColorColumns = 8;
-        constexpr int kStartY = 223;
-        constexpr int kRemoveY = 259;
+        constexpr int kStartY = 212;
+        constexpr int kRemoveY = 248;
         constexpr int kButtonHeight = 30;
 
-        ui::Box colorBox(int index) {
+        ui::Box fieldBox(int column, int y) {
             // The columns spread from one margin of the page to the other.
-            return {index % kColorColumns * (ui::kSidePageWidth - kColorSize) / (kColorColumns - 1),
-                    kColorY + index / kColorColumns * kColorRowStep, kColorSize, kColorSize};
+            return {column * (ui::kSidePageWidth - kColorSize) / (kColorColumns - 1), y, kColorSize,
+                    kColorSize};
+        }
+
+        ui::Box colorBox(int index) {
+            return fieldBox(index % kColorColumns, kColorY + index / kColorColumns * kColorRowStep);
         }
 
         std::string filled(std::string text, std::string_view mark, const std::string& value) {
@@ -97,13 +97,11 @@ namespace kr::game {
     }
 
     PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
-        m_playerTitle = texts.text(data::kTextEditorTitlePlayer);
-        m_noPlayers = texts.text(kPlayersText);
         m_startAt = texts.text(data::kTextEditorStartAt);
         m_also = texts.text(data::kTextEditorAlsoRemoved);
         m_houseForms = texts.text(data::kTextEditorHouseForms);
         m_peopleForms = texts.text(data::kTextEditorPeopleForms);
-        m_title = addTitle(tree, m_playerTitle);
+        addTitle(tree, texts.text(data::kTextEditorTitlePlayer));
         m_body = tree.addPanel({0, 0, ui::kSidePageWidth, kRemoveY + kButtonHeight}, root());
 
         m_human = tree.addCheckbox({0, 0, ui::kSidePageWidth, kCheckHeight},
@@ -116,9 +114,8 @@ namespace kr::game {
         tree.addLabel({0, kTeamLabelY, ui::kSidePageWidth, ui::kSidePageLabelHeight},
                       texts.text(data::kTextEditorTeam), ui::FontId::Metal, m_body);
         for (int team = 0; team <= kTeams; ++team) {
-            const ui::Box box{team * kTeamStep, kTeamY, kTeamSize, kTeamSize};
-            ui::Control& field = tree.control(m_teams[static_cast<std::size_t>(team)] =
-                                                  tree.addFlatButton(box, render::kNoUiSprite, m_body));
+            ui::Control& field = tree.control(m_teams[static_cast<std::size_t>(team)] = tree.addFlatButton(
+                                                  fieldBox(team, kTeamY), render::kNoUiSprite, m_body));
             field.text = team == 0 ? std::string("-") : std::to_string(team);
             field.font = ui::FontId::Grey;
         }
@@ -179,15 +176,6 @@ namespace kr::game {
 
     void PlayersPage::refresh(ui::UiTree& tree, const EditorSession& session) {
         const std::size_t count = session.document.playerCount();
-        const bool some = session.player < count;
-        tree.control(m_body).visible = some;
-        if (!some) {
-            m_picking = false;
-            tree.control(m_title).text = m_noPlayers;
-            return;
-        }
-        tree.control(m_title).text = m_playerTitle;
-
         const mapdoc::PlayerSettings settings = session.document.player(session.player);
         tree.control(m_human).value = settings.human ? 1 : 0;
         tree.control(m_computer).value = settings.ai ? 1 : 0;

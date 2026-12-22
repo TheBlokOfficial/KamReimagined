@@ -317,7 +317,12 @@ namespace kr::game {
             installMatch();
         }
         serviceHostBeacon();
-        if (m_match && m_ui && m_ui->panel().takeSettingsClosed()) {
+        // A match keeps its form in the shared panel, another screen its own.
+        const bool screenFormClosed = m_stack.top().takeSettingsClosed();
+        if (screenFormClosed || m_stack.top().settingsOpen()) {
+            applyLive();
+        }
+        if (screenFormClosed || (m_match && m_ui && m_ui->panel().takeSettingsClosed())) {
             saveSettings(); // the form closed: written once, as when the Options page closes
         }
         playClicks();

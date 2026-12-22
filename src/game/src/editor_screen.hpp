@@ -8,6 +8,7 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/panel_ui.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -33,8 +34,6 @@ namespace kr::game {
     // world never ticks. Try map asks to play a scratch copy of the edited map, which is deleted once editing
     // goes on. A launch shows its loading and error views here; Back or Esc leaves the error view for
     // editing. A map that cannot be read opens on the error view, from which Back or Esc closes the editor.
-    // Another map picked inside the editor is asked for with a Transition and opened by openEditorMap(); one
-    // that cannot be read keeps the current map and shows the error view.
     class EditorScreen final : public Screen {
     public:
         // Reads the map or builds the new one. The language of the UI must not change meanwhile.
@@ -55,7 +54,8 @@ namespace kr::game {
         [[nodiscard]] ui::ClickSound takeClickSound() override {
             return std::exchange(m_clickSound, ui::ClickSound::None);
         }
-        void openEditorMap(const menu::EditorSource& source) override;
+        [[nodiscard]] bool settingsOpen() const override { return m_settings && m_settings->isOpen(); }
+        [[nodiscard]] bool takeSettingsClosed() override { return std::exchange(m_settingsClosed, false); }
         void showLoading(const std::string& title) override;
         void showLaunchError(const std::string& text) override;
 
@@ -81,10 +81,10 @@ namespace kr::game {
         void endStroke();
         void cancelStroke();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;
-        // Saves to `name` as a new map, or with an empty name where the map came from, asking for a name
-        // when it may not be written over.
+        // Saves under `name`, or with an empty one where the map came from, as mapdoc::saveUnder does; asks
+        // for a name or shows why not.
         void save(const std::string& name);
-        // Opens the name entry with a free name offered.
+        // Opens the name entry with the name of a map that may be written over, else with a free name.
         void askName();
         // Shows a failure on the Menu page and logs it.
         void showFailure(std::uint32_t text, const std::vector<content::MapIssue>& issues);
@@ -103,7 +103,9 @@ namespace kr::game {
         std::optional<mapdoc::EditorDocument> m_document;
         std::optional<mapdoc::DisplayWorld> m_display;
         std::optional<EditorSession> m_session;
-        std::optional<SideColumn> m_column; // made after the background, which it draws over
+        std::optional<SideColumn> m_column;       // made after the background, which it draws over
+        std::optional<SettingsWindow> m_settings; // made last, so it draws over everything
+        bool m_settingsClosed = false;
         MapPointer m_pointer;
         MapTool* m_strokeTool = nullptr; // set while its stroke is open
         bool m_mapHovered = false;       // the map has the pointer

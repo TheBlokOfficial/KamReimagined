@@ -18,9 +18,6 @@ namespace kr::game {
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
 
-        // The tabs' top with no row of players; every row moves them down.
-        constexpr int kTabsBase = 198;
-        constexpr int kPlayerRowStep = 23;
         // The stone under the minimap starts here at every window height, so no control moves when the window
         // is resized.
         constexpr int kStoneTop = panelControlsTop(0);
@@ -33,7 +30,7 @@ namespace kr::game {
         // the map, which keeps the panel's side margin below it too.
         constexpr int kTryY = 40;
         constexpr int kTryHeight = 30;
-        constexpr int kFootHeight = kTryY + kTryHeight + kGroupPageX;
+        static_assert(kFootHeight == kTryY + kTryHeight + kGroupPageX);
 
         ui::Box footButton(int column) {
             ui::Box box = tabInRow(column);
@@ -72,6 +69,14 @@ namespace kr::game {
         tree.control(m_redo).hint = context.ui.texts().text(kRedoText);
         tree.control(m_try).hint = context.ui.texts().text(data::kTextEditorTry);
         tree.control(m_backdrop.swords).visible = false;
+
+        tree.control(m_tabRow).box.y = kTabsTop;
+        for (EditorPage* page :
+             {static_cast<EditorPage*>(&m_terrain), static_cast<EditorPage*>(&m_town),
+              static_cast<EditorPage*>(&m_players), static_cast<EditorPage*>(&m_menu),
+              static_cast<EditorPage*>(&m_selection), static_cast<EditorPage*>(&m_checks.list())}) {
+            page->place(tree, kGroupPageX, kTabsTop + page->contentStep());
+        }
     }
 
     void SideColumn::preset(const EditorShow& show) noexcept {
@@ -117,6 +122,9 @@ namespace kr::game {
             for (int i = 0; i < kEditorTabCount; ++i) {
                 if (click.control == m_tabs[static_cast<std::size_t>(i)]) {
                     m_pages.select(i);
+                    if (i == kEditorMenuTab) {
+                        m_menu.home(); // as in a match, the menu's tab leads back to the menu itself
+                    }
                 }
             }
             undo = undo || click.control == m_undo;
@@ -167,17 +175,13 @@ namespace kr::game {
 
         // Taking back the step that added a player leaves the active one past the last.
         const std::size_t players = frame.session.document.playerCount();
-        if (players != 0 && frame.session.player >= players) {
+        if (frame.session.player >= players) {
             frame.session.player = static_cast<std::uint8_t>(players - 1);
         }
     }
 
     void SideColumn::refresh(ui::UiTree& tree, const EditorSession& session) {
         show(tree, m_shown);
-        const int tabsY = kTabsBase + kPlayerRowStep * PlayerSelector::rows(session.document.playerCount());
-        tree.control(m_tabRow).box.y = tabsY;
-        EditorPage& page = m_pages.shown();
-        page.place(tree, kGroupPageX, tabsY + page.contentStep());
         for (int i = 0; i < kEditorTabCount; ++i) {
             tree.control(m_tabs[static_cast<std::size_t>(i)]).down = i == m_pages.tab();
         }
@@ -187,7 +191,7 @@ namespace kr::game {
         m_selector.refresh(tree, session);
         m_checks.refresh(tree, session);
         m_layers.refresh(tree, session);
-        page.refresh(tree, session);
+        m_pages.shown().refresh(tree, session);
     }
     bool SideColumn::overBox(const ui::UiTree& tree, platform::PointerPosition pointer, int uiScale) const {
         if (!tree.control(m_layers.box()).visible) {

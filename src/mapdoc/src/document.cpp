@@ -291,6 +291,13 @@ namespace kr::mapdoc {
 
     EditorDocument::EditorDocument(content::MapDocument data, const EditRules& rules)
         : m_data(std::move(data)), m_rules(rules), m_teams(teamsOfAlliances(m_data)) {
+        if (m_data.meta.locations.empty()) {
+            // The stroke is dropped, not ended, so the player is where the document starts: no step to
+            // undo and nothing unsaved.
+            Stroke stroke(m_data, m_rules, m_teams, m_entities);
+            static_cast<void>(stroke.addPlayer());
+            static_cast<void>(stroke.takeChange());
+        }
     }
 
     EditorDocument EditorDocument::flat(std::int32_t width, std::int32_t height, const EditRules& rules) {

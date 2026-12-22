@@ -16,17 +16,8 @@ namespace kr::game {
         constexpr int kColumns = 8;
         constexpr int kX = 8;
         constexpr int kY = 192;
-        constexpr int kStep = 23;
+        constexpr int kStep = 23; // both ways
         constexpr int kSize = 21;
-
-        ui::Box squareBox(std::size_t index) {
-            const int i = static_cast<int>(index);
-            return {kX + i % kColumns * kStep, kY + i / kColumns * kStep, kSize, kSize};
-        }
-
-        std::size_t shownSquares(std::size_t players) {
-            return players < mapdoc::kMaxMapPlayers ? players + 1 : players;
-        }
 
         void addPlayer(EditorSession& session) {
             if (session.document.strokeOpen()) {
@@ -43,8 +34,9 @@ namespace kr::game {
 
     }
 
-    int PlayerSelector::rows(std::size_t players) noexcept {
-        return static_cast<int>((shownSquares(players) + kColumns - 1) / kColumns);
+    ui::Box PlayerSelector::squareBox(std::size_t index) noexcept {
+        const int i = static_cast<int>(index);
+        return {kX + i % kColumns * kStep, kY + i / kColumns * kStep, kSize, kSize};
     }
 
     PlayerSelector::PlayerSelector(ui::UiTree& tree, ui::ControlId parent, const EditorContext& context) {
