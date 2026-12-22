@@ -154,6 +154,58 @@ TEST_CASE("mapSizeText follows Remake's size classes", "[content][maps]") {
     CHECK(kr::content::mapSizeText(0, 0) == "???");
 }
 
+TEST_CASE("MapCatalog lists a map of the own format from its .krmap, only when asked",
+          "[content][maps][kr_map]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_catalog_own_test";
+    fs::remove_all(root);
+    // Both formats in one folder; only the keys a list reads, and layers it must not open.
+    addMap(root, "both");
+    std::ofstream(root / "both" / "both.krlayers") << "not layers";
+    std::ofstream(root / "both" / "both.krmap", std::ios::binary) << R"({
+        "formatVersion": 1, "size": [40, 30], "layersHash": "0",
+        "texts": {"title": "T", "description": "One ford.\nTwo sides.", "author": "us"},
+        "flags": {"playableAsSp": true, "special": false, "coop": false, "blockTeams": true,
+                  "blockColors": true, "blockFullMapPreview": false, "fight": true},
+        "locations": [{"human": true, "classicAi": false, "advancedAi": false},
+                      {"human": false, "classicAi": true, "advancedAi": false, "color": "#010203"}],
+        "defaultHuman": 0,
+        "alliances": [{"player": 0, "other": 1, "relation": "ally"}]
+    })";
+    addMap(root, "broken", false, false);
+    std::ofstream(root / "broken" / "broken.krlayers") << "x";
+    std::ofstream(root / "broken" / "broken.krmap") << "{";
+
+    const auto remakeOnly = kr::content::MapCatalog::scan(root, {});
+    REQUIRE(remakeOnly.maps().size() == 1);
+    CHECK(remakeOnly.maps()[0].mapPath == root / "both" / "both.map");
+
+    const std::vector<kr::data::Rgb8> colors{{200, 0, 0}};
+    const auto catalog = kr::content::MapCatalog::scan(root, {}, std::span{colors});
+    REQUIRE(catalog.maps().size() == 1);
+    const kr::content::MapEntry& entry = catalog.maps()[0];
+    CHECK(entry.name == "both");
+    CHECK(entry.mapPath == root / "both" / "both.krmap");
+    CHECK(entry.sizeX == 41);
+    CHECK(entry.sizeY == 31);
+    CHECK(entry.locCount == 2);
+    CHECK(entry.fightMode);
+    CHECK(entry.texts.smallDesc == "One ford.");
+    CHECK(entry.texts.bigDesc == "One ford.\nTwo sides.");
+    CHECK(entry.texts.author == "us");
+    CHECK(entry.texts.playableAsSp);
+    CHECK(entry.texts.blockColorSelection);
+    CHECK(entry.texts.blockTeamSelection);
+    REQUIRE(entry.locations.locations.size() == 2);
+    CHECK(entry.locations.locations[0].canBeHuman);
+    CHECK(entry.locations.locations[1].canBeClassicAI);
+    CHECK(entry.locations.locations[0].color.rgb == colors[0]);
+    CHECK(entry.locations.locations[1].color.rgb == kr::data::Rgb8{1, 2, 3});
+    CHECK(entry.locations.allied[0][1]);
+    CHECK_FALSE(entry.locations.allied[1][0]);
+    CHECK_FALSE(kr::content::mapContentHash(entry));
+    fs::remove_all(root);
+}
+
 TEST_CASE("MapCatalog of a missing directory is empty", "[content][maps]") {
     const auto catalog =
         kr::content::MapCatalog::scan(fs::temp_directory_path() / "kr_map_catalog_missing", {});

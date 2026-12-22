@@ -3,6 +3,8 @@
 #include "test_logger.hpp"
 
 #include <kr/ai/classic_controller.hpp>
+#include <kr/content/kr_map.hpp>
+#include <kr/content/map_catalog.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/host/controller_set.hpp>
 #include <kr/sim/world.hpp>
@@ -56,6 +58,84 @@ TEST_CASE("the same request and seed give the same world", "[content][match]") {
     CHECK(stateHash(first.setup->world) == stateHash(second.setup->world));
     CHECK(first.setup->localHand == 0);
     CHECK(first.setup->mapName.empty());
+}
+
+// Events and tile locks have no place in the format; the maps of the Maps folder must have no events, so
+// that nothing is left out of the comparison.
+TEST_CASE("a Remake map converted to the own format starts the same match",
+          "[content][match][kr_map][kam][slow]") {
+    const auto* data = scenarioData();
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (data == nullptr || kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const kr::content::KrMapRules mapRules{.tiles = data->import.tileDefinitions,
+                                           .houses = data->sim.houseTypes,
+                                           .units = data->sim.unitDefinitions.types,
+                                           .wares = data->sim.wares,
+                                           .fieldStages = data->sim.fieldStages,
+                                           .playerColors = data->import.playerColors};
+    const auto missionRules = kr::content::makeMissionRules(data->sim, data->import);
+    const fs::path root = fs::temp_directory_path() / "kr_match_converted";
+    fs::remove_all(root);
+    const auto catalog = kr::content::MapCatalog::scan(fs::path(kamDir) / "Maps", {});
+    REQUIRE_FALSE(catalog.maps().empty());
+
+    std::size_t withGoals = 0;
+    for (const kr::content::MapEntry& entry : catalog.maps()) {
+        INFO(entry.name);
+        std::string note;
+        auto loaded = kr::content::loadMapFile(entry.mapPath, data->import.transitions, &missionRules, note);
+        REQUIRE(loaded.ok());
+        REQUIRE(note.empty());
+        CHECK(loaded.map->events.events.empty());
+        loaded.map->events = {};
+
+        kr::content::MapDocument document{.map = std::move(*loaded.map)};
+        // The script's flag, which the loader leaves to assembleMatch.
+        document.map.fightMode = entry.fightMode;
+        document.meta.title = entry.name;
+        document.meta.playableAsSp = entry.texts.playableAsSp;
+        document.meta.special = entry.texts.special;
+        document.meta.coop = entry.texts.coop;
+        document.meta.locations.resize(kr::content::kMaxPlayers);
+        const auto issues = kr::content::writeKrMap(root / entry.name, entry.name, document, mapRules);
+        for (const auto& issue : issues) {
+            UNSCOPED_INFO(issue.where << ": " << issue.message);
+        }
+        REQUIRE(issues.empty());
+
+        MatchRequest request{.mapPath = entry.mapPath,
+                             .generatedWidth = 0,
+                             .generatedHeight = 0,
+                             .generatedSeed = 0,
+                             .seed = kSeed,
+                             .hand = std::nullopt,
+                             .color = std::nullopt};
+        const auto original =
+            kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
+        request.mapPath = root / entry.name / (entry.name + ".krmap");
+        const auto own =
+            kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger());
+        INFO(original.error << own.error);
+        REQUIRE(original.ok());
+        REQUIRE(own.ok());
+        CHECK(stateHash(own.setup->world) == stateHash(original.setup->world));
+        CHECK(own.setup->localHand == original.setup->localHand);
+        CHECK(own.setup->mode == original.setup->mode);
+        CHECK(own.setup->startTiles == original.setup->startTiles);
+        CHECK(own.setup->playerColors == original.setup->playerColors);
+        CHECK(own.setup->look.looks == original.setup->look.looks);
+        CHECK(own.setup->look.kindSnapshot == original.setup->look.kindSnapshot);
+        withGoals += entry.texts.playableAsSp && !entry.texts.special && !entry.texts.coop ? 1 : 0;
+
+        request.slots = {{.kind = kr::content::SlotKind::Human, .location = 0}};
+        CHECK_FALSE(
+            kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger())
+                .ok());
+    }
+    CHECK(withGoals > 0); // the default goals are part of what is compared
+    fs::remove_all(root);
 }
 
 TEST_CASE("a mission request builds the world the mission loader builds", "[content][match]") {

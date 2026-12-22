@@ -1,6 +1,7 @@
 #include "mission_terrain.hpp"
 #include "mission_units.hpp"
 
+#include <kr/content/kr_map.hpp>
 #include <kr/content/mission_ai.hpp>
 #include <kr/content/original_map.hpp>
 #include <kr/data/goal_sets.hpp>
@@ -25,6 +26,26 @@ namespace kr::content {
 
         OriginalMapResult fail(std::string error) {
             return {.map = std::nullopt, .error = std::move(error), .mission = {}};
+        }
+
+        OriginalMapResult loadOwnMap(const std::filesystem::path& mapPath, const MissionTerrainRules* rules) {
+            if (rules == nullptr || rules->units == nullptr || rules->wares == nullptr) {
+                return fail("the game data the map is checked against is missing");
+            }
+            KrMapReadResult read = readKrMap(mapPath, {.tiles = rules->tiles,
+                                                       .houses = rules->houses,
+                                                       .units = rules->units->types,
+                                                       .wares = *rules->wares,
+                                                       .fieldStages = rules->objects.fields,
+                                                       .playerColors = rules->playerColors});
+            if (!read.ok()) {
+                const MapIssue& issue = read.issues.front();
+                return fail(issue.where + ": " + issue.message);
+            }
+            return {.map = std::move(read.document->map),
+                    .error = {},
+                    .mission = {},
+                    .meta = std::move(read.document->meta)};
         }
 
         sim::HouseLock toHouseLock(data::UnlockMode mode) noexcept {
@@ -322,6 +343,9 @@ namespace kr::content {
                                   const data::TerrainTransitions& transitions,
                                   const MissionTerrainRules* rules, std::string& missionNote) {
         missionNote.clear();
+        if (isKrMapPath(mapPath)) {
+            return loadOwnMap(mapPath, rules);
+        }
         const data::MapReadResult file = data::readMap(mapPath);
         if (!file.ok()) {
             return fail(file.message.empty() ? std::string(data::toString(file.error)) : file.message);

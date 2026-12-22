@@ -40,8 +40,9 @@ namespace kr::game {
         // --map, because a map file brings its own size.
         std::int32_t mapWidth = kDefaultMapEdge;
         std::int32_t mapHeight = kDefaultMapEdge;
-        // --map <path>: KaM / KaM Remake .map file to start on instead of a generated world, or the directory
-        // of one (see resolveMapPath; parseCommandLine stores the resolved file). Empty = generate. Excludes
+        // --map <path>: KaM / KaM Remake .map file or .krmap file of the project's own format to start on
+        // instead of a generated world, or the directory of one (see resolveMapPath; parseCommandLine stores
+        // the resolved file). Empty = generate. Excludes
         // --map-seed and --map-size, because they only shape the generated world.
         std::filesystem::path mapPath;
         // --scenario <file.json>: scenario test file (docs/design/scenario-tests.md) to start on instead of a
@@ -107,16 +108,17 @@ namespace kr::game {
         "[--dev | --player (force developer or player mode of the menus)]";
 
     struct MapPathResult {
-        std::filesystem::path path; // the .map file to load
+        std::filesystem::path path; // the .map or .krmap file to load
         std::string error;          // empty on success
 
         [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     };
 
-    // The .map file behind a --map argument. A file path is returned as given (it is opened, and reported,
+    // The map file behind a --map argument. A file path is returned as given (it is opened, and reported,
     // when the map loads). For a directory, which is how KaM Remake keeps a map (Maps/TSK01/TSK01.map next
-    // to TSK01.dat ...): <dir>/<dir name>.map if it exists, else the directory's only *.map file, else an
-    // error naming the directory and listing the .map files when there are several.
+    // to TSK01.dat ...): <dir>/<dir name>.krmap if it exists, else <dir>/<dir name>.map, else the
+    // directory's only *.map file, else an error naming the directory and listing the .map files when there
+    // are several.
     [[nodiscard]] MapPathResult resolveMapPath(const std::filesystem::path& path);
 
     // Parses the arguments after the program name. Unknown arguments are an error, so typos are not ignored.

@@ -1,3 +1,4 @@
+#include <kr/content/kr_map.hpp>
 #include <kr/content/map_catalog.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/json.hpp>
@@ -84,6 +85,56 @@ namespace kr::content {
             return texts;
         }
 
+        std::optional<MapEntry> readOwnEntry(const std::filesystem::path& krmapPath, const std::string& name,
+                                             std::span<const data::Rgb8> playerColors) {
+            std::error_code error;
+            if (!std::filesystem::is_regular_file(
+                    std::filesystem::path(krmapPath).replace_extension(".krlayers"), error)) {
+                return std::nullopt;
+            }
+            std::optional<KrMapSummary> summary = readKrMapSummary(krmapPath, playerColors);
+            if (!summary) {
+                return std::nullopt;
+            }
+            const MapMeta& meta = summary->meta;
+            const std::size_t count = meta.locations.size();
+            MapEntry entry;
+            entry.name = name;
+            entry.mapPath = krmapPath;
+            entry.locCount = static_cast<int>(count);
+            entry.fightMode = summary->fightMode;
+            entry.sizeX = summary->width + 1;
+            entry.sizeY = summary->height + 1;
+            // Under its title the list shows one line, the description box the whole text.
+            entry.texts = {.smallDesc = meta.description.substr(0, meta.description.find_first_of("\r\n")),
+                           .bigDesc = meta.description,
+                           .author = meta.author,
+                           .version = {},
+                           .playableAsSp = meta.playableAsSp,
+                           .special = meta.special,
+                           .blockColorSelection = meta.blockColors,
+                           .coop = meta.coop,
+                           .blockTeamSelection = meta.blockTeams,
+                           .blockFullMapPreview = meta.blockFullMapPreview};
+            MapLocations& locations = entry.locations;
+            locations.defaultHuman = meta.defaultHuman;
+            locations.allied.assign(count, std::vector<bool>(count, false));
+            for (std::size_t i = 0; i < count; ++i) {
+                locations.locations.push_back(
+                    {.canBeHuman = meta.locations[i].human,
+                     .canBeClassicAI = meta.locations[i].classicAi,
+                     .canBeAdvancedAI = meta.locations[i].advancedAi,
+                     .color = {.kind = LocationColor::Kind::Rgb, .rgb = summary->playerColors[i]}});
+            }
+            for (const MissionAlliance& alliance : summary->alliances) {
+                if (alliance.hand < count && alliance.other < count && alliance.hand != alliance.other) {
+                    locations.allied[alliance.hand][alliance.other] =
+                        alliance.alliance == sim::Alliance::Ally;
+                }
+            }
+            return entry;
+        }
+
     }
 
     std::string mapSubText(const std::string& smallDesc) {
@@ -91,6 +142,10 @@ namespace kr::content {
     }
 
     std::optional<std::uint32_t> mapContentHash(const MapEntry& map) {
+        // The folder may hold Remake files too, which are not what this entry plays.
+        if (isKrMapPath(map.mapPath)) {
+            return std::nullopt;
+        }
         const std::filesystem::path folder = map.mapPath.parent_path();
         core::StateHasher hasher;
         for (const auto& [extension, required] :
@@ -109,7 +164,8 @@ namespace kr::content {
     }
 
     MapCatalog MapCatalog::scan(const std::filesystem::path& mapsDir,
-                                std::span<const std::string> languageChain) {
+                                std::span<const std::string> languageChain,
+                                std::optional<std::span<const data::Rgb8>> ownMapColors) {
         MapCatalog catalog;
         std::error_code error;
         std::filesystem::directory_iterator it(mapsDir, error);
@@ -125,6 +181,13 @@ namespace kr::content {
                 continue;
             }
             const std::string name = it->path().filename().string();
+            const std::filesystem::path krmapPath = it->path() / (name + ".krmap");
+            if (ownMapColors && std::filesystem::is_regular_file(krmapPath, entryError)) {
+                if (std::optional<MapEntry> own = readOwnEntry(krmapPath, name, *ownMapColors)) {
+                    catalog.m_maps.push_back(std::move(*own));
+                }
+                continue;
+            }
             const std::filesystem::path mapPath = it->path() / (name + ".map");
             const std::filesystem::path datPath = it->path() / (name + ".dat");
             if (!std::filesystem::is_regular_file(mapPath, entryError) ||

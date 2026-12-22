@@ -90,7 +90,11 @@ namespace kr::game {
             for (const std::string& warning : loaded.mission.warnings) {
                 m_context.log.log(core::LogLevel::Info, "mission warning: {}", warning);
             }
-            m_document.emplace(content::MapDocument{.map = std::move(*loaded.map)}, rules);
+            content::MapDocument document{.map = std::move(*loaded.map)};
+            if (loaded.meta) {
+                document.meta = std::move(*loaded.meta);
+            }
+            m_document.emplace(std::move(document), rules);
         }
         const content::OriginalMap& map = m_document->data().map;
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);

@@ -49,7 +49,7 @@ F12 w trwającym meczu sieciowym hosta (tylko tryb deweloperski): wraca do lobby
 
 Log awarii (`src/platform/src/crash_handler.cpp`): przy awarii gry (naruszenie dostępu, `abort` w tym nieudany `assert`, `std::terminate`) dopisuje się raport do `crash.log` obok `kam_reimagined.exe`: powód, ostatnie wyjście stderr (tekst `Assertion failed: ...`; assert działa tylko w Debug), i stos jako `moduł+RVA` na ramkę (dla ramek z gry dodatkowo `a2l=0xADRES`). Adresy rozwiązuje offline narzędzie z MinGW (ten sam build, który padł): `addr2line -e kam_reimagined.exe -f -C -p -i 0xADRES...` (adresy z `a2l=`; to `0x140000000` + RVA). Ramki wywołujące mają adres cofnięty o 1 bajt, żeby wskazywały wywołanie. Test ręczny, tylko Debug: `kam_reimagined --crash-test=segv|abort|assert|throw`.
 
-Edytor map ze skryptu: `tools/kr.ps1 run --editor <plik.map|new> --frames 120` otwiera edytor (`new` bierze rozmiar z `--map-size`), rysuje 120 klatek i kończy grę; sprawdza się kod wyjścia 0 i brak wpisów `error` w logu na stderr. Mapa, której nie da się wczytać, nie zmienia kodu wyjścia (brakujący plik daje 1), więc o niej mówi tylko log.
+Edytor map ze skryptu: `tools/kr.ps1 run --editor <plik.map|plik.krmap|new> --frames 120` otwiera edytor (`new` bierze rozmiar z `--map-size`), rysuje 120 klatek i kończy grę; sprawdza się kod wyjścia 0 i brak wpisów `error` w logu na stderr. Mapa, której nie da się wczytać, nie zmienia kodu wyjścia (brakujący plik daje 1), więc o niej mówi tylko log.
 
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 
