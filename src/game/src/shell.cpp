@@ -1440,7 +1440,8 @@ namespace kr::game {
                                                             .log = m_log,
                                                             .ui = *m_ui,
                                                             .settings = m_settings,
-                                                            .mapSeed = m_options.mapSeed},
+                                                            .mapSeed = m_options.mapSeed,
+                                                            .camera = m_options.camera},
                                               source);
     }
 

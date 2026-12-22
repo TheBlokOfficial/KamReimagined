@@ -51,7 +51,7 @@ Log awarii (`src/platform/src/crash_handler.cpp`): przy awarii gry (naruszenie d
 
 Edytor map ze skryptu: `tools/kr.ps1 run --editor <plik.map|new> --frames 120` otwiera edytor (`new` bierze rozmiar z `--map-size`), rysuje 120 klatek i kończy grę; sprawdza się kod wyjścia 0 i brak wpisów `error` w logu na stderr. Mapa, której nie da się wczytać, nie zmienia kodu wyjścia (brakujący plik daje 1), więc o niej mówi tylko log.
 
-Zrzut ekranu z gry: `--frames N --screenshot <plik.png>` zapisuje ostatnią z N klatek jako PNG, czytając ją z OpenGL, więc działa także przy zablokowanej sesji Windows (kod wyjścia 1, gdy zapis się nie udał).
+Zrzut ekranu z gry: `--frames N --screenshot <plik.png>` zapisuje ostatnią z N klatek jako PNG, czytając ją z OpenGL, więc działa także przy zablokowanej sesji Windows (kod wyjścia 1, gdy zapis się nie udał). Kadr ustawia `--camera x,y[,zoom]` (kafelek na środku widoku i powiększenie, domyślnie 1; w meczu i w edytorze), a rozmiar okna `--window-size SZERxWYS` (co najmniej 1024x768).
 
 Każde nowe narzędzie leży we własnym podkatalogu `tools/<nazwa>/` i dostaje tu wpis: nazwę, podkatalog i jedno zdanie opisu.
 

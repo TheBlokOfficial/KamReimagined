@@ -40,6 +40,7 @@ namespace kr::game {
         GameUi& ui;
         const data::Settings& settings; // read every frame, so a changed scroll speed applies at once
         std::uint64_t mapSeed;          // picks the variants of computed terrain looks, as in a match
+        std::optional<Camera> camera;   // where the camera starts, in place of the first start screen
     };
 
     // The map editor's screen: it shows the opened or a new map without fog of war, with the camera of a

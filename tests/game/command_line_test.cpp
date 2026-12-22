@@ -73,6 +73,24 @@ TEST_CASE("parseCommandLine takes --screenshot only with --frames", "[game][cli]
     CHECK_FALSE(parse({"--frames", "5", "--screenshot"}).ok());
 }
 
+TEST_CASE("parseCommandLine reads --camera x,y[,zoom] and --window-size WxH", "[game][cli]") {
+    const auto result = parse({"--camera", "30,40,0.5", "--window-size", "1600x900"});
+    REQUIRE(result.ok());
+    REQUIRE(result.options.camera.has_value());
+    CHECK(result.options.camera->centreX == 30.5F);
+    CHECK(result.options.camera->centreY == 40.5F);
+    CHECK(result.options.camera->zoom == 0.5F);
+    REQUIRE(result.options.windowSize.has_value());
+    CHECK(result.options.windowSize->width == 1600);
+    CHECK(result.options.windowSize->height == 900);
+    CHECK(parse({"--camera", "30,40"}).options.camera->zoom == kr::game::kDefaultZoom);
+    for (const std::string_view bad : {"30", "30,", "30,40,", "30,40,9", "30,40,nan", "-1,4"}) {
+        CHECK_FALSE(parse({"--camera", bad}).ok());
+    }
+    CHECK_FALSE(parse({"--window-size", "800x600"}).ok());
+    CHECK_FALSE(parse({"--window-size", "1600"}).ok());
+}
+
 TEST_CASE("settings.json is persisted except in --frames and --scenario runs", "[game][cli]") {
     CHECK(kr::game::shouldPersistSettings(parse({}).options));
     CHECK(kr::game::shouldPersistSettings(parse({"--map-seed", "3"}).options));
