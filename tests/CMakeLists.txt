@@ -235,6 +235,10 @@ add_test(NAME ui.boundary.no_sim_include
 add_test(NAME menu.boundary.no_sim_include
     COMMAND ${CMAKE_COMMAND} -DMODULE_DIR=${PROJECT_SOURCE_DIR}/src/menu -P ${CMAKE_CURRENT_SOURCE_DIR}/ui/no_sim_include.cmake)
 
+kr_add_tests(map_stats
+    SOURCES
+        map_stats/measure_test.cpp)
+
 kr_add_tests(ai
     SOURCES
         ai/classic_controller_test.cpp
