@@ -62,16 +62,12 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorTownUnits = kOwnTextBase + 33;
     inline constexpr std::uint32_t kTextEditorTitleGround = kOwnTextBase + 34;
     inline constexpr std::uint32_t kTextEditorTitleHeight = kOwnTextBase + 35;
-    inline constexpr std::uint32_t kTextEditorTitleDeposits = kOwnTextBase + 36;
-    inline constexpr std::uint32_t kTextEditorTitleTrees = kOwnTextBase + 37;
     inline constexpr std::uint32_t kTextEditorTitleObjects = kOwnTextBase + 38;
     inline constexpr std::uint32_t kTextEditorTitleHouses = kOwnTextBase + 39;
     inline constexpr std::uint32_t kTextEditorTitleUnits = kOwnTextBase + 40;
     inline constexpr std::uint32_t kTextEditorTitlePlayer = kOwnTextBase + 41;
     inline constexpr std::uint32_t kTextEditorMenu = kOwnTextBase + 42;
     inline constexpr std::uint32_t kTextEditorToolGround = kOwnTextBase + 43;
-    inline constexpr std::uint32_t kTextEditorToolDeposits = kOwnTextBase + 44;
-    inline constexpr std::uint32_t kTextEditorToolTrees = kOwnTextBase + 45;
     inline constexpr std::uint32_t kTextEditorToolObjects = kOwnTextBase + 46;
     inline constexpr std::uint32_t kTextEditorAddPlayer = kOwnTextBase + 47;
     inline constexpr std::uint32_t kTextEditorBrush = kOwnTextBase + 50;
@@ -93,7 +89,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorTeam = kOwnTextBase + 202;
     inline constexpr std::uint32_t kTextEditorColor = kOwnTextBase + 203;
     inline constexpr std::uint32_t kTextEditorSetStart = kOwnTextBase + 204;
-    inline constexpr std::uint32_t kTextEditorSetStartAt = kOwnTextBase + 205;
+    inline constexpr std::uint32_t kTextEditorStartAt = kOwnTextBase + 205;
     inline constexpr std::uint32_t kTextEditorRemovePlayer = kOwnTextBase + 206;
     inline constexpr std::uint32_t kTextEditorAlsoRemoved = kOwnTextBase + 207;
     inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;
@@ -112,7 +108,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoFish = kOwnTextBase + 105;
     inline constexpr std::uint32_t kTextGizmoCrabs = kOwnTextBase + 106;
     inline constexpr std::uint32_t kTextGizmoRoadsOnly = kOwnTextBase + 107;
-    inline constexpr std::uint32_t kTextGizmoAreas = kOwnTextBase + 108;
     inline constexpr std::uint32_t kTextGizmoCorners = kOwnTextBase + 109;
     inline constexpr std::uint32_t kTextGizmoReserved = kOwnTextBase + 110;
     inline constexpr std::uint32_t kTextGizmoRoadWorks = kOwnTextBase + 111;
@@ -122,7 +117,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoGrid = kOwnTextBase + 115;
     inline constexpr std::uint32_t kTextGizmoHeight = kOwnTextBase + 116;
     inline constexpr std::uint32_t kTextGizmoGround = kOwnTextBase + 117;
-    inline constexpr std::uint32_t kTextGizmoSteepness = kOwnTextBase + 118;
     inline constexpr std::uint32_t kTextGizmoHouse = kOwnTextBase + 119;
     inline constexpr std::uint32_t kTextGizmoFence = kOwnTextBase + 120;
     inline constexpr std::uint32_t kTextGizmoDigging = kOwnTextBase + 121;
@@ -139,7 +133,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoBoth = kOwnTextBase + 132;
     inline constexpr std::uint32_t kTextGizmoLow = kOwnTextBase + 133;
     inline constexpr std::uint32_t kTextGizmoHigh = kOwnTextBase + 134;
-    inline constexpr std::uint32_t kTextGizmoNoHouse = kOwnTextBase + 135;
     inline constexpr std::uint32_t kTextGizmoNoWalk = kOwnTextBase + 136;
     inline constexpr std::uint32_t kTextGizmoGrass = kOwnTextBase + 137;
     inline constexpr std::uint32_t kTextGizmoSand = kOwnTextBase + 138;
@@ -150,7 +143,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoSwamp = kOwnTextBase + 143;
     inline constexpr std::uint32_t kTextGizmoLava = kOwnTextBase + 144;
     inline constexpr std::uint32_t kTextGizmoOres = kOwnTextBase + 145;
-    inline constexpr std::uint32_t kTextGizmoCutOff = kOwnTextBase + 150;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

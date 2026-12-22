@@ -30,7 +30,6 @@ namespace kr::game {
         constexpr int kNameY = 10;
         constexpr int kCoordinatesY = 30;
         constexpr int kNoticeY = 50;
-        constexpr const char* kNoCoordinates = "X: Y:";
         constexpr std::int64_t kNoticeNs = 2'500'000'000;
         constexpr int kMaxNameSuffix = 99;
 
@@ -115,7 +114,7 @@ namespace kr::game {
             m_document.emplace(std::move(document), rules);
         }
         const content::OriginalMap& map = m_document->data().map;
-        m_tree.control(m_readout).text = kNoCoordinates; // none of the map before is left on show
+        m_tree.control(m_readout).text.clear(); // none of the map before is left on show
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);

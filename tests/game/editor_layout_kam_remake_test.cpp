@@ -1,0 +1,152 @@
+// The editor's column has one content box, its width the side pages': on the real fonts and texts every
+// control of every page stays inside it, and every caption inside its control, in every language. Runs only
+// when KR_KAM_REMAKE_DIR points at a KaM Remake installation.
+
+#include "editor/menu_page.hpp"
+#include "editor/players_page.hpp"
+#include "editor/terrain_page.hpp"
+#include "editor/town_page.hpp"
+
+#include <kr/data/fntx_file.hpp>
+#include <kr/data/libx_file.hpp>
+#include <kr/data/localized_texts.hpp>
+#include <kr/data/own_texts.hpp>
+#include <kr/ui/panel_kit.hpp>
+#include <kr/ui/text_layout.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+using kr::ui::ControlKind;
+using kr::ui::FontId;
+
+namespace {
+
+    constexpr std::uint32_t kSpeedText = 379; // "Speed", the game's own text
+    constexpr int kButtonMargin = 4;          // a caption this close to a button's side looks cut
+
+    struct Fonts {
+        std::array<kr::data::FntxFont, 3> fonts; // outline, grey, metal
+
+        [[nodiscard]] const kr::data::FntxFont& of(FontId id) const {
+            REQUIRE((id == FontId::Outline || id == FontId::Grey || id == FontId::Metal));
+            return fonts[id == FontId::Outline ? 0 : id == FontId::Grey ? 1 : 2];
+        }
+
+        // The size of `text` in `font`, wrapped at `width` when `wrap` is set.
+        [[nodiscard]] kr::ui::TextSize size(FontId id, const std::string& text, int width, bool wrap) const {
+            kr::ui::TextOptions options;
+            options.boxWidth = width;
+            options.wrap = wrap;
+            const kr::ui::TextLayout layout =
+                kr::ui::layoutText(of(id), kr::data::FntxAtlasSet::All, text, options);
+            return {layout.width, layout.height};
+        }
+    };
+
+}
+
+TEST_CASE("Every editor page keeps its widgets and captions inside the column in every language",
+          "[game][editor][kam-remake]") {
+    const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (dir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR not set");
+    }
+    const fs::path dataDir = fs::path(dir) / "data";
+    const auto locales = kr::data::readLocales(dataDir / "locales.txt");
+    REQUIRE(locales.ok());
+
+    Fonts fonts;
+    const std::array<const char*, 3> names{"outline", "grey", "metal"};
+    for (std::size_t i = 0; i < fonts.fonts.size(); ++i) {
+        auto result = kr::data::readFntx(dataDir / "gfx" / "fonts" / (std::string(names[i]) + ".fntx"));
+        REQUIRE(result.ok());
+        fonts.fonts[i] = std::move(result.font);
+    }
+
+    for (const kr::data::LocaleInfo& locale : locales.list.locales) {
+        INFO("language " << locale.code);
+        auto loaded = kr::data::loadLocalizedTexts(dataDir, locale.code);
+        if (!loaded.ok()) {
+            continue; // the installation has no texts for it
+        }
+        kr::data::LocalizedTexts& texts = loaded.texts;
+        auto own = kr::data::readOwnTexts(fs::path(KR_ASSETS_DIR) / "texts" / "ui_texts.json",
+                                          kr::data::languageChain(locales.list, locale.code));
+        REQUIRE(own.ok());
+        for (kr::data::TextLibrary& library : own.libraries) {
+            texts.append(std::move(library));
+        }
+
+        kr::ui::UiAssets assets;
+        assets.fonts[static_cast<std::size_t>(FontId::Outline)].font = &fonts.fonts[0];
+        assets.fonts[static_cast<std::size_t>(FontId::Grey)].font = &fonts.fonts[1];
+        assets.fonts[static_cast<std::size_t>(FontId::Metal)].font = &fonts.fonts[2];
+        kr::ui::UiTree tree(std::move(assets));
+
+        const kr::game::TerrainPage terrain(tree, texts);
+        const kr::game::TownPage town(tree, texts);
+        const kr::game::PlayersPage players(tree, texts);
+        const kr::game::EditorMenuPage menu(tree, texts);
+        const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
+
+        for (kr::ui::ControlId id = terrain.root(); id < end; ++id) {
+            const kr::ui::Control& control = tree.control(id);
+            const kr::ui::Box box = tree.absoluteBox(id);
+            INFO("control " << id << " \"" << control.text << "\" at " << box.x << " width " << box.width);
+            CHECK(box.x >= 0);
+            CHECK(box.x + box.width <= kr::ui::kSidePageWidth);
+            if (control.kind == ControlKind::Radio) {
+                const std::vector<std::string>& items = tree.radioItems(id);
+                const int mark = fonts.size(control.font, "x", 0, false).height + 1;
+                for (const std::string& item : items) {
+                    INFO("item " << item);
+                    const kr::ui::TextSize size =
+                        fonts.size(control.font, item, box.width - mark, control.wrap);
+                    CHECK(mark + size.width <= box.width);
+                    CHECK(size.height <= box.height / static_cast<int>(items.size()));
+                }
+            } else if (control.text.empty() ||
+                       (control.kind == ControlKind::TrackBar && control.text == texts.text(kSpeedText))) {
+                // The speed bar cuts its caption at its own edge, and the game's "Speed" is a whole
+                // sentence in one language.
+                continue;
+            } else if (control.kind == ControlKind::Checkbox) {
+                const int mark = fonts.size(control.font, "x", 0, false).height + 1;
+                const kr::ui::TextSize size =
+                    fonts.size(control.font, control.text, box.width - mark, control.wrap);
+                CHECK(mark + size.width <= box.width);
+                CHECK(size.height <= box.height);
+            } else if (control.kind == ControlKind::Label) {
+                const kr::ui::TextSize size = fonts.size(control.font, control.text, box.width, control.wrap);
+                // A title line is a few pixels lower than the font's line, so count lines.
+                const int line = fonts.of(control.font).lineHeight();
+                CHECK(size.width <= box.width);
+                CHECK(size.height <= std::max(1, box.height / line) * line);
+            } else if (control.kind == ControlKind::Button) {
+                CHECK(fonts.size(control.font, control.text, 0, false).width <= box.width - kButtonMargin);
+            } else {
+                CHECK(fonts.size(control.font, control.text, 0, false).width <= box.width);
+            }
+        }
+
+        // Titles a page sets while it runs, and the button of the column's foot.
+        namespace data = kr::data;
+        for (const std::uint32_t title : {data::kTextEditorTitleGround, data::kTextEditorTitleHeight,
+                                          data::kTextEditorTitleObjects, data::kTextEditorTitlePlayer}) {
+            INFO("title " << texts.text(title));
+            CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
+        }
+        INFO("try " << texts.text(data::kTextEditorTry));
+        CHECK(fonts.size(FontId::Metal, texts.text(data::kTextEditorTry), 0, false).width <=
+              kr::ui::kSidePageWidth - kButtonMargin);
+    }
+}

@@ -30,7 +30,7 @@ The order is the order of work wherever the slices leave a choice.
 | 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
-| 12 | Layers over the map: passability, grid, steepness | yes | A4, C3b |
+| 12 | Layers over the map: passability, mine sites, grid | yes | C3b |
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, nothing else | partly (generator window) | C1 |
 
 ### From Remake, put off
@@ -103,8 +103,8 @@ machine) it takes 460 ms at 256x256 with 200 houses, 500 units and 1000 fields, 
 edge tile exists. Rejected: a tile palette (hand picks fight regeneration); automatic intermediate kinds (changes what
 was painted); a choice of transition style.
 
-**Steepness is shown, not forbidden**, because cliffs are wanted. The slope rule is asymmetric, so the display uses
-`sim::slopeBelow`, never raw height differences. Rejected: clamping slopes while painting.
+**Slopes are not limited while painting**, because cliffs are wanted. No layer shows steepness: whether a house fits is
+shown by placing houses. Rejected: clamping slopes while painting.
 
 **One history of strokes:** before/after differences for terrain and tiles, and for everything else a before/after
 snapshot shared between neighbouring steps, so a step costs one copy of a small list and list order survives undo
@@ -119,7 +119,7 @@ that a kind stroke removes a deposit whose ground it replaces.
 | Target | Valid when |
 |---|---|
 | Kind, height | not a vertex or tile under a house footprint; a kind also never takes a road's footing or a field's soil |
-| Deposit | ground suits the resource, no house or object; sets the ground kind under it |
+| Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house or object |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
 | Object | tile on the map, no house; a blocking one not on a unit or road |
 | House, road, field | `sim::checkHousePlan` / `sim::canPlanField` with the base class `sim::BuildQueryInputs` (live, everything revealed, no plans) on a display world with all house types released, no unit on it |
@@ -250,10 +250,9 @@ namespace kr::mapdoc {
     // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
     // weight at distance d is (1 - d / (radius + 1)) ^ ((slope + 1) / 6). `level` is the Constant height.
     struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond, slope; std::uint8_t level; };
-    struct DepositBrush { data::DepositResource resource; std::uint8_t stage; };
     struct TreeBrush { std::uint8_t densityPercent; std::uint32_t seed; };
     struct ObjectBrush { std::uint8_t object; };        // sim::Terrain::kNoObject erases
-    using Brush = std::variant<KindBrush, HeightBrush, DepositBrush, TreeBrush, ObjectBrush>;
+    using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush>;
     // One sample. `elapsedMs` drives height painting, so speed does not depend on frame rate. `erase`
     // removes what the brush would add. House footprints, units and fields are read from `display`, terrain
     // bytes from the stroke, the tables from its rules.
@@ -380,7 +379,7 @@ square with a red dot on each vertex, fainter where it changes less; the tree br
 
 Over the map's top left corner stand the map's name and under it `X: 12, Y: 7, Z: 40`, both in the grey font, as in
 Remake: the tile under the pointer, counted from 1, and the height of its nearest corner. Off the map the last values
-stay; the text takes no clicks. What Remake's pages
+stay, and before the pointer first reaches the map only the name shows; the text takes no clicks. What Remake's pages
 look like, and what is worth taking from them: [editor-panels.md](../research/kam-remake/editor-panels.md).
 
 Selecting a placed house or unit opens the game's house or group panel (`housePanelModel`, `groupPanelModel` with the
@@ -391,7 +390,7 @@ delete) instead of sending commands. The minimap draws the display world with fo
 
 One box holds the layers and their legend: `gizmo::TogglePanel` with the source set to the display world's terrain,
 passability and world, as one list without groups under a title row. It lists the layers that have an
-`LayerInfo::editorRank`, in that order: Passability, Connected areas, Steepness, Mine sites and Grid. A layer earns its
+`LayerInfo::editorRank`, in that order: Passability, Mine sites and Grid. A layer earns its
 place in the editor when the map cannot show the thing; height, the kind of ground and deposits are seen in the terrain
 picture itself.
 
@@ -543,15 +542,14 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
 | A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
 | A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1; page: C4 |
-| A3 | Deposit brush; tree and object controls; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
-| A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
+| A3 | Deposits laid by the kind brush; tree and object controls; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_kind.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
 | B3 | Players page: slots, teams, colours, starts; the player selector and keys 1 to 8; the `Entities` snapshot in the history | mapdoc, game | `mapdoc/src/players.cpp`, `ed/{players_page,player_selector}.cpp` | 400/300 | S2a; page: C4 |
 | C1 | Menu page with [its buttons](editor-panel.md#menu-and-pages-without-a-tab): new (grass on slightly uneven ground), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
-| C2 | [Map problems](#map-problems): the checks, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 250/200 | S2a, B3 |
-| C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4, A4 |
+| C2 | [Map problems](#map-problems): the checks, among them a warning when a player is cut off from the rest of the map (walk areas of `sim::PassabilityCache`), the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 250/200 | S2a, B3 |
+| C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |
 | C4 | The left panel of [editor-panel.md](editor-panel.md) | game | `ed/side_column.cpp`, pages | 400/300 | C3b, A1 |
 
@@ -573,7 +571,6 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - C1: `EditorRequest::Open` already reopens the editor on another map. `ed/name_entry.hpp` is the dialog for Save as
   (`open`, `refuse`, a result with or without a name). Open and New need the unsaved question of `EditorMenuPage`, which
   today only Close asks; closing the window with unsaved changes does not ask.
-- A4: a new gizmo source file needs its line in the gizmo CMake list.
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.

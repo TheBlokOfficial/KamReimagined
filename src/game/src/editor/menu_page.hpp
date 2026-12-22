@@ -5,6 +5,8 @@
 #include "editor_page.hpp"
 #include "name_entry.hpp"
 
+#include <kr/data/localized_texts.hpp>
+
 #include <array>
 #include <optional>
 #include <string>
@@ -16,7 +18,7 @@ namespace kr::game {
     // name to save under, or whether unsaved changes may be lost.
     class EditorMenuPage final : public EditorPage {
     public:
-        EditorMenuPage(ui::UiTree& tree, const EditorContext& context);
+        EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
@@ -35,8 +37,6 @@ namespace kr::game {
             m_entry.open(m_tree, std::move(preset), std::move(note));
         }
         void refuseName(std::string message) { m_entry.refuse(m_tree, std::move(message)); }
-        // The window's height in the interface's pixels; the question before leaving is placed by it.
-        void setWindowHeight(int height) noexcept { m_windowHeight = height; }
         // The map was saved: closes the name entry, drops the question about unsaved changes and clears
         // the last failure.
         void saved() {
@@ -67,7 +67,6 @@ namespace kr::game {
         ui::ControlId m_statusLabel = ui::kNoControl;
         ui::ControlId m_quitRoot = ui::kNoControl; // holds m_confirm
         QuitPage m_confirm;
-        int m_windowHeight = 0;
         std::string m_status;
         bool m_confirmingQuit = false;
         std::optional<EditorRequest> m_request;

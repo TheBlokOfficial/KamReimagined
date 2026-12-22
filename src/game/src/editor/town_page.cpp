@@ -4,8 +4,7 @@
 
 namespace kr::game {
 
-    TownPage::TownPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
-        const data::LocalizedTexts& texts = context.ui.texts();
+    TownPage::TownPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_title = addTitle(tree, texts.text(data::kTextEditorTitleUnits));
         constexpr int kWidth = 88;
         const auto addSubTab = [&](int x, std::uint32_t caption) {

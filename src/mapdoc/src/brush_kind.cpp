@@ -1,9 +1,12 @@
 #include "brush_kind.hpp"
 
+#include <kr/core/random.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <span>
 
 namespace kr::mapdoc {
 
@@ -91,6 +94,63 @@ namespace kr::mapdoc {
             }
         }
 
+        // The amounts a tile of painted ore can hold, each entry equally likely: the mix the original's
+        // terrain brush lays, so a painted vein is mostly middling with a few rich and poor tiles. Empty
+        // for a kind that is no ore to mine; the bare gold and iron mountain kinds hold none.
+        std::span<const std::uint8_t> oreStages(sim::TerrainKind kind) {
+            static constexpr std::array<std::uint8_t, 4> kStone{2, 3, 4, 5};
+            static constexpr std::array<std::uint8_t, 11> kCoal{1, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5};
+            static constexpr std::array<std::uint8_t, 13> kIron{1, 2, 3, 3, 4, 4, 4, 4, 3, 3, 5, 5, 5};
+            static constexpr std::array<std::uint8_t, 12> kGold{1, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5};
+            switch (kind) {
+            case sim::TerrainKind::Stone:
+                return kStone;
+            case sim::TerrainKind::Coal:
+                return kCoal;
+            case sim::TerrainKind::Iron:
+                return kIron;
+            case sim::TerrainKind::Gold:
+                return kGold;
+            default:
+                return {};
+            }
+        }
+
+        data::DepositResource resourceOf(sim::TerrainKind kind) {
+            switch (kind) {
+            case sim::TerrainKind::Coal:
+                return data::DepositResource::Coal;
+            case sim::TerrainKind::Iron:
+                return data::DepositResource::Iron;
+            case sim::TerrainKind::Gold:
+                return data::DepositResource::Gold;
+            default:
+                return data::DepositResource::Stone;
+            }
+        }
+
+        // Gives the tile ore when all its corners are `kind` and nothing lies or stands on it. The amount
+        // follows from the tile alone, so holding the brush changes nothing and a preview shows what a
+        // click leaves.
+        void layDeposit(Stroke& stroke, const sim::World& display, sim::TilePos pos, sim::TerrainKind kind,
+                        std::span<const std::uint8_t> stages) {
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            if (!terrain.containsTile(pos.x, pos.y) || !display.houseAt(pos).empty() ||
+                terrain.kindAt(pos.x, pos.y) != kind || terrain.kindAt(pos.x + 1, pos.y) != kind ||
+                terrain.kindAt(pos.x, pos.y + 1) != kind || terrain.kindAt(pos.x + 1, pos.y + 1) != kind) {
+                return;
+            }
+            TileState state = stroke.tile(pos.x, pos.y);
+            if (state.deposit != sim::kDepositNone || state.object != sim::Terrain::kNoObject) {
+                return;
+            }
+            core::RandomStream random(
+                {.subject = static_cast<std::uint32_t>(terrain.tileIndex(pos.x, pos.y))});
+            const std::uint8_t stage = stages[random.below(static_cast<std::uint32_t>(stages.size()))];
+            state.deposit = sim::encodeDeposit({resourceOf(kind), stage, false});
+            stroke.setTile(pos.x, pos.y, state);
+        }
+
         void eraseMountain(Stroke& stroke, const sim::World& display, sim::TilePos vertex) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             if (!isMountainKind(terrain.kindAt(vertex.x, vertex.y))) {
@@ -145,6 +205,22 @@ namespace kr::mapdoc {
                 eraseMountain(stroke, display, vertex);
             } else {
                 paintVertex(stroke, display, vertex, brush.kind);
+            }
+        }
+        const std::span<const std::uint8_t> stages = oreStages(brush.kind);
+        if (erase || stages.empty()) {
+            return;
+        }
+        if (area.radius > 0) {
+            for (const sim::TilePos tile : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
+                layDeposit(stroke, display, tile, brush.kind, stages);
+            }
+            return;
+        }
+        // One vertex covers no tile; it may complete any of the four around it.
+        for (std::int32_t y = centre.y - 1; y <= centre.y; ++y) {
+            for (std::int32_t x = centre.x - 1; x <= centre.x; ++x) {
+                layDeposit(stroke, display, {x, y}, brush.kind, stages);
             }
         }
     }

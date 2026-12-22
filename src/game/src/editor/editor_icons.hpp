@@ -11,7 +11,7 @@
 namespace kr::game {
 
     // The editor's own icons, monochrome pictures of the project's, where the original has none.
-    enum class EditorIcon : std::uint8_t { Object, Plus, Count };
+    enum class EditorIcon : std::uint8_t { Plus, Count };
 
     // Reads every icon from `<ownDataDir>/ui/icons/`, in EditorIcon's order, coloured as a match's tab icons
     // are: near white over a dark drop shadow one pixel down and right. Each picture has a transparent row

@@ -5,7 +5,6 @@
 #include <kr/data/own_texts.hpp>
 #include <kr/game/panel_layout.hpp>
 
-#include <algorithm>
 #include <string>
 
 namespace kr::game {
@@ -22,9 +21,8 @@ namespace kr::game {
 
     }
 
-    EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const EditorContext& context)
-        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), context.ui.texts()) {
-        const data::LocalizedTexts& texts = context.ui.texts();
+    EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts)
+        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts) {
         const auto addLine = [&](int y, int height, std::string text, ui::FontId font) {
             const ui::ControlId line = tree.addLabel({0, y, ui::kSidePageWidth, height}, std::move(text),
                                                      font, root(), ui::TextAlign::Center);
@@ -43,7 +41,9 @@ namespace kr::game {
         m_quit = addButton(kQuitY, kCloseText);
         m_statusLabel = addLine(kStatusY, kStatusHeight, {}, ui::FontId::Grey);
         m_main = {m_save, m_try, m_quit};
-        m_quitRoot = tree.addPanel({0, 0, kMenuPageWidth, ui::kSidePageHeight}, root());
+        // As far under the tabs as the match's page is under its own.
+        constexpr int kQuitPageY = kGroupPageOffsetY - kTabOffsetY - kPlainContentStep;
+        m_quitRoot = tree.addPanel({0, kQuitPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
         m_confirm = addQuitPage(tree, m_quitRoot, texts.text(data::kTextEditorUnsaved),
                                 texts.text(data::kTextEditorDiscard), texts.text(kMenuGoBackText));
     }
@@ -106,10 +106,6 @@ namespace kr::game {
         for (const ui::ControlId id : m_main) {
             tree.control(id).visible = main;
         }
-        // At the window position of the match's page, but never over the tabs.
-        const int rootY = tree.control(root()).box.y;
-        const int top = std::max(panelControlsTop(m_windowHeight) + kGroupPageOffsetY, rootY);
-        tree.control(m_quitRoot).box.y = top - rootY;
         tree.control(m_quitRoot).visible = m_confirmingQuit;
         tree.control(m_title).visible = !m_confirmingQuit;
         tree.control(m_statusLabel).visible = main;

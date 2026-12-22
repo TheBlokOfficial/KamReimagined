@@ -4,6 +4,7 @@
 #include "editor_page.hpp"
 
 #include <kr/content/mp_colors.hpp>
+#include <kr/data/localized_texts.hpp>
 
 #include <array>
 #include <string>
@@ -35,7 +36,7 @@ namespace kr::game {
         static constexpr int kTeams = 4;
         static constexpr int kColors = static_cast<int>(content::kMpColorCount);
 
-        PlayersPage(ui::UiTree& tree, const EditorContext& context);
+        PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
@@ -59,15 +60,12 @@ namespace kr::game {
         std::array<ui::ControlId, kColors> m_colors{};
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_remove = ui::kNoControl;
-        ui::ControlId m_owned = ui::kNoControl; // what goes with the player
         bool m_picking = false;
         StartTool m_startTool{m_picking};
 
-        std::string m_playerTitle; // with %d for the player's number
+        std::string m_playerTitle;
         std::string m_noPlayers;   // the title of a map without players
-        std::string m_setStart;
-        std::string m_setStartAt;  // with %d for x, then y
-        std::string m_removeText;  // with %d for the player's number
+        std::string m_startAt;     // with %d for x, then y
         std::string m_also;        // with %s for what goes too
         std::string m_houseForms;  // "one;few;many"
         std::string m_peopleForms; // as m_houseForms

@@ -1,6 +1,10 @@
 #include "mapdoc_support.hpp"
 
+#include <kr/content/kr_map.hpp>
 #include <kr/content/mine_sites.hpp>
+#include <kr/mapdoc/map_file.hpp>
+#include <kr/sim/build_query.hpp>
+#include <kr/sim/ore_dig.hpp>
 
 #include <string>
 #include <vector>
@@ -78,7 +82,9 @@ TEST_CASE("Kind strokes undo and redo to the same file, and the display world fo
     sample(document, display, first, Kind::Stone, Shape::Circle, 3, {24, 24});
     document.endStroke();
     const std::string middle = fileBytes(document);
-    CHECK(document.data().map.terrain.depositAt(24, 24) == sim::kDepositNone);
+    const auto replaced = sim::decodeDeposit(document.data().map.terrain.depositAt(24, 24));
+    REQUIRE(replaced); // the coal is gone with its ground, and the painted stone holds its own
+    CHECK(replaced->resource == data::DepositResource::Stone);
     CHECK(stateHash(display.world()) == rebuiltHash());
 
     Stroke& second = document.beginStroke();
@@ -176,6 +182,68 @@ TEST_CASE("The kind brush leaves alone what a house, road or field stands on", "
     CHECK(sim::tileIsSoil(groundAt(20, 20), rules)); // the corn field
     CHECK(sim::tileRoadable(groundAt(5, 4), rules)); // the road
     CHECK(terrain.kindAt(26, 26) == Kind::Water);
+}
+
+TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const content::SimData& data = testing::gameData().sim;
+    const content::KrMapRules readRules{.tiles = testing::gameData().import.tileDefinitions,
+                                        .houses = data.houseTypes,
+                                        .units = data.unitDefinitions.types,
+                                        .wares = data.wares,
+                                        .fieldStages = data.fieldStages,
+                                        .playerColors = testing::gameData().import.playerColors};
+    using Resource = data::DepositResource;
+    for (const auto& [kind, resource] :
+         {std::pair{Kind::Stone, Resource::Stone}, std::pair{Kind::Coal, Resource::Coal},
+          std::pair{Kind::Iron, Resource::Iron}, std::pair{Kind::Gold, Resource::Gold}}) {
+        INFO("kind " << static_cast<int>(kind));
+        EditorDocument document = EditorDocument::flat(32, 32, testing::rules());
+        DisplayWorld display(document.data(), data, content::testing::testLogger());
+        const std::string start = fileBytes(document);
+
+        Stroke& stroke = document.beginStroke();
+        sample(document, display, stroke, kind, Shape::Square, 4, {16, 14});
+        document.endStroke();
+        const auto deposit = sim::decodeDeposit(document.data().map.terrain.depositAt(16, 14));
+        REQUIRE(deposit);
+        CHECK(deposit->resource == resource);
+
+        const std::filesystem::path maps = std::filesystem::temp_directory_path() / "kr_mapdoc_ore_test";
+        std::filesystem::remove_all(maps);
+        REQUIRE(saveNewMap(document.data(), maps, "Ore", testing::rules()).empty());
+        const content::KrMapReadResult read = content::readKrMap(maps / "Ore" / "Ore.krmap", readRules);
+        REQUIRE(read.ok());
+        const sim::Terrain& loaded = read.document->map.terrain;
+        CHECK(std::ranges::equal(loaded.deposits(), document.data().map.terrain.deposits()));
+
+        // The game's own rule for a mine: a place to build it whose work area holds ore to dig. Stone is
+        // cut by a quarry's worker wherever the deposit lies.
+        if (resource != Resource::Stone) {
+            const DisplayWorld match(*read.document, data, content::testing::testLogger());
+            bool usable = false;
+            for (std::size_t type = 0; type < data.houseEconomy.size(); ++type) {
+                const std::optional<data::OreArea>& area = data.houseEconomy[type].oreArea;
+                if (!area || area->ore != resource) {
+                    continue;
+                }
+                for (std::int32_t y = 0; y < 32 && !usable; ++y) {
+                    for (std::int32_t x = 0; x < 32 && !usable; ++x) {
+                        usable = sim::checkHousePlan(match.world(), sim::BuildQueryInputs{}, 0,
+                                                     static_cast<std::uint8_t>(type), x, y)
+                                     .valid &&
+                                 !sim::oreCandidates(match.world().terrain(), {x, y}, *area).empty();
+                    }
+                }
+            }
+            CHECK(usable);
+        }
+
+        REQUIRE(document.undo());
+        CHECK(fileBytes(document) == start);
+    }
 }
 
 TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing", "[mapdoc]") {

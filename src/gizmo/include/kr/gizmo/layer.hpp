@@ -23,8 +23,8 @@ namespace kr::gizmo {
     }
 
     // How a colour is put on a tile, so that layers lying on the same tile stay apart: a tint of the whole
-    // tile, diagonal stripes across it, or a frame just inside its edges.
-    enum class Swatch : std::uint8_t { Fill, Hatch, Outline };
+    // tile, or a frame just inside its edges.
+    enum class Swatch : std::uint8_t { Fill, Outline };
 
     // What one colour of a layer stands for. A legend with an unnamed entry is one row of squares, its
     // colours in order between the names of the first and the last entry, either of which may be 0.
@@ -63,7 +63,7 @@ namespace kr::gizmo {
         // lie outside the map.
         [[nodiscard]] virtual render::Rgba8 tileColour(const Source&, sim::TilePos) const { return {}; }
 
-        // The colour of one tile on the minimap, where a tile is too small for stripes or a frame: the tint,
+        // The colour of one tile on the minimap, where a tile is too small for a frame: the tint,
         // unless the layer draws otherwise on the map. Same preconditions as tileColour.
         [[nodiscard]] virtual render::Rgba8 minimapColour(const Source& source, sim::TilePos tile) const {
             return tileColour(source, tile);

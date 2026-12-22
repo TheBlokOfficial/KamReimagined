@@ -1,12 +1,9 @@
-#include <kr/data/house_types.hpp>
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/gizmo/registry.hpp>
-#include <kr/sim/build_query.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/walk_connect.hpp>
-#include <kr/sim/world.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -33,80 +30,21 @@ namespace {
 
 }
 
-TEST_CASE("walk areas and blocked diagonals follow the passability cache", "[gizmo]") {
+TEST_CASE("blocked diagonals follow the passability cache", "[gizmo]") {
     const auto kinds = kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
     REQUIRE(kinds.ok());
     std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
     objects[kBlocker].diagonalBlocked = true;
-    // A strip of water splits the map into two walk areas.
     kr::sim::Terrain terrain(8, 8);
-    for (std::int32_t y = 0; y <= 8; ++y) {
-        terrain.setVertexKind(4, y, kr::sim::TerrainKind::Water);
-    }
     terrain.setTileObject(2, 3, kBlocker);
     kr::sim::PassabilityCache cache;
     cache.rebuild(terrain, {kinds.table, objects});
-
-    const auto areas = composed("passability.walk_areas", terrain, &cache);
-    // The two sides are equally large, so the first counts as the main land and only the other is tinted.
-    CHECK(areas.field.colours[0].a == 0);
-    CHECK(areas.field.colours[3].a == 0);
-    CHECK(areas.field.colours[7].a != 0);
 
     const auto diagonals = composed("passability.diagonals", terrain, &cache);
     REQUIRE_FALSE(diagonals.marks.empty());
     CHECK(std::ranges::all_of(diagonals.marks, [](const kr::render::MapMark& mark) {
         return mark.at == kr::render::MapPoint{2 * 256, 3 * 256};
     }));
-}
-
-TEST_CASE("the steepness layer agrees with where the simulation lets units walk and houses stand",
-          "[gizmo]") {
-    const auto kinds = kr::data::readTerrainKinds(std::string(KR_TERRAIN_ASSETS_DIR) + "/terrain_kinds.json");
-    REQUIRE(kinds.ok());
-    const std::array<kr::data::MapElement, kr::data::kMapElementCount> objects{};
-    // A 3x3 house: anchored at (10, 10) it covers the tiles 8..10 on both axes.
-    kr::data::HousePlan plan{};
-    for (std::size_t row = 1; row < 4; ++row) {
-        for (std::size_t column = 0; column < 3; ++column) {
-            plan[row][column] = kr::data::HousePlanTile::House;
-        }
-    }
-    plan[3][1] = kr::data::HousePlanTile::Entrance;
-    kr::data::HouseTypeTable houses;
-    houses.types.push_back({.id = 0, .key = "sawmill", .scriptId = 0, .plan = plan});
-    kr::data::FieldStages stages;
-    stages.corn.resize(1);
-    kr::gizmo::Registry registry = kr::gizmo::makeStandardRegistry();
-    REQUIRE(registry.setEnabled("terrain.steepness", true));
-
-    // One raised vertex in the middle of flat grass, from level to a cliff: the asymmetric rule gives the
-    // four tiles around it different limits.
-    int houseRefused = 0;
-    int walkRefused = 0;
-    for (int height = 0; height <= kr::sim::Terrain::kMaxHeight; ++height) {
-        kr::sim::Terrain terrain(24, 24);
-        terrain.setVertexHeight(9, 9, static_cast<std::uint8_t>(height));
-        const kr::sim::World world(terrain, 7, houses, {}, {kinds.table, objects}, {}, {}, stages);
-        const kr::gizmo::Source source{&world.terrain()};
-
-        bool anyTinted = false;
-        for (std::int32_t y = 8; y <= 10; ++y) {
-            for (std::int32_t x = 8; x <= 10; ++x) {
-                const bool tinted = kr::gizmo::composeMinimapTile(registry, source, {x, y}).a != 0;
-                anyTinted = anyTinted || tinted;
-                const bool walk = world.passability().passable(x, y, kr::sim::Passability::Walk);
-                CHECK((walk || tinted));
-                walkRefused += walk ? 0 : 1;
-            }
-        }
-        const bool houseFits = kr::sim::checkHousePlan(world, {}, 0, 0, 10, 10).valid;
-        CHECK(houseFits == !anyTinted);
-        houseRefused += houseFits ? 0 : 1;
-    }
-    // The sweep reached both limits.
-    CHECK(houseRefused > 0);
-    CHECK(walkRefused > 0);
 }
 
 TEST_CASE("a minimap tile takes the one layer of the lowest minimap rank alone", "[gizmo]") {
