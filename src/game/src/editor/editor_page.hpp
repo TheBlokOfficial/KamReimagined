@@ -1,0 +1,77 @@
+#pragma once
+
+#include "../map_view.hpp"
+#include "map_tool.hpp"
+
+#include <kr/game/camera.hpp>
+#include <kr/menu/main_page.hpp>
+#include <kr/platform/window.hpp>
+#include <kr/ui/panel_kit.hpp>
+#include <kr/ui/widgets.hpp>
+
+#include <cstdint>
+
+namespace kr::game {
+
+    // One frame of the editor, for the parts of the column that are not pages: they need more than a page.
+    struct EditorFrame {
+        ui::UiTree& tree;
+        const ui::UiUpdate& update;
+        const platform::Input& input; // without keys while a page has the keyboard
+        EditorSession& session;
+        Camera& camera;
+        MapRect map;                       // framebuffer pixels
+        platform::FramebufferSize logical; // the window in UI pixels
+        int uiScale;                       // percent
+        std::int64_t nowNs;
+    };
+
+    // What a page asks of the editor's screen.
+    struct EditorRequest {
+        enum class Kind : std::uint8_t {
+            Try,  // play the map
+            Quit, // leave the editor
+            Open  // edit `source` instead of the map that is open
+        };
+        Kind kind = Kind::Quit;
+        menu::EditorSource source;
+    };
+
+    // One page of the side panel. It makes its controls under root(), which the column shows while the page
+    // is the shown one, at coordinates from the page's top left corner.
+    class EditorPage {
+    public:
+        explicit EditorPage(ui::UiTree& tree)
+            : m_root(ui::addSidePage(tree, {0, 0, ui::kSidePageWidth, ui::kSidePageHeight})) {}
+        EditorPage(const EditorPage&) = delete;
+        EditorPage& operator=(const EditorPage&) = delete;
+        EditorPage(EditorPage&&) = delete;
+        EditorPage& operator=(EditorPage&&) = delete;
+        virtual ~EditorPage() = default;
+
+        [[nodiscard]] ui::ControlId root() const noexcept { return m_root; }
+        virtual void place(ui::UiTree& tree, int x, int y) { ui::placePage(tree, m_root, x, y); }
+        // The clicks and keys of a frame, while the page is shown.
+        virtual void handle(const ui::UiUpdate&, const platform::Input&, EditorSession&) {}
+        // Brings the controls up to date, while the page is shown.
+        virtual void refresh(ui::UiTree&, const EditorSession&) {}
+        // The tool that works while this page is shown; null: a left click on the map selects.
+        [[nodiscard]] virtual MapTool* tool() noexcept { return nullptr; }
+        // Esc: lets go of the page's tool; false when there was nothing to let go of.
+        virtual bool escape() { return false; }
+        // True while a text field of the page has the keyboard, which silences the editor's keys.
+        [[nodiscard]] virtual bool textFocus(const ui::UiTree&) const { return false; }
+
+    private:
+        ui::ControlId m_root;
+    };
+
+    // A page without a tab: while open it takes the place of the tab's page.
+    class TablessPage : public EditorPage {
+    public:
+        using EditorPage::EditorPage;
+        [[nodiscard]] virtual bool isOpen() const noexcept = 0;
+        virtual void close() noexcept = 0;
+    };
+
+}

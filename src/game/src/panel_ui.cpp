@@ -1,4 +1,5 @@
 #include "join_text.hpp"
+#include "panel_backdrop.hpp"
 
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
@@ -41,14 +42,10 @@ namespace kr::game {
 
     PanelUi::PanelUi(ui::UiAssets assets, data::LocalizedTexts texts)
         : m_tree(std::move(assets)), m_texts(std::move(texts)) {
-        // The lower stone covers the sword sockets when the window is too short to show them.
-        m_tree.addImage({0, 0, kPanelWidth, kSidebarSwordsY}, m_tree.gui(kSidebarTopSprite));
-        m_swords = m_tree.addImage({0, kSidebarSwordsY, kPanelWidth, 168}, m_tree.gui(kSidebarSwordsSprite));
-        m_bottom = m_tree.addImage({}, m_tree.gui(kSidebarBottomSprite));
-        ui::Control& bottom = m_tree.control(m_bottom);
-        bottom.tileY = true;
-        bottom.anchors.right = true; // both anchors on the untiled axis tile it across the panel's width
-        m_minimap = m_tree.addMinimap({kMinimapX, kMinimapY, kMinimapSize, kMinimapSize});
+        const PanelBackdrop backdrop = addPanelBackdrop(m_tree);
+        m_swords = backdrop.swords;
+        m_bottom = backdrop.bottom;
+        m_minimap = backdrop.minimap;
         // Windowing the stone by screen position gives the tabs the same shade as the panel behind them.
         m_tabRow = m_tree.addPanel(tabRowBox(0));
         m_tree.control(m_tabRow).screenStone = true;
@@ -651,10 +648,7 @@ namespace kr::game {
         }
         m_height = windowHeight;
         const std::int32_t top = panelControlsTop(windowHeight);
-        m_tree.control(m_swords).visible = panelShowsSwords(windowHeight);
-        ui::Control& bottom = m_tree.control(m_bottom);
-        bottom.box = {0, top, kPanelWidth, std::max(windowHeight - top, 0)};
-        bottom.visible = windowHeight > top;
+        placePanelBackdrop(m_tree, {.swords = m_swords, .bottom = m_bottom}, windowHeight);
         m_tree.control(m_tabRow).box = tabRowBox(windowHeight);
         m_army.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_house.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);

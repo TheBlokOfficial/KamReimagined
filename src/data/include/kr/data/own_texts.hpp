@@ -34,6 +34,10 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextDiagnosticSave = kOwnTextBase + 14;
     // The same line when that file could not be written.
     inline constexpr std::uint32_t kTextDiagnosticSaveFailed = kOwnTextBase + 15;
+    // The map editor: the button of the view layers, the problem count and the note on an empty page.
+    inline constexpr std::uint32_t kTextEditorLayers = kOwnTextBase + 16;
+    inline constexpr std::uint32_t kTextEditorProblems = kOwnTextBase + 17;
+    inline constexpr std::uint32_t kTextEditorNotReady = kOwnTextBase + 18;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

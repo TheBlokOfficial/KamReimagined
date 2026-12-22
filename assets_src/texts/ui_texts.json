@@ -21,5 +21,8 @@
   "10015": {
     "eng": "The diagnostic save could not be written.",
     "pol": "Nie udało się utworzyć zapisu diagnostycznego."
-  }
+  },
+  "10016": { "eng": "Layers", "pol": "Warstwy" },
+  "10017": { "eng": "Problems", "pol": "Problemy" },
+  "10018": { "eng": "Not available yet", "pol": "Jeszcze niedostępne" }
 }

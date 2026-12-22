@@ -1,0 +1,73 @@
+#pragma once
+
+#include "../panel_backdrop.hpp"
+#include "check_view.hpp"
+#include "editor_context.hpp"
+#include "editor_page.hpp"
+#include "layers.hpp"
+#include "menu_page.hpp"
+#include "minimap_view.hpp"
+#include "page_switch.hpp"
+#include "player_selector.hpp"
+#include "players_page.hpp"
+#include "selection.hpp"
+#include "terrain_page.hpp"
+#include "town_page.hpp"
+
+#include <array>
+#include <optional>
+
+namespace kr::game {
+
+    // The editor's left panel, a match's stone and minimap frame with a fixed strip in the place of the
+    // swords, four tabs and a page under them, and the anchor of the box that floats over the map.
+    class SideColumn {
+    public:
+        // Adds its controls to `tree`, over what is there.
+        SideColumn(ui::UiTree& tree, const EditorContext& context);
+
+        void show(ui::UiTree& tree, bool shown);
+        // For a window of `logical` UI pixels.
+        void place(ui::UiTree& tree, platform::FramebufferSize logical);
+        // The tabs, the strip, the keys and the shown page.
+        void handle(const EditorFrame& frame);
+        void refresh(ui::UiTree& tree, const EditorSession& session);
+        [[nodiscard]] std::optional<EditorRequest> takeRequest() noexcept { return m_menu.takeRequest(); }
+
+        [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
+        // Esc with no stroke running.
+        void escape() { m_pages.escape(); }
+        void select(EditorSession& session, sim::TilePos tile) { m_selection.select(session, tile); }
+        [[nodiscard]] bool textFocus(const ui::UiTree& tree) const { return m_pages.shown().textFocus(tree); }
+        // Whether `pointer`, in framebuffer pixels, is over what the column floats over the map.
+        [[nodiscard]] bool overBox(const ui::UiTree& tree, platform::PointerPosition pointer,
+                                   int uiScale) const;
+        // What is drawn on the map for the column, after the world.
+        void drawOnMap(const EditorSession& session, render::TerrainRenderer& terrain,
+                       const render::TerrainCamera& camera, render::Viewport view) const {
+            m_layers.draw(session, terrain, camera, view);
+        }
+
+    private:
+        // Controls draw in the order they are made, so the members are declared in that order.
+        PanelBackdrop m_backdrop;
+        ui::ControlId m_stripStone = ui::kNoControl;
+        ui::ControlId m_tabRow = ui::kNoControl;
+        std::array<ui::ControlId, kEditorTabCount> m_tabs{};
+        TerrainPage m_terrain;
+        TownPage m_town;
+        PlayersPage m_players;
+        EditorMenuPage m_menu;
+        SelectionPage m_selection;
+        ui::ControlId m_strip = ui::kNoControl;
+        PlayerSelector m_selector;
+        ui::ControlId m_undo = ui::kNoControl;
+        ui::ControlId m_redo = ui::kNoControl;
+        CheckView m_checks;
+        Layers m_layers;
+        MinimapView m_minimap;
+        PageSwitch m_pages;
+        bool m_shown = true;
+    };
+
+}

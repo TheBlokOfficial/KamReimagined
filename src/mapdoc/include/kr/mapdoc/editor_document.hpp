@@ -42,6 +42,9 @@ namespace kr::mapdoc {
         // Nothing happens and the result is empty while a stroke is open or when there is no such step.
         [[nodiscard]] std::optional<Change> undo();
         [[nodiscard]] std::optional<Change> redo();
+        // Whether there is a step to take back, or one taken back to repeat.
+        [[nodiscard]] bool canUndo() const noexcept { return !m_undo.empty(); }
+        [[nodiscard]] bool canRedo() const noexcept { return !m_redo.empty(); }
         // Rises with every step made, undone or redone, so it never returns to an earlier value.
         [[nodiscard]] std::uint64_t revision() const noexcept { return m_revision; }
 

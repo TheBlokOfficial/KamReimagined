@@ -405,6 +405,7 @@ kr_add_tests(game
         game/seen_view_test.cpp
         game/minimap_test.cpp
         game/match_outcome_test.cpp
+        game/editor_input_test.cpp
         game/speech_locale_test.cpp)
 # game_input_test.cpp drives GameInput, which has no public header.
 target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src ${CMAKE_CURRENT_SOURCE_DIR}/support)

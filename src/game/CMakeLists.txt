@@ -10,6 +10,16 @@ kr_add_module(game
         src/content_scenario_driver.cpp
         src/data_file_policy.cpp
         src/dev_guest.cpp
+        src/editor/check_view.cpp
+        src/editor/layers.cpp
+        src/editor/menu_page.cpp
+        src/editor/minimap_view.cpp
+        src/editor/player_selector.cpp
+        src/editor/players_page.cpp
+        src/editor/selection.cpp
+        src/editor/side_column.cpp
+        src/editor/terrain_page.cpp
+        src/editor/town_page.cpp
         src/editor_screen.cpp
         src/fixed_step_loop.cpp
         src/fog_debug_animation.cpp
