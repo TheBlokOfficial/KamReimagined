@@ -5,8 +5,10 @@
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <unordered_map>
 #include <variant>
@@ -66,10 +68,56 @@ namespace kr::mapdoc {
         TileState after;
     };
 
+    // The most players a map can be given here. The file format and the simulation hold
+    // content::kMaxPlayers, so an opened map may already have more.
+    inline constexpr std::size_t kMaxMapPlayers = 24;
+    static_assert(kMaxMapPlayers <= content::kMaxPlayers);
+
+    // Per player, the team number; 0 is no team.
+    using TeamNumbers = std::array<std::uint8_t, content::kMaxPlayers>;
+
+    // What the map says about one player.
+    struct PlayerSettings {
+        bool human = false; // a person may take the place
+        bool ai = false;    // a computer may take the place
+        data::Rgb8 color{};
+        // Players with the same team above 0 are allies, at most kMaxMapPlayers. The file stores only the
+        // alliances, so a team of one player is forgotten when the map is closed.
+        std::uint8_t team = 0;
+        std::optional<sim::TilePos> start; // the tile the player's camera opens on
+
+        friend bool operator==(const PlayerSettings&, const PlayerSettings&) = default;
+    };
+
+    // Everything in a map that is not terrain. The lists keep their order, which is the order of
+    // placement; a march order names its group by index.
+    struct Entities {
+        std::vector<content::MissionHouse> houses;
+        std::vector<content::MissionUnit> units;
+        std::vector<content::MissionGroup> groups;
+        std::vector<content::MissionGroupOrder> groupOrders;
+        std::vector<content::MissionField> fields;
+        std::vector<content::MissionAlliance> alliances;
+        std::vector<content::MissionHouseLock> houseLocks;
+        std::vector<content::MissionUnlockRule> unlockRules;
+        std::vector<content::MissionGoal> goals;
+        std::vector<content::MissionClearUp> clearUps;
+        std::array<data::Rgb8, content::kMaxPlayers> playerColors{};
+        std::array<std::optional<sim::TilePos>, content::kMaxPlayers> centerScreens{};
+        content::MissionAiSetups aiSetups{};
+        std::vector<content::MapLocationSetup> locations; // index = player
+        std::uint8_t defaultHuman = 0;
+        TeamNumbers teams{};
+    };
+
     // One undoable step: what one stroke changed, each vertex and tile once.
     struct Edit {
         std::vector<VertexChange> vertices;
         std::vector<TileChange> tiles;
+        // Null when the stroke changed nothing but terrain. Neighbouring steps share them.
+        std::shared_ptr<const Entities> before;
+        std::shared_ptr<const Entities> after;
+        bool rebuild = false;    // the entity change needs a display world built anew
         std::uint64_t state = 0; // names the map's content after this step; the history sets it
     };
 
@@ -84,6 +132,7 @@ namespace kr::mapdoc {
         std::vector<Entity> removed{}; // values as the document held them
         std::vector<Entity> added{};   // values as it holds them now
         bool rebuild = false;          // more changed than these lists and the terrain say
+        bool players = false;          // the players' settings or their number may differ
     };
 
     // What the height brush carries from one sample of a stroke to the next.
@@ -123,13 +172,39 @@ namespace kr::mapdoc {
         // make. sim::TerrainKind::Custom is not written on a map without a saved look. Placement rules are
         // the caller's. Precondition: 0 <= x <= width, 0 <= y <= height.
         void setKind(std::int32_t x, std::int32_t y, sim::TerrainKind kind);
+        // Adds a player after the last one and returns their number: a person and a computer may take the
+        // place, the colour is the first of the default ones no player has, no team, no start. Rules the
+        // map already had under that number are dropped. Nothing and no value with kMaxMapPlayers or more.
+        [[nodiscard]] std::optional<std::uint8_t> addPlayer();
+        // Removes the player with their houses, units, groups and march orders, alliances, goals (theirs
+        // and those about them), house locks, unlock rules, reveals, camera, colour and computer settings.
+        // Every later player moves down by one, so the players stay numbered from 0 without a gap. Roads
+        // and fields have no owner and stay. A removed default human passes to the first player a person
+        // may take. False, changing nothing, when there is no such player.
+        bool removePlayer(std::uint8_t player);
+        // Sets what the map says about the player. Only what differs from the present settings is
+        // rewritten: `ai` sets both kinds of computer player, and turning it off drops the computer
+        // settings; a new team rewrites the alliances of the player and of both teams concerned. When the
+        // default human may no longer be taken by a person, or there was none who could, the default
+        // passes to a player who can. False, changing nothing, when there is no such player, the team is
+        // above kMaxMapPlayers or the start is not a tile of the map.
+        bool setPlayer(std::uint8_t player, const PlayerSettings& settings);
+        // False, changing nothing, unless a person may take the place of `player`.
+        bool setDefaultHuman(std::uint8_t player);
         // The changes since the last call. Also clears the document terrain's write journals.
         [[nodiscard]] Change takeChange();
 
     private:
         friend class EditorDocument;
 
-        Stroke(content::MapDocument& data, const EditRules& rules) : m_data(&data), m_rules(&rules) {}
+        Stroke(content::MapDocument& data, const EditRules& rules, TeamNumbers& teams,
+               std::shared_ptr<const Entities>& snapshot)
+            : m_data(&data), m_rules(&rules), m_teams(&teams), m_snapshot(&snapshot) {}
+
+        [[nodiscard]] Entities entities() const;
+        // Keeps the entities as they are before the stroke's first change of them; call before writing.
+        void recordEntities();
+        void writeEntities(const Entities& entities);
 
         [[nodiscard]] VertexState vertex(std::int32_t x, std::int32_t y) const noexcept;
         // Keep the state before the stroke's first write of a tile or vertex.
@@ -147,7 +222,9 @@ namespace kr::mapdoc {
 
         content::MapDocument* m_data;
         const EditRules* m_rules;
-        Edit m_edit; // in order of first write; `after` is filled by takeEdit()
+        TeamNumbers* m_teams;
+        std::shared_ptr<const Entities>* m_snapshot; // the document's entities as of its last step, or null
+        Edit m_edit; // in order of first write; the `after` states are filled by takeEdit()
         std::unordered_map<std::uint32_t, std::size_t> m_tileIndex;   // tile -> place in m_edit.tiles
         std::unordered_map<std::uint32_t, std::size_t> m_vertexIndex; // vertex -> place in m_edit.vertices
         Change m_change;

@@ -6,8 +6,21 @@ namespace kr::mapdoc {
 
     namespace {
 
+        template <typename T> std::size_t listBytes(const std::vector<T>& list) noexcept {
+            return list.size() * sizeof(T);
+        }
+
+        // About what a snapshot holds; what hangs off a group or a computer player is left out.
+        std::size_t bytesOf(const Entities& e) noexcept {
+            return sizeof(Entities) + listBytes(e.houses) + listBytes(e.units) + listBytes(e.groups) +
+                   listBytes(e.groupOrders) + listBytes(e.fields) + listBytes(e.alliances) +
+                   listBytes(e.houseLocks) + listBytes(e.unlockRules) + listBytes(e.goals) +
+                   listBytes(e.clearUps) + listBytes(e.locations);
+        }
+
+        // A step's `before` is the step before's `after`, so only `after` is counted.
         std::size_t bytesOf(const Edit& edit) noexcept {
-            return edit.vertices.size() * sizeof(VertexChange) + edit.tiles.size() * sizeof(TileChange);
+            return listBytes(edit.vertices) + listBytes(edit.tiles) + (edit.after ? bytesOf(*edit.after) : 0);
         }
 
     }
@@ -19,7 +32,7 @@ namespace kr::mapdoc {
         Edit edit = m_stroke->takeEdit();
         m_stroke.reset();
         // A stroke that changed nothing is no step, so it must not cost the player what they can redo.
-        if (edit.vertices.empty() && edit.tiles.empty()) {
+        if (edit.vertices.empty() && edit.tiles.empty() && !edit.before) {
             return;
         }
         for (const Edit& dropped : m_redo) {
@@ -58,7 +71,7 @@ namespace kr::mapdoc {
     }
 
     Change EditorDocument::replay(const Edit& edit, bool redo) {
-        Stroke stroke(m_data, m_rules);
+        Stroke stroke(m_data, m_rules, m_teams, m_entities);
         stroke.apply(edit, redo);
         ++m_revision;
         return stroke.takeChange();

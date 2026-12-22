@@ -149,8 +149,9 @@ the editor does not need.
 namespace kr::mapdoc {
     struct EditRules { const content::SimData& sim; const content::ImportData& import; };  // borrowed, outlive the document
 
+    inline constexpr std::size_t kMaxMapPlayers = 24;   // added in the editor; an opened map may have up to 27
     struct PlayerSettings {                             // one location, kept in MapDocument's map and meta
-        bool used = false, human = false, ai = false;   // who may take it; `ai` writes both stored AI flags
+        bool human = false, ai = false;                 // who may take it; `ai` writes both stored AI flags
         data::Rgb8 color;
         std::uint8_t team = 0;                          // 0: none; alliances are rewritten only when a team is edited
         std::optional<sim::TilePos> start;              // the camera's first tile
@@ -164,10 +165,15 @@ namespace kr::mapdoc {
         std::vector<content::MissionField> fields;
         std::vector<content::MissionAlliance> alliances;
         std::vector<content::MissionHouseLock> houseLocks;
+        std::vector<content::MissionUnlockRule> unlockRules;
+        std::vector<content::MissionGoal> goals;
+        std::vector<content::MissionClearUp> clearUps;
         std::array<data::Rgb8, content::kMaxPlayers> playerColors;
         std::array<std::optional<sim::TilePos>, content::kMaxPlayers> centerScreens;
+        content::MissionAiSetups aiSetups;
         std::vector<content::MapLocationSetup> locations;      // MapMeta's, index = player
         std::uint8_t defaultHuman;
+        TeamNumbers teams;                                     // not in the file, see Players
     };
 
     // One undoable step.
@@ -185,6 +191,7 @@ namespace kr::mapdoc {
         std::vector<VertexChange> vertices;
         std::vector<TileChange> tiles;
         std::shared_ptr<const Entities> before, after;  // null when the stroke touched none
+        bool rebuild = false;                           // its undo and redo need a new display world
     };
     // What a consumer must redo after an edit, undo or redo.
     struct Change {
@@ -208,7 +215,10 @@ namespace kr::mapdoc {
         // `index` is the place in that kind's list. Removing a group drops its march orders and renumbers
         // the later groups in the others.
         void remove(EntityKind kind, std::size_t index);
-        void setPlayer(std::uint8_t player, const PlayerSettings& settings);
+        std::optional<std::uint8_t> addPlayer();        // after the last one; none at kMaxMapPlayers
+        bool removePlayer(std::uint8_t player);         // later players move down by one
+        bool setPlayer(std::uint8_t player, const PlayerSettings& settings);
+        bool setDefaultHuman(std::uint8_t player);
         [[nodiscard]] Change takeChange();              // since the last call; clears the terrain's write journals
     };
 
@@ -218,6 +228,8 @@ namespace kr::mapdoc {
         [[nodiscard]] static EditorDocument flat(std::int32_t width, std::int32_t height,
                                                  const EditRules& rules);                    // up to 256
         [[nodiscard]] const content::MapDocument& data() const noexcept;
+        [[nodiscard]] std::size_t playerCount() const noexcept;
+        [[nodiscard]] PlayerSettings player(std::uint8_t player) const noexcept;
         [[nodiscard]] std::uint64_t revision() const noexcept;   // changes with every edit, undo and redo
         [[nodiscard]] Stroke& beginStroke();            // one open at a time
         void endStroke();                               // pushes one Edit, none if nothing changed; drops redo
@@ -270,6 +282,18 @@ other modes as they are. `elapsedMs` is the time one `paint` call stands for, so
 frame divides it.
 
 **History limit:** 256 MB and 500 steps, oldest dropped first; a shared `Entities` copy counts once.
+
+**Players.** A player is a location of the map, and they are numbered from 0 without a gap. Removing one moves the later
+ones down: the file's location list has no gaps, every entry of it counts as a place of the map in the menu and the
+lobby, and the number is otherwise only the key of the player's content, which moves with it, colour included. Rejected:
+keeping the numbers, which leaves a location nobody may take. Roads and fields have no owner and stay. A new player may
+be a person or a computer, has the first default colour not in use, no team and no start, and no computer settings, so
+no computer plays it in a test match. The file stores alliances only: teams are read from the alliances held both ways
+when a map opens, so a team of one is forgotten on closing. Changing a team rewrites the alliances of the player and of
+the members of the old and new team.
+
+**Player limits.** The editor adds up to 24; the format (`locations`) and the simulation hold 27. A lobby has 12 player
+slots, so at most 12 people play, plus the locations only a computer may take.
 
 **Erasing a picture.** The import writes a field's or deposit's ground into the saved look, which the renderer shows
 while the corner kinds match. A `TileLook` with `baseTile == data::kNoSavedLook` (new, 0xFFFF) means "no saved look,
@@ -345,8 +369,8 @@ decoration, which it covers with plain stone:
    number of layers on (C3) and the problem count (C2) are written on their buttons; the problem button opens the
    validation list.
 
-The strip fits at every window size the game allows (`panel_layout.hpp`). On the Players page the selector lists every
-slot, the unused ones dimmed, so a slot can be marked used.
+The strip fits at every window size the game allows (`panel_layout.hpp`). The selector lists the players of the map, then
+a plus that adds the next one.
 
 **Pictures and words.** A control is a picture with its name in the hint bar where an original sprite says it clearly,
 as the tab and tool buttons; the Menu page's actions are words, since they are rare and must be unmistakable. A
@@ -356,7 +380,7 @@ text exists in English and Polish, the game's own where one fits, else an own te
 |---|---|
 | Terrain (381) | picture buttons for the tools Kind, Height, Deposit, Tree (666), Object; circle or square; the tool's own controls. Kind: size, picture swatches in rows by family, the name of the chosen one. Height: size, slope and speed track bars, a list of modes (raise / lower, flatten, smooth, constant height), a height level for the last. Tree and Object: size, density. Deposit and Tree: beside the controls, the count of deposits or trees near the active player's start |
 | Town (439) | switch Houses / Units in the title row; Houses is `ui::BuildPanel` (road, field, vineyard, erase, 28 houses); Units lists citizens, warriors (count, columns) and animals |
-| Players (392) | settings of the active player: slot used, human, AI, team, colour, set start; that player's counters and warnings |
+| Players (392) | settings of the active player: human, AI, default human, team, colour, set start, remove; that player's counters and warnings |
 | Menu (442) | the map's name under the heading; New, Open, Save, Save as, Try, Settings; Close apart at the end |
 
 Two pages have no tab and replace the current one: the **validation list**, opened by the problem count, and the
@@ -558,6 +582,9 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
   a `CountersView` from `ed/check_view.hpp`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
   `endStroke`. The screen uploads changed player colours.
+- B3: the edits and reads are in `mapdoc` (`Stroke::addPlayer`, `removePlayer`, `setPlayer`, `setDefaultHuman`,
+  `EditorDocument::playerCount`, `player`). After one of them, or an undo, `session.player` may be past the last player.
+  `Change::players` says the page must be read again.
 - B3: `completeRemakeMap` (`mapdoc/src/map_file.cpp`) fills `meta.locations`; `tryPlayer` reads `human` and
   `defaultHuman`. A new map has no locations until the Players page makes them, and nothing may be owned by a player
   without one. A location marked `classicAi` or `advancedAi` with no `aiSetups` entry gets no computer player.
