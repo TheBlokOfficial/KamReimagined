@@ -364,34 +364,25 @@ namespace kr::game {
 
     void EditorScreen::save(const std::string& name) {
         endStroke();
-        const mapdoc::EditRules rules = editRules();
-        const content::MapDocument& document = m_document->data();
-        std::filesystem::path path = m_session->mapPath;
-        std::vector<content::MapIssue> issues;
-        const std::u8string stem = path.stem().u8string();
-        const bool sameName =
-            !name.empty() && mapdoc::savesInPlace(path) && name == std::string(stem.begin(), stem.end());
-        if (!name.empty() && !sameName) {
-            const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
-            if (mapdoc::isMapNameTaken(name, dirs)) {
-                m_column->menu().refuseName(m_context.ui.texts().text(data::kTextEditorNameTaken));
-                return;
-            }
-            issues = mapdoc::saveNewMap(document, m_context.paths.mapsDir, name, rules);
-            path = m_context.paths.mapsDir / name / (name + ".krmap");
-        } else if (mapdoc::savesInPlace(path)) {
-            issues = mapdoc::saveMap(document, path, rules);
-        } else {
+        const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
+        mapdoc::SaveResult result =
+            mapdoc::saveUnder(m_document->data(), m_session->mapPath, name, dirs, editRules());
+        switch (result.status) {
+        case mapdoc::SaveResult::Status::NeedsName:
             askName();
             return;
-        }
-        if (!issues.empty()) {
-            m_column->menu().saved(); // the entry gives way to the reason
-            showFailure(data::kTextEditorSaveFailed, issues);
+        case mapdoc::SaveResult::Status::NameTaken:
+            m_column->menu().refuseName(m_context.ui.texts().text(data::kTextEditorNameTaken));
             return;
+        case mapdoc::SaveResult::Status::Failed:
+            m_column->menu().saved(); // the entry gives way to the reason
+            showFailure(data::kTextEditorSaveFailed, result.issues);
+            return;
+        case mapdoc::SaveResult::Status::Written:
+            break;
         }
-        m_context.log.log(core::LogLevel::Info, "map saved to {}", path.string());
-        m_session->mapPath = std::move(path);
+        m_context.log.log(core::LogLevel::Info, "map saved to {}", result.path.string());
+        m_session->mapPath = std::move(result.path);
         m_document->markSaved();
         m_savedMaps = true;
         m_column->menu().saved();

@@ -81,9 +81,8 @@ namespace kr::game {
         void endStroke();
         void cancelStroke();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;
-        // Saves under `name`: over the open map when that is its name and it may be written over, else as a
-        // new map. With an empty name writes where the map came from, asking for a name when it may not be
-        // written over.
+        // Saves under `name`, or with an empty one where the map came from, as mapdoc::saveUnder does; asks
+        // for a name or shows why not.
         void save(const std::string& name);
         // Opens the name entry with the name of a map that may be written over, else with a free name.
         void askName();
