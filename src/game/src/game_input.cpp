@@ -345,14 +345,9 @@ namespace kr::game {
         const PanelUpdate update = panel->update(input, !m_march.active() && !m_joining);
         m_wheelOnMinimap = update.overMinimap;
         const bool minimapReady = m_minimapFit != nullptr && m_minimapFit->imageSize > 0;
-        // Logical pixels of the 176 px image to its own pixels, then through the minimap's one mapping; the
-        // tile is in 1/65536.
         const auto minimapTile = [&](platform::PointerPosition logical) {
-            const float toImage =
-                static_cast<float>(m_minimapFit->imageSize) / static_cast<float>(kMinimapSize);
-            return minimapAimTile(*m_minimapFit,
-                                  {toMinimapFixed(logical.x * toImage), toMinimapFixed(logical.y * toImage)},
-                                  m_cameraMap.width, m_cameraMap.height);
+            return minimapControlTile(*m_minimapFit, logical.x, logical.y, m_cameraMap.width,
+                                      m_cameraMap.height);
         };
         constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
         if (update.minimapAim && minimapReady) {

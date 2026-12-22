@@ -1043,32 +1043,11 @@ namespace kr::game {
                                         pointer.y < static_cast<float>(box.y + box.height) * factor);
             }
         }
-        {
-            const auto factor = static_cast<float>(m_scale) / 100.0F;
-            const platform::PointerPosition pointer = input.pointer();
-            // The tree's hit test decides, so a modal above the minimap blocks it. The aim itself keeps the
-            // pointer's fractional position, which the minimap's own pixel mapping uses.
-            result.overMinimap = m_tree.hovered() == m_minimap;
-            // Like the track bar: the press starts the drag, the held button continues it, release or a lost
-            // focus ends it. A tap shorter than a frame still aims once.
-            const bool pressed = input.wasPressed(platform::MouseButton::Left);
-            if (input.focusLost() || m_tree.modalActive() ||
-                (!pressed && !input.isDown(platform::MouseButton::Left))) {
-                m_minimapDrag = false;
-            } else if (pressed && result.overMinimap) {
-                m_minimapDrag = true;
-            }
-            if (result.overMinimap && input.wasPressed(platform::MouseButton::Right)) {
-                result.minimapOrder =
-                    platform::PointerPosition{pointer.x / factor - static_cast<float>(kMinimapX),
-                                              pointer.y / factor - static_cast<float>(kMinimapY)};
-            }
-            if (m_minimapDrag) {
-                result.minimapAim =
-                    platform::PointerPosition{pointer.x / factor - static_cast<float>(kMinimapX),
-                                              pointer.y / factor - static_cast<float>(kMinimapY)};
-                m_minimapDrag = input.isDown(platform::MouseButton::Left);
-            }
+        // The tree's hit test decides, so a modal above the minimap blocks it.
+        result.overMinimap = m_tree.hovered() == m_minimap;
+        result.minimapAim = m_minimapDrag.update(input, result.overMinimap, m_tree.modalActive(), m_scale);
+        if (result.overMinimap && input.wasPressed(platform::MouseButton::Right)) {
+            result.minimapOrder = minimapPointer(input.pointer(), m_scale);
         }
         for (const ui::UiClick& click : update.clicks) {
             const bool left = click.button == platform::MouseButton::Left;

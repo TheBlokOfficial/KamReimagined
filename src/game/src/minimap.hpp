@@ -67,6 +67,11 @@ namespace kr::game {
     [[nodiscard]] MinimapPoint minimapAimTile(const MinimapFit& fit, MinimapPoint pixel,
                                               std::int32_t mapWidth, std::int32_t mapHeight) noexcept;
 
+    // minimapAimTile for a position on the minimap control: (x, y) in UI pixels from its top left corner,
+    // whatever the image's own size.
+    [[nodiscard]] MinimapPoint minimapControlTile(const MinimapFit& fit, float x, float y,
+                                                  std::int32_t mapWidth, std::int32_t mapHeight) noexcept;
+
     // One edge of the view rectangle: an inclusive run of image pixels, one pixel thick.
     struct MinimapSegment {
         std::int32_t x0 = 0;

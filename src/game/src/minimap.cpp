@@ -2,6 +2,7 @@
 
 #include <kr/data/house_footprint.hpp>
 #include <kr/game/fog_texture.hpp>
+#include <kr/game/panel_layout.hpp>
 #include <kr/render/terrain_atlas.hpp>
 #include <kr/render/terrain_shading.hpp>
 #include <kr/sim/unit_kind.hpp>
@@ -73,6 +74,13 @@ namespace kr::game {
             std::clamp<std::int64_t>(tile.x, 0, static_cast<std::int64_t>(mapWidth) << kMinimapFractionBits),
             std::clamp<std::int64_t>(tile.y, 0,
                                      static_cast<std::int64_t>(mapHeight) << kMinimapFractionBits)};
+    }
+
+    MinimapPoint minimapControlTile(const MinimapFit& fit, float x, float y, std::int32_t mapWidth,
+                                    std::int32_t mapHeight) noexcept {
+        const float toImage = static_cast<float>(fit.imageSize) / static_cast<float>(kMinimapSize);
+        return minimapAimTile(fit, {toMinimapFixed(x * toImage), toMinimapFixed(y * toImage)}, mapWidth,
+                              mapHeight);
     }
 
     MinimapViewEdges minimapViewEdges(const MinimapFit& fit, MinimapPoint min, MinimapPoint max) noexcept {
