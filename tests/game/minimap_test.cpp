@@ -1,7 +1,10 @@
 #include "minimap.hpp"
 
+#include <kr/data/map_elements.hpp>
+#include <kr/data/terrain_kinds.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/render/terrain_shading.hpp>
+#include <kr/sim/world.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -388,4 +391,36 @@ TEST_CASE("the shipped minimap.json parses", "[game][minimap]") {
         kr::data::readMinimapSettings(std::filesystem::path(KR_ASSETS_DIR) / "ui" / "minimap.json");
     REQUIRE(shipped.ok());
     CHECK(shipped.settings.animalColors.size() == 8);
+}
+
+TEST_CASE("paintUnits hides an enemy citizen the hand does not see", "[game][minimap]") {
+    const auto kinds = kr::data::readTerrainKinds(KR_TERRAIN_KINDS_PATH);
+    REQUIRE(kinds.ok());
+    const std::array<kr::data::MapElement, kr::data::kMapElementCount> elements{};
+    kr::sim::UnitDefinitions definitions;
+    kr::data::UnitTypeDefinition serf;
+    serf.key = "serf";
+    definitions.types.types.push_back(serf);
+    definitions.stats.resize(1);
+    definitions.stats[0].sight = 2;
+    definitions.stepTicks = {{10, 14, 7, 9}};
+    kr::sim::World world(kr::sim::Terrain(32, 8), 2, {}, definitions,
+                         kr::sim::PassabilityRules(kinds.table, elements));
+    REQUIRE_FALSE(world.insertUnit(kr::sim::UnitType{0}, 0, {2, 2}, kr::sim::Direction::E, 1000).empty());
+    REQUIRE_FALSE(world.insertUnit(kr::sim::UnitType{0}, 1, {28, 2}, kr::sim::Direction::E, 1000).empty());
+    world.startFog(kr::sim::FogMode::Classic);
+
+    const kr::data::MinimapSettings settings;
+    const MinimapFit fit = wholeFit(32, 32, 8);
+    const std::array<kr::data::Rgb8, 2> colours{{{200, 0, 0}, {0, 200, 0}}};
+    const kr::sim::TerrainView seen = world.terrainView();
+    const auto redAndGreen = [&](bool unfiltered, int x) {
+        std::vector<std::uint8_t> image(std::size_t{32} * 32 * 4, 0);
+        paintUnits(image, {world, seen, settings, fit, 0, unfiltered, colours});
+        const auto at = static_cast<std::size_t>((fit.offsetY + 2) * 32 + x) * 4;
+        return std::pair{int{image[at]}, int{image[at + 1]}};
+    };
+    CHECK(redAndGreen(false, 2) == std::pair{200, 0});
+    CHECK(redAndGreen(false, 28) == std::pair{0, 0});
+    CHECK(redAndGreen(true, 28) == std::pair{0, 200});
 }

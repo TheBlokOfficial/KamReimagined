@@ -1,8 +1,7 @@
 // The editor's column has one content box, its width the side pages': on the real fonts and texts every
 // control of every page stays inside it, and every caption inside its control, in every language. These run
 // only when KR_KAM_REMAKE_DIR points at a KaM Remake installation. The tabs stand at one height for any
-// number of players, with the players' squares above them and every page between them and the foot, in a
-// window too low for the logo.
+// number of players, with the players' squares above them and every page between them and the foot.
 
 #include "editor/menu_page.hpp"
 #include "editor/player_selector.hpp"
@@ -119,18 +118,13 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
 
         // At their height in the panel; x stays relative to the content box.
-        const std::array<kr::game::EditorPage*, 4> pages{&terrain, &town, &players, &menu};
-        for (kr::game::EditorPage* page : pages) {
+        for (kr::game::EditorPage* page :
+             {static_cast<kr::game::EditorPage*>(&terrain), static_cast<kr::game::EditorPage*>(&town),
+              static_cast<kr::game::EditorPage*>(&players), static_cast<kr::game::EditorPage*>(&menu)}) {
             page->place(tree, 0, kr::game::kTabsTop + page->contentStep());
         }
 
-        const kr::game::EditorPage* owner = pages.front();
         for (kr::ui::ControlId id = terrain.root(); id < end; ++id) {
-            for (const kr::game::EditorPage* page : pages) {
-                if (page->root() == id) {
-                    owner = page;
-                }
-            }
             const kr::ui::Control& control = tree.control(id);
             const kr::ui::Box box = tree.absoluteBox(id);
             INFO("control " << id << " \"" << control.text << "\" at " << box.x << " width " << box.width);
@@ -139,8 +133,6 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             // A panel only holds other controls and draws nothing of its own at its lower edge.
             if (control.kind != ControlKind::Panel) {
                 CHECK(box.y + box.height <= kWindowHeight - kr::game::kFootHeight);
-                // The height the page declares, from which the room for the logo is worked out.
-                CHECK(box.y + box.height <= kr::game::kTabsTop + owner->contentStep() + owner->bodyHeight());
             }
             if (control.kind == ControlKind::Radio) {
                 const std::vector<std::string>& items = tree.radioItems(id);

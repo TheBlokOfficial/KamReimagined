@@ -617,7 +617,11 @@ namespace kr::game {
             m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
         };
         layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
-            m_column->addMapSprites(*m_session, terrain, sprites);
+            std::optional<sim::TilePos> pointed;
+            if (m_strokeTool == nullptr && m_hover && m_mapHovered) {
+                pointed = {m_hover->tileX, m_hover->tileY};
+            }
+            m_column->addMapSprites(*m_session, terrain, pointed, sprites);
         };
         layers.onTop = [&] {
             m_column->drawOnTop(m_context.terrain, camera, view);

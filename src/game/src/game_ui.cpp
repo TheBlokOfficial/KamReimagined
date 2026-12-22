@@ -313,6 +313,13 @@ namespace kr::game {
         m_menuPreviewSide = 0;
     }
 
+    void GameUi::drawMapMarkers(content::MapPreviewImage& fitted,
+                                const content::MapPreviewImage& source) const {
+        content::drawMapPreviewMarkers(fitted, source,
+                                       (*m_fonts)[static_cast<std::size_t>(ui::FontId::Outline)], m_atlasSet,
+                                       render::UiRenderer::rasterFactor(m_scale));
+    }
+
     void GameUi::setMenuPreview(content::MapPreviewImage image) {
         m_menuPreview = std::move(image);
         m_menuPreviewSide = 0;
@@ -364,9 +371,7 @@ namespace kr::game {
         if (!m_menuPreview.rgba.empty() && m_menuPreviewSide != previewSide) {
             content::MapPreviewImage fitted = content::fitMapPreview(m_menuPreview, previewSide);
             if (!fitted.rgba.empty()) {
-                content::drawMapPreviewMarkers(fitted, m_menuPreview,
-                                               (*m_fonts)[static_cast<std::size_t>(ui::FontId::Outline)],
-                                               m_atlasSet, render::UiRenderer::rasterFactor(m_scale));
+                drawMapMarkers(fitted, m_menuPreview);
                 m_renderer.setDynamicImage(previewSide, previewSide, fitted.rgba);
             }
             m_menuPreviewSide = previewSide;

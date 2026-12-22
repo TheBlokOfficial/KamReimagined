@@ -50,7 +50,7 @@ view (Remake shows it like visible terrain under static fog; we follow our main 
 |---|---|---|---|
 | 1 | Animal | on a visible tile | its minimap colour from the data file (Remake's 8-entry table) |
 | 2 | Road | tile explored, from the seen tile | one neutral colour from the data file, distinct from the grey player colours |
-| 3 | Unit, not an animal, not inside a house | own and allied always, enemy on a visible tile | owner's colour |
+| 3 | Unit (citizen or warrior), not an animal, not inside a house | own and allied always, enemy on a visible tile | owner's colour |
 | 4 | House | as the main view shows it: own always; others live where the hand sees them, from `seenHouses` memory otherwise; in classic fog (`seenHouses` empty) live on explored tiles | owner's colour over its footprint |
 
 This is Remake's priority: a house covers units, a unit covers a road, an animal on a road shows the road. Each row

@@ -5,12 +5,17 @@
 #include "editor_page.hpp"
 #include "minimap_refresh.hpp"
 
+#include <kr/content/map_preview.hpp>
 #include <kr/game/minimap_drag.hpp>
+
+#include <cstdint>
+#include <vector>
 
 namespace kr::game {
 
-    // The minimap of the edited map, without fog, with the outline of the camera's view. A left press on it
-    // and the drag that follows centre the camera.
+    // The minimap of the edited map, without fog, with the outline of the camera's view and, for every player
+    // with a start, their number in their colour there, a team's joined by lines. A left press on it and the
+    // drag that follows centre the camera.
     class MinimapView {
     public:
         // `minimap` is the panel's minimap control. `context`'s assets, renderer and UI are borrowed.
@@ -25,6 +30,8 @@ namespace kr::game {
 
     private:
         ui::ControlId m_minimap;
+        std::vector<content::MapPreviewMarker> m_markers; // as last drawn
+        std::uint64_t m_markerRevision = 0;               // rises when m_markers changes
         GameUi& m_ui;
         const render::TerrainRenderer& m_terrain;
         Minimap m_image;

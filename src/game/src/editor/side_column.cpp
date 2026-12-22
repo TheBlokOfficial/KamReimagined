@@ -18,6 +18,10 @@ namespace kr::game {
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
 
+        // The stone under the minimap starts here at every window height, so no control moves when the window
+        // is resized.
+        constexpr int kStoneTop = panelControlsTop(0);
+
         // GUI.rxx sprites of the bottom buttons.
         constexpr std::int32_t kUndoSprite = 23;
         constexpr std::int32_t kRedoSprite = 24;
@@ -58,11 +62,10 @@ namespace kr::game {
         tree.control(m_redo).hint = context.ui.texts().text(kRedoText);
         tree.control(m_backdrop.swords).visible = false;
 
-        int lowest = 0;
-        for (const EditorPage* page : allPages()) {
-            lowest = std::max(lowest, page->contentStep() + page->bodyHeight());
+        tree.control(m_tabRow).box.y = kTabsTop;
+        for (EditorPage* page : allPages()) {
+            page->place(tree, kGroupPageX, kTabsTop + page->contentStep());
         }
-        m_logoMinHeight = kTabsTop + kLogoHeight + lowest + kFootHeight;
     }
 
     std::array<EditorPage*, 6> SideColumn::allPages() noexcept {
@@ -85,7 +88,6 @@ namespace kr::game {
         for (const ui::ControlId id : {m_backdrop.top, m_backdrop.bottom, m_tabRow, m_head, m_foot}) {
             tree.control(id).visible = shown;
         }
-        tree.control(m_backdrop.swords).visible = shown && m_logo;
         for (const EditorPage* page : allPages()) {
             tree.control(page->root()).visible = shown && page == m_pages.shown();
         }
@@ -94,18 +96,10 @@ namespace kr::game {
     }
 
     void SideColumn::place(ui::UiTree& tree, platform::FramebufferSize logical) {
-        m_logo = logical.height >= m_logoMinHeight;
-        placePanelBackdrop(tree, m_backdrop, logical.height, m_logo);
-        // Everything under the minimap goes down by the logo.
-        const int shift = m_logo ? kLogoHeight : 0;
-        tree.control(m_head).box.y = shift;
-        tree.control(m_tabRow).box.y = kTabsTop + shift;
-        for (EditorPage* page : allPages()) {
-            page->place(tree, kGroupPageX, kTabsTop + shift + page->contentStep());
-        }
+        ui::Control& stone = tree.control(m_backdrop.bottom);
+        stone.box = {0, kStoneTop, kPanelWidth, std::max(logical.height - kStoneTop, 0)};
         tree.control(m_foot).box.y = logical.height - kFootHeight;
         m_layers.place(tree, logical.width);
-        show(tree, m_shown); // placing the stone made it visible
     }
 
     void SideColumn::handle(const EditorFrame& frame) {

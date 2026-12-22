@@ -16,7 +16,7 @@ UA, UB and UC are on `main`.
 | 4 | The Menu page has no title and starts under the tabs as far as the match's menu does. |
 | 5 | "Test mapy" moves from the foot to the Menu page: Zapisz mapę, Test mapy, Ustawienia, larger gap, Zamknij edytor. |
 | 6 | A click on the open main tab closes it, so no tab is chosen, as in a match. |
-| 7 | The match's swords and title return under the minimap, as a trial; player squares and all below move down. Where the window is too low for the pages, the logo is left out. |
+| 7 | The match's swords and title return under the minimap, as a trial; player squares and all below move down. Where the window is too low for the pages, the logo is left out. Withdrawn by the owner after trying it: the pages need the height. |
 | 8 | On the Painting page a right click, or a second click on the chosen swatch, lets go of the kind, so nothing is drawn under the pointer. |
 | 9 | The player's village is called "osada" in Polish: "Planowanie osady" instead of "Planowanie wsi", and the same in every other text. |
 

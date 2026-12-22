@@ -20,10 +20,9 @@
 
 namespace kr::game {
 
-    // The editor's left panel: a match's stone and minimap, its swords too where the window is tall enough
-    // for the pages below them, the row of players, four tabs and a page under them, the foot with undo,
-    // redo, layers and problems, and the anchor of the box that floats over the map. A click on the open tab
-    // closes it, leaving no page and no tool.
+    // The editor's left panel: a match's stone and minimap without the swords, the row of players, four tabs
+    // and a page under them, the foot with undo, redo, layers and problems, and the anchor of the box that
+    // floats over the map. A click on the open tab closes it, leaving no page and no tool.
     class SideColumn {
     public:
         // Adds its controls to `tree`, over what is there.
@@ -61,11 +60,12 @@ namespace kr::game {
                           std::uint64_t mapChanges) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
         }
-        // Adds the shown page's marks to the sprites of the frame.
+        // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map
+        // would act on; none when the pointer is off the map or a stroke is running.
         void addMapSprites(const EditorSession& session, const sim::TerrainView& terrain,
-                           render::WorldSpriteLayer& sprites) const {
+                           std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const {
             if (m_pages.shown() == &m_players) {
-                m_players.addStartFlags(session, terrain, sprites);
+                m_players.addStartMarks(session, terrain, pointed, sprites);
             }
         }
         void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
@@ -95,8 +95,6 @@ namespace kr::game {
         Layers m_layers;
         MinimapView m_minimap;
         PageSwitch m_pages;
-        int m_logoMinHeight = 0; // the lowest window, in UI pixels, that has room for the logo
-        bool m_logo = false;
         bool m_shown = true;
     };
 

@@ -29,7 +29,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d59"></a>
 - **#59 Aktywna pauza:** kamera, panele i rozkazy działają, rozkazy czekają w kolejce do wznowienia i są widoczne jako „duchy”. Każdy stan zatrzymujący grę (pauza, oczekiwanie na graczy, zwycięstwo i porażka) ma to samo wspólne przyciemnienie 0,27, tylko widoku gry (panel boczny zostaje jasny), z tym samym banerem 40 px nad środkiem; Remake przyciemnia całe okno z 0,4 (a w wielu graczach okno zwycięstwa tylko własne pole). Decyzja właściciela 17.12.
 <a id="d66"></a>
-- **#66 Minimapa:** drogi w neutralnym kolorze, cywile pominięci ([ADR-0032](../decisions/0032-minimap.md)). Dynamiczny widok (minimapa i kamera przycięte do odkrytego obszaru) wycofany 09.12.2026 ([ADR-0039](../decisions/0039-classic-minimap-only.md)): obszar kamery i kadr minimapy to cała mapa jak w Remake'u; krawędzie widoku są blokowane na granicy mapy, nigdy popychane, a oddalanie kończy się, gdy obie osie oprą się o granicę.
+- **#66 Minimapa:** drogi w neutralnym kolorze ([ADR-0032](../decisions/0032-minimap.md)). Dynamiczny widok (minimapa i kamera przycięte do odkrytego obszaru) wycofany 09.12.2026 ([ADR-0039](../decisions/0039-classic-minimap-only.md)): obszar kamery i kadr minimapy to cała mapa jak w Remake'u; krawędzie widoku są blokowane na granicy mapy, nigdy popychane, a oddalanie kończy się, gdy obie osie oprą się o granicę.
 <a id="d67"></a>
 - **#67 Serwer multiplayer:** serwer lokalny z gry jak w Remake'u oraz osobny build serwera dedykowanego (kierunek, realizacja z multiplayerem).
 <a id="d82"></a>

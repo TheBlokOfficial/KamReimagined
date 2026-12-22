@@ -60,14 +60,10 @@ active, so it never sits on a page that replaces the tool.
 Coordinates are panel pixels: x absolute, H the window height (the layout is checked at 768).
 
 The background is the match's: 407 at the top, stone 404 tiled below, the minimap 176x176 at (10, 10), no overlay. The
-player squares stand under the minimap on every tab, because the chosen player is the core of the navigation.
-
-The match's swords and title (sprite 554, y 200) stand under the minimap, as a trial, where the window has room for
-every page below them; the player squares, tabs and pages are then 178 px lower (L = 178, the stone from y 368). The
-height needed is T + L + the lowest end of any page + the foot, with T and the foot as below: 905 with the pages there
-are now, worked out from the heights the pages declare, so a taller page raises it. Below it L = 0 and the stone starts
-at y 190. The choice follows the window's size and never the chosen tab; on a taller window the stone tiles down and the
-foot follows the bottom.
+player squares stand right under the minimap on every tab, because the chosen player is the core of the navigation; so
+the panel has no room for the match's swords. The background is the same at every window height, so controls never move
+when the window is resized and the pages fit at 768; on a taller window the stone tiles down and the foot follows the
+bottom.
 
 | Style | Drawing | Chosen | Disabled |
 |---|---|---|---|
@@ -86,14 +82,14 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 
 ## Head
 
-The head always keeps room for three rows of squares, the most the editor can add, plus 8 px: `T = 267` (plus L) for any number
+The head always keeps room for three rows of squares, the most the editor can add, plus 8 px: `T = 267` for any number
 of players, so nothing below moves when a player is added or removed. The squares grow downwards into that room, eight to
 a row with the plus after the last one below 24 players. On an opened map with 25 to 27 players only the first 24 have a
 square. `k / 8` is integer division.
 
 | Element | x | y | w x h | Style and source of size |
 |---|---|---|---|---|
-| Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + L + 23*(k/8) | 21x21 | player square; the one part the match does not have |
+| Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + 23*(k/8) | 21x21 | player square; the one part the match does not have |
 | Plus (k = count) | as the squares | | 21x21 | flat field, own icon `plus` |
 | Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, GUI sprites 381, 589, 392, 442; the match's tabs (`kTab*`) |
 | Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
@@ -288,7 +284,6 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - With one row of players there is bare stone between the squares and the tabs.
-- A window 900 px high is just too low for the logo.
 - Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Units and Objects pages.
 
 ## Rejected
@@ -296,6 +291,7 @@ named `<name>_<size>.png`.
 - The match's tab row under a framed head: full to the last pixel.
 - Stone action buttons above the tabs, or 32x32 sub-tabs: they read as two tab bars.
 - No tabs, one palette: ten equal buttons.
+- The match's swords under the minimap: the pages need the height.
 - A monochrome icon set of our own for tabs, tools and the foot: it does not look like the match.
 - A look of our own (darkened panel, thin sliders and checkboxes of our own, sizes off the game's grid): it does not
   look like the original.

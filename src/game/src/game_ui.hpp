@@ -124,6 +124,10 @@ namespace kr::game {
         // The same edges as UiTree::setMinimapEdges takes them, for a minimap control of another tree.
         [[nodiscard]] std::vector<ui::Box> minimapEdgeBoxes(const MinimapViewEdges& edges) const;
 
+        // Draws the location markers and team lines of `source` over `fitted`, a square picture of the map
+        // shown at the current raster factor, with this UI's fonts (content::drawMapPreviewMarkers).
+        void drawMapMarkers(content::MapPreviewImage& fitted, const content::MapPreviewImage& source) const;
+
         // The single map page's preview: one pixel per tile, scaled into the page's square (191 logical
         // pixels times the raster factor) with transparent margins and uploaded to the image slot the
         // minimap uses. It is kept and uploaded again by drawMenu() when the scale changes or a match has

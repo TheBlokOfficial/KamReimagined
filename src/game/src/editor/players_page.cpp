@@ -89,13 +89,6 @@ namespace kr::game {
         session.document.openStroke().setPlayer(session.player, settings);
     }
 
-    void StartTool::drawCursor(const EditorSession&, render::TerrainRenderer& terrain,
-                               const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
-                               render::MapDrawList&) const {
-        constexpr std::array<float, 4> kOutline{1.0F, 1.0F, 1.0F, 1.0F};
-        terrain.drawTileOutlines(camera, view, {&tile, 1}, kOutline);
-    }
-
     PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_startAt = texts.text(data::kTextEditorStartAt);
         m_also = texts.text(data::kTextEditorAlsoRemoved);
@@ -134,10 +127,6 @@ namespace kr::game {
                                      texts.text(data::kTextEditorSetStart), m_body);
         m_remove = tree.addGameButton({0, kRemoveY, ui::kSidePageWidth, kButtonHeight},
                                       texts.text(data::kTextEditorRemovePlayer), m_body);
-    }
-
-    int PlayersPage::bodyHeight() const noexcept {
-        return kRemoveY + kButtonHeight;
     }
 
     void PlayersPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
@@ -221,35 +210,40 @@ namespace kr::game {
         return was;
     }
 
-    void PlayersPage::addStartFlags(const EditorSession& session, const sim::TerrainView& terrain,
+    void PlayersPage::addStartMarks(const EditorSession& session, const sim::TerrainView& terrain,
+                                    std::optional<sim::TilePos> pointed,
                                     render::WorldSpriteLayer& sprites) const {
-        // The flag of a house's rally point, which takes its owner's colour.
-        constexpr std::size_t kFlagNumber = 249;
+        // The house that stands for a player's start, which takes their colour.
+        constexpr std::size_t kHouseNumber = 391;
         constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
         constexpr std::int32_t kScale = render::kSortKeyScale;
         const std::span<const render::SpriteGeometry> geometry = sprites.geometry(render::WorldArchive::Gui);
-        if (kFlagNumber > geometry.size()) {
+        if (kHouseNumber > geometry.size()) {
             return;
         }
-        const render::SpriteGeometry& flag = geometry[kFlagNumber - 1];
+        const render::SpriteGeometry& house = geometry[kHouseNumber - 1];
         const std::uint32_t slot =
-            sprites.archiveBase(render::WorldArchive::Gui) + static_cast<std::uint32_t>(kFlagNumber - 1);
-        const auto& starts = session.document.data().map.centerScreens;
-        std::vector<render::SpriteInstance> flags;
-        for (std::size_t player = 0; player < session.document.playerCount() && player < starts.size();
-             ++player) {
-            if (!starts[player]) {
-                continue;
-            }
-            const sim::TilePos tile = *starts[player];
+            sprites.archiveBase(render::WorldArchive::Gui) + static_cast<std::uint32_t>(kHouseNumber - 1);
+        std::vector<render::SpriteInstance> marks;
+        const auto add = [&](sim::TilePos tile, std::size_t player) {
             const std::int32_t anchorY = liftedPixelY(terrain, (tile.x * kTile + kTile / 2) * kScale,
                                                       (tile.y * kTile + kTile / 2) * kScale);
-            flags.push_back({.x = tile.x * kTile + kTile / 2 + flag.pivotX,
-                             .y = anchorY + flag.pivotY,
+            marks.push_back({.x = tile.x * kTile + kTile / 2 + house.pivotX,
+                             .y = anchorY + house.pivotY,
                              .sprite = render::spriteWithTeam(slot, static_cast<std::uint8_t>(player + 1)),
                              .sortKey = std::numeric_limits<std::int32_t>::max()});
+        };
+        const auto& starts = session.document.data().map.centerScreens;
+        for (std::size_t player = 0; player < session.document.playerCount() && player < starts.size();
+             ++player) {
+            if (starts[player]) {
+                add(*starts[player], player);
+            }
         }
-        sprites.addSprites(flags);
+        if (m_picking && pointed) {
+            add(*pointed, session.player);
+        }
+        sprites.addSprites(marks);
     }
 
 }

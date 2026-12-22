@@ -128,7 +128,6 @@ namespace kr::game {
                     EditorSession& session) override;
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
         [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
-        [[nodiscard]] int bodyHeight() const noexcept override;
         [[nodiscard]] MapTool* tool() noexcept override;
         bool escape() override;
 
