@@ -1,6 +1,6 @@
 #include "editor_screen.hpp"
 
-#include "ground_decals.hpp"
+#include "world_view.hpp"
 
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
@@ -112,23 +112,19 @@ namespace kr::game {
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
-        std::vector<std::string> notes;
-        const std::uint8_t hand = content::chooseLocalHand(m_display->world(), std::nullopt, notes);
-        const std::optional<sim::TilePos> start =
-            hand < content::kMaxPlayers ? map.centerScreens[hand] : std::nullopt;
-        m_camera.centreX =
-            start ? static_cast<float>(start->x) + 0.5F : static_cast<float>(terrain.width) / 2;
-        m_camera.centreY =
-            start ? static_cast<float>(start->y) + 0.5F : static_cast<float>(terrain.height) / 2;
-        if (m_context.camera) {
-            m_camera = *m_context.camera;
+        // Not the first hand without a computer script: on a map whose players all have one, that is a hand
+        // past the last player.
+        const std::uint8_t player = m_document->data().meta.defaultHuman;
+        std::optional<Camera> wanted = m_context.camera;
+        if (!wanted && map.centerScreens[player]) {
+            wanted = cameraOnTile(*map.centerScreens[player]);
         }
         const platform::FramebufferSize size = m_context.window.framebufferSize();
         m_mapRect = makeMapRect(size, true, m_context.ui.frameScale(size));
-        placeCamera(m_camera, m_cameraMap, m_mapRect.size);
+        m_camera = openingCamera(m_cameraMap, m_mapRect.size, wanted);
         m_session.emplace(EditorSession{.document = *m_document,
                                         .display = *m_display,
-                                        .player = hand < content::kMaxPlayers ? hand : std::uint8_t{0},
+                                        .player = player,
                                         .mapPath = source.mapPath,
                                         .apply = [this](const mapdoc::Change& change) {
                                             applyChange(change);
@@ -143,20 +139,11 @@ namespace kr::game {
             return; // the error of the map that could not be read stays up
         }
         show(View::Editing);
-        const sim::World& world = m_display->world();
         const content::OriginalMap& map = m_document->data().map;
-        m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
-        m_context.terrain.setWineSoilTile(render::wineSoilTile(world.fieldStages()));
-        m_context.terrain.setTerrain(world.terrainView(), m_context.mapSeed, map.look);
-        uploadTeamColors();
+        m_teamColors = map.playerColors;
+        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
+                    m_teamColors);
         ++m_mapChanges; // a match leaves its own minimap in the renderer
-    }
-
-    void EditorScreen::uploadTeamColors() {
-        m_teamColors = m_document->data().map.playerColors;
-        if (m_context.sprites != nullptr) {
-            m_context.sprites->setTeamColors(render::withSelectionColors(m_teamColors));
-        }
     }
 
     void EditorScreen::onLeave() {
@@ -301,14 +288,10 @@ namespace kr::game {
         } else {
             m_camera.dragging = false;
         }
-        CursorKind cursor = CursorKind::Default;
-        if (m_camera.dragging) {
-            cursor = CursorKind::Drag;
-        } else if (m_view == View::Editing && window.input().focused()) {
-            cursor = edgeScrollCursor(edgeScroll(window.screenPointer(), window.screenBounds()));
-        }
-        window.setCursorConfined(m_camera.dragging ? std::optional<int>(kDragConfineInset) : std::nullopt);
-        m_context.ui.showCursor(window, cursor);
+        window.setCursorConfined(dragConfinement(m_camera));
+        const bool scrolls = m_view == View::Editing && window.input().focused();
+        m_context.ui.showCursor(
+            window, mapViewCursor(m_camera, scrolls, {window.screenPointer(), window.screenBounds()}));
 
         glViewport(0, 0, size.width, size.height);
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
@@ -480,7 +463,8 @@ namespace kr::game {
         m_display->mirror(m_document->data(), change);
         const bool recoloured = m_document->data().map.playerColors != m_teamColors;
         if (recoloured) {
-            uploadTeamColors();
+            m_teamColors = m_document->data().map.playerColors;
+            uploadTeamColors(m_context.sprites, m_teamColors);
         }
         // A running stroke hands over an empty change on the frames that wrote nothing.
         if (recoloured || change.rebuild || !change.terrain.empty() || !change.removed.empty() ||
@@ -522,36 +506,29 @@ namespace kr::game {
         const sim::TerrainView terrain = world.terrainView();
         const render::TerrainCamera camera = m_camera.terrainCamera();
         const render::Viewport view = m_mapRect.size;
-        // The world stands still, so the animation clock runs by real time, at a match's normal speed.
-        const auto animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs);
-        glViewport(m_mapRect.x, 0, view.width, view.height);
-        m_context.terrain.draw(camera, view, animTick);
-        m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
-        if (render::WorldSpriteLayer* sprites = m_context.sprites) {
-            sprites->setFogTexture(m_context.terrain.fogTexture());
-            m_decals.clear();
-            // No hand: the field fences without any player's plans.
-            appendGroundDecals(world, terrain, world.fields(), sim::kNoHand,
-                               render::visibleTiles(camera, view, terrain.width, terrain.height),
-                               sprites->archiveBase(render::WorldArchive::Gui),
-                               sprites->geometry(render::WorldArchive::Gui).size(), PendingPlans(world, {}),
-                               {}, m_decals);
-            sprites->drawDecals(m_decals, m_context.terrain.heightsTexture(), camera, view);
-            const WorldDrawFilter filter{.unitClip = unitClip(camera, view, terrain.width, terrain.height),
-                                         .visibleTiles = {},
-                                         .ownHand = std::nullopt};
-            buildWorldDrawList(world, m_context.assets.sim.unitDat,
-                               {sprites->geometry(render::WorldArchive::Units),
-                                sprites->archiveBase(render::WorldArchive::Units)},
-                               core::Fixed::fromInt(1), animTick, filter, m_drawList);
-            sprites->beginFrame(terrain, camera, view, animTick);
-            addWorldDrawList(m_drawList, *sprites);
-            m_column->addMapSprites(*m_session, terrain, *sprites);
-            sprites->finishFrame();
-        }
-        m_column->drawOnTop(m_context.terrain, camera, view);
-        const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
-        if (tool != nullptr && m_hover && m_mapHovered) {
+        const PendingPlans noPlans(world, {});
+        // No hand: the field fences without any player's plans.
+        const WorldScene scene{.world = world,
+                               .terrain = terrain,
+                               .fields = world.fields(),
+                               .pending = noPlans,
+                               .unitDat = m_context.assets.sim.unitDat,
+                               // The world stands still, so this clock runs by real time, at a match's
+                               // normal speed.
+                               .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs)};
+        WorldLayers layers;
+        layers.onGround = [&] {
+            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
+        };
+        layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
+            m_column->addMapSprites(*m_session, terrain, sprites);
+        };
+        layers.onTop = [&] {
+            m_column->drawOnTop(m_context.terrain, camera, view);
+            const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
+            if (tool == nullptr || !m_hover || !m_mapHovered) {
+                return;
+            }
             m_cursorOverlay.clear();
             tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY},
                              m_cursorOverlay);
@@ -559,7 +536,8 @@ namespace kr::game {
                 m_cursorRenderer->upload(m_cursorOverlay);
                 m_cursorRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());
             }
-        }
+        };
+        game::drawWorld(m_context.terrain, m_context.sprites, m_mapRect, camera, scene, layers, m_buffers);
     }
 
 }

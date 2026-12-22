@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/game/camera.hpp>
 #include <kr/game/panel_layout.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/platform/window.hpp>
@@ -18,6 +19,21 @@ namespace kr::game {
     // While the map is dragged the pointer stays this many pixels inside the window, so the view does not
     // jump when the drag crosses the window border.
     inline constexpr int kDragConfineInset = 1;
+
+    // How far inside the window the map view holds the pointer: empty unless the map is being dragged.
+    [[nodiscard]] inline std::optional<int> dragConfinement(const Camera& camera) noexcept {
+        return camera.dragging ? std::optional<int>(kDragConfineInset) : std::nullopt;
+    }
+
+    // The cursor the map view itself asks for: Drag while the map is dragged, else with `scrolls` (the
+    // window is focused and the view scrolls) the arrow of the screen edge the pointer is at, else Default.
+    [[nodiscard]] inline CursorKind mapViewCursor(const Camera& camera, bool scrolls,
+                                                  const ScreenPointer& screen) noexcept {
+        if (camera.dragging) {
+            return CursorKind::Drag;
+        }
+        return scrolls ? edgeScrollCursor(edgeScroll(screen.position, screen.bounds)) : CursorKind::Default;
+    }
 
     // Where on the framebuffer the world is drawn and picked: the window right of the side panel (the whole
     // window when there is no UI). The single definition that drawing (glViewport and the renderers'

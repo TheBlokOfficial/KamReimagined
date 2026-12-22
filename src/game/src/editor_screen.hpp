@@ -4,6 +4,7 @@
 #include "editor/side_column.hpp"
 #include "map_view.hpp"
 #include "screen.hpp"
+#include "world_view.hpp"
 
 #include <kr/content/kr_map.hpp>
 #include <kr/game/camera.hpp>
@@ -73,7 +74,6 @@ namespace kr::game {
         void applyChange(const mapdoc::Change& change);
         void endStroke();
         void cancelStroke();
-        void uploadTeamColors();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;
         // Saves to `name` as a new map, or with an empty name where the map came from, asking for a name
         // when it may not be written over.
@@ -104,12 +104,11 @@ namespace kr::game {
         CameraMap m_cameraMap;
         MapRect m_mapRect;
         std::optional<render::TerrainPick> m_hover;
-        WorldDrawList m_drawList;                                // reused every frame
+        WorldBuffers m_buffers;
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
         render::MapDrawList m_cursorOverlay;                     // reused every frame
-        std::vector<render::GroundDecal> m_decals;               // field fences, reused every frame
-        std::filesystem::path m_tryCopy;                         // of the test match under way or just ended
-        bool m_savedMaps = false;                                // the menu's map lists are out of date
+        std::filesystem::path m_tryCopy; // of the test match under way or just ended
+        bool m_savedMaps = false;        // the menu's map lists are out of date
         std::int64_t m_noticeUntilNs = 0;
         ui::ControlId m_notice = ui::kNoControl;
         std::int64_t m_previousNs = 0;

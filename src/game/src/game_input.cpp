@@ -85,14 +85,7 @@ namespace kr::game {
 
     GameInput::GameInput(const sim::TerrainView& terrain, const MapRect& map, const Options& options)
         : m_options(options), m_cameraMap(cameraMap(terrain)) {
-        m_camera.centreX = static_cast<float>(terrain.width) * 0.5F;
-        m_camera.centreY = static_cast<float>(terrain.height) * 0.5F;
-        if (options.startCamera) {
-            m_camera.centreX = options.startCamera->centreX;
-            m_camera.centreY = options.startCamera->centreY;
-            m_camera.zoom = options.startCamera->zoom;
-        }
-        placeCamera(m_camera, m_cameraMap, map.size);
+        m_camera = openingCamera(m_cameraMap, map.size, options.startCamera);
     }
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
@@ -349,10 +342,8 @@ namespace kr::game {
             return minimapControlTile(*m_minimapFit, logical.x, logical.y, m_cameraMap.width,
                                       m_cameraMap.height);
         };
-        constexpr float kOne = static_cast<float>(1 << kMinimapFractionBits);
         if (update.minimapAim && minimapReady) {
-            const MinimapPoint tile = minimapTile(*update.minimapAim);
-            centreCamera(static_cast<float>(tile.x) / kOne, static_cast<float>(tile.y) / kOne, map);
+            aimCamera(m_camera, *m_minimapFit, *update.minimapAim, m_cameraMap, map.size);
         }
         if (update.minimapOrder && minimapReady && viewHand() < sim::kMaxPlayers) {
             const MinimapPoint point = minimapTile(*update.minimapOrder);

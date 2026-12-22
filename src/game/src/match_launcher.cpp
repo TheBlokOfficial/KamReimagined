@@ -476,9 +476,7 @@ namespace kr::game {
             .buildMenu = buildMenuHouses(context.assets.sim),
             .startCamera = std::nullopt};
         if (build.startTile) {
-            // The centre of the tile the script names; zoom stays the default.
-            inputOptions.startCamera = Camera{.centreX = static_cast<float>(build.startTile->x) + 0.5F,
-                                              .centreY = static_cast<float>(build.startTile->y) + 0.5F};
+            inputOptions.startCamera = cameraOnTile(*build.startTile); // the tile the script names
         }
         if (build.restored) {
             RestoredStart& restored = *build.restored;

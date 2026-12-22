@@ -2,6 +2,7 @@
 
 #include <kr/platform/input.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/sim/direction.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <cstdint>
@@ -82,6 +83,14 @@ namespace kr::game {
     // clampCamera cannot do this, as it lets an edge already outside stay. An axis on which the view is
     // longer than the bounds is left as it is. An empty view or map leaves the camera unchanged.
     void placeCamera(Camera& camera, const CameraMap& map, render::Viewport view) noexcept;
+
+    // The camera on the middle of `tile`, at the default zoom.
+    [[nodiscard]] Camera cameraOnTile(sim::TilePos tile) noexcept;
+
+    // The camera a map view opens with: `wanted`, or without one the middle of the map at the default zoom,
+    // placed inside the bounds (placeCamera).
+    [[nodiscard]] Camera openingCamera(const CameraMap& map, render::Viewport view,
+                                       const std::optional<Camera>& wanted) noexcept;
 
     // The tiles the camera shows in a map view, as a flat rectangle in tile units: hills lifting tiles into
     // view are not counted.
