@@ -54,7 +54,7 @@ F6 (`sim`) dostaje mapę przed startem.
 | B1 | Edytor: baza i gracze | Domy, drogi, pola; po B3 | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty; po A2 | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
-| B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
+| B2 | Edytor: baza i gracze | Jednostki, oddziały (także obrót, szyk i zmiana liczebności postawionego), towary, edycja postawionego domu; najpierw obrazki strony do wyboru; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3; po B3 | 250/200 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md), [mapa](recon/mining-ground-recon/f6-map.md)) | 1000/400 | w toku | 215 | |
 
