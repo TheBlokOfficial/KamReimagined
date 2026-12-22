@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Przygotowanie | [0051](decisions/0051-screen-contract-and-match-launcher.md), [0052](decisions/0052-terrain-state.md) | 3/3 | ✓ |
-| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 5/9 | w toku |
+| Ekrany i uruchamianie meczu | [0051](decisions/0051-screen-contract-and-match-launcher.md) | 6/9 | w toku |
 | Teren | [0052](decisions/0052-terrain-state.md) | 3/4 | w toku |
 | Zależności nagłówków | | 0/1 | |
 
@@ -43,7 +43,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 |---|---|---|:---:|:---:|:---:|:---:|
 | 15 | Ekrany i uruchamianie meczu | [`editor-page-look`](recon/phase9-recon/editor-page-layout.md) (menu/ui): strona edytora w menu wygląda jak w remake'u; plasterek A mapy | 1100/700 | | | |
 | 16 | Ekrany i uruchamianie meczu | [`editor-page-filters`](recon/phase9-recon/editor-page-layout.md) (menu/ui): filtry, sortowanie, pola rozmiaru i ulubione na stronie edytora; plasterek B mapy, po 15 | 900/550 | | | |
-| 8 | Ekrany i uruchamianie meczu | [`match-launcher`](recon/phase9-recon/match-launcher.md) (game): jedno miejsce uruchamiania meczu zamiast czterech funkcji; po 7 | 1000/900 | | | |
 | 9 | Ekrany i uruchamianie meczu | [`editor-play`](recon/phase9-recon/editor-play.md) (game): szybka gra z edytora i powrót do niego, ładowanie i błąd na górnym ekranie; po 6 i 8 | 900/350 | | | |
 | 10 | Teren | [`terrain-measure`](recon/phase9-recon/terrain-measure.md) (sim/render): pomiar przechodniości i rysowania terenu na mapach 256 i 1024; na bezczynnej maszynie | 570/130 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
@@ -54,4 +53,4 @@ Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa ró
 
 Marker: `958142af` (22.12, przegląd zmian po audycie fazy 8: polecenia edycji terenu w scenariuszach, testy zgodności
 stanu i zapisów, sprawdzone celowo wprowadzonymi błędami). Nieaudytowane od markera do `main`: polecenie `demolish` w
-scenariuszach, testy pilnujące terenu, przejście na WinLibs, stos i przepływ ekranów (`screen-core`, `screen-flow`), zaślepka edytora (`editor-page`), zapis meczu (`match-saver`), `TerrainState` (`terrain-state-core`, `terrain-writers-a`, `terrain-writers-b`), ścieżki uruchomienia (`run-paths`).
+scenariuszach, testy pilnujące terenu, przejście na WinLibs, stos i przepływ ekranów (`screen-core`, `screen-flow`), zaślepka edytora (`editor-page`), zapis i uruchamianie meczu (`match-saver`, `match-launcher`), `TerrainState` (`terrain-state-core`, `terrain-writers-a`, `terrain-writers-b`), ścieżki uruchomienia (`run-paths`).
