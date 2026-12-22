@@ -214,6 +214,7 @@ namespace kr::content {
         std::optional<OriginalMap> map;
         const bool lobby = !request.slots.empty();
         LobbyHands lobbyHands;
+        int defaultHuman = 0; // the map's default player
         if (lobby && request.mapPath.empty()) {
             return {.setup = std::nullopt, .error = "a lobby start needs a map"};
         }
@@ -279,6 +280,10 @@ namespace kr::content {
                                 std::to_string(stats.groups) + " groups");
             }
             map = std::move(loaded.map);
+            defaultHuman =
+                loaded.meta
+                    ? loaded.meta->defaultHuman
+                    : readMapLocations(mission.script.commands, static_cast<int>(kMaxPlayers)).defaultHuman;
             LobbyFlags flags;
             if (lobby && own) {
                 lobbyHands = readLobbyHands(request, metaLocations(*loaded.meta));
@@ -326,6 +331,17 @@ namespace kr::content {
             notes.push_back("warning: --hand " + std::to_string(*request.hand) +
                             " is a computer player in the mission; a human plays it instead");
             map->aiSetups[*request.hand].reset();
+        } else if (!request.hand && map->aiSetups[static_cast<std::size_t>(defaultHuman)]) {
+            // A multiplayer map scripts a computer for every player. Started without a lobby it would leave
+            // the human a hand with nothing, under fog all over, so they take the default player.
+            bool allComputers = true;
+            for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
+                allComputers = allComputers && (!map->centerScreens[hand] || map->aiSetups[hand]);
+            }
+            if (allComputers) {
+                wanted = static_cast<std::uint8_t>(defaultHuman);
+                map->aiSetups[*wanted].reset();
+            }
         }
         sim::World world = buildWorld(*map, sim, request.seed, log, nullptr,
                                       request.dynamicFog ? sim::FogMode::Dynamic : sim::FogMode::Classic);
