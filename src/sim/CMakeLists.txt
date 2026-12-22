@@ -22,6 +22,7 @@ kr_add_module(sim
         src/fog.cpp
         src/formation_assignment.cpp
         src/goal.cpp
+        src/ground_derive.cpp
         src/group_combat.cpp
         src/group_order.cpp
         src/group_link.cpp

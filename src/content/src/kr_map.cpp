@@ -31,6 +31,8 @@ namespace kr::content {
         enum Layer : std::size_t {
             kHeight,
             kKind,
+            kGround,
+            kTarget,
             kObject,
             kOverlay,
             kDeposit,
@@ -51,6 +53,8 @@ namespace kr::content {
         constexpr std::array<LayerSpec, kLayerCount> kLayers{{
             {"height", true, 1, true},
             {"kind", true, 1, true},
+            {"ground", true, 1, true},
+            {"target", true, 1, true},
             {"object", false, 1, true},
             {"overlay", false, 1, true},
             {"deposit", false, 1, true},
@@ -119,7 +123,8 @@ namespace kr::content {
             const std::uint8_t value = toByte(cell.front());
             switch (layer) {
             case kKind:
-                // Only a saved look can draw a Custom vertex.
+            case kGround:
+                // Only a saved look can draw a Custom vertex, and mining turns ground into a vertex kind.
                 return sim::isValidTerrainKind(value) &&
                        (hasLook || value != static_cast<std::uint8_t>(sim::TerrainKind::Custom));
             case kLookKinds:
@@ -135,7 +140,7 @@ namespace kr::content {
             case kLook:
                 return isValidLook(cell, rules.tiles.size());
             default:
-                return true; // every byte is a height and a map object
+                return true; // every byte is a height, a target and a map object
             }
         }
 
@@ -193,6 +198,8 @@ namespace kr::content {
             RawLayers layers;
             layers[kHeight] = toBytes(terrain.heights());
             layers[kKind] = toBytes(terrain.kinds());
+            layers[kGround] = toBytes(terrain.ground());
+            layers[kTarget] = toBytes(terrain.target());
             layers[kObject] = toBytes(terrain.objects());
             layers[kOverlay] = toBytes(terrain.overlays());
             layers[kDeposit] = toBytes(terrain.deposits());
@@ -226,6 +233,8 @@ namespace kr::content {
                     const std::size_t i = terrain.vertexIndex(x, y);
                     terrain.setVertexHeight(x, y, toByte(layers[kHeight][i]));
                     terrain.setVertexKind(x, y, static_cast<sim::TerrainKind>(toByte(layers[kKind][i])));
+                    terrain.setVertexGround(x, y, static_cast<sim::TerrainKind>(toByte(layers[kGround][i])));
+                    terrain.setVertexTarget(x, y, toByte(layers[kTarget][i]));
                 }
             }
             for (std::int32_t y = 0; y < size.height; ++y) {

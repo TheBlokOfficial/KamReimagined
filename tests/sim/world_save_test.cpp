@@ -402,6 +402,7 @@ namespace {
         SaveVersion{92, 0x0890'6CE3'928F'792BULL}, // DefeatHand command (8.2a)
         SaveVersion{93, 0x0056'B746'F021'A20FULL}, // HandLeft (was DefeatHand) and Surrender commands (8.2r1)
         SaveVersion{94, 0x7A5D'DE30'2DCC'939CULL}, // World m_absentHands and HandAbsent command (8.9j-a)
+        SaveVersion{95, 0x7990'0D30'B2EA'E504ULL}, // Terrain ground and target per vertex
     };
 }
 
@@ -550,11 +551,11 @@ TEST_CASE("Fields placed between ticks close the tiles before a tick reads them,
 }
 
 TEST_CASE("Both terrain setup windows preserve the tick-zero world bytes", "[sim][save][terrain]") {
-    // Both setup windows give this same archive, recorded with world save version 94. A mismatch means the
+    // Both setup windows give this same archive, recorded with world save version 95. A mismatch means the
     // bytes of a setup world changed; replace the file only for an intended change, never to make a refactor
     // pass. On a version bump, write the bytes before finishSetup() once from a temporary dump and confirm
     // that they differ from the old file only by the format change.
-    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v94.bin";
+    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v95.bin";
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     INFO(path);
     REQUIRE(input);

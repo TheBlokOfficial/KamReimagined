@@ -18,7 +18,8 @@ namespace kr::sim {
     Terrain::Terrain(std::int32_t width, std::int32_t height)
         : m_width(clampEdge(width)), m_height(clampEdge(height)),
           m_heights(static_cast<std::size_t>(vertexWidth()) * static_cast<std::size_t>(vertexHeight()), 0),
-          m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)),
+          m_kinds(m_heights.size(), static_cast<std::uint8_t>(TerrainKind::Grass)), m_ground(m_kinds),
+          m_target(m_heights),
           m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
           m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)),
           m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)),
@@ -55,6 +56,19 @@ namespace kr::sim {
                 }
             }
         }
+    }
+
+    void Terrain::setVertexGround(std::int32_t x, std::int32_t y, TerrainKind ground) noexcept {
+        m_ground[vertexIndex(x, y)] = static_cast<std::uint8_t>(ground);
+    }
+
+    void Terrain::setVertexTarget(std::int32_t x, std::int32_t y, std::uint8_t target) noexcept {
+        m_target[vertexIndex(x, y)] = target;
+    }
+
+    void Terrain::resetGround() noexcept {
+        std::ranges::copy(m_kinds, m_ground.begin());
+        std::ranges::copy(m_heights, m_target.begin());
     }
 
     void Terrain::noteTileWrite(std::size_t tile) {
@@ -130,6 +144,8 @@ namespace kr::sim {
             static_cast<std::size_t>(self.m_width) * static_cast<std::size_t>(self.m_height);
         ar.bytes(self.m_heights, vertexCount);
         ar.bytes(self.m_kinds, vertexCount);
+        ar.bytes(self.m_ground, vertexCount);
+        ar.bytes(self.m_target, vertexCount);
         ar.bytes(self.m_objects, tileCount);
         ar.bytes(self.m_overlays, tileCount);
         ar.bytes(self.m_locks, tileCount);
@@ -137,12 +153,14 @@ namespace kr::sim {
         ar.bytes(self.m_mineSites, tileCount);
         ar.bytes(self.m_deposits, tileCount);
         ar.check(self.m_heights.size() == vertexCount && self.m_kinds.size() == vertexCount &&
+                 self.m_ground.size() == vertexCount && self.m_target.size() == vertexCount &&
                  self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount &&
                  self.m_locks.size() == tileCount && self.m_tileBases.size() == tileCount &&
                  self.m_mineSites.size() == tileCount && self.m_deposits.size() == tileCount);
-        // Heights and objects accept every byte value; the other arrays do not.
+        // Heights, targets and objects accept every byte value; the other arrays do not.
         if constexpr (Ar::kLoading) {
             ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
+            ar.check(std::ranges::all_of(self.m_ground, isValidTerrainKind));
             ar.check(
                 std::ranges::all_of(self.m_overlays, [](std::uint8_t v) { return v <= kTileOverlayMax; }));
             ar.check(std::ranges::all_of(self.m_locks, [](std::uint8_t v) { return v <= kTileLockMax; }));

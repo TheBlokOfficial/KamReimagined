@@ -34,6 +34,8 @@ namespace {
         terrain.setTileBase(3, 1, kr::sim::kTileBaseSet | kr::sim::kTileBaseLayered | 0x05U);
         terrain.setMineSite(5, 2, kr::sim::kMineSiteMask);
         terrain.setDeposit(6, 3, kGoldExhausted);
+        terrain.setVertexGround(7, 4, kr::sim::TerrainKind::Snow);
+        terrain.setVertexTarget(7, 4, static_cast<std::uint8_t>(terrain.heightAt(7, 4) ^ 1U));
         return terrain;
     }
 
@@ -48,7 +50,7 @@ namespace {
     // A hand-written 1x1 terrain stream (2x2 vertices).
     std::vector<std::byte> rawTerrain(std::int32_t width, std::uint8_t kind, std::uint8_t overlay,
                                       std::uint8_t lock = 0, std::uint8_t tileBase = 0, std::uint8_t ore = 0,
-                                      std::uint8_t deposit = 0) {
+                                      std::uint8_t deposit = 0, std::uint8_t ground = 1) {
         BinaryWriter writer;
         writer.writeMarker("terrain");
         writer.writeI32(width);
@@ -57,6 +59,9 @@ namespace {
         const std::vector<std::byte> kinds{std::byte{1}, std::byte{kind}, std::byte{1}, std::byte{1}};
         writer.writeBytes(vertexBytes);
         writer.writeBytes(kinds);
+        const std::vector<std::byte> grounds{std::byte{1}, std::byte{ground}, std::byte{1}, std::byte{1}};
+        writer.writeBytes(grounds);
+        writer.writeBytes(vertexBytes); // target
         writer.writeBytes(std::vector<std::byte>{std::byte{255}});
         writer.writeBytes(std::vector<std::byte>{std::byte{overlay}});
         writer.writeBytes(std::vector<std::byte>{std::byte{lock}});
@@ -86,7 +91,15 @@ TEST_CASE("Terrain save, load and save give the same bytes and hash", "[sim][ter
     CHECK(loaded.mineSiteAt(0, 0) == 0);
     CHECK(loaded.depositAt(6, 3) == kGoldExhausted);
     CHECK(loaded.depositAt(0, 0) == kr::sim::kDepositNone);
+    CHECK(loaded.groundAt(7, 4) == kr::sim::TerrainKind::Snow);
+    CHECK(loaded.targetAt(7, 4) == original.targetAt(7, 4));
 
+    Terrain otherGround = sampleTerrain();
+    otherGround.setVertexGround(7, 4, kr::sim::TerrainKind::Dirt);
+    CHECK(hashOfState(otherGround) != hashOfState(original));
+    Terrain otherTarget = sampleTerrain();
+    otherTarget.setVertexTarget(7, 4, original.heightAt(7, 4));
+    CHECK(hashOfState(otherTarget) != hashOfState(original));
     Terrain withoutBase = sampleTerrain();
     withoutBase.setTileBase(3, 1, kr::sim::kTileBaseNone);
     CHECK(hashOfState(withoutBase) != hashOfState(original));
@@ -127,11 +140,12 @@ TEST_CASE("Terrain load rejects invalid content and keeps the terrain unchanged"
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 3), terrain) == ReadError::None);         // iron and gold
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 4), terrain) == ReadError::InvalidValue); // unknown ore bit
     CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, kGoldExhausted), terrain) == ReadError::None);
-    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x1D), terrain) == ReadError::None);         // gold stage 5
-    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x28), terrain) == ReadError::InvalidValue); // spent coal
-    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x06), terrain) == ReadError::InvalidValue); // stage 6
-    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x18), terrain) == ReadError::InvalidValue); // stage 0
-    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x41), terrain) == ReadError::InvalidValue); // unused bit
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x1D), terrain) == ReadError::None);          // gold stage 5
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x28), terrain) == ReadError::InvalidValue);  // spent coal
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x06), terrain) == ReadError::InvalidValue);  // stage 6
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x18), terrain) == ReadError::InvalidValue);  // stage 0
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0x41), terrain) == ReadError::InvalidValue);  // unused bit
+    CHECK(loadState(rawTerrain(1, 1, 0, 0, 0, 0, 0, 30), terrain) == ReadError::InvalidValue); // ground
     REQUIRE(loadState(before, terrain) == ReadError::None);
     CHECK(loadState(rawTerrain(2, 1, 0), terrain) == ReadError::InvalidValue); // arrays too short for 2x1
 

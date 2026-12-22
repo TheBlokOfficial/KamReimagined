@@ -226,6 +226,8 @@ namespace kr::sim {
                 terrain.setVertexKind(x, y, kindAt(height, rockNoise.sample(x, y)));
             }
         }
+        // The mountains are part of the surface noise, so there is no separate ground to keep under them.
+        terrain.resetGround();
         return terrain;
     }
 

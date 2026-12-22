@@ -152,6 +152,11 @@ namespace kr::sim {
     // Vertex terrain state per ADR-0004: W x H tiles, (W + 1) x (H + 1) vertices, each with a kind and a
     // height, plus one map object and one overlay per tile. Stored as structure-of-arrays, row-major, sized
     // at runtime. Lighting is derived by render, never stored here.
+    //
+    // Kind and height are the visible surface. Each vertex also has the ground under it: `ground`, the kind,
+    // and `target`, the height, below a mountain or deposit. Where nothing lies on the ground they equal
+    // kind and height when the terrain is made (resetGround()); no write of kind or height maintains them.
+    // They are deterministic state: saved and hashed.
     class Terrain {
     public:
         // Map objects are KaM Remake object ids (mapelem.dat records); the simulation does not interpret them
@@ -164,7 +169,8 @@ namespace kr::sim {
         static constexpr std::int32_t kMaxEdge =
             1024; // largest supported map edge in tiles (ADR-0004, point 12)
 
-        // Flat terrain: height 0, kind Grass, no objects, overlays, locks, base overrides or deposits.
+        // Flat terrain: height 0, kind Grass, the same ground, no objects, overlays, locks, base overrides or
+        // deposits.
         // Precondition: 1 <= width, height <= kMaxEdge (asserts; release clamps).
         Terrain(std::int32_t width, std::int32_t height);
 
@@ -202,6 +208,12 @@ namespace kr::sim {
         [[nodiscard]] TerrainKind kindAt(std::int32_t x, std::int32_t y) const noexcept {
             return static_cast<TerrainKind>(m_kinds[vertexIndex(x, y)]);
         }
+        [[nodiscard]] TerrainKind groundAt(std::int32_t x, std::int32_t y) const noexcept {
+            return static_cast<TerrainKind>(m_ground[vertexIndex(x, y)]);
+        }
+        [[nodiscard]] std::uint8_t targetAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_target[vertexIndex(x, y)];
+        }
         [[nodiscard]] std::uint8_t objectAt(std::int32_t x, std::int32_t y) const noexcept {
             return m_objects[tileIndex(x, y)];
         }
@@ -226,6 +238,12 @@ namespace kr::sim {
         // A different kind clears the base override and the mine-site bits of the (up to) 4 tiles sharing the
         // vertex; their deposits stay.
         void setVertexKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
+        // Ground writes change nothing else and are in no journal: the player never sees the ground.
+        void setVertexGround(std::int32_t x, std::int32_t y, TerrainKind ground) noexcept;
+        // Every byte value is a valid height.
+        void setVertexTarget(std::int32_t x, std::int32_t y, std::uint8_t target) noexcept;
+        // Sets ground to the kinds and target to the heights of the whole map.
+        void resetGround() noexcept;
         // Every byte value is accepted; kNoObject clears the tile.
         void setTileObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
         // Precondition: a TileOverlay enumerator (asserts; release stores None).
@@ -241,6 +259,8 @@ namespace kr::sim {
 
         [[nodiscard]] std::span<const std::uint8_t> heights() const noexcept { return m_heights; }
         [[nodiscard]] std::span<const std::uint8_t> kinds() const noexcept { return m_kinds; }
+        [[nodiscard]] std::span<const std::uint8_t> ground() const noexcept { return m_ground; }
+        [[nodiscard]] std::span<const std::uint8_t> target() const noexcept { return m_target; }
         [[nodiscard]] std::span<const std::uint8_t> objects() const noexcept { return m_objects; }
         [[nodiscard]] std::span<const std::uint8_t> overlays() const noexcept { return m_overlays; }
         [[nodiscard]] std::span<const std::uint8_t> locks() const noexcept { return m_locks; }
@@ -279,8 +299,8 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays
-        // match them and every kind, overlay, lock, base override, mine-site and deposit byte is valid; a
-        // failed load leaves `self` unchanged.
+        // match them and every kind, ground, overlay, lock, base override, mine-site and deposit byte is
+        // valid; a failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -295,6 +315,8 @@ namespace kr::sim {
         std::int32_t m_height = 0;
         std::vector<std::uint8_t> m_heights;
         std::vector<std::uint8_t> m_kinds;
+        std::vector<std::uint8_t> m_ground;    // per vertex: TerrainKind under a mountain or deposit
+        std::vector<std::uint8_t> m_target;    // per vertex: height under a mountain
         std::vector<std::uint8_t> m_objects;   // per tile
         std::vector<std::uint8_t> m_overlays;  // per tile
         std::vector<std::uint8_t> m_locks;     // per tile
