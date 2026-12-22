@@ -43,8 +43,7 @@ namespace kr::game {
 
     SideColumn::SideColumn(ui::UiTree& tree, const EditorContext& context)
         : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)),
-          m_terrain(tree, context.ui.texts()),
-          m_town(tree, context.ui.texts(), buildMenuHouses(context.assets.sim)),
+          m_terrain(tree, context.ui.texts()), m_town(tree, context.ui.texts(), context.assets.sim),
           m_players(tree, context.ui.texts(),
                     {.houses = context.assets.sim.houseTypes,
                      .buildMenu = context.assets.sim.buildMenu,

@@ -102,6 +102,7 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
     kr::mapdoc::DisplayWorld display(document.data(), *sim.data, kr::content::testing::testLogger());
     kr::game::EditorSession session{.document = document, .display = display, .mapPath = {}, .apply = {}};
     const std::vector<kr::game::BuildHouse> houses = kr::game::buildMenuHouses(*sim.data);
+    const std::vector<kr::game::UnitField> units = kr::game::editorUnitFields(*sim.data);
 
     // One of every house the flat ground takes, to select: an entrance every eight tiles.
     kr::mapdoc::EditorDocument village =
@@ -156,7 +157,7 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         kr::ui::UiTree tree(std::move(assets));
 
         kr::game::TerrainPage terrain(tree, texts);
-        kr::game::TownPage town(tree, texts, houses);
+        kr::game::TownPage town(tree, texts, *sim.data);
         kr::game::PlayersPage players(tree, texts,
                                       {.houses = sim.data->houseTypes,
                                        .buildMenu = sim.data->buildMenu,
@@ -193,6 +194,14 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
                                              kr::ui::BuildMode::Wine, kr::ui::BuildMode::Erase}) {
             checkHousesPage(mode, std::nullopt);
         }
+
+        // The Units page with a warrior, which shows the numbers it is placed with.
+        kr::game::EditorShow warrior;
+        warrior.page = kr::game::EditorShow::Page::Units;
+        warrior.unit = static_cast<std::uint8_t>(
+            std::ranges::find(units, kr::data::UnitKind::Warrior, &kr::game::UnitField::kind)->type);
+        town.preset(warrior);
+        town.refresh(tree, session);
 
         // At their height in the panel; x stays relative to the content box.
         for (kr::game::EditorPage* page :

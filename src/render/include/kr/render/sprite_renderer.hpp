@@ -86,6 +86,11 @@ namespace kr::render {
 
     // SpriteInstance::reveal of a sprite drawn whole (kBuildStepOne of house_build_steps.hpp).
     inline constexpr std::uint32_t kRevealFull = 65535;
+    // SpriteInstance::reveal of a sprite drawn whole and half transparent.
+    inline constexpr std::uint32_t kRevealGhost = kRevealFull + 1;
+    // SpriteInstance::reveal of a sprite drawn whole in red, its team colour too: something about to be
+    // removed.
+    inline constexpr std::uint32_t kRevealDoomed = kRevealFull + 2;
 
     // SpriteInstance::reserved0 for a sprite standing on tile (x, y): the tile whose fog darkens it.
     [[nodiscard]] constexpr std::uint32_t fogTileCode(std::int32_t x, std::int32_t y) noexcept {
@@ -122,6 +127,7 @@ namespace kr::render {
         std::int32_t sortKey = 0;
         // Below kRevealFull the sprite shows only the pixels whose body mask exceeds 1 - reveal / kRevealFull
         // (a house under construction); the mask is then no team colour. kRevealFull: drawn as it is.
+        // kRevealGhost: drawn whole at half opacity. kRevealDoomed: drawn whole in red.
         std::uint32_t reveal = kRevealFull;
         // fogTileCode of the ground tile whose fog darkens the sprite; fogFootCode: per pixel; 0: not
         // darkened.

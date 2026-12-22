@@ -21,6 +21,7 @@ namespace kr::game {
             case CursorMarkKind::BlockMine:
                 return 480;
             case CursorMarkKind::OkQuad:
+            case CursorMarkKind::Doomed:
                 break;
             }
             return 0;

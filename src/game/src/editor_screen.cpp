@@ -624,15 +624,15 @@ namespace kr::game {
         const render::Viewport view = m_mapRect.size;
         const PendingPlans noPlans(world, {});
         // No hand: the field fences without any player's plans.
-        const WorldScene scene{.world = world,
-                               .terrain = terrain,
-                               .fields = world.fields(),
-                               .pending = noPlans,
-                               .unitDat = m_context.assets.sim.unitDat,
-                               // The world stands still, so this clock runs by real time, at a match's
-                               // normal speed.
-                               .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs),
-                               .flag = m_column->selectedFlag(world, m_teamColors)};
+        WorldScene scene{.world = world,
+                         .terrain = terrain,
+                         .fields = world.fields(),
+                         .pending = noPlans,
+                         .unitDat = m_context.assets.sim.unitDat,
+                         // The world stands still, so this clock runs by real time, at a match's
+                         // normal speed.
+                         .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs),
+                         .flag = m_column->selectedFlag(world, m_teamColors)};
         const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
         const std::optional<sim::TilePos> under =
             m_hover && m_mapHovered ? std::optional(sim::TilePos{m_hover->tileX, m_hover->tileY})
@@ -641,6 +641,13 @@ namespace kr::game {
         if (tool != nullptr && under) {
             tool->cursorMarks(*m_session, *under, m_strokeTool != nullptr, m_cursorMarks);
         }
+        std::vector<sim::TilePos> redTiles;
+        for (const CursorMark& mark : m_cursorMarks) {
+            if (mark.kind == CursorMarkKind::Doomed) {
+                redTiles.push_back(mark.tile);
+            }
+        }
+        scene.filter.redTiles = redTiles;
         WorldLayers layers;
         layers.onGround = [&] {
             m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
@@ -648,6 +655,9 @@ namespace kr::game {
         layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
             m_column->addMapSprites(*m_session, terrain, m_strokeTool == nullptr ? under : std::nullopt,
                                     sprites);
+            if (tool != nullptr && under) {
+                tool->cursorSprites(*m_session, *under, m_strokeTool != nullptr, sprites);
+            }
             addCursorMarks(terrain, m_cursorMarks, sprites, m_markSprites);
         };
         layers.onTop = [&] {

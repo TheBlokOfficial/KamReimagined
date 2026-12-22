@@ -101,8 +101,9 @@ A click on the open tab closes it, as in a match: no tab is pressed, the content
 the map does what it does on a page without a tool. The closed tab keeps its sub-tab. On the menu's name entry or
 question the Menu tab leads back to the menu instead.
 
-Titles: "Malowanie", "Wysokość", "Obiekty", "Jednostki", "Ustawienia gracza" (also the Players tab's hint). The Menu
-page has none; its name entry is headed "Zapis mapy".
+Titles: "Malowanie", "Wysokość", "Obiekty", "Ustawienia gracza" (also the Players tab's hint). The Menu page has none;
+its name entry is headed "Zapis mapy". The Units page has none either (decided by the owner): the pressed field says
+what is chosen, and the page needs the height.
 On Town with houses the title is the chosen house's name, as in the match.
 The title never stands between the tabs and the sub-tabs, because there it separates the two rows.
 
@@ -192,15 +193,17 @@ Rejected: choosing the family first and then its kind, because the second row di
 icons are at +22, the road, field, vineyard and erase row at +60, the house grid at +100.
 
 The house grid offers every house. Field and vineyard show the growth stage as a number, from 1; the first click takes
-the tool, further left and right clicks step the stage, wrapping, as in Remake. Esc lets go of the tool, and so does a
+the tool, further left and right clicks step the stage, wrapping, as in Remake; the button's hint says what the number
+is ("Pole uprawne, etap wzrostu 3 z 7"). Esc lets go of the tool, and so does a
 second click on the chosen house, road or erase button. On the map the left button places (one house a press; roads and
 fields while dragged) and the right one erases whatever stands there, houses included, also with no tool chosen; with
 none, a left click selects. After a house the tool stays the same house. The pointer carries the match's build marks; an
 erase marks everything that would go, a house with all its ground.
 
-**Units** (ends 337): one page (decided by the owner), in groups under white Grey captions, no caption over the first. A
-flat field here is 32x30 at a step of 37 across and 32 down, five to a row; pictures and order are Remake's
-([editor-town.md](../research/kam-remake/editor-town.md), section 3). The title is the chosen unit's name.
+**Units** (ends 319): one page (decided by the owner), in groups under white Grey captions, no caption over the first. It
+has no title, so its body starts at T+80, 24 px above y0; y in the table is relative to that. A flat field here is 32x30
+at a step of 37 across and 32 down, five to a row; the pictures are Remake's
+([editor-town.md](../research/kam-remake/editor-town.md), section 3), the order of people that of the unit locks.
 
 | Element | y | Notes |
 |---|---|---|
@@ -208,11 +211,15 @@ flat field here is 32x30 at a step of 37 across and 32 down, five to a row; pict
 | "W warowni"; 9 warriors | 96; 112, 144 | |
 | "W ratuszu"; 5 warriors | 176; 192 | |
 | "Zwierzęta"; 8 animals | 224; 240, 272 | |
-| "Liczba" and "Kolumny", or "Ryby" | 304; 317 | number fields with minus and plus, 20 high; count 1..200 and columns 1..25 for a warrior, fish 1..255 (default 10) for the fish, nothing for the rest |
+| "Liczba" and "Kolumny", or "Ryby" | 308; 323 | number fields with minus and plus, 20 high, repeating while held (after 200 ms, every 100 ms); count 1..200 and columns 1..25 for a warrior, fish 1..255 (default 10) for the fish, nothing for the rest |
 
 A placed citizen faces south and has Remake's default condition (60 %), a group 50 %. The pointer carries a ghost of the
-unit or the whole group. The right button turns a group before it is placed, one of eight steps a click, Ctrl the other
-way; with any other unit it erases.
+unit or the whole group, half transparent; an animal's is drawn whole, because at half strength the small water animals
+vanish into the water. A group member whose formation tile is taken shows its ghost on the tile it would move to and a
+red mark on its formation tile; a single unit that cannot stand shows the mark only. The right button turns a group
+before it is placed, one of eight steps a click, Ctrl the other way; with any other unit it erases. The page has no
+keys. While erasing, the unit under the pointer, or its whole group with the flag, is drawn in red, team colour
+included, as in Remake, with no mark on the ground; a tile with nothing to erase shows the red cross.
 
 ### Locks
 
@@ -294,7 +301,9 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - With one row of players there is bare stone between the squares and the tabs.
-- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Units and Objects pages.
+- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Objects page.
+- The number captions of the Units page sit tight over their fields.
+- The red mark hides a small animal under it.
 
 ## Rejected
 

@@ -64,7 +64,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorTitleHeight = kOwnTextBase + 35;
     inline constexpr std::uint32_t kTextEditorTitleObjects = kOwnTextBase + 38;
     inline constexpr std::uint32_t kTextEditorTitleHouses = kOwnTextBase + 39;
-    inline constexpr std::uint32_t kTextEditorTitleUnits = kOwnTextBase + 40;
     inline constexpr std::uint32_t kTextEditorTitlePlayer = kOwnTextBase + 41;
     inline constexpr std::uint32_t kTextEditorToolGround = kOwnTextBase + 43;
     inline constexpr std::uint32_t kTextEditorToolObjects = kOwnTextBase + 46;
@@ -96,6 +95,16 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;
     inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
     inline constexpr std::uint32_t kTextEditorSaveMap = kOwnTextBase + 211;
+
+    // What the hint of the editor's field and vineyard buttons adds after the name: %d the growth stage
+    // sown, from 1, then %d how many stages there are.
+    inline constexpr std::uint32_t kTextEditorGrowthStage = kOwnTextBase + 267;
+    // The editor's Units page: the caption of the animals, the numbers a unit is placed with and erasing.
+    inline constexpr std::uint32_t kTextEditorAnimals = kOwnTextBase + 262;
+    inline constexpr std::uint32_t kTextEditorCount = kOwnTextBase + 263;
+    inline constexpr std::uint32_t kTextEditorColumns = kOwnTextBase + 264;
+    inline constexpr std::uint32_t kTextEditorFish = kOwnTextBase + 265;
+    inline constexpr std::uint32_t kTextEditorEraseUnits = kOwnTextBase + 266;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.

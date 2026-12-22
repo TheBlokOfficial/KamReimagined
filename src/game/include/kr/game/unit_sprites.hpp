@@ -27,6 +27,8 @@ namespace kr::game {
 
     // Which units, flags and houses a frame draws.
     struct WorldDrawFilter {
+        // Units standing on these tiles, and the flags they bear, are drawn whole in red.
+        std::span<const sim::TilePos> redTiles{};
         // Tiles whose units and flags (by their bearer) are drawn; houses are clipped by the layer itself.
         render::TileRect unitClip{0, 0, std::numeric_limits<std::int32_t>::max(),
                                   std::numeric_limits<std::int32_t>::max()};
@@ -182,6 +184,23 @@ namespace kr::game {
     // (UnitRules::fishType), `action` for every other type.
     [[nodiscard]] data::UnitAction drawnAction(const data::UnitTypeTable& types, sim::UnitType type,
                                                data::UnitAction action, std::uint8_t fishCount);
+
+    // A unit that does nothing, for a picture of one that is not in a world.
+    struct StandingUnit {
+        sim::UnitType type{};
+        sim::TilePos tile{};
+        sim::Direction direction = sim::Direction::S;
+        std::uint8_t team = 0;      // of render::spriteWithTeam; 0: no team colour
+        std::uint8_t fishCount = 0; // picks the look of a shoal
+        bool flag = false;          // with the flag of a warrior group's leader
+    };
+
+    // Appends the sprites of `unit` as the world draws one standing on its tile, with `sortKey` of each
+    // being the y of its feet in 1/kSortKeyScale sprite pixels. Appends nothing for a type outside `types`
+    // or without pictures.
+    void addStandingUnit(const data::UnitTypeTable& types, const data::UnitDatFile& unitDat,
+                         const UnitSpriteArchive& archive, const sim::TerrainView& terrain,
+                         const StandingUnit& unit, std::vector<render::SpriteInstance>& out);
 
     // Screen y in sprite pixels of the point (x5, y5), given in 1/kSortKeyScale sprite pixels from map
     // vertex (0, 0): y5 / 5 minus the terrain lift there (the bilinear mix of the four corner heights of the

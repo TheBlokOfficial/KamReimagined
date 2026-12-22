@@ -197,6 +197,20 @@ namespace kr::game {
                     return false;
                 }
                 show.house = static_cast<std::uint8_t>(*house);
+            } else if (key == "unit" || key == "direction") {
+                const auto number = parseUnsigned(value);
+                if (!number || *number > (key == "unit" ? 255U : 7U)) {
+                    return false;
+                }
+                (key == "unit" ? show.unit : show.direction) = static_cast<std::uint8_t>(*number);
+            } else if (key == "count" || key == "columns" || key == "fish") {
+                const auto number = parseUnsigned(value);
+                if (!number || *number > 255) {
+                    return false;
+                }
+                (key == "count"     ? show.count
+                 : key == "columns" ? show.columns
+                                    : show.fish) = static_cast<std::int32_t>(*number);
             } else if (key == "at") {
                 const std::size_t colon = value.find(':');
                 if (colon == std::string_view::npos) {
@@ -225,7 +239,8 @@ namespace kr::game {
                            "unit-locks|trade-locks, kind=N (a ground kind of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) +
                            ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
-                           "at=X:Y, paint, select";
+                           "unit=N (a unit type), count=N, columns=N, fish=N, direction=0..7, at=X:Y, paint, "
+                           "select";
                 }
                 if (comma == std::string_view::npos) {
                     break;
@@ -238,9 +253,9 @@ namespace kr::game {
             if (show.select && !show.tile) {
                 return "--editor-show: select needs at=X:Y";
             }
-            if (show.paint && show.page && *show.page > EditorShow::Page::Houses) {
-                return "--editor-show: paint needs tab=painting, height, objects or houses, which have a "
-                       "tool";
+            if (show.paint && show.page && *show.page > EditorShow::Page::Units) {
+                return "--editor-show: paint needs tab=painting, height, objects, houses or units, which "
+                       "have a tool";
             }
             return {};
         }

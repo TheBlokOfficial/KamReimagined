@@ -46,7 +46,6 @@
   "10035": { "eng": "Height", "pol": "Wysokość" },
   "10038": { "eng": "Objects", "pol": "Obiekty" },
   "10039": { "eng": "Houses", "pol": "Domy" },
-  "10040": { "eng": "Units", "pol": "Jednostki" },
   "10041": { "eng": "Player settings", "pol": "Ustawienia gracza" },
   "10043": { "eng": "Painting", "pol": "Malowanie" },
   "10046": { "eng": "Objects", "pol": "Obiekty" },
@@ -175,5 +174,11 @@
   "10255": { "eng": "Available after the required house", "pol": "Dostępny po wymaganym budynku" },
   "10256": { "eng": "Available", "pol": "Dostępny" },
   "10257": { "eng": "In the barracks", "pol": "W warowni" },
-  "10258": { "eng": "In the town hall", "pol": "W ratuszu" }
+  "10258": { "eng": "In the town hall", "pol": "W ratuszu" },
+  "10262": { "eng": "Animals", "pol": "Zwierzęta" },
+  "10263": { "eng": "Count", "pol": "Liczba" },
+  "10264": { "eng": "Columns", "pol": "Kolumny" },
+  "10265": { "eng": "Fish", "pol": "Ryby" },
+  "10266": { "eng": "Erase units", "pol": "Usuwanie" },
+  "10267": { "eng": ", growth stage %d of %d", "pol": ", etap wzrostu %d z %d" }
 }

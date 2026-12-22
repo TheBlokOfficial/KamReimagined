@@ -8,6 +8,7 @@
 #include <kr/platform/input.hpp>
 #include <kr/render/map_draw_list.hpp>
 #include <kr/render/terrain_renderer.hpp>
+#include <kr/render/world_sprite_layer.hpp>
 #include <kr/sim/direction.hpp>
 
 #include <cstdint>
@@ -80,6 +81,9 @@ namespace kr::game {
         // tool is running, so the marks are those of its button.
         virtual void cursorMarks(const EditorSession&, sim::TilePos /*tile*/, bool /*stroking*/,
                                  std::vector<CursorMark>& /*out*/) const {}
+        // Adds what the cursor on `tile` shows among the world's sprites; `stroking` as for cursorMarks.
+        virtual void cursorSprites(const EditorSession&, sim::TilePos /*tile*/, bool /*stroking*/,
+                                   render::WorldSpriteLayer& /*sprites*/) const {}
         // The ground a left press on `tile` would paint, which the editor shows painted in place of the
         // map; none for a tool that paints no ground.
         [[nodiscard]] virtual std::optional<PaintAim> paintAim(const EditorSession&,

@@ -122,8 +122,13 @@ void main() {
         mask = texelFetch(uMasks, texel, 0).r;
         team = unpackUnorm4x8(uTeamColours[vTeam - 1]).rgb;
     }
-    vec3 colour = base.rgb * base.a * (1.0 - mask) + team * mask;
-    float fade = 1.0;
+    vec3 tint = vec3(1.0);
+    if (vReveal == 65537) { // about to be removed
+        tint = vec3(1.0, 22.0 / 255.0, 22.0 / 255.0);
+        team = tint;
+    }
+    vec3 colour = base.rgb * tint * base.a * (1.0 - mask) + team * mask;
+    float fade = vReveal == 65536 ? 0.5 : 1.0; // 65536: a ghost
     if (uFogOn && vFogTile < 0) {
         vec2 fog = fogPerPixel();
         if (((vFogTile >> 29) & 3) == 1) {
