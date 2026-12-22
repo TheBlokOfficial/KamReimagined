@@ -188,11 +188,15 @@ TODO: the control for the default human has no place yet.
 
 ### Menu and pages without a tab
 
-**Menu:** the match's menu page with other texts: the same widgets, order, positions and larger gap before the last
-button. The match has load, save, settings and quit; the editor has "Nowa mapa", "Załaduj mapę", "Zapisz mapę", "Zapisz
-jako", "Ustawienia" and, after the gap, "Zamknij edytor". Settings opens the match's settings page. The leave question is
-already one page shared with the match. Trying the map is in the foot on every tab, so whether the menu repeats it is open.
+**Menu:** the match's menu page with other texts, built by the same code (`side_menu.hpp`): the same widgets, order,
+positions under the tabs and larger gap before the last button. Buttons: "Nowa mapa", "Załaduj mapę", "Zapisz mapę",
+"Zapisz jako", "Ustawienia" and, after the gap, "Zamknij edytor"; under them the map's name and the music player (no
+game time, as the world stands still). A save or test failure takes the place of the name and the player. "Test mapy"
+is only in the foot. Settings opens the match's settings form.
 
+"Nowa mapa" and "Załaduj mapę" open pages under the same title: the width and height (radio lists, 32 to 256) with the
+create button, and the single-player or multiplayer list with "Załaduj" (a double click loads too). With unsaved
+changes, creating, loading and closing first ask on the match's page for leaving. Esc and the Menu tab lead back.
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title. Not laid out here.
 
@@ -228,7 +232,7 @@ named `<name>_<size>.png`.
 - The Units page does not fit at window height 768.
 - With 25 to 27 players (an opened map only) a fourth row of squares pushes the Houses page 15 px and the Painting page
   1 px into the foot at 768; up to 24 players every page fits.
-- Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units, Objects and Menu pages.
+- Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units and Objects pages.
 
 ## Rejected
 

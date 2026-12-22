@@ -8,6 +8,7 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/panel_ui.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -56,6 +57,12 @@ namespace kr::game {
             return std::exchange(m_clickSound, ui::ClickSound::None);
         }
         void openEditorMap(const menu::EditorSource& source) override;
+        [[nodiscard]] int takeTrackStep() override { return m_column->menu().takeTrackStep(); }
+        void setTrackTitle(const std::string& title) override {
+            m_column->menu().setTrackTitle(m_tree, title);
+        }
+        [[nodiscard]] bool settingsOpen() const override { return m_settings && m_settings->isOpen(); }
+        [[nodiscard]] bool takeSettingsClosed() override { return std::exchange(m_settingsClosed, false); }
         void showLoading(const std::string& title) override;
         void showLaunchError(const std::string& text) override;
 
@@ -103,7 +110,9 @@ namespace kr::game {
         std::optional<mapdoc::EditorDocument> m_document;
         std::optional<mapdoc::DisplayWorld> m_display;
         std::optional<EditorSession> m_session;
-        std::optional<SideColumn> m_column; // made after the background, which it draws over
+        std::optional<SideColumn> m_column;       // made after the background, which it draws over
+        std::optional<SettingsWindow> m_settings; // made last, so it draws over everything
+        bool m_settingsClosed = false;
         MapPointer m_pointer;
         MapTool* m_strokeTool = nullptr; // set while its stroke is open
         bool m_mapHovered = false;       // the map has the pointer

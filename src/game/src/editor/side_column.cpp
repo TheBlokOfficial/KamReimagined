@@ -5,6 +5,7 @@
 #include <kr/game/panel_ui.hpp>
 
 #include <algorithm>
+#include <span>
 
 namespace kr::game {
 
@@ -41,6 +42,16 @@ namespace kr::game {
             return box;
         }
 
+        // The catalogues are read anew each time, so a map just saved is listed.
+        EditorMenuPage::MapLister mapLister(const EditorContext& context) {
+            return [&paths = context.paths, &assets = context.assets, &ui = context.ui](bool multiplayer) {
+                return content::MapCatalog::scan(multiplayer ? paths.mapsMpDir : paths.mapsDir,
+                                                 ui.languageChain(),
+                                                 std::span{assets.importData.playerColors})
+                    .maps();
+            };
+        }
+
         ui::ControlId addStonePanel(ui::UiTree& tree) {
             const ui::ControlId panel = tree.addPanel({});
             tree.control(panel).screenStone = true;
@@ -52,9 +63,11 @@ namespace kr::game {
     SideColumn::SideColumn(ui::UiTree& tree, const EditorContext& context)
         : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)),
           m_terrain(tree, context.ui.texts()), m_town(tree, context.ui.texts()),
-          m_players(tree, context.ui.texts()), m_menu(tree, context.ui.texts()), m_selection(tree, context),
-          m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
-          m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
+          m_players(tree, context.ui.texts()),
+          m_menu(tree, context.ui.texts(), mapLister(context),
+                 {context.settings.menu.editorWidth, context.settings.menu.editorHeight}),
+          m_selection(tree, context), m_head(addStonePanel(tree)), m_selector(tree, m_head, context),
+          m_foot(addStonePanel(tree)), m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
           m_redo(tree.addButton(footButton(1), tree.gui(kRedoSprite), m_foot)),
           m_checks(tree, m_foot, footButton(3), context), m_layers(tree, m_foot, footButton(2), context),
           m_try(tree.addGameButton({kGroupPageX, kTryY, ui::kSidePageWidth, kTryHeight},
@@ -117,6 +130,9 @@ namespace kr::game {
             for (int i = 0; i < kEditorTabCount; ++i) {
                 if (click.control == m_tabs[static_cast<std::size_t>(i)]) {
                     m_pages.select(i);
+                    if (i == kEditorMenuTab) {
+                        m_menu.home(); // as in a match, the menu's tab leads back to the menu itself
+                    }
                 }
             }
             undo = undo || click.control == m_undo;

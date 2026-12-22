@@ -1,6 +1,7 @@
 #include "join_text.hpp"
 #include "panel_backdrop.hpp"
 #include "quit_page.hpp"
+#include "side_menu.hpp"
 
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
@@ -76,29 +77,26 @@ namespace kr::game {
         // The menu page and the quit page: sub-panels under the tab row, shown one at a time.
         m_menuRoot = m_tree.addPanel({});
         m_quitRoot = m_tree.addPanel({});
-        const auto addButton = [this](ui::ControlId parent, std::int32_t y, std::uint32_t text,
-                                      bool enabled) {
-            const ui::ControlId id =
-                m_tree.addGameButton({0, y, kMenuPageWidth, kMenuButtonHeight}, m_texts.text(text), parent);
-            m_tree.control(id).enabled = enabled;
-            return id;
-        };
-        const auto addLine = [this](ui::ControlId parent, std::int32_t y, ui::FontId font, std::string text) {
-            return m_tree.addLabel({0, y, kMenuPageWidth, kMenuLabelHeight}, std::move(text), font, parent,
-                                   ui::TextAlign::Center);
-        };
-        m_menuLoad = addButton(m_menuRoot, kMenuLoadY, kMenuLoadText, true);
         m_loadRoot = m_tree.addPanel({});
         m_loadPage = menu::LoadSidebar(m_tree, m_loadRoot, m_texts);
-        m_menuSave = addButton(m_menuRoot, kMenuSaveY, kMenuSaveText, true);
         m_saveRoot = m_tree.addPanel({});
         m_savePage = menu::SavePage(m_tree, m_saveRoot, m_texts);
         for (const ui::ControlId root : {m_menuRoot, m_quitRoot, m_loadRoot, m_saveRoot}) {
             m_tree.control(root).screenStone = true;
         }
-        m_menuSettings =
-            addButton(m_menuRoot, kMenuSettingsY, kMenuSettingsText, false); // attachSettings enables
-        m_menuQuit = addButton(m_menuRoot, kMenuQuitY, kMenuQuitText, true);
+        const std::array<std::uint32_t, 3> captions{kMenuLoadText, kMenuSaveText, kMenuSettingsText};
+        const SideMenu menu = addSideMenu(m_tree, m_menuRoot, m_texts, captions, kMenuQuitText, true);
+        m_menuLoad = menu.buttons[0];
+        m_menuSave = menu.buttons[1];
+        m_menuSettings = menu.buttons[2];
+        m_tree.control(m_menuSettings).enabled = false; // attachSettings enables
+        m_menuQuit = menu.leave;
+        m_menuTime = menu.timeValue;
+        m_menuMap = menu.mapName;
+        m_trackTitle = menu.trackTitle;
+        m_trackPrevious = menu.trackPrevious;
+        m_trackNext = menu.trackNext;
+        m_menuHeight = menu.height;
         m_goalsRoot = m_tree.addPanel({});
         // Positions and texts are set by setGoalRows; the slots start hidden.
         m_goalTitle = m_tree.addLabel({0, ui::kSidePageTop, kMenuPageWidth, ui::kSidePageLabelHeight},
@@ -118,29 +116,13 @@ namespace kr::game {
                 m_tree.control(id).visible = false;
             }
         }
-        addLine(m_menuRoot, kMenuTimeLabelY, ui::FontId::Outline, m_texts.text(kMenuGameTimeText));
-        m_menuTime = addLine(m_menuRoot, kMenuTimeValueY, ui::FontId::Grey, {});
-        addLine(m_menuRoot, kMenuMapLabelY, ui::FontId::Outline, m_texts.text(kMenuMapText));
-        m_menuMap = addLine(m_menuRoot, kMenuMapValueY, ui::FontId::Grey, {});
-        // The music player: title, then the track name between the stone arrows.
-        addLine(m_menuRoot, kMenuTrackY, ui::FontId::Outline, m_texts.text(kMenuTrackText));
-        m_trackTitle = m_tree.addLabel({kMenuTrackArrowWidth + 3, kMenuTrackRowY + 6,
-                                        kMenuPageWidth - 2 * (kMenuTrackArrowWidth + 3), kMenuButtonHeight},
-                                       "-", ui::FontId::Grey, m_menuRoot, ui::TextAlign::Center);
-        m_tree.control(m_trackTitle).wrap = true;
-        m_trackPrevious = m_tree.addGameButton({0, kMenuTrackRowY, kMenuTrackArrowWidth, kMenuButtonHeight},
-                                               "<", m_menuRoot);
-        m_trackNext = m_tree.addGameButton(
-            {kMenuPageWidth - kMenuTrackArrowWidth, kMenuTrackRowY, kMenuTrackArrowWidth, kMenuButtonHeight},
-            ">", m_menuRoot);
-        m_tree.control(m_trackPrevious).hint = m_texts.text(kMenuTrackPreviousHintText);
-        m_tree.control(m_trackNext).hint = m_texts.text(kMenuTrackNextHintText);
         const QuitPage quit = addQuitPage(m_tree, m_quitRoot, m_texts.text(kMenuQuestionText),
                                           m_texts.text(kMenuQuitText), m_texts.text(kMenuGoBackText));
         m_quitYes = quit.yes;
         m_quitBack = quit.back;
         m_quitToEditor =
-            addButton(m_quitRoot, kQuitBackY + ui::kSidePageButtonStep, kReturnToEditorText, true);
+            m_tree.addGameButton({0, kQuitBackY + ui::kSidePageButtonStep, kMenuPageWidth, kMenuButtonHeight},
+                                 m_texts.text(kReturnToEditorText), m_quitRoot);
         m_tree.control(m_quitToEditor).visible = false;
         applyChrome();
         // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left,
@@ -601,46 +583,53 @@ namespace kr::game {
         m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming || dropAllowed;
     }
 
-    void PanelUi::attachSettings(data::Settings& settings) {
-        m_settingsRoot = m_tree.addPanel({});
-        m_tree.control(m_settingsRoot).visible = false;
+    SettingsWindow::SettingsWindow(ui::UiTree& tree, const data::LocalizedTexts& texts,
+                                   data::Settings& settings) {
+        m_root = tree.addPanel({});
+        tree.control(m_root).visible = false;
         // Remake's modal form: a dim over the running game, the parchment, the content area on it.
-        m_tree.addBevel(
+        tree.addBevel(
             {-kSettingsDimExtent, -kSettingsDimExtent, 2 * kSettingsDimExtent, 2 * kSettingsDimExtent},
-            m_settingsRoot);
-        m_settingsForm = m_tree.addImage({}, m_tree.guiMain(kSettingsFormSprite), m_settingsRoot);
-        // The parchment is 1071x822; all four anchors stretch it over the form box, as Remake does.
-        m_tree.control(m_settingsForm).anchors = {true, true, true, true};
-        m_settingsItems = m_tree.addPanel({}, m_settingsRoot);
-        m_options.emplace(m_tree, m_settingsItems, m_texts, settings);
-        static_cast<void>(m_tree.addLabel({0, kSettingsTitleY, menu::GameOptionsPage::kContentWidth, 20},
-                                          m_texts.text(kGameSettingsText), ui::FontId::Outline,
-                                          m_settingsItems, ui::TextAlign::Center));
+            m_root);
+        m_form = tree.addImage({}, tree.guiMain(kSettingsFormSprite), m_root);
+        // The parchment is 1071x822; all four anchors stretch it over the form box, as the original does.
+        tree.control(m_form).anchors = {true, true, true, true};
+        m_items = tree.addPanel({}, m_root);
+        m_options.emplace(tree, m_items, texts, settings);
+        static_cast<void>(tree.addLabel({0, kSettingsTitleY, menu::GameOptionsPage::kContentWidth, 20},
+                                        texts.text(kGameSettingsText), ui::FontId::Outline, m_items,
+                                        ui::TextAlign::Center));
+    }
+
+    void SettingsWindow::place(ui::UiTree& tree, std::int32_t width, std::int32_t height) {
+        tree.control(m_root).visible = m_open;
+        if (!m_open) {
+            if (tree.modal() == m_root) {
+                tree.clearModal();
+            }
+            return;
+        }
+        tree.control(m_root).box = {0, 0, width, height};
+        // Centred on the whole window; a window smaller than the form clips its right and bottom.
+        const std::int32_t formX = std::max((width - kSettingsFormWidth) / 2, 0);
+        const std::int32_t formY = std::max((height - kSettingsFormHeight) / 2, 0);
+        tree.control(m_form).box = {formX, formY, kSettingsFormWidth, kSettingsFormHeight};
+        tree.control(m_items).box = {formX + kSettingsMarginSide, formY + kSettingsMarginTop,
+                                     menu::GameOptionsPage::kContentWidth,
+                                     menu::GameOptionsPage::kContentHeight};
+        tree.setModal(m_root);
+    }
+
+    void PanelUi::attachSettings(data::Settings& settings) {
+        m_settingsWindow.emplace(m_tree, m_texts, settings);
         m_tree.control(m_menuSettings).enabled = true;
     }
 
     void PanelUi::showSettings(std::int32_t width, std::int32_t height) {
-        if (!m_options) {
-            return;
+        if (m_settingsWindow) {
+            m_settingsWindow->place(m_tree, width, height);
         }
-        m_tree.control(m_settingsRoot).visible = m_settingsOpen;
-        if (!m_settingsOpen) {
-            if (m_tree.modal() == m_settingsRoot) {
-                m_tree.clearModal();
-            }
-            return;
-        }
-        m_tree.control(m_settingsRoot).box = {0, 0, width, height};
-        // Centred on the whole window; a window smaller than the form clips its right and bottom.
-        const std::int32_t formX = std::max((width - kSettingsFormWidth) / 2, 0);
-        const std::int32_t formY = std::max((height - kSettingsFormHeight) / 2, 0);
-        m_tree.control(m_settingsForm).box = {formX, formY, kSettingsFormWidth, kSettingsFormHeight};
-        m_tree.control(m_settingsItems).box = {formX + kSettingsMarginSide, formY + kSettingsMarginTop,
-                                               menu::GameOptionsPage::kContentWidth,
-                                               menu::GameOptionsPage::kContentHeight};
-        m_tree.setModal(m_settingsRoot);
     }
-
     void PanelUi::relayout(std::int32_t windowHeight) {
         if (windowHeight == m_height) {
             return;
@@ -654,8 +643,7 @@ namespace kr::game {
         m_build.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_stats.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
         m_ratios.place(m_tree, kGroupPageX, top + kGroupPageOffsetY);
-        const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth,
-                              kMenuTrackY + kMenuTrackHeight};
+        const ui::Box page = {kGroupPageX, top + kGroupPageOffsetY, kMenuPageWidth, m_menuHeight};
         m_tree.control(m_menuRoot).box = page;
         m_tree.control(m_quitRoot).box = page;
         m_tree.control(m_goalsRoot).box = page;
@@ -814,15 +802,10 @@ namespace kr::game {
     }
 
     void PanelUi::setTrackTitle(const std::string& title) {
-        const std::string shown = title.empty() ? "-" : title;
-        if (m_tree.control(m_trackTitle).text != shown) {
-            m_tree.control(m_trackTitle).text = shown;
-        }
-        for (const ui::ControlId id : {m_trackTitle, m_trackPrevious, m_trackNext}) {
-            m_tree.control(id).enabled = !title.empty();
-        }
+        showTrackTitle(
+            m_tree, {.trackTitle = m_trackTitle, .trackPrevious = m_trackPrevious, .trackNext = m_trackNext},
+            title);
     }
-
     bool PanelUi::closeMenuPage() {
         const bool wasOpen = m_menuPage != MenuPage::None;
         m_menuPage = MenuPage::None;
@@ -831,8 +814,7 @@ namespace kr::game {
     }
 
     bool PanelUi::backMenuPage() {
-        if (m_settingsOpen) { // the form is on top of the menu page
-            m_settingsOpen = false;
+        if (m_settingsWindow && m_settingsWindow->close()) { // the form is on top of the menu page
             m_settingsClosed = true;
             return true;
         }
@@ -1021,8 +1003,7 @@ namespace kr::game {
                 m_saveRequest = std::move(name);
             }
         }
-        if (m_settingsOpen && m_options && m_options->update(update)) {
-            m_settingsOpen = false;
+        if (m_settingsWindow && m_settingsWindow->update(update)) {
             m_settingsClosed = true;
         }
         PanelUpdate result;
@@ -1101,8 +1082,8 @@ namespace kr::game {
                     m_savePage.open(m_tree, m_savesDir, m_fingerprint,
                                     menu::isValidSaveName(m_lastSaveName) ? m_lastSaveName : m_mapName);
                     openMenuPage(MenuPage::Save);
-                } else if (click.control == m_menuSettings && m_options) {
-                    m_settingsOpen = true;
+                } else if (click.control == m_menuSettings && m_settingsWindow) {
+                    m_settingsWindow->open();
                 } else if (click.control == m_menuQuit) {
                     openMenuPage(MenuPage::Quit);
                 } else if (click.control == m_quitBack) {

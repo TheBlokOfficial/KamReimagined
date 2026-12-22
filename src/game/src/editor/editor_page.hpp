@@ -33,10 +33,12 @@ namespace kr::game {
     // What a page asks of the editor's screen.
     struct EditorRequest {
         enum class Kind : std::uint8_t {
-            Try,  // play the map
-            Quit, // leave the editor
-            Open, // edit `source` instead of the map that is open
-            Save  // write the map: to `name` as a new one, or where it came from when `name` is empty
+            Try,     // play the map
+            Quit,    // leave the editor
+            Open,    // edit `source` instead of the map that is open
+            Save,    // write the map: to `name` as a new one, or where it came from when `name` is empty
+            SaveAs,  // ask for the name of a new map to write
+            Settings // show the game's settings form
         };
         Kind kind = Kind::Quit;
         menu::EditorSource source = {};

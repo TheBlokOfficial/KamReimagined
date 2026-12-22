@@ -65,6 +65,7 @@ namespace kr::game {
             m_tree.addLabel({8, 394, 1008, 200}, {}, ui::FontId::Grey, m_page, ui::TextAlign::Center);
         m_tree.control(m_errorText).wrap = true;
         m_errorBack = m_tree.addMenuButton({100, 630, 224, 30}, texts.text(232), m_page);
+        m_settings.emplace(m_tree, texts, context.settings);
         show(View::Editing);
         open(source);
         applyShow();
@@ -175,6 +176,7 @@ namespace kr::game {
                                             applyChange(change);
                                             m_display->settle(); // large maps do not settle in applyChange
                                         }});
+        m_column->reset();
     }
 
     // The renderers are shared with matches, which leave their own map in them.
@@ -260,6 +262,8 @@ namespace kr::game {
         m_tree.setPointerScale(scale);
         const platform::FramebufferSize logical{size.width * 100 / scale, size.height * 100 / scale};
         place(logical);
+        // While the settings form is up it takes the whole frame's input.
+        const bool inSettings = m_settings->isOpen();
         const ui::UiUpdate update = m_tree.update(window.input());
         if (update.clickSound != ui::ClickSound::None) {
             m_clickSound = update.clickSound;
@@ -272,6 +276,9 @@ namespace kr::game {
         const bool textFocus = m_view == View::Editing && m_session && m_column->textFocus(m_tree);
         const platform::Input input = textFocus ? window.input().withoutKeys() : window.input();
         const bool escape = input.wasPressed(platform::Key::Escape);
+        if (inSettings && ((escape && m_settings->close()) || m_settings->update(update))) {
+            m_settingsClosed = true;
+        }
         bool back = escape && m_view == View::Error;
         for (const ui::UiClick& click : update.clicks) {
             if (click.button == platform::MouseButton::Left) {
@@ -285,7 +292,10 @@ namespace kr::game {
         if (back) {
             show(View::Editing);
         }
-        if (m_view == View::Editing) {
+        if (inSettings) {
+            m_camera.dragging = false;
+            m_mapHovered = false;
+        } else if (m_view == View::Editing) {
             const bool overBox = m_column->overBox(m_tree, input.pointer(), scale);
             const bool overUi =
                 update.captured || input.pointer().x < static_cast<float>(m_mapRect.x) || overBox;
@@ -315,6 +325,14 @@ namespace kr::game {
                 case EditorRequest::Kind::Save:
                     save(request->name);
                     break;
+                case EditorRequest::Kind::SaveAs:
+                    endStroke();
+                    askName();
+                    break;
+                case EditorRequest::Kind::Settings:
+                    endStroke();
+                    m_settings->open();
+                    break;
                 case EditorRequest::Kind::Open:
                     endStroke();
                     return Transition::openEditorMap(request->source);
@@ -338,8 +356,9 @@ namespace kr::game {
         } else {
             m_camera.dragging = false;
         }
+        m_settings->place(m_tree, logical.width, logical.height);
         window.setCursorConfined(dragConfinement(m_camera));
-        const bool scrolls = m_view == View::Editing && window.input().focused();
+        const bool scrolls = m_view == View::Editing && !m_settings->isOpen() && window.input().focused();
         m_context.ui.showCursor(
             window, mapViewCursor(m_camera, scrolls, {window.screenPointer(), window.screenBounds()}));
 

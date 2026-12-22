@@ -433,8 +433,8 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 
 The developer keys of a match are F5 to F12, so the editor's 1 to 8 and F3 meet none of them.
 
-Quit, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)); Close offers
-Close editor or Go back on the match's page for leaving.
+Close, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)), on the match's
+page for leaving: the button that goes on and Go back. Closing the window does not ask.
 
 **Save** (Ctrl+S or the Menu page; Ctrl+S and Ctrl+T work from any page) writes in place only a map in our format. A new
 map or a Remake map asks for a name and becomes a new folder in `Maps`; a name that `Maps` or `MapsMP` already has is
@@ -576,9 +576,6 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - B3: `completeRemakeMap` (`mapdoc/src/map_file.cpp`) fills `meta.locations`; `tryPlayer` reads `human` and
   `defaultHuman`. A new map has no locations until the Players page makes them, and nothing may be owned by a player
   without one. A location marked `classicAi` or `advancedAi` with no `aiSetups` entry gets no computer player.
-- C1: `EditorRequest::Open` already reopens the editor on another map. `ed/name_entry.hpp` is the dialog for Save as
-  (`open`, `refuse`, a result with or without a name). Open and New need the unsaved question of `EditorMenuPage`, which
-  today only Close asks; closing the window with unsaved changes does not ask.
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.
