@@ -56,7 +56,7 @@ if ($krBin["ccache.exe"]) {
     if (-not $env:CCACHE_DIR) { $env:CCACHE_DIR = "D:\ccache" }
     if (-not $env:CCACHE_BASEDIR) { $env:CCACHE_BASEDIR = "D:\Projekty" }
     if (-not $env:CCACHE_NOHASHDIR) { $env:CCACHE_NOHASHDIR = "1" }
-    if (-not $env:CCACHE_MAXSIZE) { $env:CCACHE_MAXSIZE = "20G" }
+    if (-not $env:CCACHE_MAXSIZE) { $env:CCACHE_MAXSIZE = "50G" }
     # A toolchain update replaces the compiler at the same path, so its content, not mtime and size, identifies it.
     if (-not $env:CCACHE_COMPILERCHECK) { $env:CCACHE_COMPILERCHECK = "content" }
 }
