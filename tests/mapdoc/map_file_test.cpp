@@ -38,6 +38,33 @@ namespace {
                 .playerColors = data.import.playerColors};
     }
 
+    // `map` and `meta` are what opening the saved copy of `document` gave. Events are not stored.
+    void checkCopy(const content::MapDocument& document, const content::OriginalMap& map,
+                   const std::optional<content::MapMeta>& meta) {
+        const sim::Terrain& a = document.map.terrain;
+        const sim::Terrain& b = map.terrain;
+        REQUIRE(a.width() == b.width());
+        REQUIRE(a.height() == b.height());
+        CHECK(std::ranges::equal(a.heights(), b.heights()));
+        CHECK(std::ranges::equal(a.kinds(), b.kinds()));
+        CHECK(std::ranges::equal(a.ground(), b.ground()));
+        CHECK(std::ranges::equal(a.target(), b.target()));
+        CHECK(std::ranges::equal(a.objects(), b.objects()));
+        CHECK(std::ranges::equal(a.overlays(), b.overlays()));
+        CHECK(std::ranges::equal(a.deposits(), b.deposits()));
+        CHECK(std::ranges::equal(a.tileBases(), b.tileBases()));
+        CHECK(std::ranges::equal(a.mineSites(), b.mineSites()));
+        REQUIRE(meta);
+        CHECK(*meta == document.meta);
+        CHECK(map.houses.size() == document.map.houses.size());
+        CHECK(map.units.size() == document.map.units.size());
+        CHECK(map.groups.size() == document.map.groups.size());
+        CHECK(map.groupOrders.size() == document.map.groupOrders.size());
+        CHECK(map.alliances.size() == document.map.alliances.size());
+        CHECK(map.houseLocks.size() == document.map.houseLocks.size());
+        CHECK(map.fields.size() == document.map.fields.size());
+    }
+
     void raise(EditorDocument& document, std::uint8_t height) {
         Stroke& stroke = document.beginStroke();
         stroke.setHeight(1, 1, height);
@@ -140,7 +167,7 @@ TEST_CASE("A test copy starts a match and leaves the document alone", "[mapdoc]"
 }
 
 // A Remake map names its players in its script only; the copy must still be a map the format takes.
-TEST_CASE("Installed Remake maps can be saved as copies", "[mapdoc][kam][slow]") {
+TEST_CASE("Installed Remake maps can be saved as copies that open equal", "[mapdoc][kam][slow]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
         SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
@@ -156,8 +183,13 @@ TEST_CASE("Installed Remake maps can be saved as copies", "[mapdoc][kam][slow]")
             if (path.extension() != ".map" || !fs::exists(fs::path(path).replace_extension(".dat"))) {
                 continue;
             }
+            INFO(path.string());
             std::string note;
             auto loaded = content::loadMapFile(path, data.import.transitions, &missionRules, note);
+            INFO(loaded.error << note);
+            CHECK(loaded.ok());
+            // A mission that cannot be read leaves a map without its content, which is not a copy of it.
+            CHECK(note.empty());
             if (!loaded.ok() || !note.empty()) {
                 continue;
             }
@@ -165,12 +197,28 @@ TEST_CASE("Installed Remake maps can be saved as copies", "[mapdoc][kam][slow]")
             completeRemakeMap(document, path, data.import);
             const std::string name = "copy" + std::to_string(saved);
             const auto issues = saveNewMap(document, out, name, testing::rules());
-            INFO(path.string());
             if (!issues.empty()) {
                 UNSCOPED_INFO(issues.front().where << ": " << issues.front().message);
+                CHECK(issues.empty());
+                continue;
             }
-            CHECK(issues.empty());
             ++saved;
+            const fs::path copy = out / name / (name + ".krmap");
+            auto reopened = content::loadMapFile(copy, data.import.transitions, &missionRules, note);
+            INFO(reopened.error);
+            CHECK(reopened.ok());
+            if (reopened.ok()) {
+                checkCopy(document, *reopened.map, reopened.meta);
+                // What the reader dropped or changed would change the files of a second save.
+                content::MapDocument again{.map = std::move(*reopened.map)};
+                again.meta = reopened.meta.value_or(content::MapMeta{});
+                REQUIRE(saveNewMap(again, out / "again", name, testing::rules()).empty());
+                for (const char* extension : {".krmap", ".krlayers"}) {
+                    const std::string file = name + extension;
+                    CHECK(bytesOf(out / name / file) == bytesOf(out / "again" / name / file));
+                }
+                fs::remove_all(out / "again");
+            }
             fs::remove_all(out / name);
         }
     }
