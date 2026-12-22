@@ -1,32 +1,37 @@
-# Session 213 handover: the editor saves, plays and returns; its look comes next
+# Session 214 handover: the editor paints and maps are safe; its panel waits for the owner's choice
 
-**In flight.** No branch is open and the slots are free. `main` is pushed as a backup at the owner's request, but was never tested
-as a whole after F5 and S2b came together: each passed its own checks before merging. Start with the full quick suite on
-`main` and fix what it shows.
+**In flight.** No branch is open and the slots are free. `main` passed the full quick suite before its last code push; only
+documents came after it. Brushes for height and the edits of players are finished in `mapdoc`, without pages (A2, B3).
 
-**What S2c finishes.** [s2b-handover.md](recon/editor-recon/s2b-handover.md) lists the steps and the notes to move into the
-designs. Two more files under `.claude/heliotrop/returns/` hold notes no design has yet; move them too, then delete them:
-`implementer-f3a.md` (section F4) and `implementer-f5-ground.md` (for A1, F6 and F8).
+**Open decisions.** The owner saw the pictures of variant B4 at the end of the session and has not answered yet. Ask first,
+all four in one message; recommendation yes for each:
+
+1. B4 as the panel's look (the structure of B3 in the match panel's own parts; B3 itself was refused as too dark and not
+   like the original).
+2. B4b, the monochrome icon set, over B4a, the original sprites. It is new graphics, so it needs a clear yes.
+3. Ground swatches in two steps, family then kind.
+4. Removing a player also removes their houses and units, as one undo step.
+
+Do not code the panel before the answer.
+
+**The panel's material** is untracked, in `.claude/heliotrop/returns/`; never stage it, it holds game sprites:
+`implementer-panel-b4.md` (the build table, more exact than [editor-panel.md](design/editor-panel.md); its section on
+differences says where they part), `panel-b4-*.png`, `panel-icons.png`, and `panel-mock/` with the scripts and icons (their
+paths point to the old scratch folder). After a yes, move the B4 table into editor-panel.md, record the panel and the icons
+in `deviations.md`, and add the icon licence (Phosphor, MIT) to the third-party notices.
+
+**How the owner judges looks.** Vanilla first: the game's own buttons, sizes and brightness. A strict order from top to
+bottom: players, tabs, smaller sub-tabs, content. Few things at once, air, colour only where it means something, and a
+picture that tells what a button does. Overlays show only what the map cannot show.
 
 **Traps.**
 
-- Saving over an existing map writes two files one after the other. A failure between them leaves a map that no longer
-  opens, so the player loses the earlier save; S2c fixes it in `kr_map.cpp`.
-- A1 writes `ground` with every kind write, in the stroke, the history and the display world's mirror, or saved maps carry
-  stale ground under their mountains.
-- A disabled location still keeps its house locks, unlock rules, map reveals and camera tile; drop them before F8 compares
-  lobby starts.
-- A UI agent fills its context at about one slice with screenshots; both S2 slices came back partial. Cut UI work smaller.
-- Two slots that both add texts conflict in `ui_texts.json`: give each its own id range (texts exist from 10016 on and at
-  10100 to 10145), and check for conflicts before committing a merge.
+- The build takes far longer than the tests (about 115 s against 19 s), and the owner finds the runs long: settle looks on
+  pictures, build only what a slice needs, one check at its end.
+- The lobby has 12 places, a map may have 24 players; the rest can only be computer players. A player added in the editor has
+  no computer settings, so nobody plays it in a test match until phase 12.
+- Pass a frame's `elapsedMs` to the height brush once, not once per point of the pointer's path as the kind tool does.
+- The runs over every installed map are hidden behind `[all-maps]` (15 minutes); run them after a change of the map format.
 
-**The owner's view of the look.** They find the editor's left panel weak: an empty minimap, a strip without a frame of its
-own where the swords were, an almost empty page, greyed buttons. The plan they were told: C3b and A1 first, so there is
-something real to judge, then C4 with two or three variants in the game, from original sprites, for them to choose from.
-Good margins, no clutter, icons rather than words where an original icon is clear, English and Polish.
-
-**The owner is away from the computer** and reads the chat on a phone. They want screenshots in the next session too, after
-each larger visible piece, looked at critically before sending; `--screenshot`, `--camera` and `--window-size` (`tools/README.md`) work on the locked computer. Nothing
-of phase 10 has been tried by hand yet.
-
-**Start with.** S2c, with C3b and A1 beside it in other slots once the suite is green.
+**Start with.** The four questions, then C4 in small slices: icons, head, tabs and foot first, the Terrain page second. C1's
+document part (a new map with light variety) can run beside it.
