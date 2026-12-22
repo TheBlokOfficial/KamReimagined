@@ -41,6 +41,7 @@ namespace kr::game {
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
+        [[nodiscard]] int bodyHeight() const noexcept override;
         // The tool only while a start is being picked.
         [[nodiscard]] MapTool* tool() noexcept override { return m_picking ? &m_startTool : nullptr; }
         // Gives up picking a start.

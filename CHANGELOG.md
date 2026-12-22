@@ -5,6 +5,10 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor's panel: smaller brush shape buttons, small square-like sub-tabs with pictures (Town included), no count on the Layers button, lower bottom buttons, and in tall windows the match's swords under the minimap.
+- The map editor's Menu tab has no title and holds "Try map", and a click on the open tab closes it.
+- On the map editor's Painting page a right click on the map, or a second click on the chosen ground, lets go of it.
+- In Polish the map editor calls the player's village "osada".
 - On Knights and Merchants maps saved with an old ground numbering, painting beside a mountain keeps that mountain's own border, and the ground flattens under houses near mountains as the map's pictures show.
 - The map editor's Players page offers teams 1 to 7, and its "Computer" box is called "AI".
 - The map editor's tabs and pages no longer move down as players are added: the panel keeps room for three rows of player squares.

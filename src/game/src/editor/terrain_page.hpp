@@ -16,8 +16,9 @@
 
 namespace kr::game {
 
-    // Paints a terrain kind along the drag with the left button; the right one does nothing. A press while
-    // picking takes the kind under the pointer instead of painting.
+    // Paints a terrain kind along the drag with the left button; the right one lets go of the kind, and with
+    // none the tool shows and paints nothing. A press while picking takes the kind under the pointer instead
+    // of painting.
     class KindTool final : public MapTool {
     public:
         // `area` is the brush the page's tools share; it must outlive the tool.
@@ -28,12 +29,15 @@ namespace kr::game {
         void leave() override { m_lastSample.reset(); }
         void release(EditorSession&) override {}
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
-        // None while picking, when a press paints nothing.
+        void rightClick() override { letGo(); }
+        // None without a kind and while picking, when a press paints nothing.
         [[nodiscard]] std::optional<PaintAim> paintAim(const EditorSession& session,
                                                        sim::TilePos tile) const override;
 
-        [[nodiscard]] sim::TerrainKind kind() const noexcept { return m_kind; }
+        // None once it was let go of.
+        [[nodiscard]] std::optional<sim::TerrainKind> kind() const noexcept { return m_kind; }
         void setKind(sim::TerrainKind kind) noexcept { m_kind = kind; }
+        void letGo() noexcept { m_kind.reset(); }
         // Whether a left press picks the kind under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
 
@@ -42,7 +46,7 @@ namespace kr::game {
         [[nodiscard]] bool onVertex() const noexcept { return m_area.size % 2 == 0; }
         [[nodiscard]] sim::TilePos centreOf(const EditorSession& session, sim::TilePos tile) const noexcept;
 
-        sim::TerrainKind m_kind = sim::TerrainKind::Grass;
+        std::optional<sim::TerrainKind> m_kind = sim::TerrainKind::Grass;
         const mapdoc::BrushArea& m_area; // size 0 paints single vertices
         bool m_picking = false;
         bool m_painting = false;                  // the running stroke paints; not the one that picks
@@ -124,6 +128,7 @@ namespace kr::game {
                     EditorSession& session) override;
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
         [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
+        [[nodiscard]] int bodyHeight() const noexcept override;
         [[nodiscard]] MapTool* tool() noexcept override;
         bool escape() override;
 

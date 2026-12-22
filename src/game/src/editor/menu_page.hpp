@@ -14,8 +14,9 @@
 
 namespace kr::game {
 
-    // The Menu tab: saving, settings and, set apart, leaving the editor. In its place come the name to save
-    // under and the question whether unsaved changes may be lost.
+    // The Menu tab: saving, trying the map, settings and, set apart, leaving the editor, without a title. In
+    // their place come the name to save under, which has one, and the question whether unsaved changes may be
+    // lost.
     class EditorMenuPage final : public EditorPage {
     public:
         EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
@@ -25,7 +26,10 @@ namespace kr::game {
         // The frame's clicks. With `unsaved`, leaving is asked about before it is requested.
         void click(const ui::UiUpdate& update, bool unsaved);
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
+        [[nodiscard]] int bodyHeight() const noexcept override;
         bool escape() override;
+        // Whether the menu itself is up, not the question or the name entry.
+        [[nodiscard]] bool atHome() const noexcept { return !m_entry.isOpen() && !m_asked; }
         // The part of refresh() that needs no map: shows the controls of the view the page is on.
         void showView(ui::UiTree& tree);
         [[nodiscard]] bool textFocus(const ui::UiTree& tree) const override { return m_entry.hasFocus(tree); }
@@ -63,11 +67,11 @@ namespace kr::game {
         void apply(const NameEntry::Result& result);
 
         ui::UiTree& m_tree;
-        const data::LocalizedTexts& m_texts;
         NameEntry m_entry;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_menuRoot = ui::kNoControl;
         ui::ControlId m_save = ui::kNoControl;
+        ui::ControlId m_try = ui::kNoControl;
         ui::ControlId m_settings = ui::kNoControl;
         ui::ControlId m_leave = ui::kNoControl;
         ui::ControlId m_statusLabel = ui::kNoControl;

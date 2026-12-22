@@ -503,6 +503,9 @@ namespace kr::game {
         const MapPointer::Step step = m_pointer.step(input, overUi, m_hover.has_value(), tool);
         m_mapHovered = step.hover || m_pinnedTile.has_value();
         const sim::TilePos tile = m_hover ? sim::TilePos{m_hover->tileX, m_hover->tileY} : sim::TilePos{};
+        if (step.rightClick) {
+            tool->rightClick();
+        }
         if (step.press) {
             m_strokeTool = tool;
             static_cast<void>(m_document->beginStroke());

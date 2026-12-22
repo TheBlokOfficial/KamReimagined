@@ -17,7 +17,6 @@ namespace kr::game {
         constexpr int kX = 8;
         constexpr int kY = 192;
         constexpr int kStep = 23; // both ways
-        constexpr int kSize = 21;
 
         void addPlayer(EditorSession& session) {
             if (session.document.strokeOpen()) {
@@ -36,7 +35,7 @@ namespace kr::game {
 
     ui::Box PlayerSelector::squareBox(std::size_t index) noexcept {
         const int i = static_cast<int>(index);
-        return {kX + i % kColumns * kStep, kY + i / kColumns * kStep, kSize, kSize};
+        return {kX + i % kColumns * kStep, kY + i / kColumns * kStep, kSquareSize, kSquareSize};
     }
 
     PlayerSelector::PlayerSelector(ui::UiTree& tree, ui::ControlId parent, const EditorContext& context) {
