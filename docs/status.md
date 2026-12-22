@@ -35,7 +35,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 2/4 | w toku |
 | Edytor: baza i gracze | | 1/3 | w toku |
-| Edytor: menu i sprawdzanie | | 3/5 | w toku |
+| Edytor: menu i sprawdzanie | | 4/5 | w toku |
 
 ## Plasterki
 
@@ -47,8 +47,7 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C1 | Edytor: menu i sprawdzanie | [Strona menu](design/editor-panel.md#menu-and-pages-without-a-tab) wspólna z meczem: nowa mapa, wczytanie, zapis, ustawienia, „Zamknij edytor”; pytanie o niezapisane zmiany jest gotowe | 450/250 | | | |
-| K1 | Kompilacje | Zmiana w głównych nagłówkach `sim` i `data` ma przebudowywać kilkadziesiąt plików zamiast ok. 316: rozbicie nagłówków, potem prekompilowane nagłówki, jeśli pomiar pokaże zysk ([diagnoza](recon/build-recon/build-time.md)); przed kodem mapa | ? | | | |
+| K1 | Kompilacje | Pomiar prekompilowanych nagłówków, a po nim decyzja o rozbiciu nagłówków `sim`: samo rozbicie zmniejsza przebudowę po zmianie `world.hpp` tylko z 314 do ok. 210 plików, za ok. 8000 linii czytania ([mapa](recon/build-recon/k1-header-split.md)) | 300/30 | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola | 750/400 | | | |
 | A3 | Edytor: teren | Strona obiektów: kamienie, ruiny i reszta obok drzew (złoża są już w Malowaniu) | 400/250 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |

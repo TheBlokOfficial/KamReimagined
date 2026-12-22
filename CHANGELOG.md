@@ -6,7 +6,9 @@ until the first complete public release; the version lives in the top-level `pro
 ## [Unreleased]
 
 - The map editor's Menu tab is laid out as the match's menu: a new map of a chosen size, loading a map, Save, Save as, the game's settings and, set apart, closing the editor; unsaved changes are asked about before they are lost.
-- The map editor's Terrain tab has three sub-tabs, as large as the tabs: Painting, Height and Objects, where trees are planted.
+- The map editor's brush size is the side in tiles: 1 paints one tile, 2 paints 2x2, up to 32; 0 still paints a single corner. The Height page keeps a size of its own.
+- In the map editor, painting ore over an existing mountain covers every tile under the brush.
+- The map editor's Terrain tab has three sub-tabs, smaller than the tabs and as wide as the panel together: Painting, Height and Objects, where trees are planted.
 - The map editor paints coal, iron ore and gold ore beside the ground kinds, and painted stone and ores can be mined.
 - The map editor's Players page is headed "Player settings", its start and remove buttons are shorter and say the details in their hints.
 - No text of the map editor's panel runs past the column's margin.
@@ -27,7 +29,7 @@ until the first complete public release; the version lives in the top-level `pro
 - A map in the game's own format placed in the MapsMP folder can be picked in the multiplayer lobby and on the dedicated server; machines with different copies of it do not start together.
 - The map editor shows the opened or new map: the player can scroll, zoom and look around it.
 - In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. Ctrl+Z takes back the last drag and Ctrl+Y or Ctrl+Shift+Z repeats it.
-- The map editor paints terrain: pick a ground from pictures, a brush size (also Ctrl+mouse wheel) and a circle or square, drag with the left button to paint and with the right button to remove mountains; Alt+click picks the ground under the pointer.
+- The map editor paints terrain: pick a ground from pictures, a brush size (also Ctrl+mouse wheel) and a circle or square, drag with the left button to paint; Alt+click picks the ground under the pointer.
 - The map editor saves the map (Ctrl+S); a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder; the copy of a Knights and Merchants map keeps its description and author (in English where the map has several languages), without its mission texts and scripted events.
 - Try in the map editor (Ctrl+T) plays the map as it is, without saving, and returns to the edit when the match ends.
 - The map editor's Close button asks before discarding unsaved changes; closing the game window does not ask.
