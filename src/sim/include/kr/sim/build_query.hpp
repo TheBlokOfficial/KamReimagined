@@ -78,6 +78,12 @@ namespace kr::sim {
         }
     };
 
+    // True when the ground of a tile is level enough for a house to stand on it: the slope rule of
+    // checkHousePlan, stricter than walking's. An iron or gold mine does not use it. `cornerHeights` as in
+    // TileSurroundings.
+    [[nodiscard]] bool heightAllowsHouse(const std::array<std::int32_t, 4>& cornerHeights,
+                                         HeightScale scale) noexcept;
+
     // House plan of type id `type` anchored at (x, y) as House is (P5-P7, P13). An iron or gold mine's
     // footprint tiles need the terrain's ore bit instead of house ground (P8); a failing one is BlockMine. An
     // unknown type: invalid, no marks.

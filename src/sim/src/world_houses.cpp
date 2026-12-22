@@ -69,6 +69,58 @@ namespace kr::sim {
         return id;
     }
 
+    bool World::eraseHouse(EntityId<House> id) {
+        const House* house = m_houses.isAlive(id) ? m_houses.get(id) : nullptr;
+        if (house == nullptr || house->buildState != BuildState::Done) {
+            return false;
+        }
+        std::vector<EntityId<Unit>> inside;
+        std::vector<EntityId<Unit>> residents;
+        bool refused = false;
+        m_units.forEachAlive([&](EntityId<Unit> unitId, const Unit& unit) {
+            if (unit.insideOf == id) {
+                inside.push_back(unitId);
+                refused = refused || !unit.group.empty() || unit.isStepping() || isDeadOrDying(unit);
+            } else if (unit.home == id) {
+                residents.push_back(unitId);
+            }
+        });
+        if (refused) {
+            return false;
+        }
+        for (const EntityId<Unit> unit : inside) {
+            static_cast<void>(eraseUnit(unit));
+        }
+        for (const EntityId<Unit> unit : residents) {
+            releaseWorker(unit);
+        }
+        const House erased = *m_houses.get(id);
+        forEachPlanTile(terrain(), m_houseTypes.types[erased.type].plan, erased.x, erased.y,
+                        [this](std::int32_t tileX, std::int32_t tileY) {
+                            m_terrainState.setLock(tileX, tileY, TileLock::None);
+                        });
+        m_terrainState.settleNow(planRect(erased.x, erased.y));
+        static_cast<void>(m_houses.erase(id));
+        std::vector<HouseStats>& owned = m_handStats[erased.owner].houses;
+        --owned[erased.type].quantity;
+        if (!erased.closedForWorker) {
+            --owned[erased.type].open;
+        }
+        // An unlocked type stays unlocked in a match; here the mask has to be that of a world which never
+        // held the house. `quantity` counts finished houses, the ones that release.
+        std::uint32_t unlocked = 0;
+        for (std::size_t type = 0; type < m_houseTypes.types.size() && type < kMaxLockableHouseTypes;
+             ++type) {
+            const auto& releasedBy = m_houseTypes.types[type].releasedBy;
+            if (!releasedBy || (*releasedBy < owned.size() && owned[*releasedBy].quantity > 0)) {
+                unlocked |= 1U << type;
+            }
+        }
+        m_houseUnlocked[erased.owner] = unlocked;
+        markLogisticsDirty();
+        return true;
+    }
+
     void World::completeSite(House& site) {
         site.buildState = BuildState::Done;
         lockSiteFootprint(site);

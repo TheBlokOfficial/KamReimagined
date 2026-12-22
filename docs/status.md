@@ -31,8 +31,8 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 4/9 | w toku |
-| Nakładki | [0056](decisions/0056-gizmo-module.md) | 4/6 | w toku |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 3/6 | w toku |
+| Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 4/6 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 0/3 | |
@@ -44,28 +44,25 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezma
 
 Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/map-format.md), G w
 [gizmo.md](design/gizmo.md), S, A, B i C w [editor.md](design/editor.md#slices). Rozmiary to szacunki z projektów;
-F5 i S3 (zapis albo `sim`) dostają mapę przed startem.
+F5 (zapis i `sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S3 | Edytor: szkielet | Usuwanie i cofanie jednej rzeczy bez budowania całej mapy od nowa (dziś 460 ms, cel 33 ms) | 700/350 | | | |
 | S2a | Edytor: szkielet | Lewa kolumna: stały pasek, zakładki, puste strony pod dalsze plasterki | 700/350 | w toku | 213 | |
 | S2b | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; po S2a | 500/250 | | | |
-| F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95 | 700/400 | | | |
-| F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany | 500/200 | | | |
-| A1 | Edytor: teren | Pędzel rodzajów terenu; po S2a | 600/300 | | | |
+| F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95 | 700/400 | w toku | 213 | |
+| F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany | 500/200 | w toku | 213 | |
+| A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem; po S2a i F5 | 650/380 | | | |
 | B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty; po S2a | 400/300 | | | |
-| C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis, po S2b | 650/480 | | | |
+| C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis; po S2b | 650/480 | | | |
 | F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia; po F5 | 300/200 | | | |
 | A2 | Edytor: teren | Pędzle wysokości; po A1 | 300/300 | | | |
-| B1 | Edytor: baza i gracze | Domy, drogi, pola; po S2a, S3 i B3 | 750/400 | | | |
+| B1 | Edytor: baza i gracze | Domy, drogi, pola; po S2a i B3 | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty; po A2 i F5 | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po S2a i B3 | 500/350 | | | |
-| A4 | Nakładki | Warstwa stromości | 250/80 | | | |
-| G4 | Nakładki | Nakładki na minimapie | 350/80 | | | |
-| C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2a i G4 | 600/300 | | | |
+| C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze, legenda okienka w ramce; po S2a | 600/300 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów | 900/350 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)); po F5 | 500/250 | | | |
 

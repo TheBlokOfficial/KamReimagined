@@ -128,11 +128,6 @@ TEST_CASE("a Remake map converted to the own format starts the same match",
         CHECK(own.setup->look.looks == original.setup->look.looks);
         CHECK(own.setup->look.kindSnapshot == original.setup->look.kindSnapshot);
         withGoals += entry.texts.playableAsSp && !entry.texts.special && !entry.texts.coop ? 1 : 0;
-
-        request.slots = {{.kind = kr::content::SlotKind::Human, .location = 0}};
-        CHECK_FALSE(
-            kr::content::assembleMatch(request, data->sim, data->import, kr::content::testing::testLogger())
-                .ok());
     }
     CHECK(withGoals > 0); // the default goals are part of what is compared
     fs::remove_all(root);

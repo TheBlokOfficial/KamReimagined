@@ -84,7 +84,7 @@ namespace kr::game {
         platform::Clock& clock;
         TitleStats& title;
         GameUi* ui; // null: a UI file is missing
-        // scenarioPath, matchSeed, hand, terrainEditor, mapSeed, smoothUnits, gizmo, gizmoLayers and
+        // scenarioPath, matchSeed, hand, terrainEditor, mapSeed, smoothUnits, gizmo, gizmoLayers, camera and
         // playerBuild are read.
         const ApplicationOptions& options;
         data::Settings& settings; // live

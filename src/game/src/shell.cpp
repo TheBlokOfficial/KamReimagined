@@ -1318,12 +1318,10 @@ namespace kr::game {
         const bool firstMenu = !m_menu;
         m_discovery.reset();
         dropLobby(); // it reads the catalogue rescanned below
-        m_mpMaps = content::MapCatalog::scan(m_paths.mapsMpDir, m_ui->languageChain());
-        // Maps of the project's own format can be played in single player only, so the lobby's list above
-        // leaves them out.
+        const std::span ownMapColors{m_assets.importData.playerColors};
+        m_mpMaps = content::MapCatalog::scan(m_paths.mapsMpDir, m_ui->languageChain(), ownMapColors);
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
-                       content::MapCatalog::scan(m_paths.mapsDir, m_ui->languageChain(),
-                                                 std::span{m_assets.importData.playerColors}),
+                       content::MapCatalog::scan(m_paths.mapsDir, m_ui->languageChain(), ownMapColors),
                        m_mpMaps, m_assets.importData, m_assets.mapPreviewRules, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
                        m_paths.savesDir, m_rulesFingerprint,
@@ -1443,7 +1441,8 @@ namespace kr::game {
                                                             .log = m_log,
                                                             .ui = *m_ui,
                                                             .settings = m_settings,
-                                                            .mapSeed = m_options.mapSeed},
+                                                            .mapSeed = m_options.mapSeed,
+                                                            .camera = m_options.camera},
                                               source);
     }
 

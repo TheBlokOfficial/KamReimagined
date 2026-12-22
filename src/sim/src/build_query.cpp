@@ -88,8 +88,7 @@ namespace kr::sim {
             const TileSurroundings ground = view.at(tile);
             const PassabilityRules& rules = view.world.passabilityRules();
             return (ground.object == Terrain::kNoObject || rules.canBeRemoved(ground.object)) &&
-                   slopeBelow(ground.cornerHeights, ground.heightScale, kHouseSlope) &&
-                   tileRoadable(ground, rules);
+                   heightAllowsHouse(ground.cornerHeights, ground.heightScale) && tileRoadable(ground, rules);
         }
 
         // P8 for a tile inside inset 1: the mine's ore instead of the house ground, and a mine's slope. The
@@ -139,6 +138,10 @@ namespace kr::sim {
             std::array<std::optional<MarkerKind>, HousePlanCheck::kMaxMarkers> m_marks{};
         };
 
+    }
+
+    bool heightAllowsHouse(const std::array<std::int32_t, 4>& cornerHeights, HeightScale scale) noexcept {
+        return slopeBelow(cornerHeights, scale, kHouseSlope);
     }
 
     std::span<const PlanOnTile> BuildQueryInputs::plansAt(TilePos) const noexcept {

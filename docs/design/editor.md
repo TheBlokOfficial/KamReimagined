@@ -89,11 +89,11 @@ importer's placement effects, because it flattens a separate array in Remake uni
 looks, so the change would be a rewrite that risks every imported mission.
 
 **An edit changes only the entity it touches in the display world.** Adding, removing, moving and undoing insert or erase
-that one house, unit or field through `DisplayWorld::mirror`. Slice S3 adds the silent erase functions to `sim`
-(`edit-gaps.md`, starting with `eraseHouse` and `eraseUnit`), kept apart from what a match uses, so that no command or
-tick can reach them. The whole world is built with `content::buildWorld` only when a map opens and in tests, where a
-rebuilt world is the reference for the edited one. Until S3 the display world is rebuilt when an entity is removed.
-Rejected: rebuilding on every removal. Measured in release (`tests/mapdoc/rebuild_measure_test.cpp`, other builds on the
+that one house, unit or field through `DisplayWorld::mirror`. `sim::World` has silent erase functions for it
+(`eraseHouse`, `eraseUnit`, `eraseField`), kept apart from what a match uses, so that no command or tick can reach
+them. The whole world is built with `content::buildWorld` when a map opens, in tests, where a rebuilt world is the
+reference for the edited one, and in the cases `mirror` cannot do in place: a group, a document the world could not take
+in completely, a refused entity. Rejected: rebuilding on every removal. Measured in release (`tests/mapdoc/rebuild_measure_test.cpp`, other builds on the
 machine) it takes 460 ms at 256x256 with 200 houses, 500 units and 1000 fields, 106 ms on the largest installed map and
 4.7 s at 1024, against 33 ms that an edit may take.
 **The kind brush writes vertex kinds only**; the renderer's tables derive the transitions, with masked layers where no
@@ -171,7 +171,7 @@ namespace kr::mapdoc {
     };
 
     // One undoable step.
-    struct VertexState { std::uint8_t height, kind, ground, target; };   // ground, target: added by A3
+    struct VertexState { std::uint8_t height, kind, ground, target; };   // ground, target: added by A1
     struct VertexChange { std::uint32_t vertex; VertexState before, after; };
     struct TileState {
         std::uint8_t object, overlay, lock, tileBase, mineSite, deposit;
@@ -189,8 +189,8 @@ namespace kr::mapdoc {
     // What a consumer must redo after an edit, undo or redo.
     struct Change {
         sim::TerrainDirty terrain;                      // vertex rect and mask, not widened
-        std::vector<Entity> added;
-        bool removedEntities = false;                   // the display world must be rebuilt
+        std::vector<Entity> removed, added;             // an edit in place: the old value and the new one
+        bool rebuild = false;                           // more changed than these and the terrain say
         bool players = false;
     };
 
@@ -250,7 +250,7 @@ namespace kr::mapdoc {
     public:
         DisplayWorld(const content::MapDocument&, const content::SimData&, core::Logger&);
         [[nodiscard]] const sim::World& world() const noexcept;
-        // Writes the rect, then inserts or rebuilds. Writes objects with `setTreeObject`, which marks
+        // Erases, writes the rect, inserts, or rebuilds. Writes objects with `setTreeObject`, which marks
         // passability when the blocking changes; writes in the order height, kind, tile base, mine site,
         // deposit, overlay, object, because a kind write clears tile base and mine sites.
         void mirror(const content::MapDocument&, const Change&);
@@ -489,9 +489,9 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S2a | The left column with tabs, pages without a tab and `EditorPage` / `MapTool`; the [fixed strip](#panel) with Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `ed/side_column.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 700/350 | F3a |
 | S2b | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/try_map.cpp` | 500/250 | S2a |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
-| A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2a |
-| A2 | Height brushes | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
-| A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; `ground` and `target` in the stroke and in the kind and height brushes, erasing a mountain; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
+| A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
+| A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
+| A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |
@@ -508,6 +508,9 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
   view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view stays a stub
   until C2; A3 adds its call in `ed/terrain_page.cpp`.
 - C3: the grid layer that G toggles arrives with G3.
+- B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
+  B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
+  cannot say. Groups always rebuild, and so does a house added over a field.
 - S2b: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
   saved state reads as unsaved. A map that exists but cannot be parsed shows the error page and still exits 0 under
   `--editor` with `--frames`; it should exit with an error.

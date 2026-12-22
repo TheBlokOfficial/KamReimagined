@@ -1,5 +1,7 @@
 #pragma once
 
+#include "minimap.hpp"
+
 #include <kr/core/logger.hpp>
 #include <kr/gizmo/registry.hpp>
 #include <kr/gizmo/toggle_panel.hpp>
@@ -15,6 +17,12 @@
 #include <string>
 
 namespace kr::game {
+
+    // The tint the debug layers put on a match's minimap: the enabled minimap layers of `registry` read from
+    // `source`, both borrowed by the returned function. Empty without a registry, and in a multiplayer match,
+    // because the layers show what the fog hides.
+    [[nodiscard]] MinimapTint gizmoMinimapTint(const gizmo::Registry* registry, const gizmo::Source& source,
+                                               bool multiplayer);
 
     // The debug layers of one match: which are on, the panel that switches them, their composed drawing and
     // its GL objects. It reads the world and changes nothing in it. Needs a current GL context for its whole
@@ -42,6 +50,8 @@ namespace kr::game {
         // the map must not see it. `assets` are read on the first call and their fonts must outlive this.
         [[nodiscard]] bool updatePanel(const platform::Input& input, const ui::UiAssets& assets,
                                        int logicalWidth, int scale, bool uiCaptured);
+
+        [[nodiscard]] const gizmo::Registry& registry() const noexcept { return m_registry; }
 
         // The panel's widgets, to draw under the match's UI; null before the first updatePanel().
         [[nodiscard]] const ui::UiTree* panelTree() const noexcept { return m_tree ? &*m_tree : nullptr; }

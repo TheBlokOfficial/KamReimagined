@@ -108,6 +108,24 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::eraseField(TilePos tile, std::uint8_t object) {
+        if (!terrain().containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
+        const auto found = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
+        if (found == m_fields.end() || found->tile != index) {
+            return false;
+        }
+        m_fields.erase(found);
+        std::erase(m_fieldWheel[index % kFieldGrowthPeriod], index);
+        setTreeObject(index, object);
+        m_terrainState.setCropField(index, false);
+        // Required with an unchanged object too, or the passability cache keeps the crop flag.
+        m_terrainState.markField(tile.x, tile.y);
+        return true;
+    }
+
     void World::setField(const FieldEntry& entry) {
         const auto found = std::ranges::lower_bound(m_fields, entry.tile, {}, &FieldEntry::tile);
         if (found != m_fields.end() && found->tile == entry.tile) {

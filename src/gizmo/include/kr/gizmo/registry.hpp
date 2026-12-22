@@ -31,6 +31,7 @@ namespace kr::gizmo {
 
     private:
         friend render::Rgba8 composeTile(const Registry&, const Source&, sim::TilePos);
+        friend render::Rgba8 composeMinimapTile(const Registry&, const Source&, sim::TilePos);
         friend void compose(const Registry&, const Source&, const render::TileRect&, float,
                             render::MapDrawList&);
 
@@ -53,5 +54,9 @@ namespace kr::gizmo {
     // before it.
     [[nodiscard]] render::Rgba8 composeTile(const Registry& registry, const Source& source,
                                             sim::TilePos tile);
+
+    // composeTile of the layers that belong on a minimap (LayerInfo::minimap) alone.
+    [[nodiscard]] render::Rgba8 composeMinimapTile(const Registry& registry, const Source& source,
+                                                   sim::TilePos tile);
 
 }

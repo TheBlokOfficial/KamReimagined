@@ -162,6 +162,20 @@ TEST_CASE("Freed slots are reused LIFO with a new generation", "[sim][pool]") {
     CHECK(pool.create(Unit{23}) == UnitId{5, 1});
 }
 
+TEST_CASE("Pool erase frees one living slot and leaves dying ones", "[sim][pool]") {
+    UnitPool pool(8);
+    const UnitId a = pool.create(Unit{1});
+    const UnitId b = pool.create(Unit{2});
+    CHECK(pool.kill(b));
+    CHECK_FALSE(pool.erase(b));
+    CHECK(pool.erase(a));
+    CHECK_FALSE(pool.erase(a));
+    CHECK(pool.get(a) == nullptr);
+    CHECK(pool.get(b) != nullptr);
+    CHECK(pool.size() == 0);
+    CHECK(pool.create(Unit{3}) == UnitId{0, 2});
+}
+
 TEST_CASE("Pool stops creating at its slot limit", "[sim][pool]") {
     UnitPool pool(2);
     pool.create(Unit{1});

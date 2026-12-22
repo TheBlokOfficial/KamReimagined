@@ -202,7 +202,6 @@ TEST_CASE("MapCatalog lists a map of the own format from its .krmap, only when a
     CHECK(entry.locations.locations[1].color.rgb == kr::data::Rgb8{1, 2, 3});
     CHECK(entry.locations.allied[0][1]);
     CHECK_FALSE(entry.locations.allied[1][0]);
-    CHECK_FALSE(kr::content::mapContentHash(entry));
     fs::remove_all(root);
 }
 
@@ -265,5 +264,32 @@ TEST_CASE("mapContentHash of fixed files is a fixed number", "[content][maps]") 
     const auto hash = kr::content::mapContentHash(hashMap(root, "pin", "map", "dat", "txt"));
     REQUIRE(hash);
     CHECK(*hash == 0xCD6E1BD3U);
+    fs::remove_all(root);
+}
+
+TEST_CASE("mapContentHash of a map of the own format follows both of its files", "[content][maps][kr_map]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_hash_own_test";
+    fs::remove_all(root);
+    const auto own = [&root](const std::string& name, const std::string& json, const std::string& layers) {
+        fs::create_directories(root / name);
+        std::ofstream(root / name / (name + ".krmap"), std::ios::binary) << json;
+        std::ofstream(root / name / (name + ".krlayers"), std::ios::binary) << layers;
+        kr::content::MapEntry entry;
+        entry.name = name;
+        entry.mapPath = root / name / (name + ".krmap");
+        return entry;
+    };
+    const auto base = kr::content::mapContentHash(own("one", "jsonbytes", "layerbytes"));
+    REQUIRE(base);
+    CHECK(kr::content::mapContentHash(own("two", "jsonbytes", "layerbytes")) == base);
+    CHECK(kr::content::mapContentHash(own("three", "jsonbytez", "layerbytes")) != base);
+    CHECK(kr::content::mapContentHash(own("four", "jsonbytes", "layerbytez")) != base);
+    CHECK(kr::content::mapContentHash(own("five", "jsonbyte", "slayerbytes")) != base);
+
+    for (const char* missing : {".krmap", ".krlayers"}) {
+        const auto entry = own("six", "j", "l");
+        fs::remove(root / "six" / (std::string("six") + missing));
+        CHECK_FALSE(kr::content::mapContentHash(entry));
+    }
     fs::remove_all(root);
 }

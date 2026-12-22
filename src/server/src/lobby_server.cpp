@@ -11,6 +11,7 @@
 #include <format>
 #include <iterator>
 #include <random>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -453,7 +454,8 @@ namespace kr::server {
             log.log(core::LogLevel::Warning, "event=load note={}", logValue(warning));
         }
         const std::vector<std::string> languages{"eng"};
-        const content::MapCatalog catalog = content::MapCatalog::scan(options.mapsDir, languages);
+        const content::MapCatalog catalog =
+            content::MapCatalog::scan(options.mapsDir, languages, std::span{imported.data->playerColors});
         const net::EnetLibrary library;
         if (!library.ok()) {
             log.log(core::LogLevel::Error, "event=error what=network");

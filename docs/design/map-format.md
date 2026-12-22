@@ -76,7 +76,7 @@ Events are not in version 1: campaign maps stay Remake maps with their `events` 
 has events warns that they are not carried. Unlock-file rules are carried in `unlockRules`. The writer refuses a
 document with events, default goals or tile locks, so whoever saves a copy drops them first.
 
-**Disabled locations.** In a lobby start the loader drops the houses, units, groups, alliances and goals of a disabled
+**Disabled locations.** A lobby start drops the houses, units, groups, alliances and goals of a disabled
 location, as `MissionTerrainRules::enabledHands` does for scripts. Roads and fields are not owned in the stored data, so
 they stay. March orders of dropped groups go and the rest are renumbered; AI settings of the location go too. This
 differs from a Remake script only for a saved copy of a Remake map (rejected: an owner layer).
@@ -90,16 +90,15 @@ written in the table's order. A 64x64 map stores `height` as `rawSize` 4225.
 | Layer | Grid, bytes per cell | Content | Required |
 |---|---|---|---|
 | `height`, `kind` | vertex, 1 | as in `Terrain` | yes |
-| `ground` | vertex, 1 | ground kind under a mountain or deposit | added by F5 |
-| `target` | vertex, 1 | ground height under a mountain | added by F5 |
+| `ground` | vertex, 1 | ground kind under a mountain or deposit | yes |
+| `target` | vertex, 1 | ground height under a mountain | yes |
 | `object`, `overlay`, `deposit`, `tileBase`, `mineSite` | tile, 1 | as in `Terrain` | yes |
 | `look` | tile, 16 | `TileLook`: `u16` base, rotation, blending, 3 x (kind, mask, rotation, corners) | no, only with `lookKinds` |
 | `lookKinds` | vertex, 1 | `SavedTerrainLook::kindSnapshot` | with `look` |
 
 `lookKinds` keeps the snapshot the look was made for, so a tile whose corners were repainted draws from its kinds
 instead of its stale saved tile. Painted maps omit both layers. A `look` entry with base 0xFFFF is legal and means "no
-saved look" ([editor.md](editor.md)). Locks are not stored: a map starts with none. A version 1
-file without `ground` and `target` (saved before F5) gets the import derivation of [Sim layers](#sim-layers).
+saved look" ([editor.md](editor.md)). Locks are not stored: a map starts with none.
 
 **Unknown content** is an error in both files: an unknown layer, top-level section or key, so a typo in a hand edit is
 reported. Keeping unknown optional parts waits for the generator, the first thing that would write any
@@ -250,7 +249,7 @@ is an object, so they can be added. Rejected: a text per every game language (an
 Round trip, malformed input, refused documents and the installed maps are covered by
 `tests/content/kr_map_test.cpp`, mine sites by `tests/content/mission_houses_test.cpp`. Still to write:
 
-- Migration: a checked-in version 1 map loads in every later version, one without `ground` and `target` included.
+- Migration: a checked-in version 1 map loads in every later version.
 - Conversion (critical): a Remake map saved as a copy and loaded gives the same world state hash as loading it directly,
   with all locations enabled.
 - Disabled locations: two locations disabled, march orders of the remaining groups still name their group.
@@ -288,4 +287,3 @@ Until F4 a map in our format shows no preview picture in the menu, because the p
   `events` is empty, `playerColors` is complete and `alliances` holds only the listed pairs.
 - **`KrMapRules`** needs the full ware table (`sim::kWareCount` entries) and `ImportData::tileDefinitions`; the
   installed-maps case in `tests/content/kr_map_test.cpp` shows how to fill it from loaded game data.
-- **Hash.** `mapContentHash` gives nothing for our map until F3b.

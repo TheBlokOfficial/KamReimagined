@@ -321,6 +321,12 @@ namespace kr::game {
                            settingsError.toString());
             }
         }
+        if (options.windowSize) {
+            settings.display.windowWidth = options.windowSize->width;
+            settings.display.windowHeight = options.windowSize->height;
+            settings.display.windowMaximized = false;
+            settings.display.windowMode = data::WindowMode::Windowed;
+        }
         // An explicit --lang beats the stored language, which beats the default.
         const std::string& language =
             options.languageGiven || settings.language.empty() ? options.language : settings.language;

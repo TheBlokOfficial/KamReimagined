@@ -129,8 +129,8 @@ display world in the same three members. One registry filtered by `Needs` serves
 hosts; rejected: a layer list per host, which would drift. Grid lines are dropped below 8 pixels per tile, marks below 12 (labels likewise, from G5).
 
 The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`, `walk_areas` (areas of walking units),
-`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`. All tile
-fields belong on the minimap; diagonals, grid and kind do not.
+`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`,
+`steepness`. All tile fields belong on the minimap; diagonals, grid and kind do not.
 
 | Layers | Data | Drawn as |
 |---|---|---|
@@ -225,9 +225,19 @@ editor.md.
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
 
-**Notes for G4.** The minimap
-needs the same multiplayer gate, and `composeTile` blends every enabled layer, so G4 adds the filter by
-`LayerInfo::minimap`.
+**Look of the box and the layers (C3).** The box is read at a glance beside a brush, so it shows little and clips
+nothing:
 
+- Every text ends inside the frame with the same margin on all sides, at 1024x768 and at higher UI scales; a name that
+  does not fit is shortened, not cut.
+- A legend is shown only for an enabled layer, on rows of its own. It is a small square in the layer's colour with a
+  plain light label, because the yellow font tints coloured words into another colour and dark ones vanish on the box.
+- Groups fold, and only those with an enabled layer start open.
+- Passability tints only what is blocked: a green tint does not show on grass and says nothing.
+- Steepness is light enough for the terrain to stay readable under it; kind marks are smaller and told apart from sand.
+- The match's box is the same widget and gets the same look.
 **Notes for C3.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
-`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box.
+`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. A legend is
+shown only for an enabled layer: with every legend shown the panel is about 550 UI pixels high, too much for the editor's
+box over an 800x768 map. The minimap tint is `gizmo::composeMinimapTile`, the composition of the `LayerInfo::minimap`
+layers.
