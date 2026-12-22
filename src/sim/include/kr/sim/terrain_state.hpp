@@ -47,7 +47,8 @@ namespace kr::sim {
         bool setTreeObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
         // Marks `report` with Object; the caller updates the cache with settleNow().
         bool setObject(std::int32_t x, std::int32_t y, std::uint8_t object) noexcept;
-        // Each marks `report` with Lock.
+        // Each marks `report` with Lock. After setLock and setTileBase the caller updates the cache with
+        // settleNow() over the written tiles; settle() does not cover these writes.
         bool setLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept;
         bool setTileBase(std::int32_t x, std::int32_t y, std::uint8_t base) noexcept;
         bool setMineSite(std::int32_t x, std::int32_t y, std::uint8_t site) noexcept;
