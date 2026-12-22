@@ -166,7 +166,8 @@ The tree belongs to the host and must outlive the panel. Initial check marks fol
 `Control::value`). Layers whose colour encodes a value add a legend line. The match owns a small `UiTree` of its own
 rather than opening `PanelUi`'s private one, feeds `UiUpdate::checkChanges` to `handle`, draws it with
 `GameUi::drawTree`, and must not pass the pointer to the map while `UiTree::hovered()` is not `kNoControl` (TODO: where
-`MatchScreen` applies that; not verified). No new hotkey.
+`MatchScreen` applies that; not verified). No new hotkey in a match; the editor's are in
+[editor.md](editor.md#input).
 
 ## Match host
 

@@ -50,7 +50,7 @@ F5 i S3 (zapis albo `sim`) dostają mapę przed startem.
 |---|---|---|:---:|:---:|:---:|:---:|
 | F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach | 700/300 | | | |
 | S3 | Edytor: szkielet | Usuwanie i cofanie jednej rzeczy bez budowania całej mapy od nowa (dziś 460 ms, cel 33 ms); równolegle z F3a | 700/350 | | | |
-| S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po F3a | 900/450 | | | |
+| S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna ze stałym paskiem i zakładkami; po F3a | 1000/550 | | | |
 | F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95; po F3a | 700/400 | | | |
 | F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany; po F3a | 500/200 | | | |
 | A1 | Edytor: teren | Pędzel rodzajów terenu; po S2 | 600/300 | | | |
@@ -66,7 +66,7 @@ F5 i S3 (zapis albo `sim`) dostają mapę przed startem.
 | G3 | Nakładki | Siatka, wysokości, rodzaje, pozostałe warstwy terenu | 600/400 | | | |
 | A4 | Nakładki | Warstwa stromości | 250/80 | | | |
 | G4 | Nakładki | Nakładki na minimapie | 350/80 | | | |
-| C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2 i G4 | 500/200 | | | |
+| C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2 i G4 | 600/300 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów; po F3a | 900/350 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)); po F5 | 500/250 | | | |
 
