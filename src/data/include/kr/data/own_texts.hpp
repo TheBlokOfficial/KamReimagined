@@ -57,7 +57,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorNewMapName = kOwnTextBase + 30;
     inline constexpr std::uint32_t kTextEditorTryFailed = kOwnTextBase + 31;
     // The editor's left panel: the Town sub-tabs, the title of every page (the player's with %d for their
-    // number), the Terrain sub-tabs' names, the player row's plus, the saved state and the brush size.
+    // number), the Terrain sub-tabs' names, the player row's plus and the brush size.
     inline constexpr std::uint32_t kTextEditorTownHouses = kOwnTextBase + 32;
     inline constexpr std::uint32_t kTextEditorTownUnits = kOwnTextBase + 33;
     inline constexpr std::uint32_t kTextEditorTitleGround = kOwnTextBase + 34;
@@ -74,8 +74,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorToolTrees = kOwnTextBase + 45;
     inline constexpr std::uint32_t kTextEditorToolObjects = kOwnTextBase + 46;
     inline constexpr std::uint32_t kTextEditorAddPlayer = kOwnTextBase + 47;
-    inline constexpr std::uint32_t kTextEditorNotSaved = kOwnTextBase + 48;
-    inline constexpr std::uint32_t kTextEditorIsSaved = kOwnTextBase + 49;
     inline constexpr std::uint32_t kTextEditorBrush = kOwnTextBase + 50;
     // The height brush's controls.
     inline constexpr std::uint32_t kTextEditorSlope = kOwnTextBase + 60;

@@ -1,5 +1,6 @@
 #include "join_text.hpp"
 #include "panel_backdrop.hpp"
+#include "quit_page.hpp"
 
 #include <kr/game/game_speed.hpp>
 #include <kr/game/goal_text.hpp>
@@ -134,12 +135,10 @@ namespace kr::game {
             ">", m_menuRoot);
         m_tree.control(m_trackPrevious).hint = m_texts.text(kMenuTrackPreviousHintText);
         m_tree.control(m_trackNext).hint = m_texts.text(kMenuTrackNextHintText);
-        m_quitAsk = m_tree.addLabel({0, kQuitQuestionY, kMenuPageWidth, kQuitQuestionHeight},
-                                    m_texts.text(kMenuQuestionText), ui::FontId::Outline, m_quitRoot,
-                                    ui::TextAlign::Center);
-        m_tree.control(m_quitAsk).wrap = true;
-        m_quitYes = addButton(m_quitRoot, kQuitYesY, kMenuQuitText, true);
-        m_quitBack = addButton(m_quitRoot, kQuitBackY, kMenuGoBackText, true);
+        const QuitPage quit = addQuitPage(m_tree, m_quitRoot, m_texts.text(kMenuQuestionText),
+                                          m_texts.text(kMenuQuitText), m_texts.text(kMenuGoBackText));
+        m_quitYes = quit.yes;
+        m_quitBack = quit.back;
         m_quitToEditor =
             addButton(m_quitRoot, kQuitBackY + ui::kSidePageButtonStep, kReturnToEditorText, true);
         m_tree.control(m_quitToEditor).visible = false;

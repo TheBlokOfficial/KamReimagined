@@ -8,6 +8,9 @@ until the first complete public release; the version lives in the top-level `pro
 - In the map editor, painting terrain shows under the mouse the ground a click would lay, in the brush's shape and size, instead of an outline.
 - The map editor's ground painting page is called "Painting".
 - The map editor's panel looks like the match panel: the game's own pictures on its tabs and buttons, the same pressed tab, thin outlines round player squares, shorter page titles and a bevel round each ground swatch.
+- The map editor shows the map's name and, under the mouse, X, Y and Z in the original's white font over the top left corner of the map, instead of at the foot of the panel; tiles count from 1.
+- The map editor's panel no longer says whether the map is saved; its bottom buttons stand lower.
+- The map editor's question before closing with unsaved changes is the match's page for leaving, with "Close editor" and "Go back".
 - The map editor's bottom buttons are as large as the tabs, with a separate "Try map" button under them.
 - The box of map layers, in the editor and in a match, darkens the map less, and its closing X looks like its other controls.
 - The map editor offers the same 26 player colours as the multiplayer lobby, each named in its hint.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../quit_page.hpp"
 #include "editor_context.hpp"
 #include "editor_page.hpp"
 #include "name_entry.hpp"
@@ -34,6 +35,8 @@ namespace kr::game {
             m_entry.open(m_tree, std::move(preset), std::move(note));
         }
         void refuseName(std::string message) { m_entry.refuse(m_tree, std::move(message)); }
+        // The window's height in the interface's pixels; the question before leaving is placed by it.
+        void setWindowHeight(int height) noexcept { m_windowHeight = height; }
         // The map was saved: closes the name entry, drops the question about unsaved changes and clears
         // the last failure.
         void saved() {
@@ -62,7 +65,9 @@ namespace kr::game {
         ui::ControlId m_try = ui::kNoControl;
         ui::ControlId m_quit = ui::kNoControl;
         ui::ControlId m_statusLabel = ui::kNoControl;
-        std::array<ui::ControlId, 3> m_confirm{}; // the question and its two answers
+        ui::ControlId m_quitRoot = ui::kNoControl; // holds m_confirm
+        QuitPage m_confirm;
+        int m_windowHeight = 0;
         std::string m_status;
         bool m_confirmingQuit = false;
         std::optional<EditorRequest> m_request;

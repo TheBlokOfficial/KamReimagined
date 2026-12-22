@@ -24,7 +24,13 @@ namespace kr::game {
     namespace {
 
         constexpr int kLoadingText = 314;
-        constexpr int kReadoutMargin = 8;
+        // The lines over the map's top left corner: the map's name, the tile under the pointer and under
+        // them the passing notice.
+        constexpr int kReadoutX = kPanelWidth + 4;
+        constexpr int kNameY = 10;
+        constexpr int kCoordinatesY = 30;
+        constexpr int kNoticeY = 50;
+        constexpr const char* kNoCoordinates = "X: Y:";
         constexpr std::int64_t kNoticeNs = 2'500'000'000;
         constexpr int kMaxNameSuffix = 99;
 
@@ -47,10 +53,10 @@ namespace kr::game {
         } else {
             context.log.log(core::LogLevel::Warning, "no brush outline or dots: {}", cursor.error);
         }
-        m_readout =
-            m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin, 320, 20}, {}, ui::FontId::Outline);
-        m_notice = m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin + 20, 320, 20},
-                                   texts.text(data::kTextEditorSaved), ui::FontId::Outline);
+        m_mapName = m_tree.addLabel({kReadoutX, kNameY, 500, 20}, {}, ui::FontId::Grey);
+        m_readout = m_tree.addLabel({kReadoutX, kCoordinatesY, 320, 20}, {}, ui::FontId::Grey);
+        m_notice = m_tree.addLabel({kReadoutX, kNoticeY, 320, 20}, texts.text(data::kTextEditorSaved),
+                                   ui::FontId::Outline);
         m_loading =
             m_tree.addLabel({212, 354, 600, 20}, {}, ui::FontId::Outline, m_page, ui::TextAlign::Center);
         m_errorHeader = m_tree.addLabel({212, 364, 600, 20}, texts.text(315), ui::FontId::Outline, m_page,
@@ -109,6 +115,7 @@ namespace kr::game {
             m_document.emplace(std::move(document), rules);
         }
         const content::OriginalMap& map = m_document->data().map;
+        m_tree.control(m_readout).text = kNoCoordinates; // none of the map before is left on show
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
@@ -175,7 +182,8 @@ namespace kr::game {
             endStroke();
         }
         m_column->show(m_tree, view == View::Editing);
-        m_tree.control(m_readout).visible = false; // until the pointer is over the map again
+        m_tree.control(m_mapName).visible = view == View::Editing;
+        m_tree.control(m_readout).visible = view == View::Editing;
         m_tree.control(m_notice).visible = false;
         // Editing shows the map where the other views have their background and framed page.
         m_tree.control(m_background).visible = view != View::Editing;
@@ -419,18 +427,23 @@ namespace kr::game {
     }
 
     void EditorScreen::refreshReadout() {
-        ui::Control& readout = m_tree.control(m_readout);
-        readout.visible = m_hover && m_mapHovered;
-        if (!readout.visible) {
+        const std::filesystem::path& path = m_session->mapPath;
+        const std::u8string stem = path.stem().u8string();
+        m_tree.control(m_mapName).text = path.empty() ? m_context.ui.texts().text(data::kTextEditorNewMapName)
+                                                      : std::string(stem.begin(), stem.end());
+        // Off the map the last tile stays on show.
+        if (!m_hover || !m_mapHovered) {
             return;
         }
         const sim::TerrainView terrain = m_display->world().terrainView();
         const auto vertex =
-            static_cast<std::size_t>(m_hover->tileY) * static_cast<std::size_t>(terrain.width + 1) +
-            static_cast<std::size_t>(m_hover->tileX);
-        readout.text = "X " + std::to_string(m_hover->tileX) + "   Y " + std::to_string(m_hover->tileY) +
-                       "   " + m_context.ui.texts().text(data::kTextEditorHeight) + " " +
-                       std::to_string(terrain.heights[vertex]);
+            static_cast<std::size_t>(m_hover->vertexY) * static_cast<std::size_t>(terrain.width + 1) +
+            static_cast<std::size_t>(m_hover->vertexX);
+        // Tiles count from 1, as in the original's editor; the height is that of the nearest corner, the one
+        // the height brush changes most.
+        m_tree.control(m_readout).text = "X: " + std::to_string(m_hover->tileX + 1) +
+                                         ", Y: " + std::to_string(m_hover->tileY + 1) +
+                                         ", Z: " + std::to_string(terrain.heights[vertex]);
     }
 
     void EditorScreen::updatePointer(const platform::Input& input, bool overUi, std::int32_t elapsedMs) {

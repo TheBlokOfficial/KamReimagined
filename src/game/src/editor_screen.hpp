@@ -66,7 +66,8 @@ namespace kr::game {
         void place(platform::FramebufferSize logical);
         // Moves the camera and picks the tile under the pointer.
         void updateView(const platform::Input& input, float seconds, bool overUi, bool overBox);
-        // Writes the tile under the pointer and its height over the map's top left corner.
+        // Writes the map's name, and the tile under the pointer with its height, over the map's top left
+        // corner.
         void refreshReadout();
         // Gives the pointer to the tool of the shown page: starts, continues and ends its stroke.
         void updatePointer(const platform::Input& input, bool overUi, std::int32_t elapsedMs);
@@ -119,6 +120,7 @@ namespace kr::game {
         std::int64_t m_previousNs = 0;
         ui::ClickSound m_clickSound = ui::ClickSound::None;
         ui::ControlId m_background = ui::kNoControl;
+        ui::ControlId m_mapName = ui::kNoControl;
         ui::ControlId m_readout = ui::kNoControl;
         ui::ControlId m_page = ui::kNoControl;
         ui::ControlId m_loading = ui::kNoControl;

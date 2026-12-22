@@ -32,8 +32,8 @@
   "10024": { "eng": "A map with this name already exists.", "pol": "Mapa o tej nazwie już istnieje." },
   "10025": { "eng": "The map could not be saved: %s", "pol": "Nie udało się zapisać mapy: %s" },
   "10026": { "eng": "Map saved", "pol": "Zapisano mapę" },
-  "10027": { "eng": "The changes are not saved.", "pol": "Zmiany nie są zapisane." },
-  "10028": { "eng": "Discard changes", "pol": "Porzuć zmiany" },
+  "10027": { "eng": "The changes are not saved. Close the editor?", "pol": "Zmiany nie są zapisane. Zamknąć edytor?" },
+  "10028": { "eng": "Close editor", "pol": "Zamknij edytor" },
   "10029": {
     "eng": "Scripted events and mission texts will not be saved.",
     "pol": "Zdarzenia skryptowe i teksty misji nie zostaną zapisane."
@@ -56,8 +56,6 @@
   "10045": { "eng": "Trees", "pol": "Drzewa" },
   "10046": { "eng": "Objects", "pol": "Obiekty" },
   "10047": { "eng": "Add a player", "pol": "Dodaj gracza" },
-  "10048": { "eng": "Not saved", "pol": "Niezapisana" },
-  "10049": { "eng": "Saved", "pol": "Zapisana" },
   "10050": { "eng": "Brush", "pol": "Pędzel" },
   "10060": { "eng": "Slope", "pol": "Nachylenie" },
   "10061": { "eng": "Raise / lower", "pol": "Podnieś / obniż" },
