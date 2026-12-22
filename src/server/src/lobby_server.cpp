@@ -347,8 +347,8 @@ namespace kr::server {
     void LobbyServer::selectSave(const std::string& name) {
         if (!m_savesMpDir.empty()) {
             const content::ReadSaveResult read = content::readSave(savePath(name), m_data.rulesFingerprint);
-            if (read.save && !read.save->session.netMatch.hands.empty()) {
-                host::LobbySave save = host::describeSave(name, *read.save);
+            if (m_data.sim != nullptr && read.save && !read.save->session.netMatch.hands.empty()) {
+                host::LobbySave save = host::describeSave(name, *read.save, *m_data.sim);
                 const auto seated =
                     std::ranges::count(state().slots, net::LobbySlotKind::Human, &net::LobbySlotState::kind);
                 if (static_cast<std::size_t>(seated) > save.hands.size()) {

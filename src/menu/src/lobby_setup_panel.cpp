@@ -1,5 +1,6 @@
 #include <kr/data/map_file.hpp>
 #include <kr/data/mission_script.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/location_color.hpp>
 
@@ -36,8 +37,10 @@ namespace kr::menu {
         constexpr int kTransferBarHeight = 24;
         constexpr std::uint32_t kBytesPerKb = 1024;
         constexpr int kDescriptionY = 339;
-        constexpr int kDescriptionHeight = 218;
+        constexpr int kDescriptionHeight = 192;
         constexpr int kDescriptionRowHeight = 16;
+        constexpr int kFogY = 548; // the "Dynamic fog" checkbox above the options
+        constexpr int kFogHeight = 20;
 
         // Texts of the game's libx.
         constexpr std::array<std::uint32_t, kLobbyMapTypeCount> kTypeTexts = {569, 570, 571, 572, 1369, 541};
@@ -118,6 +121,9 @@ namespace kr::menu {
         tree.control(m_downloadBar).visible = false;
         m_description = tree.addMemo({kMargin, kDescriptionY, kRadioWidth, kDescriptionHeight},
                                      ui::FontId::Game, panel, kDescriptionRowHeight);
+        m_dynamicFog = tree.addCheckbox({kMargin, kFogY, kRadioWidth, kFogHeight},
+                                        texts.text(data::kTextDynamicFog), panel);
+        tree.control(m_dynamicFog).font = ui::FontId::Metal;
         buildOptions(tree, panel, texts);
         showMap(tree);
     }
@@ -162,6 +168,9 @@ namespace kr::menu {
         speed.value = m_setup.speedAfterPt;
         speed.thumbText = lobbySpeedText(m_setup.speedAfterPt);
         speed.enabled = m_host && m_setup.mapIndex >= 0 && m_setup.saveName.empty();
+        ui::Control& fog = tree.control(m_dynamicFog);
+        fog.value = m_setup.dynamicFog ? 1 : 0;
+        fog.enabled = speed.enabled;
     }
 
     bool LobbySetupPanel::updateOptions(ui::UiTree& tree, const ui::UiUpdate& update) {
@@ -169,6 +178,12 @@ namespace kr::menu {
         for (const ui::UiChange& change : update.changes) {
             if (change.control == m_speedAfterPt) {
                 m_setup.speedAfterPt = change.value;
+                changed = true;
+            }
+        }
+        for (const ui::UiCheckChange& change : update.checkChanges) {
+            if (change.control == m_dynamicFog) {
+                m_setup.dynamicFog = change.checked;
                 changed = true;
             }
         }
@@ -205,8 +220,9 @@ namespace kr::menu {
             }
         }
         const int speed = std::clamp(players.speedStep, 0, kLobbySpeedSteps);
-        if (selectionChanged || speed != m_setup.speedAfterPt) {
+        if (selectionChanged || speed != m_setup.speedAfterPt || players.dynamicFog != m_setup.dynamicFog) {
             m_setup.speedAfterPt = speed;
+            m_setup.dynamicFog = players.dynamicFog;
             refreshOptions(tree);
         }
     }

@@ -40,6 +40,7 @@ namespace kr::host {
         std::uint8_t inputDelay = net::kMinInputDelay;
         std::uint64_t seed = 0;
         std::vector<net::LobbySavedHand> hands{};
+        bool fog = false; // the saved world plays dynamic fog of war
 
         friend bool operator==(const LobbySave&, const LobbySave&) = default;
     };
@@ -296,6 +297,7 @@ namespace kr::host {
         RejoinKeySource m_keySource;
         std::optional<LobbyMap> m_map;
         std::optional<LobbySave> m_save;
+        bool m_mapFog = true; // the owner's fog choice while a save's fog replaces it
         std::optional<std::string> m_saveRequest;
         net::LobbyState m_state;
         std::vector<Peer> m_peers;            // in registration order

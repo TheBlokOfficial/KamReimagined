@@ -318,7 +318,8 @@ namespace kr::menu {
                                       .players = {},
                                       .text = {},
                                       .value = m_setupPanel->setup().speedAfterPt,
-                                      .chatMode = ChatMode::All});
+                                      .chatMode = ChatMode::All,
+                                      .dynamicFog = m_setupPanel->setup().dynamicFog});
             }
             PlayersEvent event = m_playersView->update(tree, update);
             if (event.kind == PlayersEventKind::None) {

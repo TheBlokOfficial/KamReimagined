@@ -1,3 +1,4 @@
+#include <kr/content/world_assembly.hpp>
 #include <kr/data/deflate.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/sim/command_codec.hpp>
@@ -121,8 +122,11 @@ namespace kr::host {
         return result;
     }
 
-    LobbySave describeSave(std::string name, const content::SaveFile& save) {
+    LobbySave describeSave(std::string name, const content::SaveFile& save, const content::SimData& sim) {
         const content::SaveNetMatch& match = save.session.netMatch;
+        sim::World world = content::makeRulesWorld(sim);
+        const bool dynamicFog = sim::loadWorld(save.world, world) == core::ReadError::None &&
+                                world.fog().mode() == sim::FogMode::Dynamic;
         LobbySave description{.name = std::move(name),
                               .tick = save.header.gameTicks,
                               .mapKey = match.mapKey,
@@ -130,7 +134,8 @@ namespace kr::host {
                               .fightMode = save.session.mode == content::MissionMode::Fight,
                               .speedTenths = match.speedTenths,
                               .inputDelay = static_cast<std::uint8_t>(save.turns.delay),
-                              .seed = save.session.seed};
+                              .seed = save.session.seed,
+                              .fog = dynamicFog};
         for (const content::SaveNetHand& hand : match.hands) {
             description.hands.push_back({.hand = hand.hand,
                                          .location = hand.location,
@@ -169,7 +174,7 @@ namespace kr::host {
         content::ReadSaveResult read = content::readSave(path, rulesFingerprint);
         const LoadSavedMatchStartResult corrupt{.match = std::nullopt,
                                                 .failure = net::StartFailedReason::Decode};
-        if (!read.save || describeSave(description.name, *read.save) != description ||
+        if (!read.save || describeSave(description.name, *read.save, sim) != description ||
             description.inputDelay != start.inputDelay) {
             return corrupt;
         }

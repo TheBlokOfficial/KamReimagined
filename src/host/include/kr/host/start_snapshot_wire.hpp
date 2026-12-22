@@ -24,8 +24,11 @@ namespace kr::host {
     // world bytes are not checked here: content::loadStartSnapshot checks them.
     [[nodiscard]] std::optional<content::StartSnapshot> toStartSnapshot(const net::MatchSnapshot& snapshot);
 
-    // The lobby setup stored in `save`. Its metadata must remain the same between selection and Start.
-    [[nodiscard]] LobbySave describeSave(std::string name, const content::SaveFile& save);
+    // The lobby setup stored in `save`. Its metadata must remain the same between selection and Start. The
+    // fog mode is read by loading the saved world with the rules of `sim`; a world that does not load gives
+    // classic fog.
+    [[nodiscard]] LobbySave describeSave(std::string name, const content::SaveFile& save,
+                                         const content::SimData& sim);
 
     // The saved human hands of `saved` that no human slot of `start` plays, as the rows a save of the
     // resumed match keeps for them: not in the match, so the next resume offers them without requiring them.

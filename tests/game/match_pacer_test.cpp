@@ -599,7 +599,7 @@ TEST_CASE("A multiplayer host save preserves the live and replayed turns through
     sendToRoom(*guestLobby.second, kr::net::LobbyJoin{.name = "Guest"});
     router.poll(0);
     const kr::host::LobbySave description =
-        kr::host::describeSave(std::string(kr::game::kPausedSaveName), *loaded.save);
+        kr::host::describeSave(std::string(kr::game::kPausedSaveName), *loaded.save, data->sim);
     room.setOfferedSaves({description.name});
     sendToRoom(*ownerLobby.second,
                kr::net::LobbyRequest{.kind = kr::net::LobbyRequestKind::SetSave, .text = description.name});
@@ -879,7 +879,7 @@ TEST_CASE("A guest's saves load, keep turn T and continue with that guest as hos
     sendToRoom(*ownerLobby.second, kr::net::LobbyJoin{.name = "Guest"});
     sendToRoom(*joinerLobby.second, kr::net::LobbyJoin{.name = "Host"});
     router.poll(0);
-    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save);
+    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save, data->sim);
     room.setOfferedSaves({description.name});
     REQUIRE(room.enterSaveMode(description));
     sendToRoom(*joinerLobby.second,
@@ -1029,7 +1029,7 @@ TEST_CASE("A guest's save at tick 0 without a turn resumes in step", "[game][net
     sendToRoom(*ownerLobby.second, kr::net::LobbyJoin{.name = "Guest"});
     sendToRoom(*joinerLobby.second, kr::net::LobbyJoin{.name = "Host"});
     router.poll(0);
-    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save);
+    const kr::host::LobbySave description = kr::host::describeSave(name, *loaded.save, data->sim);
     room.setOfferedSaves({description.name});
     REQUIRE(room.enterSaveMode(description));
     sendToRoom(*joinerLobby.second,
@@ -1168,7 +1168,7 @@ namespace {
         auto loaded = kr::content::loadSave(path, data->sim, kFingerprint);
         REQUIRE(loaded.status == kr::content::SaveStatus::Ok);
         return {.path = path,
-                .description = kr::host::describeSave(name, *loaded.save),
+                .description = kr::host::describeSave(name, *loaded.save, data->sim),
                 .hostScript = *hostScript,
                 .guestScript = *guestScript};
     }

@@ -50,7 +50,7 @@ namespace kr::game {
     // A request of the lobby page as the messages that ask the room for it, given the room's last `state`
     // and the maps the keys name. Asks the wire has no kind for (computer slots, spectating, the panel's
     // checkboxes, a map not in `maps` or whose hash `mapHash` cannot give) give no message. SetOptions keeps
-    // the state's fight and fog bits.
+    // the state's fight bit.
     [[nodiscard]] std::vector<net::Message> wireRequests(const menu::LobbyRequest& request,
                                                          const net::LobbyState& state,
                                                          std::span<const content::MapEntry> maps,

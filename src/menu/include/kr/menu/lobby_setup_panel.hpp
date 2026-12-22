@@ -31,9 +31,10 @@ namespace kr::menu {
         std::string saveName;
     };
 
-    // The map type radio, the map list, the map preview and the map description of the lobby's Setup
-    // panel, over a copy of the multiplayer catalogue. The radio and the list are the host's; a guest sees
-    // the radio disabled and the map name in place of the list. The panel keeps a LobbySetup model.
+    // The map type radio, the map list, the map preview, the map description and the match options of the
+    // lobby's Setup panel, over a copy of the multiplayer catalogue. The radio and the list are the host's; a
+    // guest sees the radio disabled and the map name in place of the list. The panel keeps a LobbySetup
+    // model.
     class LobbySetupPanel {
     public:
         // Builds the controls inside `panel`, the Setup panel of the lobby page.
@@ -48,7 +49,8 @@ namespace kr::menu {
         // keeps the current selection until the room responds. Map and option edits report their own events.
         [[nodiscard]] SetupChange update(ui::UiTree& tree, const ui::UiUpdate& update);
 
-        // Shows the room's map, save and speed, refreshing changed controls without reporting edits.
+        // Shows the room's map, save, speed and fog mode, refreshing changed controls without reporting
+        // edits.
         void showRoom(ui::UiTree& tree, const LobbyPlayers& players);
 
         // Shows the transfer panel in place of the map preview while the viewer lacks the chosen map
@@ -88,8 +90,8 @@ namespace kr::menu {
         void layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total);
 
         // The match options at the bottom of the panel: peacetime (shown disabled at 0, the game has none),
-        // the peacetime game speed (disabled with it) and the game speed. The speed is the host's once a map
-        // is chosen.
+        // the peacetime game speed (disabled with it) and the game speed. The speed and the "Dynamic fog"
+        // checkbox above the options are the host's once a map is chosen, and fixed by a save.
         void buildOptions(ui::UiTree& tree, ui::ControlId panel, const data::LocalizedTexts& texts);
         void refreshOptions(ui::UiTree& tree);
         [[nodiscard]] bool updateOptions(ui::UiTree& tree, const ui::UiUpdate& update);
@@ -97,6 +99,7 @@ namespace kr::menu {
         ui::ControlId m_peacetime = ui::kNoControl;
         ui::ControlId m_speedPt = ui::kNoControl;
         ui::ControlId m_speedAfterPt = ui::kNoControl;
+        ui::ControlId m_dynamicFog = ui::kNoControl;
         bool m_host = false;
 
         ui::ControlId m_radio = ui::kNoControl;

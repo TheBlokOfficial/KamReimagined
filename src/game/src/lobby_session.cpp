@@ -138,6 +138,7 @@ namespace kr::game {
         players.saveName = state.saveName;
         players.offeredSaves = state.offeredSaves;
         players.speedStep = std::min<int>(state.speedStep, menu::kLobbySpeedSteps);
+        players.dynamicFog = state.fog;
         for (std::size_t row = 0; row < playerRows(state); ++row) {
             const net::LobbySlotState& wire = state.slots[row];
             menu::LobbySlot& slot = players.slots[row];
@@ -218,8 +219,8 @@ namespace kr::game {
             break;
         case menu::LobbyRequest::Kind::SetOptions: {
             const auto speed = static_cast<std::uint32_t>(std::clamp(request.value, 0, kMaxSpeedStep));
-            const std::uint32_t value =
-                (state.fightMode ? kFightBit : 0U) | (state.fog ? kFogBit : 0U) | (speed << kSpeedShift);
+            const std::uint32_t value = (state.fightMode ? kFightBit : 0U) |
+                                        (request.dynamicFog ? kFogBit : 0U) | (speed << kSpeedShift);
             out.emplace_back(wireRequest(net::LobbyRequestKind::SetOptions, 0, value));
             break;
         }
