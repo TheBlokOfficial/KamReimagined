@@ -423,6 +423,37 @@ TEST_CASE("the lobby server seats a matching client and refuses another build's 
     }
 }
 
+TEST_CASE("the lobby server refuses a join over its player limit and admits one after a leave", "[server]") {
+    net::EnetLibrary library;
+    REQUIRE(library.ok());
+    std::vector<std::string> lines;
+    std::vector<std::unique_ptr<core::LogSink>> sinks;
+    sinks.push_back(std::make_unique<MemorySink>(lines));
+    core::Logger log(core::LogLevel::Info, std::move(sinks));
+
+    server::LobbyServerSetup setup;
+    setup.loopbackOnly = true;
+    setup.policy = {.label = "label", .rulesFingerprint = 7, .playerBuild = false};
+    setup.maxPlayers = 1;
+    auto lobby = server::LobbyServer::listen(library, std::move(setup), log);
+    REQUIRE(lobby != nullptr);
+
+    Client owner = connectClient(library, lobby->port(), "Owner", 7);
+    REQUIRE(pump(*lobby, {&owner}, [&] { return owner.find<net::LobbyStateMsg>() != nullptr; }));
+
+    // The listener takes the link, so it is the room that has to turn the player away.
+    Client extra = connectClient(library, lobby->port(), "Extra", 7);
+    REQUIRE(pump(*lobby, {&owner, &extra}, [&] { return extra.disconnected; }));
+    REQUIRE(extra.find<net::JoinRefused>() != nullptr);
+    CHECK(extra.find<net::JoinRefused>()->reason == net::JoinRefusedReason::RoomFull);
+    CHECK(lobby->state().slots[1].kind == net::LobbySlotKind::Open);
+
+    owner.loseLink();
+    REQUIRE(pump(*lobby, {&owner}, [&] { return lobby->state().slots[0].kind == net::LobbySlotKind::Open; }));
+    Client next = connectClient(library, lobby->port(), "Next", 7);
+    REQUIRE(pump(*lobby, {&next}, [&] { return next.find<net::JoinAccepted>() != nullptr; }));
+}
+
 TEST_CASE("the lobby server logs only the chat posts the room relays, one per gap", "[server]") {
     net::EnetLibrary library;
     REQUIRE(library.ok());

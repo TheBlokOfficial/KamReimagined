@@ -322,7 +322,7 @@ namespace kr::host {
             }
         }
         const auto open = std::ranges::find(m_state.slots, LobbySlotKind::Open, &LobbySlotState::kind);
-        if (open == m_state.slots.end()) {
+        if (open == m_state.slots.end() || m_joinOrder.size() >= m_playerLimit) {
             refuseJoin(peer, net::JoinRefusedReason::RoomFull);
             return false;
         }
@@ -491,7 +491,11 @@ namespace kr::host {
             std::optional<LobbyMap> map;
             if (!request.text.empty()) {
                 map = request.text.size() <= net::kMaxLobbyText ? m_lookup(request.text) : std::nullopt;
-                if (!map || map->hash != request.value) {
+                if (!map) {
+                    return false;
+                }
+                if (map->hash != request.value) {
+                    m_refusedMap = {.key = request.text, .offered = request.value, .held = map->hash};
                     return false;
                 }
             }

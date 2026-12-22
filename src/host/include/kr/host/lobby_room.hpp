@@ -103,8 +103,9 @@ namespace kr::host {
     // PasswordRequired to a missing or wrong password and keeps the peer registered but unseated; then, with
     // a JoinPolicy (without one, and without acceptAnyBuild(), every joiner is refused as WrongVersion), a
     // different build label or a player build with a dirty or unknown label is JoinRefused{WrongVersion}, a
-    // different fingerprint JoinRefused{DataFiles}; then a full room is RoomFull and a name already seated
-    // NameTaken. A refused peer is sent the refusal and handed to takeDropped().
+    // different fingerprint JoinRefused{DataFiles}; then a full room (no open slot, or as many humans seated
+    // as setPlayerLimit allows) is RoomFull and a name already seated NameTaken. A refused peer is sent the
+    // refusal and handed to takeDropped().
     class LobbyRoom {
     public:
         // `owner` is the peer that owns the room; it still has to be added and join. Without one (a server
@@ -130,6 +131,23 @@ namespace kr::host {
         // the build and fingerprint check and is answered with JoinAccepted. By default the owner is the
         // host's own player, exempt from both. The owner stays exempt from the password, which it sets.
         void setRemoteOwner() noexcept { m_remoteOwner = true; }
+
+        // Sets how many humans the room seats at once (net::kMaxLobbySlots until set). A join beyond it is
+        // refused as RoomFull; humans already seated stay, and a match peer that rebinds to its slot is not a
+        // join.
+        void setPlayerLimit(std::size_t limit) noexcept { m_playerLimit = limit; }
+
+        // A SetMap refused because the owner's copy of the map differs from the one the lookup answers with.
+        struct RefusedMap {
+            std::string key;
+            std::uint32_t offered = 0; // the content hash the request named
+            std::uint32_t held = 0;    // the content hash of the room's copy
+        };
+
+        // Takes the latest such refusal once; the request itself changed and sent nothing.
+        [[nodiscard]] std::optional<RefusedMap> takeRefusedMap() {
+            return std::exchange(m_refusedMap, std::nullopt);
+        }
 
         // Sets what chooses D at Start; an empty source stamps net::kMinInputDelay.
         void setDelaySource(LobbyDelaySource source) { m_delaySource = std::move(source); }
@@ -315,6 +333,8 @@ namespace kr::host {
         std::uint32_t m_startId = 0; // the id of the last Start
         std::size_t m_refused = 0;
         bool m_promoteAllowed = true;
+        std::size_t m_playerLimit = net::kMaxLobbySlots;
+        std::optional<RefusedMap> m_refusedMap;
     };
 
 }
