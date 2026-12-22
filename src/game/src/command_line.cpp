@@ -1,5 +1,6 @@
 #include <kr/content/original_map.hpp>
 #include <kr/game/application.hpp>
+#include <kr/gizmo/registry.hpp>
 #include <kr/sim/terrain_generator.hpp>
 
 #include <algorithm>
@@ -56,6 +57,30 @@ namespace kr::game {
         // The offending argument echoed back; empty when the option was the last argument and had no value.
         std::string gotSuffix(bool hasValue, std::string_view given) {
             return hasValue ? ", got '" + std::string(given) + "'" : std::string();
+        }
+
+        // Appends the comma-separated layer ids of `list` to `ids`. Returns the error text for an empty or
+        // unknown id, which names the known ones; empty on success.
+        std::string parseGizmoLayers(std::string_view list, std::vector<std::string>& ids) {
+            const gizmo::Registry registry = gizmo::makeStandardRegistry();
+            while (true) {
+                const std::size_t comma = list.find(',');
+                const std::string_view id = list.substr(0, comma);
+                const bool known = std::ranges::any_of(
+                    registry.layers(), [id](const auto& layer) { return layer->info().id == id; });
+                if (!known) {
+                    std::string error = "--gizmo: unknown layer '" + std::string(id) + "', the layers are:";
+                    for (const auto& layer : registry.layers()) {
+                        error += " " + std::string(layer->info().id);
+                    }
+                    return error;
+                }
+                ids.emplace_back(id);
+                if (comma == std::string_view::npos) {
+                    return {};
+                }
+                list.remove_prefix(comma + 1);
+            }
         }
 
         bool hasMapExtension(const std::filesystem::path& path) {
@@ -204,6 +229,19 @@ namespace kr::game {
             }
             if (arg == "--terrain-editor") {
                 result.options.terrainEditor = true;
+                continue;
+            }
+            if (arg == "--gizmo") {
+                result.options.gizmo = true;
+                continue;
+            }
+            if (constexpr std::string_view kGizmoWithLayers = "--gizmo="; arg.starts_with(kGizmoWithLayers)) {
+                result.options.gizmo = true;
+                result.error =
+                    parseGizmoLayers(arg.substr(kGizmoWithLayers.size()), result.options.gizmoLayers);
+                if (!result.ok()) {
+                    return result;
+                }
                 continue;
             }
             if (arg == "--lang") {

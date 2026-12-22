@@ -2,6 +2,7 @@
 
 #include "mission_units.hpp"
 
+#include <kr/content/mine_sites.hpp>
 #include <kr/data/goal_sets.hpp>
 
 #include <algorithm>
@@ -12,6 +13,34 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+namespace kr::content {
+
+    std::uint8_t mineSiteFromCorners(std::array<sim::TerrainKind, 4> corners,
+                                     const data::TerrainKindTable& kinds,
+                                     std::span<const data::TileDefinition> tiles) {
+        const auto isRoadable = [&kinds, tiles](sim::TerrainKind kind) {
+            const auto number = static_cast<std::size_t>(kind);
+            if (number >= kinds.kinds.size()) {
+                return false;
+            }
+            const std::size_t baseTile = kinds.kinds[number].base.tileId;
+            return baseTile < tiles.size() && tiles[baseTile].roadable;
+        };
+        // The mine is entered from below, so the ground there must take a road.
+        if (!isRoadable(corners[2]) || !isRoadable(corners[3])) {
+            return 0;
+        }
+        const auto oreOnTop = [&corners](sim::TerrainKind plain, sim::TerrainKind mount) {
+            return (corners[0] == plain || corners[0] == mount) &&
+                   (corners[1] == plain || corners[1] == mount);
+        };
+        return static_cast<std::uint8_t>(
+            (oreOnTop(sim::TerrainKind::Iron, sim::TerrainKind::IronMount) ? sim::kMineSiteIron : 0U) |
+            (oreOnTop(sim::TerrainKind::Gold, sim::TerrainKind::GoldMount) ? sim::kMineSiteGold : 0U));
+    }
+
+}
 
 namespace kr::content::detail {
 
@@ -887,8 +916,8 @@ namespace kr::content::detail {
                 return walkableCorners >= 3 || (walkableCorners == 2 && baseWalkable);
             }
 
-            // KaM Remake TileGoodForIronMine / TileGoodForGoldMine: a minable unrotated base tile, or ore
-            // on both top corners with roadable kinds on both bottom ones.
+            // A mine may stand on a tile whose unrotated picture is drawn as a mine site, whatever its
+            // corners say, or on a mountain foot by its corners.
             [[nodiscard]] bool isGoodForMine(TilePos t, data::MineKind mine) const {
                 const data::TileLook& tileLook = look(t);
                 const data::TileDefinition* base = tileDefinition(tileLook.baseTile);
@@ -897,18 +926,12 @@ namespace kr::content::detail {
                     tileLook.rotation % 4 == 0) {
                     return true;
                 }
-                const auto isOre = [iron](std::uint8_t kind) {
-                    return iron ? kind == kindNumber(sim::TerrainKind::Iron) ||
-                                      kind == kindNumber(sim::TerrainKind::IronMount)
-                                : kind == kindNumber(sim::TerrainKind::Gold) ||
-                                      kind == kindNumber(sim::TerrainKind::GoldMount);
+                const auto corner = [this, t](std::uint8_t c) {
+                    return static_cast<sim::TerrainKind>(cornerKind(t.x, t.y, c));
                 };
-                const auto isRoadable = [this](std::uint8_t kind) {
-                    const data::TileDefinition* kindBase = kindBaseTile(kind);
-                    return kindBase != nullptr && kindBase->roadable;
-                };
-                return isOre(cornerKind(t.x, t.y, 0)) && isOre(cornerKind(t.x, t.y, 1)) &&
-                       isRoadable(cornerKind(t.x, t.y, 2)) && isRoadable(cornerKind(t.x, t.y, 3));
+                const std::uint8_t sites = mineSiteFromCorners({corner(0), corner(1), corner(2), corner(3)},
+                                                               m_rules.kinds, m_rules.tiles);
+                return (sites & (iron ? sim::kMineSiteIron : sim::kMineSiteGold)) != 0;
             }
 
             // A house on the tile or one of its 8 neighbours (KaM Remake: no TileLock House in the 3 x 3).

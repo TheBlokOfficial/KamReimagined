@@ -233,9 +233,6 @@ namespace kr::game {
         // The selected house is a complete barracks of the local hand: its right click sets the rally point.
         [[nodiscard]] bool selectedOwnBarracks(const sim::World& world) const noexcept;
 
-        // The centre of the pixel under the pointer, in map-rect coordinates; nothing outside the map rect.
-        [[nodiscard]] static std::optional<render::ScreenPoint> mapPoint(platform::PointerPosition pointer,
-                                                                         const MapRect& map);
         [[nodiscard]] std::optional<render::TerrainPick> pickUnderPointer(platform::PointerPosition pointer,
                                                                           const sim::TerrainView& terrain,
                                                                           const MapRect& map) const;

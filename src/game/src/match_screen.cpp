@@ -26,9 +26,6 @@ namespace kr::game {
 
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
         constexpr std::uint32_t kGameStartedText = 568;
-        // While the map is dragged, KaM Remake keeps the pointer one pixel inside the window, "to fix jump
-        // viewport when drag-scrolling over the window border".
-        constexpr int kDragConfineInset = 1;
 
         // The editor's mode only shows with --terrain-editor; the hovered tile always does.
         std::string editStatus(const GameInput& input, const sim::TerrainView& terrain) {
@@ -47,12 +44,6 @@ namespace kr::game {
             return status + " | tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY) +
                    " | vertex " + std::to_string(hover->vertexX) + "," + std::to_string(hover->vertexY) +
                    " height " + std::to_string(height);
-        }
-
-        // Where the world goes in a framebuffer: the map view right of the 224 px panel. Without UI the world
-        // has the whole window. The panel is `scale` percent wide on screen; the world stays unscaled.
-        MapRect makeMapRect(platform::FramebufferSize framebuffer, bool hasUi, int scale) {
-            return hasUi ? mapRect(framebuffer, kPanelWidth * scale / 100) : mapRect(framebuffer);
         }
 
         // The local hand's script messages; none for a hand outside the world's players.

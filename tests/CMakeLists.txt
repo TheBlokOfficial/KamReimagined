@@ -193,6 +193,12 @@ catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
 
+kr_add_tests(gizmo
+    SOURCES
+        gizmo/registry_test.cpp
+        gizmo/passability_layer_test.cpp)
+target_compile_definitions(kr_gizmo_tests PRIVATE KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
+
 kr_add_tests(ui
     SOURCES
         ui/text_layout_test.cpp
@@ -330,6 +336,15 @@ add_dependencies(kr_content_tests kam_reimagined_data)
 # reconfigures or rebuilds the executable so test discovery runs again.
 file(GLOB kr_scenario_jsons CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/data/scenarios/*.json)
 set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DEPENDS "${kr_scenario_jsons}")
+
+kr_add_tests(mapdoc
+    SOURCES
+        mapdoc/brush_test.cpp
+        mapdoc/display_world_test.cpp)
+target_compile_definitions(kr_mapdoc_tests PRIVATE
+    KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+target_include_directories(kr_mapdoc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/content)
+add_dependencies(kr_mapdoc_tests kam_reimagined_data)
 
 kr_add_tests(server
     SOURCES

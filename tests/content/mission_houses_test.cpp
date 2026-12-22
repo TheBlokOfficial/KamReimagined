@@ -1,5 +1,6 @@
 #include "populate_failures_string.hpp"
 
+#include <kr/content/mine_sites.hpp>
 #include <kr/content/original_map.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/data/kam_tiles.hpp>
@@ -565,6 +566,106 @@ namespace {
         return static_cast<std::uint8_t>((height * 20 + 17) / 34);
     }
 
+}
+
+TEST_CASE("A mine site by corners: ore on both top corners, roadable kinds on both bottom ones",
+          "[content][mine]") {
+    // Each kind's base tile takes a road exactly when the kind does.
+    std::vector<kr::data::TileDefinition> tiles(512);
+    for (const kr::data::TerrainKindInfo& kind : kindTable().kinds) {
+        REQUIRE(kind.base.tileId < tiles.size());
+        tiles[kind.base.tileId].roadable = kind.roadable;
+    }
+    const auto count = static_cast<std::uint8_t>(kindTable().kinds.size());
+    using Kind = kr::sim::TerrainKind;
+    std::size_t wrong = 0;
+    for (std::uint8_t a = 0; a < count; ++a) {
+        for (std::uint8_t b = 0; b < count; ++b) {
+            for (std::uint8_t c = 0; c < count; ++c) {
+                for (std::uint8_t d = 0; d < count; ++d) {
+                    const bool ground = kindTable().kinds[c].roadable && kindTable().kinds[d].roadable;
+                    const auto top = [a, b](Kind plain, Kind mount) {
+                        return (Kind{a} == plain || Kind{a} == mount) &&
+                               (Kind{b} == plain || Kind{b} == mount);
+                    };
+                    std::uint8_t expected = 0;
+                    if (ground && top(Kind::Iron, Kind::IronMount)) {
+                        expected = kr::sim::kMineSiteIron;
+                    } else if (ground && top(Kind::Gold, Kind::GoldMount)) {
+                        expected = kr::sim::kMineSiteGold;
+                    }
+                    wrong += kr::content::mineSiteFromCorners({Kind{a}, Kind{b}, Kind{c}, Kind{d}},
+                                                              kindTable(), tiles) != expected
+                                 ? 1U
+                                 : 0U;
+                }
+            }
+        }
+    }
+    CHECK(wrong == 0);
+}
+
+TEST_CASE("Installed maps: mine sites away from minable pictures are the corner rule of the tile picture",
+          "[content][mine][kam][slow]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set");
+    }
+    const fs::path defines = fs::path(kamDir) / "data" / "defines";
+    const auto elements = kr::data::readMapElements(defines / "mapelem.dat");
+    REQUIRE(elements.ok());
+    const auto tiles = kr::data::readKamTiles(defines / "tiles.json", kindTable());
+    REQUIRE(tiles.ok());
+    const kr::content::MissionTerrainRules rules{objectRules(),     kindTable(),  tiles.tiles,
+                                                 elements.elements, houseTypes(), defaultColors(),
+                                                 nullptr,           nullptr};
+    const kr::data::MissionScript noCommands{.encoded = false, .commands = {}};
+
+    // The kind drawn in corner `corner` (clockwise from the top left): the first layer owning it, else the
+    // base picture. These are not always the map's vertex kinds.
+    const auto drawnKind = [&tiles](const kr::data::TileLook& look, std::uint8_t corner) {
+        for (const kr::data::TileLayerLook& layer : look.layers) {
+            if (layer.kind != 0 && (layer.corners & (1U << corner)) != 0) {
+                return static_cast<kr::sim::TerrainKind>(layer.kind);
+            }
+        }
+        return static_cast<kr::sim::TerrainKind>(
+            tiles.tiles.at(look.baseTile).cornerKinds[(corner + 4U - look.rotation) % 4U]);
+    };
+    std::size_t sites = 0;
+    std::size_t wrong = 0;
+    for (const char* folder : {"Campaigns", "Maps", "MapsMP"}) {
+        for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / folder)) {
+            if (!entry.is_regular_file() || entry.path().extension() != ".map") {
+                continue;
+            }
+            INFO(entry.path().string());
+            const auto map = kr::data::readMap(entry.path());
+            REQUIRE(map.ok());
+            if (map.file.vertexKinds.empty()) {
+                continue;
+            }
+            const auto result = loadOriginalMap(map.file, transitions(), noCommands, rules);
+            REQUIRE(result.ok());
+            const kr::sim::Terrain& terrain = result.map->terrain;
+            for (std::int32_t y = 0; y < terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                    const kr::data::TileLook& look = result.map->look.looks[terrain.tileIndex(x, y)];
+                    const kr::data::TileDefinition& base = tiles.tiles.at(look.baseTile);
+                    if (look.rotation % 4 == 0 && (base.ironMinable || base.goldMinable)) {
+                        continue;
+                    }
+                    const std::uint8_t expected = kr::content::mineSiteFromCorners(
+                        {drawnKind(look, 0), drawnKind(look, 1), drawnKind(look, 3), drawnKind(look, 2)},
+                        kindTable(), tiles.tiles);
+                    sites += terrain.mineSiteAt(x, y) != 0 ? 1U : 0U;
+                    wrong += terrain.mineSiteAt(x, y) != expected ? 1U : 0U;
+                }
+            }
+        }
+    }
+    CHECK(sites > 0);
+    CHECK(wrong == 0);
 }
 
 TEST_CASE("Campaign houses: placed, rejected and tiles made too steep without EnsureWalkable",

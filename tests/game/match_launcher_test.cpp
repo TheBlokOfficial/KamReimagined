@@ -72,6 +72,16 @@ TEST_CASE("The terrain editor needs a match no other machine is in", "[game][mat
     CHECK_FALSE(terrainEditorAllowed(false, false, 0, 1));
 }
 
+TEST_CASE("Debug layers need a developer build and a match no other machine is in",
+          "[game][match-launcher]") {
+    CHECK(gizmoAllowed(true, false, false, 0));
+    CHECK(gizmoAllowed(true, false, false, 1)); // a fresh solo lobby
+    CHECK_FALSE(gizmoAllowed(false, false, false, 0));
+    CHECK_FALSE(gizmoAllowed(true, true, false, 0)); // a player build
+    CHECK_FALSE(gizmoAllowed(true, false, true, 0)); // a guest
+    CHECK_FALSE(gizmoAllowed(true, false, false, 2));
+}
+
 TEST_CASE("A save template records how the match was started", "[game][match-launcher]") {
     TemplateInput input{.fingerprint = 11,
                         .mapName = "name",

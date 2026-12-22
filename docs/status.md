@@ -30,9 +30,9 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
-| Format mapy | [0055](decisions/0055-own-map-format.md) | 0/9 | w toku |
-| Nakładki | [0056](decisions/0056-gizmo-module.md) | 0/5 | |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 0/3 | w toku |
+| Format mapy | [0055](decisions/0055-own-map-format.md) | 2/9 | w toku |
+| Nakładki | [0056](decisions/0056-gizmo-module.md) | 2/6 | w toku |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 2/4 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 0/3 | |
@@ -48,14 +48,10 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S0 | Edytor: szkielet | Edytor pokazuje mapę: otwórz dowolną mapę albo nową, przesuwaj, przybliżaj | 1100/350 | w toku | 212 | |
-| F7 | Format mapy | Wspólna reguła miejsc na kopalnie | 250/100 | w toku | 212 | |
-| F1 | Format mapy | Zapis i odczyt mapy z samym terenem | 500/600 | | | |
-| S1 | Edytor: szkielet | Malowanie drzew i obiektów z cofaniem, pomiar przebudowy świata; po S0 i F1 | 1000/600 | | | |
-| F2 | Format mapy | Domy, jednostki, gracze i teksty w mapie, sprawdzanie poprawności; po F1 | 500/600 | | | |
-| G1 | Nakładki | Pierwsza nakładka widoczna w meczu (przechodniość); po S0, scalać po S1 | 1100/550 | | | |
+| S1b | Edytor: szkielet | Cofanie i ponawianie, pomiar przebudowy świata ([mapa](recon/mapdoc-recon/s1.md)) | 800/450 | w toku | 212 | |
+| F2 | Format mapy | Domy, jednostki, gracze i teksty w mapie, sprawdzanie poprawności; po F1 | 500/600 | w toku | 212 | |
 | F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach; po F2 | 700/300 | | | |
-| S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po S1 i F3a | 900/450 | | | |
+| S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po S1b i F3a | 900/450 | | | |
 | F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95; po F3a | 700/400 | | | |
 | F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany; po F3a | 500/200 | | | |
 | A1 | Edytor: teren | Pędzel rodzajów terenu; po S2 i F7 | 600/300 | | | |
@@ -68,10 +64,10 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po S2 i B3 | 500/350 | | | |
-| G2 | Nakładki | Panel włączania nakładek; po G1 | 500/180 | | | |
-| G3 | Nakładki | Siatka, wysokości, rodzaje, pozostałe warstwy terenu; po G1 | 600/400 | | | |
-| A4 | Nakładki | Warstwa stromości; po G1 | 250/80 | | | |
-| G4 | Nakładki | Nakładki na minimapie; po G1 | 350/80 | | | |
+| G2 | Nakładki | Panel włączania nakładek | 500/180 | w toku | 212 | |
+| G3 | Nakładki | Siatka, wysokości, rodzaje, pozostałe warstwy terenu | 600/400 | | | |
+| A4 | Nakładki | Warstwa stromości | 250/80 | | | |
+| G4 | Nakładki | Nakładki na minimapie | 350/80 | | | |
 | C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2, G2 i G4 | 500/200 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów; po F3a | 900/350 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu; po F5, czeka na decyzję właściciela | 500/250 | | | |

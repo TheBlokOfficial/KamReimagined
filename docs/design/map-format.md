@@ -79,8 +79,8 @@ All integers little-endian (`BinaryWriter`): `header(magic "KRML", formatVersion
 | Layer | Grid, bytes per cell | Content | Required |
 |---|---|---|---|
 | `height`, `kind` | vertex, 1 | as in `Terrain` | yes |
-| `ground` | vertex, 1 | kind left once the deposit is gone | added by F5 |
-| `target` | vertex, 1 | height once the stone is gone | added by F5 |
+| `ground` | vertex, 1 | ground kind under a mountain or deposit | added by F5 |
+| `target` | vertex, 1 | ground height under a mountain | added by F5 |
 | `object`, `overlay`, `deposit`, `tileBase`, `mineSite` | tile, 1 | as in `Terrain` | yes |
 | `look` | tile, 16 | `TileLook`: `u16` base, rotation, blending, 3 x (kind, mask, rotation, corners) | no |
 | `lookKinds` | vertex, 1 | `SavedTerrainLook::kindSnapshot` | with `look` |
@@ -194,16 +194,19 @@ name and must be dropped on a catalogue rescan. Maps are still copied between ma
 the last stone piece (`terrain_appearance.cpp:482-487`). Rejected: per tile (kinds are per vertex); a sparse list (saves
 little, more code).
 
-**Where they mean something.** `ground` and `target` are read only at vertices that touch a stone or coal tile.
-Elsewhere the values have no meaning in a match and no write maintains them, so F5 changes nothing in `setHeight`,
-`setKind`, roads or houses. The import, the generator and the editor's stroke write `ground = kind` and
-`target = height` there, so that equal maps give equal files.
+**What they mean in a map** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). `height` and `kind` are the visible surface. `ground` and `target` are the ground
+under it at every mountain, whether stone, coal, iron, gold or barren rock, so the height of the mountain itself is
+`height - target`. Where there is no mountain, `ground = kind` and `target = height`, so that equal maps give equal
+files. The generator makes the ground and the mountain apart and writes their sum as `height`.
+
+**What reads them in a match.** Only mining, at vertices that touch a stone or coal tile. No other write maintains
+them, so F5 changes nothing in `setHeight`, `setKind`, roads or houses.
 
 **Import of Remake maps (once, in `loadOriginalMap`).** One scratch run gives both arrays: mine all stone of a scratch
 `TerrainState` with today's `digStone`, rows from south to north, columns from west to east, each tile until spent.
 Then every vertex that touched a stone tile gets `ground` = scratch kind and `target` = scratch height; a vertex that
 touched coal and no stone gets `ground` = `Dirt`; elsewhere `ground = kind` and `target = height`. Iron and gold never
-change heights. The order matters, because up to four stone tiles share a vertex and the last one mined decides. F6
+change heights, and a Remake map does not say what lies under them or under barren rock. The order matters, because up to four stone tiles share a vertex and the last one mined decides. F6
 keeps this rule for the derivation when it changes mining. Every load of a Remake map pays for the run, so F5 measures
 the load time on the installed map with the most stone.
 

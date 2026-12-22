@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace kr::game {
 
@@ -75,6 +76,10 @@ namespace kr::game {
         // --terrain-editor: the terrain editor reacts to the mouse and keys (H / K, Q / E, buttons). Off, the
         // mouse and keys are free for the player's own UI.
         bool terrainEditor = false;
+        // --gizmo[=id,...]: debug layers over the match map, those of the listed ids on. A developer build
+        // only, and never with another machine in the match. The parser accepts only known ids.
+        bool gizmo = false;
+        std::vector<std::string> gizmoLayers;
         // Set by --map, --scenario, --map-seed and --map-size: the game starts that match at once instead of
         // opening the main menu. --seed and --frames alone leave the menu on.
         bool startMatch = false;
@@ -91,7 +96,7 @@ namespace kr::game {
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json>] "
-        "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] "
+        "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] [--gizmo[=id,...]] "
         "[--unlock-campaigns (dev/testing: all campaign missions selectable)] "
         "[--dev | --player (force developer or player mode of the menus)]";
 

@@ -218,3 +218,8 @@ editor.md.
 | G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 | G3 |
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
+
+**Notes for G3 and G4.** `MapDrawRenderer::upload` returns early on an empty field, so lines and marks are uploaded before
+that; `drawTop` runs after the tile outlines, and the zoom band joins the conditions for composing again. The minimap
+needs the same multiplayer gate, and `composeTile` blends every enabled layer, so G4 adds the filter by
+`LayerInfo::minimap`.
