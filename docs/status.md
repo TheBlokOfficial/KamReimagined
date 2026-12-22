@@ -33,9 +33,9 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 6/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
-| Edytor: teren | | 0/4 | |
+| Edytor: teren | | 1/4 | w toku |
 | Edytor: baza i gracze | | 0/3 | |
-| Edytor: menu i sprawdzanie | | 1/5 | w toku |
+| Edytor: menu i sprawdzanie | | 2/5 | w toku |
 
 ## Plasterki
 
@@ -48,9 +48,7 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze (8 przydatnych warstw, bez grup) | 600/300 | | | |
-| A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem | 650/380 | | | |
-| C4 | Edytor: menu i sprawdzanie | Wygląd lewego panelu: 2-3 warianty z oryginalnych grafik do wyboru; po C3b i A1 | 400/300 | | | |
+| C4 | Edytor: menu i sprawdzanie | Wygląd lewego panelu: 2-3 warianty z oryginalnych grafik do wyboru, od listy funkcji edytora ([projekt](design/editor-panel.md)) | 400/300 | | | |
 | B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty | 400/300 | | | |
 | C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis | 650/480 | | | |
 | F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia | 300/200 | | | |

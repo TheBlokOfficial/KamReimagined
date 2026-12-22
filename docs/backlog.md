@@ -50,6 +50,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - One ready slice (~1400/180): a per-tile road owner in sim and fog memory, with a save version bump. [map](recon/gameplay-gaps-recon/map.md)
   - Retires "roads without an owner" in #66; session 151 drew roads warm grey cobble (`assets_src/ui/minimap.json`) as the cheap fix.
 - **B-099** (2026-12-20) On launch the window shows a black frame before the loading screen; it should appear only once the textures for the loading screen or main menu are ready. Owner report, session 203. The window is shown before the loading page's textures exist; ready slice (~250/35). [map](recon/ui-pack-recon/map.md)
+- **B-106** (2026-12-22) Painted terrain: sand or water right against rock ends in a hard row of tiles, and a large painted rock shows a repeating tile grid (seen in the editor's Terrain page).
 
 ## Economy
 
