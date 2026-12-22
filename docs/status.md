@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
-| Format mapy | [0055](decisions/0055-own-map-format.md) | 6/9 | w toku |
+| Format mapy | [0055](decisions/0055-own-map-format.md) | 7/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 1/4 | w toku |
@@ -48,11 +48,10 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C4 | Edytor: menu i sprawdzanie | Wygląd lewego panelu: 2-3 warianty z oryginalnych grafik do wyboru, od listy funkcji edytora ([projekt](design/editor-panel.md)) | 400/300 | | | |
-| B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty | 400/300 | | | |
+| C4 | Edytor: menu i sprawdzanie | Lewy panel ([projekt](design/editor-panel.md)): najpierw makieta B4 (układ z B3 z oryginalnych części panelu meczu), po wyborze właściciela kod: gracze, zakładki, podzakładki, stopka, strona terenu | 700/500 | | | |
+| B3 | Edytor: baza i gracze | Strona graczy (dodawanie, usuwanie, drużyny i kolory są gotowe w dokumencie mapy); po C4 | 300/250 | | | |
 | C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis | 650/480 | | | |
-| F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia | 300/200 | | | |
-| A2 | Edytor: teren | Pędzle wysokości; po A1 | 300/300 | | | |
+| A2 | Edytor: teren | Strona wysokości (pędzle są gotowe); po C4 | 200/150 | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola; po B3 | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty; po A2 | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
@@ -73,4 +72,6 @@ powrocie do meczu, usuwanie `HandLeft` przy wznowieniu zapisu (`host`, `sim`), n
 cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i opcja `--editor` (`game`), nakładki
 (`gizmo`, `render`, `game`), wspólna reguła miejsc na kopalnie (`content`), nasze mapy w meczu, w lobby i na serwerze
 (`content`, `game`, `server`), grunt pod górami i zapis v95 (`sim`, `content`), ciche usuwanie domów, jednostek i pól (`sim`),
-zapis mapy i test z edytora (`mapdoc`, `game`).
+zapis mapy i test z edytora (`mapdoc`, `game`), bezpieczne nadpisywanie mapy, kopia mapy z Remake i zamknięte miejsca
+(`content`, `mapdoc`), pędzle rodzaju i wysokości, gracze w dokumencie mapy (`mapdoc`), minimapa, okienko warstw i strona
+terenu w edytorze (`game`, `gizmo`, `data`).

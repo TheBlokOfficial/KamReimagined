@@ -52,6 +52,9 @@ not the symptom) and why the fix removes that cause rather than covering it; the
 
 **Slice order.** First a thin end-to-end path visible in game, then slices that each deepen one part.
 
+**Look before code.** The look of a new or changed screen is settled on pictures composed from the game's sprites, which
+need no build; the owner picks one, and only then is it coded.
+
 **Risk audit.** There is no code review or `test-writer` per slice: the owner checks the game, and bugs go to a fix
 session. At the end of each phase or on request, a risk audit covers what the game does not show at once, from the
 marker in `## Audyt` of `status.md` to `main`: every `sim` state field saved and hashed, determinism hazards
