@@ -3,6 +3,7 @@
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/platform/input.hpp>
+#include <kr/render/map_draw_list.hpp>
 #include <kr/render/terrain_renderer.hpp>
 #include <kr/sim/direction.hpp>
 
@@ -47,10 +48,11 @@ namespace kr::game {
         virtual void release(EditorSession& session) = 0;
         // True when Ctrl or Shift with the wheel belongs to the tool, so the camera does not zoom then.
         [[nodiscard]] virtual bool takesWheel() const noexcept { return false; }
-        // The outline of what a press on `tile` would touch.
+        // Shows what a press on `tile` would touch: drawn over the map at once through `terrain`, or added
+        // to `overlay`, which the caller draws.
         virtual void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                                const render::TerrainCamera& camera, render::Viewport view,
-                                sim::TilePos tile) const = 0;
+                                const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                                render::MapDrawList& overlay) const = 0;
     };
 
 }

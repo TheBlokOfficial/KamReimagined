@@ -26,8 +26,8 @@ namespace kr::game {
         void release(EditorSession&) override {}
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
         [[nodiscard]] sim::TerrainKind kind() const noexcept { return m_kind; }
         void setKind(sim::TerrainKind kind) noexcept { m_kind = kind; }
@@ -61,8 +61,8 @@ namespace kr::game {
         void release(EditorSession&) override { m_held = false; }
         [[nodiscard]] bool takesWheel() const noexcept override { return true; }
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
         [[nodiscard]] const mapdoc::HeightBrush& brush() const noexcept { return m_brush; }
         void setMode(mapdoc::HeightMode mode) noexcept { m_brush.mode = mode; }
@@ -97,8 +97,8 @@ namespace kr::game {
         void leave() override { m_lastSample.reset(); }
         void release(EditorSession&) override {}
         void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view,
-                        sim::TilePos tile) const override;
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
 
     private:
         bool m_erase = false;

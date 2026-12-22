@@ -40,6 +40,12 @@ namespace kr::game {
         m_tree.control(m_background).tileY = true;
         m_page = menu::addFramedPage(m_tree);
         m_column.emplace(m_tree, m_context);
+        render::MapDrawRendererCreateResult cursor = render::MapDrawRenderer::create();
+        if (cursor.ok()) {
+            m_cursorRenderer = std::move(cursor.renderer);
+        } else {
+            context.log.log(core::LogLevel::Warning, "no brush outline or dots: {}", cursor.error);
+        }
         m_readout =
             m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin, 320, 20}, {}, ui::FontId::Outline);
         m_notice = m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin + 20, 320, 20},
@@ -539,7 +545,13 @@ namespace kr::game {
         m_column->drawOnTop(m_context.terrain, camera, view);
         const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
         if (tool != nullptr && m_hover && m_mapHovered) {
-            tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY});
+            m_cursorOverlay.clear();
+            tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY},
+                             m_cursorOverlay);
+            if (m_cursorRenderer) {
+                m_cursorRenderer->upload(m_cursorOverlay);
+                m_cursorRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());
+            }
         }
     }
 
