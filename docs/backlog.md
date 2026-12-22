@@ -55,6 +55,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Economy
 
+- **B-108** (2026-12-22) A sinking stone mountain more often leaves stone that no mason can stand beside. [ADR-0059](decisions/0059-mining-reveals-the-ground.md)
+  - In a sample of 32 maps and 3 mining orders: 64 stand tiles unwalkable with stone left, 25 before the rule. Nobody gets trapped.
+  - Whether later mining opens such places again is not checked. Keeping the last stand tile walkable would change the ADR.
 - **B-027** (2026-11-03) Passability relabel cost of tree growth.
   - A tree stage or felled tree that changes passability marks the tile dirty, and any dirty tile relabels walk connectivity over the whole map.
   - Measure on a 1024x1024 map with many trees before G3 adds fields to the same wheel.
