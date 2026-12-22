@@ -176,7 +176,8 @@ namespace kr::game {
         for (const data::TerrainKindInfo& kind : simData.data->terrainKinds.kinds) {
             kindWater.push_back(kind.water ? 1 : 0);
         }
-        content::MapPreviewRules previewRules = content::makeMapPreviewRules(*simData.data, colours.tiles);
+        content::MapPreviewRules previewRules =
+            content::makeMapPreviewRules(*simData.data, *importData.data, colours.tiles);
         StartupAssets assets{.sim = std::move(*simData.data),
                              .baseTiles = std::move(baseTiles),
                              .importData = std::move(*importData.data),

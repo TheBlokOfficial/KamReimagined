@@ -317,11 +317,9 @@ namespace kr::menu {
     // edited.
     void MapEditorPage::showPreview(ui::UiTree& tree, const content::MapEntry& entry) {
         tree.control(m_previewView).visible = false;
-        const data::MapReadResult map = data::readMap(entry.mapPath);
-        std::filesystem::path datPath = entry.mapPath;
-        datPath.replace_extension(".dat");
-        const data::MissionReadResult mission = data::readMission(datPath);
-        if (!map.ok() || !mission.ok()) {
+        const std::optional<content::MapPreviewSource> source =
+            content::readMapPreview(entry.mapPath, m_previewRules);
+        if (!source) {
             return;
         }
         std::vector<data::Rgb8> colors;
@@ -329,8 +327,8 @@ namespace kr::menu {
         for (std::size_t loc = 0; loc < locations.size(); ++loc) {
             colors.push_back(locationColor(locations[loc].color, loc, m_defaultColors, m_palette));
         }
-        content::MapPreview preview = content::renderMapPreview(map.file, mission.script.commands,
-                                                                m_previewRules, std::nullopt, colors, true);
+        content::MapPreview preview =
+            content::renderMapPreview(*source, m_previewRules, std::nullopt, colors, true);
         if (preview.image.rgba.empty()) {
             return;
         }

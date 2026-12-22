@@ -365,20 +365,12 @@ namespace kr::menu {
             return;
         }
         const content::MapEntry& entry = m_entries[static_cast<std::size_t>(m_selected)];
-        if (!m_previewMap || m_previewMapPath != entry.mapPath) {
-            m_previewMap.reset();
-            data::MapReadResult map = data::readMap(entry.mapPath);
-            if (!map.ok()) {
+        if (!m_previewSource || m_previewMapPath != entry.mapPath) {
+            m_previewSource = content::readMapPreview(entry.mapPath, m_previewRules);
+            if (!m_previewSource) {
                 return;
             }
-            m_previewMap = std::move(map.file);
             m_previewMapPath = entry.mapPath;
-        }
-        std::filesystem::path datPath = entry.mapPath;
-        datPath.replace_extension(".dat");
-        const data::MissionReadResult mission = data::readMission(datPath);
-        if (!mission.ok()) {
-            return;
         }
         // Remake replaces only the chosen hand's colour with the player's pick.
         const std::vector<content::LocationInfo>& locations = entry.locations.locations;
@@ -390,7 +382,7 @@ namespace kr::menu {
             colors[*hand] = *m_chosenColor;
         }
         content::MapPreview preview =
-            content::renderMapPreview(*m_previewMap, mission.script.commands, m_previewRules, *hand, colors);
+            content::renderMapPreview(*m_previewSource, m_previewRules, *hand, colors);
         if (preview.image.rgba.empty()) {
             return;
         }
