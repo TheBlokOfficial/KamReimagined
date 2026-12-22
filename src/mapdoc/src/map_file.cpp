@@ -71,6 +71,11 @@ namespace kr::mapdoc {
                 count = std::max(count, player + 1);
             }
         };
+        for (const std::uint8_t owner : map.terrain.roadOwners()) {
+            if (owner != sim::kRoadOwnerNone) {
+                need(owner);
+            }
+        }
         for (const content::MissionHouse& house : map.houses) {
             need(house.owner);
         }

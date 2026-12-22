@@ -67,6 +67,10 @@ namespace {
         }
         map.units.push_back(
             {.command = 9, .type = unit("wolf"), .owner = sim::kNatureOwner, .tile = {60, 8}});
+        for (std::uint8_t player = 0; player < 3; ++player) {
+            map.terrain.setTileOverlay(player, 50, sim::TileOverlay::Road);
+            map.terrain.setRoadOwner(player, 50, player);
+        }
         map.alliances = {{.hand = 0, .other = 2, .alliance = sim::Alliance::Ally},
                          {.hand = 2, .other = 0, .alliance = sim::Alliance::Ally},
                          {.hand = 0, .other = 1, .alliance = sim::Alliance::Enemy}};
@@ -148,6 +152,9 @@ TEST_CASE("Removing a middle player leaves a valid map with the later players mo
     REQUIRE(document.playerCount() == 2);
     CHECK(document.player(1) == third);
     CHECK(data.meta.defaultHuman == 0);
+    CHECK(data.map.terrain.roadOwnerAt(0, 50) == 0);
+    CHECK(data.map.terrain.roadOwnerAt(1, 50) == sim::kRoadOwnerNone);
+    CHECK(data.map.terrain.roadOwnerAt(2, 50) == 1);
     REQUIRE(data.map.houses.size() == 2);
     CHECK(data.map.houses[1].owner == 1);
     CHECK(data.map.units.size() == 3);

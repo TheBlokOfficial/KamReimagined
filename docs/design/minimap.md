@@ -49,7 +49,7 @@ view (Remake shows it like visible terrain under static fog; we follow our main 
 | # | Object | Shown when | Colour |
 |---|---|---|---|
 | 1 | Animal | on a visible tile | its minimap colour from the data file (Remake's 8-entry table) |
-| 2 | Road | tile explored, from the seen tile | one neutral colour from the data file, distinct from the grey player colours |
+| 2 | Road | tile explored, from the seen tile | owner's colour; without a known owner one neutral colour from the data file, distinct from the grey player colours |
 | 3 | Unit (citizen or warrior), not an animal, not inside a house | own and allied always, enemy on a visible tile | owner's colour |
 | 4 | House | as the main view shows it: own always; others live where the hand sees them, from `seenHouses` memory otherwise; in classic fog (`seenHouses` empty) live on explored tiles | owner's colour over its footprint |
 

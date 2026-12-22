@@ -12,6 +12,20 @@ namespace kr::mapdoc {
     namespace {
 
         // Drops every rule of or about a player for whom `gone` holds.
+        // Passes every road owner of the map through `change`, as undoable tile writes.
+        template <typename Edit> void rewriteRoadOwners(Stroke& stroke, const Edit& change) {
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            for (std::int32_t y = 0; y < terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                    if (terrain.roadOwnerAt(x, y) != sim::kRoadOwnerNone) {
+                        TileState state = stroke.tile(x, y);
+                        change(state.roadOwner);
+                        stroke.setTile(x, y, state);
+                    }
+                }
+            }
+        }
+
         template <typename Gone> void dropRules(content::OriginalMap& map, const Gone& gone) {
             std::erase_if(map.alliances, [&](const content::MissionAlliance& alliance) {
                 return gone(alliance.hand) || gone(alliance.other);
@@ -146,6 +160,11 @@ namespace kr::mapdoc {
         const auto player = static_cast<std::uint8_t>(count);
         content::OriginalMap& map = m_data->map;
         dropRules(map, [player](std::uint8_t hand) { return hand == player; });
+        rewriteRoadOwners(*this, [player](std::uint8_t& owner) {
+            if (owner == player) {
+                owner = sim::kRoadOwnerNone;
+            }
+        });
 
         const auto defaults = content::defaultPlayerColors(m_rules->import);
         const std::span<const data::Rgb8> used(map.playerColors.data(), count);
@@ -206,6 +225,13 @@ namespace kr::mapdoc {
                 --hand;
             }
         };
+        rewriteRoadOwners(*this, [&](std::uint8_t& owner) {
+            if (owner == player || owner >= count) {
+                owner = sim::kRoadOwnerNone;
+            } else {
+                moveDown(owner);
+            }
+        });
         for (content::MissionHouse& house : map.houses) {
             moveDown(house.owner);
         }

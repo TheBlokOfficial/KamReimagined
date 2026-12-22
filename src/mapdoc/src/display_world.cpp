@@ -277,6 +277,7 @@ namespace kr::mapdoc {
                 target.setMineSite(x, y, source.mineSiteAt(x, y));
                 target.setDeposit(x, y, source.depositAt(x, y));
                 target.setOverlay(x, y, source.overlayAt(x, y));
+                target.setRoadOwner(x, y, source.roadOwnerAt(x, y));
                 // A field's growth stage writes its own object.
                 if (!m_world->fieldAt({x, y})) {
                     target.setTreeObject(x, y, source.objectAt(x, y));

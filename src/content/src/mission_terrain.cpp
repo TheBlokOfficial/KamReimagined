@@ -139,8 +139,9 @@ namespace kr::content::detail {
                 for (std::size_t number = 0; number < script.commands.size(); ++number) {
                     apply(script.commands[number], static_cast<std::uint32_t>(number));
                 }
-                for (const std::vector<TilePos>& roads : m_roadsByHand) {
-                    layRoads(roads);
+                for (std::size_t hand = 0; hand < m_roadsByHand.size(); ++hand) {
+                    const std::vector<TilePos>& roads = m_roadsByHand[hand];
+                    layRoads(roads, static_cast<std::uint8_t>(hand));
                     for (const TilePos tile : roads) {
                         flatten(tile);
                     }
@@ -574,6 +575,7 @@ namespace kr::content::detail {
                 for (const PlanTile& p : tiles) {
                     if (p.kind == data::HousePlanTile::Entrance) {
                         m_terrain.setTileOverlay(p.tile.x, p.tile.y, sim::TileOverlay::Road);
+                        m_terrain.setRoadOwner(p.tile.x, p.tile.y, static_cast<std::uint8_t>(*m_hand));
                     }
                     removeObject(p.tile.x, p.tile.y); // every object, trees too
                 }
@@ -858,9 +860,10 @@ namespace kr::content::detail {
             }
 
             // TKMTerrain.SetRoads + RemoveObjectsKilledByRoad, tile by tile in list order.
-            void layRoads(const std::vector<TilePos>& roads) {
+            void layRoads(const std::vector<TilePos>& roads, std::uint8_t owner) {
                 for (const TilePos t : roads) {
                     m_terrain.setTileOverlay(t.x, t.y, sim::TileOverlay::Road);
+                    m_terrain.setRoadOwner(t.x, t.y, owner);
                     if (isWineOrCorn(m_terrain.objectAt(t.x, t.y))) {
                         removeObject(t.x, t.y); // the field's base tile stays under the road
                     }

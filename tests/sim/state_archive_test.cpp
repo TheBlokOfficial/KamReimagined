@@ -64,6 +64,7 @@ namespace {
         writer.writeBytes(vertexBytes); // target
         writer.writeBytes(std::vector<std::byte>{std::byte{255}});
         writer.writeBytes(std::vector<std::byte>{std::byte{overlay}});
+        writer.writeBytes(std::vector<std::byte>{std::byte{255}}); // road owner: none
         writer.writeBytes(std::vector<std::byte>{std::byte{lock}});
         writer.writeBytes(std::vector<std::byte>{std::byte{tileBase}});
         writer.writeBytes(std::vector<std::byte>{std::byte{ore}});
