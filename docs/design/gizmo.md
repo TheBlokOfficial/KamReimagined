@@ -223,3 +223,6 @@ editor.md.
 that; `drawTop` runs after the tile outlines, and the zoom band joins the conditions for composing again. The minimap
 needs the same multiplayer gate, and `composeTile` blends every enabled layer, so G4 adds the filter by
 `LayerInfo::minimap`.
+
+**Notes for C3.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
+`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box.
