@@ -83,6 +83,22 @@ TEST_CASE("renderMapPreview: one opaque pixel per tile, unrevealed tiles black",
               .image.rgba.empty());
 }
 
+TEST_CASE("playerStandIn: the storehouse, else the first house, else the first unit", "[content][maps]") {
+    kr::content::OriginalMap map{kr::sim::Terrain(10, 10), {}, {}, {}, {}, {}, {}, {}, {}, {}};
+    kr::data::HouseTypeTable houses;
+    houses.types.resize(2);
+    houses.types[1].scriptId = 11; // the storehouse
+    CHECK_FALSE(kr::content::playerStandIn(map, houses, 0).has_value());
+
+    map.units.push_back({.owner = 1, .tile = {1, 1}});
+    map.units.push_back({.owner = 0, .tile = {2, 2}});
+    CHECK(kr::content::playerStandIn(map, houses, 0) == kr::sim::TilePos{2, 2});
+    map.houses.push_back({.type = 0, .owner = 0, .x = 3, .y = 3});
+    CHECK(kr::content::playerStandIn(map, houses, 0) == kr::sim::TilePos{3, 3});
+    map.houses.push_back({.type = 1, .owner = 0, .x = 4, .y = 4});
+    CHECK(kr::content::playerStandIn(map, houses, 0) == kr::sim::TilePos{4, 4});
+}
+
 TEST_CASE("renderMapPreview: terrain light, owners and sepia as KaM Remake", "[content][maps]") {
     auto map = flatMap(4, 3);
     map.tiles[1].height = 22; // vertex (1, 0): tile (1, 0) lit +64, tile (2, 0) has it as west neighbour

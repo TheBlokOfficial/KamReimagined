@@ -431,7 +431,9 @@ owner as the local hand); their controls edit the document (stock, inputs, recru
 delete) instead of sending commands. The minimap draws the display world with fog off. The players' starts are marked
 only while the Players page is open: on the minimap by the lobby's numbered circles in the players' colours with the
 lines that join a team, computer-only players too, and on the map by the game's small grey house (GUI sprite 391), which
-also follows the pointer while a start is being set.
+also follows the pointer while a start is being set. On the minimap a player without a start has their number where
+their storehouse, else their first house, else their first unit or group stands, as on the lobby's preview; one who
+owns nothing has none.
 
 ### The floating box
 
