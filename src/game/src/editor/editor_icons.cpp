@@ -15,8 +15,7 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::array<std::string_view, static_cast<std::size_t>(EditorIcon::Count)> kFiles{
-            "object_20", "plus_16"};
+        constexpr std::array<std::string_view, static_cast<std::size_t>(EditorIcon::Count)> kFiles{"plus_16"};
 
         constexpr std::array<int, 3> kFace{250, 250, 244};
         constexpr std::array<int, 3> kShadow{20, 16, 10};

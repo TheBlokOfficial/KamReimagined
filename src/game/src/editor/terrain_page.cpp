@@ -1,7 +1,5 @@
 #include "terrain_page.hpp"
 
-#include "editor_icons.hpp"
-
 #include <kr/data/own_texts.hpp>
 #include <kr/ui/panel_kit.hpp>
 
@@ -30,18 +28,20 @@ namespace kr::game {
         constexpr std::uint32_t kRoughenText = 386;    // "Unequalize (left click) / Flatten (right click)"
 
         // The sub-tabs, in Tool's order: their pictures, names and titles.
-        constexpr int kToolCount = 5;
-        // GUI.rxx sprites: the brushes, the elevation, the gold ore and the objects (a tree). The last
-        // sub-tab, the objects, has no picture in the original and takes the editor's own.
-        constexpr std::array<std::int32_t, kToolCount - 1> kToolSprites{383, 388, 355, 385};
+        constexpr int kTwoTitleLines = 40;
+        constexpr int kToolCount = 3;
+        // GUI.rxx sprites: the brushes, the elevation and a tree for the objects.
+        constexpr std::array<std::int32_t, kToolCount> kToolSprites{383, 388, 385};
+        // The sub-tabs take the size and columns of the main tabs.
+        constexpr int kToolStep = 46;
+        constexpr int kToolWidth = 42;
+        constexpr int kToolHeight = 36;
         constexpr std::int32_t kCircleSprite = 592;
         constexpr std::int32_t kSquareSprite = 593;
         constexpr std::array<std::uint32_t, kToolCount> kToolHints{
-            data::kTextEditorToolGround, data::kTextEditorHeight, data::kTextEditorToolDeposits,
-            data::kTextEditorToolTrees, data::kTextEditorToolObjects};
+            data::kTextEditorToolGround, data::kTextEditorHeight, data::kTextEditorToolObjects};
         constexpr std::array<std::uint32_t, kToolCount> kToolTitles{
-            data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleDeposits,
-            data::kTextEditorTitleTrees, data::kTextEditorTitleObjects};
+            data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects};
         // From the content's top: the brush size with the shape, then the swatches.
         constexpr int kSliderWidth = 105;
         constexpr int kSliderHeight = 40; // with its caption
@@ -55,7 +55,7 @@ namespace kr::game {
         constexpr int kSwatchColumns = 5;
         constexpr int kSwatchStep = 36;
         constexpr int kSwatchX = 1; // centres the grid in the column
-        constexpr int kSwatchRows = 6;
+        constexpr int kSwatchRows = 7;
         // The height tool's controls under the brush; the radio rows are in HeightMode's order, Raise and
         // Lower sharing the first.
         constexpr int kSlopeY = 46;
@@ -69,8 +69,8 @@ namespace kr::game {
         constexpr std::int32_t kSpeedWheelStep = 5; // height units a second for a notch with Shift
 
         using Kind = sim::TerrainKind;
-        // The kinds offered, a family to a row and `Custom` ending a row early. Ores and coal are deposits,
-        // not ground to paint.
+        // The kinds offered, a family to a row and `Custom` ending a row early. The last row is what lies
+        // in the ground to be mined besides stone.
         constexpr std::array<std::array<Kind, kSwatchColumns>, kSwatchRows> kPalette{{
             {Kind::Grass, Kind::Moss, Kind::PaleGrass},
             {Kind::CoastSand, Kind::Sand, Kind::GrassSand1, Kind::GrassSand2, Kind::GrassSand3},
@@ -78,6 +78,7 @@ namespace kr::game {
             {Kind::Water, Kind::FastWater, Kind::GrassyWater, Kind::Swamp},
             {Kind::SnowOnGrass, Kind::SnowOnDirt, Kind::Snow, Kind::DeepSnow, Kind::Ice},
             {Kind::Stone, Kind::Abyss, Kind::Lava},
+            {Kind::Coal, Kind::Iron, Kind::Gold},
         }};
 
         bool isOffered(Kind kind) noexcept {
@@ -258,18 +259,17 @@ namespace kr::game {
                         kTreeArea.radius * kPoint + kHalfTile);
     }
 
-    TerrainPage::TerrainPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
-        const data::LocalizedTexts& texts = context.ui.texts();
+    TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_noToolTitle = texts.text(kTitleText);
         m_title = addTitle(tree, m_noToolTitle);
+        // With no tool in hand the page is empty, so a title too long for a line may take two.
+        tree.control(m_title).wrap = true;
+        tree.control(m_title).box.height = kTwoTitleLines;
         for (int i = 0; i < kToolCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
-            const render::UiSpriteId icon = index < kToolSprites.size()
-                                                ? tree.gui(kToolSprites[index])
-                                                : editorIcon(tree, EditorIcon::Object);
-            m_toolButtons[index] = tree.addButton({i * ui::kSidePageIconStepX, kSubTabStep - kContentStep,
-                                                   ui::kSidePageIconSize, kSubTabHeight},
-                                                  icon, root());
+            m_toolButtons[index] =
+                tree.addButton({i * kToolStep, kSubTabStep - kContentStep, kToolWidth, kToolHeight},
+                               tree.gui(kToolSprites[index]), root());
             tree.control(m_toolButtons[index]).hint = texts.text(kToolHints[index]);
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }
@@ -315,6 +315,7 @@ namespace kr::game {
         tree.control(m_slope).hint = texts.text(kSlopeText);
         m_speed = addSlider(kSpeedY, mapdoc::kMaxHeightSpeed, texts.text(kSpeedText));
         m_modes = tree.addRadioGroup({0, kModesY, ui::kSidePageWidth, kModesHeight}, m_heightControls);
+        tree.control(m_modes).wrap = true;
         tree.setRadioItems(m_modes,
                            {texts.text(data::kTextEditorRaiseLower), texts.text(data::kTextEditorFlatten),
                             texts.text(data::kTextEditorSmooth), texts.text(data::kTextEditorFixedHeight)});
@@ -330,13 +331,10 @@ namespace kr::game {
         switch (m_chosen) {
         case Tool::Kind:
             return &m_kinds;
-        case Tool::Trees:
-            return &m_trees;
         case Tool::Height:
             return &m_heights;
-        case Tool::Deposit:
         case Tool::Object:
-            break;
+            return &m_trees;
         }
         return nullptr;
     }

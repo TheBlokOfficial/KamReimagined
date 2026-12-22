@@ -1,7 +1,6 @@
 kr_add_module(mapdoc
         DEPS core data sim content
         SOURCES
-        src/brush_deposit.cpp
         src/brush_height.cpp
         src/brush_kind.cpp
         src/brush_objects.cpp

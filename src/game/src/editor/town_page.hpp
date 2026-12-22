@@ -3,12 +3,14 @@
 #include "editor_context.hpp"
 #include "editor_page.hpp"
 
+#include <kr/data/localized_texts.hpp>
+
 namespace kr::game {
 
     // The Town tab: the Houses and Units sub-tabs over an empty body, with a title over Units only.
     class TownPage final : public EditorPage {
     public:
-        TownPage(ui::UiTree& tree, const EditorContext& context);
+        TownPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
         [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
         void handle(const ui::UiUpdate& update, const platform::Input& input,

@@ -23,9 +23,8 @@ namespace kr::game {
 
     }
 
-    EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const EditorContext& context)
-        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), context.ui.texts()) {
-        const data::LocalizedTexts& texts = context.ui.texts();
+    EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts)
+        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts) {
         const auto addLine = [&](int y, int height, std::string text, ui::FontId font) {
             const ui::ControlId line = tree.addLabel({0, y, ui::kSidePageWidth, height}, std::move(text),
                                                      font, root(), ui::TextAlign::Center);

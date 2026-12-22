@@ -3,6 +3,7 @@
 #include "editor_context.hpp"
 #include "editor_page.hpp"
 
+#include <kr/data/localized_texts.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
@@ -108,7 +109,7 @@ namespace kr::game {
 
     class TerrainPage final : public EditorPage {
     public:
-        TerrainPage(ui::UiTree& tree, const EditorContext& context);
+        TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
@@ -119,7 +120,7 @@ namespace kr::game {
 
     private:
         // The sub-tabs, left to right.
-        enum class Tool : std::uint8_t { Kind, Height, Deposit, Trees, Object };
+        enum class Tool : std::uint8_t { Kind, Height, Object };
 
         struct Swatch {
             sim::TerrainKind kind = sim::TerrainKind::Grass;
@@ -132,8 +133,8 @@ namespace kr::game {
         Tool m_chosen = Tool::Kind;
         bool m_inHand = true; // false once the player put the tool away, so a click on the map selects
         ui::ControlId m_title = ui::kNoControl;
-        std::array<ui::ControlId, 5> m_toolButtons{};
-        std::array<std::string, 5> m_toolTitles;
+        std::array<ui::ControlId, 3> m_toolButtons{};
+        std::array<std::string, 3> m_toolTitles;
         std::string m_noToolTitle;
         ui::ControlId m_brushControls = ui::kNoControl; // size and shape, for every tool that has them
         ui::ControlId m_size = ui::kNoControl;

@@ -90,15 +90,15 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 | Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, GUI sprites 381, 589, 392, 442; the match's tabs (`kTab*`) |
 | Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
 
-Titles: "Malowanie", "Wysokość", "Złoża", "Drzewa", "Obiekty", "Jednostki", "Gracz N", "Menu". On Town with houses
-the title is the chosen house's name, as in the match.
+Titles: "Malowanie", "Wysokość", "Obiekty", "Jednostki", "Ustawienia gracza" (also the Players tab's hint), "Menu".
+On Town with houses the title is the chosen house's name, as in the match.
 The title never stands between the tabs and the sub-tabs, because there it separates the two rows.
 
 ## Sub-tabs
 
 | Row | x | y | w x h | Style |
 |---|---|---|---|---|
-| Terrain: kind, height, deposit, tree, object | 9 + 37i | T+40 | 32x26 | stone; GUI sprites 383, 388, 355, 385, own icon `object` |
+| Terrain: painting, height, objects | 9 + 46i | T+40 | 42x36, as the tabs | stone; GUI sprites 383, 388, 385 |
 | Town: "Domy", "Jednostki" | 9, 101 | T+40 | 88x26 | stone, Grey caption |
 
 Players and Menu have none.
@@ -113,10 +113,17 @@ Players and Menu have none.
 - An opened map may have up to 27 players; all are shown, from 25 in a fourth row.
 - **Remove** (decided by the owner, 2026-12-22): removes the player together with their houses and units in one undo
   step; roads and fields stay. Later players move down by one with their content and colour, because every entry of the
-  map's location list is a place in the menu and the lobby, so there are never gaps. The line under the button states how
-  many houses and units go (omitted when they own none). Disabled when one player is left. The selection moves to the
+  map's location list is a place in the menu and the lobby, so there are never gaps. The button's hint states how many
+  houses and units go (none when they own none). Disabled when one player is left. The selection moves to the
   previous player, or stays on the first.
 - TODO: what the Players and Town pages show on a new map, which has no players until the plus is pressed.
+
+## Content box
+
+Every page lives in one box, x 9 to 189, the width of the buttons, with the same margin on both sides. Positions are
+relative to it. No widget leaves it and no caption leaves its widget, in any language: checkboxes, radio lists and
+running text wrap, a caption is shortened where the wrapped form looks clumsy, and a map name is cut.
+`tests/game/editor_layout_kam_remake_test.cpp` checks the pages against the installed fonts.
 
 ## Page bodies
 
@@ -131,17 +138,15 @@ page uses.
 | | circle, square | 120, 157 | 8 | 32x32 | flat field, GUI sprites 592, 593 |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..150, default 40 | 9 | 92 | 180x40 | |
-| | radio "Podnieś / obniż", "Pofałduj / wyrównaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | the hint names what the buttons do in the row under the mouse; the last two rows have none |
+| | radio "Podnieś / obniż", "Pofałduj/równaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | the hint names what the buttons do in the row under the mouse; the last two rows have none |
 | | track bar "Poziom" 0..255 | 9 | 228 | 180x40 | disabled unless the last mode |
 
 | Page | Rows below the brush |
 |---|---|
-| Kind | [ground swatches](#ground-swatches) |
-| Deposit | radio list "Kamień", "Węgiel", "Żelazo", "Złoto", "Ryby" at 46 (100 high); track bar "Ilość" (stage) at 152 |
-| Tree | none; no density control in the first release |
-| Object | flat 32x32 grid from 46, 5 columns, up to 6 rows, then paged; the first cell is "erase" |
+| Painting | [ground swatches](#ground-swatches) |
+| Objects | the tree brush, with no control; no density control in the first release. Planned: a flat 32x32 grid from 46, 5 columns, up to 6 rows, then paged; the first cell is "erase" |
 
-TODO: which objects the Object grid offers and their pictures.
+The Objects page has no brush size. TODO: which objects its grid offers and their pictures.
 
 ### Ground swatches
 
@@ -150,8 +155,11 @@ Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: gr
 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14; other (Inne) 19, 22,
 29. Alt+click on the map picks a kind.
 
-All 24 kinds stand at once (ends 260): one family per row r, x 10 + 36i, y 46 + 36r, with no captions. A kind's name is
-the hint over its swatch.
+All 24 kinds and three ores stand at once (ends 296): one family per row r, x 10 + 36i, y 46 + 36r, with no captions.
+The last row is coal, iron ore and gold ore; stone is among the kinds. Stone and the three ores lay their deposit with
+the ground, with the brush, preview and undo of any kind. The amount in a tile is fixed by the tile, drawn from the mix
+of the original's terrain brush (stone stages 2 to 5; coal, iron and gold 1 to 5, mostly 3 and 4). A name is the hint
+over its swatch.
 Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
 
 ### Town
@@ -162,15 +170,14 @@ icons are at +22, the road, field, vineyard and erase row at +60, the house grid
 **Units:** not designed. Remake's page needs about 390 px, more than there is, so it needs its own design (scrolling, or
 fewer things at once).
 
-### Players (ends 310)
+### Players (ends 289)
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
 | Checkboxes "Człowiek", "Komputer" | 9 | 0; 22 | | |
 | "Drużyna"; fields -, 1, 2, 3, 4 | 9; 9 + 37i | 46; 66 | 32x32 | flat field, Grey caption; the house grid's columns |
-| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; 8 + 23c | 106; 126 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
-| "Ustaw start (x, y)"; "Usuń gracza N" | 9 | 223; 259 | 180x30 | stone, Metal; the match's menu buttons |
-| "także 6 domów, 14 ludzi" (Grey, centred) | 9 | 294 | 180x16 | |
+| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 106; 126 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
+| "Ustaw start"; "Usuń gracza" | 9 | 223; 259 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
 
 TODO: the control for the default human has no place yet.
 
@@ -202,21 +209,21 @@ three rows of players (T = 267) the content of a page with sub-tabs starts at 37
 
 ## Icons
 
-The sprites named above are the game's (GUI.rxx). Two have no original and are the editor's own, monochrome, white with
-alpha, in `assets_src/ui/icons/`: `object_20` (broken trunk and rock) and `plus_16` (add a player). Their shapes are own
-drawings or follow Phosphor Icons 2.1.1, fill weight (MIT), with pixels drawn anew; the notice ships with them. Files are
+The sprites named above are the game's (GUI.rxx). One has no original and is the editor's own, monochrome, white with
+alpha, in `assets_src/ui/icons/`: `plus_16` (add a player). Its shape is an own
+drawing or follows Phosphor Icons 2.1.1, fill weight (MIT), with pixels drawn anew; the notice ships with them. Files are
 named `<name>_<size>.png`.
 
 ## Known weaknesses
 
 - With 8 or more players the full-brightness squares are the loudest thing on the panel.
 - Short pages leave bare stone below the content, as in the match.
-- The object icon is the one monochrome picture among the game's sprites; the team fields are not a control the match has.
+- The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - The Units page does not fit at window height 768.
-- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Kind, Height and Players pages up to
-  18 px into the foot at 768.
-- Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units, Deposit, Tree, Object and Menu pages.
+- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Painting, Height and Players pages into
+  the foot at 768; with 17 to 24 players the Painting page's last row reaches 17 px into it.
+- Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units, Objects and Menu pages.
 
 ## Rejected
 

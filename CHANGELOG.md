@@ -5,6 +5,10 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor's Terrain tab has three sub-tabs, as large as the tabs: Painting, Height and Objects, where trees are planted.
+- The map editor paints coal, iron ore and gold ore beside the ground kinds, and painted stone and ores can be mined.
+- The map editor's Players page is headed "Player settings", its start and remove buttons are shorter and say the details in their hints.
+- No text of the map editor's panel runs past the column's margin.
 - In the map editor, painting terrain shows under the mouse the ground a click would lay, in the brush's shape and size, instead of an outline.
 - The map editor's ground painting page is called "Painting".
 - The map editor's panel looks like the match panel: the game's own pictures on its tabs and buttons, the same pressed tab, thin outlines round player squares, shorter page titles and a bevel round each ground swatch.

@@ -4,6 +4,8 @@
 #include "editor_page.hpp"
 #include "name_entry.hpp"
 
+#include <kr/data/localized_texts.hpp>
+
 #include <array>
 #include <optional>
 #include <string>
@@ -15,7 +17,7 @@ namespace kr::game {
     // name to save under, or whether unsaved changes may be lost.
     class EditorMenuPage final : public EditorPage {
     public:
-        EditorMenuPage(ui::UiTree& tree, const EditorContext& context);
+        EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
