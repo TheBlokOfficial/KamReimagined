@@ -57,6 +57,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-111** (2026-12-22) The flag of the selected group or house in the side panel waves in real time, so it ignores game speed and pause; compare with the reference.
 - **B-112** (2026-12-22) A map may have 24 players and the lobby has 12 places; a player added in the editor has no computer settings, so nobody plays it in a test match until phase 12.
 - **B-113** (2026-12-22) A match started with `--map` gives the human the map's default player even where every player is a computer, so it is no longer a run of computers only; phase 12 tournaments need a way to ask for one.
+- **B-114** (2026-12-22) Imported Remake maps keep ground the editor's brush cannot repaint cleanly: about 11 % of vertices (335 of 414 maps) are `Custom`, and a tile with such a corner keeps its saved picture when its neighbour is painted. Four in five could take their kind from the pictures around them, but hand-placed and special tiles (waterfalls, bridges) must keep theirs, so first measure where the computed picture equals the saved one.
 
 ## Economy
 
