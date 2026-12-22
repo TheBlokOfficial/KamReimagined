@@ -52,8 +52,15 @@ namespace kr::mapdoc {
         }
         const sim::Terrain& source = document.map.terrain;
         sim::TerrainState& target = m_world->terrainState();
-        // A vertex is a corner of the four tiles around it.
         const sim::VertexRect& rect = change.terrain.rect;
+        // Before the tiles, because a kind write clears their base override and mine sites.
+        for (std::int32_t y = rect.y0; y < rect.y1; ++y) {
+            for (std::int32_t x = rect.x0; x < rect.x1; ++x) {
+                target.setHeight(x, y, source.heightAt(x, y));
+                target.setKind(x, y, source.kindAt(x, y));
+            }
+        }
+        // A vertex is a corner of the four tiles around it.
         const std::int32_t x0 = std::max(rect.x0 - 1, 0);
         const std::int32_t y0 = std::max(rect.y0 - 1, 0);
         const std::int32_t x1 = std::min(rect.x1, source.width());

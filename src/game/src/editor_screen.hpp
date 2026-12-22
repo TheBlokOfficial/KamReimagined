@@ -73,6 +73,7 @@ namespace kr::game {
         // Moves the camera and picks the tile under the pointer.
         void updateView(float seconds);
         // Starts, continues and ends the stroke of a mouse drag.
+        void updateHistory(const platform::Input& input);
         void updatePaint(const platform::Input& input, std::int32_t elapsedMs);
         // Shows what the document changed.
         void applyChange(const mapdoc::Change& change);
