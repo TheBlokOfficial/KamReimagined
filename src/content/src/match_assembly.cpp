@@ -12,12 +12,13 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kr::content {
 
     namespace {
 
-        // The hands of a lobby start, read from the slots and the map's .dat (KaM Remake's playerEnabled).
+        // The hands of a lobby start, read from the slots and the map's locations.
         struct LobbyHands {
             std::array<bool, kMaxPlayers> enabled{};
             std::array<bool, kMaxPlayers>
@@ -29,17 +30,9 @@ namespace kr::content {
         // A Human slot's location plays; so does every location only a computer can take, as Remake keeps
         // those in every lobby start (coop maps). Open and Closed locations play no hand. A slot naming a
         // location the map does not have, one a human cannot take, or a location twice is an error.
-        LobbyHands readLobbyHands(const MatchRequest& request,
-                                  std::span<const data::MissionCommand> commands) {
+        LobbyHands readLobbyHands(const MatchRequest& request, std::span<const LocationInfo> locations) {
             LobbyHands hands;
-            int locCount = 0;
-            const auto maxPlayer = std::ranges::find_if(commands, [](const data::MissionCommand& command) {
-                return command.name == "SET_MAX_PLAYER";
-            });
-            if (maxPlayer != commands.end()) {
-                locCount = std::clamp(maxPlayer->param(0).value_or(0), 0, static_cast<int>(kMaxPlayers));
-            }
-            const MapLocations locations = readMapLocations(commands, locCount);
+            const int locCount = static_cast<int>(std::min(locations.size(), kMaxPlayers));
             std::array<bool, kMaxPlayers> taken{};
             std::optional<std::uint8_t> firstHuman;
             bool requestedIsHuman = false;
@@ -49,7 +42,7 @@ namespace kr::content {
                     hands.error = where + " is not on the map (" + std::to_string(locCount) + " locations)";
                     return hands;
                 }
-                if (!locations.locations[slot.location].canBeHuman) {
+                if (!locations[slot.location].canBeHuman) {
                     hands.error = where + " cannot be taken by a player";
                     return hands;
                 }
@@ -70,7 +63,7 @@ namespace kr::content {
             }
             hands.localHand = requestedIsHuman ? *request.hand : *firstHuman;
             for (std::size_t hand = 0; hand < static_cast<std::size_t>(locCount); ++hand) {
-                const LocationInfo& location = locations.locations[hand];
+                const LocationInfo& location = locations[hand];
                 hands.fixedAi[hand] =
                     (location.canBeClassicAI || location.canBeAdvancedAI) && !location.canBeHuman;
                 hands.enabled[hand] = hands.enabled[hand] || hands.fixedAi[hand];
@@ -78,18 +71,76 @@ namespace kr::content {
             return hands;
         }
 
+        std::vector<LocationInfo> scriptLocations(std::span<const data::MissionCommand> commands) {
+            int locCount = 0;
+            const auto maxPlayer = std::ranges::find_if(commands, [](const data::MissionCommand& command) {
+                return command.name == "SET_MAX_PLAYER";
+            });
+            if (maxPlayer != commands.end()) {
+                locCount = std::clamp(maxPlayer->param(0).value_or(0), 0, static_cast<int>(kMaxPlayers));
+            }
+            return readMapLocations(commands, locCount).locations;
+        }
+
+        std::vector<LocationInfo> metaLocations(const MapMeta& meta) {
+            std::vector<LocationInfo> locations;
+            for (const MapLocationSetup& setup : meta.locations) {
+                locations.push_back({.canBeHuman = setup.human,
+                                     .canBeClassicAI = setup.classicAi,
+                                     .canBeAdvancedAI = setup.advancedAi,
+                                     .color = {}}); // the hands do not depend on it
+            }
+            return locations;
+        }
+
+        // Takes out of a stored map what a script lays under a player who does not play: houses, units,
+        // groups with their march orders, alliances and goals. Roads and fields are stored without an owner
+        // and stay; the computer player settings go with applyLobby.
+        void dropDisabledHands(const std::array<bool, kMaxPlayers>& enabled, OriginalMap& map) {
+            const auto disabled = [&enabled](std::uint8_t hand) {
+                return hand < kMaxPlayers && !enabled[hand]; // nature is no player: its animals stay
+            };
+            std::erase_if(map.houses, [&](const MissionHouse& house) { return disabled(house.owner); });
+            std::erase_if(map.units, [&](const MissionUnit& unit) { return disabled(unit.owner); });
+            std::erase_if(map.alliances,
+                          [&](const MissionAlliance& alliance) { return disabled(alliance.hand); });
+            std::erase_if(map.goals, [&](const MissionGoal& goal) { return disabled(goal.hand); });
+
+            // Orders name their group by index, so the indices follow the groups that stay.
+            std::vector<std::optional<std::size_t>> newIndex(map.groups.size());
+            std::size_t kept = 0;
+            for (std::size_t i = 0; i < map.groups.size(); ++i) {
+                if (!disabled(map.groups[i].owner)) {
+                    newIndex[i] = kept++;
+                }
+            }
+            std::erase_if(map.groupOrders,
+                          [&](const MissionGroupOrder& order) { return !newIndex[order.group]; });
+            for (MissionGroupOrder& order : map.groupOrders) {
+                order.group = *newIndex[order.group];
+            }
+            std::erase_if(map.groups, [&](const MissionGroup& group) { return disabled(group.owner); });
+        }
+
+        // The map's flags a lobby start reads; a map without a .txt has none set.
+        struct LobbyFlags {
+            bool blockTeams = false;
+            bool special = false;
+            bool coop = false;
+        };
+
         // KaM Remake's MultiplayerRig on a loaded lobby map, in its order: the slot hands are human, only the
         // fixed computer hands keep their AI; the lobby teams overwrite the script's alliances between slot
         // hands (both ways; never towards a fixed computer hand, never on a map that blocks team choice);
         // then the default goals, which buildWorld lays after the alliances.
-        void applyLobby(const LobbyHands& hands, std::span<const MatchSlot> slots,
-                        const std::optional<data::MapInfoFile>& info, OriginalMap& map) {
+        void applyLobby(const LobbyHands& hands, std::span<const MatchSlot> slots, const LobbyFlags& flags,
+                        OriginalMap& map) {
             for (std::size_t hand = 0; hand < kMaxPlayers; ++hand) {
                 if (!hands.fixedAi[hand]) {
                     map.aiSetups[hand].reset();
                 }
             }
-            if (!info || !info->blockTeamSelection) {
+            if (!flags.blockTeams) {
                 for (const MatchSlot& slot : slots) {
                     for (const MatchSlot& other : slots) {
                         if (slot.kind != SlotKind::Human || other.kind != SlotKind::Human ||
@@ -107,7 +158,7 @@ namespace kr::content {
             }
             // Remake's multiplayer CanAddDefaultGoals: neither special nor coop; a lobby map needs no
             // PlayableAsSP flag, and a fight map gets them too, on troops instead of houses.
-            if (!info || (!info->special && !info->coop)) {
+            if (!flags.special && !flags.coop) {
                 map.defaultGoals = map.fightMode ? DefaultGoals::Fight : DefaultGoals::Build;
             }
         }
@@ -169,11 +220,6 @@ namespace kr::content {
             // A map of the project's own format carries its mission and flags itself; a .dat or .txt next to
             // it belongs to another map.
             const bool own = isKrMapPath(request.mapPath);
-            if (own && lobby) {
-                return {.setup = std::nullopt,
-                        .error = "cannot start map '" + request.mapPath.string() +
-                                 "': a map of this format cannot be played in a lobby yet"};
-            }
             data::MissionReadResult mission;
             std::optional<data::MapInfoFile> info;
             if (!own) {
@@ -182,14 +228,18 @@ namespace kr::content {
                 info = data::readMapInfo(sibling.replace_extension(".txt"));
             }
             MissionTerrainRules rules = makeMissionRules(sim, importData);
-            if (lobby) {
-                LobbyHands hands = readLobbyHands(request, mission.script.commands);
-                if (!hands.error.empty()) {
-                    return {.setup = std::nullopt,
-                            .error = "cannot start map '" + request.mapPath.string() + "': " + hands.error};
+            const auto refused = [&request](const std::string& why) {
+                return AssembleResult{.setup = std::nullopt,
+                                      .error = "cannot start map '" + request.mapPath.string() + "': " + why};
+            };
+            // A script is filtered while it is applied, so its hands are known before the load; a map of
+            // the project's own format names its locations only once loaded.
+            if (lobby && !own) {
+                lobbyHands = readLobbyHands(request, scriptLocations(mission.script.commands));
+                if (!lobbyHands.error.empty()) {
+                    return refused(lobbyHands.error);
                 }
-                lobbyHands = hands;
-                rules.enabledHands = hands.enabled;
+                rules.enabledHands = lobbyHands.enabled;
             }
             std::string missionNote;
             OriginalMapResult loaded =
@@ -215,6 +265,20 @@ namespace kr::content {
                                 std::to_string(stats.groups) + " groups");
             }
             map = std::move(loaded.map);
+            LobbyFlags flags;
+            if (lobby && own) {
+                lobbyHands = readLobbyHands(request, metaLocations(*loaded.meta));
+                if (!lobbyHands.error.empty()) {
+                    return refused(lobbyHands.error);
+                }
+                dropDisabledHands(lobbyHands.enabled, *map);
+                flags = {.blockTeams = loaded.meta->blockTeams,
+                         .special = loaded.meta->special,
+                         .coop = loaded.meta->coop};
+            } else if (info) {
+                flags = {
+                    .blockTeams = info->blockTeamSelection, .special = info->special, .coop = info->coop};
+            }
             // One fight flag for the goals, the chart period and the setup's mode, so they never disagree.
             // A map of the project's own format stores the flag; a Remake map says it in its script.
             map->fightMode = request.fightMode || map->fightMode ||
@@ -222,7 +286,7 @@ namespace kr::content {
                                  return c.name == "SET_TACTIC";
                              });
             if (lobby) {
-                applyLobby(lobbyHands, request.slots, info, *map);
+                applyLobby(lobbyHands, request.slots, flags, *map);
             } else {
                 // A single-player map gets the goals of its mode when flagged playable as single player, not
                 // special, not coop.
