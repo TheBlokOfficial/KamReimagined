@@ -393,10 +393,10 @@ look like, and what is worth taking from them: [editor-panels.md](../research/ka
 
 Selecting a placed house or unit opens the game's house or group panel (`housePanelModel`, `groupPanelModel` with the
 owner as the local hand); their controls edit the document (stock, inputs, recruits, direction, formation, condition,
-delete) instead of sending commands. The minimap draws the display world with fog off and, over it, the lobby's
-numbered circles in the players' colours with the lines that join a team, at the start of every player who has one,
-computer-only players too. On the Players page each start is marked on the map by the game's small grey house (GUI sprite
-391), which also follows the pointer while a start is being set.
+delete) instead of sending commands. The minimap draws the display world with fog off. The players' starts are marked
+only while the Players page is open: on the minimap by the lobby's numbered circles in the players' colours with the
+lines that join a team, computer-only players too, and on the map by the game's small grey house (GUI sprite 391), which
+also follows the pointer while a start is being set.
 
 ### The floating box
 

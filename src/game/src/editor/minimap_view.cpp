@@ -44,7 +44,8 @@ namespace kr::game {
         tree.control(m_minimap).visible = columnShown;
     }
 
-    void MinimapView::handle(const EditorFrame& frame, const MinimapTint& tint, std::uint32_t tintRevision) {
+    void MinimapView::handle(const EditorFrame& frame, const MinimapTint& tint, std::uint32_t tintRevision,
+                             bool showStarts) {
         const sim::World& world = frame.session.display.world();
         const sim::TerrainView terrain = world.terrainView();
 
@@ -57,10 +58,17 @@ namespace kr::game {
         }
 
         // A start, a team or a colour of a player without houses or units does not count as a map change.
-        std::vector<content::MapPreviewMarker> markers = startMarkers(frame.session.document);
+        std::vector<content::MapPreviewMarker> markers;
+        if (showStarts) {
+            markers = startMarkers(frame.session.document);
+        }
         if (!std::ranges::equal(markers, m_markers, sameMarker)) {
             m_markers = std::move(markers);
             ++m_markerRevision;
+        }
+        if (showStarts != m_showStarts) {
+            m_showStarts = showStarts;
+            m_refresh = {}; // the player changed the page, so the interval does not hold the drawing back
         }
 
         const std::int32_t side = m_ui.minimapImageSize();

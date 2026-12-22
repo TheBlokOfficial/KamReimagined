@@ -131,7 +131,7 @@ namespace kr::game {
             m_selection.close(); // else the selection would hide the list the player asked for
         }
         m_layers.handle(frame);
-        m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision());
+        m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision(), showsStarts());
 
         // Ctrl+Z takes a stroke back; Ctrl+Y and Ctrl+Shift+Z repeat it.
         const platform::Input& input = frame.input;
