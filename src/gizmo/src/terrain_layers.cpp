@@ -229,8 +229,8 @@ namespace kr::gizmo {
             }
 
         private:
-            LayerInfo m_info{"terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain,
-                             false};
+            LayerInfo m_info{
+                "terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain, false, {}, 1};
         };
 
         // One colour per family of kinds; the kinds of a family differ in shade.
@@ -301,30 +301,37 @@ namespace kr::gizmo {
             }
 
         private:
-            LayerInfo m_info{
-                "terrain.kind", data::kTextGizmoGround, data::kTextGizmoTerrain, kNeedsTerrain, false,
-                kKindLegend};
+            LayerInfo m_info{"terrain.kind",
+                             data::kTextGizmoGround,
+                             data::kTextGizmoTerrain,
+                             kNeedsTerrain,
+                             false,
+                             kKindLegend,
+                             3};
         };
 
     }
 
     void addTerrainLayers(Registry& registry) {
         const auto add = [&registry](std::string_view id, std::uint32_t name, std::uint32_t group,
-                                     std::span<const LegendEntry> legend, TileLayer::Colour colour) {
-            registry.add(
-                std::make_unique<TileLayer>(LayerInfo{id, name, group, kNeedsTerrain, true, legend}, colour));
+                                     std::span<const LegendEntry> legend, TileLayer::Colour colour,
+                                     std::uint8_t editorRank = 0) {
+            registry.add(std::make_unique<TileLayer>(
+                LayerInfo{id, name, group, kNeedsTerrain, true, legend, editorRank}, colour));
         };
         add("tiles.locks", data::kTextGizmoReserved, data::kTextGizmoTiles, kLockLegend, lockColour);
         add("tiles.overlays", data::kTextGizmoRoadWorks, data::kTextGizmoTiles, kOverlayLegend,
             overlayColour);
         add("tiles.base", data::kTextGizmoFixedLook, data::kTextGizmoTiles, kBaseLegend, baseColour);
-        add("tiles.deposits", data::kTextGizmoDeposits, data::kTextGizmoTiles, kDepositLegend, depositColour);
-        add("tiles.mines", data::kTextGizmoMineSites, data::kTextGizmoTiles, kMineLegend, mineColour);
+        add("tiles.deposits", data::kTextGizmoDeposits, data::kTextGizmoTiles, kDepositLegend, depositColour,
+            5);
+        add("tiles.mines", data::kTextGizmoMineSites, data::kTextGizmoTiles, kMineLegend, mineColour, 6);
         registry.add(std::make_unique<GridLayer>());
-        add("terrain.height", data::kTextGizmoHeight, data::kTextGizmoTerrain, kHeightLegend, heightColour);
+        add("terrain.height", data::kTextGizmoHeight, data::kTextGizmoTerrain, kHeightLegend, heightColour,
+            2);
         registry.add(std::make_unique<KindLayer>());
         add("terrain.steepness", data::kTextGizmoSteepness, data::kTextGizmoTerrain, kSteepnessLegend,
-            steepnessColour);
+            steepnessColour, 4);
     }
 
 }

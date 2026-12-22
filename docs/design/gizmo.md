@@ -242,13 +242,8 @@ nothing:
 **Layers in the editor (C3b).** The editor's box offers only what helps to make a map, as one short list without groups:
 Grid, Height, Ground, Steepness, Deposits, Mine sites, People and Connected areas. The other layers (Wolves, Fish,
 Crabs, Roads only, Blocked corners, Reserved, Roads and digging, Fixed look) serve finding faults in the game and stay in
-the match's box behind `--gizmo`. Which host shows a layer is a property of the layer, not a list in the host.
-**Left for C3b in the box.** A legend's last row sits too close to the next checkbox; the Ground layer draws purple marks that
-its legend does not name; folding by a click on a heading was not tried with a mouse.
+the match's box behind `--gizmo`. Which host shows a layer is a property of the layer (`LayerInfo::editorRank`), not a
+list in the host.
 
-**Notes for C3b.** The host passes each `UiTree::update` result to `gizmo::TogglePanel::handle` and treats
-`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. Which
-groups are folded is the panel's own state and is not remembered. With every layer on the panel is about 700 UI pixels
-high; folded it is three headings. The minimap tint is `gizmo::composeMinimapTile`, the composition of the
-`LayerInfo::minimap`
-layers.
+**Open in the box.** The Ground layer can draw purple marks that its legend does not name, and in the match's box a
+legend's last row sits close to the next checkbox. Folding by a click on a heading was not tried with a mouse.

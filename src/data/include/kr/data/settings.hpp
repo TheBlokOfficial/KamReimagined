@@ -104,7 +104,16 @@ namespace kr::data {
         bool operator==(const MenuMemory&) const = default;
     };
 
+    // How the map editor was left.
+    struct EditorSettings {
+        bool layersOpen = false;         // the box of map layers
+        std::vector<std::string> layers; // ids of the layers drawn over the map
+
+        bool operator==(const EditorSettings&) const = default;
+    };
+
     struct Settings {
+        EditorSettings editor;
         DisplaySettings display;
         InputSettings input;
         GameplaySettings gameplay;

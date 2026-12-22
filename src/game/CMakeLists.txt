@@ -11,6 +11,7 @@ kr_add_module(game
         src/data_file_policy.cpp
         src/dev_guest.cpp
         src/editor/check_view.cpp
+        src/gizmo_drawing.cpp
         src/editor/layers.cpp
         src/editor/menu_page.cpp
         src/editor/minimap_view.cpp

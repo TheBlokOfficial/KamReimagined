@@ -370,7 +370,9 @@ delete) instead of sending commands. The minimap draws the display world with fo
 ### The floating box
 
 One box holds the layers and their legend: `gizmo::TogglePanel` with the source set to the display world's terrain,
-passability and world. Slice A4 adds a steepness layer (too steep to walk, too steep for a house) to the gizmo registry.
+passability and world, as one list without groups under a title row. It lists the layers that have an
+`LayerInfo::editorRank`, in that order: Grid, Height, Ground, Steepness, Deposits, Mine sites, People and Connected
+areas.
 
 - **Place.** Top right of the map, 170 px wide, 8 px margin, as the match's gizmo panel. Closed by default.
 - **Pointer.** A press owns the pointer until release: one that starts on the box never reaches the map, and a stroke
@@ -378,7 +380,8 @@ passability and world. Slice A4 adds a steepness layer (too steep to walk, too s
   wheel does not change the brush.
 - **Folding.** `L`, the Layers button or a close button in its header. The layers stay drawn. Esc does not close it.
   The box cannot be dragged, so one key must clear it from a map corner the camera cannot scroll out from under it.
-- **Remembered.** Open or closed and the enabled layers are kept per user, across sessions and across Try.
+- **Remembered.** Open or closed and the enabled layers are kept per user, across sessions and across Try, in the
+  `editor` section of the settings file. The match's box does not read them.
 
 TODO: whether the UI can draw terrain kind swatches
 from the tileset (else names only), and whether the Houses / Units switch fits the build page's title row.
@@ -542,9 +545,10 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 
 - B3, C2, C3: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither
   `side_column.cpp` nor `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the
-  list, the counters view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view
-  stays a stub until C2; A3 adds its call in `ed/terrain_page.cpp`. `ed/minimap_view.cpp` (C3) hides its control and the
-  Layers button and box (C3) are disabled and hidden until then.
+  list, the counters view and F3 in `ed/check_view.cpp`. The counters view stays a stub until C2; A3 adds its call in
+  `ed/terrain_page.cpp`.
+- A1, A2: a tool page that reads the wheel must not do so while the pointer is over the layer box
+  (`SideColumn::overBox`).
 - A1 to A3: the tools live in `ed/terrain_page.cpp`; read Alt for picking in `TerrainPage::handle`, which runs before
   the press. A3 places a `CountersView` from `ed/check_view.hpp`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
@@ -556,7 +560,6 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
   (`open`, `refuse`, a result with or without a name). Open and New need the unsaved question of `EditorMenuPage`, which
   today only Close asks; closing the window with unsaved changes does not ask.
 - A4: a new gizmo source file needs its line in the gizmo CMake list.
-- C3b: the grid layer that G toggles arrives with G3.
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.

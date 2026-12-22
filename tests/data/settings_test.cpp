@@ -50,6 +50,7 @@ TEST_CASE("settings round trip", "[data][settings]") {
     settings.menu.mapPerRadio[2] = "Żółw";
     settings.menu.lastCampaign = "The Shattered Kingdom";
     settings.language = "svk";
+    settings.editor = {.layersOpen = true, .layers = {"terrain.grid", "tiles.mines"}};
 
     const auto file = dir.path / "settings.json";
     REQUIRE(writeSettings(file, settings));

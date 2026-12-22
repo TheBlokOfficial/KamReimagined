@@ -232,9 +232,10 @@ namespace kr::game {
             show(View::Editing);
         }
         if (m_view == View::Editing) {
-            const bool overUi = update.captured || input.pointer().x < static_cast<float>(m_mapRect.x) ||
-                                m_column->overBox(m_tree, input.pointer(), scale);
-            updateView(input, seconds, overUi);
+            const bool overBox = m_column->overBox(m_tree, input.pointer(), scale);
+            const bool overUi =
+                update.captured || input.pointer().x < static_cast<float>(m_mapRect.x) || overBox;
+            updateView(input, seconds, overUi, overBox);
             const EditorFrame editorFrame{.tree = m_tree,
                                           .update = update,
                                           .input = input,
@@ -278,6 +279,8 @@ namespace kr::game {
                 }
             }
             updatePointer(input, overUi, static_cast<std::int32_t>(seconds * 1000.0F));
+            // A running stroke goes on under the box, but its outline would be drawn across it.
+            m_mapHovered = m_mapHovered && !overBox;
             m_column->refresh(m_tree, *m_session);
             refreshReadout();
             m_tree.control(m_notice).visible = nowNs < m_noticeUntilNs;
@@ -396,12 +399,14 @@ namespace kr::game {
         }
     }
 
-    void EditorScreen::updateView(const platform::Input& input, float seconds, bool overUi) {
+    void EditorScreen::updateView(const platform::Input& input, float seconds, bool overUi, bool overBox) {
         platform::Window& window = m_context.window;
         MapTool* tool = m_column->tool();
         const bool toolWheel = tool != nullptr && tool->takesWheel() &&
                                (input.isDown(platform::Key::Ctrl) || input.isDown(platform::Key::Shift));
-        const CameraPlacement placement{m_mapRect.x, (overUi && m_strokeTool == nullptr) || toolWheel,
+        // A stroke keeps the camera free over the interface, but the box never passes the wheel on.
+        const CameraPlacement placement{m_mapRect.x,
+                                        overBox || (overUi && m_strokeTool == nullptr) || toolWheel,
                                         ScreenPointer{window.screenPointer(), window.screenBounds()},
                                         m_column->overMinimap(m_tree) && !toolWheel};
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, m_mapRect.size,
@@ -483,6 +488,7 @@ namespace kr::game {
         applyChange(m_document->openStroke().takeChange());
         m_document->endStroke();
         m_display->settle();
+        ++m_mapChanges; // on a large map passability and connectivity are only now up to date
         m_strokeTool = nullptr;
         m_pointer.dropStroke();
     }
@@ -503,6 +509,7 @@ namespace kr::game {
         const auto tick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs);
         glViewport(m_mapRect.x, 0, view.width, view.height);
         m_context.terrain.draw(camera, view, tick);
+        m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
         if (render::WorldSpriteLayer* sprites = m_context.sprites) {
             sprites->setFogTexture(m_context.terrain.fogTexture());
             m_decals.clear();
@@ -524,7 +531,7 @@ namespace kr::game {
             addWorldDrawList(m_drawList, *sprites);
             sprites->finishFrame();
         }
-        m_column->drawOnMap(*m_session, m_context.terrain, camera, view);
+        m_column->drawOnTop(m_context.terrain, camera, view);
         const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
         if (tool != nullptr && m_hover && m_mapHovered) {
             tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY});

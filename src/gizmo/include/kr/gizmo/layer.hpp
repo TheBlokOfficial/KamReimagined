@@ -36,6 +36,9 @@ namespace kr::gizmo {
         Needs needs = 0;         // the layer takes part only when the source has all of these
         bool minimap = false;    // its tile colours also belong on the minimap
         std::span<const LegendEntry> legend = {}; // empty when the colours need no explaining
+        // The layer's place, from 1, in the list offered to someone making a map; 0 for a layer that serves
+        // to find faults in the game and is left out of it.
+        std::uint8_t editorRank = 0;
     };
 
     // One debug view of the map. A layer keeps no state about the source and changes none.

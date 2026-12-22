@@ -16,6 +16,7 @@ namespace kr::gizmo {
         constexpr int kSwatch = 8;
         constexpr int kSwatchGap = 4;
         constexpr int kSwatchDrop = 3; // from the top of a legend row to its square, level with the letters
+        constexpr int kCloseSide = 20;
         // Darker than a panel bevel: it lies on the map, which would show through the captions.
         constexpr float kBackAlpha = 0.85F;
         constexpr std::uint32_t kRimColour = 0xFF909090U;
@@ -89,12 +90,61 @@ namespace kr::gizmo {
 
     }
 
-    TogglePanel::TogglePanel(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const Registry& registry,
-                             Needs available, const data::LocalizedTexts& texts)
-        : m_tree(&tree) {
+    void TogglePanel::addBackground(ui::UiTree& tree, ui::ControlId parent, ui::Box box) {
         m_background = tree.addBevel({box.x, box.y, box.width, 0}, parent);
         tree.control(m_background).backAlpha = kBackAlpha;
         tree.control(m_background).interactive = true; // the gaps between the rows hold the pointer too
+    }
+
+    void TogglePanel::addRow(Group& group, const LayerInfo& info, int width,
+                             const data::LocalizedTexts& texts) {
+        ui::UiTree& tree = *m_tree;
+        Row row;
+        row.id = info.id;
+        row.check = tree.addCheckbox({kPadding, 0, width, kRowHeight}, texts.text(info.name), m_background);
+        tree.control(row.check).font = kLegendFont;
+        // The square's own bevel is all but invisible on the dark box.
+        row.rim = tree.addFrame({kPadding, 0, checkSide(tree), checkSide(tree)}, m_background);
+        tree.control(row.rim).frameColor = kBoxRimColour;
+        if (!info.legend.empty()) {
+            row.legend = tree.addPanel({kPadding + kLegendIndent, 0, width - kLegendIndent, 0}, m_background);
+            row.legendHeight = addLegend(tree, row.legend, info.legend, width - kLegendIndent, texts);
+        }
+        group.rows.push_back(row);
+    }
+
+    TogglePanel::TogglePanel(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const Registry& registry,
+                             Needs available, const data::LocalizedTexts& texts, std::uint32_t title)
+        : m_tree(&tree) {
+        addBackground(tree, parent, box);
+        const int width = box.width - 2 * kPadding;
+        tree.addLabel({kPadding, kPadding + 2, width - kCloseSide - kPadding, kRowHeight}, texts.text(title),
+                      ui::FontId::Outline, m_background);
+        m_close = tree.addGameButton({box.width - kPadding - kCloseSide, kPadding, kCloseSide, kCloseSide},
+                                     "X", m_background);
+
+        std::vector<const LayerInfo*> listed;
+        for (const auto& layer : registry.layers()) {
+            const LayerInfo& info = layer->info();
+            if (info.editorRank != 0 && (info.needs & available) == info.needs) {
+                listed.push_back(&info);
+            }
+        }
+        std::ranges::sort(listed, {}, &LayerInfo::editorRank);
+
+        Group group;
+        group.open = true;
+        for (const LayerInfo* info : listed) {
+            addRow(group, *info, width, texts);
+        }
+        m_groups.push_back(std::move(group));
+        layout(registry);
+    }
+
+    TogglePanel::TogglePanel(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const Registry& registry,
+                             Needs available, const data::LocalizedTexts& texts)
+        : m_tree(&tree) {
+        addBackground(tree, parent, box);
 
         const auto offered = [available](const LayerInfo& info) {
             return (info.needs & available) == info.needs;
@@ -122,21 +172,8 @@ namespace kr::gizmo {
                 if (info.group != title || !offered(info)) {
                     continue;
                 }
-                Row row;
-                row.id = info.id;
-                row.check =
-                    tree.addCheckbox({kPadding, 0, width, kRowHeight}, texts.text(info.name), m_background);
-                tree.control(row.check).font = kLegendFont;
-                // The square's own bevel is all but invisible on the dark box.
-                row.rim = tree.addFrame({kPadding, 0, checkSide(tree), checkSide(tree)}, m_background);
-                tree.control(row.rim).frameColor = kBoxRimColour;
-                if (!info.legend.empty()) {
-                    row.legend =
-                        tree.addPanel({kPadding + kLegendIndent, 0, width - kLegendIndent, 0}, m_background);
-                    row.legendHeight = addLegend(tree, row.legend, info.legend, width - kLegendIndent, texts);
-                }
+                addRow(group, info, width, texts);
                 group.open = group.open || registry.enabled(info.id);
-                group.rows.push_back(row);
             }
             m_groups.push_back(std::move(group));
         }
@@ -145,16 +182,19 @@ namespace kr::gizmo {
 
     void TogglePanel::layout(const Registry& registry) {
         ui::UiTree& tree = *m_tree;
-        int y = kPadding;
+        const bool titled = m_close != ui::kNoControl;
+        int y = titled ? kPadding + kCloseSide + kGroupGap : kPadding;
         for (const Group& group : m_groups) {
             if (&group != &m_groups.front()) {
                 y += kGroupGap;
             }
-            tree.control(group.band).box.y = y;
-            tree.control(group.label).box.y = y;
-            tree.control(group.label).text = (group.open ? "- " : "+ ") + group.title;
-            tree.control(group.button).box.y = y;
-            y += kRowHeight;
+            if (!titled) {
+                tree.control(group.band).box.y = y;
+                tree.control(group.label).box.y = y;
+                tree.control(group.label).text = (group.open ? "- " : "+ ") + group.title;
+                tree.control(group.button).box.y = y;
+                y += kRowHeight;
+            }
             for (const Row& row : group.rows) {
                 const bool enabled = registry.enabled(row.id);
                 ui::Control& check = tree.control(row.check);
@@ -168,7 +208,8 @@ namespace kr::gizmo {
                     ui::Control& legend = tree.control(row.legend);
                     legend.visible = group.open && enabled;
                     legend.box.y = y;
-                    y += legend.visible ? row.legendHeight : 0;
+                    // The list keeps a legend's last row apart from the next checkbox.
+                    y += legend.visible ? row.legendHeight + (titled ? kGroupGap : 0) : 0;
                 }
             }
         }

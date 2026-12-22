@@ -60,7 +60,7 @@ namespace kr::game {
         void show(View view);
         void place(platform::FramebufferSize logical);
         // Moves the camera and picks the tile under the pointer.
-        void updateView(const platform::Input& input, float seconds, bool overUi);
+        void updateView(const platform::Input& input, float seconds, bool overUi, bool overBox);
         // Writes the tile under the pointer and its height over the map's top left corner.
         void refreshReadout();
         // Gives the pointer to the tool of the shown page: starts, continues and ends its stroke.

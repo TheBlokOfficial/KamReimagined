@@ -1,12 +1,12 @@
 #pragma once
 
+#include "gizmo_drawing.hpp"
 #include "minimap.hpp"
 
 #include <kr/core/logger.hpp>
 #include <kr/gizmo/registry.hpp>
 #include <kr/gizmo/toggle_panel.hpp>
 #include <kr/platform/input.hpp>
-#include <kr/render/map_draw_renderer.hpp>
 #include <kr/sim/world.hpp>
 #include <kr/ui/widgets.hpp>
 
@@ -59,17 +59,10 @@ namespace kr::game {
         [[nodiscard]] const ui::UiTree* panelTree() const noexcept { return m_tree ? &*m_tree : nullptr; }
 
     private:
-        MatchGizmo(gizmo::Registry registry, render::MapDrawRenderer renderer) noexcept;
+        MatchGizmo(gizmo::Registry registry, GizmoDrawing drawing) noexcept;
 
         gizmo::Registry m_registry;
-        render::MapDrawRenderer m_renderer;
-        render::MapDrawList m_list;
-        // What the uploaded list was composed from.
-        bool m_composed = false;
-        std::uint32_t m_revision = 0;
-        std::uint64_t m_tick = 0;
-        int m_zoomBand = 0;
-        render::TileRect m_rect;
+        GizmoDrawing m_drawing;
         std::optional<ui::UiTree> m_tree;
         ui::ControlId m_anchor = ui::kNoControl; // moved to keep the panel at the right edge
         std::optional<gizmo::TogglePanel> m_panel;
