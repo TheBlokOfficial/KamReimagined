@@ -111,9 +111,24 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         assets.fonts[static_cast<std::size_t>(FontId::Metal)].font = &fonts.fonts[2];
         kr::ui::UiTree tree(std::move(assets));
 
+        const fs::path assetsDir(KR_ASSETS_DIR);
+        const auto houses = kr::data::readHouseTypes(assetsDir / "houses" / "houses.json");
+        REQUIRE(houses.ok());
+        const auto buildMenu =
+            kr::data::readBuildMenu(assetsDir / "houses" / "build_menu.json", houses.table);
+        REQUIRE(buildMenu.ok());
+        const auto units = kr::data::readUnitTypes(assetsDir / "units" / "units.json");
+        REQUIRE(units.ok());
+        const auto wares = kr::data::readWares(assetsDir / "wares" / "wares.json");
+        REQUIRE(wares.ok());
+
         kr::game::TerrainPage terrain(tree, texts);
         kr::game::TownPage town(tree, texts);
-        kr::game::PlayersPage players(tree, texts);
+        kr::game::PlayersPage players(tree, texts,
+                                      {.houses = houses.table,
+                                       .buildMenu = buildMenu.menu,
+                                       .units = units.table,
+                                       .wares = wares.table});
         kr::game::EditorMenuPage menu(tree, texts);
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
 
@@ -170,8 +185,10 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
 
         // Titles a page sets while it runs.
         namespace data = kr::data;
-        for (const std::uint32_t title : {data::kTextEditorTitleGround, data::kTextEditorTitleHeight,
-                                          data::kTextEditorTitleObjects, data::kTextEditorTitlePlayer}) {
+        for (const std::uint32_t title :
+             {data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects,
+              data::kTextEditorTitlePlayer, data::kTextEditorTitleHouseLocks, data::kTextEditorTitleUnitLocks,
+              data::kTextEditorTitleTradeLocks}) {
             INFO("title " << texts.text(title));
             CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
         }

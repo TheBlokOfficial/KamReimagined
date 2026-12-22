@@ -92,7 +92,7 @@ square. `k / 8` is integer division.
 | Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + 23*(k/8) | 21x21 | player square; the one part the match does not have |
 | Plus (k = count) | as the squares | | 21x21 | flat field, own icon `plus` |
 | Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, GUI sprites 381, 589, 392, 442; the match's tabs (`kTab*`) |
-| Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
+| Title | 9 | T+82 under sub-tabs, T+44 on Menu | 180x16 | title; right above the content it names |
 
 The Town tab's hint is "Planowanie osady", our own text in place of the game's, because the player's village is called
 "osada".
@@ -213,10 +213,13 @@ way; with any other unit it erases.
 
 ### Locks
 
-Three pages with the title "Blokada budynków", "Blokada jednostek", "Blokada handlu", for the chosen player. The grid is
-that of the placing page without tools and prices: houses as on the Houses page, units as on the Units page without
-erase and animals, trade the storehouse's 28 wares. A 16x16 mark at (15, 15) of a field shows the state (GUI main 32 red
-cross, 33 green tick).
+Three sub-tabs of Players with the titles "Blokada budynków", "Blokada jednostek", "Blokada handlu" (also their
+hints), for the active player. A field is 32x32 at a step of 37 both ways, five to a row: houses in the build menu's
+order, units in the groups and order of the Units page without erase and animals (white Grey captions "W warowni" and
+"W ratuszu", 5 px under the group above), trade the storehouse's 28 wares. A 16x16 mark at (15, 15) of a field shows the
+state (GUI main 32 red cross, 33 green tick). A hint names the item and its state: "Zablokowany", "Dostępny od
+początku", "Dostępny po wymaganym budynku" (a house left normal) or "Dostępny" (an allowed unit or ware). A field is one
+widget, a picture with an optional mark (`picture_field.hpp`), shared with the Units page.
 
 | Page | States | Left click | Right click |
 |---|---|---|---|
@@ -224,6 +227,8 @@ cross, 33 green tick).
 | Units, trade | allowed, locked | the other one | the other one |
 
 ### Players: settings (ends 278)
+
+The first sub-tab of Players, so y0 is T+104. The start marker and the minimap's circles show only here.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|

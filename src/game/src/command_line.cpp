@@ -131,13 +131,17 @@ namespace kr::game {
         // Sets what one "key=value" item of --editor-show names; false on an unknown key or a bad value.
         bool parseEditorShowItem(std::string_view item, EditorShow& show) {
             using Page = EditorShow::Page;
-            constexpr std::array<std::pair<std::string_view, Page>, 7> kPages{{{"painting", Page::Painting},
-                                                                               {"height", Page::Height},
-                                                                               {"objects", Page::Objects},
-                                                                               {"houses", Page::Houses},
-                                                                               {"units", Page::Units},
-                                                                               {"players", Page::Players},
-                                                                               {"menu", Page::Menu}}};
+            constexpr std::array<std::pair<std::string_view, Page>, 10> kPages{
+                {{"painting", Page::Painting},
+                 {"height", Page::Height},
+                 {"objects", Page::Objects},
+                 {"houses", Page::Houses},
+                 {"units", Page::Units},
+                 {"players", Page::Players},
+                 {"menu", Page::Menu},
+                 {"house-locks", Page::HouseLocks},
+                 {"unit-locks", Page::UnitLocks},
+                 {"trade-locks", Page::TradeLocks}}};
             if (item == "paint") {
                 show.paint = true;
                 return true;
@@ -195,8 +199,8 @@ namespace kr::game {
                 const std::string_view item = list.substr(0, comma);
                 if (!parseEditorShowItem(item, show)) {
                     return "--editor-show: bad '" + std::string(item) +
-                           "'; it takes tab=painting|height|objects|houses|units|players|menu, kind=N (a "
-                           "ground kind of the Painting page), size=0.." +
+                           "'; it takes tab=painting|height|objects|houses|units|players|menu|house-locks|"
+                           "unit-locks|trade-locks, kind=N (a ground kind of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) + ", shape=circle|square, at=X:Y, paint";
                 }
                 if (comma == std::string_view::npos) {

@@ -2,9 +2,11 @@
 
 #include "editor_context.hpp"
 #include "editor_page.hpp"
+#include "lock_pages.hpp"
 
 #include <kr/content/mp_colors.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/game/application.hpp>
 
 #include <array>
 #include <optional>
@@ -27,14 +29,21 @@ namespace kr::game {
         bool* m_picking;
     };
 
-    // The Players tab: what the active player is (who may take them, team, colour, start) and their removal,
-    // under a title.
+    // The Players tab, for the active player: the sub-tabs of their settings (who may take them, team,
+    // colour, start and their removal) and of their house, unit and trade locks, under a title.
     class PlayersPage final : public EditorPage {
     public:
         static constexpr int kTeams = 7;
         static constexpr int kColors = static_cast<int>(content::kMpColorCount);
+        static constexpr std::size_t kSubCount = 4; // sub-tabs, at most five to the row
 
-        PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
+        PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts, const LockData& locks);
+
+        // Takes the sub-tab that `show` sets.
+        void preset(const EditorShow& show) noexcept;
+        // Whether the settings sub-tab is the chosen one.
+        [[nodiscard]] bool showsSettings() const noexcept { return m_chosen == Sub::Settings; }
+        [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
@@ -51,6 +60,14 @@ namespace kr::game {
                            std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
 
     private:
+        // The sub-tabs, left to right: the settings, then the locks in LockKind's order.
+        enum class Sub : std::uint8_t { Settings, HouseLocks, UnitLocks, TradeLocks };
+
+        ui::ControlId m_title = ui::kNoControl;
+        std::array<ui::ControlId, kSubCount> m_subButtons{};
+        std::array<std::string, kSubCount> m_titles;
+        Sub m_chosen = Sub::Settings;
+        std::optional<LockPages> m_locks; // made after the title and the sub-tabs
         ui::ControlId m_body = ui::kNoControl;
         ui::ControlId m_human = ui::kNoControl;
         ui::ControlId m_computer = ui::kNoControl;

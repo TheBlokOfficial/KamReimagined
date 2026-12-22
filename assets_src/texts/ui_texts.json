@@ -166,5 +166,14 @@
   "10242": { "eng": "Sand", "pol": "Piaskowy" },
   "10243": { "eng": "White", "pol": "Biały" },
   "10244": { "eng": "Grey", "pol": "Szary" },
-  "10245": { "eng": "Black", "pol": "Czarny" }
+  "10245": { "eng": "Black", "pol": "Czarny" },
+  "10250": { "eng": "House locks", "pol": "Blokada budynków" },
+  "10251": { "eng": "Unit locks", "pol": "Blokada jednostek" },
+  "10252": { "eng": "Trade locks", "pol": "Blokada handlu" },
+  "10253": { "eng": "Locked", "pol": "Zablokowany" },
+  "10254": { "eng": "Available from the start", "pol": "Dostępny od początku" },
+  "10255": { "eng": "Available after the required house", "pol": "Dostępny po wymaganym budynku" },
+  "10256": { "eng": "Available", "pol": "Dostępny" },
+  "10257": { "eng": "In the barracks", "pol": "W warowni" },
+  "10258": { "eng": "In the town hall", "pol": "W ratuszu" }
 }

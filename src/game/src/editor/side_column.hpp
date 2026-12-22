@@ -76,7 +76,9 @@ namespace kr::game {
     private:
         // Whether the players' starts are marked, on the map and on the minimap: only while the player
         // settings are up.
-        [[nodiscard]] bool showsStarts() const noexcept { return m_pages.shown() == &m_players; }
+        [[nodiscard]] bool showsStarts() const noexcept {
+            return m_pages.shown() == &m_players && m_players.showsSettings();
+        }
         // The pages of the tabs and those without one.
         [[nodiscard]] std::array<EditorPage*, 6> allPages() noexcept;
 

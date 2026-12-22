@@ -106,6 +106,17 @@ namespace kr::data {
     // The names of the player colours a list offers: the text of colour i, counted from 0 in the order of
     // the multiplayer colour list, is this id + i.
     inline constexpr std::uint32_t kTextColorNameBase = kOwnTextBase + 220;
+    // The editor's lock pages: their titles, the states a hint names after a house, unit or ware, and the
+    // captions over the warriors.
+    inline constexpr std::uint32_t kTextEditorTitleHouseLocks = kOwnTextBase + 250;
+    inline constexpr std::uint32_t kTextEditorTitleUnitLocks = kOwnTextBase + 251;
+    inline constexpr std::uint32_t kTextEditorTitleTradeLocks = kOwnTextBase + 252;
+    inline constexpr std::uint32_t kTextEditorLocked = kOwnTextBase + 253;
+    inline constexpr std::uint32_t kTextEditorFromStart = kOwnTextBase + 254;
+    inline constexpr std::uint32_t kTextEditorAfterRequired = kOwnTextBase + 255;
+    inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
+    inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
+    inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;

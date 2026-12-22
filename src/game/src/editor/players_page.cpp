@@ -1,5 +1,7 @@
 #include "players_page.hpp"
 
+#include "edit_step.hpp"
+
 #include <kr/content/mp_colors.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/game/unit_sprites.hpp>
@@ -61,21 +63,10 @@ namespace kr::game {
             return std::to_string(count) + " " + std::string(forms.substr(0, forms.find(';')));
         }
 
-        // Makes `write` one undo step and shows it.
-        template <typename Write> void edit(EditorSession& session, const Write& write) {
-            if (session.document.strokeOpen()) {
-                return;
-            }
-            mapdoc::Stroke& stroke = session.document.beginStroke();
-            write(stroke);
-            session.apply(stroke.takeChange());
-            session.document.endStroke();
-        }
-
         template <typename Set> void editPlayer(EditorSession& session, const Set& set) {
             mapdoc::PlayerSettings settings = session.document.player(session.player);
             set(settings);
-            edit(session, [&](mapdoc::Stroke& stroke) { stroke.setPlayer(session.player, settings); });
+            editStep(session, [&](mapdoc::Stroke& stroke) { stroke.setPlayer(session.player, settings); });
         }
 
     }
@@ -89,12 +80,28 @@ namespace kr::game {
         session.document.openStroke().setPlayer(session.player, settings);
     }
 
-    PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
+    PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts, const LockData& locks)
+        : EditorPage(tree) {
+        // In Sub's order: the pictures (GUI.rxx, those of the original editor's player pages) and names.
+        constexpr std::array<std::int32_t, kSubCount> kSubSprites{392, 38, 141, 327};
+        constexpr std::array<std::uint32_t, kSubCount> kSubTexts{
+            data::kTextEditorTitlePlayer, data::kTextEditorTitleHouseLocks, data::kTextEditorTitleUnitLocks,
+            data::kTextEditorTitleTradeLocks};
+
         m_startAt = texts.text(data::kTextEditorStartAt);
         m_also = texts.text(data::kTextEditorAlsoRemoved);
         m_houseForms = texts.text(data::kTextEditorHouseForms);
         m_peopleForms = texts.text(data::kTextEditorPeopleForms);
-        addTitle(tree, texts.text(data::kTextEditorTitlePlayer));
+        for (std::size_t i = 0; i < kSubCount; ++i) {
+            m_titles[i] = texts.text(kSubTexts[i]);
+        }
+        m_title = addTitle(tree, m_titles.front());
+        for (std::size_t i = 0; i < kSubCount; ++i) {
+            m_subButtons[i] =
+                tree.addButton(subTabBox(static_cast<int>(i)), tree.gui(kSubSprites[i]), root());
+            tree.control(m_subButtons[i]).hint = m_titles[i];
+        }
+        m_locks.emplace(tree, locks, texts, root());
         m_body = tree.addPanel({0, 0, ui::kSidePageWidth, kRemoveY + kButtonHeight}, root());
 
         m_human = tree.addCheckbox({0, 0, ui::kSidePageWidth, kCheckHeight},
@@ -129,9 +136,33 @@ namespace kr::game {
                                       texts.text(data::kTextEditorRemovePlayer), m_body);
     }
 
+    void PlayersPage::preset(const EditorShow& show) noexcept {
+        using Page = EditorShow::Page;
+        if (show.page == Page::Players) {
+            m_chosen = Sub::Settings;
+        } else if (show.page == Page::HouseLocks) {
+            m_chosen = Sub::HouseLocks;
+        } else if (show.page == Page::UnitLocks) {
+            m_chosen = Sub::UnitLocks;
+        } else if (show.page == Page::TradeLocks) {
+            m_chosen = Sub::TradeLocks;
+        }
+    }
+
     void PlayersPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
+        for (const ui::UiClick& click : update.clicks) {
+            const auto picked = std::ranges::find(m_subButtons, click.control);
+            if (click.button == platform::MouseButton::Left && picked != m_subButtons.end()) {
+                m_chosen = static_cast<Sub>(picked - m_subButtons.begin());
+                m_picking = false;
+            }
+        }
         // An undo of this frame may have taken the active player away.
         if (session.player >= session.document.playerCount()) {
+            return;
+        }
+        if (!showsSettings()) {
+            m_locks->handle(update, session);
             return;
         }
         for (const ui::UiCheckChange& change : update.checkChanges) {
@@ -160,7 +191,7 @@ namespace kr::game {
                 m_picking = !m_picking;
             } else if (click.control == m_remove && session.document.playerCount() > 1) {
                 const std::uint8_t removed = session.player;
-                edit(session, [&](mapdoc::Stroke& stroke) { stroke.removePlayer(removed); });
+                editStep(session, [&](mapdoc::Stroke& stroke) { stroke.removePlayer(removed); });
                 session.player = removed == 0 ? std::uint8_t{0} : static_cast<std::uint8_t>(removed - 1);
                 m_picking = false;
             }
@@ -168,6 +199,19 @@ namespace kr::game {
     }
 
     void PlayersPage::refresh(ui::UiTree& tree, const EditorSession& session) {
+        const auto chosen = static_cast<std::size_t>(m_chosen);
+        tree.control(m_title).text = m_titles[chosen];
+        for (std::size_t i = 0; i < kSubCount; ++i) {
+            tree.control(m_subButtons[i]).down = i == chosen;
+        }
+        tree.control(m_body).visible = showsSettings();
+        if (showsSettings()) {
+            m_locks->show(tree, std::nullopt);
+        } else {
+            m_locks->show(tree, static_cast<LockKind>(chosen - 1));
+            m_locks->refresh(tree, session);
+        }
+
         const std::size_t count = session.document.playerCount();
         const mapdoc::PlayerSettings settings = session.document.player(session.player);
         tree.control(m_human).value = settings.human ? 1 : 0;
