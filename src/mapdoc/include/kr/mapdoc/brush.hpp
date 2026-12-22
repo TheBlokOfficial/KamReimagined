@@ -1,11 +1,13 @@
 #pragma once
 
+#include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/stroke.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/world.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <variant>
 #include <vector>
 
@@ -124,5 +126,13 @@ namespace kr::mapdoc {
     // HeightBrush uses it, so a caller that paints several places for one frame divides the time.
     void paint(Stroke& stroke, const sim::World& display, const Brush& brush, BrushArea area,
                sim::TilePos centre, std::int32_t elapsedMs, bool erase);
+
+    // Calls `show` once with the terrain as one KindBrush sample around `centre` would leave it and with
+    // what that sample wrote, then takes the sample back: the document, its history, revision and saved
+    // state stay as they were. `show` must not keep the view or use the document. `display` as for paint().
+    // Precondition: no stroke is open.
+    void previewPaint(EditorDocument& document, const sim::World& display, const KindBrush& brush,
+                      BrushArea area, sim::TilePos centre,
+                      const std::function<void(const sim::TerrainView&, const sim::TerrainDirty&)>& show);
 
 }

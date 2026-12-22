@@ -64,5 +64,6 @@ kr_add_module(game
         src/terrain_editor.cpp
         src/unit_pick.cpp
         src/projectile_sprites.cpp
-        src/unit_sprites.cpp)
+        src/unit_sprites.cpp
+        src/world_view.cpp)
 target_link_libraries(kr_game PRIVATE thirdparty::stb_image) # the game's own pictures

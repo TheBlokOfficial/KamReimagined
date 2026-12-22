@@ -157,4 +157,14 @@ namespace kr::mapdoc {
             brush);
     }
 
+    void previewPaint(EditorDocument& document, const sim::World& display, const KindBrush& brush,
+                      BrushArea area, sim::TilePos centre,
+                      const std::function<void(const sim::TerrainView&, const sim::TerrainDirty&)>& show) {
+        Stroke& stroke = document.beginStroke();
+        paint(stroke, display, brush, area, centre, 0, false);
+        const Change change = stroke.takeChange();
+        show(document.data().map.terrain.view(), change.terrain);
+        static_cast<void>(document.cancelStroke());
+    }
+
 }

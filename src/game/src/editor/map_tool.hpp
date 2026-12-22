@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/mapdoc/brush.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/platform/input.hpp>
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 
 namespace kr::game {
 
@@ -25,6 +27,17 @@ namespace kr::game {
         // The map vertex nearest the pointer, for tools that work on vertices; kept from the last frame
         // while the pointer is off the map.
         sim::TilePos vertex{};
+    };
+
+    // The ground a left press would paint: `kind` over the brush of `shape` and `radius` around `centre`, a
+    // tile or with radius 0 a vertex.
+    struct PaintAim {
+        sim::TerrainKind kind = sim::TerrainKind::Grass;
+        mapdoc::Shape shape = mapdoc::Shape::Circle;
+        std::int32_t radius = 0;
+        sim::TilePos centre{};
+
+        friend bool operator==(const PaintAim&, const PaintAim&) = default;
     };
 
     // What the pointer does on the map while a page offers it. The editor opens a stroke before press() and
@@ -50,9 +63,15 @@ namespace kr::game {
         [[nodiscard]] virtual bool takesWheel() const noexcept { return false; }
         // Shows what a press on `tile` would touch: drawn over the map at once through `terrain`, or added
         // to `overlay`, which the caller draws.
-        virtual void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                                const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
-                                render::MapDrawList& overlay) const = 0;
+        virtual void drawCursor(const EditorSession&, render::TerrainRenderer& /*terrain*/,
+                                const render::TerrainCamera&, render::Viewport, sim::TilePos /*tile*/,
+                                render::MapDrawList& /*overlay*/) const {}
+        // The ground a left press on `tile` would paint, which the editor shows painted in place of the
+        // map; none for a tool that paints no ground.
+        [[nodiscard]] virtual std::optional<PaintAim> paintAim(const EditorSession&,
+                                                               sim::TilePos /*tile*/) const {
+            return std::nullopt;
+        }
     };
 
 }

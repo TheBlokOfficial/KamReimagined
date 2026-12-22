@@ -13,11 +13,13 @@ using Catch::Approx;
 using kr::game::Camera;
 using kr::game::CameraMap;
 using kr::game::cameraMap;
+using kr::game::cameraOnTile;
 using kr::game::cameraTopPad;
 using kr::game::clampCamera;
 using kr::game::kMaxZoom;
 using kr::game::kMinZoomFloor;
 using kr::game::minZoom;
+using kr::game::openingCamera;
 using kr::game::placeCamera;
 using kr::game::scrollTilesPerSecond;
 using kr::game::updateCamera;
@@ -89,6 +91,18 @@ TEST_CASE("minZoom lets a 64 x 64 map shrink until it fits the view in one axis"
     camera.zoom = 20.0F;
     clampCamera(camera, camera, kMap64, kFullHd);
     CHECK(camera.zoom == kMaxZoom);
+}
+
+TEST_CASE("a map view opens on its start tile inside the bounds, else on the middle of the map",
+          "[game][camera]") {
+    const Camera middle = openingCamera(kMap64, kSmallView, std::nullopt);
+    CHECK(middle.centreX == 32.0F);
+    CHECK(middle.centreY == 32.0F);
+    CHECK(middle.zoom == 1.0F);
+    // A start in the corner: 16 x 12 tiles stay on the map and its top pad.
+    const Camera corner = openingCamera(kMap64, kSmallView, cameraOnTile({1, 1}));
+    CHECK(corner.centreX == 8.0F);
+    CHECK(corner.centreY == 5.25F);
 }
 
 TEST_CASE("cameraTopPad adds the hills lifted over the top edge to 0.75 tiles", "[game][camera]") {

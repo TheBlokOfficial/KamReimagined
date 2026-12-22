@@ -975,8 +975,8 @@ namespace kr::game {
     // The pointer stays in the window for the whole map drag and for a troop direction choice, as in
     // KaM Remake; the drag keeps it one pixel off the border.
     std::optional<int> MatchScreen::cursorConfinement() const noexcept {
-        if (m_input.camera().dragging) {
-            return kDragConfineInset;
+        if (const std::optional<int> drag = dragConfinement(m_input.camera())) {
+            return drag;
         }
         return m_input.march().active() ? std::optional<int>(0) : std::nullopt;
     }
@@ -985,14 +985,9 @@ namespace kr::game {
     // the panning), Attack over an enemy of the selected group, Info over a unit or house of the
     // local hand, else the arrow.
     CursorKind MatchScreen::cursorKind(const platform::Input& input, const ScreenPointer& screen) const {
-        if (m_input.camera().dragging) {
-            return CursorKind::Drag;
-        }
-        const CursorKind scroll = input.focused()
-                                      ? edgeScrollCursor(edgeScroll(screen.position, screen.bounds))
-                                      : CursorKind::Default;
-        if (scroll != CursorKind::Default) {
-            return scroll;
+        if (const CursorKind view = mapViewCursor(m_input.camera(), input.focused(), screen);
+            view != CursorKind::Default) {
+            return view;
         }
         if (const auto join = m_input.joinCursor()) {
             return *join ? CursorKind::JoinYes : CursorKind::JoinNo;
@@ -1047,10 +1042,7 @@ namespace kr::game {
                     m_ui->setMinimapImage(key.imageSize, m_minimap.rgba());
                 }
                 // Every frame, outside the 10-tick image, so it follows the camera and a paused match.
-                const VisibleTiles view = visibleTiles(m_input.camera(), m_map.size);
-                m_ui->setMinimapView(minimapViewEdges(m_minimap.fit(),
-                                                      {toMinimapFixed(view.x0), toMinimapFixed(view.y0)},
-                                                      {toMinimapFixed(view.x1), toMinimapFixed(view.y1)}));
+                m_ui->setMinimapView(minimapCameraEdges(m_minimap.fit(), m_input.camera(), m_map.size));
                 m_ui->draw({size.width, size.height}, m_input.march().image(),
                            gizmo != nullptr ? gizmo->panelTree() : nullptr);
             }

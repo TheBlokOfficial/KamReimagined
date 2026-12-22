@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor, painting terrain shows under the mouse the ground a click would lay, in the brush's shape and size, instead of an outline.
+- The map editor's ground painting page is called "Painting".
 - The map editor's panel looks like the match panel: the game's own pictures on its tabs and buttons, the same pressed tab, thin outlines round player squares, shorter page titles and a bevel round each ground swatch.
 - The map editor's bottom buttons are as large as the tabs, with a separate "Try map" button under them.
 - The box of map layers, in the editor and in a match, darkens the map less, and its closing X looks like its other controls.
@@ -31,6 +33,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
 - In the map editor group flags wave like the house flags.
 - Opening a map in the editor shows the loading page.
+- The map editor opens on the start of the map's default player, with that player chosen, instead of on the last player in the middle of the map.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.
 - A player who took their hand back in a resumed multiplayer save is no longer reported as having left the match.

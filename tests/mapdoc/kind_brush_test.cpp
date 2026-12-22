@@ -177,3 +177,56 @@ TEST_CASE("The kind brush leaves alone what a house, road or field stands on", "
     CHECK(sim::tileRoadable(groundAt(5, 4), rules)); // the road
     CHECK(terrain.kindAt(26, 26) == Kind::Water);
 }
+
+TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(convertedMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    Stroke& water = document.beginStroke();
+    sample(document, display, water, Kind::Water, Shape::Square, 4, {24, 24});
+    document.endStroke();
+    Stroke& undone = document.beginStroke();
+    sample(document, display, undone, Kind::Snow, Shape::Square, 1, {6, 6});
+    document.endStroke();
+    REQUIRE(document.undo());
+
+    const std::string before = fileBytes(document);
+    const std::uint64_t revision = document.revision();
+    const auto copy = [](const auto& values) { return std::vector(values.begin(), values.end()); };
+    const KindBrush grass{Kind::Grass};
+    const BrushArea area{.shape = Shape::Circle, .radius = 3};
+    std::vector<std::uint8_t> kinds;
+    std::vector<std::uint8_t> ground;
+    std::vector<std::uint8_t> deposits;
+    std::vector<std::uint8_t> heights;
+    sim::VertexRect changed;
+    previewPaint(document, display.world(), grass, area, {23, 23},
+                 [&](const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
+                     kinds = copy(view.kinds);
+                     ground = copy(view.ground);
+                     deposits = copy(view.deposits);
+                     heights = copy(view.heights);
+                     changed = dirty.rect;
+                 });
+    CHECK_FALSE(document.strokeOpen());
+    CHECK(fileBytes(document) == before);
+    CHECK(document.revision() == revision);
+    CHECK(document.canUndo());
+    CHECK(document.canRedo());
+
+    Stroke& click = document.beginStroke();
+    paint(click, display.world(), grass, area, {23, 23}, 16, false);
+    const Change change = click.takeChange();
+    document.endStroke();
+    const sim::TerrainView view = document.data().map.terrain.view();
+    CHECK(kinds == copy(view.kinds));
+    CHECK(ground == copy(view.ground));
+    CHECK(deposits == copy(view.deposits));
+    CHECK(heights == copy(view.heights));
+    CHECK(changed.x0 == change.terrain.rect.x0);
+    CHECK(changed.y0 == change.terrain.rect.y0);
+    CHECK(changed.x1 == change.terrain.rect.x1);
+    CHECK(changed.y1 == change.terrain.rect.y1);
+}

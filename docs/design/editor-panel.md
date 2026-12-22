@@ -90,7 +90,7 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 | Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, GUI sprites 381, 589, 392, 442; the match's tabs (`kTab*`) |
 | Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
 
-Titles: "Rodzaj podłoża", "Wysokość", "Złoża", "Drzewa", "Obiekty", "Jednostki", "Gracz N", "Menu". On Town with houses
+Titles: "Malowanie", "Wysokość", "Złoża", "Drzewa", "Obiekty", "Jednostki", "Gracz N", "Menu". On Town with houses
 the title is the chosen house's name, as in the match.
 The title never stands between the tabs and the sub-tabs, because there it separates the two rows.
 

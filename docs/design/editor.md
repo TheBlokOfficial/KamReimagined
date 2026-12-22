@@ -370,8 +370,13 @@ Two pages have no tab and replace the current one: the **validation list**, open
 **selected house or group**.
 
 **Tools and pages.** A tool paints only while its page is shown. On a page without a tool (Players, Menu, the validation
-list) a left click selects, and returning to the tool's tab restores the tool. The brush outline on the ground and the
-highlighted tool button show that a tool is active.
+list) a left click selects, and returning to the tool's tab restores the tool. What the brush draws on the
+ground and the highlighted tool button show that a tool is active.
+
+The painting tool draws no outline: the tiles under the brush are shown as a left press would leave them, transitions
+included. They are computed with the brush code itself on the document, taken back at once, and drawn by the terrain
+renderer as overriding tile looks, so the map, history and minimap stay as they are. The height brush shows its circle or
+square with a red dot on each vertex, fainter where it changes less; the tree brush shows its outline.
 
 The pointer's tile and height are written over the map's top left corner in the outlined font, while the pointer is
 over the map; the text takes no clicks. What Remake's pages

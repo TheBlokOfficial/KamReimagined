@@ -170,16 +170,15 @@ namespace kr::game {
         m_lastSample = to;
     }
 
-    void KindTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
-                              const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
-                              render::MapDrawList& overlay) const {
-        // Half a tile past the radius, so the shape goes round the tiles whose corners are painted; with
-        // radius 0, round the one vertex.
-        addBrushOutline(overlay, session.display.world().terrainView(), m_area.shape,
-                        m_area.radius == 0 ? vertexPoint(session.vertex) : tileCentre(tile),
-                        m_area.radius * kPoint + kHalfTile);
+    std::optional<PaintAim> KindTool::paintAim(const EditorSession& session, sim::TilePos tile) const {
+        if (m_picking) {
+            return std::nullopt;
+        }
+        return PaintAim{.kind = m_kind,
+                        .shape = m_area.shape,
+                        .radius = m_area.radius,
+                        .centre = centreOf(session, tile)};
     }
-
     void HeightTool::setSlope(std::int32_t slope) noexcept {
         m_brush.slope = std::clamp(slope, mapdoc::kMinHeightSlope, mapdoc::kMaxHeightSlope);
     }
