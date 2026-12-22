@@ -112,8 +112,8 @@ namespace kr::sim {
 
     void World::updateBuilderAssignment() {
         const auto walkArea = [this](TilePos tile) {
-            return m_terrain.containsTile(tile.x, tile.y)
-                       ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk)
+            return terrain().containsTile(tile.x, tile.y)
+                       ? m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Walk)
                        : kNoArea;
         };
         // A unit left on a tile it cannot walk (a digger that gave up stands on its Digged tile) routes off

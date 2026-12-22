@@ -81,7 +81,7 @@ namespace kr::sim {
 
     bool World::canSetRallyPoint(const House& house, TilePos tile) const noexcept {
         if (house.buildState != BuildState::Done || !isBarracks(house) ||
-            !m_terrain.containsTile(tile.x, tile.y)) {
+            !terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
         // Refused on ground the owner has never explored, whatever lies there, so the answer tells nothing
@@ -93,18 +93,19 @@ namespace kr::sim {
         if (!m_fog.isVisible(house.owner, tile)) {
             return believesPassable(house.owner, tile, Passability::Walk);
         }
-        if (!m_passability.passable(tile.x, tile.y, Passability::Walk)) {
+        if (!m_terrainState.passability().passable(tile.x, tile.y, Passability::Walk)) {
             return false;
         }
         const TilePos door = doorOf(*this, house);
-        const AreaId area = m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk);
+        const AreaId area = m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Walk);
         // X2: the walk may start below the door or beside that tile, in this order.
         return std::ranges::any_of(
             std::array{door, TilePos{.x = door.x - 1, .y = door.y}, TilePos{.x = door.x + 1, .y = door.y}},
             [&](TilePos start) {
-                return m_terrain.containsTile(start.x, start.y) &&
-                       m_passability.passable(start.x, start.y, Passability::Walk) &&
-                       m_passability.walkConnectAt(start.x, start.y, Passability::Walk) == area;
+                return terrain().containsTile(start.x, start.y) &&
+                       m_terrainState.passability().passable(start.x, start.y, Passability::Walk) &&
+                       m_terrainState.passability().walkConnectAt(start.x, start.y, Passability::Walk) ==
+                           area;
             });
     }
 
@@ -193,9 +194,9 @@ namespace kr::sim {
         }
         const TilePos from = unit.tile;
         const std::int32_t x0 = std::max(from.x - kJoinRadius, 0);
-        const std::int32_t x1 = std::min(from.x + kJoinRadius, m_passability.width() - 1);
+        const std::int32_t x1 = std::min(from.x + kJoinRadius, m_terrainState.passability().width() - 1);
         const std::int32_t y0 = std::max(from.y - kJoinRadius, 0);
-        const std::int32_t y1 = std::min(from.y + kJoinRadius, m_passability.height() - 1);
+        const std::int32_t y1 = std::min(from.y + kJoinRadius, m_terrainState.passability().height() - 1);
         EntityId<Group> best;
         std::int32_t bestDistance = kJoinRadius * kJoinRadius + 1;
         // A unit stepping between two tiles is seen on each; the strict (distance, slot, generation) order

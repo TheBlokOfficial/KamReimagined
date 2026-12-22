@@ -35,19 +35,19 @@ namespace kr::sim {
     }
 
     bool World::fieldAllowed(const FieldEntry& entry) const noexcept {
-        if (entry.tile >= m_terrain.objects().size() || entry.kind > FieldKind::Wine) {
+        if (entry.tile >= terrain().objects().size() || entry.kind > FieldKind::Wine) {
             return false;
         }
-        const auto x = static_cast<std::int32_t>(entry.tile % static_cast<std::uint32_t>(m_terrain.width()));
-        const auto y = static_cast<std::int32_t>(entry.tile / static_cast<std::uint32_t>(m_terrain.width()));
+        const auto x = static_cast<std::int32_t>(entry.tile % static_cast<std::uint32_t>(terrain().width()));
+        const auto y = static_cast<std::int32_t>(entry.tile / static_cast<std::uint32_t>(terrain().width()));
         const std::vector<data::FieldStage>& stages =
             entry.kind == FieldKind::Corn ? m_fieldStages.corn : m_fieldStages.wine;
         if (!data::fieldStageIndex(stages, entry.age, entry.stubble) ||
-            (lockBit(m_terrain.lockAt(x, y)) & kFootprintLocks) != 0) {
+            (lockBit(terrain().lockAt(x, y)) & kFootprintLocks) != 0) {
             return false;
         }
         // Corn stages mostly have no object, so a corn tile lives in the saved look only (F7).
-        const std::uint8_t object = m_terrain.objectAt(x, y);
+        const std::uint8_t object = terrain().objectAt(x, y);
         return entry.kind == FieldKind::Corn ||
                (object != Terrain::kNoObject &&
                 std::ranges::any_of(stages, [object](const data::FieldStage& s) {
@@ -56,10 +56,10 @@ namespace kr::sim {
     }
 
     std::optional<FieldEntry> World::fieldAt(TilePos tile) const noexcept {
-        if (!m_terrain.containsTile(tile.x, tile.y)) {
+        if (!terrain().containsTile(tile.x, tile.y)) {
             return std::nullopt;
         }
-        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+        const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
         const auto found = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
         if (found == m_fields.end() || found->tile != index) {
             return std::nullopt;
@@ -70,11 +70,11 @@ namespace kr::sim {
     bool World::insertMissionField(TilePos tile, FieldKind kind, std::uint8_t stage) {
         const std::vector<data::FieldStage>& stages =
             kind == FieldKind::Corn ? m_fieldStages.corn : m_fieldStages.wine;
-        if (!m_terrain.containsTile(tile.x, tile.y) || stage >= stages.size()) {
+        if (!terrain().containsTile(tile.x, tile.y) || stage >= stages.size()) {
             return false;
         }
         const FieldEntry entry = missionFieldEntry(
-            m_seed, static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)), kind, stages[stage]);
+            m_seed, static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)), kind, stages[stage]);
         // Checked against the object the mission left: a wine field needs its crop object already, which
         // placeField would write.
         if (!fieldAllowed(entry)) {
@@ -84,7 +84,7 @@ namespace kr::sim {
     }
 
     bool World::placeField(TilePos tile, FieldKind kind, std::uint8_t age, bool stubble) {
-        if (!m_terrain.containsTile(tile.x, tile.y) || kind > FieldKind::Wine) {
+        if (!terrain().containsTile(tile.x, tile.y) || kind > FieldKind::Wine) {
             return false;
         }
         const std::vector<data::FieldStage>& stages =
@@ -93,20 +93,20 @@ namespace kr::sim {
         if (!stage) {
             return false;
         }
-        const FieldEntry entry{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+        const FieldEntry entry{.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)),
                                .kind = kind,
                                .age = age,
                                .stubble = stubble};
         // The rules see the stage's object, since a wine field needs one; the tile keeps its own until then.
-        const std::uint8_t before = m_terrain.objectAt(tile.x, tile.y);
+        const std::uint8_t before = terrain().objectAt(tile.x, tile.y);
         const std::uint8_t object = stages[*stage].keepObject ? before : stages[*stage].object;
-        m_terrain.setTileObject(tile.x, tile.y, object);
+        m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, object);
         const bool allowed = fieldAllowed(entry);
-        m_terrain.setTileObject(tile.x, tile.y, before);
+        m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, before);
         if (!allowed) {
             return false;
         }
-        setTreeObject(entry.tile, object, m_tickDirty);
+        setTreeObject(entry.tile, object, m_terrainState.legacyPending());
         setField(entry);
         return true;
     }
@@ -124,19 +124,20 @@ namespace kr::sim {
         }
         queueFieldGrowth(entry);
         // Wolves and crabs avoid every field tile; the Field dirty mark below gets the passability updated.
-        m_passability.setCropField(entry.tile, true);
+        m_terrainState.legacyPassability().setCropField(entry.tile, true);
         // The renderer draws a field's ground from the registry; the tile's top-left corner covers the tile.
-        const auto width = static_cast<std::uint32_t>(m_terrain.width());
-        m_tickDirty.include(static_cast<std::int32_t>(entry.tile % width),
-                            static_cast<std::int32_t>(entry.tile / width), TerrainDirtyMask::Field);
+        const auto width = static_cast<std::uint32_t>(terrain().width());
+        m_terrainState.legacyPending().include(static_cast<std::int32_t>(entry.tile % width),
+                                               static_cast<std::int32_t>(entry.tile / width),
+                                               TerrainDirtyMask::Field);
     }
 
     SeenTile World::liveTile(std::uint32_t tile) const noexcept {
         SeenTile look{.tile = tile,
-                      .object = m_terrain.objects()[tile],
-                      .overlay = static_cast<TileOverlay>(m_terrain.overlays()[tile]),
-                      .lock = static_cast<TileLock>(m_terrain.locks()[tile]),
-                      .deposit = m_terrain.deposits()[tile]};
+                      .object = terrain().objects()[tile],
+                      .overlay = static_cast<TileOverlay>(terrain().overlays()[tile]),
+                      .lock = static_cast<TileLock>(terrain().locks()[tile]),
+                      .deposit = terrain().deposits()[tile]};
         const auto found = std::ranges::lower_bound(m_fields, tile, {}, &FieldEntry::tile);
         if (found != m_fields.end() && found->tile == tile) {
             look.fieldKind = static_cast<std::uint8_t>(found->kind);
@@ -147,22 +148,22 @@ namespace kr::sim {
     }
 
     SeenTile World::seenTile(std::uint8_t hand, TilePos tile) const noexcept {
-        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+        const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
         const SeenTile* remembered = m_fog.seenTileAt(hand, index);
         return remembered != nullptr ? *remembered : liveTile(index);
     }
 
     SeenVertex World::seenVertex(std::uint8_t hand, TilePos vertex) const noexcept {
-        const auto index = static_cast<std::uint32_t>(m_terrain.vertexIndex(vertex.x, vertex.y));
+        const auto index = static_cast<std::uint32_t>(terrain().vertexIndex(vertex.x, vertex.y));
         const SeenVertex* remembered = m_fog.seenVertexAt(hand, index);
         return remembered != nullptr ? *remembered
-                                     : SeenVertex{index, m_terrain.heights()[index],
-                                                  static_cast<TerrainKind>(m_terrain.kinds()[index])};
+                                     : SeenVertex{index, terrain().heights()[index],
+                                                  static_cast<TerrainKind>(terrain().kinds()[index])};
     }
 
     SeenTile World::playerTile(std::uint8_t hand, TilePos tile) const noexcept {
         if (!m_fog.isExplored(hand, tile)) {
-            return SeenTile{.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y))};
+            return SeenTile{.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y))};
         }
         return seenTile(hand, tile);
     }
@@ -170,9 +171,9 @@ namespace kr::sim {
     // Each journal's first row of a tile holds its state before the tick; a tile back to that state, like
     // placeField's probe of the stage object, is no change.
     void World::rememberChangedTiles() {
-        if (m_fog.mode() == FogMode::Dynamic && (!m_terrain.tileWrites().empty() || !m_fieldWrites.empty())) {
-            std::vector<Terrain::TileWrite> terrainWrites(m_terrain.tileWrites().begin(),
-                                                          m_terrain.tileWrites().end());
+        if (m_fog.mode() == FogMode::Dynamic && (!terrain().tileWrites().empty() || !m_fieldWrites.empty())) {
+            std::vector<Terrain::TileWrite> terrainWrites(terrain().tileWrites().begin(),
+                                                          terrain().tileWrites().end());
             std::ranges::stable_sort(terrainWrites, {}, &Terrain::TileWrite::tile);
             std::ranges::stable_sort(m_fieldWrites, {}, [](const auto& row) { return row.first; });
             std::vector<SeenTile> before;
@@ -203,23 +204,22 @@ namespace kr::sim {
             std::erase_if(before, [this](const SeenTile& look) { return look == liveTile(look.tile); });
             m_fog.rememberTiles(before, [this](std::uint32_t tile) { return liveTile(tile); });
         }
-        if (m_fog.mode() == FogMode::Dynamic && !m_terrain.vertexWrites().empty()) {
-            std::vector<Terrain::VertexWrite> writes(m_terrain.vertexWrites().begin(),
-                                                     m_terrain.vertexWrites().end());
+        if (m_fog.mode() == FogMode::Dynamic && !terrain().vertexWrites().empty()) {
+            std::vector<Terrain::VertexWrite> writes(terrain().vertexWrites().begin(),
+                                                     terrain().vertexWrites().end());
             std::ranges::stable_sort(writes, {}, &Terrain::VertexWrite::vertex);
             std::vector<SeenVertex> before;
             for (std::size_t i = 0; i < writes.size(); ++i) {
                 const Terrain::VertexWrite& row = writes[i];
                 if ((i == 0 || writes[i - 1].vertex != row.vertex) &&
-                    (row.height != m_terrain.heights()[row.vertex] ||
-                     row.kind != m_terrain.kinds()[row.vertex])) {
+                    (row.height != terrain().heights()[row.vertex] ||
+                     row.kind != terrain().kinds()[row.vertex])) {
                     before.push_back({row.vertex, row.height, static_cast<TerrainKind>(row.kind)});
                 }
             }
             m_fog.rememberVertices(before);
         }
-        m_terrain.clearTileWrites();
-        m_terrain.clearVertexWrites();
+        m_terrainState.clearJournals();
         m_fieldWrites.clear();
     }
 

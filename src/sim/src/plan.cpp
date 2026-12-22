@@ -27,10 +27,10 @@ namespace kr::sim {
     }
 
     std::span<const PlanOnTile> World::plansAt(TilePos tile) const noexcept {
-        if (!m_terrain.containsTile(tile.x, tile.y)) {
+        if (!terrain().containsTile(tile.x, tile.y)) {
             return {};
         }
-        const std::uint32_t index = tileKey(m_terrain, tile.x, tile.y);
+        const std::uint32_t index = tileKey(terrain(), tile.x, tile.y);
         const auto first = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index});
         const auto last = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index + 1});
         return std::span<const PlanOnTile>(m_planOnTile)
@@ -42,8 +42,8 @@ namespace kr::sim {
     void World::forEachHousePlanKey(std::uint32_t slot, const HousePlan& plan, Visit&& visit) {
         data::forEachFootprintTile(
             m_houseTypes.types[plan.type], plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
-                if (m_terrain.containsTile(at.x, at.y)) {
-                    visit(PlanKey{.tile = tileKey(m_terrain, at.x, at.y), .field = false, .slot = slot});
+                if (terrain().containsTile(at.x, at.y)) {
+                    visit(PlanKey{.tile = tileKey(terrain(), at.x, at.y), .field = false, .slot = slot});
                 }
             });
     }
@@ -73,7 +73,7 @@ namespace kr::sim {
         });
         m_fieldPlans.forEachAlive([&](EntityId<FieldPlan> id, const FieldPlan& plan) {
             entries.emplace_back(
-                PlanKey{.tile = tileKey(m_terrain, plan.tile.x, plan.tile.y), .field = true, .slot = id.slot},
+                PlanKey{.tile = tileKey(terrain(), plan.tile.x, plan.tile.y), .field = true, .slot = id.slot},
                 PlanOnTile{.kind = plan.kind, .hand = plan.hand});
         });
         // Keys are unique (one per pool slot and tile), so the order does not depend on the sort.
@@ -94,18 +94,18 @@ namespace kr::sim {
         constexpr auto margin = static_cast<std::int32_t>(data::kHousePlanSize);
         m_housePlans.forEach([&](EntityId<HousePlan>, const HousePlan& plan) {
             valid = valid && plan.hand < kMaxPlayers && plan.type < m_houseTypes.types.size() &&
-                    plan.x >= -margin && plan.x <= m_terrain.width() + margin && plan.y >= -margin &&
-                    plan.y <= m_terrain.height() + margin;
+                    plan.x >= -margin && plan.x <= terrain().width() + margin && plan.y >= -margin &&
+                    plan.y <= terrain().height() + margin;
             if (valid) {
                 data::forEachFootprintTile(m_houseTypes.types[plan.type], plan.x, plan.y,
                                            [&](data::FootprintTile at, data::HousePlanTile) {
-                                               valid = valid && m_terrain.containsTile(at.x, at.y);
+                                               valid = valid && terrain().containsTile(at.x, at.y);
                                            });
             }
         });
         m_fieldPlans.forEach([&](EntityId<FieldPlan>, const FieldPlan& plan) {
             valid = valid && plan.hand < kMaxPlayers && isFieldKind(plan.kind) &&
-                    m_terrain.containsTile(plan.tile.x, plan.tile.y);
+                    terrain().containsTile(plan.tile.x, plan.tile.y);
         });
         return valid;
     }
@@ -147,12 +147,12 @@ namespace kr::sim {
             }
             // F6: a field's work holds no plan or site, only its tile's lock until the last phase.
             if (task->phase == BuildPhase::FieldWork) {
-                if (!m_terrain.containsTile(task->tile.x, task->tile.y)) {
+                if (!terrain().containsTile(task->tile.x, task->tile.y)) {
                     valid = false;
                 } else if (task->step < fieldWorkSteps(task->kind)) {
                     const TileLock lock = fieldWorkLock(task->kind);
-                    valid = valid && m_terrain.lockAt(task->tile.x, task->tile.y) == lock;
-                    workLocks.emplace_back(tileKey(m_terrain, task->tile.x, task->tile.y), lock);
+                    valid = valid && terrain().lockAt(task->tile.x, task->tile.y) == lock;
+                    workLocks.emplace_back(tileKey(terrain(), task->tile.x, task->tile.y), lock);
                 }
                 return;
             }
@@ -192,7 +192,7 @@ namespace kr::sim {
         std::ranges::sort(workLocks);
         const auto tileOf = [](const auto& work) { return work.first; };
         valid = valid && std::ranges::adjacent_find(workLocks, {}, tileOf) == workLocks.end();
-        const std::span<const std::uint8_t> locks = m_terrain.locks();
+        const std::span<const std::uint8_t> locks = terrain().locks();
         for (std::size_t index = 0; valid && index < locks.size(); ++index) {
             const auto lock = static_cast<TileLock>(locks[index]);
             if (lock == TileLock::RoadWork || lock == TileLock::FieldWork) {
@@ -242,11 +242,11 @@ namespace kr::sim {
                                    std::int32_t y1) {
             const std::span<const std::uint32_t> tiles = m_fog.viewChanged(hand);
             x0 = std::max(x0, 0);
-            x1 = std::min(x1, m_terrain.width() - 1);
+            x1 = std::min(x1, terrain().width() - 1);
             for (std::int32_t y = std::max(y0, 0);
-                 !tiles.empty() && x0 <= x1 && y <= std::min(y1, m_terrain.height() - 1); ++y) {
-                const auto at = std::ranges::lower_bound(tiles, tileKey(m_terrain, x0, y));
-                if (at != tiles.end() && *at <= tileKey(m_terrain, x1, y)) {
+                 !tiles.empty() && x0 <= x1 && y <= std::min(y1, terrain().height() - 1); ++y) {
+                const auto at = std::ranges::lower_bound(tiles, tileKey(terrain(), x0, y));
+                if (at != tiles.end() && *at <= tileKey(terrain(), x1, y)) {
                     return true;
                 }
             }
@@ -312,12 +312,13 @@ namespace kr::sim {
         m_housePlans.kill(planId); // the site takes the plan's place in wip (ST2): no counter changes
         const data::HouseTypeDefinition& type = m_houseTypes.types[plan.type];
         data::forEachFootprintTile(type, plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
-            m_terrain.setTileLock(at.x, at.y, TileLock::Fenced);
+            m_terrainState.legacyTerrain().setTileLock(at.x, at.y, TileLock::Fenced);
         });
         const std::int32_t x0 = plan.x - static_cast<std::int32_t>(data::kHousePlanPositionColumn);
         const std::int32_t y0 = plan.y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
         const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
-        m_passability.update(m_terrain, m_passabilityRules, TileRect{x0, y0, x0 + size, y0 + size});
+        m_terrainState.legacyPassability().update(terrain(), passabilityRules(),
+                                                  TileRect{x0, y0, x0 + size, y0 + size});
         markLogisticsDirty();
         task = BuildTask{.kind = PlanKind::House, .phase = BuildPhase::Dig, .site = site};
         unit.thought = UnitThought::None;                         // the walk's thought ends at the site
@@ -336,18 +337,18 @@ namespace kr::sim {
             m_events.emplace_back(PlanRejected{.hand = hand, .kind = kind, .x = tile.x, .y = tile.y});
             return {};
         }
-        indexPlan({.tile = tileKey(m_terrain, tile.x, tile.y), .field = true, .slot = id.slot},
+        indexPlan({.tile = tileKey(terrain(), tile.x, tile.y), .field = true, .slot = id.slot},
                   {.kind = kind, .hand = hand});
         m_events.emplace_back(PlanPlaced{.hand = hand, .kind = kind, .x = tile.x, .y = tile.y});
         return id;
     }
 
     bool World::removeHousePlan(std::uint8_t hand, TilePos tile) {
-        if (hand >= kMaxPlayers || !m_terrain.containsTile(tile.x, tile.y)) {
+        if (hand >= kMaxPlayers || !terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
         // Own plans keep a gap (P7), so at most one of the hand's covers the tile.
-        const std::uint32_t index = tileKey(m_terrain, tile.x, tile.y);
+        const std::uint32_t index = tileKey(terrain(), tile.x, tile.y);
         const auto first = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index});
         for (auto at = first; at != m_planKeys.end() && at->tile == index && !at->field; ++at) {
             const EntityId<HousePlan> id = m_housePlans.idAt(at->slot);
@@ -367,10 +368,10 @@ namespace kr::sim {
     }
 
     bool World::removeFieldPlan(std::uint8_t hand, TilePos tile) {
-        if (hand >= kMaxPlayers || !m_terrain.containsTile(tile.x, tile.y)) {
+        if (hand >= kMaxPlayers || !terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
-        const std::uint32_t index = tileKey(m_terrain, tile.x, tile.y);
+        const std::uint32_t index = tileKey(terrain(), tile.x, tile.y);
         const auto first = std::ranges::lower_bound(m_planKeys, PlanKey{.tile = index, .field = true});
         for (auto at = first; at != m_planKeys.end() && at->tile == index; ++at) {
             const EntityId<FieldPlan> id = m_fieldPlans.idAt(at->slot);

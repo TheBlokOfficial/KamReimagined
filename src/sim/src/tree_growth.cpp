@@ -72,31 +72,31 @@ namespace kr::sim {
     // Corners of a tile's planting vertex: the tile's own vertex kinds for now (KaM Remake reads them from
     // the tile id's corners), kept here alone so the source can change.
     TreeType World::treeTypeAt(TilePos tile) const noexcept {
-        return m_treeRules.treeTypeOf({static_cast<std::uint8_t>(m_terrain.kindAt(tile.x, tile.y)),
-                                       static_cast<std::uint8_t>(m_terrain.kindAt(tile.x + 1, tile.y)),
-                                       static_cast<std::uint8_t>(m_terrain.kindAt(tile.x + 1, tile.y + 1)),
-                                       static_cast<std::uint8_t>(m_terrain.kindAt(tile.x, tile.y + 1))});
+        return m_treeRules.treeTypeOf({static_cast<std::uint8_t>(terrain().kindAt(tile.x, tile.y)),
+                                       static_cast<std::uint8_t>(terrain().kindAt(tile.x + 1, tile.y)),
+                                       static_cast<std::uint8_t>(terrain().kindAt(tile.x + 1, tile.y + 1)),
+                                       static_cast<std::uint8_t>(terrain().kindAt(tile.x, tile.y + 1))});
     }
 
     // KaM Remake TileGoodToPlantTree (KM_Terrain.pas:1287-1355) and the walk reach of FindTree.
     bool World::canPlantAt(TilePos tile, AreaId area) const noexcept {
         // Not on the top or left edge; the bottom and right ones are fine.
-        if (tile.x < 1 || tile.y < 1 || !m_terrain.containsTile(tile.x, tile.y)) {
+        if (tile.x < 1 || tile.y < 1 || !terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
         const auto roadLike = [this](std::int32_t x, std::int32_t y) {
-            const TileOverlay overlay = m_terrain.overlayAt(x, y);
+            const TileOverlay overlay = terrain().overlayAt(x, y);
             return overlay == TileOverlay::Dig4 || overlay == TileOverlay::Road;
         };
         for (std::int32_t dy = -1; dy <= 1; ++dy) {
             for (std::int32_t dx = -1; dx <= 1; ++dx) {
                 const std::int32_t x = tile.x + dx;
                 const std::int32_t y = tile.y + dy;
-                if ((dx == 0 && dy == 0) || !m_terrain.containsTile(x, y)) {
+                if ((dx == 0 && dy == 0) || !terrain().containsTile(x, y)) {
                     continue;
                 }
-                if (m_treeRules.dontPlantNear(m_terrain.objectAt(x, y)) ||
-                    (dx <= 0 && dy <= 0 && (m_terrain.lockAt(x, y) != TileLock::None || roadLike(x, y)))) {
+                if (m_treeRules.dontPlantNear(terrain().objectAt(x, y)) ||
+                    (dx <= 0 && dy <= 0 && (terrain().lockAt(x, y) != TileLock::None || roadLike(x, y)))) {
                     return false;
                 }
             }
@@ -104,18 +104,19 @@ namespace kr::sim {
         // A tree on a vertex where only the NW-SE diagonal is walkable could trap the woodcutter or close a
         // narrow path.
         const auto walk = [this](std::int32_t x, std::int32_t y) {
-            return m_passability.passable(x, y, Passability::Walk);
+            return m_terrainState.passability().passable(x, y, Passability::Walk);
         };
         if (walk(tile.x, tile.y) && walk(tile.x - 1, tile.y - 1) && !walk(tile.x, tile.y - 1) &&
             !walk(tile.x - 1, tile.y)) {
             return false;
         }
         // The Wolf passability is the Remake's TileIsSoil with CheckHeightPass(hpWalking).
-        const std::uint8_t object = m_terrain.objectAt(tile.x, tile.y);
-        return m_terrain.lockAt(tile.x, tile.y) == TileLock::None && !roadLike(tile.x, tile.y) &&
+        const std::uint8_t object = terrain().objectAt(tile.x, tile.y);
+        return terrain().lockAt(tile.x, tile.y) == TileLock::None && !roadLike(tile.x, tile.y) &&
                (object == Terrain::kNoObject || m_treeRules.canBeRemoved(object)) &&
-               m_passability.passable(tile.x, tile.y, Passability::Wolf) && treeTypeAt(tile) != kNoTreeType &&
-               walk(tile.x, tile.y) && m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk) == area;
+               m_terrainState.passability().passable(tile.x, tile.y, Passability::Wolf) &&
+               treeTypeAt(tile) != kNoTreeType && walk(tile.x, tile.y) &&
+               m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Walk) == area;
     }
 
     std::uint8_t World::pickSapling(EntityId<Unit> id, TreeType type) const noexcept {
@@ -129,9 +130,9 @@ namespace kr::sim {
 
     void World::deriveTrees() {
         m_trees.clear();
-        const auto tiles = static_cast<std::uint32_t>(m_terrain.objects().size());
+        const auto tiles = static_cast<std::uint32_t>(terrain().objects().size());
         for (std::uint32_t tile = 0; tile < tiles; ++tile) {
-            if (const std::uint8_t age = m_treeRules.startAge(m_terrain.objects()[tile]); age != 0) {
+            if (const std::uint8_t age = m_treeRules.startAge(terrain().objects()[tile]); age != 0) {
                 m_trees.push_back({tile, age});
             }
         }
@@ -149,16 +150,16 @@ namespace kr::sim {
     }
 
     void World::setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept {
-        const auto x = static_cast<std::int32_t>(tile % static_cast<std::uint32_t>(m_terrain.width()));
-        const auto y = static_cast<std::int32_t>(tile / static_cast<std::uint32_t>(m_terrain.width()));
-        const std::uint8_t before = m_terrain.objectAt(x, y);
+        const auto x = static_cast<std::int32_t>(tile % static_cast<std::uint32_t>(terrain().width()));
+        const auto y = static_cast<std::int32_t>(tile / static_cast<std::uint32_t>(terrain().width()));
+        const std::uint8_t before = terrain().objectAt(x, y);
         if (object == before) {
             return;
         }
-        m_terrain.setTileObject(x, y, object);
+        m_terrainState.legacyTerrain().setTileObject(x, y, object);
         // Only a passability change costs the cache an update (and a whole-map relabel).
-        if (m_passabilityRules.allBlocked(before) != m_passabilityRules.allBlocked(object) ||
-            m_passabilityRules.diagonalBlocked(before) != m_passabilityRules.diagonalBlocked(object)) {
+        if (passabilityRules().allBlocked(before) != passabilityRules().allBlocked(object) ||
+            passabilityRules().diagonalBlocked(before) != passabilityRules().diagonalBlocked(object)) {
             dirty.include(x, y, TerrainDirtyMask::Object);
         }
     }
@@ -167,25 +168,25 @@ namespace kr::sim {
         std::erase_if(m_growthWheel[m_tick % kTreeGrowthPeriod], [this, &dirty](std::uint32_t tile) {
             const auto tree = std::ranges::lower_bound(m_trees, tile, {}, &TreeAge::tile);
             ++tree->age;
-            setTreeObject(tile, m_treeRules.grownObject(m_terrain.objects()[tile], tree->age), dirty);
+            setTreeObject(tile, m_treeRules.grownObject(terrain().objects()[tile], tree->age), dirty);
             return tree->age >= m_treeRules.fullAge();
         });
     }
 
     bool World::fellTree(TilePos tile) {
-        if (!m_terrain.containsTile(tile.x, tile.y)) {
+        if (!terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
-        const auto index = static_cast<std::uint32_t>(tile.y * m_terrain.width() + tile.x);
+        const auto index = static_cast<std::uint32_t>(tile.y * terrain().width() + tile.x);
         const auto tree = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
-        const TreeRules::Felling& felling = m_treeRules.felling(m_terrain.objects()[index]);
+        const TreeRules::Felling& felling = m_treeRules.felling(terrain().objects()[index]);
         if (tree == m_trees.end() || tree->tile != index || tree->age < m_treeRules.fullAge() ||
             felling.stump == 255) {
             return false;
         }
         // A full tree is off the growth wheel already.
         m_trees.erase(tree);
-        setTreeObject(index, felling.stump, m_tickDirty);
+        setTreeObject(index, felling.stump, m_terrainState.legacyPending());
         m_fallingTrees.push_back(
             {.tile = index, .dueTick = m_tick + felling.fallTicks, .stump = felling.stump});
         m_events.emplace_back(TreeFelled{.tile = tile, .fall = felling.fall});
@@ -193,10 +194,10 @@ namespace kr::sim {
     }
 
     bool World::plantTree(TilePos tile, std::uint8_t sapling) {
-        if (!m_terrain.containsTile(tile.x, tile.y) || !m_treeRules.isSapling(sapling)) {
+        if (!terrain().containsTile(tile.x, tile.y) || !m_treeRules.isSapling(sapling)) {
             return false;
         }
-        const auto index = static_cast<std::uint32_t>(tile.y * m_terrain.width() + tile.x);
+        const auto index = static_cast<std::uint32_t>(tile.y * terrain().width() + tile.x);
         const auto tree = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
         if (tree != m_trees.end() && tree->tile == index) {
             return false;
@@ -206,7 +207,7 @@ namespace kr::sim {
             auto& bucket = m_growthWheel[index % kTreeGrowthPeriod];
             bucket.insert(std::ranges::lower_bound(bucket, index), index);
         }
-        setTreeObject(index, sapling, m_tickDirty);
+        setTreeObject(index, sapling, m_terrainState.legacyPending());
         return true;
     }
 
@@ -217,7 +218,7 @@ namespace kr::sim {
             if (falling.dueTick > m_tick) {
                 return false;
             }
-            const auto width = static_cast<std::uint32_t>(m_terrain.width());
+            const auto width = static_cast<std::uint32_t>(terrain().width());
             const auto x = static_cast<std::int32_t>(falling.tile % width);
             const auto y = static_cast<std::int32_t>(falling.tile / width);
             const auto entranceAt = [this](TilePos entrance) {
@@ -225,7 +226,7 @@ namespace kr::sim {
                 return house != nullptr && house->y == entrance.y &&
                        house->x + m_houseTypes.types[house->type].entranceOffsetX() == entrance.x;
             };
-            if (m_terrain.objects()[falling.tile] == falling.stump &&
+            if (terrain().objects()[falling.tile] == falling.stump &&
                 (entranceAt({x - 1, y - 1}) || entranceAt({x, y - 1}))) {
                 setTreeObject(falling.tile, Terrain::kNoObject, dirty);
             }

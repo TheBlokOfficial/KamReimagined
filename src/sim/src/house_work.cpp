@@ -325,22 +325,22 @@ namespace kr::sim {
     // while a reachable one of them is locked.
     std::optional<TilePos> World::cuttingPoint(TilePos tree, AreaId area) const noexcept {
         constexpr std::array<TilePos, 4> kSides{{{-1, -1}, {0, -1}, {-1, 0}, {0, 0}}};
-        const std::int32_t vertex = 4 * std::int32_t{m_terrain.heightAt(tree.x, tree.y)};
+        const std::int32_t vertex = 4 * std::int32_t{terrain().heightAt(tree.x, tree.y)};
         std::optional<TilePos> best;
         std::int32_t bestValue = 0;
         for (const TilePos side : kSides) {
             const TilePos tile{.x = tree.x + side.x, .y = tree.y + side.y};
-            if (!m_terrain.containsTile(tile.x, tile.y) ||
-                !m_passability.passable(tile.x, tile.y, Passability::Walk) ||
-                m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk) != area) {
+            if (!terrain().containsTile(tile.x, tile.y) ||
+                !m_terrainState.passability().passable(tile.x, tile.y, Passability::Walk) ||
+                m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Walk) != area) {
                 continue;
             }
             if (lockedAt(*this, tile)) {
                 return std::nullopt;
             }
             const std::int32_t slope =
-                m_terrain.heightAt(tile.x, tile.y) + m_terrain.heightAt(tile.x + 1, tile.y) +
-                m_terrain.heightAt(tile.x, tile.y + 1) + m_terrain.heightAt(tile.x + 1, tile.y + 1) - vertex;
+                terrain().heightAt(tile.x, tile.y) + terrain().heightAt(tile.x + 1, tile.y) +
+                terrain().heightAt(tile.x, tile.y + 1) + terrain().heightAt(tile.x + 1, tile.y + 1) - vertex;
             const std::int32_t value =
                 std::abs(slope) + (side.y == 0 && slope < 0 ? 4 * (Terrain::kMaxHeight + 1) : 0);
             if (!best || value < bestValue) {
@@ -352,11 +352,11 @@ namespace kr::sim {
     }
 
     std::optional<TilePos> World::fellingStand(TilePos tree, AreaId area) const noexcept {
-        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tree.x, tree.y));
+        const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tree.x, tree.y));
         const auto found = std::ranges::lower_bound(m_trees, index, {}, &TreeAge::tile);
         // A falling tree has left m_trees already.
         if (found == m_trees.end() || found->tile != index || found->age < m_treeRules.fullAge() ||
-            m_treeRules.felling(m_terrain.objectAt(tree.x, tree.y)).stump == 255) {
+            m_treeRules.felling(terrain().objectAt(tree.x, tree.y)).stump == 255) {
             return std::nullopt;
         }
         return cuttingPoint(tree, area);
@@ -370,9 +370,10 @@ namespace kr::sim {
             return canPlantAt(task.target, area) && !lockedAt(*this, task.target);
         case FieldAction::Stone:
             // W5: the stone is left and its stand reachable and free.
-            return holdsStone(m_terrain, task.target) &&
-                   m_passability.passable(task.stand.x, task.stand.y, Passability::Walk) &&
-                   m_passability.walkConnectAt(task.stand.x, task.stand.y, Passability::Walk) == area &&
+            return holdsStone(terrain(), task.target) &&
+                   m_terrainState.passability().passable(task.stand.x, task.stand.y, Passability::Walk) &&
+                   m_terrainState.passability().walkConnectAt(task.stand.x, task.stand.y,
+                                                              Passability::Walk) == area &&
                    !lockedAt(*this, task.stand);
         case FieldAction::CornCut:
         case FieldAction::CornSow: {
@@ -386,8 +387,9 @@ namespace kr::sim {
         case FieldAction::Fish:
             // W5: a shoal with fish is left in the catch tile's water and the stand is reachable and free.
             return !fishShoal(task.target).empty() &&
-                   m_passability.passable(task.stand.x, task.stand.y, Passability::Walk) &&
-                   m_passability.walkConnectAt(task.stand.x, task.stand.y, Passability::Walk) == area &&
+                   m_terrainState.passability().passable(task.stand.x, task.stand.y, Passability::Walk) &&
+                   m_terrainState.passability().walkConnectAt(task.stand.x, task.stand.y,
+                                                              Passability::Walk) == area &&
                    !lockedAt(*this, task.stand);
         case FieldAction::None:
             break;
@@ -435,7 +437,8 @@ namespace kr::sim {
             task.lostCycle = !fellTree(task.target);
             return;
         case FieldAction::Stone:
-            task.lostCycle = !digStone(m_terrain, m_passabilityRules, task.target, m_tickDirty);
+            task.lostCycle = !digStone(m_terrainState.legacyTerrain(), passabilityRules(), task.target,
+                                       m_terrainState.legacyPending());
             return;
         case FieldAction::Plant:
             if (canPlantAt(task.target, area)) {
@@ -477,9 +480,10 @@ namespace kr::sim {
     }
 
     EntityId<Unit> World::fishShoal(TilePos tile) const noexcept {
-        const AreaId body = m_terrain.containsTile(tile.x, tile.y)
-                                ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Fish)
-                                : kNoArea;
+        const AreaId body =
+            terrain().containsTile(tile.x, tile.y)
+                ? m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Fish)
+                : kNoArea;
         EntityId<Unit> best;
         if (body == kNoArea) {
             return best;
@@ -489,7 +493,8 @@ namespace kr::sim {
         std::uint8_t most = 0;
         m_units.forEachAlive([&](EntityId<Unit> id, const Unit& unit) {
             if (unit.fishCount > most && !isDeadOrDying(unit) &&
-                m_passability.walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish) == body) {
+                m_terrainState.passability().walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish) ==
+                    body) {
                 best = id;
                 most = unit.fishCount;
             }
@@ -504,8 +509,8 @@ namespace kr::sim {
         const TilePos door = doorOf(*this, house);
         std::vector<TilePos> near;
         std::vector<TilePos> far;
-        for (const TilePos tile :
-             walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
+        for (const TilePos tile : walkAreaWithin(m_terrainState.passability(), door,
+                                                 std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
             const std::optional<std::uint8_t> age = fieldAge(*this, tile, kind);
             if (!age || !((*age == 0 && cut) || (*age == kRipeAge && ripe)) || lockedAt(*this, tile) ||
                 (lost != nullptr && tile == lost->target)) {
@@ -573,8 +578,9 @@ namespace kr::sim {
         // E2: the search that ignores busy stands, done in the same pass; it only decides the reason.
         bool anyBusy = false;
         for (const TilePos stand :
-             walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
-            if (stand.y >= 1 && holdsStone(m_terrain, {.x = stand.x, .y = stand.y - 1}) &&
+             walkAreaWithin(m_terrainState.passability(), door,
+                            std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
+            if (stand.y >= 1 && holdsStone(terrain(), {.x = stand.x, .y = stand.y - 1}) &&
                 (lost == nullptr || stand != lost->stand)) {
                 if (lockedAt(*this, stand)) {
                     anyBusy = true;
@@ -616,7 +622,7 @@ namespace kr::sim {
             if (lost == nullptr) {
                 setExhaustion(m_units.get(id)->home, house,
                               found ? HouseExhaustion::None
-                              : waterWithin(m_terrain, m_passability, door, economy.fieldRange)
+                              : waterWithin(terrain(), m_terrainState.passability(), door, economy.fieldRange)
                                   ? HouseExhaustion::CannotCatch
                                   : HouseExhaustion::FishTooFar);
             }
@@ -625,7 +631,8 @@ namespace kr::sim {
         std::vector<AreaId> bodies;
         m_units.forEachAlive([&](EntityId<Unit> /*shoal*/, const Unit& unit) {
             if (unit.fishCount > 0 && !isDeadOrDying(unit)) {
-                bodies.push_back(m_passability.walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish));
+                bodies.push_back(
+                    m_terrainState.passability().walkConnectAt(unit.tile.x, unit.tile.y, Passability::Fish));
             }
         });
         if (bodies.empty()) {
@@ -638,15 +645,17 @@ namespace kr::sim {
         // E2: the search that ignores busy stands, done in the same pass; it only decides the reason.
         bool anyBusy = false;
         for (const TilePos stand :
-             walkAreaWithin(m_passability, door, std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
+             walkAreaWithin(m_terrainState.passability(), door,
+                            std::uint32_t{economy.fieldRange} * kWalkAreaStraightCost)) {
             const bool busy = lockedAt(*this, stand);
             for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
                 const TilePos target = neighbour(stand, static_cast<Direction>(d));
-                if (!m_terrain.containsTile(target.x, target.y) ||
+                if (!terrain().containsTile(target.x, target.y) ||
                     (lost != nullptr && stand == lost->stand && target == lost->target)) {
                     continue;
                 }
-                const AreaId body = m_passability.walkConnectAt(target.x, target.y, Passability::Fish);
+                const AreaId body =
+                    m_terrainState.passability().walkConnectAt(target.x, target.y, Passability::Fish);
                 if (body == kNoArea || !std::ranges::binary_search(bodies, body)) {
                     continue;
                 }
@@ -676,9 +685,10 @@ namespace kr::sim {
     WorkTask World::planWoodcutterWork(EntityId<Unit> id, House& house, const data::HouseEconomy& economy,
                                        const WorkTask* lost) {
         const TilePos door = doorOf(*this, house);
-        const AreaId area = m_terrain.containsTile(door.x, door.y)
-                                ? m_passability.walkConnectAt(door.x, door.y, Passability::Walk)
-                                : kNoArea;
+        const AreaId area =
+            terrain().containsTile(door.x, door.y)
+                ? m_terrainState.passability().walkConnectAt(door.x, door.y, Passability::Walk)
+                : kNoArea;
         const auto work = [&](data::FieldWorkKind kind) {
             return std::ranges::find(economy.fieldWork, kind, &data::FieldWork::kind) !=
                    economy.fieldWork.end();
@@ -701,14 +711,14 @@ namespace kr::sim {
                 const std::int32_t dx = std::abs(x - door.x);
                 const std::int32_t dy = std::abs(y - door.y);
                 if (100 * std::max(dx, dy) + 41 * std::min(dx, dy) > 100 * range ||
-                    !m_terrain.containsTile(x, y)) {
+                    !terrain().containsTile(x, y)) {
                     continue;
                 }
                 const TilePos tile{.x = x, .y = y};
                 if (lost != nullptr && tile == lost->target) {
                     continue;
                 }
-                const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(x, y));
+                const auto index = static_cast<std::uint32_t>(terrain().tileIndex(x, y));
                 // H6: a tree of any age counts against "no trees".
                 anyTree = anyTree || std::ranges::binary_search(m_trees, index, {}, &TreeAge::tile);
                 if (canChop) {
@@ -717,7 +727,7 @@ namespace kr::sim {
                     }
                 }
                 if (canPlant && canPlantAt(tile, area) && !lockedAt(*this, tile)) {
-                    (m_treeRules.isStump(m_terrain.objectAt(x, y)) ? stumps : empty)
+                    (m_treeRules.isStump(terrain().objectAt(x, y)) ? stumps : empty)
                         .push_back({.target = tile, .stand = tile});
                 }
             }
@@ -843,7 +853,7 @@ namespace kr::sim {
             TilePos ore{};
             if (economy.oreArea) {
                 const TilePos door = doorOf(*this, house);
-                const std::vector<TilePos> tiles = oreCandidates(m_terrain, door, *economy.oreArea);
+                const std::vector<TilePos> tiles = oreCandidates(terrain(), door, *economy.oreArea);
                 // E2, E3: reported once, cleared by the next ore tile found.
                 setExhaustion(unit.home, house,
                               tiles.empty() ? oreExhaustion(economy.oreArea->ore) : HouseExhaustion::None);
@@ -893,7 +903,8 @@ namespace kr::sim {
             }
         };
         // D4: the ore leaves the deposit only now; a tile another miner spent meanwhile gives nothing.
-        if (economy.oreArea && !digOre(m_terrain, task->target, economy.oreArea->ore, m_tickDirty)) {
+        if (economy.oreArea && !digOre(m_terrainState.legacyTerrain(), task->target, economy.oreArea->ore,
+                                       m_terrainState.legacyPending())) {
             // No ware.
         } else if (economy.beasts) {
             core::RandomStream random(core::RngKey{.seed = m_seed,
@@ -949,7 +960,7 @@ namespace kr::sim {
             unit.task = NoTask{};
             unit.thought = UnitThought::None;
         };
-        const AreaId area = m_passability.walkConnectAt(door.x, door.y, Passability::Walk);
+        const AreaId area = m_terrainState.passability().walkConnectAt(door.x, door.y, Passability::Walk);
         // C5: another target of the same action, the lost one skipped, walked to at once; none sends the
         // worker home.
         const auto replan = [&] {

@@ -26,8 +26,8 @@ namespace kr::sim {
 
     void World::updateLogistics() {
         const auto walkArea = [this](TilePos tile) {
-            return m_terrain.containsTile(tile.x, tile.y)
-                       ? m_passability.walkConnectAt(tile.x, tile.y, Passability::Walk)
+            return terrain().containsTile(tile.x, tile.y)
+                       ? m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Walk)
                        : kNoArea;
         };
         const auto exactLeg = [this](TilePos from, TilePos to, RouteMode mode) {

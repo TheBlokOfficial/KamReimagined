@@ -55,7 +55,7 @@ namespace kr::sim {
         // kind's lock keeps the tile unplannable (F5).
         const TilePos tile = plan->tile;
         const PlanKind kind = plan->kind;
-        unindexPlan({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+        unindexPlan({.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)),
                      .field = true,
                      .slot = task.fieldPlan.slot});
         plan->builder = {};
@@ -65,24 +65,24 @@ namespace kr::sim {
     }
 
     void World::refreshFieldWork(TilePos tile) {
-        m_passability.update(m_terrain, m_passabilityRules, roadRect(tile));
+        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), roadRect(tile));
         markLogisticsDirty();
     }
 
     void World::setTileOverlay(TilePos tile, TileOverlay overlay) noexcept {
-        if (m_terrain.overlayAt(tile.x, tile.y) == overlay) {
+        if (terrain().overlayAt(tile.x, tile.y) == overlay) {
             return;
         }
-        m_terrain.setTileOverlay(tile.x, tile.y, overlay);
+        m_terrainState.legacyTerrain().setTileOverlay(tile.x, tile.y, overlay);
         // A vertex rectangle covers the tiles [x0 - 1, x1), so the tile's top-left corner covers the tile.
-        m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Overlay);
+        m_terrainState.legacyPending().include(tile.x, tile.y, TerrainDirtyMask::Overlay);
     }
 
     void World::updateCornWork(Unit& unit, BuildTask& task) {
         const TilePos tile = task.tile;
         if (task.step == 1) {
             // F3 phase 1 takes no time: the first hit starts in the same update.
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
+            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::FieldWork);
             refreshFieldWork(tile);
             task.step = 2;
         }
@@ -92,8 +92,8 @@ namespace kr::sim {
             if (hit == 2) {
                 setTileOverlay(tile, TileOverlay::None);
             } else if (hit == 6) {
-                if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
-                    m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
+                if (m_treeRules.isWineOrCorn(terrain().objectAt(tile.x, tile.y))) {
+                    m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, Terrain::kNoObject);
                     refreshFieldWork(tile);
                 }
                 setTileOverlay(tile, TileOverlay::Dig1);
@@ -109,13 +109,13 @@ namespace kr::sim {
             if (const auto index = data::fieldStageIndex(m_fieldStages.corn, 0, false)) {
                 const data::FieldStage& stage = m_fieldStages.corn[*index];
                 if (!stage.keepObject) {
-                    m_terrain.setTileObject(tile.x, tile.y, stage.object);
+                    m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, stage.object);
                 }
-                setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+                setField({.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Corn,
                           .age = 0});
             }
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
+            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::None);
             refreshFieldWork(tile);
             unit.action = fieldStay(kCornLastTicks, data::UnitAction::Walk);
         } else {
@@ -139,7 +139,7 @@ namespace kr::sim {
         switch (task.step) {
         case 1:
             unit.thought = UnitThought::None;
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::FieldWork);
+            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::FieldWork);
             setTileOverlay(tile, TileOverlay::None);
             refreshFieldWork(tile);
             task.wareDemand = true;
@@ -164,12 +164,13 @@ namespace kr::sim {
             // ground replaces the soil overlay (a field with an overlay is not worked, W2).
             if (const auto index = data::fieldStageIndex(m_fieldStages.wine, 1, false)) {
                 setTileOverlay(tile, TileOverlay::None);
-                m_terrain.setTileObject(tile.x, tile.y, m_fieldStages.wine[*index].object);
-                setField({.tile = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y)),
+                m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y,
+                                                             m_fieldStages.wine[*index].object);
+                setField({.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Wine,
                           .age = 1});
             }
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
+            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::None);
             refreshFieldWork(tile);
             break;
         default:
@@ -211,7 +212,7 @@ namespace kr::sim {
         switch (task.step) {
         case 1:
             unit.thought = UnitThought::None;
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::RoadWork);
+            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::RoadWork);
             refresh();
             task.wareDemand = true;
             stay(kRoadPhaseTicks, data::UnitAction::Work1);
@@ -242,16 +243,16 @@ namespace kr::sim {
             setTileOverlay(tile, TileOverlay::Dig4);
             flattenSiteTile(tile);
             // Only a crop goes now; the field under the road ends with it (P15).
-            if (m_treeRules.isWineOrCorn(m_terrain.objectAt(tile.x, tile.y))) {
-                m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
+            if (m_treeRules.isWineOrCorn(terrain().objectAt(tile.x, tile.y))) {
+                m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, Terrain::kNoObject);
             }
-            const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+            const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
             if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
                 field != m_fields.end() && field->tile == index) {
                 m_fieldWrites.emplace_back(index, *field);
                 m_fields.erase(field);
-                m_passability.setCropField(index, false);
-                m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Field);
+                m_terrainState.legacyPassability().setCropField(index, false);
+                m_terrainState.legacyPending().include(tile.x, tile.y, TerrainDirtyMask::Field);
             }
             refresh();
             stay(kRoadPhaseTicks, data::UnitAction::Work2);
@@ -260,7 +261,7 @@ namespace kr::sim {
         case 8:
             setTileOverlay(tile, TileOverlay::Road);
             killObjectsByRoad(tile);
-            m_terrain.setTileLock(tile.x, tile.y, TileLock::None);
+            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::None);
             refresh();
             stay(kRoadLastTicks, data::UnitAction::Walk);
             break;
@@ -276,10 +277,10 @@ namespace kr::sim {
     void World::dropFieldWork(const BuildTask& task) {
         // From the kind's last step on, its last phase has released the lock already.
         if (task.phase != BuildPhase::FieldWork || task.step >= fieldWorkSteps(task.kind) ||
-            m_terrain.lockAt(task.tile.x, task.tile.y) != fieldWorkLock(task.kind)) {
+            terrain().lockAt(task.tile.x, task.tile.y) != fieldWorkLock(task.kind)) {
             return;
         }
-        m_terrain.setTileLock(task.tile.x, task.tile.y, TileLock::None);
+        m_terrainState.legacyTerrain().setTileLock(task.tile.x, task.tile.y, TileLock::None);
         refreshFieldWork(task.tile);
     }
 
@@ -298,11 +299,11 @@ namespace kr::sim {
 
     void World::killObjectsByRoad(TilePos road) {
         const auto hasRoad = [&](std::int32_t x, std::int32_t y) {
-            return m_terrain.containsTile(x, y) && m_terrain.overlayAt(x, y) == TileOverlay::Road;
+            return terrain().containsTile(x, y) && terrain().overlayAt(x, y) == TileOverlay::Road;
         };
         const auto kill = [&](std::int32_t x, std::int32_t y, data::KillByRoad rule) {
-            if (m_terrain.containsTile(x, y) && m_treeRules.killByRoad(m_terrain.objectAt(x, y)) == rule) {
-                m_terrain.setTileObject(x, y, Terrain::kNoObject);
+            if (terrain().containsTile(x, y) && m_treeRules.killByRoad(terrain().objectAt(x, y)) == rule) {
+                m_terrainState.legacyTerrain().setTileObject(x, y, Terrain::kNoObject);
             }
         };
         // The new road can complete the road square around the NW vertex of these four tiles.

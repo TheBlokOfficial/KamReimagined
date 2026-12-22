@@ -338,7 +338,7 @@ namespace kr::sim {
         // S22: the dig never waits for a bystander, but on a site's Fenced tile it may have only footprint
         // tiles around, which getOutOfTheWay refuses; it then steps by the walk-out filter.
         if (aside.tile == opponent.tile &&
-            m_terrain.lockAt(opponent.tile.x, opponent.tile.y) == TileLock::Fenced) {
+            terrain().lockAt(opponent.tile.x, opponent.tile.y) == TileLock::Fenced) {
             if (const std::optional<TilePos> exit =
                     siteExitTile(context.opponentId, opponent, WorkSalt::Push)) {
                 aside.tile = *exit;
@@ -369,14 +369,14 @@ namespace kr::sim {
             (context.walk.flags & WalkAction::kDestBlocked) != 0 || theirs == nullptr ||
             (theirs->flags & WalkAction::kDoExchange) != 0 || opponent.isStepping() || isAnimal(unit) ||
             theirs->routeIndex >= theirs->route.size() ||
-            !m_passability.passable(unit.tile.x, unit.tile.y, passabilityOf(opponent.type)) ||
+            !m_terrainState.passability().passable(unit.tile.x, unit.tile.y, passabilityOf(opponent.type)) ||
             fightBlocksExchange(unit, opponent)) {
             return InteractionResult::Pass;
         }
         const bool headOn =
             neighbour(opponent.tile, static_cast<Direction>(theirs->route[theirs->routeIndex])) == unit.tile;
         if (!headOn && (theirs->status != InteractionStatus::Waiting ||
-                        !routeThrough(m_passability, opponent, *theirs, unit.tile))) {
+                        !routeThrough(m_terrainState.passability(), opponent, *theirs, unit.tile))) {
             return InteractionResult::Pass;
         }
         context.walk.flags = static_cast<std::uint8_t>(context.walk.flags | WalkAction::kDoExchange);
@@ -422,9 +422,10 @@ namespace kr::sim {
             const auto side = static_cast<Direction>((static_cast<std::int32_t>(context.direction) + turn) %
                                                      kDirectionCount);
             const TilePos tile = neighbour(unit.tile, side);
-            if (!m_terrain.containsTile(tile.x, tile.y) ||
-                !(m_passability.passable(tile.x, tile.y, passability) || digWalkable(unit, tile)) ||
-                (isDiagonal(side) && !m_passability.canStepDiagonal(unit.tile, tile)) ||
+            if (!terrain().containsTile(tile.x, tile.y) ||
+                !(m_terrainState.passability().passable(tile.x, tile.y, passability) ||
+                  digWalkable(unit, tile)) ||
+                (isDiagonal(side) && !m_terrainState.passability().canStepDiagonal(unit.tile, tile)) ||
                 m_occupancy.isFree(tile)) {
                 continue;
             }
@@ -435,7 +436,8 @@ namespace kr::sim {
                 (theirs->flags & WalkAction::kDoExchange) != 0 ||
                 theirs->routeIndex >= theirs->route.size() ||
                 neighbour(tile, static_cast<Direction>(theirs->route[theirs->routeIndex])) != unit.tile ||
-                !m_passability.passable(unit.tile.x, unit.tile.y, passabilityOf(other->type)) ||
+                !m_terrainState.passability().passable(unit.tile.x, unit.tile.y,
+                                                       passabilityOf(other->type)) ||
                 !changeStepTo(unit, context.walk, tile)) {
                 continue;
             }
@@ -534,10 +536,10 @@ namespace kr::sim {
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
             const bool besideBlocker = std::abs(tile.x - blocked.x) + std::abs(tile.y - blocked.y) == 1;
-            if (!besideBlocker || !m_terrain.containsTile(tile.x, tile.y) ||
-                !lockAllowsStepAside(m_terrain.lockAt(tile.x, tile.y)) ||
-                !m_passability.passable(tile.x, tile.y, passability) ||
-                (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile)) ||
+            if (!besideBlocker || !terrain().containsTile(tile.x, tile.y) ||
+                !lockAllowsStepAside(terrain().lockAt(tile.x, tile.y)) ||
+                !m_terrainState.passability().passable(tile.x, tile.y, passability) ||
+                (isDiagonal(direction) && !m_terrainState.passability().canStepDiagonal(unit.tile, tile)) ||
                 !m_occupancy.isFree(tile)) {
                 continue;
             }
@@ -568,9 +570,10 @@ namespace kr::sim {
         // shoots before the fight ADR.
         const auto direction = static_cast<Direction>(walk.route[walk.routeIndex]);
         const TilePos next = neighbour(unit.tile, direction);
-        if (!m_terrain.containsTile(next.x, next.y) ||
-            ((m_passability.passable(next.x, next.y, passabilityOf(unit.type)) || digWalkable(unit, next)) &&
-             (!isDiagonal(direction) || m_passability.canStepDiagonal(unit.tile, next)))) {
+        if (!terrain().containsTile(next.x, next.y) ||
+            ((m_terrainState.passability().passable(next.x, next.y, passabilityOf(unit.type)) ||
+              digWalkable(unit, next)) &&
+             (!isDiagonal(direction) || m_terrainState.passability().canStepDiagonal(unit.tile, next)))) {
             return ObstacleCheck::Clear;
         }
         // A real obstacle tries the side step at once, whatever the count (the Remake passes the
@@ -609,8 +612,8 @@ namespace kr::sim {
             return;
         }
         // KaM Remake checks neither the diagonals nor the tile locks here: both steps are straight.
-        if (!m_terrain.containsTile(between.x, between.y) ||
-            !m_passability.passable(between.x, between.y, passabilityOf(unit.type)) ||
+        if (!terrain().containsTile(between.x, between.y) ||
+            !m_terrainState.passability().passable(between.x, between.y, passabilityOf(unit.type)) ||
             !m_occupancy.isFree(between)) {
             return;
         }
@@ -715,10 +718,10 @@ namespace kr::sim {
         std::int64_t bestWeight = std::numeric_limits<std::int64_t>::min();
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
-            if (!m_terrain.containsTile(tile.x, tile.y) ||
-                !lockAllowsStepAside(m_terrain.lockAt(tile.x, tile.y)) ||
-                !m_passability.passable(tile.x, tile.y, passability) ||
-                (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile))) {
+            if (!terrain().containsTile(tile.x, tile.y) ||
+                !lockAllowsStepAside(terrain().lockAt(tile.x, tile.y)) ||
+                !m_terrainState.passability().passable(tile.x, tile.y, passability) ||
+                (isDiagonal(direction) && !m_terrainState.passability().canStepDiagonal(unit.tile, tile))) {
                 continue;
             }
             const bool vacant = m_occupancy.isFree(tile);
@@ -753,10 +756,10 @@ namespace kr::sim {
         std::int32_t bestScore = -1;
         for (const Direction direction : kAsideOrder) {
             const TilePos tile = neighbour(unit.tile, direction);
-            if (!m_terrain.containsTile(tile.x, tile.y) ||
-                !lockAllowsStepAside(m_terrain.lockAt(tile.x, tile.y)) ||
-                !m_passability.passable(tile.x, tile.y, passability) ||
-                (isDiagonal(direction) && !m_passability.canStepDiagonal(unit.tile, tile))) {
+            if (!terrain().containsTile(tile.x, tile.y) ||
+                !lockAllowsStepAside(terrain().lockAt(tile.x, tile.y)) ||
+                !m_terrainState.passability().passable(tile.x, tile.y, passability) ||
+                (isDiagonal(direction) && !m_terrainState.passability().canStepDiagonal(unit.tile, tile))) {
                 continue;
             }
             const bool vacant = m_occupancy.isFree(tile);
@@ -789,13 +792,13 @@ namespace kr::sim {
     }
 
     std::uint8_t World::jamAt(TilePos tile) const noexcept {
-        return m_terrain.containsTile(tile.x, tile.y)
-                   ? m_jam.valueAt(m_terrain.tileIndex(tile.x, tile.y), m_tick, m_unitDefinitions.jam)
+        return terrain().containsTile(tile.x, tile.y)
+                   ? m_jam.valueAt(terrain().tileIndex(tile.x, tile.y), m_tick, m_unitDefinitions.jam)
                    : std::uint8_t{0};
     }
 
     void World::addJam(TilePos tile, std::uint32_t amount) noexcept {
-        m_jam.add(m_terrain.tileIndex(tile.x, tile.y), m_tick, amount, m_unitDefinitions.jam);
+        m_jam.add(terrain().tileIndex(tile.x, tile.y), m_tick, amount, m_unitDefinitions.jam);
     }
 
     // KaM Remake's pushed walk goes to `tile` at distance 0; the step is direct, so its route is the one

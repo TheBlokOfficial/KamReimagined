@@ -161,7 +161,7 @@ namespace kr::sim {
         // L14: a load resumes the pass schedule of the uninterrupted run. Writes since the last tick() make
         // the pass due once finishSetup() takes them in; a loaded world has none to take in, so it gets the
         // mark from the save.
-        bool logisticsDirty = self.m_logisticsDirty || !self.m_tickDirty.empty();
+        bool logisticsDirty = self.m_logisticsDirty || !self.m_terrainState.pending().empty();
         ar.value(logisticsDirty);
         if constexpr (Ar::kLoading) {
             self.m_logisticsDirty = logisticsDirty;
@@ -294,17 +294,17 @@ namespace kr::sim {
         if (!ar.ok()) {
             return;
         }
-        Terrain::visit(ar, self.m_terrain);
+        Terrain::visit(ar, self.m_terrainState.archiveTerrain());
         if (!ar.ok()) {
             return;
         }
         JamMeter::visit(ar, self.m_jam);
-        ar.check(self.m_jam.size() == self.m_terrain.locks().size());
+        ar.check(self.m_jam.size() == self.terrain().locks().size());
         if (!ar.ok()) {
             return;
         }
         ar.marker("trees");
-        const auto tiles = static_cast<std::uint32_t>(self.m_terrain.objects().size());
+        const auto tiles = static_cast<std::uint32_t>(self.terrain().objects().size());
         auto treeCount = static_cast<std::uint32_t>(self.m_trees.size());
         ar.count(treeCount, tiles);
         if constexpr (Ar::kLoading) {
@@ -355,7 +355,7 @@ namespace kr::sim {
         Pool<House>::visit(ar, self.m_houses);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
-                ar.check(housesMatchTerrain(self.m_terrain, self.m_houses, self.m_houseTypes,
+                ar.check(housesMatchTerrain(self.terrain(), self.m_houses, self.m_houseTypes,
                                             self.m_houseEconomy));
             }
         }
@@ -366,7 +366,7 @@ namespace kr::sim {
         Pool<Group>::visit(ar, self.m_groups);
         if constexpr (Ar::kLoading) {
             if (ar.ok()) {
-                ar.check(unitsMatchGroups(self.m_terrain, self.m_units, self.m_groups, self.m_houses,
+                ar.check(unitsMatchGroups(self.terrain(), self.m_units, self.m_groups, self.m_houses,
                                           self.m_unitDefinitions));
                 // tick - bornTick, a group's age and flag frame, is never negative; checkHunger never sets
                 // the timer above the repeat.
@@ -413,8 +413,8 @@ namespace kr::sim {
                     // A plan names map tiles, and a planting one a sapling (T2-T5).
                     ar.check(
                         work == nullptr || work->field == FieldAction::None ||
-                        (self.m_terrain.containsTile(work->target.x, work->target.y) &&
-                         self.m_terrain.containsTile(work->stand.x, work->stand.y) &&
+                        (self.terrain().containsTile(work->target.x, work->target.y) &&
+                         self.terrain().containsTile(work->stand.x, work->stand.y) &&
                          (work->field != FieldAction::Plant || self.m_treeRules.isSapling(work->sapling))));
                     const auto* walk = std::get_if<WalkAction>(&unit.action);
                     ar.check(walk == nullptr || walk->house.empty() ||
@@ -469,7 +469,7 @@ namespace kr::sim {
         // After the houses and units, whose slots its source table names; viewers are cleared by visit() and
         // rebuilt by rebuildCaches().
         if constexpr (Ar::kLoading) {
-            self.m_fog = FogState(self.m_terrain.width(), self.m_terrain.height());
+            self.m_fog = FogState(self.terrain().width(), self.terrain().height());
         }
         FogState::visit(ar, self.m_fog);
         ar.check(self.m_fog.houseTypesBelow(self.m_houseTypes.types.size()));
@@ -543,7 +543,7 @@ namespace kr::sim {
         if constexpr (Ar::kLoading) {
             // The seed and the movement mode are read with the rest of the state.
             World loaded(Terrain(1, 1), self.m_seed, self.m_houseTypes, self.m_unitDefinitions,
-                         self.m_passabilityRules, self.m_treeRules, self.m_houseEconomy, self.m_fieldStages,
+                         self.passabilityRules(), self.m_treeRules, self.m_houseEconomy, self.m_fieldStages,
                          self.m_wares, self.m_marketRatios, self.m_wareDistribution);
             visitFields(ar, loaded);
             if (ar.ok()) {
@@ -554,10 +554,7 @@ namespace kr::sim {
             if (ar.ok()) {
                 loaded.rebuildPlanIndex();
                 // Every vertex may differ from what consumers built before the load.
-                const Terrain& terrain = loaded.m_terrain;
-                loaded.m_lastTerrainDirty = TerrainDirty{
-                    .rect = {0, 0, terrain.vertexWidth(), terrain.vertexHeight()},
-                    .mask = TerrainDirtyMask::Height | TerrainDirtyMask::Kind | TerrainDirtyMask::Overlay};
+                loaded.m_terrainState.publishAll();
                 loaded.m_logisticsEveryTick = self.m_logisticsEveryTick;
                 self = std::move(loaded);
             }

@@ -126,7 +126,7 @@ namespace kr::sim {
         Group* group = m_groups.get(id);
         // KaM Remake's map runs 1..MapX, one vertex column and row past our tiles: a target there is on the
         // map, and its slots that are not tiles send the members to the closest free tiles.
-        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsVertex(tile.x, tile.y) ||
+        if (group == nullptr || !m_groups.isAlive(id) || !terrain().containsVertex(tile.x, tile.y) ||
             (direction && static_cast<std::int32_t>(*direction) >= kDirectionCount)) {
             return false;
         }
@@ -149,11 +149,12 @@ namespace kr::sim {
     std::optional<TilePos> World::reachableWalkTarget(const Group& group, TilePos vertex) const noexcept {
         const Unit* leader = group.members.empty() ? nullptr : m_units.get(group.members.front());
         // The vertex past the last tile column or row is tested by the tile it closes.
-        const TilePos tile{std::min(vertex.x, m_terrain.width() - 1),
-                           std::min(vertex.y, m_terrain.height() - 1)};
+        const TilePos tile{std::min(vertex.x, terrain().width() - 1),
+                           std::min(vertex.y, terrain().height() - 1)};
         // Without a leader on a passable tile there is no area to compare with: the walk keeps its target.
         if (leader == nullptr ||
-            !m_passability.passable(leader->next.x, leader->next.y, passabilityOf(leader->type)) ||
+            !m_terrainState.passability().passable(leader->next.x, leader->next.y,
+                                                   passabilityOf(leader->type)) ||
             leaderReaches(*leader, tile)) {
             return vertex;
         }
@@ -166,7 +167,7 @@ namespace kr::sim {
                 const std::int64_t distance = std::int64_t{dx} * dx + std::int64_t{dy} * dy;
                 const TilePos at{tile.x + dx, tile.y + dy};
                 if (distance > std::int64_t{kRadius} * kRadius || (best && distance >= bestDistance) ||
-                    !m_terrain.containsTile(at.x, at.y) || !leaderReaches(*leader, at)) {
+                    !terrain().containsTile(at.x, at.y) || !leaderReaches(*leader, at)) {
                     continue;
                 }
                 best = at;
@@ -179,17 +180,17 @@ namespace kr::sim {
     bool World::leaderReaches(const Unit& leader, TilePos tile) const noexcept {
         const Passability passability = passabilityOf(leader.type);
         const TilePos from = leader.next;
-        if (!m_passability.passable(from.x, from.y, passability) ||
-            !m_passability.passable(tile.x, tile.y, passability)) {
+        if (!m_terrainState.passability().passable(from.x, from.y, passability) ||
+            !m_terrainState.passability().passable(tile.x, tile.y, passability)) {
             return false;
         }
-        return m_passability.walkConnectAt(tile.x, tile.y, passability) ==
-               m_passability.walkConnectAt(from.x, from.y, passability);
+        return m_terrainState.passability().walkConnectAt(tile.x, tile.y, passability) ==
+               m_terrainState.passability().walkConnectAt(from.x, from.y, passability);
     }
 
     bool World::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
         const Group* group = m_groups.get(id);
-        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y)) {
+        if (group == nullptr || !m_groups.isAlive(id) || !terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
         const Unit* leader = m_units.get(group->members.front());
@@ -197,13 +198,13 @@ namespace kr::sim {
     }
 
     bool World::believesPassable(std::uint8_t hand, TilePos tile, Passability passability) const noexcept {
-        return (computePassability(playerSurroundings(*this, hand, tile), m_passabilityRules) &
+        return (computePassability(playerSurroundings(*this, hand, tile), passabilityRules()) &
                 passabilityBit(passability)) != 0;
     }
 
     bool World::canOrderWalk(EntityId<Group> id, TilePos tile) const noexcept {
         const Group* group = m_groups.get(id);
-        if (group == nullptr || !m_groups.isAlive(id) || !m_terrain.containsTile(tile.x, tile.y)) {
+        if (group == nullptr || !m_groups.isAlive(id) || !terrain().containsTile(tile.x, tile.y)) {
             return false;
         }
         if (!m_fog.isExplored(group->owner, tile)) {
@@ -614,10 +615,11 @@ namespace kr::sim {
         }
         const TilePos slot = slotOf(group, index);
         const Passability passability = passabilityOf(unit->type);
-        const bool exact = m_terrain.containsTile(slot.x, slot.y) &&
-                           m_passability.passable(slot.x, slot.y, passability) &&
-                           m_passability.walkConnectAt(slot.x, slot.y, passability) ==
-                               m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
+        const bool exact =
+            terrain().containsTile(slot.x, slot.y) &&
+            m_terrainState.passability().passable(slot.x, slot.y, passability) &&
+            m_terrainState.passability().walkConnectAt(slot.x, slot.y, passability) ==
+                m_terrainState.passability().walkConnectAt(unit->next.x, unit->next.y, passability);
         unit->task = MemberOrderTask{.pending = PendingOrder::Walk,
                                      .orderTile = slot,
                                      .exact = exact,

@@ -163,8 +163,8 @@ namespace kr::sim {
             from = doorOf(*this, *m_houses.get(unit.insideOf));
         }
         const Passability passability = passabilityOf(unit.type);
-        const AreaId area = m_terrain.containsTile(from.x, from.y)
-                                ? m_passability.walkConnectAt(from.x, from.y, passability)
+        const AreaId area = terrain().containsTile(from.x, from.y)
+                                ? m_terrainState.passability().walkConnectAt(from.x, from.y, passability)
                                 : kNoArea;
         // I4: by slot, so a tie goes to the lower id; food and a free slot only at this decision.
         EntityId<House> best;
@@ -178,8 +178,9 @@ namespace kr::sim {
             const std::int64_t distance = dx * dx + dy * dy;
             const TilePos door = doorOf(*this, house);
             const bool reachable =
-                door == from || (area != kNoArea && m_terrain.containsTile(door.x, door.y) &&
-                                 m_passability.walkConnectAt(door.x, door.y, passability) == area);
+                door == from ||
+                (area != kNoArea && terrain().containsTile(door.x, door.y) &&
+                 m_terrainState.passability().walkConnectAt(door.x, door.y, passability) == area);
             if (distance < bestDistance && reachable) {
                 best = innId;
                 bestDistance = distance;

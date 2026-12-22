@@ -226,7 +226,7 @@ namespace kr::sim {
                        fromData1e4(kind.arcBase1e4) + random.signedFixed(fromData1e4(kind.arcRandom1e4)));
 
         const TilePos tile{landing.x.roundToInt(), landing.y.roundToInt()};
-        if (m_terrain.containsTile(tile.x, tile.y)) {
+        if (terrain().containsTile(tile.x, tile.y)) {
             const Unit* holder = m_units.get(unitAt(tile));
             if (holder != nullptr && alliance(shooter->owner, holder->owner) == Alliance::Ally) {
                 landing = at;
@@ -240,7 +240,7 @@ namespace kr::sim {
                         .speed = speed,
                         .fireTick = m_tick,
                         .arc = arc};
-        startFlight(shot, shooter->direction, m_terrain, rules);
+        startFlight(shot, shooter->direction, terrain(), rules);
         m_events.emplace_back(firedEvent(shot));
         const bool targetWarrior = isWarrior(*this, *target);
         m_events.emplace_back(HandAttacked{.owner = target->owner,
@@ -310,7 +310,7 @@ namespace kr::sim {
                         .speed = speed,
                         .fireTick = m_tick,
                         .arc = arc};
-        startFlight(shot, shooter->direction, m_terrain, m_unitDefinitions.combat.projectiles);
+        startFlight(shot, shooter->direction, terrain(), m_unitDefinitions.combat.projectiles);
         m_events.emplace_back(firedEvent(shot));
         return m_projectiles.create(shot);
     }
