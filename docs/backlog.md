@@ -55,6 +55,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-109** (2026-12-22) Closing the program's window asks nothing, neither in a match nor in the editor with unsaved changes; only the editor's close button asks.
 - **B-110** (2026-12-22) Terrain kinds in the editor, to discuss with the owner: 24 of the reference's 29 kinds are offered and the brush reaches about 158 of 597 tiles; moss plays exactly as grass and differs only in look. Options: keep the kinds (recommended), fewer kinds with variants, or a page of single tiles, which [editor.md](design/editor.md#from-remake-rejected) rejects because repainting breaks hand-placed tiles.
 - **B-111** (2026-12-22) The flag of the selected group or house in the side panel waves in real time, so it ignores game speed and pause; compare with the reference.
+- **B-112** (2026-12-22) A map may have 24 players and the lobby has 12 places; a player added in the editor has no computer settings, so nobody plays it in a test match until phase 12.
+- **B-113** (2026-12-22) A match started with `--map` gives the human the map's default player even where every player is a computer, so it is no longer a run of computers only; phase 12 tournaments need a way to ask for one.
 
 ## Economy
 

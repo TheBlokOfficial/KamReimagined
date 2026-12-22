@@ -59,7 +59,8 @@ active, so it never sits on a page that replaces the tool.
 
 Coordinates are panel pixels: x absolute, H the window height (the layout is checked at 768).
 
-The background is that of a match without swords at every height: 407 at the top, stone 404 tiled from y 190, the
+The player squares stand right under the minimap on every tab, because the chosen player is the core of the navigation; so the
+panel has no room for the match's swords. The background is that of a match without swords at every height: 407 at the top, stone 404 tiled from y 190, the
 minimap 176x176 at (10, 10), no overlay. So controls never move when the window is resized and the pages fit at 768; on
 a taller window the stone tiles down and the foot follows the bottom.
 

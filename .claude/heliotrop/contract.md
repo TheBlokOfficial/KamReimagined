@@ -53,7 +53,8 @@ not the symptom) and why the fix removes that cause rather than covering it; the
 **Slice order.** First a thin end-to-end path visible in game, then slices that each deepen one part.
 
 **Look before code.** The look of a new or changed screen is settled on pictures composed from the game's sprites, which
-need no build; the owner picks one, and only then is it coded.
+need no build; the owner picks one, and only then is it coded. A change the owner describes exactly needs no picture: it is
+coded at once and shown as a real frame of the running game.
 
 **Risk audit.** There is no code review or `test-writer` per slice: the owner checks the game, and bugs go to a fix
 session. At the end of each phase or on request, a risk audit covers what the game does not show at once, from the
@@ -76,6 +77,8 @@ CLAUDE.md code and test rules met. The full quick suite runs on the merged `main
 slices), and always before a push to `origin/main`, by a `verifier` in a free slot; a failure is fixed before the next
 merge. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
 itself.
+
+The runs over every installed map are hidden behind `[all-maps]` (15 minutes); run them after a change of the map format.
 
 **No idle time.** While slots build, agents that do not compile (research, slice maps, reviews, design notes) work
 ahead on the next slices. A timing measurement that needs an idle machine is left for the end of the session.

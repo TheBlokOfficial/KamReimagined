@@ -76,7 +76,8 @@ generator, not to editing by hand.
 
 **The editor is the match's map view with the simulation standing still, plus tools.** Loading, animation clock, camera,
 drawing of the world, minimap, side panel, buttons and settings are the match's own code; the editor adds only its tools
-and pages. It gets its own version of something a match already has only with the owner's consent.
+and pages. It gets its own version of something a match already has only with the owner's consent. A layer or
+readout that only repeats what a tool shows anyway is left out, as steepness, connected areas and mine sites were.
 
 **The document holds the terrain as the player sees it.** Placing a house applies its road, object removal and
 flattening to the document at once, and importing a Remake map applies the mission once. Loading our format therefore
