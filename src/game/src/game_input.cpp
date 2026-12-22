@@ -97,15 +97,19 @@ namespace kr::game {
 
     void GameInput::update(const platform::Input& input, float seconds, const sim::TerrainView& terrain,
                            const MapRect& map, GameSession& session, PanelUi* panel,
-                           const std::optional<ScreenPointer>& screen, bool worldInput) {
+                           const std::optional<ScreenPointer>& screen, bool worldInput,
+                           const std::function<bool(bool)>& underPanel) {
         if (!worldInput) {
-            updateFrozen(input, seconds, map, panel);
+            updateFrozen(input, seconds, map, panel, underPanel);
             return;
         }
         const std::optional<GroupSelection> before = m_selection;
         const sim::EntityId<sim::House> houseBefore = m_house;
         const sim::EntityId<sim::Unit> unitBefore = m_unit;
-        const bool mouseCaptured = updateUi(input, seconds, map, panel, session);
+        bool mouseCaptured = updateUi(input, seconds, map, panel, session);
+        if (underPanel && underPanel(mouseCaptured)) {
+            mouseCaptured = true;
+        }
         updateWorld(input, terrain, map, mouseCaptured, session);
         // A tab click or a click in the map changed the selection after the page was shown: the page drawn
         // this frame shows the new one.
@@ -129,9 +133,11 @@ namespace kr::game {
     }
 
     void GameInput::updateFrozen(const platform::Input& input, float seconds, const MapRect& map,
-                                 PanelUi* panel) {
-        if (panel != nullptr) {
-            static_cast<void>(panel->update(input, false)); // its buttons and shortcuts order nothing
+                                 PanelUi* panel, const std::function<bool(bool)>& underPanel) {
+        // Its buttons and shortcuts order nothing.
+        const bool captured = panel != nullptr && panel->update(input, false).captured;
+        if (underPanel) {
+            static_cast<void>(underPanel(captured)); // the camera takes no mouse here anyway
         }
         m_march.cancel();
         resetBuildDrag();

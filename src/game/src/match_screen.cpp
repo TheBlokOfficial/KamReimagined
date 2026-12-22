@@ -600,9 +600,16 @@ namespace kr::game {
         const auto citizenBefore = m_input.unitSelection();
         m_input.setMinimapFit(&m_minimap.fit());
         const auto chatLinesBefore = m_chatLog != nullptr ? m_chatLog->addedCount() : 0;
+        std::function<bool(bool)> layerPanel;
+        if (MatchGizmo* gizmo = m_session.gizmo(); gizmo != nullptr && m_ui != nullptr) {
+            layerPanel = [this, gizmo, &hotkeys](bool uiCaptured) {
+                const int logicalWidth = m_window.framebufferSize().width * 100 / m_uiScale;
+                return gizmo->updatePanel(hotkeys, m_ui->assets(), logicalWidth, m_uiScale, uiCaptured);
+            };
+        }
         m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
                        m_session.world().terrainView(), m_map, m_session, m_ui ? &m_ui->panel() : nullptr,
-                       frame.screen, !blocksInput() && mayCommand());
+                       frame.screen, !blocksInput() && mayCommand(), layerPanel);
         // The edit can append a warning for a departed whisper recipient. Posts enter the log on delivery.
         if (m_chatLog != nullptr && m_chatLog->addedCount() != chatLinesBefore) {
             onSystemChatLine();
@@ -1037,7 +1044,9 @@ namespace kr::game {
                 m_ui->setMinimapView(minimapViewEdges(m_minimap.fit(),
                                                       {toMinimapFixed(view.x0), toMinimapFixed(view.y0)},
                                                       {toMinimapFixed(view.x1), toMinimapFixed(view.y1)}));
-                m_ui->draw({size.width, size.height}, m_input.march().image());
+                const MatchGizmo* gizmo = m_session.gizmo();
+                m_ui->draw({size.width, size.height}, m_input.march().image(),
+                           gizmo != nullptr ? gizmo->panelTree() : nullptr);
             }
         }
     }
