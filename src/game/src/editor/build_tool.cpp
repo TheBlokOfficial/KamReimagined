@@ -49,8 +49,8 @@ namespace kr::game {
         stage = static_cast<std::uint8_t>(((stage + steps) % size + size) % size);
     }
 
-    void BuildTool::press(EditorSession&, sim::TilePos, platform::MouseButton button) {
-        m_stroke = button == platform::MouseButton::Right ? ui::BuildMode::Erase : m_mode;
+    void BuildTool::press(EditorSession&, sim::TilePos, platform::MouseButton) {
+        m_stroke = m_mode;
         m_last.reset();
         m_houseTried = false;
     }

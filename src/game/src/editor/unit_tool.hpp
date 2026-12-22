@@ -29,8 +29,9 @@ namespace kr::game {
     [[nodiscard]] std::vector<UnitField> editorUnitFields(const content::SimData& sim);
 
     // What the Units page puts on the map for the active player. The left button places the chosen unit:
-    // citizens and animals along a drag, a warrior group once a press. The right button turns a group before
-    // it is placed; with any other choice it erases along the drag, as the left one does while erasing.
+    // citizens and animals along a drag, a warrior group once a press; while erasing it takes units away
+    // along the drag. A right click turns a warrior group before it is placed and lets go of any other
+    // choice.
     class UnitTool final : public MapTool {
     public:
         // `unitDat` must outlive the tool.
@@ -67,7 +68,7 @@ namespace kr::game {
         void setTurnBack(bool back) noexcept { m_turnBack = back; }
 
         [[nodiscard]] bool usesLeftButton() const noexcept override { return m_erase || m_unit.has_value(); }
-        [[nodiscard]] bool usesRightButton() const noexcept override { return !warrior(); }
+        [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
         void rightClick() override;
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;

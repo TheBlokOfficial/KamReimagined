@@ -35,6 +35,12 @@ namespace kr::game {
         return scrolls ? edgeScrollCursor(edgeScroll(screen.position, screen.bounds)) : CursorKind::Default;
     }
 
+    // The cursor over the map where the view asks for none of its own: the magnifier while the pointer is
+    // on something a click would select, else Default.
+    [[nodiscard]] constexpr CursorKind selectCursor(bool selectable) noexcept {
+        return selectable ? CursorKind::Info : CursorKind::Default;
+    }
+
     // Where on the framebuffer the world is drawn and picked: the window right of the side panel (the whole
     // window when there is no UI). The single definition that drawing (glViewport and the renderers'
     // Viewport) and picking take, so they cannot drift apart. The pointer is in window pixels: picking and

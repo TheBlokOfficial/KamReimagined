@@ -12,8 +12,8 @@
 namespace kr::game {
 
     // What the Houses page puts on the map for the active player. The left button places the chosen house,
-    // one a press, or lays road, fields or vineyards along the drag; the right button, and the left one with
-    // the erase mode, erases whatever stands along the drag. With no mode only the right button works.
+    // one a press, or lays road, fields or vineyards along the drag, and with the erase mode erases whatever
+    // stands along it. A right click lets go of the mode.
     class BuildTool final : public MapTool {
     public:
         [[nodiscard]] ui::BuildMode mode() const noexcept { return m_mode; }
@@ -32,6 +32,8 @@ namespace kr::game {
         void stepStage(sim::FieldKind kind, int steps, std::size_t count) noexcept;
 
         [[nodiscard]] bool usesLeftButton() const noexcept override { return m_mode != ui::BuildMode::None; }
+        [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
+        void rightClick() override { m_mode = ui::BuildMode::None; }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
         void leave() override { m_last.reset(); }
