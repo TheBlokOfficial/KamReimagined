@@ -119,7 +119,7 @@ that a kind stroke removes a deposit whose ground it replaces.
 | Target | Valid when |
 |---|---|
 | Kind, height | not a vertex or tile under a house footprint; a kind also never takes a road's footing or a field's soil |
-| Deposit | ground suits the resource, no house or object; sets the ground kind under it |
+| Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house or object |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
 | Object | tile on the map, no house; a blocking one not on a unit or road |
 | House, road, field | `sim::checkHousePlan` / `sim::canPlanField` with the base class `sim::BuildQueryInputs` (live, everything revealed, no plans) on a display world with all house types released, no unit on it |
@@ -250,10 +250,9 @@ namespace kr::mapdoc {
     // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
     // weight at distance d is (1 - d / (radius + 1)) ^ ((slope + 1) / 6). `level` is the Constant height.
     struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond, slope; std::uint8_t level; };
-    struct DepositBrush { data::DepositResource resource; std::uint8_t stage; };
     struct TreeBrush { std::uint8_t densityPercent; std::uint32_t seed; };
     struct ObjectBrush { std::uint8_t object; };        // sim::Terrain::kNoObject erases
-    using Brush = std::variant<KindBrush, HeightBrush, DepositBrush, TreeBrush, ObjectBrush>;
+    using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush>;
     // One sample. `elapsedMs` drives height painting, so speed does not depend on frame rate. `erase`
     // removes what the brush would add. House footprints, units and fields are read from `display`, terrain
     // bytes from the stroke, the tables from its rules.
@@ -542,7 +541,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
 | A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
 | A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1; page: C4 |
-| A3 | Deposit brush; tree and object controls; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
+| A3 | Deposits laid by the kind brush; tree and object controls; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_kind.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |

@@ -13,7 +13,8 @@ namespace kr::game {
         // The tabs' pictures (GUI.rxx) and hints: Terrain, Town, Players, Menu. The menu's is the match's.
         constexpr std::array<std::int32_t, kEditorTabCount> kTabSprites{381, 589, 392,
                                                                         kTabIconSprite + kTabCount - 1};
-        constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, 892, 520, 397};
+        constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, 892, data::kTextEditorTitlePlayer,
+                                                                       397};
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
 
@@ -56,8 +57,9 @@ namespace kr::game {
     }
 
     SideColumn::SideColumn(ui::UiTree& tree, const EditorContext& context)
-        : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)), m_terrain(tree, context),
-          m_town(tree, context), m_players(tree, context), m_menu(tree, context), m_selection(tree, context),
+        : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)),
+          m_terrain(tree, context.ui.texts()), m_town(tree, context.ui.texts()),
+          m_players(tree, context.ui.texts()), m_menu(tree, context.ui.texts()), m_selection(tree, context),
           m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
           m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
           m_redo(tree.addButton(footButton(1), tree.gui(kRedoSprite), m_foot)),
@@ -80,6 +82,9 @@ namespace kr::game {
         tree.control(m_redo).hint = context.ui.texts().text(kRedoText);
         tree.control(m_try).hint = context.ui.texts().text(data::kTextEditorTry);
         tree.control(m_backdrop.swords).visible = false;
+        // A name too long for the column is cut at its edge.
+        tree.control(m_mapName).wrap = true;
+        tree.control(m_mapName).maxLines = 1;
     }
 
     void SideColumn::show(ui::UiTree& tree, bool shown) {

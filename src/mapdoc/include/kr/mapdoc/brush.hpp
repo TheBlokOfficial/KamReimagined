@@ -27,6 +27,9 @@ namespace kr::mapdoc {
     // under it. A deposit on a tile around a changed vertex is removed unless the new kind is its own:
     // Stone, Coal, Iron or IronMount, Gold or GoldMount.
     // Painting a mountain kind keeps the ground and its height underneath; any other kind replaces them.
+    // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with radius 0: around the
+    // vertex) whose four corners are that kind and that holds no deposit, object or house. The amount
+    // depends on the tile alone.
     // Erasing ignores `kind` and takes mountains away: each mountain vertex gets its ground kind and height
     // back, or Dirt at the same height where the map names no ground other than rock, ore or coal.
     struct KindBrush {

@@ -62,16 +62,12 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorTownUnits = kOwnTextBase + 33;
     inline constexpr std::uint32_t kTextEditorTitleGround = kOwnTextBase + 34;
     inline constexpr std::uint32_t kTextEditorTitleHeight = kOwnTextBase + 35;
-    inline constexpr std::uint32_t kTextEditorTitleDeposits = kOwnTextBase + 36;
-    inline constexpr std::uint32_t kTextEditorTitleTrees = kOwnTextBase + 37;
     inline constexpr std::uint32_t kTextEditorTitleObjects = kOwnTextBase + 38;
     inline constexpr std::uint32_t kTextEditorTitleHouses = kOwnTextBase + 39;
     inline constexpr std::uint32_t kTextEditorTitleUnits = kOwnTextBase + 40;
     inline constexpr std::uint32_t kTextEditorTitlePlayer = kOwnTextBase + 41;
     inline constexpr std::uint32_t kTextEditorMenu = kOwnTextBase + 42;
     inline constexpr std::uint32_t kTextEditorToolGround = kOwnTextBase + 43;
-    inline constexpr std::uint32_t kTextEditorToolDeposits = kOwnTextBase + 44;
-    inline constexpr std::uint32_t kTextEditorToolTrees = kOwnTextBase + 45;
     inline constexpr std::uint32_t kTextEditorToolObjects = kOwnTextBase + 46;
     inline constexpr std::uint32_t kTextEditorAddPlayer = kOwnTextBase + 47;
     inline constexpr std::uint32_t kTextEditorNotSaved = kOwnTextBase + 48;
@@ -95,7 +91,7 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorTeam = kOwnTextBase + 202;
     inline constexpr std::uint32_t kTextEditorColor = kOwnTextBase + 203;
     inline constexpr std::uint32_t kTextEditorSetStart = kOwnTextBase + 204;
-    inline constexpr std::uint32_t kTextEditorSetStartAt = kOwnTextBase + 205;
+    inline constexpr std::uint32_t kTextEditorStartAt = kOwnTextBase + 205;
     inline constexpr std::uint32_t kTextEditorRemovePlayer = kOwnTextBase + 206;
     inline constexpr std::uint32_t kTextEditorAlsoRemoved = kOwnTextBase + 207;
     inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;

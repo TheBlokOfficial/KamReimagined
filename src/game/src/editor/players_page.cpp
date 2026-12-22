@@ -24,18 +24,17 @@ namespace kr::game {
         constexpr int kTeamSize = 32;
         constexpr int kColorLabelY = 106;
         constexpr int kColorY = 126;
-        constexpr int kColorX = -1;
-        constexpr int kColorStep = 23;
+        constexpr int kColorRowStep = 23;
         constexpr int kColorSize = 21;
         constexpr int kColorColumns = 8;
         constexpr int kStartY = 223;
         constexpr int kRemoveY = 259;
-        constexpr int kOwnedY = 294;
         constexpr int kButtonHeight = 30;
 
         ui::Box colorBox(int index) {
-            return {kColorX + index % kColorColumns * kColorStep,
-                    kColorY + index / kColorColumns * kColorStep, kColorSize, kColorSize};
+            // The columns spread from one margin of the page to the other.
+            return {index % kColorColumns * (ui::kSidePageWidth - kColorSize) / (kColorColumns - 1),
+                    kColorY + index / kColorColumns * kColorRowStep, kColorSize, kColorSize};
         }
 
         std::string filled(std::string text, std::string_view mark, const std::string& value) {
@@ -97,23 +96,22 @@ namespace kr::game {
         terrain.drawTileOutlines(camera, view, {&tile, 1}, kOutline);
     }
 
-    PlayersPage::PlayersPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
-        const data::LocalizedTexts& texts = context.ui.texts();
+    PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_playerTitle = texts.text(data::kTextEditorTitlePlayer);
         m_noPlayers = texts.text(kPlayersText);
-        m_setStart = texts.text(data::kTextEditorSetStart);
-        m_setStartAt = texts.text(data::kTextEditorSetStartAt);
-        m_removeText = texts.text(data::kTextEditorRemovePlayer);
+        m_startAt = texts.text(data::kTextEditorStartAt);
         m_also = texts.text(data::kTextEditorAlsoRemoved);
         m_houseForms = texts.text(data::kTextEditorHouseForms);
         m_peopleForms = texts.text(data::kTextEditorPeopleForms);
-        m_title = addTitle(tree, m_noPlayers);
-        m_body = tree.addPanel({0, 0, ui::kSidePageWidth, kOwnedY + ui::kSidePageLabelHeight}, root());
+        m_title = addTitle(tree, m_playerTitle);
+        m_body = tree.addPanel({0, 0, ui::kSidePageWidth, kRemoveY + kButtonHeight}, root());
 
         m_human = tree.addCheckbox({0, 0, ui::kSidePageWidth, kCheckHeight},
                                    texts.text(data::kTextEditorHuman), m_body);
+        tree.control(m_human).wrap = true;
         m_computer = tree.addCheckbox({0, kComputerY, ui::kSidePageWidth, kCheckHeight},
                                       texts.text(data::kTextEditorComputer), m_body);
+        tree.control(m_computer).wrap = true;
 
         tree.addLabel({0, kTeamLabelY, ui::kSidePageWidth, ui::kSidePageLabelHeight},
                       texts.text(data::kTextEditorTeam), ui::FontId::Metal, m_body);
@@ -135,10 +133,10 @@ namespace kr::game {
             m_colors[index] = button;
         }
 
-        m_start = tree.addGameButton({0, kStartY, ui::kSidePageWidth, kButtonHeight}, m_setStart, m_body);
-        m_remove = tree.addGameButton({0, kRemoveY, ui::kSidePageWidth, kButtonHeight}, {}, m_body);
-        m_owned = tree.addLabel({0, kOwnedY, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
-                                ui::FontId::Grey, m_body, ui::TextAlign::Center);
+        m_start = tree.addGameButton({0, kStartY, ui::kSidePageWidth, kButtonHeight},
+                                     texts.text(data::kTextEditorSetStart), m_body);
+        m_remove = tree.addGameButton({0, kRemoveY, ui::kSidePageWidth, kButtonHeight},
+                                      texts.text(data::kTextEditorRemovePlayer), m_body);
     }
 
     void PlayersPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
@@ -188,8 +186,7 @@ namespace kr::game {
             tree.control(m_title).text = m_noPlayers;
             return;
         }
-        const std::string number = std::to_string(session.player + 1);
-        tree.control(m_title).text = filled(m_playerTitle, "%d", number);
+        tree.control(m_title).text = m_playerTitle;
 
         const mapdoc::PlayerSettings settings = session.document.player(session.player);
         tree.control(m_human).value = settings.human ? 1 : 0;
@@ -205,11 +202,10 @@ namespace kr::game {
 
         ui::Control& start = tree.control(m_start);
         start.down = m_picking;
-        start.text = settings.start ? filled(filled(m_setStartAt, "%d", std::to_string(settings.start->x)),
-                                             "%d", std::to_string(settings.start->y))
-                                    : m_setStart;
+        start.hint = settings.start ? filled(filled(m_startAt, "%d", std::to_string(settings.start->x)), "%d",
+                                             std::to_string(settings.start->y))
+                                    : std::string{};
         ui::Control& remove = tree.control(m_remove);
-        remove.text = filled(m_removeText, "%d", number);
         remove.enabled = count > 1;
 
         const content::OriginalMap& map = session.document.data().map;
@@ -224,7 +220,7 @@ namespace kr::game {
             gone += (gone.empty() ? "" : ", ") + counted(people, m_peopleForms);
         }
         // The last player cannot be removed, so nothing goes with them.
-        tree.control(m_owned).text = gone.empty() || count < 2 ? std::string{} : filled(m_also, "%s", gone);
+        remove.hint = gone.empty() || count < 2 ? std::string{} : filled(m_also, "%s", gone);
     }
 
     bool PlayersPage::escape() {
