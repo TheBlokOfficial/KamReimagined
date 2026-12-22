@@ -1,5 +1,3 @@
-#include <kr/data/map_file.hpp>
-#include <kr/data/mission_script.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/menu/lobby_setup_panel.hpp>
 #include <kr/menu/location_color.hpp>
@@ -315,11 +313,9 @@ namespace kr::menu {
         if (entry == nullptr) {
             return;
         }
-        const data::MapReadResult map = data::readMap(entry->mapPath);
-        std::filesystem::path datPath = entry->mapPath;
-        datPath.replace_extension(".dat");
-        const data::MissionReadResult mission = data::readMission(datPath);
-        if (!map.ok() || !mission.ok()) {
+        const std::optional<content::MapPreviewSource> source =
+            content::readMapPreview(entry->mapPath, m_previewRules);
+        if (!source) {
             return;
         }
         const std::vector<content::LocationInfo>& locations = entry->locations.locations;
@@ -327,8 +323,8 @@ namespace kr::menu {
         for (std::size_t loc = 0; loc < locations.size(); ++loc) {
             colors.push_back(locationColor(locations[loc].color, loc, m_defaultColors, m_palette));
         }
-        content::MapPreview preview = content::renderMapPreview(map.file, mission.script.commands,
-                                                                m_previewRules, std::nullopt, colors);
+        content::MapPreview preview =
+            content::renderMapPreview(*source, m_previewRules, std::nullopt, colors);
         if (preview.image.rgba.empty()) {
             return;
         }

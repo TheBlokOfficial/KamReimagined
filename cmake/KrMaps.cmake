@@ -20,7 +20,7 @@ function(kr_copy_mp_maps target_dir)
     kr_copy_map_folder("${target_dir}" maps_mp.json MapsMP)
 endfunction()
 
-# The map files (.dat .map .txt .libx) of each folder name in the "maps" array of assets_src/<list>, from the
+# The map files (.dat .map .txt .libx .krmap .krlayers) of each folder name in the "maps" array of assets_src/<list>, from the
 # installation's <folder>/ into <target-dir>/<folder>/.
 function(kr_copy_map_folder target_dir list folder)
     set(maps_json "${PROJECT_SOURCE_DIR}/assets_src/${list}")
@@ -43,7 +43,8 @@ function(kr_copy_map_folder target_dir list folder)
             message(WARNING "Map '${map_name}' listed in ${list} is missing from ${KR_KAM_REMAKE_DIR}/${folder}")
             continue()
         endif ()
-        file(GLOB map_files "${map_source}/*.dat" "${map_source}/*.map" "${map_source}/*.txt" "${map_source}/*.libx")
+        file(GLOB map_files "${map_source}/*.dat" "${map_source}/*.map" "${map_source}/*.txt" "${map_source}/*.libx"
+                "${map_source}/*.krmap" "${map_source}/*.krlayers")
         file(COPY ${map_files} DESTINATION "${maps_output}/${map_name}")
     endforeach ()
 endfunction()

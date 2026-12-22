@@ -92,8 +92,8 @@ namespace kr::menu {
         data::MenuMemory m_memory;
         content::MapPreviewRules m_previewRules;
         ui::ControlId m_previewView = ui::kNoControl;
-        std::filesystem::path m_previewMapPath; // the .map held in m_previewMap
-        std::optional<data::MapFile> m_previewMap;
+        std::filesystem::path m_previewMapPath; // the map held in m_previewSource
+        std::optional<content::MapPreviewSource> m_previewSource;
         content::MapPreviewImage m_preview;
         bool m_previewPending = false;
         std::array<std::vector<ui::ControlId>, 2> m_flags; // allies, enemies

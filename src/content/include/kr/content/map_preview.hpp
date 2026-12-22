@@ -3,10 +3,17 @@
 #include <kr/data/color.hpp>
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/house_types.hpp>
+#include <kr/data/kam_tiles.hpp>
 #include <kr/data/map_file.hpp>
+#include <kr/data/map_object_rules.hpp>
 #include <kr/data/mission_script.hpp>
+#include <kr/data/terrain_kinds.hpp>
+#include <kr/data/unit_types.hpp>
+#include <kr/data/ware_types.hpp>
 
 #include <cstdint>
+#include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -14,13 +21,14 @@
 namespace kr::content {
 
     struct SimData;
+    struct ImportData;
+    struct MapDocument;
 
-    // The menu's minimap of a mission, drawn from its .map and .dat alone the way KaM Remake's map preview
-    // does: base tile colour lit by the height slope, tiles a location owns in its flag colour, only the
-    // tiles revealed for the chosen location, all toned sepia. Not simulation state; the output is a pure
-    // function of the inputs.
+    // The menu's minimap of a map, drawn the way KaM Remake's map preview does: base tile colour lit by the
+    // height slope, tiles a location owns in its flag colour, only the tiles revealed for the chosen
+    // location, all toned sepia. Not simulation state; the output is a pure function of the inputs.
 
-    // What the preview needs to know about the script ids of a .dat, plain data so the menu needs no sim.
+    // What the preview needs to know about the game, plain data so the menu needs no sim.
     struct MapPreviewRules {
         struct House {
             data::HousePlan plan{}; // KaM Remake's PlanYX; non-empty tiles become the location's
@@ -34,11 +42,37 @@ namespace kr::content {
         std::vector<std::optional<Unit>> units;   // by SET_UNIT script id; nullopt: no such unit
         std::vector<std::optional<Unit>> groups;  // by SET_GROUP script id; nullopt: no such unit
         std::vector<data::Rgb8> tileColors;       // main colour by base tile id; black past the end
+
+        // For maps of the project's own format, which name houses and units by type, not by script id. The
+        // tables their files are read and checked against (KrMapRules) come first. Left empty, such a map
+        // cannot be read.
+        std::vector<data::TileDefinition> tiles;
+        data::HouseTypeTable houseTable;
+        data::UnitTypeTable unitTable;
+        data::WareTable wares;
+        data::FieldStages fieldStages;
+        std::vector<data::Rgb8> playerColors;
+        std::vector<data::TerrainBaseTile> kindTiles; // by terrain kind: draws a tile without a saved look
+        std::vector<House> housesByType;              // by house type id
+        std::vector<Unit> unitsByType;                // by unit type id
+        std::vector<std::int16_t> groupSightByType;   // by unit type id: what a group of it reveals
     };
 
     // The rules from the loaded game data; `tileColors` is the tileset's mean colour per tile id.
-    [[nodiscard]] MapPreviewRules makeMapPreviewRules(const SimData& data,
+    [[nodiscard]] MapPreviewRules makeMapPreviewRules(const SimData& data, const ImportData& importData,
                                                       std::vector<data::Rgb8> tileColors);
+
+    // A map of either format as read for its preview.
+    struct MapPreviewSource {
+        data::MapFile map;                          // vertex heights as in a .map, and base tile ids
+        std::vector<data::MissionCommand> commands; // of a .dat; empty for the project's own format
+        std::shared_ptr<const MapDocument> own;     // the content of a map of the project's own format
+    };
+
+    // Reads the map of `mapPath`: a .krmap with its layer file, else a .map with the .dat next to it. The
+    // files are not trusted: empty when one is missing or refused by its reader.
+    [[nodiscard]] std::optional<MapPreviewSource> readMapPreview(const std::filesystem::path& mapPath,
+                                                                 const MapPreviewRules& rules);
 
     struct MapPreviewTile {
         int x = 0; // 0-based tile coordinates as in the .dat
@@ -98,6 +132,12 @@ namespace kr::content {
     [[nodiscard]] MapPreview renderMapPreview(const data::MapFile& map,
                                               std::span<const data::MissionCommand> commands,
                                               const MapPreviewRules& rules, std::optional<int> revealFor,
+                                              std::span<const data::Rgb8> handColors, bool wholeMap = false);
+
+    // The same for a map readMapPreview() gave. A map of the project's own format does not say whose a road
+    // or field is, so those show as terrain.
+    [[nodiscard]] MapPreview renderMapPreview(const MapPreviewSource& source, const MapPreviewRules& rules,
+                                              std::optional<int> revealFor,
                                               std::span<const data::Rgb8> handColors, bool wholeMap = false);
 
     // `image` scaled into a `side` x `side` square as KaM Remake's minimap view does: the longer side fills

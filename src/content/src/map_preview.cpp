@@ -1,6 +1,8 @@
+#include <kr/content/kr_map.hpp>
 #include <kr/content/map_preview.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/house_footprint.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/placement.hpp>
 
 #include <algorithm>
@@ -80,13 +82,56 @@ namespace kr::content {
                     setGroup(command);
                 } else if (name == "CLEAR_UP") {
                     if (p(0) == kClearUpAll) {
-                        if (reveals()) {
-                            for (PreviewTile& tile : m_tiles) {
-                                tile.revealed = true;
-                            }
-                        }
+                        revealAll();
                     } else if (inMap(p(0), p(1))) {
                         revealCircle(p(0), p(1), p(2));
+                    }
+                }
+            }
+
+            // What the commands of a .dat say, taken from a map of the project's own format. Its types are
+            // checked by its reader, so they index the rules' tables.
+            void apply(const OriginalMap& content) {
+                for (const MissionHouse& house : content.houses) {
+                    m_hand = house.owner;
+                    if (house.type < m_rules.housesByType.size()) {
+                        placeHouse(m_rules.housesByType[house.type], house.x, house.y);
+                    }
+                }
+                for (const MissionUnit& unit : content.units) {
+                    m_hand = unit.owner;
+                    const auto type = static_cast<std::size_t>(unit.type);
+                    if (type < m_rules.unitsByType.size()) {
+                        placeUnit(m_rules.unitsByType[type], unit.tile.x, unit.tile.y);
+                    }
+                }
+                for (const MissionGroup& group : content.groups) {
+                    m_hand = group.owner;
+                    if (group.members.empty()) {
+                        continue;
+                    }
+                    const auto type = static_cast<std::size_t>(group.members.front().type);
+                    if (type >= m_rules.groupSightByType.size()) {
+                        continue;
+                    }
+                    const sim::TilePos origin = group.members.front().tile;
+                    for (const sim::World::MemberPlacement& member : group.members) {
+                        setOwner(member.tile.x, member.tile.y);
+                    }
+                    revealCircle(origin.x, origin.y, m_rules.groupSightByType[type]);
+                }
+                for (const MissionClearUp& clearUp : content.clearUps) {
+                    m_hand = clearUp.hand;
+                    if (clearUp.all) {
+                        revealAll();
+                    } else if (inMap(clearUp.at.x, clearUp.at.y)) {
+                        revealCircle(clearUp.at.x, clearUp.at.y, clearUp.radius);
+                    }
+                }
+                for (std::size_t hand = 0; hand < m_starts.size() && hand < content.centerScreens.size();
+                     ++hand) {
+                    if (const auto& centre = content.centerScreens[hand]) {
+                        m_starts[hand] = MapPreviewTile{centre->x, centre->y};
                     }
                 }
             }
@@ -141,14 +186,16 @@ namespace kr::content {
                 if (scriptId < 0 || std::cmp_greater_equal(scriptId, m_rules.houses.size()) || !inMap(x, y)) {
                     return;
                 }
-                const auto& house = m_rules.houses[static_cast<std::size_t>(scriptId)];
-                if (!house) {
-                    return;
+                if (const auto& house = m_rules.houses[static_cast<std::size_t>(scriptId)]) {
+                    placeHouse(*house, x, y);
                 }
-                revealCircle(x, y, house->sight);
+            }
+
+            void placeHouse(const MapPreviewRules::House& house, std::int32_t x, std::int32_t y) {
+                revealCircle(x, y, house.sight);
                 for (std::size_t row = 0; row < data::kHousePlanSize; ++row) {
                     for (std::size_t column = 0; column < data::kHousePlanSize; ++column) {
-                        if (house->plan[row][column] != data::HousePlanTile::None) {
+                        if (house.plan[row][column] != data::HousePlanTile::None) {
                             setOwner(x + static_cast<std::int32_t>(column) -
                                          static_cast<std::int32_t>(data::kHousePlanPositionColumn),
                                      y + static_cast<std::int32_t>(row) -
@@ -167,12 +214,25 @@ namespace kr::content {
             }
 
             void setUnit(std::int32_t scriptId, std::int32_t x, std::int32_t y) {
-                const MapPreviewRules::Unit* unit = unitOf(scriptId);
-                if (unit == nullptr || unit->animal || !inMap(x, y)) {
+                if (const MapPreviewRules::Unit* unit = unitOf(scriptId)) {
+                    placeUnit(*unit, x, y);
+                }
+            }
+
+            void placeUnit(const MapPreviewRules::Unit& unit, std::int32_t x, std::int32_t y) {
+                if (unit.animal || !inMap(x, y)) {
                     return;
                 }
                 setOwner(x, y);
-                revealCircle(x, y, unit->sight);
+                revealCircle(x, y, unit.sight);
+            }
+
+            void revealAll() {
+                if (reveals()) {
+                    for (PreviewTile& tile : m_tiles) {
+                        tile.revealed = true;
+                    }
+                }
             }
 
             // Members on their formation tiles; every member on the map reveals around the origin with the
@@ -240,9 +300,72 @@ namespace kr::content {
             return static_cast<std::uint8_t>(std::clamp(channel + amount, 0, 255));
         }
 
+        // The height of a .map that the import scaled to `height`, so that both formats are lit alike.
+        [[nodiscard]] std::uint8_t mapHeight(std::uint8_t height) noexcept {
+            return static_cast<std::uint8_t>((std::int32_t{height} * 10 + 8) / 17);
+        }
+        static_assert(sim::scaleMapHeight(100) == 170);
+
+        // The tile id a tile of ours is drawn with: the saved look while the corners keep the kinds it was
+        // made for, else the base tile of the lowest of the corner kinds in the layer order.
+        [[nodiscard]] std::uint16_t drawnTile(const OriginalMap& content, const MapPreviewRules& rules,
+                                              std::int32_t x, std::int32_t y) {
+            const sim::Terrain& terrain = content.terrain;
+            const std::array<std::pair<std::int32_t, std::int32_t>, 4> corners{
+                {{x, y}, {x + 1, y}, {x + 1, y + 1}, {x, y + 1}}};
+            const std::size_t tile = terrain.tileIndex(x, y);
+            const data::SavedTerrainLook& saved = content.look;
+            if (tile < saved.looks.size() && saved.looks[tile].baseTile != 0xFFFF &&
+                std::ranges::all_of(
+                    corners,
+                    [&](const auto& corner) {
+                        const std::size_t vertex = terrain.vertexIndex(corner.first, corner.second);
+                        return vertex < saved.kindSnapshot.size() &&
+                               saved.kindSnapshot[vertex] ==
+                                   static_cast<std::uint8_t>(terrain.kindAt(corner.first, corner.second));
+                    })) {
+                return saved.looks[tile].baseTile;
+            }
+            std::optional<std::pair<std::int16_t, std::size_t>> lowest;
+            for (const auto& [cornerX, cornerY] : corners) {
+                const auto kind = static_cast<std::size_t>(terrain.kindAt(cornerX, cornerY));
+                if (kind < rules.kindTiles.size()) {
+                    const std::pair key{rules.kindTiles[kind].order, kind};
+                    lowest = lowest ? std::min(*lowest, key) : key;
+                }
+            }
+            return lowest ? rules.kindTiles[lowest->second].tileId : std::uint16_t{0};
+        }
+
+        [[nodiscard]] data::MapFile previewTerrain(const OriginalMap& content, const MapPreviewRules& rules) {
+            const sim::Terrain& terrain = content.terrain;
+            data::MapFile map;
+            map.verticesX = terrain.vertexWidth();
+            map.verticesY = terrain.vertexHeight();
+            map.tiles.resize(static_cast<std::size_t>(map.verticesX) *
+                             static_cast<std::size_t>(map.verticesY));
+            for (std::int32_t y = 0; y < map.verticesY; ++y) {
+                for (std::int32_t x = 0; x < map.verticesX; ++x) {
+                    data::MapTile& tile = map.tiles[terrain.vertexIndex(x, y)];
+                    tile.height = mapHeight(terrain.heightAt(x, y));
+                    if (x < terrain.width() && y < terrain.height()) {
+                        tile.terrain = drawnTile(content, rules, x, y);
+                    }
+                }
+            }
+            return map;
+        }
+
+        [[nodiscard]] MapPreview draw(const data::MapFile& map,
+                                      std::span<const data::MissionCommand> commands,
+                                      const OriginalMap* content, const MapPreviewRules& rules,
+                                      std::optional<int> revealFor, std::span<const data::Rgb8> handColors,
+                                      bool wholeMap);
+
     }
 
-    MapPreviewRules makeMapPreviewRules(const SimData& data, std::vector<data::Rgb8> tileColors) {
+    MapPreviewRules makeMapPreviewRules(const SimData& data, const ImportData& importData,
+                                        std::vector<data::Rgb8> tileColors) {
         MapPreviewRules rules;
         rules.tileColors = std::move(tileColors);
         const sim::UnitDefinitions& units = data.unitDefinitions;
@@ -271,58 +394,127 @@ namespace kr::content {
         for (std::uint8_t id = 0; id < data::kUnitScriptGroupIdCount; ++id) {
             rules.groups[id] = unitOf(units.types.typeOfScriptGroupId(id));
         }
+
+        rules.tiles = importData.tileDefinitions;
+        rules.houseTable = data.houseTypes;
+        rules.unitTable = units.types;
+        rules.wares = data.wares;
+        rules.fieldStages = data.fieldStages;
+        rules.playerColors = importData.playerColors;
+        rules.kindTiles = data.terrainKinds.baseTiles();
+        for (std::size_t type = 0; type < data.houseTypes.types.size(); ++type) {
+            rules.housesByType.push_back(
+                {.plan = data.houseTypes.types[type].plan,
+                 .sight = type < units.houseSight.size() ? units.houseSight[type] : std::int16_t{0}});
+        }
+        for (std::size_t type = 0; type < units.types.types.size(); ++type) {
+            const MapPreviewRules::Unit unit = unitOf(type).value_or(MapPreviewRules::Unit{});
+            rules.unitsByType.push_back(unit);
+            rules.groupSightByType.push_back(unit.sight);
+        }
+        // A group reveals with the sight of the SET_UNIT type that shares its script id (setGroup).
+        for (std::uint8_t id = 0; id < data::kUnitScriptGroupIdCount; ++id) {
+            const auto type = units.types.typeOfScriptGroupId(id);
+            if (type && *type < rules.groupSightByType.size() && id < rules.units.size() && rules.units[id]) {
+                rules.groupSightByType[*type] = rules.units[id]->sight;
+            }
+        }
         return rules;
+    }
+
+    std::optional<MapPreviewSource> readMapPreview(const std::filesystem::path& mapPath,
+                                                   const MapPreviewRules& rules) {
+        if (isKrMapPath(mapPath)) {
+            KrMapReadResult read = readKrMap(mapPath, {.tiles = rules.tiles,
+                                                       .houses = rules.houseTable,
+                                                       .units = rules.unitTable,
+                                                       .wares = rules.wares,
+                                                       .fieldStages = rules.fieldStages,
+                                                       .playerColors = rules.playerColors});
+            if (!read.ok()) {
+                return std::nullopt;
+            }
+            auto document = std::make_shared<const MapDocument>(std::move(*read.document));
+            data::MapFile map = previewTerrain(document->map, rules);
+            return MapPreviewSource{.map = std::move(map), .commands = {}, .own = std::move(document)};
+        }
+        data::MapReadResult map = data::readMap(mapPath);
+        std::filesystem::path datPath = mapPath;
+        datPath.replace_extension(".dat");
+        data::MissionReadResult mission = data::readMission(datPath);
+        if (!map.ok() || !mission.ok()) {
+            return std::nullopt;
+        }
+        return MapPreviewSource{
+            .map = std::move(map.file), .commands = std::move(mission.script.commands), .own = nullptr};
     }
 
     MapPreview renderMapPreview(const data::MapFile& map, std::span<const data::MissionCommand> commands,
                                 const MapPreviewRules& rules, std::optional<int> revealFor,
                                 std::span<const data::Rgb8> handColors, bool wholeMap) {
-        MapPreview preview;
-        const std::int32_t width = map.verticesX - 1;
-        const std::int32_t height = map.verticesY - 1;
-        if (width <= 0 || height <= 0 ||
-            map.tiles.size() !=
-                static_cast<std::size_t>(map.verticesX) * static_cast<std::size_t>(map.verticesY)) {
-            preview.starts.resize(handColors.size());
-            return preview;
-        }
-        PreviewPass pass(map, rules, revealFor, handColors.size());
-        for (const data::MissionCommand& command : commands) {
-            pass.apply(command);
-        }
-        preview.starts = pass.takeStarts();
+        return draw(map, commands, nullptr, rules, revealFor, handColors, wholeMap);
+    }
 
-        MapPreviewImage& image = preview.image;
-        image.width = width;
-        image.height = height;
-        image.rgba.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
-        std::size_t out = 0;
-        for (std::int32_t y = 0; y < height; ++y) {
-            for (std::int32_t x = 0; x < width; ++x) {
-                const PreviewTile& tile = pass.at(x, y);
-                const bool revealed = wholeMap || tile.revealed;
-                // An unrevealed tile stays black: Remake's 88 % black turns opaque in the sepia pass.
-                data::Rgb8 color{};
-                if (revealed && tile.owner >= 0 && std::cmp_less(tile.owner, handColors.size())) {
-                    color = handColors[static_cast<std::size_t>(tile.owner)];
-                } else if (revealed) {
-                    const std::uint16_t terrain = map.tileAt(x, y).terrain;
-                    const data::Rgb8 base =
-                        terrain < rules.tileColors.size() ? rules.tileColors[terrain] : data::Rgb8{};
-                    const std::int32_t amount = light(map, x, y, height);
-                    color = {.r = lit(base.r, amount), .g = lit(base.g, amount), .b = lit(base.b, amount)};
-                }
-                const data::Rgb8 toned = sepia(color);
-                image.rgba[out++] = toned.r;
-                image.rgba[out++] = toned.g;
-                image.rgba[out++] = toned.b;
-                image.rgba[out++] = 255;
-            }
-        }
-        return preview;
+    MapPreview renderMapPreview(const MapPreviewSource& source, const MapPreviewRules& rules,
+                                std::optional<int> revealFor, std::span<const data::Rgb8> handColors,
+                                bool wholeMap) {
+        return draw(source.map, source.commands, source.own ? &source.own->map : nullptr, rules, revealFor,
+                    handColors, wholeMap);
     }
 
     namespace {
+
+        MapPreview draw(const data::MapFile& map, std::span<const data::MissionCommand> commands,
+                        const OriginalMap* content, const MapPreviewRules& rules,
+                        std::optional<int> revealFor, std::span<const data::Rgb8> handColors, bool wholeMap) {
+            MapPreview preview;
+            const std::int32_t width = map.verticesX - 1;
+            const std::int32_t height = map.verticesY - 1;
+            if (width <= 0 || height <= 0 ||
+                map.tiles.size() !=
+                    static_cast<std::size_t>(map.verticesX) * static_cast<std::size_t>(map.verticesY)) {
+                preview.starts.resize(handColors.size());
+                return preview;
+            }
+            PreviewPass pass(map, rules, revealFor, handColors.size());
+            for (const data::MissionCommand& command : commands) {
+                pass.apply(command);
+            }
+            if (content != nullptr) {
+                pass.apply(*content);
+            }
+            preview.starts = pass.takeStarts();
+
+            MapPreviewImage& image = preview.image;
+            image.width = width;
+            image.height = height;
+            image.rgba.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+            std::size_t out = 0;
+            for (std::int32_t y = 0; y < height; ++y) {
+                for (std::int32_t x = 0; x < width; ++x) {
+                    const PreviewTile& tile = pass.at(x, y);
+                    const bool revealed = wholeMap || tile.revealed;
+                    // An unrevealed tile stays black: Remake's 88 % black turns opaque in the sepia pass.
+                    data::Rgb8 color{};
+                    if (revealed && tile.owner >= 0 && std::cmp_less(tile.owner, handColors.size())) {
+                        color = handColors[static_cast<std::size_t>(tile.owner)];
+                    } else if (revealed) {
+                        const std::uint16_t terrain = map.tileAt(x, y).terrain;
+                        const data::Rgb8 base =
+                            terrain < rules.tileColors.size() ? rules.tileColors[terrain] : data::Rgb8{};
+                        const std::int32_t amount = light(map, x, y, height);
+                        color = {
+                            .r = lit(base.r, amount), .g = lit(base.g, amount), .b = lit(base.b, amount)};
+                    }
+                    const data::Rgb8 toned = sepia(color);
+                    image.rgba[out++] = toned.r;
+                    image.rgba[out++] = toned.g;
+                    image.rgba[out++] = toned.b;
+                    image.rgba[out++] = 255;
+                }
+            }
+            return preview;
+        }
 
         // Where the picture sits in its `side` square: the longer side fills it, the shorter is centred.
         struct PaintRect {

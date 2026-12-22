@@ -1,10 +1,16 @@
+#include "scenario_support.hpp"
+
+#include <kr/content/kr_map.hpp>
 #include <kr/content/map_preview.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -202,4 +208,69 @@ TEST_CASE("renderMapPreview: out-of-range ids and positions in the script change
     REQUIRE(preview.image.height == 7);
     CHECK(preview.image.rgba.size() == 7 * 7 * 4);
     CHECK(pixel(preview.image, 1, 1) == kBlack); // unit type 99 does not exist
+}
+TEST_CASE("renderMapPreview: a map of the own format draws as the Remake map it was made from",
+          "[content][maps][kr_map]") {
+    const auto* data = kr::content::testing::scenarioData();
+    if (data == nullptr) {
+        SKIP("the game packs are not built");
+    }
+    // Flat grass around the mission, one hill away from it, a different colour for every tile id.
+    auto map = flatMap(41, 41);
+    map.vertexKinds.assign(map.tiles.size(), static_cast<std::uint8_t>(kr::sim::TerrainKind::Grass));
+    map.tiles[30 * 41 + 30].height = 23;
+    map.tiles[30 * 41 + 31].height = 7;
+    std::vector<Rgb8> colors;
+    for (int i = 0; i < 600; ++i) {
+        colors.push_back({static_cast<std::uint8_t>(60 + i % 100), 90, 40});
+    }
+    const auto rules = kr::content::makeMapPreviewRules(data->sim, data->import, colors);
+    kr::data::MissionScript mission;
+    mission.commands = script("!SET_CURR_PLAYER 0 !CENTER_SCREEN 8 8 !SET_HOUSE 11 8 8 !SET_UNIT 0 14 12 "
+                              "!SET_GROUP 14 20 8 4 3 5 !CLEAR_UP 30 30 6 "
+                              "!SET_CURR_PLAYER 1 !CENTER_SCREEN 30 20 !SET_HOUSE 11 30 20 !CLEAR_UP 255");
+    const auto missionRules = kr::content::makeMissionRules(data->sim, data->import);
+    auto loaded = kr::content::loadOriginalMap(map, data->import.transitions, mission, missionRules);
+    REQUIRE(loaded.ok());
+    REQUIRE(loaded.map->houses.size() == 2);
+    REQUIRE(loaded.map->groups.size() == 1);
+
+    const auto dir = std::filesystem::temp_directory_path() / "kr_map_preview_own";
+    std::filesystem::remove_all(dir);
+    const kr::content::KrMapRules mapRules{.tiles = data->import.tileDefinitions,
+                                           .houses = data->sim.houseTypes,
+                                           .units = data->sim.unitDefinitions.types,
+                                           .wares = data->sim.wares,
+                                           .fieldStages = data->sim.fieldStages,
+                                           .playerColors = data->import.playerColors};
+    const bool withLook = GENERATE(true, false);
+    kr::content::MapDocument document{.map = std::move(*loaded.map)};
+    document.meta.locations = {{.human = true}, {.human = true}};
+    if (!withLook) {
+        document.map.look = {};
+    }
+    REQUIRE(kr::content::writeKrMap(dir, "m", document, mapRules).empty());
+    const auto source = kr::content::readMapPreview(dir / "m.krmap", rules);
+    REQUIRE(source);
+
+    for (const std::optional<int> revealFor :
+         {std::optional<int>{0}, std::optional<int>{1}, std::optional<int>{}}) {
+        const auto expected =
+            kr::content::renderMapPreview(map, mission.commands, rules, revealFor, kHandColors);
+        const auto actual = kr::content::renderMapPreview(*source, rules, revealFor, kHandColors);
+        CHECK(actual.image.width == expected.image.width);
+        CHECK(actual.image.rgba == expected.image.rgba);
+        CHECK(actual.starts == expected.starts);
+    }
+
+    // Damaged and missing files give no preview.
+    std::filesystem::resize_file(dir / "m.krlayers", 40);
+    CHECK_FALSE(kr::content::readMapPreview(dir / "m.krmap", rules));
+    std::filesystem::remove(dir / "m.krlayers");
+    CHECK_FALSE(kr::content::readMapPreview(dir / "m.krmap", rules));
+    for (const char* file : {"m.krmap", "m.map", "m.dat"}) {
+        std::ofstream(dir / file, std::ios::binary | std::ios::trunc) << "not a map";
+    }
+    CHECK_FALSE(kr::content::readMapPreview(dir / "m.krmap", rules));
+    CHECK_FALSE(kr::content::readMapPreview(dir / "m.map", rules));
 }
