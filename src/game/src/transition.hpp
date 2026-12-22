@@ -28,14 +28,15 @@ namespace kr::game {
             ShowError,
             ReturnToLobby,
             OpenEditor,
-            CloseEditor
+            CloseEditor,
+            PlayMap
         };
 
         Kind kind = Kind::None;
         MatchResult result = MatchResult::Quit;       // EndMatch
         bool toCampaign = false;                      // EndMatch: the results Continue of a campaign mission
         std::filesystem::path path;                   // LoadSave, Restart of a loaded match
-        std::optional<content::MatchRequest> request; // Restart of a menu match
+        std::optional<content::MatchRequest> request; // PlayMap, Restart of a match built from a request
         std::string text;                             // ShowError
         net::ReturnToLobby notice;                    // ReturnToLobby
         menu::EditorSource editor;                    // OpenEditor
@@ -92,6 +93,13 @@ namespace kr::game {
         }
         // Closes the editor, uncovering the screen below as it was left.
         [[nodiscard]] static Transition closeEditor() { return ofKind(Kind::CloseEditor); }
+        // Plays `request` as a match above the editor, which every end of that match returns to. A seed of
+        // 0 is drawn by the launch.
+        [[nodiscard]] static Transition playMap(content::MatchRequest request) {
+            Transition transition = ofKind(Kind::PlayMap);
+            transition.request = std::move(request);
+            return transition;
+        }
 
     private:
         [[nodiscard]] static Transition ofKind(Kind kind) {

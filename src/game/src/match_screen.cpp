@@ -176,6 +176,7 @@ namespace kr::game {
         m_session.bindRenderers();
         if (m_ui != nullptr) {
             m_ui->panel().setSaveAvailable(m_saver->canSave());
+            m_ui->panel().setEditorMatch(m_origin == MatchOrigin::Editor);
             if (m_session.isNetworkMatch()) {
                 m_ui->panel().setLoadAvailable(false);
                 m_ui->panel().setReturnVoteButton(true);
@@ -597,7 +598,8 @@ namespace kr::game {
             for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
                 charts.colors[hand] = m_session.playerColor(hand).value_or(data::Rgb8{255, 255, 255});
             }
-            m_ui->panel().setCampaignResults(m_campaign.has_value());
+            // A campaign save played from the editor ends back there, so it offers no way on to the campaign.
+            m_ui->panel().setCampaignResults(m_campaign.has_value() && m_origin != MatchOrigin::Editor);
             m_ui->panel().setLobbyResults(m_origin == MatchOrigin::Lobby);
             m_ui->panel().showResults(m_results, m_restart.has_value(),
                                       m_session.world().handStats(viewHand()), charts, size.width,
@@ -659,6 +661,8 @@ namespace kr::game {
                                                             : ResultsKind::Canceled);
         } else if (menuChoice == MenuChoice::Statistics) {
             openResults(ResultsKind::Playing);
+        } else if (menuChoice == MenuChoice::ReturnToEditor) {
+            m_ended = MatchResult::Quit;
         }
         if (m_ui != nullptr && m_results) {
             switch (m_ui->panel().takeResultsChoice()) {
@@ -668,6 +672,7 @@ namespace kr::game {
             case ResultsChoice::Continue:
                 m_continued = true;
                 [[fallthrough]];
+            case ResultsChoice::ReturnToEditor: // the same end as Back, so a won campaign save is recorded
             case ResultsChoice::Back:
                 if (*m_results == ResultsKind::Playing) { // Back to game: the match goes on
                     m_results.reset();

@@ -69,6 +69,12 @@ namespace kr::game {
         case Transition::Kind::CloseEditor:
             m_stack.pop();
             break;
+        case Transition::Kind::PlayMap:
+            if (transition.request) {
+                queue(FromMap{.request = std::move(*transition.request), .origin = MatchOrigin::Editor});
+                m_stack.top().showLoading(loadingTitle);
+            }
+            break;
         case Transition::Kind::None:
             launchPending();
             break;
@@ -111,10 +117,13 @@ namespace kr::game {
         // Out of the flow before the call: a hosted start that fails inside it cancels the queued launch.
         MatchSource source = std::move(*m_pending);
         m_pending.reset();
-        const bool loadsSave = std::holds_alternative<FromSave>(source);
+        // A save or a map played from the editor has no lobby of its own to take down when it fails.
+        const auto* map = std::get_if<FromMap>(&source);
+        const bool keepsLobby = std::holds_alternative<FromSave>(source) ||
+                                (map != nullptr && map->origin == MatchOrigin::Editor);
         std::string pageText;
         if (!m_actions.launch(std::move(source), pageText)) {
-            if (!loadsSave) {
+            if (!keepsLobby) {
                 m_actions.leaveLobby();
             }
             m_stack.top().showLaunchError(pageText);
