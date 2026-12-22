@@ -289,17 +289,50 @@ namespace kr::data {
 
     struct JsonWriter::Impl {
         yyjson_mut_doc* document = yyjson_mut_doc_new(nullptr);
-        std::vector<yyjson_mut_val*> stack;
+        struct Open {
+            yyjson_mut_val* value = nullptr;
+            std::string key; // of a compact container, which joins its parent when it closes
+            bool compact = false;
+        };
+        std::vector<Open> stack;
 
         ~Impl() { yyjson_mut_doc_free(document); }
 
         void add(std::string_view key, yyjson_mut_val* value) {
             if (stack.empty()) {
                 yyjson_mut_doc_set_root(document, value);
-            } else if (yyjson_mut_is_arr(stack.back())) {
-                yyjson_mut_arr_append(stack.back(), value);
+            } else if (yyjson_mut_is_arr(stack.back().value)) {
+                yyjson_mut_arr_append(stack.back().value, value);
             } else {
-                yyjson_mut_obj_add(stack.back(), yyjson_mut_strncpy(document, key.data(), key.size()), value);
+                yyjson_mut_obj_add(stack.back().value, yyjson_mut_strncpy(document, key.data(), key.size()),
+                                   value);
+            }
+        }
+
+        void begin(std::string_view key, yyjson_mut_val* container, JsonLayout layout) {
+            const bool compact = layout == JsonLayout::Compact && !stack.empty();
+            if (!compact) {
+                add(key, container);
+            }
+            stack.push_back({container, compact ? std::string(key) : std::string(), compact});
+        }
+
+        void end() {
+            if (stack.empty()) {
+                return;
+            }
+            const Open closed = std::move(stack.back());
+            stack.pop_back();
+            if (!closed.compact) {
+                return;
+            }
+            // yyjson pretty-prints a whole document or none of it; a raw value keeps its own text.
+            std::size_t length = 0;
+            char* text =
+                yyjson_mut_val_write_opts(closed.value, YYJSON_WRITE_NOFLAG, nullptr, &length, nullptr);
+            if (text != nullptr) {
+                add(closed.key, yyjson_mut_rawncpy(document, text, length));
+                std::free(text); // yyjson's default allocator is malloc
             }
         }
     };
@@ -308,22 +341,16 @@ namespace kr::data {
     }
     JsonWriter::~JsonWriter() = default;
 
-    void JsonWriter::beginObject(std::string_view key) {
-        yyjson_mut_val* object = yyjson_mut_obj(m_impl->document);
-        m_impl->add(key, object);
-        m_impl->stack.push_back(object);
+    void JsonWriter::beginObject(std::string_view key, JsonLayout layout) {
+        m_impl->begin(key, yyjson_mut_obj(m_impl->document), layout);
     }
 
-    void JsonWriter::beginArray(std::string_view key) {
-        yyjson_mut_val* array = yyjson_mut_arr(m_impl->document);
-        m_impl->add(key, array);
-        m_impl->stack.push_back(array);
+    void JsonWriter::beginArray(std::string_view key, JsonLayout layout) {
+        m_impl->begin(key, yyjson_mut_arr(m_impl->document), layout);
     }
 
     void JsonWriter::endObject() {
-        if (!m_impl->stack.empty()) {
-            m_impl->stack.pop_back();
-        }
+        m_impl->end();
     }
 
     void JsonWriter::endArray() {
@@ -348,7 +375,8 @@ namespace kr::data {
         }
         for (const JsonMember& member : previous.members()) {
             if (std::find(omitted.begin(), omitted.end(), member.key) != omitted.end() ||
-                yyjson_mut_obj_getn(m_impl->stack.back(), member.key.data(), member.key.size()) != nullptr) {
+                yyjson_mut_obj_getn(m_impl->stack.back().value, member.key.data(), member.key.size()) !=
+                    nullptr) {
                 continue;
             }
             m_impl->add(member.key, yyjson_val_mut_copy(m_impl->document, member.value.m_value));

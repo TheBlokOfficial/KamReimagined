@@ -143,6 +143,37 @@ TEST_CASE("parseJson survives deep nesting and still locates errors in it", "[da
     CHECK_FALSE(parseJson(std::string(kDepth, '[')).ok());
 }
 
+TEST_CASE("JsonWriter puts a compact container on one line and the rest one member a line", "[data][json]") {
+    using kr::data::JsonLayout;
+    kr::data::JsonWriter writer;
+    writer.beginObject({}, JsonLayout::Compact); // the root stays pretty
+    writer.addString("name", "a\nb");
+    writer.beginArray("size");
+    writer.addInt({}, 1);
+    writer.addInt({}, 2);
+    writer.endArray();
+    writer.beginArray("list");
+    writer.beginObject({}, JsonLayout::Compact);
+    writer.addBool("on", true);
+    writer.beginArray("tile", JsonLayout::Compact);
+    writer.addInt({}, 3);
+    writer.addInt({}, 4);
+    writer.endArray();
+    writer.endObject();
+    writer.endArray();
+    writer.endObject();
+    CHECK(writer.finish() == "{\n"
+                             "    \"name\": \"a\\nb\",\n"
+                             "    \"size\": [\n"
+                             "        1,\n"
+                             "        2\n"
+                             "    ],\n"
+                             "    \"list\": [\n"
+                             "        {\"on\":true,\"tile\":[3,4]}\n"
+                             "    ]\n"
+                             "}\n");
+}
+
 TEST_CASE("readJsonFile reports a missing file", "[data][json]") {
     const auto result = kr::data::readJsonFile("this/file/does/not/exist.json");
     CHECK_FALSE(result.ok());

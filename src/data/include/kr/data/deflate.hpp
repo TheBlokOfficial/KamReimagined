@@ -17,6 +17,9 @@ namespace kr::data {
     struct InflateResult {
         InflateStatus status = InflateStatus::Ok;
         std::vector<std::byte> bytes; // the inflated data; empty unless status is Ok
+        // Bytes of the input the stream took, when status is Ok: less than the input's size when more
+        // follows the stream's end.
+        std::size_t inputUsed = 0;
 
         [[nodiscard]] bool ok() const noexcept { return status == InflateStatus::Ok; }
     };
