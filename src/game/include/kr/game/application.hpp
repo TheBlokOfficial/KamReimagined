@@ -80,6 +80,11 @@ namespace kr::game {
         // only, and never with another machine in the match. The parser accepts only known ids.
         bool gizmo = false;
         std::vector<std::string> gizmoLayers;
+        // --editor <file.map | map dir | new>: the run opens the map editor instead of the main menu; closing
+        // the editor leaves the menu. The .map file to edit (resolved as for --map), or empty for a new grass
+        // map of mapWidth x mapHeight. Unset = no editor. Excludes --map, --map-seed and --scenario, and with
+        // a file also --map-size.
+        std::optional<std::filesystem::path> editorMap;
         // Set by --map, --scenario, --map-seed and --map-size: the game starts that match at once instead of
         // opening the main menu. --seed and --frames alone leave the menu on.
         bool startMatch = false;
@@ -95,7 +100,8 @@ namespace kr::game {
     // One-line usage text for error messages.
     inline constexpr std::string_view kCommandLineUsage =
         "usage: kam_reimagined [--frames N] [--seed N] "
-        "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json>] "
+        "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json> | "
+        "--editor <file.map | map dir | new [--map-size N|WxH]>] "
         "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] [--gizmo[=id,...]] "
         "[--unlock-campaigns (dev/testing: all campaign missions selectable)] "
         "[--dev | --player (force developer or player mode of the menus)]";

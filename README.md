@@ -75,8 +75,8 @@ The terrain editor works only with the `--terrain-editor` option, which turns of
 | RMB | Height mode: lowers the vertex |
 
 ## Command-line options
-Options of `kam_reimagined.exe`. Without `--map`, `--scenario`, `--map-seed` or `--map-size` the game opens the main
-menu; any of the four skips the menu and starts that match.
+Options of `kam_reimagined.exe`. Without `--map`, `--scenario`, `--map-seed`, `--map-size` or `--editor` the game opens
+the main menu; any of the first four skips the menu and starts that match, and `--editor` opens the map editor.
 - `--map-seed <number>`: map generator seed
 - `--map-size <N | WxH>`: size of the generated map in tiles, each side 32-1024; `N` gives a square map, `160x96` is
   width x height; default `128x128`; excludes `--map`
@@ -87,6 +87,10 @@ menu; any of the four skips the menu and starts that match.
 - `--scenario <file.json>`: start on a test scenario (a small world described in text, with orders at given ticks, see
   [scenario-tests.md](docs/design/scenario-tests.md)); the seed and the player's hand come from the scenario, `--seed`
   and `--hand` override them; excludes `--map`, `--map-seed`, `--map-size` and `--terrain-editor`
+- `--editor <file.map | directory | new>`: opens the map editor on that map (a directory is resolved as for `--map`), or
+  with `new` on a new grass map of the `--map-size`; closing the editor leaves the main menu. A missing map file ends
+  the game with exit code 1; a file that cannot be read shows the editor's error page. Excludes `--map`, `--map-seed`
+  and `--scenario`, and `--map-size` goes with `new` only
 - `--seed <number>`: match seed (simulation randomness); without the option it is drawn at start and printed to stdout
 - `--hand <N>`: the hand controlled by the player; only a human-controlled hand, otherwise the first such hand (with a warning)
 - `--lang <code>`: language of the interface texts, a code from KaM Remake's `data/locales.txt` (default `pol`); an unknown

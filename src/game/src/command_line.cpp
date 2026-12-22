@@ -202,6 +202,24 @@ namespace kr::game {
                 result.options.startMatch = true;
                 continue;
             }
+            if (arg == "--editor") {
+                if (!hasValue || args[i + 1].empty()) {
+                    result.error = "--editor needs the path of a .map file or of a map directory, or new";
+                    return result;
+                }
+                const std::string_view given = args[++i];
+                if (given == "new") {
+                    result.options.editorMap.emplace();
+                    continue;
+                }
+                const MapPathResult resolved = resolveMapPath(std::filesystem::path(given));
+                if (!resolved.ok()) {
+                    result.error = "--editor: " + resolved.error;
+                    return result;
+                }
+                result.options.editorMap = resolved.path;
+                continue;
+            }
             if (arg == "--scenario") {
                 if (!hasValue || args[i + 1].empty()) {
                     result.error = "--scenario needs the path of a scenario file";
@@ -267,7 +285,19 @@ namespace kr::game {
             result.error = "unknown argument '" + std::string(arg) + "'";
             return result;
         }
-        if (!result.options.scenarioPath.empty()) {
+        if (result.options.editorMap) {
+            const char* excluded = !result.options.mapPath.empty()        ? "--map"
+                                   : mapSeedGiven                         ? "--map-seed"
+                                   : !result.options.scenarioPath.empty() ? "--scenario"
+                                                                          : nullptr;
+            if (excluded != nullptr) {
+                result.error = std::string("--editor and ") + excluded +
+                               " exclude each other: one opens the editor, the other starts a match";
+            } else if (mapSizeGiven && !result.options.editorMap->empty()) {
+                result.error = "--map-size goes with --editor new only: a map file brings its own size";
+            }
+            result.options.startMatch = false; // --map-size sizes the new map here
+        } else if (!result.options.scenarioPath.empty()) {
             const char* excluded = !result.options.mapPath.empty() ? "--map"
                                    : mapSeedGiven                  ? "--map-seed"
                                    : mapSizeGiven                  ? "--map-size"
