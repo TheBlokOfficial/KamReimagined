@@ -128,8 +128,8 @@ namespace {
                         std::span<const SpriteGeometry> sprites,
                         const kr::game::WorldDrawFilter& filter = {}) {
         WorldDrawList list;
-        kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1), filter,
-                                     list);
+        kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1),
+                                     static_cast<std::uint32_t>(world.tickCount()), filter, list);
         return list;
     }
 
@@ -288,6 +288,25 @@ TEST_CASE("Ties between players' units keep the player order", "[game][unit_spri
     CHECK(teamOf(layer.sprites[1]) == 2);
     CHECK(teamOf(layer.sprites[2]) == 3);
     CHECK(teamOf(layer.sprites[3]) == 0);
+}
+
+TEST_CASE("Group flags advance with the animation clock while the world stands still",
+          "[game][unit_sprites]") {
+    const kr::data::UnitDatFile dat = syntheticDat();
+    const std::vector<SpriteGeometry> sprites = syntheticSprites();
+    World world = makeWorld(dat);
+    place(world, kMilitia, Direction::S, {2, 2});
+    const auto flagSlot = [&](std::uint32_t animTick) {
+        WorldDrawList list;
+        kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1),
+                                     animTick, {}, list);
+        REQUIRE(list.sprites.size() == 2); // the bearer, then the flag
+        return slotOf(list.sprites[1]);
+    };
+
+    CHECK(flagSlot(1) == flagSlot(0) + 1);
+    CHECK(flagSlot(2) == flagSlot(0) + 2);
+    CHECK(world.tickCount() == 0);
 }
 
 TEST_CASE("A step of -1 draws nothing: the body and the flag are skipped separately",
@@ -805,8 +824,8 @@ TEST_CASE("The selected group's flag takes the selection colour, every unit maps
     REQUIRE_FALSE((first.empty() || second.empty()));
 
     WorldDrawList list;
-    kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1), {}, list,
-                                 {second, 11});
+    kr::game::buildWorldDrawList(world, dat, {sprites, kArchiveBase}, kr::core::Fixed::fromInt(1), 0, {},
+                                 list, {second, 11});
     // Player 0: bowman, flag; player 1: bowman, flag.
     REQUIRE(list.sprites.size() == 4);
     REQUIRE(list.spriteUnits.size() == 4);

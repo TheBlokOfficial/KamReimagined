@@ -166,6 +166,7 @@ namespace kr::game {
             const data::UnitDatFile& unitDat;
             const UnitSpriteArchive& archive;
             core::Fixed alpha;
+            std::uint32_t animTick; // chooses the frame of everything that loops
             sim::TerrainView view;
             WorldDrawList& out;
             const SelectedFlag& selected;
@@ -228,10 +229,9 @@ namespace kr::game {
             context.out.spriteUnits.push_back(unit);
         }
 
-        // All bubbles run on the world tick, in phase. `first` is Remake's 1-based id of the range's first
-        // sprite; Remake draws ids last..last - 6, which are the 0-based slots first + 6 down to first. The
-        // range's first id (slot first - 1, an empty slot for the eat bubble) is never drawn
-        // (economy-g4-people.md T5).
+        // All bubbles run on the animation clock, in phase. `first` is the 1-based id of the range's first
+        // sprite; ids last down to last - 6 are drawn, which are the 0-based slots first + 6 down to first.
+        // The range's first id (slot first - 1, an empty slot for the eat bubble) is never drawn.
         void addThought(const Context& context, const sim::Unit& unit, const Pose& pose,
                         std::int32_t sortKey) {
             const data::UnitTypeTable& types = context.world.unitDefinitions().types;
@@ -241,7 +241,7 @@ namespace kr::game {
                 return;
             }
             static_assert(static_cast<std::size_t>(sim::UnitThought::Death) == data::kUnitThoughtCount);
-            const std::uint32_t frame = context.world.tickCount() % (sprites.frames - 1U) + 1U;
+            const std::uint32_t frame = context.animTick % (sprites.frames - 1U) + 1U;
             const auto step =
                 static_cast<std::int16_t>(sprites.first[static_cast<std::size_t>(thought) - 1] +
                                           static_cast<std::int32_t>(sprites.frames - 1U - frame));
@@ -254,7 +254,7 @@ namespace kr::game {
                  sortKey + kThoughtShift5, {}, liftAt(context.view, pose.footX5, pose.footY5));
         }
 
-        // The units eating in an inn, drawn at its entrance tile (economy-g4-people.md I11): slot mod 3 picks
+        // The units eating in an inn, drawn at its entrance tile: slot mod 3 picks
         // the offset (-0.5, 0, +0.5 tile across, -0.05, 0, +0.05 down), the meal's input the base facing and
         // slot div 3 the turn clockwise from it. Seated units are `insideHouse`, so addUnit skips them.
         // Eaters are not selectable. The key lies on the bottom edge of the position row, below the inn's own
@@ -272,7 +272,6 @@ namespace kr::game {
                 return;
             }
             const std::vector<std::uint8_t>& inputs = economy[house.type].inputs;
-            const std::uint32_t tick = context.world.tickCount();
             for (std::size_t slot = 0; slot < type.inn->eaterSlots; ++slot) {
                 const sim::InnEater& eater = house.eaters[slot];
                 const sim::Unit* unit = context.world.units().get(eater.unit);
@@ -284,15 +283,15 @@ namespace kr::game {
                 }
                 const auto direction = static_cast<data::UnitDirection>(
                     (static_cast<std::size_t>(type.inn->eaterFacing[input]) + slot / 3) % 8);
-                const std::int16_t step =
-                    loopStep(record->anim(data::UnitAction::Eat, direction), tick - eater.mealStart);
+                const std::int16_t step = loopStep(record->anim(data::UnitAction::Eat, direction),
+                                                   context.animTick - eater.mealStart);
                 const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
                 if (sprite == nullptr) {
                     continue;
                 }
                 const auto column = static_cast<std::int32_t>(slot % 3) - 1;
-                // Remake anchors an eater at the entrance tile's top-left corner, not at the tile centre
-                // where a walking unit stands, so the walking foot offset is left out.
+                // An eater sits at the entrance tile's top-left corner, not at the tile centre where a
+                // walking unit stands, so the walking foot offset is left out.
                 const std::int32_t footX5 = tile.x * kTileFifths + column * kTileFifths / 2;
                 const std::int32_t offsetY5 = column * kTileFifths / 20;
                 const std::int32_t footY5 = tile.y * kTileFifths + offsetY5;
@@ -381,7 +380,7 @@ namespace kr::game {
             const Pose& pose = place->pose;
             const data::AnimLoop& loop =
                 recordOf(context, bearer->type)->anim(data::UnitAction::WalkArm, pose.direction);
-            const std::int16_t step = loopStep(loop, group.flagFrame(context.world.tickCount()));
+            const std::int16_t step = loopStep(loop, group.flagFrame(context.animTick));
             const render::SpriteGeometry* sprite = geometryOf(context.archive.sprites, step);
             if (sprite == nullptr) {
                 return;
@@ -490,16 +489,16 @@ namespace kr::game {
     }
 
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
-                            const UnitSpriteArchive& archive, core::Fixed alpha,
+                            const UnitSpriteArchive& archive, core::Fixed alpha, std::uint32_t animTick,
                             const WorldDrawFilter& filter, WorldDrawList& out, const SelectedFlag& selected) {
         out.sprites.clear();
         out.spriteUnits.clear();
         out.houses.clear();
         out.batches.clear();
-        const Context context{world, unitDat, archive, alpha, world.terrainView(), out, selected};
+        const Context context{world, unitDat, archive, alpha, animTick, world.terrainView(), out, selected};
 
         // Each pool ordered by owner once, into one scratch list; the three runs then merge owner by owner.
-        // Houses include dying ones, as the house list always has.
+        // Houses include dying ones, which are still drawn.
         std::vector<std::uint64_t>& order = out.scratch;
         order.clear();
         const std::size_t unitsBegin = orderByOwner(world.units(), false, order);
@@ -538,8 +537,7 @@ namespace kr::game {
         const auto addHouses = [&](std::uint32_t owner) {
             const auto begin = static_cast<std::uint32_t>(out.houses.size());
             // Another hand's house is drawn live while a vertex of its view extent is lit, else as last seen
-            // (frozen, no live state); own and allied houses are always live (fog-of-war.md). Ghosts merge by
-            // slot.
+            // (frozen, no live state); own and allied houses are always live. Ghosts merge by slot.
             std::size_t ghost = 0;
             const auto addGhosts = [&](std::uint32_t untilSlot) {
                 for (; ghost < filter.seenHouses.size() && filter.seenHouses[ghost].slot < untilSlot;
@@ -566,7 +564,9 @@ namespace kr::game {
                 const sim::HouseAnimation animation = sim::houseAnimation(world, house);
                 item.state = animation.state;
                 item.work = animation.work;
-                item.workStep = animation.step;
+                // The simulation's step, carried on by however far the animation clock is ahead of it, so an
+                // idle house keeps moving in a world that stands still.
+                item.workStep = animation.step + (animTick - world.tickCount());
                 item.wareIn = house.wareIn;
                 item.wareOut = house.wareOut;
                 item.beastAge = house.beastAge;
@@ -586,7 +586,8 @@ namespace kr::game {
             closeRun(out, WorldDrawBatch::Kind::Houses, begin);
         };
 
-        // KaM Remake paints hand by hand (units, groups, houses), then the animals (unit-render.md §1).
+        // Hand by hand (units, groups, houses), then the animals: the order decides which of two sprites with
+        // the same sort key lies on top.
         for (std::uint32_t owner = 0; owner < sim::kMaxPlayers; ++owner) {
             addUnits(owner);
             addFlags(owner);

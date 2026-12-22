@@ -27,6 +27,8 @@ namespace kr::game {
         [[nodiscard]] virtual int takeTrackStep() { return 0; }
         // The name of the music track playing, for a screen that shows it.
         virtual void setTrackTitle(const std::string& /*title*/) {}
+        // The editor screen replaces its map with `source`, after its loading page was drawn.
+        virtual void openEditorMap(const menu::EditorSource& /*source*/) {}
         // A launch starts above this screen: shows a loading page with `title`, or the default title when
         // empty.
         virtual void showLoading(const std::string& /*title*/) {}

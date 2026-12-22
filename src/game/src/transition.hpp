@@ -28,6 +28,7 @@ namespace kr::game {
             ShowError,
             ReturnToLobby,
             OpenEditor,
+            OpenEditorMap,
             CloseEditor,
             PlayMap
         };
@@ -39,7 +40,7 @@ namespace kr::game {
         std::optional<content::MatchRequest> request; // PlayMap, Restart of a match built from a request
         std::string text;                             // ShowError
         net::ReturnToLobby notice;                    // ReturnToLobby
-        menu::EditorSource editor;                    // OpenEditor
+        menu::EditorSource editor;                    // OpenEditor, OpenEditorMap
         bool mapsSaved = false;                       // CloseEditor
 
         // The network session ended the match, not the player.
@@ -86,9 +87,15 @@ namespace kr::game {
             return transition;
         }
 
-        // Opens the map editor over the screen that asked.
+        // Opens the map editor over the screen that asked, behind that screen's loading page.
         [[nodiscard]] static Transition openEditor(menu::EditorSource source) {
             Transition transition = ofKind(Kind::OpenEditor);
+            transition.editor = std::move(source);
+            return transition;
+        }
+        // The editor on top asks for another map in place of its own.
+        [[nodiscard]] static Transition openEditorMap(menu::EditorSource source) {
+            Transition transition = ofKind(Kind::OpenEditorMap);
             transition.editor = std::move(source);
             return transition;
         }

@@ -31,6 +31,8 @@ namespace kr::game {
     // world never ticks. Try map asks to play a scratch copy of the edited map, which is deleted once editing
     // goes on. A launch shows its loading and error views here; Back or Esc leaves the error view for
     // editing. A map that cannot be read opens on the error view, from which Back or Esc closes the editor.
+    // Another map picked inside the editor is asked for with a Transition and opened by openEditorMap(); one
+    // that cannot be read keeps the current map and shows the error view.
     class EditorScreen final : public Screen {
     public:
         // Reads the map or builds the new one. The language of the UI must not change meanwhile.
@@ -50,6 +52,7 @@ namespace kr::game {
         [[nodiscard]] ui::ClickSound takeClickSound() override {
             return std::exchange(m_clickSound, ui::ClickSound::None);
         }
+        void openEditorMap(const menu::EditorSource& source) override;
         void showLoading(const std::string& title) override;
         void showLaunchError(const std::string& text) override;
 

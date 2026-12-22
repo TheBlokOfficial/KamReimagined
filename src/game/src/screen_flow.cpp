@@ -64,7 +64,12 @@ namespace kr::game {
             m_stack.top().showLaunchError(transition.text);
             break;
         case Transition::Kind::OpenEditor:
-            m_stack.push(m_actions.makeEditor(transition.editor));
+            m_pending.emplace(std::move(transition.editor));
+            m_stack.top().showLoading(loadingTitle);
+            break;
+        case Transition::Kind::OpenEditorMap:
+            m_pending.emplace(EditorMap{std::move(transition.editor)});
+            m_stack.top().showLoading(loadingTitle);
             break;
         case Transition::Kind::CloseEditor:
             m_stack.pop();
@@ -118,8 +123,18 @@ namespace kr::game {
             return;
         }
         // Out of the flow before the call: a hosted start that fails inside it cancels the queued launch.
-        MatchSource source = std::move(*m_pending);
+        Pending pending = std::move(*m_pending);
         m_pending.reset();
+        if (const auto* opened = std::get_if<menu::EditorSource>(&pending)) {
+            m_stack.push(m_actions.makeEditor(*opened)); // the editor shows its own load error
+        } else if (const auto* other = std::get_if<EditorMap>(&pending)) {
+            m_stack.top().openEditorMap(other->source);
+        } else {
+            launchMatch(std::move(std::get<MatchSource>(pending)));
+        }
+    }
+
+    void ScreenFlow::launchMatch(MatchSource source) {
         // A save or a map played from the editor has no lobby of its own to take down when it fails.
         const auto* map = std::get_if<FromMap>(&source);
         const bool keepsLobby = std::holds_alternative<FromSave>(source) ||

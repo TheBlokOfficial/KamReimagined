@@ -155,6 +155,13 @@ namespace kr::game {
         m_context.window.setCursorConfined(std::nullopt);
     }
 
+    void EditorScreen::openEditorMap(const menu::EditorSource& source) {
+        open(source);
+        if (m_view != View::Error) {
+            onEnter();
+        }
+    }
+
     void EditorScreen::showLoading(const std::string& title) {
         m_tree.control(m_loading).text = title.empty() ? m_context.ui.texts().text(kLoadingText) : title;
         show(View::Loading);
@@ -264,11 +271,7 @@ namespace kr::game {
                     break;
                 case EditorRequest::Kind::Open:
                     endStroke();
-                    open(request->source);
-                    if (m_view == View::Editing) {
-                        onEnter();
-                    }
-                    break;
+                    return Transition::openEditorMap(request->source);
                 }
             }
             // An Esc that left the error view must not also put the tool away.
@@ -509,10 +512,10 @@ namespace kr::game {
         const sim::TerrainView terrain = world.terrainView();
         const render::TerrainCamera camera = m_camera.terrainCamera();
         const render::Viewport view = m_mapRect.size;
-        // The world stands still, so water and map objects animate by the clock, at a match's tick rate.
-        const auto tick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs);
+        // The world stands still, so the animation clock runs by real time, at a match's normal speed.
+        const auto animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs);
         glViewport(m_mapRect.x, 0, view.width, view.height);
-        m_context.terrain.draw(camera, view, tick);
+        m_context.terrain.draw(camera, view, animTick);
         m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
         if (render::WorldSpriteLayer* sprites = m_context.sprites) {
             sprites->setFogTexture(m_context.terrain.fogTexture());
@@ -530,8 +533,8 @@ namespace kr::game {
             buildWorldDrawList(world, m_context.assets.sim.unitDat,
                                {sprites->geometry(render::WorldArchive::Units),
                                 sprites->archiveBase(render::WorldArchive::Units)},
-                               core::Fixed::fromInt(1), filter, m_drawList);
-            sprites->beginFrame(terrain, camera, view, tick);
+                               core::Fixed::fromInt(1), animTick, filter, m_drawList);
+            sprites->beginFrame(terrain, camera, view, animTick);
             addWorldDrawList(m_drawList, *sprites);
             m_column->addMapSprites(*m_session, terrain, *sprites);
             sprites->finishFrame();

@@ -473,10 +473,6 @@ namespace kr::game {
                                                                    .width = m_options.mapWidth,
                                                                    .height = m_options.mapHeight}),
                                            std::nullopt));
-            // A scripted run must not report success over the error page.
-            if (m_editorWithoutMap && m_options.maxFrames) {
-                return 1;
-            }
         } else if (m_ui && !m_options.startMatch) {
             openMenu();
         } else {
@@ -515,6 +511,10 @@ namespace kr::game {
             }
             if (const std::optional<int> code = m_flow.apply(std::move(transition), running)) {
                 return *code;
+            }
+            // A scripted run must not report success over the editor's error page.
+            if (m_options.editorMap && m_editorWithoutMap && m_options.maxFrames) {
+                return 1;
             }
             if (m_options.maxFrames && ++frames >= *m_options.maxFrames) {
                 break;
@@ -560,6 +560,7 @@ namespace kr::game {
         case menu::MenuRequest::Kind::LoadSave:
             return Transition::loadSave(request.savePath);
         case menu::MenuRequest::Kind::OpenEditor:
+            m_editorFromMapPage = true;
             return Transition::openEditor(request.editor);
         case menu::MenuRequest::Kind::DeveloperModeChanged:
             // Rebuilt at once (the language switch needs a frame for its loading page, this does not); what
@@ -1461,6 +1462,12 @@ namespace kr::game {
                                                          .camera = m_options.camera},
                                            source);
         m_editorWithoutMap = !editor->hasMap();
+        // The loading page took the place of the menu page that closing the editor uncovers.
+        if (std::exchange(m_editorFromMapPage, false)) {
+            m_menu->showMapEditor();
+        } else {
+            m_menu->showMain();
+        }
         return editor;
     }
 

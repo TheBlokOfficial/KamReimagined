@@ -86,7 +86,11 @@ namespace kr::game {
         std::vector<std::uint64_t> scratch; // owner << 32 | slot, reused by buildWorldDrawList
     };
 
-    // Rebuilds `out` from `world` after its last tick. Units are drawn from the snapshot, moved `alpha`
+    // Rebuilds `out` from `world` after its last tick. `animTick` is the presentation clock in ticks that
+    // chooses the frame of everything that loops (group flags, house idle and work animations, inn eaters,
+    // thought bubbles): world.tickCount() in a match, never behind it.
+    //
+    // Units are drawn from the snapshot, moved `alpha`
     // (0..1) of the way from previous to current where the snapshot allows it; animStep, direction and the
     // action always come from current. `unitDat` holds the animation loops of every type's datRecord.
     //
@@ -94,12 +98,12 @@ namespace kr::game {
     // direction, anchored at the feet (tile x + 0.5, y + 0.6) lifted by the bilinear terrain height there;
     // sort key at the bottom of the action's still frame, without the lift. Team colour owner + 1, none
     // for animals (sim::kNatureOwner). Group flag: WalkArm of the bearer (members[0]) at frame
-    // Group::flagFrame(tick), placed with the flag offsets of the bearer's group type; its key is the
+    // Group::flagFrame(animTick), placed with the flag offsets of the bearer's group type; its key is the
     // bearer's minus 0.01 tile for SE, S, SW, W (behind the bearer) and plus 0.01 otherwise. Steps of -1,
     // empty loops and empty sprites draw nothing, and so does what `filter` leaves out. The flag of
     // `selected.group` takes team colour `selected.team`.
     void buildWorldDrawList(const sim::World& world, const data::UnitDatFile& unitDat,
-                            const UnitSpriteArchive& archive, core::Fixed alpha,
+                            const UnitSpriteArchive& archive, core::Fixed alpha, std::uint32_t animTick,
                             const WorldDrawFilter& filter, WorldDrawList& out,
                             const SelectedFlag& selected = {});
 

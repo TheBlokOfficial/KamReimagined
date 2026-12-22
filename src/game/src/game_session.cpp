@@ -353,11 +353,11 @@ namespace kr::game {
                            std::span<const CursorMark> marks, std::uint8_t hand,
                            const PendingPlans& pending) {
         glViewport(map.x, 0, map.size.width, map.size.height);
-        // Objects animate with the same tick as the terrain (map-objects-render.md §2).
-        const auto tick = static_cast<std::uint32_t>(m_world.tickCount());
+        // The animation clock of the whole map: it follows the game speed and stops with a pause.
+        const auto animTick = static_cast<std::uint32_t>(m_world.tickCount());
         updateFog(hand);
         updateSeenView(camera, map.size, hand);
-        m_terrainRenderer.draw(camera, map.size, tick);
+        m_terrainRenderer.draw(camera, map.size, animTick);
         // Under the plans, sprites and cursor, which stay readable. Asked again each frame: the layers ignore
         // the fog, so they go dark as soon as a second human is in the match.
         if (m_gizmo && !multiplayer()) {
@@ -366,7 +366,7 @@ namespace kr::game {
         if (m_sprites) {
             drawGroundDecals(camera, map.size, hand, pending);
             drawRallyLine(camera, map.size, selectedHouse);
-            drawWorldSprites(map.size, camera, tick, selectedGroup, selectedHouse, marks, hand, pending);
+            drawWorldSprites(map.size, camera, animTick, selectedGroup, selectedHouse, marks, hand, pending);
         }
         m_quadTiles.clear();
         for (const CursorMark& mark : marks) {
@@ -463,10 +463,10 @@ namespace kr::game {
                          static_cast<float>(pose.footY5) / kTileFifths};
     }
 
-    // Map objects, then units, flags and houses in KaM Remake's order of addition, sorted once
-    // (ADR-0008 point 5). The fog of war goes into the filter's visible tiles.
+    // Map objects, then units, flags and houses hand by hand, sorted once. The fog of war goes into the
+    // filter's visible tiles.
     void GameSession::drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
-                                       std::uint32_t tick, sim::EntityId<sim::Group> selectedGroup,
+                                       std::uint32_t animTick, sim::EntityId<sim::Group> selectedGroup,
                                        sim::EntityId<sim::House> selectedHouse,
                                        std::span<const CursorMark> marks, std::uint8_t hand,
                                        const PendingPlans& pending) {
@@ -484,11 +484,11 @@ namespace kr::game {
         buildWorldDrawList(m_world, m_unitDat,
                            {m_sprites->geometry(render::WorldArchive::Units),
                             m_sprites->archiveBase(render::WorldArchive::Units)},
-                           unitAlpha(frameAlpha(), m_smoothUnits), filter, m_drawList, flag);
+                           unitAlpha(frameAlpha(), m_smoothUnits), animTick, filter, m_drawList, flag);
         m_sprites->setFogTexture(m_terrainRenderer.fogTexture());
         // Map objects come from the hand's memory: under grey fog a tree keeps its last seen stage and a
         // felled forest stays standing until the tile is seen again.
-        m_sprites->beginFrame(m_seenView.view(m_world), camera, view, tick);
+        m_sprites->beginFrame(m_seenView.view(m_world), camera, view, animTick);
         m_sprites->addFallingTrees(m_fallingTrees);
         addWorldDrawList(m_drawList, *m_sprites, &m_frameSprites);
         // The widened unit clip, so a tablet whose entrance is just off screen does not pop in at the edge.

@@ -347,8 +347,8 @@ namespace kr::game {
         void updateSeenView(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand);
         void drawGroundDecals(const render::TerrainCamera& camera, render::Viewport view, std::uint8_t hand,
                               const PendingPlans& pending);
-        void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera, std::uint32_t tick,
-                              sim::EntityId<sim::Group> selectedGroup,
+        void drawWorldSprites(render::Viewport view, const render::TerrainCamera& camera,
+                              std::uint32_t animTick, sim::EntityId<sim::Group> selectedGroup,
                               sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
                               std::uint8_t hand, const PendingPlans& pending);
 
