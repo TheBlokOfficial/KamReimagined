@@ -463,6 +463,9 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - S2: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
   saved state reads as unsaved. A map that exists but cannot be parsed shows the error page and still exits 0 under
   `--editor` with `--frames`; it should exit with an error.
+- S2: the editor opens a Remake map without filling the document's locations, so `validateMap` refuses to save it (owners,
+  colours, cameras and AI settings refer to locations). A mission with events is refused too, because the format does not
+  store them; the player must be told before they are dropped.
 - A1: a kind write clears the tile base and mine sites of the four tiles around the vertex, so `setKind` records those
   tiles before it writes, or undo does not restore them. Needs a test.
 - A mirrored display world does not update its tree registry, so its state hash may differ from a rebuilt one once trees

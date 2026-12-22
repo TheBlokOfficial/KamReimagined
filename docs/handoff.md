@@ -22,6 +22,8 @@ stores and reads whole maps (all installed maps pass a round trip). A match star
   checkout it lies in, so a slot's agent must call the slot's own copy.
 - Merge a slice before preparing a slot for the next one that needs it, and look for conflicts first: `overview.md` and
   `src/game/CMakeLists.txt` conflict whenever two slices add a module.
+- Two green branches can merge without a conflict and still not build together (it happened this session). Build every target on
+  `main` after a wave of merges and before anything else starts from it.
 - Notes for S2, A1 and the display world's trees are under "Slices" in [editor.md](design/editor.md#slices), for F3a in
   [map-format.md](design/map-format.md#slices), for G3, G4 and C3 at the end of [gizmo.md](design/gizmo.md).
 
