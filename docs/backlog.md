@@ -4,9 +4,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Military
 
-- **B-001** (2026-12-04) Woodcutters cutting point has no sim state or command yet.
-  - Remake sets it by right click, also on the minimap.
-  - Needs a command, save and hash, then the minimap right click from slice M6.
+- **B-001** (2026-12-04) Woodcutter's cutting point: deferred by the owner on 2026-12-22, may never be added. [map](recon/gameplay-gaps-recon/map.md)
 - **B-002** (2026-11-03) Known bug left open at phase 2 close, March stalls: troops wait behind their mates and stand still before moving off when going round a mountain.
   - Tests `march_column_pass` and `march_mountain_detour` (`knownBug`) pin the current behaviour.
 - **B-003** (2026-11-03) Known bug left open at phase 2 close, archers keep shooting on retreat.
