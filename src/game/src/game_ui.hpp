@@ -7,6 +7,7 @@
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/rxx_file.hpp>
+#include <kr/data/terrain_kinds.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/group_march.hpp>
 #include <kr/game/panel_layout.hpp>
@@ -87,6 +88,12 @@ namespace kr::game {
         // Warns and returns nullopt when the renderer cannot be built.
         [[nodiscard]] static std::optional<GameUi>
         create(UiFiles assets, std::span<const data::RxxSprite> houses, core::Logger& log);
+
+        // Fills the atlas's pictures with the ground of every terrain kind: picture n (UiTree::picture) is
+        // the tile of `baseTiles[n]`, taken from `tileset` (Tileset.rxx). They are blank until this is
+        // called, and one whose tile is missing or not 32 x 32 stays blank.
+        void setTerrainPictures(std::span<const data::TerrainBaseTile> baseTiles,
+                                std::span<const data::RxxSprite> tileset);
 
         // The UI scale the player chose (DisplaySettings::uiScale); takes effect at the next frameScale().
         void setChosenScale(int scale) noexcept { m_chosenScale = scale; }

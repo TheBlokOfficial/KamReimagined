@@ -48,9 +48,10 @@ TEST_CASE("walk areas and blocked diagonals follow the passability cache", "[giz
     cache.rebuild(terrain, {kinds.table, objects});
 
     const auto areas = composed("passability.walk_areas", terrain, &cache);
-    CHECK(areas.field.colours[0].a != 0);
+    // The two sides are equally large, so the first counts as the main land and only the other is tinted.
+    CHECK(areas.field.colours[0].a == 0);
     CHECK(areas.field.colours[3].a == 0);
-    CHECK_FALSE(areas.field.colours[0] == areas.field.colours[7]);
+    CHECK(areas.field.colours[7].a != 0);
 
     const auto diagonals = composed("passability.diagonals", terrain, &cache);
     REQUIRE_FALSE(diagonals.marks.empty());

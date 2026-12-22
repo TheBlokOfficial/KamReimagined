@@ -119,12 +119,13 @@ namespace kr::gizmo {
         if (!anyLayer || rect.empty()) {
             return;
         }
+        const Source derived = withMainWalkArea(source);
         out.field.rect = rect;
         out.field.colours.reserve(static_cast<std::size_t>(rect.x1 - rect.x0) *
                                   static_cast<std::size_t>(rect.y1 - rect.y0));
         for (std::int32_t y = rect.y0; y < rect.y1; ++y) {
             for (std::int32_t x = rect.x0; x < rect.x1; ++x) {
-                out.field.colours.push_back(composeTile(registry, source, {x, y}));
+                out.field.colours.push_back(composeTile(registry, derived, {x, y}));
             }
         }
     }

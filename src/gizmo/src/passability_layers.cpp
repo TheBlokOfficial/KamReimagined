@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <vector>
 
 namespace kr::gizmo {
 
@@ -47,14 +48,14 @@ namespace kr::gizmo {
         };
 
         // Repeats after six areas: neighbouring ids rarely touch, and any two that differ are apart.
-        // No red or orange, which would read as blocked ground. The first ids take most of a map, so magenta,
-        // coral over sand, comes last.
-        constexpr std::array<render::Rgba8, 6> kAreaColours{{{0, 220, 230, 70},
-                                                             {0, 90, 255, 80},
-                                                             {255, 230, 0, 80},
-                                                             {255, 255, 255, 80},
-                                                             {130, 60, 230, 80},
-                                                             {230, 0, 200, 80}}};
+        // No red or orange, which would read as blocked ground; magenta, coral over sand, comes last. Strong
+        // enough for a small pocket to catch the eye.
+        constexpr std::array<render::Rgba8, 6> kAreaColours{{{0, 220, 230, 120},
+                                                             {0, 90, 255, 130},
+                                                             {255, 230, 0, 130},
+                                                             {255, 255, 255, 120},
+                                                             {130, 60, 230, 130},
+                                                             {230, 0, 200, 120}}};
 
         // One unnamed square per colour, then what they all mean.
         constexpr std::array<LegendEntry, 6> kAreaLegend{{{0, kAreaColours[0]},
@@ -62,7 +63,7 @@ namespace kr::gizmo {
                                                           {0, kAreaColours[2]},
                                                           {0, kAreaColours[3]},
                                                           {0, kAreaColours[4]},
-                                                          {data::kTextGizmoSeparate, kAreaColours[5]}}};
+                                                          {data::kTextGizmoCutOff, kAreaColours[5]}}};
 
         class WalkAreaLayer final : public Layer {
         public:
@@ -74,8 +75,14 @@ namespace kr::gizmo {
                     return {};
                 }
                 const sim::AreaId area = cache.walkConnectAt(tile.x, tile.y, sim::Passability::Walk);
-                return area == sim::kNoArea ? render::Rgba8{}
-                                            : kAreaColours[(area - 1) % kAreaColours.size()];
+                if (area == sim::kNoArea) {
+                    return {};
+                }
+                // Only ground cut off from the largest area is news; tinting that one too would cover the
+                // map.
+                const std::uint32_t mainArea =
+                    source.mainWalkArea != 0 ? source.mainWalkArea : withMainWalkArea(source).mainWalkArea;
+                return area == mainArea ? render::Rgba8{} : kAreaColours[(area - 1) % kAreaColours.size()];
             }
 
         private:
@@ -116,6 +123,24 @@ namespace kr::gizmo {
                              kNeedsPassability};
         };
 
+    }
+
+    Source withMainWalkArea(const Source& source) {
+        Source derived = source;
+        if (source.passability == nullptr) {
+            return derived;
+        }
+        const sim::PassabilityCache& cache = *source.passability;
+        std::vector<std::int32_t> tiles(static_cast<std::size_t>(cache.areaCount(sim::Passability::Walk)) +
+                                        1);
+        for (std::int32_t y = 0; y < cache.height(); ++y) {
+            for (std::int32_t x = 0; x < cache.width(); ++x) {
+                ++tiles[cache.walkConnectAt(x, y, sim::Passability::Walk)];
+            }
+        }
+        tiles[sim::kNoArea] = 0;
+        derived.mainWalkArea = static_cast<std::uint32_t>(std::ranges::max_element(tiles) - tiles.begin());
+        return derived;
     }
 
     void addPassabilityLayers(Registry& registry) {

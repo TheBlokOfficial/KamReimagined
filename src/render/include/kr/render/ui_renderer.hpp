@@ -32,11 +32,18 @@ namespace kr::render {
         // RGBA8 pages with team masks, the slots being UiAtlasMap's. Fails when the pages exceed
         // GL_MAX_ARRAY_TEXTURE_LAYERS or the shader does not build. `pageSize` is capped at
         // GL_MAX_TEXTURE_SIZE. `guiMain` (GUIMain.rxx, may be empty) takes the slots after the flags,
-        // then `campaignImages` (one sprite per campaign; one wider or taller than `pageSize` stays empty).
+        // then `campaignImages` (one sprite per campaign; one wider or taller than `pageSize` stays empty),
+        // then `pictures`, whose pixels setPicture() may replace later.
         [[nodiscard]] static UiRendererCreateResult
         create(std::span<const data::RxxSprite> gui, std::span<const data::RxxSprite> houses,
                std::span<const data::RxxSprite> guiMain = {},
-               std::span<const data::RxxSprite> campaignImages = {}, std::int32_t pageSize = 2048);
+               std::span<const data::RxxSprite> campaignImages = {},
+               std::span<const data::RxxSprite> pictures = {}, std::int32_t pageSize = 2048);
+
+        // Replaces the pixels of picture `index` (UiAtlasMap::picture), for art that is loaded after the
+        // renderer is built. Ignored when `index` is out of range or `sprite` has another size than the
+        // picture given to create().
+        void setPicture(std::size_t index, const data::RxxSprite& sprite);
 
         UiRenderer(UiRenderer&& other) noexcept;
         UiRenderer& operator=(UiRenderer&& other) noexcept;

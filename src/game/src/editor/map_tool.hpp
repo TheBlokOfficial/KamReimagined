@@ -21,6 +21,9 @@ namespace kr::game {
         // Puts what an edit changed on screen. For edits made outside a map tool, which makes them as
         // `document.beginStroke()`, the writes, `apply(stroke.takeChange())`, `document.endStroke()`.
         std::function<void(const mapdoc::Change&)> apply;
+        // The map vertex nearest the pointer, for tools that work on vertices; kept from the last frame
+        // while the pointer is off the map.
+        sim::TilePos vertex{};
     };
 
     // What the pointer does on the map while a page offers it. The editor opens a stroke before press() and

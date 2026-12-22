@@ -239,7 +239,7 @@ nothing:
   enough to fit it in English and Polish.
 - A legend is shown only for an enabled layer, on rows of its own: small squares in the layer's colours, drawn the way
   the layer marks a tile (filled, striped, framed), with plain labels, in two columns where the names fit. Height is one
-  colour scale between "low" and "high"; connected areas are a row of their colours and one word.
+  colour scale between "low" and "high"; connected areas are a row of their colours and "cut off".
 - Groups fold on a click of their heading, and only those with an enabled layer start open.
 - Passability tints only what is blocked: a green tint does not show on grass and says nothing.
 - Layers that lie on the same tile differ in the way they mark it, not only in hue, which also serves colour-blind eyes:
@@ -247,7 +247,7 @@ nothing:
   | Layer | Mark | Colours |
   |---|---|---|
   | Passability | tint | red: no way through; no other layer of the editor uses red or orange |
-  | Connected areas | lighter tint | cyan, blue, yellow, white, violet, magenta, repeating |
+  | Connected areas | tint of what is cut off from the largest walk area, which stays clear | cyan, blue, yellow, white, violet, magenta, repeating |
   | Steepness | diagonal stripes | white: no house |
   | Mine sites | frame inside the tile, dark rim | blue: iron, yellow: gold, magenta: both |
   | Grid | lines on the tile edges | black |
