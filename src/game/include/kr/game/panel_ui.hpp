@@ -199,7 +199,9 @@ namespace kr::game {
     // 280 x 30 buttons at x 30. The rows and charts of G5 and G6 go in the empty area.
     // Playing is the statistics opened during a running match: no header, "Mission time" and Back to game.
     enum class ResultsKind : std::uint8_t { Won, Lost, Canceled, Playing };
-    enum class ResultsChoice : std::uint8_t { None, Restart, Back, Continue };
+    enum class ResultsChoice : std::uint8_t { None, Restart, Back, Continue, ReturnToEditor };
+    // "Return to MapEd", on the quit page and the results screen of a match played from the map editor.
+    inline constexpr std::uint32_t kReturnToEditorText = 1050;
     inline constexpr std::int32_t kResultsBackgroundSprite = 7;
     inline constexpr std::int32_t kResultsWallSprite = 17; // the main menu's stone wall
     inline constexpr std::int32_t kResultsWidth = 1024;
@@ -412,7 +414,7 @@ namespace kr::game {
 
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load, Save };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
-    enum class MenuChoice : std::uint8_t { None, Quit, Statistics };
+    enum class MenuChoice : std::uint8_t { None, Quit, Statistics, ReturnToEditor };
 
     // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
     // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
@@ -488,6 +490,10 @@ namespace kr::game {
 
         // Whether the next showResults belongs to a match started from the lobby, whose Back returns there.
         void setLobbyResults(bool lobby) noexcept { m_lobbyResults = lobby; }
+
+        // Whether the match was started from the map editor: adds "Return to MapEd" to the quit page and,
+        // once the match has ended, to the results screen.
+        void setEditorMatch(bool editorMatch);
 
         // The results button clicked since the last call, once.
         [[nodiscard]] ResultsChoice takeResultsChoice() noexcept {
@@ -674,6 +680,7 @@ namespace kr::game {
         ui::ControlId m_quitAsk = ui::kNoControl;
         ui::ControlId m_quitYes = ui::kNoControl;
         ui::ControlId m_quitBack = ui::kNoControl;
+        ui::ControlId m_quitToEditor = ui::kNoControl;
         ui::ControlId m_menuQuit = ui::kNoControl;
         ui::ControlId m_menuLoad = ui::kNoControl;
         ui::ControlId m_loadRoot = ui::kNoControl;
@@ -772,6 +779,8 @@ namespace kr::game {
         ui::ControlId m_resultsRestart = ui::kNoControl;
         ui::ControlId m_resultsBack = ui::kNoControl;
         ui::ControlId m_resultsContinue = ui::kNoControl;
+        ui::ControlId m_resultsToEditor = ui::kNoControl; // in Continue's place, which no editor match has
+        bool m_editorMatch = false;
         bool m_campaignResults = false;
         bool m_lobbyResults = false;
         ResultsChoice m_resultsChoice = ResultsChoice::None;

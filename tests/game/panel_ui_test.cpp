@@ -232,6 +232,42 @@ TEST_CASE("the reconnect overlay keeps Quit confirmation and never offers Drop",
     CHECK_FALSE(panel.takeDropRequest());
 }
 
+TEST_CASE("Return to MapEd is offered only in a match started from the editor", "[game][panel]") {
+    using kr::game::MenuChoice;
+    using kr::game::ResultsChoice;
+    using kr::game::ResultsKind;
+    for (const bool editorMatch : {false, true}) {
+        PanelUi panel = makePanel();
+        panel.relayout(kTall);
+        panel.setEditorMatch(editorMatch);
+        Input input;
+        const auto press = [&](std::int32_t x, std::int32_t y) {
+            static_cast<void>(
+                click(panel, input, MouseButton::Left, static_cast<float>(x), static_cast<float>(y)));
+        };
+
+        const Box tab = tabBox(kr::game::kMenuTab, kTall);
+        const std::int32_t pageTop = kr::game::panelControlsTop(kTall) + kr::game::kGroupPageOffsetY;
+        const std::int32_t pageMiddle = kr::game::kGroupPageX + kr::game::kMenuPageWidth / 2;
+        const std::int32_t half = kr::game::kMenuButtonHeight / 2;
+        press(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        press(pageMiddle, pageTop + kr::game::kMenuQuitY + half);
+        press(pageMiddle, pageTop + kr::game::kQuitBackY + kr::ui::kSidePageButtonStep + half);
+        CHECK(panel.takeMenuChoice() == (editorMatch ? MenuChoice::ReturnToEditor : MenuChoice::None));
+
+        // In a window of the layout's own size the results screen's coordinates are the window's.
+        const auto pressResults = [&](ResultsKind kind) {
+            panel.showResults(kind, false, {}, {}, kr::game::kResultsWidth, kr::game::kResultsHeight);
+            press(kr::game::kResultsButtonX + kr::game::kResultsButtonWidth / 2,
+                  kr::game::kResultsContinueY + half);
+            return panel.takeResultsChoice();
+        };
+        CHECK(pressResults(ResultsKind::Lost) ==
+              (editorMatch ? ResultsChoice::ReturnToEditor : ResultsChoice::None));
+        CHECK(pressResults(ResultsKind::Playing) == ResultsChoice::None);
+    }
+}
+
 TEST_CASE("a tab is clicked with either button and an empty part of the panel is not a tab",
           "[game][panel]") {
     PanelUi panel = makePanel();

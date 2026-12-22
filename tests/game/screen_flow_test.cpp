@@ -188,6 +188,56 @@ TEST_CASE("The editor opens over the menu and closing it uncovers the menu", "[g
     CHECK(run.menuScreen->entered == 2);
 }
 
+TEST_CASE("Quick play launches above the editor and every end returns to it", "[game][screen-flow]") {
+    const MatchExit exit{.origin = MatchOrigin::Editor, .campaign = {}};
+    FakeRun run;
+    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    Screen* editor = &run.stack.top();
+    kr::content::MatchRequest request;
+    request.mapPath = "a.map";
+
+    for (const MatchResult result : {MatchResult::Won, MatchResult::Lost, MatchResult::Quit}) {
+        run.log.clear();
+        CHECK_FALSE(run.flow.apply(Transition::playMap(request), std::nullopt));
+        CHECK(run.log == Log{"editor loading"});
+        CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
+        REQUIRE(run.launched);
+        const auto* map = std::get_if<FromMap>(&*run.launched);
+        REQUIRE(map);
+        CHECK(map->origin == MatchOrigin::Editor);
+        CHECK(map->request.mapPath == std::filesystem::path("a.map"));
+
+        run.startMatch();
+        run.log.clear();
+        CHECK_FALSE(run.flow.apply(Transition::endMatch(result), exit));
+        CHECK(run.log == Log{"closeMatch"});
+        CHECK(&run.stack.top() == editor);
+    }
+}
+
+TEST_CASE("A failed Quick play or Restart shows its error on the editor", "[game][screen-flow]") {
+    FakeRun run;
+    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    run.launchWorks = false;
+
+    run.log.clear();
+    CHECK_FALSE(run.flow.apply(Transition::playMap(kr::content::MatchRequest{}), std::nullopt));
+    CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
+    CHECK(run.log == Log{"editor loading", "launch", "editor error broken"});
+
+    run.startMatch();
+    run.log.clear();
+    CHECK_FALSE(run.flow.apply(Transition::restart(kr::content::MatchRequest{}),
+                               MatchExit{.origin = MatchOrigin::Editor, .campaign = {}}));
+    CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
+    CHECK(run.log == Log{"closeMatch", "editor loading", "launch", "editor error broken"});
+    CHECK(run.stack.size() == 2);
+    REQUIRE(run.launched);
+    const auto* map = std::get_if<FromMap>(&*run.launched);
+    REQUIRE(map);
+    CHECK(map->origin == MatchOrigin::Editor);
+}
+
 TEST_CASE("Cancel drops the queued launch", "[game][screen-flow]") {
     FakeRun run;
     run.flow.queue(FromMap{.request = {}});

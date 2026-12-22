@@ -143,6 +143,9 @@ namespace kr::game {
         m_tree.control(m_quitAsk).wrap = true;
         m_quitYes = addButton(m_quitRoot, kQuitYesY, kMenuQuitText, true);
         m_quitBack = addButton(m_quitRoot, kQuitBackY, kMenuGoBackText, true);
+        m_quitToEditor =
+            addButton(m_quitRoot, kQuitBackY + ui::kSidePageButtonStep, kReturnToEditorText, true);
+        m_tree.control(m_quitToEditor).visible = false;
         applyChrome();
         // The message window and log panel, placed by showMessages and showNoticeLog. Default anchors (left,
         // top) draw the scroll at its own size from the panel's corner. The icons are created after both
@@ -284,6 +287,10 @@ namespace kr::game {
         m_resultsBack =
             m_tree.addMenuButton({kResultsButtonX, kResultsBackY, kResultsButtonWidth, kMenuButtonHeight},
                                  m_texts.text(kResultsBackText), m_resultsLayout);
+        m_resultsToEditor =
+            m_tree.addMenuButton({kResultsButtonX, kResultsContinueY, kResultsButtonWidth, kMenuButtonHeight},
+                                 m_texts.text(kReturnToEditorText), m_resultsLayout);
+        m_tree.control(m_resultsToEditor).visible = false;
         relayout(0);
     }
 
@@ -301,6 +308,11 @@ namespace kr::game {
                    static_cast<std::uint32_t>(rgb.b) << 16;
         }
 
+    }
+
+    void PanelUi::setEditorMatch(bool editorMatch) {
+        m_editorMatch = editorMatch;
+        m_tree.control(m_quitToEditor).visible = editorMatch;
     }
 
     void PanelUi::showResults(std::optional<ResultsKind> kind, bool restartable, const sim::HandStats& stats,
@@ -335,7 +347,7 @@ namespace kr::game {
         const std::uint32_t headline = *kind == ResultsKind::Won    ? kResultsWonText
                                        : *kind == ResultsKind::Lost ? kResultsLostText
                                                                     : kResultsCanceledText;
-        // Remake leaves the header empty while the game continues.
+        // No verdict is shown while the match goes on, so the header stays empty.
         m_tree.control(m_resultsHeader).text =
             playing ? std::string{}
                     : m_texts.text(headline) + (m_mapName.empty() ? std::string{} : " - " + m_mapName);
@@ -364,6 +376,7 @@ namespace kr::game {
         proceed.text =
             m_texts.text(*kind == ResultsKind::Won ? kResultsContinueWonText : kResultsContinueText);
         m_tree.control(m_resultsRestart).visible = restartable && *kind != ResultsKind::Won && !playing;
+        m_tree.control(m_resultsToEditor).visible = m_editorMatch && !playing;
         // Citizens, Houses and Resources need an economy: they are off in a fighting mission.
         if (charts.fight) {
             m_chartTab = 0;
@@ -1124,6 +1137,8 @@ namespace kr::game {
                     openMenuPage(MenuPage::Menu);
                 } else if (click.control == m_quitYes) {
                     m_menuChoice = MenuChoice::Quit;
+                } else if (click.control == m_quitToEditor) {
+                    m_menuChoice = MenuChoice::ReturnToEditor;
                 } else if (click.control == m_stats.showButton()) {
                     m_menuChoice = MenuChoice::Statistics;
                 } else if (click.control == m_trackNext) {
@@ -1166,6 +1181,8 @@ namespace kr::game {
                     m_resultsChoice = ResultsChoice::Back;
                 } else if (click.control == m_resultsContinue) {
                     m_resultsChoice = ResultsChoice::Continue;
+                } else if (click.control == m_resultsToEditor) {
+                    m_resultsChoice = ResultsChoice::ReturnToEditor;
                 }
             }
             result.scrollClicked = result.scrollClicked || (click.control == m_army.scroll() &&
