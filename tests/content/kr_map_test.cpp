@@ -1,6 +1,7 @@
 #include "scenario_support.hpp"
 
 #include <kr/content/kr_map.hpp>
+#include <kr/content/map_catalog.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/deflate.hpp>
@@ -633,6 +634,93 @@ TEST_CASE("a cut, missing or oversized map file is refused", "[content][kr_map]"
     CHECK(error() == MapError::BadSize);
     fs::remove(krmap);
     CHECK(error() == MapError::Unreadable);
+}
+
+TEST_CASE("a save in place stopped at any step leaves the old or the new map", "[content][kr_map]") {
+    const fs::path dir = freshDir("kr_map_interrupted");
+    const fs::path folder = dir / "m";
+    const fs::path krmap = folder / "m.krmap";
+    const fs::path layers = folder / "m.krlayers";
+    const fs::path side = folder / "m.krlayers.new";
+    // The two files of a finished save of the map with this corner height.
+    struct Pair {
+        std::string json;
+        std::string layers;
+    };
+    const auto documentAt = [](std::uint8_t height) {
+        MapDocument document = makeDocument();
+        document.map.terrain.setVertexHeight(0, 0, height);
+        return document;
+    };
+    const auto pairAt = [&](std::uint8_t height) {
+        const fs::path out = dir / ("clean" + std::to_string(height));
+        REQUIRE(kr::content::writeKrMap(out, "m", documentAt(height), rules()).empty());
+        return Pair{readFile(out / "m.krmap"), readFile(out / "m.krlayers")};
+    };
+    const Pair before = pairAt(10);
+    const Pair after = pairAt(20);
+    const auto hashOfMap = [&] {
+        const kr::content::MapCatalog catalog = kr::content::MapCatalog::scan(dir, {}, rules().playerColors);
+        const auto found = std::ranges::find(catalog.maps(), "m", &kr::content::MapEntry::name);
+        REQUIRE(found != catalog.maps().end());
+        return kr::content::mapContentHash(*found);
+    };
+    const auto lay = [&](const Pair& pair) {
+        fs::remove_all(folder);
+        fs::create_directories(folder);
+        writeFile(krmap, pair.json);
+        writeFile(layers, pair.layers);
+    };
+    lay(before);
+    const auto beforeHash = hashOfMap();
+    lay(after);
+    const auto afterHash = hashOfMap();
+    REQUIRE(beforeHash != afterHash);
+    const auto checkOpensAs = [&](std::uint8_t height) {
+        const auto read = kr::content::readKrMap(krmap, rules());
+        REQUIRE(read.ok());
+        CHECK(read.document->map.terrain.heightAt(0, 0) == height);
+        CHECK(hashOfMap() == (height == 10 ? beforeHash : afterHash));
+    };
+    const auto checkNextSaveCleansUp = [&] {
+        REQUIRE(kr::content::writeKrMap(folder, "m", documentAt(30), rules()).empty());
+        CHECK(kr::content::readKrMap(krmap, rules()).document->map.terrain.heightAt(0, 0) == 30);
+        CHECK(std::distance(fs::directory_iterator(folder), fs::directory_iterator()) == 2);
+    };
+
+    SECTION("while the new layers are written") {
+        lay(before);
+        writeFile(folder / "m.krlayers.new.tmp", "half");
+        checkOpensAs(10);
+        checkNextSaveCleansUp();
+    }
+    SECTION("before the .krmap is replaced") {
+        lay(before);
+        writeFile(side, after.layers);
+        writeFile(folder / "m.krmap.tmp", "half");
+        checkOpensAs(10);
+        checkNextSaveCleansUp();
+    }
+    SECTION("before the layers take their name") {
+        lay(before);
+        writeFile(side, after.layers);
+        writeFile(krmap, after.json);
+        checkOpensAs(20);
+        checkNextSaveCleansUp();
+    }
+    // A folder under a temporary name makes that write fail.
+    SECTION("a later save that fails keeps the map it found") {
+        lay(before);
+        writeFile(side, after.layers);
+        writeFile(krmap, after.json);
+        const char* blocked = GENERATE("m.krlayers.new.tmp", "m.krmap.tmp");
+        fs::create_directory(folder / blocked);
+        CHECK_FALSE(kr::content::writeKrMap(folder, "m", documentAt(30), rules()).empty());
+        checkOpensAs(20);
+        fs::remove(folder / blocked);
+        checkNextSaveCleansUp();
+    }
+    fs::remove_all(dir);
 }
 
 TEST_CASE("a document the files cannot hold is not written", "[content][kr_map]") {

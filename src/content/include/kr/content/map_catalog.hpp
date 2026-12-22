@@ -48,12 +48,11 @@ namespace kr::content {
 
     // A 32-bit hash of the files that decide how a map plays and what its room allows, next to
     // `map.mapPath`: <name>.map, <name>.dat and <name>.txt for a Remake map, <name>.krmap and
-    // <name>.krlayers for one of the project's own format, in that order, each as its byte count and its
-    // bytes (FNV-1a 64 of the stream, low and high halves xor-ed). The name is not part of it, so equal
-    // files hash equal. A missing or unreadable .txt counts as empty; None when another of the files cannot
-    // be read.
-    // Reads the whole files (a 256 x 256 .map is about 1.5 MB), so call it on a pick, not per frame. Not
-    // simulation state.
+    // its layer file (krMapLayerPath) for one of the project's own format, in that order, each as its byte
+    // count and its bytes (FNV-1a 64 of the stream, low and high halves xor-ed). The name is not part of it,
+    // so equal files hash equal. A missing or unreadable .txt counts as empty; None when another of the files
+    // cannot be read. Reads the whole files (a 256 x 256 .map is about 1.5 MB), so call it on a pick, not per
+    // frame. Not simulation state.
     [[nodiscard]] std::optional<std::uint32_t> mapContentHash(const MapEntry& map);
 
     // The maps shipped in a Maps directory: one folder per map, listed when it holds a readable <name>.dat
@@ -64,7 +63,7 @@ namespace kr::content {
     // Maps of the project's own format are listed only when `ownMapColors` is given, the colours of the
     // locations that name none (ImportData::playerColors): a list whose maps cannot all be played leaves it
     // out. A folder is then listed by its <name>.krmap when it has one, if that file's summary is readable
-    // and <name>.krlayers lies next to it; the layers are not read.
+    // and its layer file (krMapLayerPath) exists; the layers are not decoded.
     class MapCatalog {
     public:
         [[nodiscard]] static MapCatalog
