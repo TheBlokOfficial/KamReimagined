@@ -42,7 +42,13 @@ namespace kr::game {
         std::string name = {};
     };
 
-    // The column's head under the player row, as steps down from the tabs' top. A page with sub-tabs has
+    // The tabs' top in panel pixels. It leaves room over the tabs for the most players the editor can add,
+    // so no control moves when a player is added or removed.
+    inline constexpr int kTabsTop = 267;
+    // What the column's foot takes from the window's bottom; a page stays above it.
+    inline constexpr int kFootHeight = 79;
+
+    // The column's head under the player rows, as steps down from the tabs' top. A page with sub-tabs has
     // their row close under the tabs, then its title, nearer the content it names than the sub-tabs. A
     // page without them has its title under the tabs.
     inline constexpr int kSubTabStep = 40;

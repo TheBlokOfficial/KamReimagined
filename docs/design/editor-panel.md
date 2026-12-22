@@ -81,8 +81,10 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 
 ## Head
 
-`shown = count + 1` below 24 players (the plus), else `count`; `rows = ceil(shown / 8)`; `T = 198 + 23 * rows`, which is
-221, 244 and 267 for 1, 2 and 3 rows. `k / 8` is integer division.
+The head always keeps room for three rows of squares, the most the editor can add, plus 8 px: `T = 267` for any number
+of players, so nothing below moves when a player is added or removed. The squares grow downwards into that room, eight to
+a row with the plus after the last one below 24 players. An opened map with 25 to 27 players has nine narrower squares to
+a row instead (x = 9 + 20*(k%9), w 19), so they stay in three rows. `k / 8` is integer division.
 
 | Element | x | y | w x h | Style and source of size |
 |---|---|---|---|---|
@@ -115,7 +117,8 @@ Players and Menu have none.
 - **Plus:** adds a player after the last one, always the next number, in one undo step, and selects them. It is absent
   from 24 players on (`mapdoc::kMaxMapPlayers`). The lobby has 12 places, so players beyond that can only be computer
   players.
-- An opened map may have up to 27 players; all are shown, from 25 in a fourth row.
+- An opened map may have up to 27 players; all are shown and can be selected ([Head](#head)). None of the installed
+  maps has more than 24.
 - **Remove** (decided by the owner, 2026-12-22): removes the player together with their houses and units in one undo
   step; roads and fields stay. Later players move down by one with their content and colour, because every entry of the
   map's location list is a place in the menu and the lobby, so there are never gaps. The button's hint states how many
@@ -216,8 +219,8 @@ Anchored to the bottom of the window.
 The Layers button is pressed while layers are on. The box it opens over the map is black at 57 %, and everything in it is
 flat, the closing X included.
 
-**The lowest y a page may use is H-79, panel y 689 at height 768.** The Town page's house grid must fit above it: with
-three rows of players (T = 267) the content of a page with sub-tabs starts at 371 and has 318 px.
+**The lowest y a page may use is H-79, panel y 689 at height 768.** The Town page's house grid must fit above it: the
+content of a page with sub-tabs starts at 371 and has 318 px, 8 px more than the Houses page takes.
 
 ## Icons
 
@@ -233,8 +236,7 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - The Units page does not fit at window height 768.
-- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Houses page 15 px and the Painting page
-  1 px into the foot at 768; up to 24 players every page fits.
+- With one row of players there is bare stone between the squares and the tabs.
 - Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units and Objects pages.
 
 ## Rejected
