@@ -81,6 +81,19 @@ namespace kr::data {
     // offer have no text.
     inline constexpr std::uint32_t kTextEditorKindBase = kOwnTextBase + 169;
 
+    // The editor's Players page. The start button takes %d for x, then y; the removal button %d for the
+    // player's number; "also removed" %s for the counted houses and people. A form list is "one;few;many".
+    inline constexpr std::uint32_t kTextEditorHuman = kOwnTextBase + 200;
+    inline constexpr std::uint32_t kTextEditorComputer = kOwnTextBase + 201;
+    inline constexpr std::uint32_t kTextEditorTeam = kOwnTextBase + 202;
+    inline constexpr std::uint32_t kTextEditorColor = kOwnTextBase + 203;
+    inline constexpr std::uint32_t kTextEditorSetStart = kOwnTextBase + 204;
+    inline constexpr std::uint32_t kTextEditorSetStartAt = kOwnTextBase + 205;
+    inline constexpr std::uint32_t kTextEditorRemovePlayer = kOwnTextBase + 206;
+    inline constexpr std::uint32_t kTextEditorAlsoRemoved = kOwnTextBase + 207;
+    inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;
+    inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
+
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
     inline constexpr std::uint32_t kTextGizmoTiles = kOwnTextBase + 101;
