@@ -219,6 +219,11 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d77"></a>
 - **#77 Podgląd mapy w menu:** dziś jak w Remake'u (rysowany z danych mapy po wybraniu). Na własnych mapach (własny format i edytor, faza 10) mapa niesie miniaturę o stałym rozmiarze i proporcjach: generowaną automatycznie (np. przy zapisie w edytorze) albo podmienioną przez autora na dowolny obraz (nie tylko z gry). Przy dynamicznej mgle wojny podgląd może ukrywać punkt startu gracza.
 
+<a id="d114"></a>
+- **#114 Góra kamienia osiada stopniowo:** z każdym uderzeniem kamieniarza góra obniża się po trochu, aż do wysokości gruntu pod nią, i po wydobyciu całego kamienia teren ma dokładnie tę wysokość. Kształt w trakcie i na końcu różni się trochę od Remake'a, także na mapach z Remake'a. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
+<a id="d115"></a>
+- **#115 Po węglu odsłania się grunt spod niego:** wydobyty węgiel odsłania rodzaj gruntu namalowany pod nim w edytorze (w Remake'u zawsze ziemia); na mapach z Remake'a zostaje ziemia. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
+
 ## Propozycje jeszcze nierozstrzygnięte
 
 <a id="d3"></a>

@@ -19,15 +19,15 @@ The order is the order of work wherever the slices leave a choice.
 
 | # | Function | In Remake | Slice |
 |---|---|:---:|---|
-| 1 | Open and save a map; Remake maps open and are saved as our copy | yes | S0, S2, F8, C1 |
+| 1 | Open and save a map; Remake maps open and are saved as our copy | yes | S2, F8, C1 |
 | 2 | Try the map and return to the edit, without saving first | partly (saves first) | S2 |
-| 3 | Undo and redo of everything | yes | S1 |
+| 3 | Undo and redo of everything | yes | done for terrain and objects; B1 to B3 |
 | 4 | Terrain kind brush with automatic transitions | yes | A1 |
 | 5 | Heights: raise, lower, flatten, smooth, constant height | yes | A2 |
 | 6 | Players: slots in use, colour, start, team, human or AI | yes | B3 |
 | 7 | Start base: finished houses, roads, fields, vineyards | yes | B1 |
 | 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
-| 9 | Trees with density, objects, erase | yes, without density | S1, A3 |
+| 9 | Trees with density, objects, erase | yes, without density | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 11 | Map check: missing starts, no way between players, no usable mine site | no | C2 |
 | 12 | Resource and building ground counters per player | no | C2 |
@@ -81,29 +81,21 @@ applies no terrain effects again (a requirement on [map-format.md](map-format.md
 and re-applying at load, which makes the editor show something other than the file and makes a height edit under a
 house change meaning.
 
-**A placed house settles the ground as a house built in a match does** (recommended, awaits the owner; it matters first
-in slice B1). Placing copies the display world's terrain into a scratch
+**A placed house settles the ground as a house built in a match does** (slice B1). Placing copies the display world's terrain into a scratch
 `sim::TerrainState(terrain, world.passabilityRules())`, sets the entrance road, clears the objects of the plan, calls
 `sim::flattenTile` per plan tile and records the changed vertices and tiles in the stroke; the display world holds the
 other houses' locks, which the flatten respects. The mission importer stays as it is. Rejected: extracting the
 importer's placement effects, because it flattens a separate array in Remake units and takes corner kinds from tile
 looks, so the change would be a rewrite that risks every imported mission.
 
-**Adding an entity inserts it into the display world; removing, moving or undoing one rebuilds that world** from the
-document with `content::buildWorld`. The rebuild hides behind `DisplayWorld::mirror`, so a faster way changes one
-function. It never runs while painting terrain or objects. To keep it cheap, it copies the document's `OriginalMap`
-without `look` (`buildWorld` takes and empties a non-const map and never reads the look), keeps the renderer's terrain,
-sends only the changed rect, and calls `setFieldGrounds` when fields changed.
-
-S1 measures it in a `[slow]` test that prints and does not assert: a rebuild at 256x256 with 200 houses, 500 units and
-1000 fields, on the largest installed map, and at 1024 for information.
-
-| Result at 256 | Do |
-|---|---|
-| up to 33 ms | nothing |
-| 33 to 100 ms | first fallback, coalesce: during an erase drag rebuild at most once per frame and once at release |
-| above 100 ms | second fallback: the silent writers in `sim` (`edit-gaps.md`), starting with `eraseHouse` and `eraseUnit`, as a slice before B2 |
-
+**An edit changes only the entity it touches in the display world.** Adding, removing, moving and undoing insert or erase
+that one house, unit or field through `DisplayWorld::mirror`. Slice S3 adds the silent erase functions to `sim`
+(`edit-gaps.md`, starting with `eraseHouse` and `eraseUnit`), kept apart from what a match uses, so that no command or
+tick can reach them. The whole world is built with `content::buildWorld` only when a map opens and in tests, where a
+rebuilt world is the reference for the edited one. Until S3 the display world is rebuilt when an entity is removed.
+Rejected: rebuilding on every removal. Measured in release (`tests/mapdoc/rebuild_measure_test.cpp`, other builds on the
+machine) it takes 460 ms at 256x256 with 200 houses, 500 units and 1000 fields, 106 ms on the largest installed map and
+4.7 s at 1024, against 33 ms that an edit may take.
 **The kind brush writes vertex kinds only**; the renderer's tables derive the transitions, with masked layers where no
 edge tile exists. Rejected: a tile palette (hand picks fight regeneration); automatic intermediate kinds (changes what
 was painted); a choice of transition style.
@@ -148,7 +140,7 @@ the editor does not need.
 
 ## Module and interfaces
 
-`kr_add_module(mapdoc DEPS core data sim content)`, namespace `kr::mapdoc`. `game` adds `mapdoc` (slice S1) and
+`kr_add_module(mapdoc DEPS core data sim content)`, namespace `kr::mapdoc`. `game` adds `mapdoc` and
 `gizmo` (slice G1) to its DEPS; `server` links neither. The slice that creates a module adds it to
 [overview.md](../architecture/overview.md). The data and its file code are `content::MapDocument`, `readKrMap`, `writeKrMap` and
 `validateMap` of [map-format.md](map-format.md); `mapdoc` adds editing, history and the display world around them.
@@ -174,7 +166,8 @@ namespace kr::mapdoc {
         std::vector<content::MissionHouseLock> houseLocks;
         std::array<data::Rgb8, content::kMaxPlayers> playerColors;
         std::array<std::optional<sim::TilePos>, content::kMaxPlayers> centerScreens;
-        content::MapLocations locations;
+        std::vector<content::MapLocationSetup> locations;      // MapMeta's, index = player
+        std::uint8_t defaultHuman;
     };
 
     // One undoable step.
@@ -433,41 +426,49 @@ pixels, brush feel.
 
 ## Slices
 
-Sizes are estimates (lines read / written). The order below covers this note, F1 to F8 of
+Sizes are estimates (lines read / written). The order below covers this note, the slices of
 [map-format.md](map-format.md) and G1 to G6 of [gizmo.md](gizmo.md); slices in one row can run in parallel.
 
 | Order | Slices | Notes |
 |---|---|---|
-| 1 | S0, F1, F7 | F7 adds no `.cpp` |
-| 2 | S1, F2, G1 | S1 and G1 both add a line to `src/CMakeLists.txt`, `src/game/CMakeLists.txt` and `overview.md`: merge S1 first |
-| 3 | F3a | |
-| 4 | S2, F5 | F5 after F3a: both edit `original_map.cpp` |
-| 5 | F3b, F8, A1, B3, C1 | |
-| later | F4, A2 to A5, B1, B2, C2, C3, G2 to G6 | |
-| last | F6 | after the owner's two answers |
+| 1 | F3a, S3 | |
+| 2 | S2, F5 | F5 after F3a: both edit `original_map.cpp` |
+| 3 | F3b, F8, A1, B3, C1 | |
+| later | F4, A2 to A5, B1, B2, C2, C3, G3 to G6 | |
+| last | F6 | |
 
-After S0 every installed map opens in the editor, after S1 painting has undo, after S2 the whole loop works.
+The editor opens every installed map and paints trees with undo; after S2 the whole loop works.
 
 Tracks A, B and C run on disjoint files: S2 creates and registers their files as stubs, so no track edits a CMake
 file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/editor/`.
 
 | Slice | Goal | Module | Files | Read/write | Depends |
 |---|---|---|---|---|---|
-| S0 | Open and look: `EditorContext` from `Shell`; open a listed map through `assembleMatch`, a new map as flat `sim::Terrain` through `buildWorld`; draw terrain, field grounds, objects, houses and units without fog; camera, pointer pick, tile outline; `onEnter` binds the renderers again; Quick play and Quit stay | game | `editor_screen.{hpp,cpp}`, `shell.cpp`, `map_view.hpp`, the two helpers moved there from `match_screen.cpp` and `game_input.cpp` | 1100/350 | none |
-| S1 | Paint and undo: `EditorDocument`, `Stroke` for tiles and vertices, history, `DisplayWorld` with `mirror` and its rebuild measurement, the tree and object brush; left drag paints, right drag erases, Ctrl+Z and Ctrl+Y. No entity or player edits, no page interfaces, no `ground` or `target` | mapdoc, game | `mapdoc/include/**`, `document.cpp`, `history.cpp`, `display_world.cpp`, `brush_objects.cpp`, `editor_screen.cpp`, tests | 1000/600 | S0, F1, ADR-0057 |
-| S2 | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera; the left column with tabs and `EditorPage` / `MapTool`; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/{side_column,try_map}.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 900/450 | S1, F3a |
-| A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2, F7 |
+| S2 | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera; the left column with tabs and `EditorPage` / `MapTool`; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/{side_column,try_map}.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 900/450 | F3a |
+| S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
+| A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2 |
 | A2 | Height brushes | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
 | A3 | Deposit brush; tree and object controls; `ground` and `target` in the stroke and in the kind and height brushes, erasing a mountain; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
-| B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2, B3 |
+| B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2, S3, B3 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
 | B3 | Players page: slots, teams, colours, starts; the `Entities` snapshot in the history | mapdoc, game | `mapdoc/src/players.cpp`, `ed/players_page.cpp` | 400/300 | S2 |
 | C1 | Menu page with the buttons of [Panel](#panel): new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2 |
 | C2 | Validation and counters, shown on B3's page | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 500/350 | S2, B3 |
 | C3 | Minimap with houses and units; layer toggles | game | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp` | 500/200 | S2, G2, G4 |
 
+**Notes for the next slices.**
+
+- S2: `EditorDocument::revision()` only rises, so `unsaved()` needs an id per history step; otherwise undoing back to the
+  saved state reads as unsaved. A map that exists but cannot be parsed shows the error page and still exits 0 under
+  `--editor` with `--frames`; it should exit with an error.
+- A1: a kind write clears the tile base and mine sites of the four tiles around the vertex, so `setKind` records those
+  tiles before it writes, or undo does not restore them. Needs a test.
+- A mirrored display world does not update its tree registry, so its state hash may differ from a rebuilt one once trees
+  were painted. Drawing reads the terrain and is not affected.
+- A tree may be painted on the top and left map edge and on a diagonal trap, where a match would refuse to plant one.
+
 ## Not verified
 
-How height editing behaves for entities with cached screen positions; how a multiplayer map plays when tried without lobby slots. Nothing was built.
+How height editing behaves for entities with cached screen positions; how a multiplayer map plays when tried without lobby slots.

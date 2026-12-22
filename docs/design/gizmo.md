@@ -211,11 +211,7 @@ editor.md.
 
 | Slice | Goal | Files | Read/write | Depends |
 |---|---|---|---|---|
-| G1 | Thin end to end: `--gizmo=passability.walk` tints a match; gate included; nothing of `ai` | `render`: `map_draw_list.hpp`, `map_draw_renderer.{hpp,cpp}` (field only); `gizmo`: source, layer, registry, passability layers; `game`: command line, launcher, session, match screen; tests; CMake | 1100/550 | S0, ADR-0056 |
-| G2 | Toggle panel in the match | `gizmo/toggle_panel`, `game` match screen; CMake | 500/180 | G1 |
-| G3 | Lines and marks; walk areas, diagonals, tile flags, grid, height, kind | `render` renderer, `gizmo` layers, tests | 600/400 | G1 |
-| G4 | Minimap tint | `game/src/minimap.{hpp,cpp}`, `match_screen.cpp` | 350/80 | G1 |
-| G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 | G3 |
+| G3 | Lines and marks; walk areas, diagonals, tile flags, grid, height, kind | `render` renderer, `gizmo` layers, tests | 600/400 | G4 | Minimap tint | `game/src/minimap.{hpp,cpp}`, `match_screen.cpp` | 350/80 | G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 | G3 |
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
 

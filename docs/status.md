@@ -32,7 +32,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 3/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 3/6 | w toku |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 2/4 | w toku |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 3/5 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 0/3 | |
@@ -44,21 +44,21 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezma
 
 Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/map-format.md), G w
 [gizmo.md](design/gizmo.md), S, A, B i C w [editor.md](design/editor.md#slices). Rozmiary to szacunki z projektów;
-S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
+F5 i S3 (zapis albo `sim`) dostają mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S1b | Edytor: szkielet | Cofanie i ponawianie, pomiar przebudowy świata ([mapa](recon/mapdoc-recon/s1.md)) | 800/450 | w toku | 212 | |
 | F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach | 700/300 | | | |
-| S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po S1b i F3a | 900/450 | | | |
+| S3 | Edytor: szkielet | Usuwanie i cofanie jednej rzeczy bez budowania całej mapy od nowa (dziś 460 ms, cel 33 ms); równolegle z F3a | 700/350 | | | |
+| S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po F3a | 900/450 | | | |
 | F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95; po F3a | 700/400 | | | |
 | F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany; po F3a | 500/200 | | | |
-| A1 | Edytor: teren | Pędzel rodzajów terenu; po S2 i F7 | 600/300 | | | |
+| A1 | Edytor: teren | Pędzel rodzajów terenu; po S2 | 600/300 | | | |
 | B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty; po S2 | 400/300 | | | |
 | C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis, przyciski cofania; po S2 | 650/480 | | | |
-| F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia; po F2 i F5 | 300/200 | | | |
+| F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia; po F5 | 300/200 | | | |
 | A2 | Edytor: teren | Pędzle wysokości; po A1 | 300/300 | | | |
-| B1 | Edytor: baza i gracze | Domy, drogi, pola; po S2 i B3 | 750/400 | | | |
+| B1 | Edytor: baza i gracze | Domy, drogi, pola; po S2, S3 i B3 | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty; po A2 i F5 | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
@@ -68,7 +68,7 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 | G4 | Nakładki | Nakładki na minimapie | 350/80 | | | |
 | C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2 i G4 | 500/200 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów; po F3a | 900/350 | | | |
-| F6 | Format mapy | Osiadanie góry i grunt po węglu; po F5, czeka na decyzję właściciela | 500/250 | | | |
+| F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)); po F5 | 500/250 | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
@@ -78,4 +78,6 @@ G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres
 Marker: `35831e00` (22.12, koniec fazy 9: `TerrainState`, ekrany, zapis i uruchamianie meczu, ustawienia strony edytora,
 mgła w lobby; bez poważnych uwag). Poza przeglądem: wygląd strony edytora i lobby, przejście na WinLibs. Nieaudytowane od
 markera do `main`: limit graczy na serwerze i przerwany start przy innej mapie (`host`, `server`, `game`), czat przy
-powrocie do meczu, usuwanie `HandLeft` przy wznowieniu zapisu (`host`, `sim`), narzędzie `map_stats`.
+powrocie do meczu, usuwanie `HandLeft` przy wznowieniu zapisu (`host`, `sim`), narzędzie `map_stats`, format mapy z odczytem
+cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i opcja `--editor` (`game`), nakładki
+(`gizmo`, `render`, `game`), wspólna reguła miejsc na kopalnie (`content`).
