@@ -3,10 +3,10 @@
 Design note, 2026-12-22. Look and composition of the editor's left panel (slice C4 of [editor.md](editor.md#slices)).
 Behaviour of the panel stays as [editor.md](editor.md#panel) says, except where this note differs.
 
-**Status: accepted.** One point is open: the [problems button](#problems-button-open).
+**Status: accepted.**
 
 **The editor is a plain set of tools.** It does not analyse the map or advise its author; that belongs to the map
-generator. So it shows no resource counts and no balance warnings.
+generator. So it shows no resource counts and no balance warnings, only [map problems](editor.md#map-problems).
 
 ## Rules
 
@@ -40,7 +40,7 @@ active, so it never sits on a page that replaces the tool.
 | Active player (keys 1-8) | state + option | H | yes | player squares |
 | Add a player | action | L | no | plus after the squares |
 | Layers box (L; five layers: passability, areas, steepness, mine sites, grid) | toggle action | M | yes | foot; box over the map |
-| Problem count, opens the list (F3); [open](#problems-button-open) | readout + action | M | yes | foot |
+| Count of [map problems](editor.md#map-problems), opens the list (F3) | readout + action | M | yes | foot |
 | Try (Ctrl+T) | action | M | from any page | foot; also on Menu |
 | Save (Ctrl+S), save as, new, open, settings, close | actions | L | no | Menu tab |
 | Map name, unsaved mark | readout | M | yes | foot |
@@ -206,11 +206,6 @@ Anchored to the bottom of the window.
 | "Niezapisana," white and "1 błąd" orange | 9 | H-22 | 180x16 | |
 
 The Layers button is pressed while layers are on.
-
-### Problems button (open)
-
-**Open:** the owner is deciding whether the problems button stays, as a bare check that the map can start, or goes. The
-button, its count, the error text in the foot, the validation list and F3 depend on the answer.
 
 ## Icons
 

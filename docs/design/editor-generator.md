@@ -51,6 +51,11 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   first writer of an optional part also makes the format skip unknown optional parts and keep them on save.
 - Symmetry is an option of the generator, not of editing by hand. Iron and gold mines fit only south-facing mountain
   feet, so a mirrored or rotated layout still has to give every player mine sites of their own.
+- Measuring resources and comparing players is the generator's job, not the editor's. Per player, within 40 tiles of the
+  start: stone, coal, iron, gold and fish deposits, trees (objects in the document, not `World::trees()`), buildable
+  ground, legal iron and gold mine sites, and ore that no legal site reaches. A legal site is one `checkHousePlan`
+  accepts for the mine; its ore area is lopsided (`assets_src/houses/work_plans.json`: iron 7 left, 5 right, 11 up,
+  2 down). Counts compare players; they do not show that a map is fair.
 - Material for the design: [methods](../research/tech-stack/map-generation.md),
   [measured hand-made maps](../research/tech-stack/map-statistics.md).
 - Composition first, noise only fills it in: a KaM map is an arena, so fairness and player layout come before terrain.

@@ -303,7 +303,7 @@ Decided by the owner on 21.12; the flow follows Remake's ([editor-navigation.md]
 |---|---|---|---|
 | Map editor page: new map with a size, map list; filters, minimap and rename, delete and move popups in phase 10 | menu page in the existing stone style, reached by the main-menu button (no new graphics), enabled in developer mode until phase 10 | main menu | main menu (Back, Esc), `OpenEditor{source}` |
 | Editor | `Screen` in `game`, pushed over the menu | `OpenEditor` | pop to the menu on that page (Quit), `PlayMap` |
-| Editor Menu tab: the buttons listed in [editor.md](editor.md#panel) | widgets of the editor | the editor | the editor |
+| Editor Menu tab: the buttons listed in [editor-panel.md](editor-panel.md#menu-and-pages-without-a-tab) | widgets of the editor | the editor | the editor |
 | Quick-play game | `MatchScreen`, `MatchOrigin::Editor`, single-player | `PlayMap` | pop to the suspended editor at every end |
 
 **Rules.** The editor is in `game` for phase 10 (an `editor` module would need `Screen` below it and its own ADR). The
