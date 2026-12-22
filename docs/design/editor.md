@@ -127,9 +127,11 @@ that a kind stroke removes a deposit whose ground it replaces.
 | Unit, group | walkable and free (`insertUnit` checks only that the tile is free) |
 
 **A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
-mountain kind or a deposit keeps the ground kind and height under it; painting a ground kind over a mountain replaces
-both. A height brush on a mountain moves the mountain only, elsewhere the ground. Changing barren rock into stone needs
-no height work. A mountain is not held above its ground: a height brush may take its height below `target`.
+mountain kind (stone, iron, gold) keeps the ground kind and height under it; painting a ground kind over a mountain
+replaces both. A height brush on a mountain moves the mountain only, elsewhere the ground. Changing barren rock into
+stone needs no height work. A mountain is not held above its ground: a height brush may take its height below `target`.
+Coal is no mountain: it lies flat and houses are built on it. It keeps the ground kind under it, which a mined out tile
+uncovers, but `target` equals `height` there.
 
 **The editor shows and edits one flat surface.** What is seen is all there is, and hand edits are the last layer on top
 of anything a generator makes; generated layers belong to the generator ([editor-generator.md](editor-generator.md)). The

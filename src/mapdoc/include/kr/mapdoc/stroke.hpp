@@ -38,20 +38,25 @@ namespace kr::mapdoc {
         friend bool operator==(const VertexState&, const VertexState&) = default;
     };
 
-    // Whether a vertex of this kind is part of a mountain, which lies on ground of its own: rock, ore and
-    // coal, plain or mountain kind.
+    // Whether a vertex of this kind is part of a mountain, which has a height of its own above the ground:
+    // rock and ore, plain or mountain kind.
     [[nodiscard]] constexpr bool isMountainKind(sim::TerrainKind kind) noexcept {
         switch (kind) {
         case sim::TerrainKind::Stone:
         case sim::TerrainKind::GoldMount:
         case sim::TerrainKind::IronMount:
-        case sim::TerrainKind::Coal:
         case sim::TerrainKind::Gold:
         case sim::TerrainKind::Iron:
             return true;
         default:
             return false;
         }
+    }
+
+    // Whether a vertex of this kind keeps a ground kind under it: a mountain, or coal, which lies flat on
+    // the ground and uncovers it when mined out.
+    [[nodiscard]] constexpr bool keepsGroundKind(sim::TerrainKind kind) noexcept {
+        return isMountainKind(kind) || kind == sim::TerrainKind::Coal;
     }
 
     // A vertex a stroke wrote, with its state before the stroke's first write and at its end.
@@ -165,12 +170,13 @@ namespace kr::mapdoc {
         void setHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
         // The height brush's state for this stroke.
         [[nodiscard]] HeightProgress& heightProgress() noexcept { return m_heightProgress; }
-        // Writes the kind of vertex (x, y); the height stays. A kind that is no mountain becomes the
-        // vertex's ground too, with the height as its target. A mountain kind keeps the ground and target of
-        // a mountain already there, and otherwise takes them from what it covers. A changed kind clears the
-        // tile base of the up to four tiles around the vertex and gives them the mine sites their corners
-        // make. sim::TerrainKind::Custom is not written on a map without a saved look. Placement rules are
-        // the caller's. Precondition: 0 <= x <= width, 0 <= y <= height.
+        // Writes the kind of vertex (x, y); the height stays. A mountain kind or coal keeps the ground kind
+        // under a mountain or coal already there, and otherwise takes what it covers; any other kind becomes
+        // the vertex's ground too. A mountain kind over a mountain keeps the target; in every other case the
+        // target is the height. A changed kind clears the tile base of the up to four tiles around the
+        // vertex and gives them the mine sites their corners make. sim::TerrainKind::Custom is not written on
+        // a map without a saved look. Placement rules are the caller's. Precondition: 0 <= x <= width, 0 <= y
+        // <= height.
         void setKind(std::int32_t x, std::int32_t y, sim::TerrainKind kind);
         // Adds a player after the last one and returns their number: a person and a computer may take the
         // place, the colour is the first of the default ones no player has, no team, no start. Rules the

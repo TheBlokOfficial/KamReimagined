@@ -159,6 +159,34 @@ TEST_CASE("A painted mountain keeps the ground beneath", "[mapdoc]") {
     document.endStroke();
 }
 
+TEST_CASE("Coal lies flat on the ground it keeps", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = EditorDocument::flat(16, 16, testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::Terrain& terrain = document.data().map.terrain;
+
+    Stroke& stroke = document.beginStroke();
+    sample(document, display, stroke, Kind::Dirt, Shape::Circle, 0, {8, 8});
+    sample(document, display, stroke, Kind::Coal, Shape::Circle, 0, {8, 8});
+    stroke.setHeight(8, 8, 60);
+    CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
+    CHECK(terrain.targetAt(8, 8) == 60);
+
+    // Stone over coal starts its mountain from where the coal lies.
+    sample(document, display, stroke, Kind::Stone, Shape::Circle, 0, {8, 8});
+    CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
+    CHECK(terrain.targetAt(8, 8) == 60);
+    stroke.setHeight(8, 8, 90);
+    CHECK(terrain.targetAt(8, 8) == 60);
+
+    sample(document, display, stroke, Kind::Coal, Shape::Circle, 0, {8, 8});
+    CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
+    CHECK(terrain.targetAt(8, 8) == 90);
+    document.endStroke();
+}
+
 TEST_CASE("The kind brush leaves alone what a house, road or field stands on", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

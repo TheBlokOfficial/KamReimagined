@@ -24,5 +24,6 @@
 ## Consequences
 - No new layer and no extra memory: both arrays already cover the whole map.
 - The editor's kind and height brushes must know whether a vertex belongs to a mountain.
+- Coal is not a mountain: the editor keeps the ground kind under it and `target` equal to `height`.
 - The editor offers no way to take a mountain away to show the ground stored under it (owner, 2026-12-22); the stored
   ground serves mining and the generator.
