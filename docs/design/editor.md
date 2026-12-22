@@ -115,7 +115,7 @@ that a kind stroke removes a deposit whose ground it replaces.
 
 | Target | Valid when |
 |---|---|
-| Kind, height | not a vertex or tile under a house footprint |
+| Kind, height | not a vertex or tile under a house footprint; a kind also never takes a road's footing or a field's soil |
 | Deposit | ground suits the resource, no house or object; sets the ground kind under it |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
 | Object | tile on the map, no house; a blocking one not on a unit or road |
@@ -125,7 +125,7 @@ that a kind stroke removes a deposit whose ground it replaces.
 **A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
 mountain kind or a deposit keeps the ground kind and height under it; painting a ground kind over a mountain replaces
 both. A height brush on a mountain moves the mountain only, elsewhere the ground. Erasing a mountain shows its ground
-again, and changing barren rock into stone needs no height work. A3 brings this to the kind and height brushes, because
+again, and changing barren rock into stone needs no height work. The kind brush does this; A3 brings it to the height brush, because
 the two layers arrive with F5.
 
 **Mine sites are recomputed around every vertex whose kind a stroke changes** with `content::mineSiteFromCorners`
@@ -171,7 +171,7 @@ namespace kr::mapdoc {
     };
 
     // One undoable step.
-    struct VertexState { std::uint8_t height, kind, ground, target; };   // ground, target: added by A1
+    struct VertexState { std::uint8_t height, kind, ground, target; };   // ground, target: the layers under mountains
     struct VertexChange { std::uint32_t vertex; VertexState before, after; };
     struct TileState {
         std::uint8_t object, overlay, lock, tileBase, mineSite, deposit;
@@ -229,7 +229,7 @@ namespace kr::mapdoc {
     };
 
     enum class Shape : std::uint8_t { Circle, Square };
-    struct BrushArea { Shape shape = Shape::Circle; std::int32_t radius = 2; };   // tiles, 0..16; 0: one point
+    struct BrushArea { Shape shape = Shape::Circle; std::int32_t radius = 2; };   // tiles, 0..16; 0: one vertex
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth };
     enum class Falloff : std::uint8_t { Hard, Smooth };
     struct KindBrush { sim::TerrainKind kind; };
@@ -380,8 +380,7 @@ passability and world. Slice A4 adds a steepness layer (too steep to walk, too s
   The box cannot be dragged, so one key must clear it from a map corner the camera cannot scroll out from under it.
 - **Remembered.** Open or closed and the enabled layers are kept per user, across sessions and across Try.
 
-TODO: whether the UI can draw terrain kind swatches
-from the tileset (else names only), and whether the Houses / Units switch fits the build page's title row.
+The terrain swatches are the base tiles of the tileset, held in the UI atlas as its own pictures. TODO: whether the Houses / Units switch fits the build page's title row.
 
 ## Input
 
@@ -545,8 +544,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
   list, the counters view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view
   stays a stub until C2; A3 adds its call in `ed/terrain_page.cpp`. `ed/minimap_view.cpp` (C3) hides its control and the
   Layers button and box (C3) are disabled and hidden until then.
-- A1 to A3: the tools live in `ed/terrain_page.cpp`; read Alt for picking in `TerrainPage::handle`, which runs before
-  the press. A3 places a `CountersView` from `ed/check_view.hpp`.
+- A2, A3: the tools live in `ed/terrain_page.cpp`; a tool that works on vertices reads `EditorSession::vertex`. A3 places a `CountersView` from `ed/check_view.hpp`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
   `endStroke`. The screen uploads changed player colours.
 - B3: `completeRemakeMap` (`mapdoc/src/map_file.cpp`) fills `meta.locations`; `tryPlayer` reads `human` and
@@ -560,12 +558,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.
-- A1: a kind write does not maintain `ground`. Where there is no mountain the stroke writes it (`setVertexGround`);
-  `VertexState` needs it for undo, and `DisplayWorld::mirror` has to copy it (`TerrainState::setGround`, which marks no
-  dirty rect). A `ground` of Custom is refused on a map without a look, like a `kind`.
-- A2: the same holds for `target` with any height brush; `Stroke::setHeight` leaves it stale today.
-- A1: a kind write clears the tile base and mine sites of the four tiles around the vertex, so `setKind` records those
-  tiles before it writes, or undo does not restore them. Needs a test.
+- A2: a height brush has to keep `target` to the height; `Stroke::setHeight` leaves it stale.
 - A mirrored display world does not update its tree registry, so its state hash may differ from a rebuilt one once trees
   were painted. Drawing reads the terrain and is not affected.
 - A tree may be painted on the top and left map edge and on a diagonal trap, where a match would refuse to plant one.
