@@ -1,5 +1,6 @@
 #include "match_launcher.hpp"
 
+#include "build_menu.hpp"
 #include "content_scenario_driver.hpp"
 #include "map_path.hpp"
 #include "match_saver.hpp"
@@ -41,22 +42,6 @@ namespace kr::game {
 
         MapRoots mapRoots(const RunPaths& paths) {
             return {.maps = paths.mapsDir, .mapsMp = paths.mapsMpDir, .campaigns = paths.campaignsDir};
-        }
-
-        // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
-        // load already checked that one of them exists).
-        std::vector<GameInput::BuildHouse> buildMenuHouses(const content::SimData& sim) {
-            std::vector<GameInput::BuildHouse> houses;
-            for (const std::uint8_t id : sim.buildMenu.houses) {
-                const data::HouseTypeDefinition& type = sim.houseTypes.types[id];
-                const data::HouseBuildCost cost = data::houseBuildCost(type, sim.houseDat);
-                houses.push_back({.type = id,
-                                  .scriptId = type.scriptId,
-                                  .icon = type.guiIcon,
-                                  .woodCost = cost.wood,
-                                  .stoneCost = cost.stone});
-            }
-            return houses;
         }
 
         // The scenario file at `path` as a world, with the palette that sits next to the game's other data

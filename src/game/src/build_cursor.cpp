@@ -1,10 +1,30 @@
 #include "build_cursor.hpp"
 
 #include <kr/data/house_footprint.hpp>
+#include <kr/game/unit_sprites.hpp>
+
+#include <limits>
 
 namespace kr::game {
 
     namespace {
+
+        // GUI.rxx sprite number (1-based) of each mark that is a sprite, 0 for the cyan quad.
+        constexpr std::int32_t guiNumberOf(CursorMarkKind kind) noexcept {
+            switch (kind) {
+            case CursorMarkKind::Entrance:
+                return 481;
+            case CursorMarkKind::Block:
+                return 479;
+            case CursorMarkKind::BlockEntrance:
+                return 482;
+            case CursorMarkKind::BlockMine:
+                return 480;
+            case CursorMarkKind::OkQuad:
+                break;
+            }
+            return 0;
+        }
 
         CursorMarkKind markKind(sim::MarkerKind kind) noexcept {
             switch (kind) {
@@ -27,6 +47,49 @@ namespace kr::game {
             return house != nullptr && house->owner == hand;
         }
 
+    }
+
+    // A mark sits on the tile centre, lifted by the terrain height there. As in the original it hangs by its
+    // pivot from the bottom edge, so the top is the lifted centre minus pivot and height. It goes above
+    // everything (sort key at the top).
+    void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks,
+                        render::WorldSpriteLayer& sprites, std::vector<render::SpriteInstance>& scratch) {
+        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+        constexpr std::int32_t kCentre5 = kTile * render::kSortKeyScale / 2;
+        const std::span<const render::SpriteGeometry> geometry = sprites.geometry(render::WorldArchive::Gui);
+        const std::uint32_t base = sprites.archiveBase(render::WorldArchive::Gui);
+        scratch.clear();
+        for (const CursorMark& mark : marks) {
+            const std::int32_t number = guiNumberOf(mark.kind);
+            if (number <= 0 || static_cast<std::size_t>(number) > geometry.size() || mark.tile.x < 0 ||
+                mark.tile.x >= terrain.width || mark.tile.y < 0 || mark.tile.y >= terrain.height) {
+                continue;
+            }
+            const render::SpriteGeometry& sprite = geometry[static_cast<std::size_t>(number - 1)];
+            if (sprite.width == 0) {
+                continue;
+            }
+            const std::int32_t anchorY =
+                liftedPixelY(terrain, mark.tile.x * kTile * render::kSortKeyScale + kCentre5,
+                             mark.tile.y * kTile * render::kSortKeyScale + kCentre5);
+            scratch.push_back({.x = mark.tile.x * kTile + kTile / 2 + sprite.pivotX,
+                               .y = anchorY - sprite.pivotY - sprite.height,
+                               .sprite = base + static_cast<std::uint32_t>(number - 1),
+                               .sortKey = std::numeric_limits<std::int32_t>::max()});
+        }
+        sprites.addSprites(scratch);
+    }
+
+    void drawCursorQuads(render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
+                         render::Viewport view, std::span<const CursorMark> marks,
+                         std::vector<sim::TilePos>& scratch) {
+        scratch.clear();
+        for (const CursorMark& mark : marks) {
+            if (mark.kind == CursorMarkKind::OkQuad) {
+                scratch.push_back(mark.tile);
+            }
+        }
+        terrain.drawTileOutlines(camera, view, scratch, {0.0F, 1.0F, 1.0F, 1.0F});
     }
 
     std::optional<sim::TilePos> houseAnchor(const sim::World& world, std::uint8_t type, sim::TilePos tile) {

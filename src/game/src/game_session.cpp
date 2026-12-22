@@ -387,16 +387,10 @@ namespace kr::game {
             // edge.
             addPlanTablets(terrain, visible, hand, pending);
             addRallyFlag(terrain, selectedHouse);
-            addCursorMarks(terrain, marks);
+            addCursorMarks(terrain, marks, *m_sprites, m_markSprites);
         };
         layers.onTop = [&] {
-            m_quadTiles.clear();
-            for (const CursorMark& mark : marks) {
-                if (mark.kind == CursorMarkKind::OkQuad) {
-                    m_quadTiles.push_back(mark.tile);
-                }
-            }
-            m_terrainRenderer.drawTileOutlines(camera, map.size, m_quadTiles, {0.0F, 1.0F, 1.0F, 1.0F});
+            drawCursorQuads(m_terrainRenderer, camera, map.size, marks, m_quadTiles);
             if (m_gizmo && !multiplayer()) {
                 m_gizmo->drawTop(camera, map.size, m_terrainRenderer.heightsTexture());
             }
@@ -472,25 +466,6 @@ namespace kr::game {
         constexpr auto kTileFifths = static_cast<float>(render::kSpritePixelsPerTile * render::kSortKeyScale);
         return std::pair{static_cast<float>(pose.footX5) / kTileFifths,
                          static_cast<float>(pose.footY5) / kTileFifths};
-    }
-
-    // GUI.rxx sprite number (1-based) of each mark that is a sprite, 0 for the cyan quad.
-    namespace {
-        constexpr std::int32_t guiNumberOf(CursorMarkKind kind) noexcept {
-            switch (kind) {
-            case CursorMarkKind::Entrance:
-                return 481;
-            case CursorMarkKind::Block:
-                return 479;
-            case CursorMarkKind::BlockEntrance:
-                return 482;
-            case CursorMarkKind::BlockMine:
-                return 480;
-            case CursorMarkKind::OkQuad:
-                break;
-            }
-            return 0;
-        }
     }
 
     // A tablet stands upright in front of the plan's entrance (Remake's house plan tablet,
@@ -612,37 +587,6 @@ namespace kr::game {
             camera, view, centre(entrance.x, entrance.y), centre(house->rallyPoint->x, house->rallyPoint->y),
             {static_cast<float>(color.r) / 255.0F, static_cast<float>(color.g) / 255.0F,
              static_cast<float>(color.b) / 255.0F, 1.0F});
-    }
-
-    // A mark sits on the tile centre, lifted by the terrain height there. As in the original it hangs by its
-    // pivot from the bottom edge, so the top is the lifted centre minus pivot and height. It goes above
-    // everything (sort key at the top). Marks off the map are skipped.
-    void GameSession::addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks) {
-        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
-        constexpr std::int32_t kCentre5 = kTile * render::kSortKeyScale / 2;
-        const std::span<const render::SpriteGeometry> geometry =
-            m_sprites->geometry(render::WorldArchive::Gui);
-        const std::uint32_t base = m_sprites->archiveBase(render::WorldArchive::Gui);
-        m_markSprites.clear();
-        for (const CursorMark& mark : marks) {
-            const std::int32_t number = guiNumberOf(mark.kind);
-            if (number <= 0 || static_cast<std::size_t>(number) > geometry.size() || mark.tile.x < 0 ||
-                mark.tile.x >= terrain.width || mark.tile.y < 0 || mark.tile.y >= terrain.height) {
-                continue;
-            }
-            const render::SpriteGeometry& sprite = geometry[static_cast<std::size_t>(number - 1)];
-            if (sprite.width == 0) {
-                continue;
-            }
-            const std::int32_t anchorY =
-                liftedPixelY(terrain, mark.tile.x * kTile * render::kSortKeyScale + kCentre5,
-                             mark.tile.y * kTile * render::kSortKeyScale + kCentre5);
-            m_markSprites.push_back({.x = mark.tile.x * kTile + kTile / 2 + sprite.pivotX,
-                                     .y = anchorY - sprite.pivotY - sprite.height,
-                                     .sprite = base + static_cast<std::uint32_t>(number - 1),
-                                     .sortKey = std::numeric_limits<std::int32_t>::max()});
-        }
-        m_sprites->addSprites(m_markSprites);
     }
 
 }

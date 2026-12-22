@@ -334,7 +334,6 @@ namespace kr::game {
         // Drops the in-flight intent the host's turn acknowledged with `clientSeq`.
         void dropInFlight(std::uint32_t clientSeq);
 
-        void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks);
         void addRallyFlag(const sim::TerrainView& terrain, sim::EntityId<sim::House> selectedHouse);
         void drawRallyLine(const render::TerrainCamera& camera, render::Viewport view,
                            sim::EntityId<sim::House> selectedHouse);

@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor's Town tab places houses, roads, fields and vineyards for the active player, with a chosen growth stage, and the right button erases them.
 - Citizens are shown on the minimap, in a match, when spectating and in the map editor.
 - On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team.
 - The map editor marks a player's start with a small house, which follows the pointer while the start is being set.

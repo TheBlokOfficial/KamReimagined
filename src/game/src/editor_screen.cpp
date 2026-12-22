@@ -627,26 +627,31 @@ namespace kr::game {
                                // The world stands still, so this clock runs by real time, at a match's
                                // normal speed.
                                .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs)};
+        const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
+        const std::optional<sim::TilePos> under =
+            m_hover && m_mapHovered ? std::optional(sim::TilePos{m_hover->tileX, m_hover->tileY})
+                                    : std::nullopt;
+        m_cursorMarks.clear();
+        if (tool != nullptr && under) {
+            tool->cursorMarks(*m_session, *under, m_strokeTool != nullptr, m_cursorMarks);
+        }
         WorldLayers layers;
         layers.onGround = [&] {
             m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
         };
         layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {
-            std::optional<sim::TilePos> pointed;
-            if (m_strokeTool == nullptr && m_hover && m_mapHovered) {
-                pointed = {m_hover->tileX, m_hover->tileY};
-            }
-            m_column->addMapSprites(*m_session, terrain, pointed, sprites);
+            m_column->addMapSprites(*m_session, terrain, m_strokeTool == nullptr ? under : std::nullopt,
+                                    sprites);
+            addCursorMarks(terrain, m_cursorMarks, sprites, m_markSprites);
         };
         layers.onTop = [&] {
             m_column->drawOnTop(m_context.terrain, camera, view);
-            const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
-            if (tool == nullptr || !m_hover || !m_mapHovered) {
+            drawCursorQuads(m_context.terrain, camera, view, m_cursorMarks, m_quadTiles);
+            if (tool == nullptr || !under) {
                 return;
             }
             m_cursorOverlay.clear();
-            tool->drawCursor(*m_session, m_context.terrain, camera, view, {m_hover->tileX, m_hover->tileY},
-                             m_cursorOverlay);
+            tool->drawCursor(*m_session, m_context.terrain, camera, view, *under, m_cursorOverlay);
             if (m_cursorRenderer) {
                 m_cursorRenderer->upload(m_cursorOverlay);
                 m_cursorRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());

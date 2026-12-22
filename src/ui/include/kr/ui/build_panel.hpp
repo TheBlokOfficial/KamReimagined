@@ -33,6 +33,9 @@ namespace kr::ui {
         BuildMode mode = BuildMode::None;
         std::uint8_t house = 0;          // the selected house type id, when mode is House
         std::vector<BuildEntry> entries; // at most kBuildGridSize
+        // A number shown on the field and the wine button, such as a growth stage; none shows nothing.
+        std::optional<std::uint8_t> fieldNumber = std::nullopt;
+        std::optional<std::uint8_t> wineNumber = std::nullopt;
     };
 
     // What a click on the page asks for.
@@ -50,10 +53,10 @@ namespace kr::ui {
     public:
         // An empty page, to be replaced by one built when its place in the tree's draw order comes.
         BuildPanel() = default;
-        // Adds the page (hidden) to `tree`.
-        explicit BuildPanel(UiTree& tree);
+        // Adds the page (hidden) to `tree`, inside `parent` when one is given (see addSidePage).
+        explicit BuildPanel(UiTree& tree, ControlId parent = kNoControl);
 
-        // Puts the page's origin at (x, y) of the window.
+        // Puts the page's origin at (x, y) of the window, or of its parent.
         void place(UiTree& tree, int x, int y) const;
 
         // Shows `model`; no model hides the page. Hints of the four modes carry their key (Q W E R) as the
@@ -75,6 +78,7 @@ namespace kr::ui {
         ControlId m_stoneIcon = kNoControl;
         ControlId m_stoneCount = kNoControl;
         std::array<ControlId, 4> m_modeButtons{}; // Road, Field, Wine, Erase
+        std::array<ControlId, 2> m_modeNumbers{}; // over the Field and Wine buttons
         std::array<ControlId, kBuildGridSize> m_houseButtons{};
     };
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../build_cursor.hpp"
+
 #include <kr/mapdoc/brush.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -12,6 +14,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace kr::game {
 
@@ -54,6 +57,9 @@ namespace kr::game {
 
         // False for a tool the right button does nothing with: it opens no stroke and never reaches press().
         [[nodiscard]] virtual bool usesRightButton() const noexcept { return true; }
+        // False while the tool has nothing for the left button: the press selects what is there, as on a page
+        // without a tool.
+        [[nodiscard]] virtual bool usesLeftButton() const noexcept { return true; }
         // The left or right button went down on `tile`; drag() follows in the same frame.
         virtual void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) = 0;
         // Every frame of the stroke with the pointer on the map, `elapsedMs` since the last frame.
@@ -70,6 +76,10 @@ namespace kr::game {
         virtual void drawCursor(const EditorSession&, render::TerrainRenderer& /*terrain*/,
                                 const render::TerrainCamera&, render::Viewport, sim::TilePos /*tile*/,
                                 render::MapDrawList& /*overlay*/) const {}
+        // Adds the match's build cursor marks that a press on `tile` shows. `stroking`: a stroke of this
+        // tool is running, so the marks are those of its button.
+        virtual void cursorMarks(const EditorSession&, sim::TilePos /*tile*/, bool /*stroking*/,
+                                 std::vector<CursorMark>& /*out*/) const {}
         // The ground a left press on `tile` would paint, which the editor shows painted in place of the
         // map; none for a tool that paints no ground.
         [[nodiscard]] virtual std::optional<PaintAim> paintAim(const EditorSession&,

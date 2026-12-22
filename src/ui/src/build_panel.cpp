@@ -56,8 +56,8 @@ namespace kr::ui {
 
     }
 
-    BuildPanel::BuildPanel(UiTree& tree) {
-        m_page = addSidePage(tree, kPageBox);
+    BuildPanel::BuildPanel(UiTree& tree, ControlId parent) {
+        m_page = addSidePage(tree, kPageBox, parent);
         m_title = tree.addLabel(kTitleBox, {}, FontId::Outline, m_page, TextAlign::Center);
         m_selected = addIcon(tree, kSelectedBox, m_page);
         m_woodIcon = addIcon(tree, kWoodIconBox, m_page);
@@ -69,6 +69,12 @@ namespace kr::ui {
         for (std::size_t i = 0; i < kModes.size(); ++i) {
             m_modeButtons[i] = tree.addFlatButton({kModes[i].x, kModeTop, kButtonSize, kButtonSize},
                                                   tree.gui(kModes[i].sprite), m_page);
+        }
+        for (std::size_t i = 0; i < m_modeNumbers.size(); ++i) {
+            // Field and Wine are the second and third mode; the number sits in the button's lower right.
+            const Box box{kModes[i + 1].x, kModeTop + kButtonSize - kSidePageTitleHeight, kButtonSize - 3,
+                          kSidePageTitleHeight};
+            m_modeNumbers[i] = tree.addLabel(box, {}, FontId::Outline, m_page, TextAlign::Right);
         }
         for (std::size_t i = 0; i < m_houseButtons.size(); ++i) {
             m_houseButtons[i] = tree.addFlatButton(gridBox(kHouseGrid, i), render::kNoUiSprite, m_page);
@@ -115,6 +121,10 @@ namespace kr::ui {
             Control& button = tree.control(m_modeButtons[i]);
             button.down = model->mode == kModes[i].mode;
             button.hint = hintWithKey(texts.text(kModes[i].hintText), kModes[i].keyName);
+        }
+        const std::array numbers{model->fieldNumber, model->wineNumber};
+        for (std::size_t i = 0; i < m_modeNumbers.size(); ++i) {
+            tree.control(m_modeNumbers[i]).text = numbers[i] ? std::to_string(*numbers[i]) : std::string{};
         }
         for (std::size_t i = 0; i < m_houseButtons.size(); ++i) {
             Control& button = tree.control(m_houseButtons[i]);

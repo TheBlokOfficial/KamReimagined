@@ -121,6 +121,9 @@ namespace kr::game {
         WorldBuffers m_buffers;
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
         render::MapDrawList m_cursorOverlay;                     // reused every frame
+        std::vector<CursorMark> m_cursorMarks;                   // the tool's, of the frame being drawn
+        std::vector<render::SpriteInstance> m_markSprites;       // reused every frame
+        std::vector<sim::TilePos> m_quadTiles;                   // reused every frame
         // What the renderer's preview shows, with m_mapChanges as it was computed; none: no preview.
         std::optional<std::pair<PaintAim, std::uint64_t>> m_previewed;
         std::filesystem::path m_tryCopy; // of the test match under way or just ended

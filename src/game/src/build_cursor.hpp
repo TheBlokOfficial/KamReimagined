@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/render/terrain_renderer.hpp>
+#include <kr/render/world_sprite_layer.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/command.hpp>
 #include <kr/sim/world.hpp>
@@ -7,6 +9,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace kr::game {
@@ -29,6 +32,16 @@ namespace kr::game {
     [[nodiscard]] std::vector<CursorMark>
     cursorOverlay(const sim::World& world, const sim::BuildQueryInputs& inputs, std::uint8_t hand,
                   ui::BuildMode mode, std::uint8_t houseType, sim::TilePos tile, bool eraseDrag);
+
+    // Adds the marks that are sprites to `sprites`, on top of everything, each on its tile's centre; marks
+    // off the map are skipped. `scratch` is overwritten, so that a caller reuses its memory every frame.
+    void addCursorMarks(const sim::TerrainView& terrain, std::span<const CursorMark> marks,
+                        render::WorldSpriteLayer& sprites, std::vector<render::SpriteInstance>& scratch);
+
+    // Draws the marks that are cyan wire quads over the drawn world; `scratch` as above.
+    void drawCursorQuads(render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
+                         render::Viewport view, std::span<const CursorMark> marks,
+                         std::vector<sim::TilePos>& scratch);
 
     // The house anchor, as the sim's House uses it, for a house of `type` whose entrance is on `tile`;
     // nullopt for an unknown type.
