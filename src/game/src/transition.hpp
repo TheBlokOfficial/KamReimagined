@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/match_request.hpp>
+#include <kr/menu/main_page.hpp>
 #include <kr/net/message.hpp>
 
 #include <cstdint>
@@ -25,7 +26,9 @@ namespace kr::game {
             Restart,
             Quit,
             ShowError,
-            ReturnToLobby
+            ReturnToLobby,
+            OpenEditor,
+            CloseEditor
         };
 
         Kind kind = Kind::None;
@@ -35,6 +38,7 @@ namespace kr::game {
         std::optional<content::MatchRequest> request; // Restart of a menu match
         std::string text;                             // ShowError
         net::ReturnToLobby notice;                    // ReturnToLobby
+        menu::EditorSource editor;                    // OpenEditor
 
         // The network session ended the match, not the player.
         [[nodiscard]] bool fromSession() const noexcept {
@@ -79,6 +83,15 @@ namespace kr::game {
             transition.notice = std::move(notice);
             return transition;
         }
+
+        // Opens the map editor over the screen that asked.
+        [[nodiscard]] static Transition openEditor(menu::EditorSource source) {
+            Transition transition = ofKind(Kind::OpenEditor);
+            transition.editor = std::move(source);
+            return transition;
+        }
+        // Closes the editor, uncovering the screen below as it was left.
+        [[nodiscard]] static Transition closeEditor() { return ofKind(Kind::CloseEditor); }
 
     private:
         [[nodiscard]] static Transition ofKind(Kind kind) {

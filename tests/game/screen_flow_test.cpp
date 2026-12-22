@@ -20,6 +20,8 @@ namespace {
         FakeScreen(std::string name, Log& log) : m_name(std::move(name)), m_log(log) {}
 
         Transition frame() override { return Transition::none(); }
+        void onEnter() override { ++entered; }
+        int entered = 0;
         void showLoading(const std::string&) override { m_log.push_back(m_name + " loading"); }
         void showLaunchError(const std::string& text) override { m_log.push_back(m_name + " error " + text); }
 
@@ -46,7 +48,11 @@ namespace {
 
     // Logs every call. closeMatch() pops the match screen as the shell's does.
     struct FakeRun final : FlowActions {
-        FakeRun() { stack.push(std::make_unique<FakeScreen>("menu", log)); }
+        FakeRun() {
+            auto screen = std::make_unique<FakeScreen>("menu", log);
+            menuScreen = screen.get();
+            stack.push(std::move(screen));
+        }
 
         void startMatch() { stack.push(std::make_unique<FakeScreen>("match", log)); }
 
@@ -75,8 +81,13 @@ namespace {
             log.push_back("win " + campaign.id);
         }
         void setLastSave(const std::string& save) override { log.push_back("lastSave " + save); }
+        std::unique_ptr<Screen> makeEditor(const kr::menu::EditorSource& source) override {
+            log.push_back("makeEditor " + source.mapPath.string());
+            return std::make_unique<FakeScreen>("editor", log);
+        }
 
         Log log;
+        FakeScreen* menuScreen = nullptr;
         ScreenStack stack;
         ScreenFlow flow{stack, *this};
         std::optional<PendingLaunch> launched;
@@ -161,6 +172,18 @@ TEST_CASE("A failed launch reports on the top screen and pops nothing", "[game][
     run.flow.queue({.save = "a.krsave"});
     CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
     CHECK(run.log == Log{"launch", "menu error broken"});
+}
+
+TEST_CASE("The editor opens over the menu and closing it uncovers the menu", "[game][screen-flow]") {
+    FakeRun run;
+    CHECK_FALSE(run.flow.apply(Transition::openEditor({.mapPath = "a.map"}), std::nullopt));
+    CHECK(run.log == Log{"makeEditor a.map"});
+    CHECK(run.stack.size() == 2);
+    CHECK(&run.stack.top() != run.menuScreen);
+    CHECK_FALSE(run.flow.apply(Transition::closeEditor(), std::nullopt));
+    CHECK(run.stack.size() == 1);
+    CHECK(&run.stack.top() == run.menuScreen);
+    CHECK(run.menuScreen->entered == 2);
 }
 
 TEST_CASE("Cancel drops the queued launch", "[game][screen-flow]") {

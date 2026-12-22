@@ -334,6 +334,12 @@ namespace kr::game {
         m_renderer.draw(m_list, framebuffer, m_scale);
     }
 
+    void GameUi::drawTree(const ui::UiTree& tree, render::Viewport framebuffer) {
+        m_list.clear();
+        tree.draw(m_list, framebuffer.height * 100 / m_scale);
+        m_renderer.draw(m_list, framebuffer, m_scale);
+    }
+
     void GameUi::drawLoading(menu::LoadingScreen& screen, render::Viewport framebuffer) {
         screen.layout({framebuffer.width * 100 / m_scale, framebuffer.height * 100 / m_scale});
         m_list.clear();

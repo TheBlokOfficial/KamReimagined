@@ -6,19 +6,6 @@
 
 namespace kr::menu {
 
-    namespace {
-
-        // The frame is drawn on every page, a little larger than the page itself (menu-shell.md). It is the
-        // page's first child, so the page's own controls draw over it.
-        ui::ControlId addFramedPage(ui::UiTree& tree) {
-            const ui::ControlId page = ui::addPage(tree, {0, 0, kPageWidth, kPageHeight});
-            const ui::ControlId frame = ui::addIcon(tree, {-18, -18, 1071, 822}, page);
-            tree.control(frame).sprite = tree.guiMain(18);
-            return page;
-        }
-
-    }
-
     Menu::Menu(ui::UiAssets assets, const data::LocalizedTexts& texts, const content::MapCatalog& maps,
                const content::MapCatalog& mpMaps, const content::ImportData& importData,
                const content::MapPreviewRules& previewRules, const data::MenuMemory& memory,
@@ -29,8 +16,9 @@ namespace kr::menu {
         : m_tree(std::move(assets)), m_background(m_tree.addImage({}, m_tree.guiMain(17))),
           m_pages{addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
                   addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree),
-                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
-          m_main(m_tree, m_pages[0], texts, access), m_single(m_tree, m_pages[1], texts, access),
+                  addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree), addFramedPage(m_tree)},
+          m_main(m_tree, m_pages[0], texts, access, developerMode),
+          m_single(m_tree, m_pages[1], texts, access),
           m_singleMap(m_tree, m_pages[static_cast<std::size_t>(Page::SingleMap)], texts, maps, importData,
                       previewRules, memory),
           m_options(m_tree, m_pages[static_cast<std::size_t>(Page::Options)], texts, settings, languages,
@@ -44,7 +32,8 @@ namespace kr::menu {
                  fingerprint, memory.lastSave, log),
           m_serverList(m_tree, m_pages[static_cast<std::size_t>(Page::ServerList)], texts, memory),
           m_lobby(m_tree, m_pages[static_cast<std::size_t>(Page::Lobby)], texts, memory, mpMaps, importData,
-                  previewRules, chatLog, developerMode) {
+                  previewRules, chatLog, developerMode),
+          m_mapEditor(m_tree, m_pages[static_cast<std::size_t>(Page::MapEditor)], texts, maps, mpMaps) {
         for (const data::LocaleInfo& locale : languages.locales) {
             if (locale.code == languages.current) {
                 m_hostFlagSprite = locale.flagSpriteId;
@@ -98,6 +87,8 @@ namespace kr::menu {
         } else if (page == Page::ServerList) {
             m_serverList.open(m_tree); // each entry polls afresh
             keyList = m_serverList.list();
+        } else if (page == Page::MapEditor) {
+            keyList = m_mapEditor.list();
         }
         m_tree.setKeyList(keyList);
         for (std::size_t i = 0; i < m_pages.size(); ++i) {
@@ -188,6 +179,8 @@ namespace kr::menu {
             return updateLobby(input, update);
         case Page::Error:
             return updateError(update);
+        case Page::MapEditor:
+            return updateMapEditor(update);
         case Page::Loading:
         case Page::Count:
             break;
@@ -205,6 +198,9 @@ namespace kr::menu {
             break;
         case MainAction::Options:
             show(Page::Options);
+            break;
+        case MainAction::MapEditor:
+            show(Page::MapEditor);
             break;
         case MainAction::Quit:
             return request(MenuRequest::Kind::Quit);
@@ -373,6 +369,23 @@ namespace kr::menu {
             MenuRequest result = request(MenuRequest::Kind::LobbyRequests);
             result.lobby = std::move(requests);
             return result;
+        }
+        return {};
+    }
+
+    MenuRequest Menu::updateMapEditor(const ui::UiUpdate& update) {
+        const MapEditorAction action = m_mapEditor.update(m_tree, update);
+        switch (action) {
+        case MapEditorAction::Create:
+        case MapEditorAction::Load: {
+            MenuRequest result = request(MenuRequest::Kind::OpenEditor);
+            result.editor = m_mapEditor.source(m_tree, action);
+            return result;
+        }
+        case MapEditorAction::Back:
+            return back();
+        case MapEditorAction::None:
+            break;
         }
         return {};
     }

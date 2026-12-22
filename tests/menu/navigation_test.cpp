@@ -62,6 +62,11 @@ TEST_CASE("Esc never leaves the lobby and never leaves under a modal popup", "[m
     }
 }
 
+TEST_CASE("the map editor page goes back to Main, by Esc too", "[menu]") {
+    CHECK(kr::menu::backTarget(Page::MapEditor) == Page::Main);
+    CHECK(kr::menu::escapeLeaves(Page::MapEditor, false));
+}
+
 TEST_CASE("Map pages submit their own previews when taking turns on the shared image", "[menu]") {
     const auto root = std::filesystem::temp_directory_path() / "kr_menu_preview_navigation";
     writePreviewMap(root, "Solo", 2);

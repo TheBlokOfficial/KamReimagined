@@ -120,6 +120,9 @@ namespace kr::game {
         // The main menu over the whole framebuffer, with this UI's renderer and fonts; the menu is built from
         // assets() and texts().
         void drawMenu(const menu::Menu& menu, render::Viewport framebuffer);
+        // Any other widget tree built from assets(), over the whole framebuffer; the caller places it in
+        // logical pixels.
+        void drawTree(const ui::UiTree& tree, render::Viewport framebuffer);
         // The start-up loading page over the whole framebuffer, laid out for it first.
         void drawLoading(menu::LoadingScreen& screen, render::Viewport framebuffer);
         [[nodiscard]] const ui::UiAssets& assets() const noexcept { return m_panel.tree().assets(); }
