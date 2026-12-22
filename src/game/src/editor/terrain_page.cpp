@@ -15,7 +15,8 @@ namespace kr::game {
 
     namespace {
 
-        constexpr mapdoc::BrushArea kTreeArea{.shape = mapdoc::Shape::Circle, .radius = 2};
+        // An odd size, so it is centred on the tile under the pointer.
+        constexpr mapdoc::BrushArea kTreeArea{.shape = mapdoc::Shape::Circle, .size = 5};
         constexpr std::uint8_t kTreeDensityPercent = 50;
 
         constexpr std::uint32_t kTitleText = 368; // "Terrain editing", with no tool in hand
@@ -141,7 +142,7 @@ namespace kr::game {
     }
 
     sim::TilePos KindTool::centreOf(const EditorSession& session, sim::TilePos tile) const noexcept {
-        return m_area.radius == 0 ? session.vertex : tile;
+        return onVertex() ? session.vertex : tile;
     }
 
     void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton button) {
@@ -164,6 +165,11 @@ namespace kr::game {
         }
         const sim::TilePos to = centreOf(session, tile);
         const mapdoc::Brush brush{mapdoc::KindBrush{.kind = m_kind}};
+        // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
+        if (m_lastOnVertex != onVertex()) {
+            m_lastSample.reset();
+            m_lastOnVertex = onVertex();
+        }
         forEachOnLine(m_lastSample, to, [&](sim::TilePos centre) {
             mapdoc::paint(session.document.openStroke(), session.display.world(), brush, m_area, centre,
                           elapsedMs, m_erase);
@@ -175,10 +181,8 @@ namespace kr::game {
         if (m_picking) {
             return std::nullopt;
         }
-        return PaintAim{.kind = m_kind,
-                        .shape = m_area.shape,
-                        .radius = m_area.radius,
-                        .centre = centreOf(session, tile)};
+        return PaintAim{
+            .kind = m_kind, .shape = m_area.shape, .size = m_area.size, .centre = centreOf(session, tile)};
     }
     void HeightTool::setSlope(std::int32_t slope) noexcept {
         m_brush.slope = std::clamp(slope, mapdoc::kMinHeightSlope, mapdoc::kMaxHeightSlope);
@@ -256,7 +260,7 @@ namespace kr::game {
                               const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
                               render::MapDrawList& overlay) const {
         addBrushOutline(overlay, session.display.world().terrainView(), kTreeArea.shape, tileCentre(tile),
-                        kTreeArea.radius * kPoint + kHalfTile);
+                        kTreeArea.size * kHalfTile);
     }
 
     TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
@@ -277,7 +281,7 @@ namespace kr::game {
         m_brushControls = tree.addPanel({0, 0, ui::kSidePageWidth, kSwatchY}, root());
         m_kindControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         m_size =
-            tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushRadius, m_brushControls);
+            tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushSize, m_brushControls);
         tree.control(m_size).text = texts.text(data::kTextEditorBrush);
         tree.control(m_size).hint = texts.text(kSizeText);
         const auto addShape = [&](int x, std::int32_t sprite, std::uint32_t hint) {
@@ -361,7 +365,7 @@ namespace kr::game {
         }
         for (const ui::UiChange& change : update.changes) {
             if (change.control == m_size) {
-                setRadius(change.value);
+                setBrushSize(change.value);
             } else if (change.control == m_slope) {
                 m_heights.setSlope(change.value);
             } else if (change.control == m_speed) {
@@ -388,7 +392,7 @@ namespace kr::game {
             m_wheel -= steps;
             const auto notches = static_cast<std::int32_t>(steps);
             if (ctrl) {
-                setRadius(m_area.radius + notches);
+                setBrushSize(brushSize() + notches);
             } else {
                 m_heights.setSpeed(m_heights.brush().unitsPerSecond + notches * kSpeedWheelStep);
             }
@@ -397,8 +401,16 @@ namespace kr::game {
         }
     }
 
-    void TerrainPage::setRadius(std::int32_t radius) noexcept {
-        m_area.radius = std::clamp(radius, 0, mapdoc::kMaxBrushRadius);
+    std::int32_t TerrainPage::brushSize() const noexcept {
+        return m_chosen == Tool::Height ? m_area.radius : m_area.size;
+    }
+
+    void TerrainPage::setBrushSize(std::int32_t size) noexcept {
+        if (m_chosen == Tool::Height) {
+            m_area.radius = std::clamp(size, 0, mapdoc::kMaxBrushRadius);
+        } else {
+            m_area.size = std::clamp(size, 0, mapdoc::kMaxBrushSize);
+        }
     }
 
     void TerrainPage::refresh(ui::UiTree& tree, const EditorSession&) {
@@ -412,7 +424,9 @@ namespace kr::game {
         tree.control(m_kindControls).visible = m_inHand && m_chosen == Tool::Kind;
         tree.control(m_heightControls).visible = m_inHand && m_chosen == Tool::Height;
 
-        tree.control(m_size).value = m_area.radius;
+        tree.control(m_size).maxValue =
+            m_chosen == Tool::Height ? mapdoc::kMaxBrushRadius : mapdoc::kMaxBrushSize;
+        tree.control(m_size).value = brushSize();
         tree.control(m_circle).down = m_area.shape == mapdoc::Shape::Circle;
         tree.control(m_square).down = m_area.shape == mapdoc::Shape::Square;
         const mapdoc::HeightBrush& heights = m_heights.brush();

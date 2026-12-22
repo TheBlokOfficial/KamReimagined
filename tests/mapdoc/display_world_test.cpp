@@ -59,7 +59,7 @@ TEST_CASE("A blocking object painted through a stroke closes and reopens the til
 
     Stroke& stroke = document.beginStroke();
     paint(stroke, display.world(), ObjectBrush{.object = static_cast<std::uint8_t>(blocking)},
-          {.shape = Shape::Circle, .radius = 0}, {8, 8}, 16, false);
+          {.shape = Shape::Circle, .size = 0}, {8, 8}, 16, false);
     display.mirror(document.data(), stroke.takeChange());
     display.settle();
     CHECK_FALSE(walkable());

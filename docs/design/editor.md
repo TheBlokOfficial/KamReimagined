@@ -245,7 +245,9 @@ namespace kr::mapdoc {
     };
 
     enum class Shape : std::uint8_t { Circle, Square };
-    struct BrushArea { Shape shape = Shape::Circle; std::int32_t radius = 2; };   // tiles, 0..16; 0: one vertex
+    // `size`: side in tiles for the tile brushes, 0..32; odd centred on a tile, even on a vertex; 0 is one
+    // vertex for the kind brush, one tile for trees and objects. `radius`: the height brush, 0..16.
+    struct BrushArea { Shape shape = Shape::Circle; std::int32_t size = 5, radius = 2; };
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
     struct KindBrush { sim::TerrainKind kind; };
     // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the

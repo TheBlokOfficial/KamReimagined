@@ -176,7 +176,7 @@ namespace kr::mapdoc {
     std::vector<sim::TilePos> brushVertices(const sim::TerrainView& terrain, BrushArea area,
                                             sim::TilePos centre) {
         std::vector<sim::TilePos> vertices;
-        if (area.radius <= 0) {
+        if (area.size <= 0) {
             if (centre.x >= 0 && centre.x <= terrain.width && centre.y >= 0 && centre.y <= terrain.height) {
                 vertices.push_back(centre);
             }
@@ -211,7 +211,7 @@ namespace kr::mapdoc {
         if (erase || stages.empty()) {
             return;
         }
-        if (area.radius > 0) {
+        if (area.size > 0) {
             for (const sim::TilePos tile : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
                 layDeposit(stroke, display, tile, brush.kind, stages);
             }

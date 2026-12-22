@@ -20,7 +20,7 @@ namespace {
         for (std::int32_t y = 0; y < kEdge; y += 3) {
             for (std::int32_t x = 0; x < kEdge; x += 3) {
                 paint(stroke, display.world(), TreeBrush{.densityPercent = 50, .seed = seed},
-                      {.shape = Shape::Circle, .radius = 3}, {x, y}, 16, false);
+                      {.shape = Shape::Circle, .size = 7}, {x, y}, 16, false);
                 display.mirror(document.data(), stroke.takeChange());
                 display.settle();
             }

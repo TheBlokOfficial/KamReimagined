@@ -135,7 +135,7 @@ page uses.
 
 | Page | Element | x | y | w x h | Notes |
 |---|---|---|---|---|---|
-| every tool | track bar "Pędzel" 0..16 | 9 | 0 | 105x40 | 20 + 20 caption |
+| every tool | track bar "Pędzel": Painting 0..32, the side in tiles (0 is one vertex; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 105x40 | 20 + 20 caption |
 | | circle, square | 120, 157 | 8 | 32x32 | flat field, GUI sprites 592, 593 |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..150, default 40 | 9 | 92 | 180x40 | |
