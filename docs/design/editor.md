@@ -30,7 +30,7 @@ The order is the order of work wherever the slices leave a choice.
 | 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
-| 12 | Layers over the map: passability, mine sites, grid | yes | C3b |
+| 12 | Layers over the map: passability, grid | yes | C3b |
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, nothing else | partly (generator window) | C1 |
 
 ### From Remake, put off
@@ -104,7 +104,7 @@ edge tile exists. Rejected: a tile palette (hand picks fight regeneration); auto
 was painted); a choice of transition style.
 
 **Slopes are not limited while painting**, because cliffs are wanted. No layer shows steepness: whether a house fits is
-shown by placing houses. Rejected: clamping slopes while painting.
+shown by placing houses, mines included. Rejected: clamping slopes while painting.
 
 **One history of strokes:** before/after differences for terrain and tiles, and for everything else a before/after
 snapshot shared between neighbouring steps, so a step costs one copy of a small list and list order survives undo
@@ -389,7 +389,7 @@ delete) instead of sending commands. The minimap draws the display world with fo
 
 One box holds the layers and their legend: `gizmo::TogglePanel` with the source set to the display world's terrain,
 passability and world, as one list without groups under a title row. It lists the layers that have an
-`LayerInfo::editorRank`, in that order: Passability, Mine sites and Grid. A layer earns its
+`LayerInfo::editorRank`, in that order: Passability and Grid. A layer earns its
 place in the editor when the map cannot show the thing; height, the kind of ground and deposits are seen in the terrain
 picture itself.
 

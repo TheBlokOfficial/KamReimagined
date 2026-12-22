@@ -152,7 +152,7 @@ namespace kr::gizmo {
                 shown = &layer;
             }
         }
-        return shown == nullptr ? render::Rgba8{} : shown->minimapColour(source, tile);
+        return shown == nullptr ? render::Rgba8{} : shown->tileColour(source, tile);
     }
 
 }
