@@ -119,14 +119,19 @@ namespace kr::mapdoc {
 
     std::vector<sim::TilePos> brushTiles(const sim::TerrainView& terrain, BrushArea area,
                                          sim::TilePos centre) {
-        const std::int32_t r = std::clamp(area.radius, 0, kMaxBrushRadius);
+        const std::int32_t side = std::clamp(area.size, 1, kMaxBrushSize);
+        const std::int32_t before = side / 2;
+        // The middle of an even side is a vertex, so the middles of its tiles lie half a tile off it.
+        const std::int32_t offset = side % 2 == 0 ? 1 : 0;
         std::vector<sim::TilePos> tiles;
-        for (std::int32_t dy = -r; dy <= r; ++dy) {
-            for (std::int32_t dx = -r; dx <= r; ++dx) {
+        for (std::int32_t dy = -before; dy < side - before; ++dy) {
+            for (std::int32_t dx = -before; dx < side - before; ++dx) {
                 const std::int32_t x = centre.x + dx;
                 const std::int32_t y = centre.y + dy;
-                // r * r + r rounds the circle to the tiles within half a tile of its radius.
-                if ((area.shape == Shape::Circle && dx * dx + dy * dy > r * r + r) || x < 0 || y < 0 ||
+                // From the middle of the area to the tile's, in half tiles, to stay in integers.
+                const std::int32_t u = 2 * dx + offset;
+                const std::int32_t v = 2 * dy + offset;
+                if ((area.shape == Shape::Circle && u * u + v * v >= side * side) || x < 0 || y < 0 ||
                     x >= terrain.width || y >= terrain.height) {
                     continue;
                 }
@@ -141,7 +146,9 @@ namespace kr::mapdoc {
         std::visit(
             [&](const auto& which) {
                 if constexpr (std::is_same_v<std::decay_t<decltype(which)>, KindBrush>) {
-                    paintKind(stroke, display, which, area, centre, erase);
+                    if (!erase) {
+                        paintKind(stroke, display, which, area, centre);
+                    }
                 } else if constexpr (std::is_same_v<std::decay_t<decltype(which)>, HeightBrush>) {
                     paintHeight(stroke, display, which, area, centre, elapsedMs, erase);
                 } else {

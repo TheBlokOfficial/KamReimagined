@@ -32,13 +32,15 @@ namespace kr::game {
         };
 
         // `overUi`: the pointer is over the interface. `onMap`: a tile is under it. `tool`: the one of the
-        // shown page, only compared, never used; a stroke ends when it changes.
+        // shown page; a stroke ends when it changes. On the map the right button does not exist for a tool
+        // that makes no use of it, so it starts nothing and holds the pointer for nobody.
         [[nodiscard]] Step step(const platform::Input& input, bool overUi, bool onMap,
                                 const MapTool* tool) noexcept {
             using platform::MouseButton;
             Step step;
+            const bool rightIdle = tool != nullptr && !tool->usesRightButton();
             const bool left = input.wasPressed(MouseButton::Left);
-            const bool right = input.wasPressed(MouseButton::Right);
+            const bool right = input.wasPressed(MouseButton::Right) && !(rightIdle && onMap && !overUi);
             if (m_owner == Owner::None && (left || right)) {
                 m_owner = overUi || !onMap ? Owner::Ui : Owner::Map;
                 if (m_owner == Owner::Map && tool != nullptr) {
@@ -60,8 +62,8 @@ namespace kr::game {
                     m_tool = nullptr;
                 }
             }
-            if ((!input.isDown(MouseButton::Left) && !input.isDown(MouseButton::Right)) ||
-                input.focusLost()) {
+            const bool rightHolds = input.isDown(MouseButton::Right) && !(rightIdle && m_owner == Owner::Map);
+            if ((!input.isDown(MouseButton::Left) && !rightHolds) || input.focusLost()) {
                 m_owner = Owner::None;
             }
             return step;

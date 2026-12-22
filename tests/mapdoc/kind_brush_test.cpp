@@ -40,9 +40,8 @@ namespace {
     }
 
     void sample(EditorDocument& document, DisplayWorld& display, Stroke& stroke, Kind kind, Shape shape,
-                std::int32_t radius, sim::TilePos centre, bool erase = false) {
-        paint(stroke, display.world(), KindBrush{kind}, {.shape = shape, .radius = radius}, centre, 16,
-              erase);
+                std::int32_t size, sim::TilePos centre) {
+        paint(stroke, display.world(), KindBrush{kind}, {.shape = shape, .size = size}, centre, 16, false);
         display.mirror(document.data(), stroke.takeChange());
         display.settle();
     }
@@ -77,9 +76,9 @@ TEST_CASE("Kind strokes undo and redo to the same file, and the display world fo
 
     // Iron beside the imported site, over itself and over a part of it, then a mountain over the deposit.
     Stroke& first = document.beginStroke();
-    sample(document, display, first, Kind::Iron, Shape::Square, 2, {6, 23});
-    sample(document, display, first, Kind::IronMount, Shape::Square, 1, {6, 23});
-    sample(document, display, first, Kind::Stone, Shape::Circle, 3, {24, 24});
+    sample(document, display, first, Kind::Iron, Shape::Square, 5, {6, 23});
+    sample(document, display, first, Kind::IronMount, Shape::Square, 3, {6, 23});
+    sample(document, display, first, Kind::Stone, Shape::Circle, 7, {24, 24});
     document.endStroke();
     const std::string middle = fileBytes(document);
     const auto replaced = sim::decodeDeposit(document.data().map.terrain.depositAt(24, 24));
@@ -88,8 +87,8 @@ TEST_CASE("Kind strokes undo and redo to the same file, and the display world fo
     CHECK(stateHash(display.world()) == rebuiltHash());
 
     Stroke& second = document.beginStroke();
-    sample(document, display, second, Kind::Grass, Shape::Square, 3, {6, 23});
-    sample(document, display, second, Kind::Grass, Shape::Circle, 3, {24, 24}, true);
+    sample(document, display, second, Kind::Grass, Shape::Square, 7, {6, 23});
+    sample(document, display, second, Kind::Grass, Shape::Circle, 7, {24, 24});
     document.endStroke();
     const std::string end = fileBytes(document);
     CHECK(stateHash(display.world()) == rebuiltHash());
@@ -119,7 +118,7 @@ TEST_CASE("Undo restores the mine site of a tile whose site a kind stroke left u
     const sim::Terrain& terrain = document.data().map.terrain;
 
     Stroke& first = document.beginStroke();
-    sample(document, display, first, Kind::Iron, Shape::Square, 1, {6, 5});
+    sample(document, display, first, Kind::Iron, Shape::Square, 3, {6, 5});
     document.endStroke();
     checkMineSites(terrain, 5, 8);
     // The foot of the painted rows.
@@ -136,7 +135,7 @@ TEST_CASE("Undo restores the mine site of a tile whose site a kind stroke left u
     checkMineSites(terrain, 5, 8);
 }
 
-TEST_CASE("Erasing a painted mountain shows the ground beneath", "[mapdoc]") {
+TEST_CASE("A painted mountain keeps the ground beneath", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -151,11 +150,9 @@ TEST_CASE("Erasing a painted mountain shows the ground beneath", "[mapdoc]") {
     sample(document, display, stroke, Kind::GoldMount, Shape::Circle, 0, {8, 8});
     CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
     CHECK(terrain.targetAt(8, 8) == 0);
-    sample(document, display, stroke, Kind::GoldMount, Shape::Circle, 0, {8, 8}, true);
-    CHECK(terrain.kindAt(8, 8) == Kind::Dirt);
-    CHECK(terrain.heightAt(8, 8) == 0);
 
     // A look-less map cannot be saved with a Custom vertex.
+    sample(document, display, stroke, Kind::Dirt, Shape::Circle, 0, {8, 8});
     sample(document, display, stroke, Kind::Custom, Shape::Circle, 0, {8, 8});
     CHECK(terrain.kindAt(8, 8) == Kind::Dirt);
     CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
@@ -171,7 +168,7 @@ TEST_CASE("The kind brush leaves alone what a house, road or field stands on", "
     const sim::Terrain& terrain = document.data().map.terrain;
 
     Stroke& stroke = document.beginStroke();
-    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushRadius, {15, 15});
+    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {16, 16});
     document.endStroke();
     CHECK(terrain.kindAt(10, 12) == Kind::Grass); // the storehouse
     const sim::PassabilityRules& rules = display.world().passabilityRules();
@@ -205,7 +202,7 @@ TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[ma
         const std::string start = fileBytes(document);
 
         Stroke& stroke = document.beginStroke();
-        sample(document, display, stroke, kind, Shape::Square, 4, {16, 14});
+        sample(document, display, stroke, kind, Shape::Square, 9, {16, 14});
         document.endStroke();
         const auto deposit = sim::decodeDeposit(document.data().map.terrain.depositAt(16, 14));
         REQUIRE(deposit);
@@ -253,10 +250,10 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     EditorDocument document(convertedMap(), testing::rules());
     DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
     Stroke& water = document.beginStroke();
-    sample(document, display, water, Kind::Water, Shape::Square, 4, {24, 24});
+    sample(document, display, water, Kind::Water, Shape::Square, 9, {24, 24});
     document.endStroke();
     Stroke& undone = document.beginStroke();
-    sample(document, display, undone, Kind::Snow, Shape::Square, 1, {6, 6});
+    sample(document, display, undone, Kind::Snow, Shape::Square, 3, {6, 6});
     document.endStroke();
     REQUIRE(document.undo());
 
@@ -264,7 +261,8 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     const std::uint64_t revision = document.revision();
     const auto copy = [](const auto& values) { return std::vector(values.begin(), values.end()); };
     const KindBrush grass{Kind::Grass};
-    const BrushArea area{.shape = Shape::Circle, .radius = 3};
+    // An even size, centred on a vertex.
+    const BrushArea area{.shape = Shape::Circle, .size = 6};
     std::vector<std::uint8_t> kinds;
     std::vector<std::uint8_t> ground;
     std::vector<std::uint8_t> deposits;

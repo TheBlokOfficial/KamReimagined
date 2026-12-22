@@ -1,6 +1,7 @@
 #include "editor/map_pointer.hpp"
 #include "editor/minimap_refresh.hpp"
 #include "editor/page_switch.hpp"
+#include "editor/terrain_page.hpp"
 
 #include <kr/game/minimap_drag.hpp>
 
@@ -80,6 +81,26 @@ TEST_CASE("a stroke ends when its tool is hidden, and without a tool a left clic
     const MapPointer::Step click = pointer.step(input, false, true, nullptr);
     CHECK(click.select);
     CHECK_FALSE(click.press);
+}
+
+// No press means no stroke is opened, so the map and its undo history stay as they are.
+TEST_CASE("the right button does nothing with the ground tool and does not block the left one",
+          "[game][editor]") {
+    const kr::mapdoc::BrushArea area;
+    const kr::game::KindTool tool(area);
+    MapPointer pointer;
+    Input input;
+    frame(input, MouseButton::Right, true);
+    const MapPointer::Step right = pointer.step(input, false, true, &tool);
+    CHECK_FALSE(right.press);
+    CHECK_FALSE(right.select);
+    CHECK(right.hover);
+    frame(input, MouseButton::Left, true); // while the right one is held
+    CHECK(pointer.step(input, false, true, &tool).press == MouseButton::Left);
+    frame(input, MouseButton::Left, false);
+    CHECK(pointer.step(input, false, true, &tool).release);
+    frame(input, MouseButton::Left, true);
+    CHECK(pointer.step(input, false, true, &tool).press == MouseButton::Left);
 }
 
 TEST_CASE("the time of a tool adds up to the time passed at any frame rate", "[game][editor]") {

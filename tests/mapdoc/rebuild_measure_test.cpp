@@ -136,7 +136,7 @@ TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][slow]") {
     EditorDocument document(crowdedMap(256), testing::rules());
     DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
     // The largest brush on open ground, every vertex changing kind in every sample.
-    const BrushArea area{.shape = Shape::Square, .radius = kMaxBrushRadius};
+    const BrushArea area{.shape = Shape::Square, .size = kMaxBrushSize};
     Stroke& stroke = document.beginStroke();
     bool iron = false;
     const double sample = medianMs([&] {
@@ -147,7 +147,7 @@ TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][slow]") {
         display.settle();
     });
     document.endStroke();
-    std::cout << "kind sample 256, radius " << area.radius << ": " << sample << " ms" << std::endl;
+    std::cout << "kind sample 256, size " << area.size << ": " << sample << " ms" << std::endl;
     CHECK(document.data().map.terrain.kindAt(220, 220) == sim::TerrainKind::Iron);
 }
 

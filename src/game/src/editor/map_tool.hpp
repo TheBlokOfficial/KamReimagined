@@ -29,12 +29,12 @@ namespace kr::game {
         sim::TilePos vertex{};
     };
 
-    // The ground a left press would paint: `kind` over the brush of `shape` and `radius` around `centre`, a
-    // tile or with radius 0 a vertex.
+    // The ground a left press would paint: `kind` over the brush of `shape` and `size` around `centre`, a
+    // tile for an odd size and a vertex for an even one.
     struct PaintAim {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
         mapdoc::Shape shape = mapdoc::Shape::Circle;
-        std::int32_t radius = 0;
+        std::int32_t size = 0;
         sim::TilePos centre{};
 
         friend bool operator==(const PaintAim&, const PaintAim&) = default;
@@ -52,6 +52,8 @@ namespace kr::game {
         MapTool& operator=(MapTool&&) = delete;
         virtual ~MapTool() = default;
 
+        // False for a tool the right button does nothing with: it opens no stroke and never reaches press().
+        [[nodiscard]] virtual bool usesRightButton() const noexcept { return true; }
         // The left or right button went down on `tile`; drag() follows in the same frame.
         virtual void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) = 0;
         // Every frame of the stroke with the pointer on the map, `elapsedMs` since the last frame.

@@ -128,9 +128,12 @@ that a kind stroke removes a deposit whose ground it replaces.
 
 **A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
 mountain kind or a deposit keeps the ground kind and height under it; painting a ground kind over a mountain replaces
-both. A height brush on a mountain moves the mountain only, elsewhere the ground. Erasing a mountain shows its ground
-again, and changing barren rock into stone needs no height work. A mountain is not held above its ground: a height brush
-may take its height below `target`.
+both. A height brush on a mountain moves the mountain only, elsewhere the ground. Changing barren rock into stone needs
+no height work. A mountain is not held above its ground: a height brush may take its height below `target`.
+
+**The editor shows and edits one flat surface.** What is seen is all there is, and hand edits are the last layer on top
+of anything a generator makes; generated layers belong to the generator ([editor-generator.md](editor-generator.md)). The
+editor offers nothing that reveals the ground stored under a mountain.
 
 **Mine sites are recomputed around every vertex whose kind a stroke changes** with `content::mineSiteFromCorners`
 ([map-format.md](map-format.md) "Mine sites"), because a kind write clears them. A usable site is a south-facing
@@ -245,7 +248,9 @@ namespace kr::mapdoc {
     };
 
     enum class Shape : std::uint8_t { Circle, Square };
-    struct BrushArea { Shape shape = Shape::Circle; std::int32_t radius = 2; };   // tiles, 0..16; 0: one vertex
+    // `size`: side in tiles for the tile brushes, 0..32; odd centred on a tile, even on a vertex; 0 is one
+    // vertex for the kind brush, one tile for trees and objects. `radius`: the height brush, 0..16.
+    struct BrushArea { Shape shape = Shape::Circle; std::int32_t size = 5, radius = 2; };
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
     struct KindBrush { sim::TerrainKind kind; };
     // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
@@ -411,7 +416,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | erase; Height: the opposite of raise or lower, flatten (left roughens) |
+| Right press and drag | Painting: nothing; trees, objects and placing tools: erase; Height: the opposite of raise or lower, flatten (left roughens) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |
@@ -541,7 +546,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S2b | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/try_map.cpp` | 500/250 | S2a |
 | S2c | Close the loop: saving over a map never loses the earlier save, the slow copy test of the installed maps, documents | content, mapdoc | `kr_map.cpp`, tests | 400/150 | S2b |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
-| A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
+| A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
 | A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1; page: C4 |
 | A3 | Deposits laid by the kind brush; tree and object controls; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_kind.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
