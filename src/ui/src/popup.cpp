@@ -33,7 +33,8 @@ namespace kr::ui {
             tree.addPanel({form.x + kPad, form.y + 2 * kPad, contentWidth, kContentHeight}, popup.root);
 
         tree.addLabel({0, -25, contentWidth, 20}, texts.title, FontId::Outline, items, TextAlign::Center);
-        tree.addLabel({0, 85, contentWidth, 20}, texts.question, FontId::Metal, items, TextAlign::Center);
+        popup.question =
+            tree.addLabel({0, 85, contentWidth, 20}, texts.question, FontId::Metal, items, TextAlign::Center);
 
         const int buttonWidth = (contentWidth - 3 * kPad) / 2;
         popup.yes = tree.addMenuButton({kPad, 155, buttonWidth, 30}, texts.yes, items);

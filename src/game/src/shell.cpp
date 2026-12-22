@@ -567,6 +567,14 @@ namespace kr::game {
         case menu::MenuRequest::Kind::OpenEditor:
             m_editorFromMapPage = true;
             return Transition::openEditor(request.editor);
+        case menu::MenuRequest::Kind::MapsChanged: {
+            const std::string message = m_menu->mapEditorMessage();
+            reloadMaps();
+            m_menu->showMapEditorMessage(message);
+            m_menu->place({size.width * 100 / scale, size.height * 100 / scale});
+            saveSettings(); // the remembered map and the favourites follow the new name
+            break;
+        }
         case menu::MenuRequest::Kind::DeveloperModeChanged:
             // Rebuilt at once (the language switch needs a frame for its loading page, this does not); what
             // the player set on the old menu goes through the settings.

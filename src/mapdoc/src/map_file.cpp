@@ -131,13 +131,6 @@ namespace kr::mapdoc {
         return write(document, krmapPath.parent_path(), std::string(stem.begin(), stem.end()), rules);
     }
 
-    bool isMapNameTaken(std::string_view name, std::span<const fs::path> mapDirs) {
-        return std::ranges::any_of(mapDirs, [name](const fs::path& dir) {
-            std::error_code ignored;
-            return fs::exists(dir / utf8Path(name), ignored);
-        });
-    }
-
     std::vector<content::MapIssue> saveNewMap(const content::MapDocument& document, const fs::path& mapsDir,
                                               std::string_view name, const EditRules& rules) {
         const fs::path folder = mapsDir / utf8Path(name);

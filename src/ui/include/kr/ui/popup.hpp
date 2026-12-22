@@ -20,6 +20,7 @@ namespace kr::ui {
         ControlId root = kNoControl;
         ControlId yes = kNoControl;
         ControlId no = kNoControl;
+        ControlId question = kNoControl; // the label, for a question that names what it asks about
     };
 
     // Builds the popup in `page`, whose size is pageWidth x pageHeight: the form is centred horizontally with

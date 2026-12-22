@@ -127,6 +127,10 @@ namespace kr::menu {
         // The page the map editor was opened from, so a menu rebuilt on its closing lands back there.
         [[nodiscard]] bool mapEditorOpen() const noexcept { return m_current == Page::MapEditor; }
         void showMapEditor() { show(Page::MapEditor); }
+        // Why the map editor page's last rename or delete failed, empty otherwise; a menu rebuilt after
+        // MapsChanged takes it over.
+        [[nodiscard]] std::string mapEditorMessage() const { return m_mapEditor.message(m_tree); }
+        void showMapEditorMessage(std::string text) { m_mapEditor.showMessage(m_tree, std::move(text)); }
 
         // The error page with text: a match could not be built.
         void showError(std::string text) {

@@ -5,6 +5,7 @@ kr_add_module(content
         src/command_loop.cpp
         src/kr_map.cpp src/kr_map_json.cpp
         src/map_catalog.cpp
+        src/map_files.cpp
         src/map_locations.cpp
         src/map_preview.cpp
         src/match_assembly.cpp

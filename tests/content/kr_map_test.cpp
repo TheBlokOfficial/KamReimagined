@@ -2,6 +2,7 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/content/map_catalog.hpp>
+#include <kr/content/map_files.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/deflate.hpp>
@@ -796,4 +797,89 @@ TEST_CASE("installed maps read back as imported", "[content][kr_map][kam][slow]"
         }
     }
     CHECK(maps > 0);
+}
+
+namespace {
+
+    kr::content::MapDisk testDisk() {
+        return {.isLink = [](const std::filesystem::path&) { return false; },
+                .discard = [](const std::filesystem::path& file) { return std::filesystem::remove(file); }};
+    }
+
+    // An empty maps folder of the two lists, beside one the maps may not be taken from.
+    std::filesystem::path freshMapsRoot(const char* name) {
+        const std::filesystem::path root = std::filesystem::temp_directory_path() / name;
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root / "Maps");
+        std::filesystem::create_directories(root / "MapsMP");
+        return root;
+    }
+
+}
+
+TEST_CASE("renaming a map keeps what it holds, and a refused name changes nothing", "[content][kr_map]") {
+    using Status = kr::content::MapFileResult::Status;
+    namespace fs = std::filesystem;
+    const fs::path root = freshMapsRoot("kr_map_rename_test");
+    const std::array dirs{root / "Maps", root / "MapsMP"};
+    MapDocument document = makeDocument();
+    document.meta.title = "Old";
+    REQUIRE(kr::content::writeKrMap(dirs[0] / "Old", "Old", document, rules()).empty());
+    fs::create_directories(dirs[1] / "Other");
+    std::ofstream(dirs[0] / "Old" / "notes") << "kept";
+    const fs::path map = dirs[0] / "Old" / "Old.krmap";
+
+    CHECK(kr::content::renameMap(map, "other", dirs, testDisk()).status == Status::NameTaken);
+    CHECK(kr::content::renameMap(map, "con", dirs, testDisk()).status == Status::BadName);
+    CHECK(kr::content::renameMap(map, "../New", dirs, testDisk()).status == Status::BadName);
+    CHECK(fs::exists(map));
+    CHECK_FALSE(fs::exists(dirs[0] / "New"));
+
+    REQUIRE(kr::content::renameMap(map, "New", dirs, testDisk()).status == Status::Done);
+    CHECK_FALSE(fs::exists(dirs[0] / "Old"));
+    CHECK(fs::exists(dirs[0] / "New" / "notes"));
+    const auto read = kr::content::readKrMap(dirs[0] / "New" / "New.krmap", rules());
+    REQUIRE(read.document);
+    CHECK(read.document->meta.title == "New");
+    // Written under the new name, it gives the same bytes as the document with only its title changed.
+    document.meta.title = "New";
+    REQUIRE(kr::content::writeKrMap(root / "expected", "New", document, rules()).empty());
+    for (const char* file : {"New.krmap", "New.krlayers"}) {
+        CHECK(kr::data::readTextFile(dirs[0] / "New" / file) ==
+              kr::data::readTextFile(root / "expected" / file));
+    }
+    fs::remove_all(root);
+}
+
+TEST_CASE("deleting a map takes only its files, and only inside the maps folders", "[content][kr_map]") {
+    using Status = kr::content::MapFileResult::Status;
+    namespace fs = std::filesystem;
+    const fs::path root = freshMapsRoot("kr_map_delete_test");
+    const std::array dirs{root / "Maps", root / "MapsMP"};
+    for (const fs::path& folder : {dirs[0] / "Gone", dirs[0] / "Stays", root / "Outside"}) {
+        REQUIRE(kr::content::writeKrMap(folder, folder.filename().string(), makeDocument(), rules()).empty());
+    }
+    std::ofstream(dirs[0] / "Gone" / "notes") << "not the map's";
+
+    for (const fs::path& outside :
+         {root / "Outside" / "Outside.krmap", dirs[0] / ".." / "Outside" / "Outside.krmap"}) {
+        CHECK(kr::content::deleteMap(outside, dirs, testDisk()).status == Status::NotOwnMap);
+    }
+    CHECK(fs::exists(root / "Outside" / "Outside.krlayers"));
+    kr::content::MapDisk linked = testDisk();
+    linked.isLink = [&](const fs::path& path) { return path == dirs[0] / "Stays"; };
+    CHECK(kr::content::deleteMap(dirs[0] / "Stays" / "Stays.krmap", dirs, linked).status ==
+          Status::NotOwnMap);
+
+    REQUIRE(kr::content::deleteMap(dirs[0] / "Gone" / "Gone.krmap", dirs, testDisk()).status == Status::Done);
+    CHECK_FALSE(fs::exists(dirs[0] / "Gone" / "Gone.krmap"));
+    CHECK_FALSE(fs::exists(dirs[0] / "Gone" / "Gone.krlayers"));
+    CHECK(fs::exists(dirs[0] / "Gone" / "notes"));
+    CHECK(fs::exists(dirs[0] / "Stays" / "Stays.krmap"));
+
+    // A folder with an installed map of the name is left alone.
+    std::ofstream(dirs[0] / "Stays" / "Stays.map") << "installed";
+    CHECK(kr::content::deleteMap(dirs[0] / "Stays" / "Stays.krmap", dirs, testDisk()).status ==
+          Status::NotOwnMap);
+    fs::remove_all(root);
 }

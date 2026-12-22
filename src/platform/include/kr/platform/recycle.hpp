@@ -9,4 +9,8 @@ namespace kr::platform {
     // deleted for good.
     [[nodiscard]] bool moveToRecycleBin(const std::filesystem::path& path);
 
+    // Whether `path` itself leads elsewhere: a symbolic link, or on Windows a junction, which
+    // std::filesystem does not tell from a folder. False for a missing path.
+    [[nodiscard]] bool isLink(const std::filesystem::path& path);
+
 }

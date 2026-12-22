@@ -12,7 +12,6 @@ namespace kr::game {
 
         constexpr std::uint32_t kSaveText = 343;   // "Save"
         constexpr std::uint32_t kCancelText = 551; // "Cancel"
-        constexpr std::size_t kMaxNameLength = 40;
         constexpr int kFieldHeight = 20;
         constexpr int kMessageHeight = 4 * ui::kSidePageLabelHeight;
         constexpr int kLabelY = 0;
@@ -28,7 +27,7 @@ namespace kr::game {
         m_label = tree.addLabel({0, kLabelY, ui::kSidePageWidth, ui::kSidePageLabelHeight},
                                 texts.text(data::kTextEditorMapName), ui::FontId::Grey, parent);
         m_field = tree.addEdit({0, kFieldY, ui::kSidePageWidth, kFieldHeight}, parent);
-        tree.setEditLimits(m_field, kMaxNameLength, ui::AllowedChars::Ansi7);
+        tree.setEditLimits(m_field, menu::kMaxSaveNameLength, ui::AllowedChars::Ansi7);
         m_message = tree.addLabel({0, kMessageY, ui::kSidePageWidth, kMessageHeight}, {}, ui::FontId::Grey,
                                   parent, ui::TextAlign::Center);
         tree.control(m_message).wrap = true;

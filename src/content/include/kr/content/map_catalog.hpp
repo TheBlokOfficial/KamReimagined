@@ -77,7 +77,11 @@ namespace kr::content {
 
         [[nodiscard]] const std::vector<MapEntry>& maps() const noexcept { return m_maps; }
 
+        // The folder scanned, empty for a catalogue that was not.
+        [[nodiscard]] const std::filesystem::path& directory() const noexcept { return m_directory; }
+
     private:
+        std::filesystem::path m_directory;
         std::vector<MapEntry> m_maps;
     };
 

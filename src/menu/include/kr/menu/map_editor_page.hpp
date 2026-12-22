@@ -1,13 +1,16 @@
 #pragma once
 
 #include <kr/content/map_catalog.hpp>
+#include <kr/content/map_files.hpp>
 #include <kr/content/map_preview.hpp>
 #include <kr/content/match_assembly.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/menu/main_page.hpp>
 #include <kr/menu/map_editor_list.hpp>
 #include <kr/platform/input.hpp>
+#include <kr/ui/popup.hpp>
 #include <kr/ui/widgets.hpp>
 
 #include <array>
@@ -19,24 +22,36 @@
 
 namespace kr::menu {
 
-    // Store: a choice changed that must reach the settings file at once.
-    enum class MapEditorAction : std::uint8_t { None, Create, Load, Back, Store };
+    // Store: a choice changed that must reach the settings file at once. MapsChanged: a map was renamed or
+    // deleted, or an attempt may have changed the folders, so the lists must be read again.
+    enum class MapEditorAction : std::uint8_t { None, Create, Load, Back, Store, MapsChanged };
 
     // The page the editor is entered from, laid out as KaM Remake's: map filters and the size of a new map
     // on the left, the map list in the middle, the selected map's preview and description on the right. A map
     // is selected whenever the list shows one: the remembered one, else the first; a selected map stays
     // while listed and gives way to the first when a filter hides it. The list kind, the map the player last
     // picked or loaded in each list, the size and the favourites are remembered through MenuMemory; the
-    // filters and the sorting last as long as the page. Rename, Delete and "View readme" are shown disabled,
-    // as is the list of downloaded maps.
+    // filters and the sorting last as long as the page. Rename (also F2) and Delete (also the Delete key)
+    // act on a selected map of the project's own format, each through a popup in which Enter confirms and Esc
+    // cancels; a deleted map's files go to the recycle bin. "View readme" is shown disabled, as is the list
+    // of downloaded maps.
     class MapEditorPage {
     public:
         // Adds the controls under `page`. The maps of both catalogues and the preview rules are copied;
-        // `memory` gives what the page opens on.
+        // `memory` gives what the page opens on. `log` (which must outlive the page) receives the warning
+        // when a map cannot be renamed or deleted.
         MapEditorPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                       const content::MapCatalog& maps, const content::MapCatalog& mpMaps,
                       const content::ImportData& importData, const content::MapPreviewRules& previewRules,
-                      const data::MenuMemory& memory);
+                      const data::MenuMemory& memory, core::Logger& log);
+
+        // The reason the last rename or delete failed, shown until the selection changes; empty otherwise. A
+        // page built anew after MapsChanged takes it over with showMessage().
+        [[nodiscard]] const std::string& message(const ui::UiTree& tree) const;
+        void showMessage(ui::UiTree& tree, std::string text);
+
+        // True while the rename or delete popup is open; the page then owns Esc.
+        [[nodiscard]] bool popupOpen() const noexcept { return m_popupOpen != PopupKind::None; }
 
         // Applies one frame's events; `input` gives the Up and Down keys of the size fields. Load is reported
         // only while a map is selected, by its button or a double-click or Enter on a row. It also takes the
@@ -75,6 +90,35 @@ namespace kr::menu {
         void showSelection(ui::UiTree& tree);
         void showPreview(ui::UiTree& tree, const content::MapEntry& entry);
         void updateSizes(ui::UiTree& tree, const platform::Input& input, const ui::UiUpdate& update);
+        void addPopups(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts);
+        // The map on show. Needs one.
+        [[nodiscard]] const content::MapEntry& shownEntry() const;
+        void openRename(ui::UiTree& tree);
+        void openDelete(ui::UiTree& tree);
+        void closePopup(ui::UiTree& tree);
+        [[nodiscard]] MapEditorAction updatePopup(ui::UiTree& tree, const ui::UiUpdate& update);
+        // Whether the typed name can be confirmed; says under the field why it cannot.
+        bool checkNewName(ui::UiTree& tree);
+        [[nodiscard]] MapEditorAction renameShown(ui::UiTree& tree);
+        [[nodiscard]] MapEditorAction deleteShown(ui::UiTree& tree);
+        void showFailure(ui::UiTree& tree, std::uint32_t text, const content::MapFileResult& result);
+
+        enum class PopupKind : std::uint8_t { None, Rename, Delete };
+
+        const data::LocalizedTexts& m_texts;
+        core::Logger& m_log;
+        std::array<std::filesystem::path, kKindCount> m_dirs; // the maps folders of the two lists
+        content::MapDisk m_disk;
+        PopupKind m_popupOpen = PopupKind::None;
+        ui::Popup m_deletePopup;
+        ui::ControlId m_renamePopup = ui::kNoControl;
+        ui::ControlId m_renameEdit = ui::kNoControl;
+        ui::ControlId m_renameNote = ui::kNoControl;
+        ui::ControlId m_renameConfirm = ui::kNoControl;
+        ui::ControlId m_renameCancel = ui::kNoControl;
+        ui::ControlId m_renameButton = ui::kNoControl;
+        ui::ControlId m_deleteButton = ui::kNoControl;
+        ui::ControlId m_message = ui::kNoControl;
 
         std::array<std::vector<content::MapEntry>, kKindCount> m_entries;
         // Catalogue indices in the list's order, the filtered-out maps included.

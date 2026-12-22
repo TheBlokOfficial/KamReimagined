@@ -170,6 +170,7 @@ namespace kr::content {
                                 std::span<const std::string> languageChain,
                                 std::optional<std::span<const data::Rgb8>> ownMapColors) {
         MapCatalog catalog;
+        catalog.m_directory = mapsDir;
         std::error_code error;
         std::filesystem::directory_iterator it(mapsDir, error);
         if (error) {
