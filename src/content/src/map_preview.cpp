@@ -39,6 +39,28 @@ namespace kr::content {
             return static_cast<std::int32_t>(quotient);
         }
 
+        // What stands for a player without a start, gathered from what they own, offered in the map's order.
+        struct StandIn {
+            std::optional<sim::TilePos> store;
+            std::optional<sim::TilePos> house;
+            std::optional<sim::TilePos> unit;
+
+            void addHouse(sim::TilePos at, bool isStore) noexcept {
+                std::optional<sim::TilePos>& first = isStore ? store : house;
+                if (!first) {
+                    first = at;
+                }
+            }
+            void addUnit(sim::TilePos at) noexcept {
+                if (!unit) {
+                    unit = at;
+                }
+            }
+            [[nodiscard]] std::optional<sim::TilePos> tile() const noexcept {
+                return store ? store : house ? house : unit;
+            }
+        };
+
         struct PreviewTile {
             std::int32_t owner = kNoHand;
             bool revealed = false;
@@ -52,7 +74,7 @@ namespace kr::content {
                         std::size_t handCount)
                 : m_map(map), m_rules(rules), m_revealFor(revealFor),
                   m_tiles(static_cast<std::size_t>(map.verticesX) * static_cast<std::size_t>(map.verticesY)),
-                  m_starts(handCount) {}
+                  m_starts(handCount), m_standIns(handCount) {}
 
             void apply(const data::MissionCommand& command) {
                 const std::string_view name = command.name;
@@ -103,8 +125,12 @@ namespace kr::content {
                         }
                     }
                 }
+                const auto store = m_rules.houseTable.typeOfScriptId(kStoreScriptId);
                 for (const MissionHouse& house : content.houses) {
                     m_hand = house.owner;
+                    if (StandIn* standIn = currentStandIn()) {
+                        standIn->addHouse({house.x, house.y}, store == house.type);
+                    }
                     if (house.type < m_rules.housesByType.size()) {
                         placeHouse(m_rules.housesByType[house.type], house.x, house.y);
                     }
@@ -126,6 +152,9 @@ namespace kr::content {
                         continue;
                     }
                     const sim::TilePos origin = group.members.front().tile;
+                    if (StandIn* standIn = currentStandIn()) {
+                        standIn->addUnit(origin);
+                    }
                     for (const sim::World::MemberPlacement& member : group.members) {
                         setOwner(member.tile.x, member.tile.y);
                     }
@@ -152,10 +181,23 @@ namespace kr::content {
             }
 
             [[nodiscard]] std::vector<std::optional<MapPreviewTile>> takeStarts() {
+                for (std::size_t hand = 0; hand < m_starts.size(); ++hand) {
+                    const std::optional<sim::TilePos> standIn = m_standIns[hand].tile();
+                    if (!m_starts[hand] && standIn) {
+                        m_starts[hand] = MapPreviewTile{standIn->x, standIn->y};
+                    }
+                }
                 return std::move(m_starts);
             }
 
         private:
+            // Of the player the commands are for; null for none of the previewed locations.
+            [[nodiscard]] StandIn* currentStandIn() noexcept {
+                return m_hand >= 0 && std::cmp_less(m_hand, m_standIns.size())
+                           ? &m_standIns[static_cast<std::size_t>(m_hand)]
+                           : nullptr;
+            }
+
             [[nodiscard]] bool reveals() const noexcept { return !m_revealFor || m_hand == *m_revealFor; }
 
             [[nodiscard]] bool inMap(std::int32_t x, std::int32_t y) const noexcept {
@@ -198,6 +240,9 @@ namespace kr::content {
                     return;
                 }
                 if (const auto& house = m_rules.houses[static_cast<std::size_t>(scriptId)]) {
+                    if (StandIn* standIn = currentStandIn()) {
+                        standIn->addHouse({x, y}, scriptId == kStoreScriptId);
+                    }
                     placeHouse(*house, x, y);
                 }
             }
@@ -234,6 +279,9 @@ namespace kr::content {
                 if (unit.animal || !inMap(x, y)) {
                     return;
                 }
+                if (StandIn* standIn = currentStandIn()) {
+                    standIn->addUnit({x, y});
+                }
                 setOwner(x, y);
                 revealCircle(x, y, unit.sight);
             }
@@ -265,6 +313,9 @@ namespace kr::content {
                 if (!group || direction < 0 || direction >= sim::kDirectionCount || unitsPerRow <= 0) {
                     return;
                 }
+                if (StandIn* standIn = currentStandIn(); standIn != nullptr && count > 0) {
+                    standIn->addUnit({x, y});
+                }
                 const MapPreviewRules::Unit* sightUnit = unitOf(scriptId);
                 const std::int16_t sight = sightUnit != nullptr ? sightUnit->sight : group->sight;
                 for (std::int32_t i = 0; i < count; ++i) {
@@ -284,6 +335,7 @@ namespace kr::content {
             std::int32_t m_hand = kNoHand;
             std::vector<PreviewTile> m_tiles;
             std::vector<std::optional<MapPreviewTile>> m_starts;
+            std::vector<StandIn> m_standIns; // index = location
         };
 
         // Remake's sepia: the classic sepia matrix, then 40 % of it mixed with 60 % of the original.
@@ -373,6 +425,28 @@ namespace kr::content {
                                       std::optional<int> revealFor, std::span<const data::Rgb8> handColors,
                                       bool wholeMap);
 
+    }
+
+    std::optional<sim::TilePos> playerStandIn(const OriginalMap& map, const data::HouseTypeTable& houses,
+                                              std::uint8_t player) {
+        StandIn standIn;
+        const auto store = houses.typeOfScriptId(kStoreScriptId);
+        for (const MissionHouse& house : map.houses) {
+            if (house.owner == player) {
+                standIn.addHouse({house.x, house.y}, store == house.type);
+            }
+        }
+        for (const MissionUnit& unit : map.units) {
+            if (unit.owner == player) {
+                standIn.addUnit(unit.tile);
+            }
+        }
+        for (const MissionGroup& group : map.groups) {
+            if (group.owner == player && !group.members.empty()) {
+                standIn.addUnit(group.members.front().tile);
+            }
+        }
+        return standIn.tile();
     }
 
     MapPreviewRules makeMapPreviewRules(const SimData& data, const ImportData& importData,

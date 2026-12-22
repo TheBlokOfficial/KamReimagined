@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/original_map.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/house_types.hpp>
@@ -74,6 +75,12 @@ namespace kr::content {
     [[nodiscard]] std::optional<MapPreviewSource> readMapPreview(const std::filesystem::path& mapPath,
                                                                  const MapPreviewRules& rules);
 
+    // The tile that stands for `player` on a map that sets them no start, where their number is marked on a
+    // preview or minimap: their storehouse, else their first house, else their first unit or group, each in
+    // the map's order; nullopt when they own nothing. `houses` is the table the map's house types index.
+    [[nodiscard]] std::optional<sim::TilePos>
+    playerStandIn(const OriginalMap& map, const data::HouseTypeTable& houses, std::uint8_t player);
+
     struct MapPreviewTile {
         int x = 0; // 0-based tile coordinates as in the .dat
         int y = 0;
@@ -118,7 +125,8 @@ namespace kr::content {
         // One pixel per map tile: (verticesX - 1) x (verticesY - 1), every pixel opaque. Unrevealed tiles are
         // black.
         MapPreviewImage image;
-        // CENTER_SCREEN of each location, indexed like the `handColors` given; nullopt without one.
+        // CENTER_SCREEN of each location, indexed like the `handColors` given, or without one the tile that
+        // stands for its player (as playerStandIn); nullopt for a location with neither.
         std::vector<std::optional<MapPreviewTile>> starts;
     };
 

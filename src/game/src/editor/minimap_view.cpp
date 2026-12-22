@@ -13,13 +13,19 @@ namespace kr::game {
 
     namespace {
 
-        // Every player with a start, computer-only ones too: the author places them all.
-        std::vector<content::MapPreviewMarker> startMarkers(const mapdoc::EditorDocument& document) {
+        // Every player, computer-only ones too: the author places them all. One without a start is marked
+        // where what they own stands, so that their team shows; one who owns nothing has no marker.
+        std::vector<content::MapPreviewMarker> startMarkers(const mapdoc::EditorDocument& document,
+                                                            const data::HouseTypeTable& houses) {
             std::vector<content::MapPreviewMarker> markers;
             for (std::size_t player = 0; player < document.playerCount(); ++player) {
                 const mapdoc::PlayerSettings settings = document.player(static_cast<std::uint8_t>(player));
-                if (settings.start) {
-                    markers.push_back({.tile = {settings.start->x, settings.start->y},
+                const std::optional<sim::TilePos> at =
+                    settings.start ? settings.start
+                                   : content::playerStandIn(document.data().map, houses,
+                                                            static_cast<std::uint8_t>(player));
+                if (at) {
+                    markers.push_back({.tile = {at->x, at->y},
                                        .color = settings.color,
                                        .location = static_cast<int>(player),
                                        .team = settings.team});
@@ -60,7 +66,7 @@ namespace kr::game {
         // A start, a team or a colour of a player without houses or units does not count as a map change.
         std::vector<content::MapPreviewMarker> markers;
         if (showStarts) {
-            markers = startMarkers(frame.session.document);
+            markers = startMarkers(frame.session.document, world.houseTypes());
         }
         if (!std::ranges::equal(markers, m_markers, sameMarker)) {
             m_markers = std::move(markers);

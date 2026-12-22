@@ -12,8 +12,8 @@ until the first complete public release; the version lives in the top-level `pro
 - The map editor's Players tab has sub-tabs: the player's settings and their locks of houses, units and trade.
 - Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.
 - Citizens are shown on the minimap, in a match, when spectating and in the map editor.
-- On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team.
-- The map editor marks a player's start with a small house, which follows the pointer while the start is being set.
+- On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team. A player without a start is marked at their storehouse, else their first house or unit, on the map lists' previews too.
+- The map editor marks a player's start with a small house, which follows the pointer while the start is being set; a right click cancels the setting.
 - A map can forbid a player to train given units and to trade given wares; Remake missions with such blocks now apply them.
 - In the map editor, the height brush's speed goes up to 255, the largest height.
 - In the map editor, the height brush also moves the ground under houses; a house stays in place and follows the ground.

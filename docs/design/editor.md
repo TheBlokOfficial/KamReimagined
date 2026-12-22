@@ -431,7 +431,9 @@ owner as the local hand); their controls edit the document (stock, inputs, recru
 delete) instead of sending commands. The minimap draws the display world with fog off. The players' starts are marked
 only while the Players page is open: on the minimap by the lobby's numbered circles in the players' colours with the
 lines that join a team, computer-only players too, and on the map by the game's small grey house (GUI sprite 391), which
-also follows the pointer while a start is being set.
+also follows the pointer while a start is being set. On the minimap a player without a start has their number where
+their storehouse, else their first house, else their first unit or group stands, as on the lobby's preview; one who
+owns nothing has none.
 
 ### The floating box
 
@@ -457,7 +459,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool or unit; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens) |
+| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool, unit or start pick; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |
