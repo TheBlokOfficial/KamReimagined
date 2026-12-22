@@ -28,7 +28,13 @@ namespace {
     std::string fileBytes(const EditorDocument& document) {
         const std::filesystem::path folder =
             std::filesystem::temp_directory_path() / "kr_mapdoc_history_test";
-        const content::KrMapRules rules{.tiles = testing::gameData().import.tileDefinitions};
+        const testing::GameData& data = testing::gameData();
+        const content::KrMapRules rules{.tiles = data.import.tileDefinitions,
+                                        .houses = data.sim.houseTypes,
+                                        .units = data.sim.unitDefinitions.types,
+                                        .wares = data.sim.wares,
+                                        .fieldStages = data.sim.fieldStages,
+                                        .playerColors = data.import.playerColors};
         const auto issues = content::writeKrMap(folder, "history", document.data(), rules);
         REQUIRE(issues.empty());
         std::string bytes;
@@ -59,18 +65,7 @@ TEST_CASE("Undo to the start and redo to the end give the document back exactly"
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
-    // Bare terrain: a new map's player colours cannot be written to a file yet.
-    content::OriginalMap map{.terrain = sim::Terrain(16, 16),
-                             .look = {},
-                             .houses = {},
-                             .playerColors = {},
-                             .units = {},
-                             .groups = {},
-                             .groupOrders = {},
-                             .alliances = {},
-                             .houseLocks = {},
-                             .fields = {}};
-    EditorDocument document(content::MapDocument{.map = std::move(map)}, testing::rules());
+    EditorDocument document = EditorDocument::flat(16, 16, testing::rules());
     const std::vector<std::uint8_t> start = terrainBytes(document.data().map.terrain);
     const std::string startFile = fileBytes(document);
 
