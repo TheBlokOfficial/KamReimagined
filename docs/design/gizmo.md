@@ -129,8 +129,8 @@ display world in the same three members. One registry filtered by `Needs` serves
 hosts; rejected: a layer list per host, which would drift. Grid lines are dropped below 8 pixels per tile, marks below 12 (labels likewise, from G5).
 
 The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`, `walk_areas` (areas of walking units),
-`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`. All tile
-fields belong on the minimap; diagonals, grid and kind do not.
+`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`,
+`steepness`. All tile fields belong on the minimap; diagonals, grid and kind do not.
 
 | Layers | Data | Drawn as |
 |---|---|---|
