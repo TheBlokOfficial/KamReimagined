@@ -337,6 +337,15 @@ add_dependencies(kr_content_tests kam_reimagined_data)
 file(GLOB kr_scenario_jsons CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/data/scenarios/*.json)
 set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DEPENDS "${kr_scenario_jsons}")
 
+kr_add_tests(mapdoc
+    SOURCES
+        mapdoc/brush_test.cpp
+        mapdoc/display_world_test.cpp)
+target_compile_definitions(kr_mapdoc_tests PRIVATE
+    KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+target_include_directories(kr_mapdoc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/content)
+add_dependencies(kr_mapdoc_tests kam_reimagined_data)
+
 kr_add_tests(server
     SOURCES
         server/lobby_server_test.cpp

@@ -2,6 +2,7 @@
 
 #include "ground_decals.hpp"
 
+#include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/panel_layout.hpp>
@@ -12,7 +13,7 @@
 #include <kr/ui/panel_kit.hpp>
 
 #include <algorithm>
-#include <array>
+#include <cstdlib>
 #include <span>
 
 namespace kr::game {
@@ -22,6 +23,10 @@ namespace kr::game {
         constexpr int kLoadingText = 314;
         constexpr int kColumnButtonWidth = 196;
         constexpr int kColumnMargin = (kPanelWidth - kColumnButtonWidth) / 2;
+        constexpr mapdoc::BrushArea kBrushArea{.shape = mapdoc::Shape::Circle, .radius = 2};
+        constexpr std::uint8_t kTreeDensityPercent = 50;
+        // Connectivity is relabelled over the whole map, which a larger map only affords once per stroke.
+        constexpr std::int64_t kLiveSettleTiles = std::int64_t{256} * 256;
 
     }
 
@@ -61,45 +66,40 @@ namespace kr::game {
 
     void EditorScreen::open(const menu::EditorSource& source) {
         const content::ImportData& importData = m_context.assets.importData;
+        const mapdoc::EditRules rules{.sim = m_context.assets.sim, .import = importData};
         if (source.mapPath.empty()) {
-            content::OriginalMap flat{.terrain = sim::Terrain(source.width, source.height),
-                                      .look = {},
-                                      .houses = {},
-                                      .playerColors = content::defaultPlayerColors(importData),
-                                      .units = {},
-                                      .groups = {},
-                                      .groupOrders = {},
-                                      .alliances = {},
-                                      .houseLocks = {},
-                                      .fields = {}};
-            sim::World world = content::buildWorld(flat, m_context.assets.sim, content::kDefaultGeneratedSeed,
-                                                   m_context.log);
-            m_map.emplace(content::MatchSetup{.world = std::move(world),
-                                              .look = {},
-                                              .playerColors = flat.playerColors,
-                                              .startTile = std::nullopt,
-                                              .mapName = {},
-                                              .mapPath = {},
-                                              .notes = {}});
+            m_document.emplace(mapdoc::EditorDocument::flat(source.width, source.height, rules));
         } else {
-            content::MatchRequest request;
-            request.mapPath = source.mapPath;
-            content::AssembleResult assembled =
-                content::assembleMatch(request, m_context.assets.sim, importData, m_context.log);
-            if (!assembled.ok()) {
-                m_context.log.log(core::LogLevel::Error, "{}", assembled.error);
-                showLaunchError(m_context.ui.texts().text(630, source.mapPath.string()) + "||" +
-                                assembled.error);
+            const content::MissionTerrainRules missionRules =
+                content::makeMissionRules(m_context.assets.sim, importData);
+            std::string missionNote;
+            content::OriginalMapResult loaded =
+                content::loadMapFile(source.mapPath, importData.transitions, &missionRules, missionNote);
+            if (!loaded.ok()) {
+                const std::string error =
+                    "cannot load map '" + source.mapPath.string() + "': " + loaded.error;
+                m_context.log.log(core::LogLevel::Error, "{}", error);
+                showLaunchError(m_context.ui.texts().text(630, source.mapPath.string()) + "||" + error);
                 return;
             }
-            for (const std::string& note : assembled.setup->notes) {
-                m_context.log.log(core::LogLevel::Info, "{}", note);
+            if (!missionNote.empty()) {
+                m_context.log.log(core::LogLevel::Info, "warning: {}; the map opens without its mission",
+                                  missionNote);
+                loaded.map->playerColors = content::defaultPlayerColors(importData);
             }
-            m_map = std::move(assembled.setup);
+            for (const std::string& warning : loaded.mission.warnings) {
+                m_context.log.log(core::LogLevel::Info, "mission warning: {}", warning);
+            }
+            m_document.emplace(content::MapDocument{.map = std::move(*loaded.map)}, rules);
         }
-        const sim::TerrainView terrain = m_map->world.terrainView();
+        const content::OriginalMap& map = m_document->data().map;
+        m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
+        const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
-        const std::optional<sim::TilePos> start = m_map->startTile;
+        std::vector<std::string> notes;
+        const std::uint8_t hand = content::chooseLocalHand(m_display->world(), std::nullopt, notes);
+        const std::optional<sim::TilePos> start =
+            hand < content::kMaxPlayers ? map.centerScreens[hand] : std::nullopt;
         m_camera.centreX =
             start ? static_cast<float>(start->x) + 0.5F : static_cast<float>(terrain.width) / 2;
         m_camera.centreY =
@@ -112,20 +112,22 @@ namespace kr::game {
     // The renderers are shared with matches, which leave their own map in them.
     void EditorScreen::onEnter() {
         m_previousNs = m_context.clock.nowNs();
-        if (!m_map) {
+        if (!m_document) {
             return; // the error of the map that could not be read stays up
         }
         show(View::Editing);
-        const sim::World& world = m_map->world;
+        const sim::World& world = m_display->world();
+        const content::OriginalMap& map = m_document->data().map;
         m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
         m_context.terrain.setWineSoilTile(render::wineSoilTile(world.fieldStages()));
-        m_context.terrain.setTerrain(world.terrainView(), m_context.mapSeed, m_map->look);
+        m_context.terrain.setTerrain(world.terrainView(), m_context.mapSeed, map.look);
         if (m_context.sprites != nullptr) {
-            m_context.sprites->setTeamColors(render::withSelectionColors(m_map->playerColors));
+            m_context.sprites->setTeamColors(render::withSelectionColors(map.playerColors));
         }
     }
 
     void EditorScreen::onLeave() {
+        endPaint();
         m_camera.dragging = false;
         m_context.window.setCursorConfined(std::nullopt);
     }
@@ -142,6 +144,9 @@ namespace kr::game {
 
     void EditorScreen::show(View view) {
         m_view = view;
+        if (view != View::Editing) {
+            endPaint();
+        }
         for (const ui::ControlId id : {m_column, m_title, m_sourceName, m_play, m_quit}) {
             m_tree.control(id).visible = view == View::Editing;
         }
@@ -182,7 +187,7 @@ namespace kr::game {
             m_clickSound = update.clickSound;
         }
         const bool escape = window.input().wasPressed(platform::Key::Escape);
-        bool quit = escape && m_view == View::Editing;
+        bool quit = escape && m_view == View::Editing && !m_paintButton;
         bool back = escape && m_view == View::Error;
         bool play = false;
         for (const ui::UiClick& click : update.clicks) {
@@ -193,7 +198,7 @@ namespace kr::game {
             }
         }
         // Without a map there is nothing to go back to.
-        if (quit || (back && !m_map)) {
+        if (quit || (back && !m_document)) {
             return Transition::closeEditor();
         }
         if (play) {
@@ -207,6 +212,10 @@ namespace kr::game {
         }
         if (m_view == View::Editing) {
             updateView(seconds);
+            if (escape && m_paintButton) {
+                cancelPaint();
+            }
+            updatePaint(window.input(), static_cast<std::int32_t>(seconds * 1000.0F));
         } else {
             m_camera.dragging = false;
         }
@@ -240,13 +249,83 @@ namespace kr::game {
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, m_mapRect.size,
                      placement, scrollSpeedOfPosition(m_context.settings.input.scrollSpeed));
         const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), m_mapRect);
-        m_hover = point ? render::pickTerrain(m_map->world.terrainView(), m_camera.terrainCamera(),
+        m_hover = point ? render::pickTerrain(m_display->world().terrainView(), m_camera.terrainCamera(),
                                               m_mapRect.size, *point)
                         : std::nullopt;
     }
 
+    void EditorScreen::updatePaint(const platform::Input& input, std::int32_t elapsedMs) {
+        if (!m_paintButton) {
+            for (const platform::MouseButton button :
+                 {platform::MouseButton::Left, platform::MouseButton::Right}) {
+                if (m_hover && input.wasPressed(button)) {
+                    m_paintButton = button;
+                    m_lastSample.reset();
+                    ++m_strokeSeed;
+                    static_cast<void>(m_document->beginStroke());
+                    break;
+                }
+            }
+            if (!m_paintButton) {
+                return;
+            }
+        }
+        mapdoc::Stroke& stroke = m_document->openStroke();
+        if (m_hover) {
+            const sim::TilePos to{m_hover->tileX, m_hover->tileY};
+            const sim::TilePos from = m_lastSample.value_or(to);
+            const bool erase = *m_paintButton == platform::MouseButton::Right;
+            const mapdoc::Brush brush =
+                erase ? mapdoc::Brush{mapdoc::ObjectBrush{}}
+                      : mapdoc::Brush{
+                            mapdoc::TreeBrush{.densityPercent = kTreeDensityPercent, .seed = m_strokeSeed}};
+            // Every tile on the line from the last sample, so a fast drag leaves no gaps.
+            const std::int32_t steps = std::max(std::abs(to.x - from.x), std::abs(to.y - from.y));
+            for (std::int32_t step = std::min(steps, 1); step <= steps; ++step) {
+                const sim::TilePos centre{from.x + (to.x - from.x) * step / std::max(steps, 1),
+                                          from.y + (to.y - from.y) * step / std::max(steps, 1)};
+                mapdoc::paint(stroke, m_display->world(), brush, kBrushArea, centre, elapsedMs, erase);
+            }
+            m_lastSample = to;
+        } else {
+            m_lastSample.reset(); // no line across what the pointer left out
+        }
+        applyChange(stroke.takeChange());
+        // A release after the window lost focus is made up by the window and ends the stroke all the same.
+        if (!input.isDown(*m_paintButton) || input.focusLost()) {
+            endPaint();
+        }
+    }
+
+    void EditorScreen::applyChange(const mapdoc::Change& change) {
+        if (change.terrain.empty()) {
+            return;
+        }
+        m_display->mirror(m_document->data(), change);
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        if (std::int64_t{terrain.width} * terrain.height <= kLiveSettleTiles) {
+            m_display->settle();
+        }
+        m_context.terrain.update(m_display->world().terrainView(), change.terrain);
+    }
+
+    void EditorScreen::endPaint() {
+        if (!m_paintButton) {
+            return;
+        }
+        m_document->endStroke();
+        m_display->settle();
+        m_paintButton.reset();
+    }
+
+    void EditorScreen::cancelPaint() {
+        applyChange(m_document->cancelStroke());
+        m_display->settle();
+        m_paintButton.reset();
+    }
+
     void EditorScreen::drawWorld(std::int64_t nowNs) {
-        const sim::World& world = m_map->world;
+        const sim::World& world = m_display->world();
         const sim::TerrainView terrain = world.terrainView();
         const render::TerrainCamera camera = m_camera.terrainCamera();
         const render::Viewport view = m_mapRect.size;
@@ -276,8 +355,9 @@ namespace kr::game {
             sprites->finishFrame();
         }
         if (m_hover) {
-            const std::array<sim::TilePos, 1> tile{{{m_hover->tileX, m_hover->tileY}}};
-            m_context.terrain.drawTileOutlines(camera, view, tile, {1.0F, 1.0F, 1.0F, 1.0F});
+            const std::vector<sim::TilePos> tiles =
+                mapdoc::brushTiles(terrain, kBrushArea, {m_hover->tileX, m_hover->tileY});
+            m_context.terrain.drawTileOutlines(camera, view, tiles, {1.0F, 1.0F, 1.0F, 1.0F});
         }
     }
 
