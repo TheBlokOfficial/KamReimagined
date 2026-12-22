@@ -4,7 +4,6 @@
 #include "map_tool.hpp"
 
 #include <kr/game/camera.hpp>
-#include <kr/menu/main_page.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/widgets.hpp>
@@ -35,13 +34,11 @@ namespace kr::game {
         enum class Kind : std::uint8_t {
             Try,     // play the map
             Quit,    // leave the editor
-            Open,    // edit `source` instead of the map that is open
-            Save,    // write the map: to `name` as a new one, or where it came from when `name` is empty
-            SaveAs,  // ask for the name of a new map to write
+            Save,    // write the map: under `name`, or where it came from when `name` is empty
+            AskName, // ask for the name to save under
             Settings // show the game's settings form
         };
         Kind kind = Kind::Quit;
-        menu::EditorSource source = {};
         std::string name = {};
     };
 

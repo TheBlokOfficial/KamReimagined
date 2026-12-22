@@ -126,7 +126,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 - **#111 Serwer dedykowany kończy opuszczony mecz:** gdy wszyscy ludzie są „Away”, serwer trzyma mecz 60 s i kończy go jako opuszczony; Remake nie ma takiej reguły. Decyzja właściciela 19.12 ([ADR-0047](../decisions/0047-match-reconnect.md)).
 
 <a id="d112"></a>
-- **#112 Edytor pyta o niezapisane zmiany tylko, gdy są:** edytor map śledzi niezapisane zmiany i pyta o potwierdzenie przy „Quit” oraz przy wczytaniu innej mapy w edytorze, ale tylko gdy takie zmiany są. Remake pyta zawsze przy wyjściu, nawet bez zmian, i nigdy przy wczytaniu innej mapy (nie ma znacznika zmian). Faza 10. Decyzja właściciela 21.12 ([screen-contract.md](screen-contract.md)).
+- **#112 Edytor pyta o niezapisane zmiany tylko, gdy są:** edytor map śledzi niezapisane zmiany i pyta o potwierdzenie przy „Quit”, ale tylko gdy takie zmiany są. Remake pyta zawsze przy wyjściu, nawet bez zmian (nie ma znacznika zmian). Faza 10. Decyzja właściciela 21.12 ([screen-contract.md](screen-contract.md)).
 
 <a id="d113"></a>
 - **#113 Na liście map w menu zawsze coś jest wybrane:** strona pojedynczej misji i strona edytora map otwierają się z wybraną mapą (zapamiętaną, a bez niej pierwszą na liście), a gdy filtr ukryje wybraną, wybór przechodzi na pierwszą widoczną. Ramka podglądu i tło opisu w edytorze są widoczne także przy pustej liście. Zapamiętywana jest tylko mapa kliknięta albo uruchomiona przez gracza. Remake bez zapamiętanej mapy nie wybiera nic. Decyzja właściciela 22.12.

@@ -353,7 +353,7 @@ public:
 };
 ```
 
-A page asks the screen to try, close or reopen through `EditorRequest` (Try, Quit, Open).
+A page asks the screen to try, close or reopen through `EditorRequest` (Try, Quit, Save, AskName, Settings).
 `onEnter` uploads field grounds, wine soil, the terrain with its look and seed, and team colours, as
 `GameSession::bindRenderers` does, so it also restores the view after a test match. The camera, `TerrainRenderer`,
 `WorldSpriteLayer`, `render::pickTerrain` and `buildWorldDrawList` are used as they are; `makeMapRect` and
@@ -433,11 +433,13 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 
 The developer keys of a match are F5 to F12, so the editor's 1 to 8 and F3 meet none of them.
 
-Close, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)), on the match's
-page for leaving: the button that goes on and Go back. Closing the window does not ask.
+Closing the editor asks only when there are unsaved changes ([deviation #112](deviations.md#d112)), on the match's page
+for leaving: Close editor and Go back. Closing the window does not ask. A new map or another map is opened from the main
+menu's editor page, after closing the editor.
 
-**Save** (Ctrl+S or the Menu page; Ctrl+S and Ctrl+T work from any page) writes in place only a map in our format. A new
-map or a Remake map asks for a name and becomes a new folder in `Maps`; a name that `Maps` or `MapsMP` already has is
+**Save** writes in place only a map in our format. Ctrl+S (like Ctrl+T, from any page) does so at once; the Menu page's
+button always asks for the name, offering the current one for such a map. A new map or a Remake map asks for a name from
+either. A name other than the open map's becomes a new folder in `Maps`; a name that `Maps` or `MapsMP` already has is
 refused. So a map that shipped with the game is never overwritten. A saved Remake map gets its locations, default human,
 fight mode, `.txt` flags and texts: the title is the Remake map's name, the description and author come from the `.txt`
 and its `.libx`, in English where there are several languages, and `smallDesc` only stands in for a missing `bigDesc`.
@@ -555,7 +557,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
 | B3 | Players page: slots, teams, colours, starts; the player selector and keys 1 to 8; the `Entities` snapshot in the history | mapdoc, game | `mapdoc/src/players.cpp`, `ed/{players_page,player_selector}.cpp` | 400/300 | S2a; page: C4 |
-| C1 | Menu page with [its buttons](editor-panel.md#menu-and-pages-without-a-tab): new (grass on slightly uneven ground), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
+| C1 | Menu page with [its buttons](editor-panel.md#menu-and-pages-without-a-tab): new map (grass on slightly uneven ground), save under a name, unsaved prompt, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2b |
 | C2 | [Map problems](#map-problems): the checks, among them a warning when a player is cut off from the rest of the map (walk areas of `sim::PassabilityCache`), the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 250/200 | S2a, B3 |
 | C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |

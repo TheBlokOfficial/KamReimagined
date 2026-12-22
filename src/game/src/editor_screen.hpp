@@ -34,8 +34,6 @@ namespace kr::game {
     // world never ticks. Try map asks to play a scratch copy of the edited map, which is deleted once editing
     // goes on. A launch shows its loading and error views here; Back or Esc leaves the error view for
     // editing. A map that cannot be read opens on the error view, from which Back or Esc closes the editor.
-    // Another map picked inside the editor is asked for with a Transition and opened by openEditorMap(); one
-    // that cannot be read keeps the current map and shows the error view.
     class EditorScreen final : public Screen {
     public:
         // Reads the map or builds the new one. The language of the UI must not change meanwhile.
@@ -55,11 +53,6 @@ namespace kr::game {
         void onLeave() override;
         [[nodiscard]] ui::ClickSound takeClickSound() override {
             return std::exchange(m_clickSound, ui::ClickSound::None);
-        }
-        void openEditorMap(const menu::EditorSource& source) override;
-        [[nodiscard]] int takeTrackStep() override { return m_column->menu().takeTrackStep(); }
-        void setTrackTitle(const std::string& title) override {
-            m_column->menu().setTrackTitle(m_tree, title);
         }
         [[nodiscard]] bool settingsOpen() const override { return m_settings && m_settings->isOpen(); }
         [[nodiscard]] bool takeSettingsClosed() override { return std::exchange(m_settingsClosed, false); }
@@ -88,10 +81,11 @@ namespace kr::game {
         void endStroke();
         void cancelStroke();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;
-        // Saves to `name` as a new map, or with an empty name where the map came from, asking for a name
-        // when it may not be written over.
+        // Saves under `name`: over the open map when that is its name and it may be written over, else as a
+        // new map. With an empty name writes where the map came from, asking for a name when it may not be
+        // written over.
         void save(const std::string& name);
-        // Opens the name entry with a free name offered.
+        // Opens the name entry with the name of a map that may be written over, else with a free name.
         void askName();
         // Shows a failure on the Menu page and logs it.
         void showFailure(std::uint32_t text, const std::vector<content::MapIssue>& issues);

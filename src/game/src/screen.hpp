@@ -31,8 +31,6 @@ namespace kr::game {
         [[nodiscard]] virtual bool settingsOpen() const { return false; }
         // Such a form was closed since the last call, once: the settings are to be stored.
         [[nodiscard]] virtual bool takeSettingsClosed() { return false; }
-        // The editor screen replaces its map with `source`, after its loading page was drawn.
-        virtual void openEditorMap(const menu::EditorSource& /*source*/) {}
         // A launch starts above this screen: shows a loading page with `title`, or the default title when
         // empty.
         virtual void showLoading(const std::string& /*title*/) {}

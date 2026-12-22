@@ -37,12 +37,6 @@ namespace kr::game {
         [[nodiscard]] std::optional<EditorRequest> takeRequest() noexcept { return m_menu.takeRequest(); }
         [[nodiscard]] EditorMenuPage& menu() noexcept { return m_menu; }
         void openMenu() noexcept { m_pages.select(kEditorMenuTab); }
-        // Another map was opened: what belonged to the one before is closed.
-        void reset() {
-            m_selection.close();
-            m_checks.list().close();
-            m_menu.reset();
-        }
         // Opens the tab and sub-tab and takes the tool settings that `show` sets.
         void preset(const EditorShow& show) noexcept;
 
