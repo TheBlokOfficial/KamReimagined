@@ -82,7 +82,8 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   replaces them (the owner's direction, 2026-12-22). Layers can be added and hidden.
 - Recommended to the owner, not yet accepted: a layer's vertex holds a kind or nothing, the topmost kind wins, and tile
   transitions come only from the flat composite, never from a layer, so hiding or changing a layer leaves no stale
-  edges. Seed and parameters are kept beside the result, only to fill in the window for the next run. A hidden layer
+  edges. Mountains keep a layer of their own: the composite without it gives the map's `ground` and `target`, with it
+  the visible surface. Seed and parameters are kept beside the result, only to fill in the window for the next run. A hidden layer
   does not reach the match.
 - Working in the editor (the owner's direction of 2026-12-22, live on the map, about 8 layers, each with a mask that can
   be edited by hand; to be settled in phase 11). Open is how to go through the layers:
