@@ -130,10 +130,12 @@ that a kind stroke removes a deposit whose ground it replaces.
 | House, road, field | `sim::checkHousePlan` / `sim::canPlanField` with the base class `sim::BuildQueryInputs` (live, everything revealed, no plans) on a display world with all house types released, no unit on it |
 | Unit, group | walkable and free (`insertUnit` checks only that the tile is free) |
 
-**Mine sites are recomputed around every painted vertex** with `content::mineSiteFromCorners`
+**Mine sites are recomputed around every vertex whose kind a stroke changes** with `content::mineSiteFromCorners`
 ([map-format.md](map-format.md) "Mine sites"), because a kind write clears them. A usable site is a south-facing
 mountain foot: both top corners of the tile iron or iron mount (gold likewise) and both bottom corners roadable kinds.
-Imported sites that rest on the tile picture instead stay until a corner is repainted. Rejected: deriving in `sim` on
+Imported sites that rest on the tile picture instead stay until a corner
+changes its kind. Vertex kinds alone do not reproduce the imported sites, so a neighbouring tile may gain a site then;
+that is accepted, because the painted ground is what the player sees. Rejected: deriving in `sim` on
 every kind change, which `edit-gaps.md` proposes: the stored bits come from the tile picture or the corners and `sim`
 keeps no tile id, and every match with stone or coal mining would get another state hash and other mine places, which
 the editor does not need.
