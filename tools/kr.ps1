@@ -38,8 +38,10 @@ function Get-KrTestFilter([string]$Path) {
         [regex]::Escape(($name -replace '\\(.)', '$1'))
     }
     if (-not $names) { throw "no test cases in $Path" }
-    # The dot ends the module prefix of the CTest name; template test cases carry the type after it.
-    "\.($($names -join '|'))( - .*)?$"
+    # The dot ends the module prefix of the CTest name; template test cases carry the type after it. A file under
+    # tests/<module>/ has that module's prefix, which lets check.ps1 build that module's tests only.
+    $prefix = if ($Path -match '[\\/]tests[\\/]([a-z_]+)[\\/][^\\/]+\.cpp$') { "^$($Matches[1])\.(gpu\.)?" } else { "\." }
+    "$prefix($($names -join '|'))( - .*)?$"
 }
 
 . (Join-Path $PSScriptRoot "env.ps1")

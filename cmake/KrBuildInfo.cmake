@@ -1,6 +1,10 @@
-# Build identity: the version from project() plus the short git commit and a dirty flag, written to a header in the
-# build directory. configure_file rewrites it only when the content changes, so an unchanged configure rebuilds
-# nothing. The commit is read at configure time; a change of HEAD re-runs configure, a plain edit of the tree does not.
+# Build identity: the version from project() plus the short git commit and a dirty flag, written to headers in the
+# build directory: the numbers in one, the label with the commit in another. configure_file rewrites them only when the
+# content changes, so an unchanged configure rebuilds nothing. The commit is read at configure time; a change of HEAD
+# re-runs configure, a plain edit of the tree does not.
+#
+# kr_stamp_version(<target>) gives a shipped executable kr::core::versionLabel() with this label. It is a source of the
+# executable rather than of kr_core, which every program links: a new commit would relink all of them.
 set(KR_GIT_COMMIT "unknown")
 set(KR_GIT_DIRTY "false")
 find_package(Git QUIET)
@@ -34,3 +38,10 @@ endif()
 string(APPEND KR_VERSION_LABEL ")")
 configure_file("${PROJECT_SOURCE_DIR}/src/core/build_info.hpp.in"
         "${CMAKE_BINARY_DIR}/generated/core/kr/core/build_info.hpp" @ONLY)
+configure_file("${PROJECT_SOURCE_DIR}/src/core/build_label.hpp.in"
+        "${CMAKE_BINARY_DIR}/generated/label/kr/core/build_label.hpp" @ONLY)
+
+function(kr_stamp_version target)
+    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/src/core/stamp/version_label.cpp")
+    target_include_directories(${target} PRIVATE "${CMAKE_BINARY_DIR}/generated/label")
+endfunction()

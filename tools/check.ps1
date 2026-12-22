@@ -19,7 +19,8 @@
 #   tools/check.ps1 -Target kam_reimagined -NoTests
 #   tools/check.ps1 -Full                   # every test, including slow and gpu
 #   tools/check.ps1 -Config release         # build/release (RelWithDebInfo) instead of build/debug
-#   tools/check.ps1 -Filter <regex>         # only tests whose name matches
+#   tools/check.ps1 -Filter <regex>         # only tests whose name matches; a regex that starts "^<module>\." and has
+#                                           # no "|" outside brackets also builds only that module's test executables
 # Tool locations come from tools/env.ps1.
 param(
     [ValidateSet("debug", "release")][string]$Config = "debug",
@@ -33,6 +34,33 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# The test executables that hold every test a name filter can match, or none when that is not certain. A CTest name
+# starts with its module ("game.", "render.gpu."), so it is certain only for a filter anchored to one module's prefix
+# with no alternative outside brackets, which could match elsewhere.
+function Get-KrFilterTargets([string]$Regex) {
+    if ($Regex -cnotmatch '^\^([a-z_]+)\\\.') { return }
+    $module = $Matches[1]
+    $depth = 0
+    $inClass = $false
+    for ($i = 0; $i -lt $Regex.Length; $i++) {
+        $c = $Regex[$i]
+        if ($c -eq '\') { $i++ }
+        elseif ($inClass) { $inClass = $c -ne ']' }
+        elseif ($c -eq '[') {
+            # A "]" right after the opening is a member, which this scan does not follow.
+            if ($Regex.Substring($i + 1) -match '^\^?\]') { return }
+            $inClass = $true
+        }
+        elseif ($c -eq '(') { $depth++ }
+        elseif ($c -eq ')') { $depth-- }
+        elseif ($c -eq '|' -and $depth -eq 0) { return }
+    }
+    $lists = Get-Content -Raw -LiteralPath (Join-Path (Split-Path $PSScriptRoot) "tests/CMakeLists.txt")
+    if ($lists -cnotmatch "(?m)^kr_add_tests\($module\s") { return }
+    "kr_${module}_tests"
+    if ($lists -cmatch "(?m)^add_executable\(kr_${module}_gpu_tests\s") { "kr_${module}_gpu_tests" }
+}
 
 # Data directory of the tests: KR_KAM_REMAKE_DIR, else -RemakeDir, else the default of env.ps1 (applied there).
 if (-not $env:KR_KAM_REMAKE_DIR -and $RemakeDir) { $env:KR_KAM_REMAKE_DIR = $RemakeDir }
@@ -76,7 +104,11 @@ try {
 
     $buildArgs = if ($usePreset) { @("--build", "--preset", $Config) } else { @("--build", $BuildDir) }
     $buildArgs += @("-j", $jobs)
-    if ($Target) { $buildArgs += @("--target", $Target) }
+    $targets = @(if ($Target) { $Target } elseif ($Filter -and -not $NoTests) { Get-KrFilterTargets $Filter })
+    if ($targets) {
+        Write-Host "check: building $($targets -join ', ')"
+        $buildArgs += @("--target") + $targets
+    }
     # The checkout's folder name keeps logs of parallel runs from different checkouts apart.
     $checkoutTag = (Split-Path -Leaf (Get-Location).ProviderPath.TrimEnd('\', '/')) -replace '[^A-Za-z0-9._-]', '_'
     $buildLog = Join-Path $env:TEMP ("kr_build_" + $checkoutTag + "_" + ($BuildDir -replace '[\\/:]', '_') + ".txt")

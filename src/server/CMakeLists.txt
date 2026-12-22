@@ -10,6 +10,7 @@ kr_add_module(server
 add_executable(kam_reimagined_server src/main.cpp)
 target_link_libraries(kam_reimagined_server PRIVATE kr::server)
 kr_set_warnings(kam_reimagined_server)
+kr_stamp_version(kam_reimagined_server)
 
 add_dependencies(kam_reimagined_server kam_reimagined_data)
 set_target_properties(kam_reimagined_server PROPERTIES
