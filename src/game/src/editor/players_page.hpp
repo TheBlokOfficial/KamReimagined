@@ -15,12 +15,15 @@
 
 namespace kr::game {
 
-    // Sets the active player's start to the tile the left button goes down on. Either button ends the pick.
+    // Sets the active player's start to the tile the left button goes down on, which ends the pick. A right
+    // click ends it and leaves the start as it was.
     class StartTool final : public MapTool {
     public:
-        // `picking` must outlive the tool; release() clears it.
+        // `picking` must outlive the tool; release() and rightClick() clear it.
         explicit StartTool(bool& picking) noexcept : m_picking(&picking) {}
 
+        [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
+        void rightClick() override { *m_picking = false; }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession&, sim::TilePos, std::int32_t) override {}
         void release(EditorSession&) override { *m_picking = false; }

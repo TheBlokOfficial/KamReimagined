@@ -71,8 +71,8 @@ namespace kr::game {
 
     }
 
-    void StartTool::press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) {
-        if (button != platform::MouseButton::Left || session.player >= session.document.playerCount()) {
+    void StartTool::press(EditorSession& session, sim::TilePos tile, platform::MouseButton) {
+        if (session.player >= session.document.playerCount()) {
             return;
         }
         mapdoc::PlayerSettings settings = session.document.player(session.player);
