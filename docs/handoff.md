@@ -1,8 +1,8 @@
 # Session 213 handover: the editor saves, plays and returns; its look comes next
 
-**In flight.** No branch is open and the slots are free. `main` is ahead of `origin/main` and was never tested as a whole
-after F5 and S2b came together: each passed its own checks before merging. Start with the full quick suite on `main`, fix
-what it shows, then push.
+**In flight.** No branch is open and the slots are free. `main` is pushed as a backup at the owner's request, but was never tested
+as a whole after F5 and S2b came together: each passed its own checks before merging. Start with the full quick suite on
+`main` and fix what it shows.
 
 **What S2c finishes.** [s2b-handover.md](recon/editor-recon/s2b-handover.md) lists the steps and the notes to move into the
 designs. Two more files under `.claude/heliotrop/returns/` hold notes no design has yet; move them too, then delete them:
@@ -25,8 +25,8 @@ own where the swords were, an almost empty page, greyed buttons. The plan they w
 something real to judge, then C4 with two or three variants in the game, from original sprites, for them to choose from.
 Good margins, no clutter, icons rather than words where an original icon is clear, English and Polish.
 
-**The owner is away from the computer** and reads the chat on a phone. Whether they want screenshots in the next session
-is theirs to say; `--screenshot`, `--camera` and `--window-size` (`tools/README.md`) work on the locked computer. Nothing
+**The owner is away from the computer** and reads the chat on a phone. They want screenshots in the next session too, after
+each larger visible piece, looked at critically before sending; `--screenshot`, `--camera` and `--window-size` (`tools/README.md`) work on the locked computer. Nothing
 of phase 10 has been tried by hand yet.
 
 **Start with.** S2c, with C3b and A1 beside it in other slots once the suite is green.

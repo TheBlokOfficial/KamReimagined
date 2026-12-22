@@ -48,7 +48,7 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S2c | Edytor: szkielet | Domknięcie pętli: pełne testy `main` i wypchnięcie, bezpieczne nadpisywanie zapisanej mapy, dokumenty | 400/150 | | | |
+| S2c | Edytor: szkielet | Domknięcie pętli: pełne testy `main`, bezpieczne nadpisywanie zapisanej mapy, dokumenty | 400/150 | | | |
 | C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze (8 przydatnych warstw, bez grup) | 600/300 | | | |
 | A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem | 650/380 | | | |
 | C4 | Edytor: menu i sprawdzanie | Wygląd lewego panelu: 2-3 warianty z oryginalnych grafik do wyboru; po C3b i A1 | 400/300 | | | |
