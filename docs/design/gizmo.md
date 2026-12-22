@@ -214,7 +214,7 @@ Not tested: colours, pixels, panel layout.
 ## Slices
 
 Sizes are estimates (lines read / written); the order among all editor slices is in [editor.md](editor.md#slices).
-Each slice that changes the module table updates [overview.md](../architecture/overview.md). Editor hosting is slice C3 of
+Each slice that changes the module table updates [overview.md](../architecture/overview.md). Editor hosting is slice C3b of
 editor.md.
 
 | Slice | Goal | Files | Read/write | Depends |
@@ -225,7 +225,7 @@ editor.md.
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
 
-**Look of the box and the layers (C3).** The box is read at a glance beside a brush, so it shows little and clips
+**Look of the box and the layers (C3a).** The box is read at a glance beside a brush, so it shows little and clips
 nothing:
 
 - Every text ends inside the frame with the same margin on all sides, at 1024x768 and at higher UI scales; a name that
@@ -236,7 +236,8 @@ nothing:
 - Passability tints only what is blocked: a green tint does not show on grass and says nothing.
 - Steepness is light enough for the terrain to stay readable under it; kind marks are smaller and told apart from sand.
 - The match's box is the same widget and gets the same look.
-**Notes for C3.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
+- Names, group titles and legends are own texts in English and Polish and follow the game's language.
+**Notes for C3b.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
 `update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. A legend is
 shown only for an enabled layer: with every legend shown the panel is about 550 UI pixels high, too much for the editor's
 box over an 800x768 map. The minimap tint is `gizmo::composeMinimapTile`, the composition of the `LayerInfo::minimap`
