@@ -286,25 +286,14 @@ namespace kr::game {
     inline constexpr std::uint32_t kMenuSettingsText = 116;
     inline constexpr std::uint32_t kMenuGameTimeText = 1035;
     inline constexpr std::uint32_t kMenuMapText = 1102;
-    // Button and label rows of the menu page, then of the quit page, from the sub-panel's top.
+    // Button rows of the menu page, then of the quit page, from the sub-panel's top.
     inline constexpr std::int32_t kMenuLoadY = ui::kSidePageTop;
-    // The first four buttons step by the shared button step; each label block (name, value) follows after the
-    // shared gap, and the music player closes the page (all spacing from panel_kit.hpp).
+    // The buttons above the gap step by the shared button step (all spacing from panel_kit.hpp).
     inline constexpr std::int32_t kMenuSaveY = kMenuLoadY + ui::kSidePageButtonStep;
     inline constexpr std::int32_t kMenuSettingsY = kMenuSaveY + ui::kSidePageButtonStep;
     // Quit stays apart from the rest: Remake leaves 30 px between Settings (y 100) and Quit (y 160).
     inline constexpr std::int32_t kMenuQuitGap = 30;
     inline constexpr std::int32_t kMenuQuitY = kMenuSettingsY + kMenuButtonHeight + kMenuQuitGap;
-    inline constexpr std::int32_t kMenuTimeLabelY = kMenuQuitY + kMenuButtonHeight + ui::kSidePageGap;
-    inline constexpr std::int32_t kMenuTimeValueY = kMenuTimeLabelY + ui::kSidePageLabelStep;
-    inline constexpr std::int32_t kMenuMapLabelY =
-        kMenuTimeValueY + ui::kSidePageLabelHeight + ui::kSidePageGap;
-    inline constexpr std::int32_t kMenuMapValueY = kMenuMapLabelY + ui::kSidePageLabelStep;
-    inline constexpr std::int32_t kMenuLabelHeight = ui::kSidePageLabelHeight;
-    // The music player at the foot of the page: its title, then the stone arrows under it (a 30 px row).
-    inline constexpr std::int32_t kMenuTrackY = kMenuMapValueY + ui::kSidePageLabelHeight + ui::kSidePageGap;
-    inline constexpr std::int32_t kMenuTrackRowY = kMenuTrackY + ui::kSidePageLabelStep;
-    inline constexpr std::int32_t kMenuTrackHeight = ui::kSidePageLabelStep + kMenuButtonHeight;
     inline constexpr std::int32_t kMenuTrackArrowWidth = 20;
     inline constexpr std::uint32_t kMenuTrackText = 124;
     inline constexpr std::uint32_t kMenuTrackPreviousHintText = 125;
@@ -416,6 +405,36 @@ namespace kr::game {
     enum class MenuPage : std::uint8_t { None, Menu, Quit, Goals, Load, Save };
     // What the player confirmed on a menu page, or asked for with the statistics page's button, once.
     enum class MenuChoice : std::uint8_t { None, Quit, Statistics, ReturnToEditor };
+
+    // The settings form a menu page opens, the same in a match and the editor: a dim over the screen and on
+    // it the parchment with the game options and their Close button. It starts closed.
+    class SettingsWindow {
+    public:
+        // Adds its controls to `tree`, above what is there, so make it after everything it covers.
+        // `settings` must outlive the window; every change lands in it at once.
+        SettingsWindow(ui::UiTree& tree, const data::LocalizedTexts& texts, data::Settings& settings);
+
+        void open() noexcept { m_open = true; }
+        // False when it was not open.
+        bool close() noexcept { return std::exchange(m_open, false); }
+        [[nodiscard]] bool isOpen() const noexcept { return m_open; }
+
+        // Applies one frame's changes; true when the Close button closed the form.
+        [[nodiscard]] bool update(const ui::UiUpdate& update) {
+            return m_open && m_options->update(update) && close();
+        }
+
+        // Shows the form centred in a window `width` x `height` as the modal while it is open, and hides it
+        // otherwise; call every frame.
+        void place(ui::UiTree& tree, std::int32_t width, std::int32_t height);
+
+    private:
+        ui::ControlId m_root = ui::kNoControl;
+        ui::ControlId m_form = ui::kNoControl;  // the parchment
+        ui::ControlId m_items = ui::kNoControl; // the content area on it
+        std::optional<menu::GameOptionsPage> m_options;
+        bool m_open = false;
+    };
 
     // The side panel as a widget tree: the background layers, the four tabs and the group page (ADR-0010
     // points 4, 6 and 8). Window-free and GL-free; GameUi draws it.
@@ -687,11 +706,7 @@ namespace kr::game {
         menu::LoadSidebar m_loadPage;
         ui::ControlId m_menuSave = ui::kNoControl;
         ui::ControlId m_menuSettings = ui::kNoControl;
-        ui::ControlId m_settingsRoot = ui::kNoControl;  // after the popups, so it draws over them
-        ui::ControlId m_settingsForm = ui::kNoControl;  // the parchment of the popup
-        ui::ControlId m_settingsItems = ui::kNoControl; // the 600 x 510 content area on it
-        std::optional<menu::GameOptionsPage> m_options;
-        bool m_settingsOpen = false;
+        std::optional<SettingsWindow> m_settingsWindow; // made after the popups, so it draws over them
         bool m_settingsClosed = false;
         ui::ControlId m_saveRoot = ui::kNoControl;
         menu::SavePage m_savePage;
@@ -718,6 +733,7 @@ namespace kr::game {
         ui::ControlId m_trackPrevious = ui::kNoControl;
         ui::ControlId m_trackNext = ui::kNoControl;
         int m_trackStep = 0;
+        std::int32_t m_menuHeight = 0;
         std::string m_mapName;
         std::string m_lastSaveName;
         std::int64_t m_tickCount = 0;

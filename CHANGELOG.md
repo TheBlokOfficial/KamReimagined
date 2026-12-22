@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor's Menu tab is laid out as the match's menu: a new map of a chosen size, loading a map, Save, Save as, the game's settings and, set apart, closing the editor; unsaved changes are asked about before they are lost.
 - The map editor's Terrain tab has three sub-tabs, as large as the tabs: Painting, Height and Objects, where trees are planted.
 - The map editor paints coal, iron ore and gold ore beside the ground kinds, and painted stone and ores can be mined.
 - The map editor's Players page is headed "Player settings", its start and remove buttons are shorter and say the details in their hints.
