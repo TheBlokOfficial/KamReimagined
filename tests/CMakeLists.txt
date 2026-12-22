@@ -2,6 +2,13 @@
 # One executable per module; adding a test file = add it to the module's SOURCES list.
 # Add a new module with: kr_add_tests(<module> SOURCES <module>/<feature>_test.cpp ...)
 
+# The data directories the tests are given are relative to the directory of the test executables, which each of them
+# makes its working directory (support/test_program.cpp): an absolute path in a compile command differs between
+# checkouts, so the compiler cache of one would not serve another.
+file(RELATIVE_PATH kr_source "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_SOURCE_DIR}")
+string(REGEX REPLACE "/$" "" kr_source "${kr_source}")
+file(RELATIVE_PATH kr_game_data "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_BINARY_DIR}/src/app/data")
+
 kr_add_tests(core
     SOURCES
         core/version_test.cpp
@@ -79,17 +86,17 @@ kr_add_tests(data
         data/goal_sets_test.cpp
         data/deflate_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
-    KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts"
-    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
-    KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
-    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
-    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
-    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
-    KR_WARES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/wares"
-    KR_SOUND_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/sound"
-    KR_MISSIONS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/missions"
-    KR_AI_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/ai")
+    KR_TEXTS_ASSETS_DIR="${kr_source}/assets_src/texts"
+    KR_SCENARIOS_ASSETS_DIR="${kr_source}/assets_src/scenarios"
+    KR_TERRAIN_ASSETS_DIR="${kr_source}/assets_src/terrain"
+    KR_HOUSES_ASSETS_DIR="${kr_source}/assets_src/houses"
+    KR_PLAYERS_ASSETS_DIR="${kr_source}/assets_src/players"
+    KR_OBJECTS_ASSETS_DIR="${kr_source}/assets_src/objects"
+    KR_UNITS_ASSETS_DIR="${kr_source}/assets_src/units"
+    KR_WARES_ASSETS_DIR="${kr_source}/assets_src/wares"
+    KR_SOUND_ASSETS_DIR="${kr_source}/assets_src/sound"
+    KR_MISSIONS_ASSETS_DIR="${kr_source}/assets_src/missions"
+    KR_AI_ASSETS_DIR="${kr_source}/assets_src/ai")
 # zlib builds synthetic archives; stb_image decodes the reference PNGs of the KaM Remake comparison test.
 target_link_libraries(kr_data_tests PRIVATE thirdparty::zlib thirdparty::stb_image)
 
@@ -99,7 +106,7 @@ kr_add_tests(asset_import
         asset_import/campaign_script_test.cpp
         asset_import/pack_import_test.cpp
         asset_import/input_files_test.cpp)
-target_compile_definitions(kr_asset_import_tests PRIVATE KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src")
+target_compile_definitions(kr_asset_import_tests PRIVATE KR_ASSETS_DIR="${kr_source}/assets_src")
 
 kr_add_tests(sim
     SOURCES
@@ -153,9 +160,9 @@ kr_add_tests(sim
         sim/inn_test.cpp)
 target_include_directories(kr_sim_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_sim_tests PRIVATE
-    KR_TEST_SAVES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/saves"
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
-    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units")
+    KR_TEST_SAVES_DIR="${kr_source}/tests/data/saves"
+    KR_TERRAIN_ASSETS_DIR="${kr_source}/assets_src/terrain"
+    KR_UNITS_ASSETS_DIR="${kr_source}/assets_src/units")
 
 # Window-free parts only: tests must not need a display or a GL driver.
 kr_add_tests(platform
@@ -178,7 +185,7 @@ kr_add_tests(render
         render/ui_draw_list_test.cpp
         render/ui_background_kam_remake_test.cpp)
 target_compile_definitions(kr_render_tests PRIVATE
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
+    KR_TERRAIN_ASSETS_DIR="${kr_source}/assets_src/terrain")
 
 # GPU tests open a window and need a GL 4.6 driver, so they live in their own executable with the CTest label
 # `gpu` (exclude with `ctest -LE gpu`). Without a usable context they report SKIP (Catch2 exit code 4).
@@ -187,8 +194,8 @@ add_executable(kr_render_gpu_tests render/terrain_gpu_test.cpp render/terrain_la
     render/sprite_gpu_test.cpp render/ui_gpu_test.cpp support/test_program.cpp)
 target_link_libraries(kr_render_gpu_tests PRIVATE kr::render Catch2::Catch2WithMain)
 target_compile_definitions(kr_render_gpu_tests PRIVATE
-    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
-    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
+    KR_TERRAIN_KINDS_PATH="${kr_source}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${kr_source}/assets_src/terrain/terrain_transitions.json")
 kr_set_warnings(kr_render_gpu_tests)
 catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
@@ -200,8 +207,8 @@ kr_add_tests(gizmo
         gizmo/passability_layer_test.cpp
         gizmo/terrain_layers_test.cpp)
 target_compile_definitions(kr_gizmo_tests PRIVATE
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
-    KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts")
+    KR_TERRAIN_ASSETS_DIR="${kr_source}/assets_src/terrain"
+    KR_TEXTS_ASSETS_DIR="${kr_source}/assets_src/texts")
 
 kr_add_tests(ui
     SOURCES
@@ -324,17 +331,17 @@ kr_add_tests(content
         content/start_snapshot_test.cpp
     DEPS render ai host)
 target_compile_definitions(kr_content_tests PRIVATE
-    KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"
-    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
-    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
-    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
-    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
-    KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
-    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
-    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
-    KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios"
+    KR_ASSETS_DIR="${kr_source}/assets_src"
+    KR_UNITS_ASSETS_DIR="${kr_source}/assets_src/units"
+    KR_TERRAIN_KINDS_PATH="${kr_source}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${kr_source}/assets_src/terrain/terrain_transitions.json"
+    KR_OBJECTS_ASSETS_DIR="${kr_source}/assets_src/objects"
+    KR_HOUSES_ASSETS_DIR="${kr_source}/assets_src/houses"
+    KR_PLAYERS_ASSETS_DIR="${kr_source}/assets_src/players"
+    KR_SCENARIOS_ASSETS_DIR="${kr_source}/assets_src/scenarios"
+    KR_TEST_SCENARIOS_DIR="${kr_source}/tests/data/scenarios"
     # The game's data dir with the mission events and unlocks generated at build time (src/app).
-    KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+    KR_GAME_DATA_DIR="${kr_game_data}")
 target_include_directories(kr_content_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 add_dependencies(kr_content_tests kam_reimagined_data)
 # scenario_files_test.cpp registers one case per scenario file at start-up; a new, removed or edited file
@@ -355,7 +362,7 @@ kr_add_tests(mapdoc
         mapdoc/rebuild_measure_test.cpp
         mapdoc/remake_copy_test.cpp)
 target_compile_definitions(kr_mapdoc_tests PRIVATE
-    KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+    KR_GAME_DATA_DIR="${kr_game_data}")
 target_include_directories(kr_mapdoc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/content)
 add_dependencies(kr_mapdoc_tests kam_reimagined_data)
 
@@ -364,7 +371,7 @@ kr_add_tests(server
         server/lobby_server_test.cpp
         server/serve_options_path_test.cpp
         server/soak_test.cpp)
-target_compile_definitions(kr_server_tests PRIVATE KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+target_compile_definitions(kr_server_tests PRIVATE KR_GAME_DATA_DIR="${kr_game_data}")
 add_dependencies(kr_server_tests kam_reimagined_data)
 
 kr_add_tests(game
@@ -422,27 +429,27 @@ kr_add_tests(game
 # game_input_test.cpp drives GameInput, which has no public header.
 target_include_directories(kr_game_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/game/src ${CMAKE_CURRENT_SOURCE_DIR}/support)
 target_compile_definitions(kr_game_tests PRIVATE
-    KR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src"
-    KR_UNITS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/units"
-    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
-    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
-    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects"
-    KR_HOUSES_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/houses"
-    KR_PLAYERS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/players"
+    KR_ASSETS_DIR="${kr_source}/assets_src"
+    KR_UNITS_ASSETS_DIR="${kr_source}/assets_src/units"
+    KR_TERRAIN_KINDS_PATH="${kr_source}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${kr_source}/assets_src/terrain/terrain_transitions.json"
+    KR_OBJECTS_ASSETS_DIR="${kr_source}/assets_src/objects"
+    KR_HOUSES_ASSETS_DIR="${kr_source}/assets_src/houses"
+    KR_PLAYERS_ASSETS_DIR="${kr_source}/assets_src/players"
     # guest_start_test.cpp loads a real map with the game data, through content/scenario_support.hpp.
-    KR_SCENARIOS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/scenarios"
-    KR_TEST_SCENARIOS_DIR="${PROJECT_SOURCE_DIR}/tests/data/scenarios"
-    KR_GAME_DATA_DIR="$<TARGET_FILE_DIR:kam_reimagined>/data")
+    KR_SCENARIOS_ASSETS_DIR="${kr_source}/assets_src/scenarios"
+    KR_TEST_SCENARIOS_DIR="${kr_source}/tests/data/scenarios"
+    KR_GAME_DATA_DIR="${kr_game_data}")
 add_dependencies(kr_game_tests kam_reimagined_data)
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
 add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp support/test_program.cpp)
 target_link_libraries(kr_game_gpu_tests PRIVATE kr::game Catch2::Catch2WithMain)
 target_compile_definitions(kr_game_gpu_tests PRIVATE
-    KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
-    KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json"
-    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
-    KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
+    KR_TERRAIN_KINDS_PATH="${kr_source}/assets_src/terrain/terrain_kinds.json"
+    KR_TERRAIN_TRANSITIONS_PATH="${kr_source}/assets_src/terrain/terrain_transitions.json"
+    KR_TERRAIN_ASSETS_DIR="${kr_source}/assets_src/terrain"
+    KR_OBJECTS_ASSETS_DIR="${kr_source}/assets_src/objects")
 kr_set_warnings(kr_game_gpu_tests)
 catch_discover_tests(kr_game_gpu_tests
     TEST_PREFIX "game.gpu."
