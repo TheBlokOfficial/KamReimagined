@@ -185,8 +185,8 @@ fewer things at once).
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
-| Checkboxes "Człowiek", "Komputer" | 9 | 0; 22 | | |
-| "Drużyna"; fields -, 1, 2, 3, 4 | 9; the first five colour columns | 46; 66 | 21x21 | flat field, Grey caption |
+| Checkboxes "Człowiek", "SI" | 9 | 0; 22 | | |
+| "Drużyna"; fields -, 1 to 7 | 9; the eight colour columns | 46; 66 | 21x21 | flat field, Grey caption |
 | "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 95; 115 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
 | "Ustaw start"; "Usuń gracza" | 9 | 212; 248 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
 

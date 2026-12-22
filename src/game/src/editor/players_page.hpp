@@ -33,7 +33,7 @@ namespace kr::game {
     // under a title.
     class PlayersPage final : public EditorPage {
     public:
-        static constexpr int kTeams = 4;
+        static constexpr int kTeams = 7;
         static constexpr int kColors = static_cast<int>(content::kMpColorCount);
 
         PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts);

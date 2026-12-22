@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor's Players page offers teams 1 to 7, and its "Computer" box is called "AI".
 - The map editor's tabs and pages no longer move down as players are added: the panel keeps room for three rows of player squares.
 - A map in the map editor always has at least one player: a new map, or an opened one without any, starts with player 1.
 - The map editor's Menu tab is laid out as the match's menu: Save map, which asks for the name, the game's settings and, set apart, closing the editor, which asks about unsaved changes. New and existing maps are opened from the main menu.
