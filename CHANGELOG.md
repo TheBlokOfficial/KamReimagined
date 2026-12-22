@@ -7,6 +7,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 - The map editor's panel looks like the match panel: the game's own pictures on its tabs and buttons, the same pressed tab, thin outlines round player squares, shorter page titles and a bevel round each ground swatch.
 - The map editor's bottom buttons are as large as the tabs, with a separate "Try map" button under them.
+- The box of map layers, in the editor and in a match, darkens the map less, and its closing X looks like its other controls.
 - The map editor offers the same 26 player colours as the multiplayer lobby, each named in its hint.
 - On the map editor's Height page, the hint names what the mouse buttons do in the mode under the pointer.
 - A map in the game's own format placed in the Maps folder appears in the single player map list and can be played.

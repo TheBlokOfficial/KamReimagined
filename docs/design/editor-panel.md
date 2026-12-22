@@ -194,7 +194,8 @@ Anchored to the bottom of the window.
 | Map name (Grey, centred) | 9 | H-40 | 180x16 | |
 | "Niezapisana," white and "1 błąd" orange | 9 | H-22 | 180x16 | |
 
-The Layers button is pressed while layers are on.
+The Layers button is pressed while layers are on. The box it opens over the map is black at 57 %, and everything in it is
+flat, the closing X included.
 
 **The lowest y a page may use is H-118, panel y 650 at height 768.** The Town page's house grid must fit above it: with
 three rows of players (T = 267) the content of a page with sub-tabs starts at 371 and has 279 px.
