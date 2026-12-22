@@ -11,12 +11,6 @@ namespace kr::mapdoc {
 
     namespace {
 
-        bool holdsGroup(const std::vector<Entity>& entities) {
-            return std::ranges::any_of(entities, [](const Entity& entity) {
-                return std::holds_alternative<content::MissionGroup>(entity);
-            });
-        }
-
         // Whether anything in `entities` sees: a house through its worker, a unit itself.
         bool holdsViewer(const std::vector<Entity>& entities) {
             return std::ranges::any_of(entities, [](const Entity& entity) {
@@ -129,8 +123,7 @@ namespace kr::mapdoc {
     void DisplayWorld::mirror(const content::MapDocument& document, const Change& change) {
         const bool entities = !change.removed.empty() || !change.added.empty();
         // In a world that left something out, an erase could let it in or take the wrong one.
-        if (change.rebuild || (entities && !m_exact) || holdsGroup(change.removed) ||
-            holdsGroup(change.added)) {
+        if (change.rebuild || (entities && !m_exact)) {
             build(document);
             return;
         }
@@ -142,7 +135,7 @@ namespace kr::mapdoc {
             }
         }
         mirrorTerrain(document, change.terrain);
-        if (!insert(change.added)) {
+        if (!insert(document, change.added)) {
             build(document);
             return;
         }
@@ -169,6 +162,19 @@ namespace kr::mapdoc {
             return found != nullptr && found->type == unit->type && found->owner == unit->owner &&
                    world.eraseUnit(id);
         }
+        if (const auto* group = std::get_if<content::MissionGroup>(&entity)) {
+            if (group->members.empty()) {
+                return false;
+            }
+            const sim::Unit* leader = world.units().get(world.unitAt(group->members.front().tile));
+            if (leader == nullptr) {
+                return false;
+            }
+            const sim::EntityId<sim::Group> id = leader->group;
+            const sim::Group* found = world.groups().get(id);
+            return found != nullptr && found->owner == group->owner &&
+                   found->members.size() == group->members.size() && world.eraseGroup(id);
+        }
         const auto* field = std::get_if<content::MissionField>(&entity);
         if (field == nullptr) {
             return false;
@@ -178,8 +184,9 @@ namespace kr::mapdoc {
                world.eraseField(field->tile, document.map.terrain.objectAt(field->tile.x, field->tile.y));
     }
 
-    // Houses, then fields, then units, the order a build takes them in.
-    bool DisplayWorld::insert(const std::vector<Entity>& added) {
+    // Houses, then fields, then units and groups by creation order, then march orders, the order a build
+    // takes them in.
+    bool DisplayWorld::insert(const content::MapDocument& document, const std::vector<Entity>& added) {
         sim::World& world = *m_world;
         for (const Entity& entity : added) {
             const auto* house = std::get_if<content::MissionHouse>(&entity);
@@ -195,13 +202,47 @@ namespace kr::mapdoc {
                 return false;
             }
         }
+        std::vector<const content::MissionUnit*> units;
+        std::vector<const content::MissionGroup*> groups;
         for (const Entity& entity : added) {
-            const auto* unit = std::get_if<content::MissionUnit>(&entity);
-            if (unit != nullptr && world
-                                       .insertUnit(unit->type, unit->owner, unit->tile, unit->direction,
-                                                   unit->condition, unit->fishCount)
-                                       .empty()) {
-                return false;
+            if (const auto* unit = std::get_if<content::MissionUnit>(&entity)) {
+                units.push_back(unit);
+            } else if (const auto* group = std::get_if<content::MissionGroup>(&entity)) {
+                groups.push_back(group);
+            }
+        }
+        const auto byCommand = [](const auto* a, const auto* b) { return a->command < b->command; };
+        std::ranges::sort(units, byCommand);
+        std::ranges::sort(groups, byCommand);
+        std::vector<sim::EntityId<sim::Group>> groupIds;
+        auto unit = units.begin();
+        auto group = groups.begin();
+        while (unit != units.end() || group != groups.end()) {
+            if (group == groups.end() || (unit != units.end() && byCommand(*unit, *group))) {
+                const content::MissionUnit& next = **unit++;
+                if (world
+                        .insertUnit(next.type, next.owner, next.tile, next.direction, next.condition,
+                                    next.fishCount)
+                        .empty()) {
+                    return false;
+                }
+            } else {
+                const content::MissionGroup& next = **group++;
+                groupIds.push_back(
+                    world.insertGroup(next.owner, next.direction, next.unitsPerRow, next.members));
+                if (groupIds.back().empty()) {
+                    return false;
+                }
+            }
+        }
+        for (std::size_t i = 0; i < groups.size(); ++i) {
+            for (const content::MissionGroupOrder& order : document.map.groupOrders) {
+                if (order.group < document.map.groups.size() &&
+                    document.map.groups[order.group].command == groups[i]->command) {
+                    // An order the world refuses is left out, as a build leaves it out.
+                    static_cast<void>(world.orderGroupWalk(groupIds[i], order.tile, order.direction,
+                                                           sim::OrderSource::Mission));
+                }
             }
         }
         return true;

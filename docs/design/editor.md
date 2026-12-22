@@ -93,10 +93,10 @@ importer's placement effects, because it flattens a separate array in Remake uni
 looks, so the change would be a rewrite that risks every imported mission.
 
 **An edit changes only the entity it touches in the display world.** Adding, removing, moving and undoing insert or erase
-that one house, unit or field through `DisplayWorld::mirror`. `sim::World` has silent erase functions for it
-(`eraseHouse`, `eraseUnit`, `eraseField`), kept apart from what a match uses, so that no command or tick can reach
+that one house, unit, group or field through `DisplayWorld::mirror`. `sim::World` has silent erase functions for it
+(`eraseHouse`, `eraseUnit`, `eraseGroup`, `eraseField`), kept apart from what a match uses, so that no command or tick can reach
 them. The whole world is built with `content::buildWorld` when a map opens, in tests, where a rebuilt world is the
-reference for the edited one, and in the cases `mirror` cannot do in place: a group, a document the world could not take
+reference for the edited one, and in the cases `mirror` cannot do in place: a document the world could not take
 in completely, a refused entity. Rejected: rebuilding on every removal. Measured in release (`tests/mapdoc/rebuild_measure_test.cpp`, other builds on the
 machine) it takes 460 ms at 256x256 with 200 houses, 500 units and 1000 fields, 106 ms on the largest installed map and
 4.7 s at 1024, against 33 ms that an edit may take.
@@ -280,6 +280,26 @@ namespace kr::mapdoc {
     struct EraseTarget { EraseKind kind; std::size_t index; };
     EraseTarget eraseTargetAt(const content::MapDocument&, const sim::World& display, sim::TilePos);
     bool eraseAt(Stroke&, const sim::World& display, sim::TilePos);   // house, else field, else road
+
+    // units.hpp. A unit stands where its type can walk or swim, off every other unit and house plan. A new unit
+    // or group takes the next creation order. Citizens face south; citizens and animals start at
+    // UnitRules::startPermille of the maximum condition, a placed group at half of it.
+    bool canPlaceUnit(const content::MapDocument&, const sim::World& display, sim::UnitType, sim::TilePos);
+    bool placeCitizen(Stroke&, const sim::World& display, std::uint8_t player, sim::UnitType, sim::TilePos);
+    bool placeAnimal(Stroke&, const sim::World& display, sim::UnitType, sim::TilePos,
+                     std::int32_t fishAmount = 0);      // a shoal: 1..255
+    struct GroupSlot { sim::TilePos tile; std::optional<sim::TilePos> stands; bool free() const; };
+    // Count 1..200, columns 1..25. Only the leader's tile is required; another member whose formation tile is
+    // taken stands on the nearest free tile the leader can walk to, and one off the map or with no tile near is
+    // left out, as a match places a mission's group. Empty: the group cannot be placed there.
+    std::vector<GroupSlot> planGroup(const content::MapDocument&, const sim::World& display, sim::UnitType,
+                                     sim::TilePos origin, sim::Direction, std::int32_t count, std::int32_t columns);
+    bool placeGroup(Stroke&, const sim::World& display, std::uint8_t player, sim::UnitType, sim::TilePos origin,
+                    sim::Direction, std::int32_t count, std::int32_t columns);
+    enum class UnitTargetKind : std::uint8_t { Nothing, Unit, Group };
+    struct UnitTarget { UnitTargetKind kind; std::size_t index; };
+    UnitTarget unitTargetAt(const content::MapDocument&, sim::TilePos);
+    bool eraseUnitAt(Stroke&, sim::TilePos);            // a citizen or animal alone, a warrior with its group
 
     // Never ticked, saved or sent. Between rebuilds ids, unit slots and tree ages may differ from a loaded
     // match; read them for drawing and checks only. Releases every house type of every hand on each build.
