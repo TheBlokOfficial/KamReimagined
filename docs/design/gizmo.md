@@ -239,6 +239,10 @@ nothing:
   pink, apart from the yellow ground.
 - The match's box is the same widget.
 - Names, group titles and legends are own texts in English and Polish and follow the game's language.
+**Layers in the editor (C3b).** The editor's box offers only what helps to make a map, as one short list without groups:
+Grid, Height, Ground, Steepness, Deposits, Mine sites, People and Connected areas. The other layers (Wolves, Fish,
+Crabs, Roads only, Blocked corners, Reserved, Roads and digging, Fixed look) serve finding faults in the game and stay in
+the match's box behind `--gizmo`. Which host shows a layer is a property of the layer, not a list in the host.
 **Left for C3b in the box.** A legend's last row sits too close to the next checkbox; the Ground layer draws purple marks that
 its legend does not name; folding by a click on a heading was not tried with a mouse.
 
