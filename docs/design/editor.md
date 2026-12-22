@@ -377,8 +377,9 @@ included. They are computed with the brush code itself on the document, taken ba
 renderer as overriding tile looks, so the map, history and minimap stay as they are. The height brush shows its circle or
 square with a red dot on each vertex, fainter where it changes less; the tree brush shows its outline.
 
-The pointer's tile and height are written over the map's top left corner in the outlined font, while the pointer is
-over the map; the text takes no clicks. What Remake's pages
+Over the map's top left corner stand the map's name and under it `X: 12, Y: 7, Z: 40`, both in the grey font, as in
+Remake: the tile under the pointer, counted from 1, and the height of its nearest corner. Off the map the last values
+stay, and before the pointer first reaches the map only the name shows; the text takes no clicks. What Remake's pages
 look like, and what is worth taking from them: [editor-panels.md](../research/kam-remake/editor-panels.md).
 
 Selecting a placed house or unit opens the game's house or group panel (`housePanelModel`, `groupPanelModel` with the
@@ -425,7 +426,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 The developer keys of a match are F5 to F12, so the editor's 1 to 8 and F3 meet none of them.
 
 Quit, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)); Close offers
-Discard changes or Cancel.
+Close editor or Go back on the match's page for leaving.
 
 **Save** (Ctrl+S or the Menu page; Ctrl+S and Ctrl+T work from any page) writes in place only a map in our format. A new
 map or a Remake map asks for a name and becomes a new folder in `Maps`; a name that `Maps` or `MapsMP` already has is

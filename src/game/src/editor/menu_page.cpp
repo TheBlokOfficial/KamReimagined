@@ -1,6 +1,9 @@
 #include "menu_page.hpp"
 
+#include "../quit_page.hpp"
+
 #include <kr/data/own_texts.hpp>
+#include <kr/game/panel_layout.hpp>
 
 #include <string>
 
@@ -8,18 +11,13 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kCloseText = 172;  // "Close": short enough for the button in every language
-        constexpr std::uint32_t kSaveText = 343;   // "Save"
-        constexpr std::uint32_t kCancelText = 551; // "Cancel"
+        constexpr std::uint32_t kCloseText = 172; // "Close": short enough for the button in every language
+        constexpr std::uint32_t kSaveText = 343;  // "Save"
         constexpr int kSaveY = 0;
         constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
         constexpr int kQuitY = kTryY + ui::kSidePageButtonStep + ui::kSidePageButtonHeight; // apart
         constexpr int kStatusY = kQuitY + ui::kSidePageButtonStep + ui::kSidePageGap;
         constexpr int kStatusHeight = 5 * ui::kSidePageLabelHeight;
-        // The question before leaving: what would be lost, then the answers.
-        constexpr int kQuestionHeight = 3 * ui::kSidePageLabelHeight;
-        constexpr int kDiscardY = kQuestionHeight + ui::kSidePageGap;
-        constexpr int kStayY = kDiscardY + ui::kSidePageButtonStep;
 
     }
 
@@ -43,8 +41,11 @@ namespace kr::game {
         m_quit = addButton(kQuitY, kCloseText);
         m_statusLabel = addLine(kStatusY, kStatusHeight, {}, ui::FontId::Grey);
         m_main = {m_save, m_try, m_quit};
-        m_confirm = {addLine(0, kQuestionHeight, texts.text(data::kTextEditorUnsaved), ui::FontId::Grey),
-                     addButton(kDiscardY, data::kTextEditorDiscard), addButton(kStayY, kCancelText)};
+        // As far under the tabs as the match's page is under its own.
+        constexpr int kQuitPageY = kGroupPageOffsetY - kTabOffsetY - kPlainContentStep;
+        m_quitRoot = tree.addPanel({0, kQuitPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
+        m_confirm = addQuitPage(tree, m_quitRoot, texts.text(data::kTextEditorUnsaved),
+                                texts.text(data::kTextEditorDiscard), texts.text(kMenuGoBackText));
     }
 
     void EditorMenuPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
@@ -59,9 +60,9 @@ namespace kr::game {
                 continue;
             }
             if (m_confirmingQuit) {
-                if (click.control == m_confirm[1]) {
+                if (click.control == m_confirm.yes) {
                     m_request = EditorRequest{.kind = EditorRequest::Kind::Quit};
-                } else if (click.control == m_confirm[2]) {
+                } else if (click.control == m_confirm.back) {
                     m_confirmingQuit = false;
                 }
             } else if (click.control == m_save) {
@@ -105,9 +106,8 @@ namespace kr::game {
         for (const ui::ControlId id : m_main) {
             tree.control(id).visible = main;
         }
-        for (const ui::ControlId id : m_confirm) {
-            tree.control(id).visible = m_confirmingQuit;
-        }
+        tree.control(m_quitRoot).visible = m_confirmingQuit;
+        tree.control(m_title).visible = !m_confirmingQuit;
         tree.control(m_statusLabel).visible = main;
         tree.control(m_statusLabel).text = m_status;
         tree.control(m_title).text = m_entry.isOpen() ? m_entryTitle : m_titleText;

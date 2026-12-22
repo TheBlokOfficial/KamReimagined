@@ -678,7 +678,6 @@ namespace kr::game {
         // The menu pages are made before the overlay and the popup, so those draw over them.
         ui::ControlId m_menuRoot = ui::kNoControl;
         ui::ControlId m_quitRoot = ui::kNoControl;
-        ui::ControlId m_quitAsk = ui::kNoControl;
         ui::ControlId m_quitYes = ui::kNoControl;
         ui::ControlId m_quitBack = ui::kNoControl;
         ui::ControlId m_quitToEditor = ui::kNoControl;

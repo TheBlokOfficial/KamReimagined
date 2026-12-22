@@ -202,8 +202,8 @@ namespace kr::game {
 
         ui::Control& start = tree.control(m_start);
         start.down = m_picking;
-        start.hint = settings.start ? filled(filled(m_startAt, "%d", std::to_string(settings.start->x)), "%d",
-                                             std::to_string(settings.start->y))
+        start.hint = settings.start ? filled(filled(m_startAt, "%d", std::to_string(settings.start->x + 1)),
+                                             "%d", std::to_string(settings.start->y + 1))
                                     : std::string{};
         ui::Control& remove = tree.control(m_remove);
         remove.enabled = count > 1;

@@ -138,16 +138,12 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             }
         }
 
-        // Titles a page sets while it runs, and the lines of the column's foot.
+        // Titles a page sets while it runs, and the button of the column's foot.
         namespace data = kr::data;
         for (const std::uint32_t title : {data::kTextEditorTitleGround, data::kTextEditorTitleHeight,
                                           data::kTextEditorTitleObjects, data::kTextEditorTitlePlayer}) {
             INFO("title " << texts.text(title));
             CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
-        }
-        for (const std::uint32_t line : {data::kTextEditorNotSaved, data::kTextEditorIsSaved}) {
-            INFO("line " << texts.text(line));
-            CHECK(fonts.size(FontId::Grey, texts.text(line), 0, false).width <= kr::ui::kSidePageWidth);
         }
         INFO("try " << texts.text(data::kTextEditorTry));
         CHECK(fonts.size(FontId::Metal, texts.text(data::kTextEditorTry), 0, false).width <=

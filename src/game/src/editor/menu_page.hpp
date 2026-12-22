@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../quit_page.hpp"
 #include "editor_context.hpp"
 #include "editor_page.hpp"
 #include "name_entry.hpp"
@@ -64,7 +65,8 @@ namespace kr::game {
         ui::ControlId m_try = ui::kNoControl;
         ui::ControlId m_quit = ui::kNoControl;
         ui::ControlId m_statusLabel = ui::kNoControl;
-        std::array<ui::ControlId, 3> m_confirm{}; // the question and its two answers
+        ui::ControlId m_quitRoot = ui::kNoControl; // holds m_confirm
+        QuitPage m_confirm;
         std::string m_status;
         bool m_confirmingQuit = false;
         std::optional<EditorRequest> m_request;

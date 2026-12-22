@@ -29,13 +29,11 @@ namespace kr::game {
         constexpr std::int32_t kUndoSprite = 23;
         constexpr std::int32_t kRedoSprite = 24;
 
-        // The foot, from the window's bottom: a row of buttons on the tabs' grid, the button that tries the
-        // map, the map's name and whether it is saved.
-        constexpr int kFootHeight = 118;
+        // The foot, from the window's bottom: a row of buttons on the tabs' grid and the button that tries
+        // the map, which keeps the panel's side margin below it too.
         constexpr int kTryY = 40;
         constexpr int kTryHeight = 30;
-        constexpr int kFootNameY = kFootHeight - 40;
-        constexpr int kFootStateY = kFootHeight - 22;
+        constexpr int kFootHeight = kTryY + kTryHeight + kGroupPageX;
 
         ui::Box footButton(int column) {
             ui::Box box = tabInRow(column);
@@ -47,11 +45,6 @@ namespace kr::game {
             const ui::ControlId panel = tree.addPanel({});
             tree.control(panel).screenStone = true;
             return panel;
-        }
-
-        ui::ControlId addFootLine(ui::UiTree& tree, int y, ui::ControlId foot) {
-            return tree.addLabel({kGroupPageX, y, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
-                                 ui::FontId::Grey, foot, ui::TextAlign::Center);
         }
 
     }
@@ -66,11 +59,8 @@ namespace kr::game {
           m_checks(tree, m_foot, footButton(3), context), m_layers(tree, m_foot, footButton(2), context),
           m_try(tree.addGameButton({kGroupPageX, kTryY, ui::kSidePageWidth, kTryHeight},
                                    context.ui.texts().text(data::kTextEditorTry), m_foot)),
-          m_mapName(addFootLine(tree, kFootNameY, m_foot)),
-          m_saveState(addFootLine(tree, kFootStateY, m_foot)), m_minimap(tree, m_backdrop.minimap, context),
-          m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()),
-          m_unsavedText(context.ui.texts().text(data::kTextEditorNotSaved)),
-          m_savedText(context.ui.texts().text(data::kTextEditorIsSaved)) {
+          m_minimap(tree, m_backdrop.minimap, context),
+          m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()) {
         for (int i = 0; i < kEditorTabCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
             ui::Box box = tabInRow(i);
@@ -82,9 +72,6 @@ namespace kr::game {
         tree.control(m_redo).hint = context.ui.texts().text(kRedoText);
         tree.control(m_try).hint = context.ui.texts().text(data::kTextEditorTry);
         tree.control(m_backdrop.swords).visible = false;
-        // A name too long for the column is cut at its edge.
-        tree.control(m_mapName).wrap = true;
-        tree.control(m_mapName).maxLines = 1;
     }
 
     void SideColumn::show(ui::UiTree& tree, bool shown) {
@@ -185,12 +172,7 @@ namespace kr::game {
         }
         tree.control(m_undo).enabled = session.document.canUndo();
         tree.control(m_redo).enabled = session.document.canRedo();
-        const sim::TerrainView terrain = session.display.world().terrainView();
-        tree.control(m_mapName).text =
-            session.mapPath.empty() ? std::to_string(terrain.width) + " x " + std::to_string(terrain.height)
-                                    : session.mapPath.stem().string();
-        tree.control(m_saveState).text =
-            session.mapPath.empty() || session.document.unsaved() ? m_unsavedText : m_savedText;
+
         m_selector.refresh(tree, session);
         m_checks.refresh(tree, session);
         m_layers.refresh(tree, session);

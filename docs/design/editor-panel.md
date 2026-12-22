@@ -43,7 +43,7 @@ active, so it never sits on a page that replaces the tool.
 | Count of [map problems](editor.md#map-problems), opens the list (F3) | readout + action | M | yes | foot |
 | Try (Ctrl+T) | action | M | from any page | foot; also on Menu |
 | Save (Ctrl+S), save as, new, open, settings, close | actions | L | no | Menu tab |
-| Map name, unsaved mark | readout | M | yes | foot |
+| Map name | readout | M | yes | over the map |
 | Terrain, Town, Players, Menu; later Generator | pages | M | - | tabs |
 | Kind, Height, Deposit, Tree, Object | tools | H | - | Terrain sub-tabs |
 | Size, shape; slope, speed, mode, level | options | H | yes | tool's page |
@@ -184,7 +184,7 @@ TODO: the control for the default human has no place yet.
 ### Menu and pages without a tab
 
 **Menu:** buttons 180x30, step 36: Nowa mapa, Otwórz, Zapisz, Zapisz jako, Wypróbuj, Ustawienia; "Zamknij" apart by a
-further 30. The map name is in the foot and is not repeated.
+further 30. The map name is over the map and is not repeated.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title. Not laid out here.
@@ -195,17 +195,15 @@ Anchored to the bottom of the window.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
-| Undo, Redo, Layers, Problems | 9, 55, 101, 147 | H-118 | 42x36 | stone on the tabs' grid, GUI sprites 23, 24, 382, 54 |
-| "Test mapy" | 9 | H-78 | 180x30 | stone, Metal |
+| Undo, Redo, Layers, Problems | 9, 55, 101, 147 | H-79 | 42x36 | stone on the tabs' grid, GUI sprites 23, 24, 382, 54 |
+| "Test mapy" | 9 | H-39 | 180x30 | stone, Metal |
 | Layers count, problem count (Mini; white, orange) | ends 4 px inside the button's right edge | button y+25 | plate (text+3)x9 | black 70 % plate under the number |
-| Map name (Grey, centred) | 9 | H-40 | 180x16 | |
-| "Niezapisana," white and "1 błąd" orange | 9 | H-22 | 180x16 | |
 
 The Layers button is pressed while layers are on. The box it opens over the map is black at 57 %, and everything in it is
 flat, the closing X included.
 
-**The lowest y a page may use is H-118, panel y 650 at height 768.** The Town page's house grid must fit above it: with
-three rows of players (T = 267) the content of a page with sub-tabs starts at 371 and has 279 px.
+**The lowest y a page may use is H-79, panel y 689 at height 768.** The Town page's house grid must fit above it: with
+three rows of players (T = 267) the content of a page with sub-tabs starts at 371 and has 318 px.
 
 ## Icons
 
@@ -221,8 +219,8 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - The Units page does not fit at window height 768.
-- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Painting, Height and Players pages into
-  the foot at 768; with 17 to 24 players the Painting page's last row reaches 17 px into it.
+- With 25 to 27 players (an opened map only) a fourth row of squares pushes the Houses page 15 px and the Painting page
+  1 px into the foot at 768; up to 24 players every page fits.
 - Not yet seen in a picture: hover, hint bar, 25 to 27 players, and the Units, Objects and Menu pages.
 
 ## Rejected

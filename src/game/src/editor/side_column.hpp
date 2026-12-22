@@ -21,8 +21,8 @@
 namespace kr::game {
 
     // The editor's left panel: a match's stone and minimap without the swords, the row of players, four tabs
-    // and a page under them, the foot with undo, redo, layers, problems, try and the map's name, and the
-    // anchor of the box that floats over the map.
+    // and a page under them, the foot with undo, redo, layers, problems and try, and the anchor of the box
+    // that floats over the map.
     class SideColumn {
     public:
         // Adds its controls to `tree`, over what is there.
@@ -85,12 +85,8 @@ namespace kr::game {
         CheckView m_checks;
         Layers m_layers;
         ui::ControlId m_try = ui::kNoControl;
-        ui::ControlId m_mapName = ui::kNoControl;
-        ui::ControlId m_saveState = ui::kNoControl;
         MinimapView m_minimap;
         PageSwitch m_pages;
-        std::string m_unsavedText;
-        std::string m_savedText;
         bool m_shown = true;
     };
 
