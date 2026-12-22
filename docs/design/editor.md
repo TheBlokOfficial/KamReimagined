@@ -507,6 +507,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 |---|---|---|---|---|---|
 | S2a | The left column with tabs, pages without a tab and `EditorPage` / `MapTool`; the [fixed strip](#panel) with Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `ed/side_column.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 700/350 | F3a |
 | S2b | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/try_map.cpp` | 500/250 | S2a |
+| S2c | Close the loop: saving over a map never loses the earlier save, the slow copy test of the installed maps, documents | content, mapdoc | `kr_map.cpp`, tests | 400/150 | S2b |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
 | A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
 | A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
@@ -520,6 +521,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | C2 | Validation and counters: counts per player for the Deposit and Tree controls and the Players page, the problem count, the validation list page, F3 | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 500/350 | S2a, B3 |
 | C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4, A4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |
+| C4 | The look of the left column: two or three variants built from original sprites for the owner to choose from, above all the frame and spacing of the fixed strip | game | `ed/side_column.cpp`, pages | 400/300 | C3b, A1 |
 
 **Notes for the next slices.**
 
