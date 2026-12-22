@@ -171,7 +171,7 @@ namespace kr::mapdoc {
     };
 
     // One undoable step.
-    struct VertexState { std::uint8_t height, kind, ground, target; };   // ground, target: added by A3
+    struct VertexState { std::uint8_t height, kind, ground, target; };   // ground, target: added by A1
     struct VertexChange { std::uint32_t vertex; VertexState before, after; };
     struct TileState {
         std::uint8_t object, overlay, lock, tileBase, mineSite, deposit;
@@ -489,9 +489,9 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S2a | The left column with tabs, pages without a tab and `EditorPage` / `MapTool`; the [fixed strip](#panel) with Undo and Redo working; the anchor for the box over the map with its pointer rule; the tool and page rule; stubs for tracks A to C | game, mapdoc | `editor_screen.{hpp,cpp}`, `ed/side_column.cpp`, `ed/{map_tool,editor_page}.hpp`, stubs | 700/350 | F3a |
 | S2b | Save under a new name, guard for shipped and Remake maps, scratch copy, `PlayMap`, return with document and camera | game, mapdoc | `editor_screen.{hpp,cpp}`, `shell.cpp`, `ed/try_map.cpp` | 500/250 | S2a |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
-| A1 | Kind brush with mine sites | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 600/300 | S2a |
-| A2 | Height brushes | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
-| A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; `ground` and `target` in the stroke and in the kind and height brushes, erasing a mountain; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
+| A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
+| A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
+| A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
 | B1 | Place houses, roads, fields; erased pictures | mapdoc, game, render | `mapdoc/src/place.cpp`, `ed/town_page.cpp`, `terrain_appearance.cpp` | 750/400 | S2a, S3, B3 |

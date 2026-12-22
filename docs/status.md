@@ -50,9 +50,9 @@ F5 (zapis i `sim`) dostaje mapę przed startem.
 |---|---|---|:---:|:---:|:---:|:---:|
 | S2a | Edytor: szkielet | Lewa kolumna: stały pasek, zakładki, puste strony pod dalsze plasterki | 700/350 | w toku | 213 | |
 | S2b | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; po S2a | 500/250 | | | |
-| F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95 | 700/400 | | | |
+| F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95 | 700/400 | w toku | 213 | |
 | F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany | 500/200 | w toku | 213 | |
-| A1 | Edytor: teren | Pędzel rodzajów terenu; po S2a | 600/300 | | | |
+| A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem; po S2a i F5 | 650/380 | | | |
 | B3 | Edytor: baza i gracze | Strona graczy: miejsca, drużyny, kolory, starty; po S2a | 400/300 | | | |
 | C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis; po S2b | 650/480 | | | |
 | F8 | Format mapy | Mapa z Remake zapisana jako nasza kopia; po F5 | 300/200 | | | |
