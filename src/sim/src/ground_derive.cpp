@@ -1,9 +1,13 @@
+#include "dig_ground.hpp"
+
 #include <kr/sim/ground_derive.hpp>
 #include <kr/sim/stone_dig.hpp>
+#include <kr/sim/terrain_flatten.hpp>
 #include <kr/sim/terrain_state.hpp>
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace kr::sim {
@@ -26,6 +30,46 @@ namespace kr::sim {
 
         constexpr std::array<TilePos, 4> kCorners{{{0, 0}, {1, 0}, {0, 1}, {1, 1}}};
 
+        // The ground of the tile south of `tile`, Grass when there is none.
+        [[nodiscard]] TerrainKind groundSouthOf(const Terrain& terrain, TilePos tile) noexcept {
+            const TilePos south{tile.x, tile.y + 1};
+            if (!terrain.containsTile(south.x, south.y)) {
+                return TerrainKind::Grass;
+            }
+            return stoneGroundOfCorners(
+                terrain.kindAt(south.x, south.y + 1), terrain.kindAt(south.x + 1, south.y + 1),
+                terrain.kindAt(south.x, south.y), terrain.kindAt(south.x + 1, south.y));
+        }
+
+        // Mines one unit of stone the way KaM Remake shapes a quarried mountain: a spent tile takes the
+        // ground south of it and every unit flattens the tile. That is the shape the maps were made for, so
+        // it is what their mountains are taken to stand on. False when the tile holds no stone.
+        bool quarryOnce(TerrainState& state, TilePos tile) {
+            const Terrain& terrain = state.terrain();
+            const std::optional<data::Deposit> deposit = decodeDeposit(terrain.depositAt(tile.x, tile.y));
+            if (!deposit || deposit->resource != data::DepositResource::Stone) {
+                return false;
+            }
+            if (deposit->stage > 1) {
+                data::Deposit lowered = *deposit;
+                --lowered.stage;
+                state.setDeposit(tile.x, tile.y, encodeDeposit(lowered));
+            } else {
+                const TerrainKind ground = groundSouthOf(terrain, tile);
+                state.setDeposit(tile.x, tile.y, kDepositNone);
+                for (const TilePos corner : kCorners) {
+                    const std::int32_t x = tile.x + corner.x;
+                    const std::int32_t y = tile.y + corner.y;
+                    // Written as Stone rather than kept: maps imported from KaM Remake can store another kind
+                    // at a stone deposit's corner (editor kinds drift from the tiles), which would show
+                    // there.
+                    state.setKind(x, y, stoneUnitsAt(terrain, x, y) > 0 ? TerrainKind::Stone : ground);
+                }
+            }
+            flattenTile(state, tile, true);
+            return true;
+        }
+
     }
 
     void deriveGround(Terrain& terrain, const PassabilityRules& rules) {
@@ -45,11 +89,7 @@ namespace kr::sim {
         // Up to four tiles share a vertex and the one spent last decides it, so the order is fixed.
         for (std::int32_t y = terrain.height() - 1; y >= 0; --y) {
             for (std::int32_t x = 0; x < terrain.width(); ++x) {
-                const auto deposit = decodeDeposit(terrain.depositAt(x, y));
-                if (!deposit || deposit->resource != data::DepositResource::Stone) {
-                    continue;
-                }
-                while (digStone(scratch, {x, y})) {
+                while (quarryOnce(scratch, {x, y})) {
                     scratch.clearJournals();
                 }
             }

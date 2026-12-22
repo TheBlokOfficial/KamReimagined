@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "description": "A stonemason mines out two adjacent stone tiles raised above the grass around them (tile 128, stage 1). The vertex they share sinks with every hit and ends at the height the ground under the mountain has, and the last hit leaves grass.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "B": { "tile": 128, "height": 20 }, "h": { "tile": "grass", "height": 20 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".........BBh........",
+      ".........hhh........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "saveAt": [300],
+  "expect": [
+    { "at": 0, "tile": [10, 4], "deposit": "stone:1", "seenHeight": 34 },
+    { "at": 300, "tile": [9, 4], "deposit": "none", "seenHeight": 26, "kind": "tkGrass" },
+    { "at": 300, "tile": [10, 4], "deposit": "stone:1", "seenHeight": 27, "kind": "tkStone" },
+    { "at": 1200, "tile": [10, 4], "deposit": "none", "seenHeight": 20, "kind": "tkGrass" },
+    { "at": 1200, "tile": [9, 4], "seenHeight": 26 }
+  ]
+}

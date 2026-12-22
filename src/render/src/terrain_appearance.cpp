@@ -476,15 +476,15 @@ namespace kr::render {
                     return saved.looks[index];
                 }
             }
-            // The last stone piece takes its ground from the tile below.
-            // Sim's rule for the ground left after it, so the last piece and the exhausted tile agree.
+            // The last stone piece lies on the ground its tile is left with, so the piece and the spent tile
+            // agree.
             std::optional<std::uint8_t> ground;
-            if (deposit->resource == data::DepositResource::Stone && deposit->stage == 1 &&
-                y + 1 < view.height) {
-                const std::array<std::uint8_t, 4> below = cornerKinds(view, x, y + 1); // TL, TR, BR, BL
+            if (deposit->resource == data::DepositResource::Stone && deposit->stage == 1) {
+                const auto under = [&view](std::int32_t vx, std::int32_t vy) noexcept {
+                    return static_cast<sim::TerrainKind>(view.ground[view.vertexIndex(vx, vy)]);
+                };
                 ground = static_cast<std::uint8_t>(sim::stoneGroundOfCorners(
-                    static_cast<sim::TerrainKind>(below[3]), static_cast<sim::TerrainKind>(below[2]),
-                    static_cast<sim::TerrainKind>(below[0]), static_cast<sim::TerrainKind>(below[1])));
+                    under(x, y + 1), under(x + 1, y + 1), under(x, y), under(x + 1, y)));
             }
             // Own salt per deposit state, so the pick is independent of the corner-based hash of the tile.
             const std::uint64_t salt = (static_cast<std::uint64_t>(deposit->resource) * 8U +

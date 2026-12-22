@@ -1,16 +1,15 @@
+#include "dig_ground.hpp"
+
 #include <kr/sim/ore_dig.hpp>
 #include <kr/sim/terrain_state.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <optional>
 
 namespace kr::sim {
 
     namespace {
-
-        constexpr std::array<TilePos, 4> kCorners{{{0, 0}, {1, 0}, {0, 1}, {1, 1}}};
 
         [[nodiscard]] std::optional<data::Deposit> oreAt(const Terrain& terrain, std::int32_t x,
                                                          std::int32_t y, data::DepositResource ore) noexcept {
@@ -36,7 +35,7 @@ namespace kr::sim {
                 if (!deposit || deposit->stage < best) {
                     continue;
                 }
-                // D2: a poorer stage counts only farther in from the unclipped rect's edge (stage 1 by 2
+                // A poorer stage counts only farther in from the unclipped rect's edge (stage 1 by 2
                 // tiles, stage 2 by 1).
                 const std::int32_t margin = std::max(0, 3 - deposit->stage);
                 if (x < x0 + margin || x > x1 - margin || y < y0 + margin || y > y1 - margin) {
@@ -70,11 +69,7 @@ namespace kr::sim {
             state.setDeposit(tile.x, tile.y, encodeDeposit({.resource = ore, .stage = 0, .exhausted = true}));
         } else {
             state.setDeposit(tile.x, tile.y, kDepositNone);
-            for (const TilePos corner : kCorners) {
-                const std::int32_t x = tile.x + corner.x;
-                const std::int32_t y = tile.y + corner.y;
-                state.setKind(x, y, TerrainKind::Dirt);
-            }
+            uncoverGround(state, tile);
         }
         return true;
     }

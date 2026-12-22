@@ -194,10 +194,16 @@ namespace kr::sim {
     }
 
     std::optional<std::int32_t> World::routeLength100(TilePos from, TilePos to, RouteMode mode) {
-        const RouteQuery query{.from = from,
-                               .goal = RouteGoal{.target = to},
-                               .passability =
-                                   mode == RouteMode::Free ? Passability::Walk : Passability::WalkRoad};
+        RouteQuery query{.from = from,
+                         .goal = RouteGoal{.target = to},
+                         .passability = mode == RouteMode::Free ? Passability::Walk : Passability::WalkRoad};
+        // A carrier left on a tile it cannot walk still has a way to its offer, as planRoute gives it.
+        std::optional<TileMask> own;
+        if (mode == RouteMode::Free && terrain().containsTile(from.x, from.y) &&
+            !m_terrainState.passability().passable(from.x, from.y, Passability::Walk)) {
+            own = TileMask{.origin = from, .width = 1, .height = 1, .tiles = {1}};
+            query.extraWalk = &*own;
+        }
         const std::optional<Route> route = m_pathfinder.findRoute(pathView(), query);
         if (!route) {
             return std::nullopt;
@@ -233,8 +239,7 @@ namespace kr::sim {
             return std::nullopt;
         }
         const Passability passability = passabilityOf(unit->type);
-        const AreaId area =
-            m_terrainState.passability().walkConnectAt(unit->next.x, unit->next.y, passability);
+        const AreaId area = standArea(unit->next, passability);
         const auto suits = [&](TilePos tile) {
             const std::uint32_t occupant = m_occupancy.occupantAt(tile);
             return m_terrainState.passability().passable(tile.x, tile.y, passability) &&
@@ -244,6 +249,24 @@ namespace kr::sim {
         return findPlace(target, terrain().width(), terrain().height(), suits,
                          m_unitDefinitions.walk.closestTileDepth)
             .value_or(unit->next);
+    }
+
+    AreaId World::standArea(TilePos tile, Passability passability) const noexcept {
+        const PassabilityCache& map = m_terrainState.passability();
+        if (!terrain().containsTile(tile.x, tile.y) || terrain().lockAt(tile.x, tile.y) == TileLock::House) {
+            return kNoArea;
+        }
+        if (map.passable(tile.x, tile.y, passability)) {
+            return map.walkConnectAt(tile.x, tile.y, passability);
+        }
+        for (std::uint8_t d = 0; d < kDirectionCount; ++d) {
+            const TilePos next = neighbour(tile, static_cast<Direction>(d));
+            if (terrain().containsTile(next.x, next.y) && map.passable(next.x, next.y, passability) &&
+                map.canStepDiagonal(tile, next)) {
+                return map.walkConnectAt(next.x, next.y, passability);
+            }
+        }
+        return kNoArea;
     }
 
     // data::UnitPassability and Passability list tpWalk, tpWolf, tpFish, tpCrab in the same order.

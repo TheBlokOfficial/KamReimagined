@@ -54,6 +54,9 @@ namespace kr::content {
                       static_cast<int>(ScenarioOverlay::WineSoil));
         static_assert(static_cast<int>(sim::TileLock::FieldWork) ==
                       static_cast<int>(ScenarioLock::FieldWork));
+        static_assert(sim::kMineSiteIron == static_cast<int>(ScenarioMineSite::Iron) &&
+                      sim::kMineSiteGold == static_cast<int>(ScenarioMineSite::Gold) &&
+                      sim::kMineSiteMask == static_cast<int>(ScenarioMineSite::Both));
         static_assert(static_cast<int>(sim::FieldKind::Wine) + 1 == static_cast<int>(ScenarioField::Wine));
         static_assert(static_cast<int>(sim::BuildState::Done) + 1 ==
                       static_cast<int>(ScenarioHouseState::Done));
@@ -71,6 +74,7 @@ namespace kr::content {
                                                                 "dig4", "road", "wineSoil"};
         constexpr std::array<std::string_view, 6> kLockNames{"none",   "house",    "fenced",
                                                              "digged", "roadWork", "fieldWork"};
+        constexpr std::array<std::string_view, 4> kMineSiteNames{"none", "iron", "gold", "both"};
         constexpr std::array<std::string_view, 4> kDepositNames{"stone", "coal", "iron", "gold"};
         constexpr std::array<std::string_view, 3> kFieldNames{"none", "corn", "wine"};
         constexpr std::array<std::string_view, 5> kHouseStateNames{"none", "fenced", "wood", "stone", "done"};
@@ -1201,6 +1205,11 @@ namespace kr::content {
              [](C& c) {
                  tileName<&TE::lock, kLockNames>(
                      c, "lock", static_cast<std::size_t>(c.world.terrain().lockAt(c.tile.x, c.tile.y)));
+             }},
+            {"mineSite", kTile, parseName<t, &TE::mineSite, kMineSiteNames>,
+             [](C& c) {
+                 tileName<&TE::mineSite, kMineSiteNames>(
+                     c, "mineSite", static_cast<std::size_t>(c.world.terrain().mineSiteAt(c.tile.x, c.tile.y)));
              }},
             {"passable", kTile, parsePassable,
              [](C& c) {

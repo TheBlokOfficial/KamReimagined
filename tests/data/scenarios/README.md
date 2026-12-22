@@ -409,6 +409,7 @@ Dom ze zleceń planu nie ma `id` w scenariuszu, więc jego stan budowy czyta si�
 | `kind` | nazwa rodzaju terenu, np. `tkStone` | rodzaj terenu lewego górnego wierzchołka kafla (nazwy z `terrain_kinds.json`; nieznana nazwa jest błędem wczytania sceny, nie parsera) |
 | `overlay` | `none`, `dig1`–`dig4`, `road`, `wineSoil` | nakładka kafla (kopanie, droga, zaorana ziemia winnicy przed polem) |
 | `lock` | `none`, `house`, `fenced`, `digged`, `roadWork`, `fieldWork` | blokada kafla |
+| `mineSite` | `none`, `iron`, `gold`, `both` | pod jaką kopalnię nadaje się kafel (bity miejsc pod kopalnie) |
 | `field` | `none`, `corn`, `wine` | pole na kaflu (`none`: brak pola) |
 | `passable` | obiekt `{"walk" \| "wolf" \| "fish" \| "crab": true / false}`, co najmniej jeden klucz | przechodniość kafla dla danego rodzaju ruchu (`World::passability().passable`); pamięć podręczna nadąża za zmianą terenu i pól w ticku na jego końcu, a pola i teren ze scenariusza liczą się już od ticku 0 |
 | `fieldStage` | liczba 0–255 | etap pola; kafel bez pola jest błędem |

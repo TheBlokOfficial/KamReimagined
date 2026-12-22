@@ -215,7 +215,7 @@ namespace kr::sim {
     // W1, W2, W5: a full scan of the houses by slot, so a tie goes to the lower slot.
     void World::seekHome(EntityId<Unit> id, Unit& unit, GoHomeTask& task) {
         const Passability passability = passabilityOf(unit.type);
-        const AreaId area = m_terrainState.passability().walkConnectAt(unit.tile.x, unit.tile.y, passability);
+        const AreaId area = standArea(unit.tile, passability);
         EntityId<House> best;
         bool bestBarracks = false;
         std::int64_t bestDistance = std::numeric_limits<std::int64_t>::max();
@@ -281,7 +281,7 @@ namespace kr::sim {
         }
         // Logistics R1, R3, R4: by road, on foot to the road or for a door off any road.
         const Passability passability = passabilityOf(unit.type);
-        const AreaId area = m_terrainState.passability().walkConnectAt(unit.tile.x, unit.tile.y, passability);
+        const AreaId area = standArea(unit.tile, passability);
         if (area != kNoArea && terrain().containsTile(door.x, door.y) &&
             m_terrainState.passability().walkConnectAt(door.x, door.y, passability) == area &&
             walkUnitTo(id, RouteGoal{.target = door}, RouteMode::RoadLeadIn)) {

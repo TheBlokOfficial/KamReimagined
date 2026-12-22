@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "description": "A quarry with one stone tile and a militiaman beside the tile the stonemason works from. The test raises a vertex under both once the stonemason stands there.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "B": { "tile": 128 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "..........B.........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "quarry", "type": "quarry", "owner": 0, "at": [9, 10] } ],
+  "units": [ { "id": "mason", "type": "stonemason", "owner": 0, "at": [9, 12] } ],
+  "groups": [ { "id": "guard", "type": "militia", "owner": 0, "at": [9, 6], "count": 1, "columns": 1, "facing": "S" } ]
+}

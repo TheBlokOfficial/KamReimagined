@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "A miner digs the last stage of a coal tile (tile 152, stage 1) with iron-minable tiles (tile 168) beside it. The coal leaves the tile and the ground shows, and an iron mine can still be placed on the neighbours.",
+  "seed": 1,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "B": { "tile": 152 }, "M": { "tile": 168 } },
+    "rows": [
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      ".......M............",
+      "......MBM...........",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "....................",
+      "...................."
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "houses": [ { "id": "mine", "type": "coal_mine", "owner": 0, "at": [10, 10] } ],
+  "units": [ { "id": "miner", "type": "miner", "owner": 0, "at": [9, 11] } ],
+  "expect": [
+    { "at": 0, "tile": [7, 11], "deposit": "coal:1" },
+    { "at": 0, "tile": [6, 11], "mineSite": "iron" },
+    { "at": 0, "tile": [8, 11], "mineSite": "iron" },
+    { "at": 0, "tile": [7, 10], "mineSite": "iron" },
+    { "by": 500, "tile": [7, 11], "deposit": "none" },
+    { "at": 600, "tile": [6, 11], "mineSite": "iron" },
+    { "at": 600, "tile": [8, 11], "mineSite": "iron" },
+    { "at": 600, "tile": [7, 10], "mineSite": "iron" }
+  ]
+}

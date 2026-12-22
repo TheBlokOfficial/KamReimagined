@@ -116,15 +116,6 @@ namespace kr::sim {
                        ? m_terrainState.passability().walkConnectAt(tile.x, tile.y, Passability::Walk)
                        : kNoArea;
         };
-        // A unit left on a tile it cannot walk (a digger that gave up stands on its Digged tile) routes off
-        // it (unit_walk.cpp planRoute), so it reaches what its first walkable neighbour reaches.
-        const auto standArea = [&](TilePos tile) {
-            AreaId area = walkArea(tile);
-            for (std::uint8_t d = 0; area == kNoArea && d < kDirectionCount; ++d) {
-                area = walkArea(neighbour(tile, static_cast<Direction>(d)));
-            }
-            return area;
-        };
         // A3: no job means nothing to do; skip the unit scan.
         const auto isRepairJob = [](const House& house) {
             return house.buildState == BuildState::Done && house.repair && house.damage > 0;
@@ -149,7 +140,8 @@ namespace kr::sim {
             if (isFreeBuilder(unit) && isStanding(unit) && !sendToEat(id, unit)) {
                 const TilePos tile =
                     unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
-                idle.push_back({.id = id, .hand = unit.owner, .tile = tile, .area = standArea(tile)});
+                idle.push_back(
+                    {.id = id, .hand = unit.owner, .tile = tile, .area = standArea(tile, Passability::Walk)});
             }
             const auto* task = std::get_if<BuildTask>(&unit.task);
             if (task != nullptr && !task->site.empty() && task->site.slot < siteBuilders.size()) {

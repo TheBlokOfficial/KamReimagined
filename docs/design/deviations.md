@@ -189,7 +189,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d32"></a>
 - **#32 Nadrabianie po przycięciu:** najwyżej 0,5 s czasu gry na klatkę, reszta przepada ([ADR-0016](../decisions/0016-scenario-tests-game-speed.md)).
 <a id="d78"></a>
-- **#78 Grunt po wydobytym kamieniu:** odsłonięty grunt ma rodzaj kafla pod spodem także wtedy, gdy to losowa odmiana piasku, ziemi lub śniegu; Remake rozpoznaje tylko kafle podstawowe i w pozostałych przypadkach daje trawę. Decyzja właściciela (09.12): grunt pasuje do otoczenia. Rozwiązanie doraźne dla map z Remake'a; własne mapy dostaną teren wielowarstwowy (#42).
+- **#78 Grunt po wydobytym kamieniu:** odsłonięty grunt ma rodzaj kafla pod spodem także wtedy, gdy to losowa odmiana piasku, ziemi lub śniegu; Remake rozpoznaje tylko kafle podstawowe i w pozostałych przypadkach daje trawę. Decyzja właściciela (09.12): grunt pasuje do otoczenia. Tak wyznaczany jest przy wczytaniu grunt pod górami na mapach z Remake'a; wydobycie tylko go odsłania (#42).
 <a id="d79"></a>
 - **#79 Prędkości gry:** wycofane przez właściciela (19.12): F5–F8 ustawiają x1, x3, x6, x10 jak w Remake'u (wcześniej x1, x1,5, x3, x10). Pętla gry nadal obsługuje ułamkowe prędkości, symulacja dostaje zawsze całe ticki.
 
@@ -205,8 +205,6 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 
 <a id="d11"></a>
 - **#11 Edytor map:** niedestrukcyjny stos generatorów z ręcznym wykończeniem, własny format mapy.
-<a id="d42"></a>
-- **#42 Teren wielowarstwowy:** na własnych mapach teren ma warstwy: warstwa bazowa (np. trawa) pod warstwą wierzchnią (np. kamień), która kurczy się przy wydobyciu. Czeka na własny format map i edytor (faza 10); mapy oryginalne nie mają warstw.
 <a id="d43"></a>
 - **#43 Miękkie reguły rozgrywki:** każda jako wymienna funkcja lub parametr danych.
 <a id="d44"></a>
@@ -222,10 +220,12 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 <a id="d77"></a>
 - **#77 Podgląd mapy w menu:** dziś jak w Remake'u (rysowany z danych mapy po wybraniu). Na własnych mapach (własny format i edytor, faza 10) mapa niesie miniaturę o stałym rozmiarze i proporcjach: generowaną automatycznie (np. przy zapisie w edytorze) albo podmienioną przez autora na dowolny obraz (nie tylko z gry). Przy dynamicznej mgle wojny podgląd może ukrywać punkt startu gracza.
 
+<a id="d42"></a>
+- **#42 Teren wielowarstwowy:** pod każdą górą i złożem mapa przechowuje rodzaj gruntu i wysokość, które odsłania wydobycie (#114, #115). Własne mapy zapisują to, co ustawił autor; na mapach z Remake'a wynika to z wydobycia według reguł oryginału.
 <a id="d114"></a>
 - **#114 Góra kamienia osiada stopniowo:** z każdym uderzeniem kamieniarza góra obniża się po trochu, aż do wysokości gruntu pod nią, i po wydobyciu całego kamienia teren ma dokładnie tę wysokość. Kształt w trakcie i na końcu różni się trochę od Remake'a, także na mapach z Remake'a. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
 <a id="d115"></a>
-- **#115 Po węglu odsłania się grunt spod niego:** wydobyty węgiel odsłania rodzaj gruntu namalowany pod nim w edytorze (w Remake'u zawsze ziemia); na mapach z Remake'a zostaje ziemia. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
+- **#115 Po węglu odsłania się grunt spod niego:** wydobyty węgiel odsłania rodzaj gruntu namalowany pod nim w edytorze (w Remake'u zawsze ziemia); na mapach z Remake'a zostaje ziemia, poza miejscami, gdzie węgiel styka się z kamieniem: tam róg ma grunt spod kamienia albo, dopóki kamień leży, pozostaje kamienny. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
 
 ## Propozycje jeszcze nierozstrzygnięte
 

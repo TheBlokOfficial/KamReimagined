@@ -163,9 +163,7 @@ namespace kr::sim {
             from = doorOf(*this, *m_houses.get(unit.insideOf));
         }
         const Passability passability = passabilityOf(unit.type);
-        const AreaId area = terrain().containsTile(from.x, from.y)
-                                ? m_terrainState.passability().walkConnectAt(from.x, from.y, passability)
-                                : kNoArea;
+        const AreaId area = standArea(from, passability);
         // I4: by slot, so a tie goes to the lower id; food and a free slot only at this decision.
         EntityId<House> best;
         std::int64_t bestDistance = std::numeric_limits<std::int64_t>::max();
