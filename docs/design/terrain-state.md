@@ -167,11 +167,26 @@ rect to chunk-run; the most code of the three.
 
 **Unverified.** The frequency of scattered edits in a real match is unmeasured. A bounding rect costs at most one
 full-map refresh, which load, regenerate and replace already pay. The editor batches brush samples and settles and
-commits once per frame. In the slice that adds `TerrainState`'s settle, measure `PassabilityCache::update` on a 3x3 rect
-and `TerrainRenderer::update` on the full map, at both 256 and 1024 map sizes. Time a 3x3 update that changes passability
-flags or diagonal blocking and returns true, triggering the full-map relabel, separately from a no-op update over
-the same rect (`walk_connect.hpp:70-75`). If either passability or renderer cost exceeds about 4 ms, the editor
-keeps a stroke local and settles on mouse-up. A report change list leaves the relabel cost as it is.
+commits once per frame. If either passability or renderer cost exceeds about 4 ms, the editor keeps a stroke local and
+settles on mouse-up. A report change list leaves the relabel cost as it is.
+
+Measured in a release build (RelWithDebInfo) on an AMD Ryzen 5 9600X with an NVIDIA GeForce RTX 5070, benchmarks run
+one at a time. Map: flat grass; for the cache, with a one-tile road along row `n/2` across the whole width.
+`PassabilityCache::update` takes a 3x3 rect in the middle: "unchanged" has no edit, "changed" toggles the road on the
+centre tile, so the whole map is relabelled. `TerrainRenderer::update` takes the whole map with the mask
+`Height | Kind | Overlay`, after one vertex height, one vertex kind and one road overlay changed. Each value is the
+median of three runs, each run a median of 20 samples; the range over the runs is in brackets. Times are in ms.
+
+| Measurement | 256 | 1024 |
+|---|---|---|
+| Cache, unchanged | under 0.001 | under 0.001 |
+| Cache, changed | 1.58 (1.53-1.64) | 24.0 (23.6-29.6) |
+| Renderer, call | 1.17 (1.16-1.26) | 20.1 (19.9-20.3) |
+| Renderer, call and `glFinish` | 1.27 (1.24-1.37) | 20.3 (20.1-20.4) |
+
+- Size 256: the cache and the renderer are both below 4 ms, so neither calls for settling on mouse-up.
+- Size 1024: the cache is above 4 ms when passability changes (below it otherwise), and the renderer is above 4 ms on a
+  full-map rect. Either one means the editor keeps a stroke local and settles on mouse-up.
 
 ## Recommendation
 
