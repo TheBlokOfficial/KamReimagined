@@ -268,11 +268,19 @@ show no sub-tabs and use the title line for their title.
 no house gets a page of its own. Selecting makes the owner the active player, except for animals. What can be edited is what
 Remake's editor edits ([editor-town.md](../research/kam-remake/editor-town.md), section 6): health, repair, delivery and
 closed for the worker of a house, its wares in and out, the storehouse's wares, the barracks' weapons and recruits, the town hall's
-gold, the flag point (the values are shown; their controls do not edit yet, and the flag point has none); condition with "Domyślne", direction, count and columns of units; fish in a shoal. A value gets a
-minus and a plus with Remake's steps: left 1, right 10, Shift 100 and 1000. Production orders and the rest a map does not keep
-are not shown. A house that takes orders lists its outputs as ware rows; a unit shows its name, picture and condition, a
-group also its count and columns, an animal no flag and no condition. The panel's name line stands on the title line. On
-the map a selected group's flag is highlighted, as in a match; houses, citizens and animals get no mark.
+gold, the flag point; condition with "Domyślne", direction, count and columns of units; fish in a shoal. A value gets a
+minus and a plus with Remake's steps: left 1, right 10, Shift 100 and 1000; turn and column buttons step as in a match. One
+held button is one undo step. Production orders and the rest a map does not keep are not shown.
+
+A ware row of a house is a minus, the number, a plus and the ware's name, without ware icons; a house that takes orders lists
+its outputs as such rows. A storehouse and barracks have one minus and plus under their cells for the chosen one; barracks
+also have the flag point button, after which a left click on the map sets the point.
+
+The unit panel is packed from the top: the flag beside the centred name; the picture with the condition bar, minus and plus,
+and "Domyślne" beside it; for a group the two turn buttons, the formation between the column buttons, and the member count
+with its minus and plus. An animal shows its name only, without flag, picture or condition; a shoal also its fish under the
+name. The panel's name line stands on the title line. On the map a selected group's flag is highlighted, as in a match;
+houses, citizens and animals get no mark.
 
 ## Foot
 

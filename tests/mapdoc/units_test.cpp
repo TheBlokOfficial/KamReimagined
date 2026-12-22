@@ -125,6 +125,33 @@ TEST_CASE("Placing and erasing units and groups is mirrored, undone and redone e
     CHECK(display.builds() == 1);
 }
 
+TEST_CASE("A group's member count changes around its leader and is undone", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(peopledMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const std::string start = testing::fileBytes(document);
+    const sim::TilePos leader = document.data().map.groups[0].members.front().tile;
+    const auto members = [&] { return document.data().map.groups[0].members.size(); };
+
+    for (const std::int32_t count : {6, 1}) {
+        apply(document, display, [&](Stroke& stroke) {
+            return reshapeGroup(stroke, display.world(), 0, sim::Direction::S, 2, count);
+        });
+        CHECK(members() == static_cast<std::size_t>(count));
+        CHECK(document.data().map.groups[0].members.front().tile == leader);
+        CHECK(document.data().map.groups[0].members.back().condition == 1000);
+        CHECK(people(display.world()) == people(rebuild(document).world()));
+    }
+    CHECK(document.data().map.groups[0].unitsPerRow == 1);
+
+    while (document.canUndo()) {
+        show(document, display, document.undo());
+    }
+    CHECK(testing::fileBytes(document) == start);
+}
+
 TEST_CASE("A group takes free tiles only, and a refused unit writes nothing", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

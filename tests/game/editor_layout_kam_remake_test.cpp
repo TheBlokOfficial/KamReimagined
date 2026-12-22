@@ -23,6 +23,7 @@
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/place.hpp>
 #include <kr/mapdoc/stroke.hpp>
+#include <kr/mapdoc/units.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
 
@@ -104,9 +105,16 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
     const std::vector<kr::game::BuildHouse> houses = kr::game::buildMenuHouses(*sim.data);
     const std::vector<kr::game::UnitField> units = kr::game::editorUnitFields(*sim.data);
 
-    // One of every house the flat ground takes, to select: an entrance every eight tiles.
-    kr::mapdoc::EditorDocument village =
-        kr::mapdoc::EditorDocument::flat(64, 64, {.sim = *sim.data, .import = *import.data});
+    // One of every house the flat ground takes, to select: an entrance every eight tiles. A pond in a
+    // corner holds a shoal.
+    const kr::mapdoc::EditRules rules{.sim = *sim.data, .import = *import.data};
+    kr::content::MapDocument ground = kr::mapdoc::EditorDocument::flat(64, 64, rules).data();
+    for (std::int32_t y = 58; y <= 63; ++y) {
+        for (std::int32_t x = 58; x <= 63; ++x) {
+            ground.map.terrain.setVertexKind(x, y, kr::sim::TerrainKind::Water);
+        }
+    }
+    kr::mapdoc::EditorDocument village(std::move(ground), rules);
     kr::mapdoc::DisplayWorld villageDisplay(village.data(), *sim.data, kr::content::testing::testLogger());
     std::vector<kr::sim::TilePos> placed;
     for (std::size_t i = 0; i < sim.data->houseTypes.types.size() && i < 49; ++i) {
@@ -121,6 +129,26 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         village.endStroke();
     }
     REQUIRE(placed.size() > 20);
+    // A citizen, a warrior group, a shoal and another animal, to select as well.
+    {
+        const auto unitType = [&](std::string_view key) {
+            const auto& types = sim.data->unitDefinitions.types.types;
+            const auto found = std::ranges::find(types, key, &kr::data::UnitTypeDefinition::key);
+            REQUIRE(found != types.end());
+            return static_cast<kr::sim::UnitType>(found - types.begin());
+        };
+        kr::mapdoc::Stroke& stroke = village.beginStroke();
+        const kr::sim::World& world = villageDisplay.world();
+        REQUIRE(kr::mapdoc::placeCitizen(stroke, world, 0, unitType("serf"), {61, 4}));
+        REQUIRE(kr::mapdoc::placeGroup(stroke, world, 0, unitType("militia"), {61, 20}, kr::sim::Direction::N,
+                                       6, 3));
+        REQUIRE(kr::mapdoc::placeAnimal(stroke, world, unitType("fish"), {60, 60}, 10));
+        REQUIRE(kr::mapdoc::placeAnimal(stroke, world, unitType("wolf"), {61, 40}));
+        villageDisplay.mirror(village.data(), stroke.takeChange());
+        villageDisplay.settle();
+        village.endStroke();
+        placed.insert(placed.end(), {{61, 4}, {61, 20}, {60, 60}, {61, 40}});
+    }
     kr::game::EditorSession villageSession{
         .document = village, .display = villageDisplay, .mapPath = {}, .apply = {}};
 
@@ -307,6 +335,19 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
                 CHECK(box.x >= 0);
                 CHECK(box.x + box.width <= kr::ui::kSidePageWidth);
                 CHECK(box.y + box.height <= kWindowHeight - kr::game::kFootHeight);
+                const kr::ui::Control& control = tree.control(id);
+                if (control.text.empty()) {
+                    continue;
+                }
+                INFO("caption \"" << control.text << "\"");
+                if (control.kind == ControlKind::Button) {
+                    CHECK(fonts.size(control.font, control.text, 0, false).width <=
+                          control.box.width - kButtonMargin);
+                } else if (control.kind == ControlKind::Label && !control.wrap) {
+                    // The match's own long names reach into the side margins, as on the Houses page.
+                    CHECK(fonts.size(control.font, control.text, 0, false).width <=
+                          control.box.width + 2 * kr::game::kGroupPageX);
+                }
             }
         }
 

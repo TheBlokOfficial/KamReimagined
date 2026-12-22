@@ -43,7 +43,7 @@ namespace kr::ui {
     struct GroupPanelModel {
         std::optional<data::Rgb8> teamColor; // the owner's flag colour: the flag and the scroll
         std::uint32_t unitNameText = 0;      // type of the shown member
-        std::int32_t scrollSprite = 0;       // GUI.rxx number of that type's scroll
+        std::int32_t scrollSprite = 0;       // GUI.rxx number of that type's scroll; 0: no picture
         std::uint32_t activityText = 0;
         std::string ownerName;  // composed by the caller; the flag's hint is "Owner: <ownerName>"
         float condition = 0.0F; // 0..1 of the shown member
@@ -63,6 +63,21 @@ namespace kr::ui {
         // The join mode: the army controls give way to the "Select group" label and Cancel (Remake's join
         // page).
         bool joining = false;
+        // The editor's controls; a match leaves them out.
+        // The editor's arrangement, packed from the top: the flag beside the name, the picture with the
+        // condition beside it, then the turn and column buttons around the formation and the member count.
+        // A panel shown once this way keeps it, so it serves no match afterwards.
+        bool editorLayout = false;
+        // Minus, default and plus under the condition bar; atDefault disables the default button.
+        bool editCondition = false;
+        bool atDefault = false;
+        // The turn and column buttons, enabled although showOrders is false.
+        bool editFormation = false;
+        // Set: a caption over a minus button, this number and a plus button (a group's size, a shoal's
+        // fish). Shown in the editor's arrangement only.
+        std::optional<std::int32_t> amount{};
+        std::uint32_t amountText = 0;  // the caption
+        std::uint32_t defaultText = 0; // the default button's caption
     };
 
     // Where a button sits on the page (relative to the page's origin), its icon, hint text and key.
@@ -158,7 +173,23 @@ namespace kr::ui {
         [[nodiscard]] ControlId scroll() const noexcept { return m_scroll; }
         [[nodiscard]] ControlId flag() const noexcept { return m_flag; }
 
+        [[nodiscard]] ControlId conditionMinus() const noexcept { return m_conditionMinus; }
+        [[nodiscard]] ControlId conditionDefault() const noexcept { return m_conditionDefault; }
+        [[nodiscard]] ControlId conditionPlus() const noexcept { return m_conditionPlus; }
+        [[nodiscard]] ControlId amountMinus() const noexcept { return m_amountMinus; }
+        [[nodiscard]] ControlId amountPlus() const noexcept { return m_amountPlus; }
+
     private:
+        // Moves the shown controls to the editor's places; `nameWidth` is the unit name's, in pixels.
+        void arrangeForEditor(UiTree& tree, const GroupPanelModel& model, int nameWidth) const;
+
+        ControlId m_conditionMinus = kNoControl;
+        ControlId m_conditionDefault = kNoControl;
+        ControlId m_conditionPlus = kNoControl;
+        ControlId m_amountLabel = kNoControl;
+        ControlId m_amountNumber = kNoControl;
+        ControlId m_amountMinus = kNoControl;
+        ControlId m_amountPlus = kNoControl;
         ControlId m_page = kNoControl;
         ControlId m_flag = kNoControl;
         ControlId m_name = kNoControl;

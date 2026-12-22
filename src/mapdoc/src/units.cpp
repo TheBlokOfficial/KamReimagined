@@ -99,23 +99,65 @@ namespace kr::mapdoc {
             return last + 1;
         }
 
-        // What the school's graduates start with on average.
-        std::int32_t citizenCondition(const data::UnitRules& rules) noexcept {
-            return rules.maxCondition * rules.startPermille / 1000;
-        }
-
         void addUnit(Stroke& stroke, const sim::World& display, sim::UnitType type, std::uint8_t owner,
                      sim::TilePos tile, std::uint8_t fishCount) {
-            stroke.add(
-                content::MissionUnit{.command = nextCommand(stroke.data().map),
-                                     .type = type,
-                                     .owner = owner,
-                                     .tile = tile,
-                                     .direction = sim::Direction::S,
-                                     .condition = citizenCondition(display.unitDefinitions().types.rules),
-                                     .fishCount = fishCount});
+            stroke.add(content::MissionUnit{.command = nextCommand(stroke.data().map),
+                                            .type = type,
+                                            .owner = owner,
+                                            .tile = tile,
+                                            .direction = sim::Direction::S,
+                                            .condition =
+                                                citizenStartCondition(display.unitDefinitions().types.rules),
+                                            .fishCount = fishCount});
         }
 
+    }
+
+    // What the school's graduates start with on average.
+    std::int32_t citizenStartCondition(const data::UnitRules& rules) noexcept {
+        return rules.maxCondition * rules.startPermille / 1000;
+    }
+
+    std::int32_t groupStartCondition(const data::UnitRules& rules) noexcept {
+        return rules.maxCondition / 2;
+    }
+
+    bool reshapeGroup(Stroke& stroke, const sim::World& display, std::size_t index, sim::Direction direction,
+                      std::int32_t columns, std::int32_t count) {
+        if (index >= stroke.data().map.groups.size() || stroke.data().map.groups[index].members.empty()) {
+            return false;
+        }
+        content::MissionGroup group = stroke.data().map.groups[index];
+        // Planned on a copy without the group, whose own tiles are free to its members.
+        content::MapDocument others = stroke.data();
+        others.map.groups.erase(others.map.groups.begin() + static_cast<std::ptrdiff_t>(index));
+        const sim::World::MemberPlacement leader = group.members.front();
+        const std::vector<GroupSlot> slots =
+            planGroup(others, display, leader.type, leader.tile, direction, count, columns);
+        std::vector<sim::World::MemberPlacement> members;
+        for (const GroupSlot& slot : slots) {
+            if (slot.stands) {
+                members.push_back({.type = leader.type, .tile = *slot.stands, .condition = leader.condition});
+            }
+        }
+        const auto held = static_cast<std::int32_t>(group.members.size());
+        if (members.empty() || static_cast<std::int32_t>(members.size()) < std::min(count, held) ||
+            (count > held && static_cast<std::int32_t>(members.size()) <= held)) {
+            return false;
+        }
+        group.direction = direction;
+        group.unitsPerRow =
+            static_cast<std::uint8_t>(std::min(columns, static_cast<std::int32_t>(members.size())));
+        group.members = std::move(members);
+        const content::MissionGroup& before = stroke.data().map.groups[index];
+        const bool same = group.direction == before.direction && group.unitsPerRow == before.unitsPerRow &&
+                          std::ranges::equal(group.members, before.members,
+                                             [](const auto& a, const auto& b) { return a.tile == b.tile; });
+        if (same) {
+            return false;
+        }
+        stroke.replace(EntityKind::Group, index, std::move(group));
+        return true;
     }
 
     bool canPlaceUnit(const content::MapDocument& document, const sim::World& display, sim::UnitType type,
@@ -203,7 +245,7 @@ namespace kr::mapdoc {
                                     .direction = direction,
                                     .unitsPerRow = 1,
                                     .members = {}};
-        const std::int32_t condition = display.unitDefinitions().types.rules.maxCondition / 2;
+        const std::int32_t condition = groupStartCondition(display.unitDefinitions().types.rules);
         for (const GroupSlot& slot : slots) {
             if (slot.stands) {
                 group.members.push_back({.type = type, .tile = *slot.stands, .condition = condition});

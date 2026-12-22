@@ -105,6 +105,9 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorColumns = kOwnTextBase + 264;
     inline constexpr std::uint32_t kTextEditorFish = kOwnTextBase + 265;
     inline constexpr std::uint32_t kTextEditorEraseUnits = kOwnTextBase + 266;
+    // The controls of a selected thing: back to the placing condition, and the barracks' flag point.
+    inline constexpr std::uint32_t kTextEditorDefault = kOwnTextBase + 268;
+    inline constexpr std::uint32_t kTextEditorFlagPoint = kOwnTextBase + 269;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.

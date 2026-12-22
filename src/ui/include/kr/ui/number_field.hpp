@@ -13,6 +13,8 @@ namespace kr::ui {
     public:
         // `box` is relative to `parent`; the buttons are squares of its height at its two ends.
         NumberField(UiTree& tree, Box box, ControlId parent);
+        // The stepping of two buttons a page already has; only steps() may be called on it.
+        NumberField(ControlId minus, ControlId plus) noexcept : m_minus(minus), m_plus(plus) {}
 
         // The hint of the whole field.
         void setHint(UiTree& tree, const std::string& hint) const;

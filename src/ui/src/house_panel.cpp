@@ -171,6 +171,19 @@ namespace kr::ui {
         constexpr std::uint32_t kOrderMinusHintText = 145;
         constexpr std::uint32_t kOrderPlusHintText = 146;
 
+        // The editor's controls: the health steps over the bar, the amount row under the cells.
+        constexpr Box kHealthMinusBox{120, 32, 27, 18};
+        constexpr Box kHealthPlusBox{148, 32, 27, 18};
+        // A stock row is an order row with more room for the number: a house may hold five digits of a ware.
+        constexpr Box kStockMinusBox{0, 1, 18, 19};
+        constexpr Box kStockNumberBox{18, 4, 36, 15};
+        constexpr Box kStockPlusBox{54, 1, 18, 19};
+        constexpr Box kStockWareBox{74, 0, 106, kRowHeight};
+        constexpr int kStorePickY = kCellsTop + 5 * 42 + 40;
+        constexpr int kBarracksPickY = kCommonTop + 96;
+        constexpr Box kFlagPointBox{20, kBarracksPickY + 48, 140, 30};
+        constexpr std::uint32_t kPickFrameColor = 0xFFFFFFFFU;
+
         // Remake's IntToKStr(n, 1000): from a thousand on, whole thousands and a "k".
         std::string orderCountText(std::int32_t count) {
             return count < 1000 ? std::to_string(count) : std::to_string(count / 1000) + "k";
@@ -344,6 +357,32 @@ namespace kr::ui {
         m_marketPlus = tree.addButton({90, kMarketButtonY, kMarketButtonSize, kMarketButtonSize},
                                       render::kNoUiSprite, m_page);
         tree.control(m_marketPlus).text = "+";
+
+        const auto addStep = [&tree](const Box& box, const char* sign, ControlId parentId) {
+            const ControlId id = tree.addButton(box, render::kNoUiSprite, parentId);
+            tree.control(id).text = sign;
+            return id;
+        };
+        m_healthSteps = {addStep(kHealthMinusBox, "-", m_page), addStep(kHealthPlusBox, "+", m_page)};
+        for (OrderRow& row : m_stockRows) {
+            row.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
+            tree.control(row.panel).visible = false;
+            row.minus = addStep(kStockMinusBox, "-", row.panel);
+            row.plus = addStep(kStockPlusBox, "+", row.panel);
+            row.number = tree.addLabel(kStockNumberBox, {}, FontId::Grey, row.panel, TextAlign::Center);
+            row.ware = buildLine(tree, row.panel, kStockWareBox);
+        }
+        m_pickFrame = tree.addFrame({}, m_page);
+        tree.control(m_pickFrame).frameColor = kPickFrameColor;
+        tree.control(m_pickFrame).frameWidth = kMarketFrameWidth;
+        m_pickTitle = tree.addLabel({0, 0, kPageWidth, 15}, {}, FontId::Grey, m_page, TextAlign::Center);
+        m_pickNumber = tree.addLabel({60, 0, 60, 15}, {}, FontId::Grey, m_page, TextAlign::Center);
+        m_pickSteps = {addStep({30, 0, 28, 20}, "-", m_page), addStep({122, 0, 28, 20}, "+", m_page)};
+        m_flagButton = tree.addButton(kFlagPointBox, render::kNoUiSprite, m_page);
+        for (const ControlId id : {m_healthSteps.minus, m_healthSteps.plus, m_pickFrame, m_pickTitle,
+                                   m_pickNumber, m_pickSteps.minus, m_pickSteps.plus, m_flagButton}) {
+            tree.control(id).visible = false;
+        }
     }
 
     void HousePanel::place(UiTree& tree, int x, int y) const {
@@ -581,8 +620,21 @@ namespace kr::ui {
         }
         for (std::size_t i = 0; i < m_lines.size(); ++i) {
             const Line& line = m_lines[i];
-            const bool used = !confirm && !model->site && !store && i < model->lines.size();
+            const bool listed = !confirm && !model->site && !store && i < model->lines.size();
+            const bool stepped = listed && model->lines[i].stock.has_value();
+            const bool used = listed && !stepped;
             tree.control(line.panel).visible = used;
+            const OrderRow& stockRow = m_stockRows[i];
+            tree.control(stockRow.panel).visible = stepped;
+            if (stepped) {
+                const HouseLine& data = model->lines[i];
+                tree.control(stockRow.panel).box.y =
+                    kCommonTop + kLineBase + static_cast<int>(i) * kLineHeight;
+                tree.control(stockRow.number).text = std::to_string(*data.stock);
+                tree.control(stockRow.ware.panel).visible = true;
+                // No ware icons: they would cover the name in so narrow a row, and the number says it all.
+                fillRow(tree, stockRow.ware, data.text, data.icon, 0);
+            }
             m_lineWares[i] = used && !model->lines[i].caption ? model->lines[i].ware : -1;
             if (used) {
                 applyLine(tree, line, model->lines[i], static_cast<int>(i));
@@ -657,6 +709,43 @@ namespace kr::ui {
                 applyCell(cell, model->store[i]);
             }
         }
+        for (const ControlId id : {m_healthSteps.minus, m_healthSteps.plus}) {
+            tree.control(id).visible = model->healthSteps;
+        }
+        const bool picking = model->pick.has_value();
+        for (const ControlId id :
+             {m_pickFrame, m_pickTitle, m_pickNumber, m_pickSteps.minus, m_pickSteps.plus}) {
+            tree.control(id).visible = picking;
+        }
+        if (picking) {
+            const HousePick& pick = *model->pick;
+            const Cell* chosen = &m_barracksRecruitCell;
+            if (pick.ware && !model->store.empty() && *pick.ware < m_cells.size()) {
+                chosen = &m_cells[*pick.ware];
+            } else if (pick.ware && barracks) {
+                for (std::size_t i = 0; i < model->barracks->wares.size(); ++i) {
+                    if (model->barracks->wares[i].ware == *pick.ware) {
+                        chosen = &m_barracksWares[i];
+                    }
+                }
+            }
+            tree.control(m_pickFrame).box = tree.control(chosen->panel).box;
+            const int y = barracks ? kBarracksPickY : kStorePickY;
+            Control& title = tree.control(m_pickTitle);
+            title.text = pick.title;
+            title.box.y = y;
+            Control& number = tree.control(m_pickNumber);
+            number.text = std::to_string(pick.amount);
+            number.box.y = y + 21;
+            tree.control(m_pickSteps.minus).box.y = y + 18;
+            tree.control(m_pickSteps.plus).box.y = y + 18;
+        }
+        Control& flagPoint = tree.control(m_flagButton);
+        flagPoint.visible = model->flagButton.has_value();
+        if (model->flagButton) {
+            flagPoint.text = model->flagText;
+            flagPoint.down = *model->flagButton;
+        }
     }
 
     std::optional<HousePanelAction> HousePanel::radioActionOf(const UiRadioChange& change) const {
@@ -675,6 +764,9 @@ namespace kr::ui {
         }
         if (click.control == m_closeWorker) {
             return HousePanelAction{HouseAction::ToggleClosed};
+        }
+        if (click.control == m_flagButton) {
+            return HousePanelAction{HouseAction::FlagPoint};
         }
         if (click.control == m_logo) {
             return HousePanelAction{HouseAction::CentreHouse};
