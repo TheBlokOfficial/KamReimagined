@@ -42,6 +42,12 @@ foreach ($tool in @(
 $krDirs = @($krBin["g++.exe"]) + @($krBin.Values) | Select-Object -Unique
 $env:PATH = ($krDirs -join ";") + ";" + $env:PATH
 
+# WinLibs' cmake has no list of trusted certificates, so without one it cannot download the dependencies over HTTPS.
+# Git ships a list and is needed for the checkout anyway.
+if (-not $env:SSL_CERT_FILE -and (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) {
+    $krCerts = Join-Path (git --exec-path) "../../etc/ssl/certs/ca-bundle.crt"
+    if (Test-Path $krCerts) { $env:SSL_CERT_FILE = (Resolve-Path $krCerts).Path }
+}
 if (-not $env:KR_KAM_REMAKE_DIR) { $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397" }
 
 if ($krBin["ccache.exe"]) {
