@@ -1,0 +1,100 @@
+#include "match_launcher.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <optional>
+
+using namespace kr::game;
+namespace content = kr::content;
+
+namespace {
+
+    std::uint64_t drawn() {
+        return 777;
+    }
+
+    content::MatchRequest requestOf(int humans) {
+        content::MatchRequest request;
+        for (int i = 0; i < humans; ++i) {
+            request.slots.push_back({.kind = content::SlotKind::Human});
+        }
+        return request;
+    }
+
+}
+
+TEST_CASE("The match seed comes from --seed, the request or a draw", "[game][match-launcher]") {
+    content::MatchRequest request = requestOf(1);
+    request.seed = 5;
+    const auto seed = [&](bool fromLobby, bool saved, std::optional<std::uint64_t> cli) {
+        return resolveStart(request, true, fromLobby, saved, cli, std::nullopt, drawn).request.seed;
+    };
+    CHECK(seed(false, false, 9) == 9);
+    CHECK(seed(false, false, std::nullopt) == 5);
+    // A lobby match keeps the room's seed, which every peer shares.
+    CHECK(seed(true, false, 9) == 5);
+    request.seed = 0;
+    CHECK(seed(false, false, std::nullopt) == 777);
+    CHECK(seed(true, false, std::nullopt) == 777);
+    CHECK(seed(false, true, std::nullopt) == 0);
+    CHECK(seed(true, true, 9) == 0);
+}
+
+TEST_CASE("A hand chosen in the request wins over --hand", "[game][match-launcher]") {
+    content::MatchRequest request = requestOf(1);
+    CHECK(resolveStart(request, true, false, false, std::nullopt, 3, drawn).request.hand == 3);
+    CHECK_FALSE(resolveStart(request, true, false, false, std::nullopt, std::nullopt, drawn).request.hand);
+    request.hand = 1;
+    CHECK(resolveStart(request, true, false, false, std::nullopt, 3, drawn).request.hand == 1);
+}
+
+TEST_CASE("Restart asks for the request without its seed and --hand", "[game][match-launcher]") {
+    content::MatchRequest request = requestOf(1);
+    request.seed = 5;
+    const StartChoices choices = resolveStart(request, true, true, false, std::nullopt, 3, drawn);
+    REQUIRE(choices.restart);
+    CHECK(choices.restart->seed == 0);
+    CHECK_FALSE(choices.restart->hand);
+    CHECK(choices.restart->slots.size() == 1);
+
+    CHECK_FALSE(resolveStart(request, false, false, false, std::nullopt, std::nullopt, drawn).restart);
+    CHECK_FALSE(resolveStart(request, true, true, true, std::nullopt, std::nullopt, drawn).restart);
+    CHECK_FALSE(resolveStart(requestOf(2), true, true, false, std::nullopt, std::nullopt, drawn).restart);
+}
+
+TEST_CASE("The terrain editor needs a match no other machine is in", "[game][match-launcher]") {
+    CHECK(terrainEditorAllowed(true, false, 0, 1));
+    CHECK(terrainEditorAllowed(true, false, 1, 1));       // a fresh solo lobby
+    CHECK_FALSE(terrainEditorAllowed(true, false, 2, 1)); // a lobby with a guest
+    CHECK_FALSE(terrainEditorAllowed(true, false, 1, 4)); // a resumed multiplayer save
+    CHECK_FALSE(terrainEditorAllowed(true, true, 1, 1));
+    CHECK_FALSE(terrainEditorAllowed(false, false, 0, 1));
+}
+
+TEST_CASE("A save template records how the match was started", "[game][match-launcher]") {
+    TemplateInput input{.fingerprint = 11,
+                        .mapName = "name",
+                        .mapPath = "Maps/name/name.map",
+                        .mode = content::MissionMode::Fight,
+                        .localHand = 2,
+                        .playerColors = {},
+                        .look = {},
+                        .seed = 42};
+    input.playerColors[2] = {1, 2, 3};
+    input.look.kindSnapshot = {7};
+
+    const content::SaveFile save = makeSaveTemplate(input);
+    CHECK(save.header.rulesFingerprint == 11);
+    CHECK(save.header.mapName == "name");
+    CHECK(save.header.mapPath == "Maps/name/name.map");
+    CHECK(save.header.mode == content::MissionMode::Fight);
+    CHECK(save.header.localHand == 2);
+    CHECK(save.session.playerColors == input.playerColors);
+    CHECK(save.session.look.kindSnapshot == input.look.kindSnapshot);
+    CHECK(save.session.seed == 42);
+    CHECK(save.session.localHand == 2);
+    CHECK(save.session.mode == content::MissionMode::Fight);
+    CHECK(save.session.campaignId.empty());
+    CHECK(save.session.netMatch == content::SaveNetMatch{});
+}

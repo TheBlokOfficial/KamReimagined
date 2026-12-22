@@ -5,6 +5,7 @@
 #include "join_flow.hpp"
 #include "lan_room.hpp"
 #include "lobby_session.hpp"
+#include "match_launcher.hpp"
 #include "match_origin.hpp"
 #include "match_screen.hpp"
 #include "menu_screen.hpp"
@@ -14,10 +15,8 @@
 #include "startup_assets.hpp"
 #include "transition.hpp"
 
-#include <kr/ai/controller.hpp>
 #include <kr/audio/audio.hpp>
 #include <kr/content/match_request.hpp>
-#include <kr/content/save_file.hpp>
 #include <kr/core/logger.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
@@ -146,18 +145,9 @@ namespace kr::game {
         // Offers the multiplayer saves again and puts the room in save mode on `name`, which seats each
         // kept peer on the hand of its name; the save stays unselected when it cannot be read.
         void selectReturnSave(const std::string& name);
-        // Builds the match from the menu's request or the options; false with the error on stderr when the
-        // world cannot be made. pageText then holds the message for the menu's error page. A start of the
-        // hosted lobby (origin Lobby, m_netStart) is packed into the start snapshot and played from its
-        // loaded world, and handed to the router; when it fails, the start is abandoned back to the lobby
-        // and the call still returns true.
-        [[nodiscard]] bool startMatch(MatchOrigin origin, std::string& pageText);
-        // Continues the save at `path`; false with the message for the menu's error page.
-        [[nodiscard]] bool loadMatch(const std::filesystem::path& path, MatchOrigin origin,
-                                     std::string& pageText);
         // FlowActions; the contracts are there.
         [[nodiscard]] bool canShowMenu() const override { return m_ui.has_value(); }
-        [[nodiscard]] bool launch(const PendingLaunch& launch, std::string& pageText) override;
+        [[nodiscard]] bool launch(MatchSource source, std::string& pageText) override;
         void closeMatch() override;
         void releaseRoom() override;
         void leaveLobby() override { dropLobby(); }
@@ -166,33 +156,11 @@ namespace kr::game {
         void recordCampaignWin(const menu::CampaignRef& campaign) override;
         void setLastSave(const std::string& name) override { m_menu->setLastSave(name); }
         [[nodiscard]] std::unique_ptr<Screen> makeEditor(const menu::EditorSource& source) override;
-        // What a loaded match brings from its file besides the world.
-        struct RestoredStart {
-            std::vector<std::byte> snapshot;
-            std::vector<content::CommandLogEntry> log;
-            host::RestoredTurns turns;
-            std::optional<content::SaveCamera> camera;
-            std::vector<std::uint32_t> deletedMessages;
-            NoticeLog notices;
-        };
-        // The part of starting a match both a new and a loaded one share: colours, session, input, screen.
-        // `inputDelay` and `speedTenths` go to the session's host (GameSession's constructor); `guest`, for
-        // a network match whose host runs on another machine, makes it a host-less session.
-        // `networkStart` is the hosted lobby's setup to retain for saving. `guestInbox` carries the guest's
-        // first turn key and the sealed turns from its snapshot.
-        void enterMatch(sim::World world, data::SavedTerrainLook look,
-                        const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
-                        std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
-                        const std::string& description, std::optional<RestoredStart> restored,
-                        const std::string& missionPath, std::vector<ai::Assignment> controllers = {},
-                        std::optional<sim::TilePos> startTile = std::nullopt, std::uint32_t inputDelay = 1,
-                        int speedTenths = host::kNormalSpeed,
-                        std::optional<GameSession::GuestLink> guest = std::nullopt,
-                        std::optional<net::MatchStart> networkStart = std::nullopt,
-                        std::optional<host::TurnInbox> guestInbox = std::nullopt);
-        // The libx texts beside the map file mapPath in the UI language; empty without a path or a UI.
-        [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
-        // Puts the match enterMatch() built on the screen stack; nothing when none waits for that.
+        // The source of the hosted lobby's start under way (m_netStart) for the room's `request`.
+        [[nodiscard]] FromLobby hostedStart(content::MatchRequest request);
+        // Keeps a built match off the stack until installMatch().
+        void park(Launched launched);
+        // Puts the parked match on the screen stack; nothing when none waits for that.
         void installMatch();
         // Passes what the match's saves changed to the menu and the lobby's save list.
         void applySaveEvents();
@@ -242,10 +210,6 @@ namespace kr::game {
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
         std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
         std::optional<Transition> m_liveTransition; // a transition a live frame produced, for runLoop
-        // What launch() hands to startMatch(): the menu's or a Restart's request (none = the options) and
-        // its campaign mission.
-        std::optional<menu::CampaignRef> m_menuCampaign;
-        std::optional<content::MatchRequest> m_menuRequest;
         // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
         content::MapCatalog m_mpMaps;
         // The library is created on first network use and must outlive every transport and beacon socket.
@@ -301,11 +265,8 @@ namespace kr::game {
         // The rules a save is checked against, computed once per run; empty in a silent run or when a data
         // file cannot be read, and then nothing is saved.
         std::optional<std::uint64_t> m_rulesFingerprint;
-        // What a save of the match being built carries besides its world, snapshot, log, time and camera:
-        // the header and session as the match was built (look, colours, map name, mode, seed, hand), which
-        // nothing else keeps. Empty: that match is not saved (command-line or silent start, no fingerprint).
-        // enterMatch() hands it to the match's saver.
-        std::optional<content::SaveFile> m_saveTemplate;
+        // Builds every match; borrows from the members above, so set at the end of the constructor.
+        std::optional<MatchLauncher> m_launcher;
     };
 
 }

@@ -20,8 +20,9 @@ namespace kr::game {
             }
             m_actions.leaveLobby();
             m_actions.setLastSave(transition.path.stem().string());
-            queue({.save = std::move(transition.path),
-                   .origin = origin == MatchOrigin::Editor ? MatchOrigin::Editor : MatchOrigin::Menu});
+            queue(
+                FromSave{.path = std::move(transition.path),
+                         .origin = origin == MatchOrigin::Editor ? MatchOrigin::Editor : MatchOrigin::Menu});
             m_stack.top().showLoading(loadingTitle);
             break;
         case Transition::Kind::Restart:
@@ -30,10 +31,13 @@ namespace kr::game {
                 m_actions.releaseRoom();
             }
             m_actions.closeMatch();
-            queue({.request = std::move(transition.request),
-                   .save = std::move(transition.path),
-                   .origin = origin,
-                   .campaign = match ? match->campaign : std::nullopt});
+            if (transition.request) {
+                queue(FromMap{.request = std::move(*transition.request),
+                              .origin = origin,
+                              .campaign = match ? match->campaign : std::nullopt});
+            } else {
+                queue(FromSave{.path = std::move(transition.path), .origin = origin});
+            }
             m_stack.top().showLoading(loadingTitle);
             break;
         case Transition::Kind::EndMatch:
@@ -72,8 +76,8 @@ namespace kr::game {
         return std::nullopt;
     }
 
-    void ScreenFlow::queue(PendingLaunch launch) {
-        m_pending = std::move(launch);
+    void ScreenFlow::queue(MatchSource source) {
+        m_pending.emplace(std::move(source));
     }
 
     void ScreenFlow::endMatch(const Transition& transition, const std::optional<MatchExit>& match) {
@@ -105,10 +109,12 @@ namespace kr::game {
             return;
         }
         // Out of the flow before the call: a hosted start that fails inside it cancels the queued launch.
-        const PendingLaunch launch = *std::exchange(m_pending, std::nullopt);
+        MatchSource source = std::move(*m_pending);
+        m_pending.reset();
+        const bool loadsSave = std::holds_alternative<FromSave>(source);
         std::string pageText;
-        if (!m_actions.launch(launch, pageText)) {
-            if (launch.request) {
+        if (!m_actions.launch(std::move(source), pageText)) {
+            if (!loadsSave) {
                 m_actions.leaveLobby();
             }
             m_stack.top().showLaunchError(pageText);

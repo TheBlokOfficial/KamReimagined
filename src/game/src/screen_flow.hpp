@@ -1,10 +1,10 @@
 #pragma once
 
+#include "match_launcher.hpp"
 #include "match_origin.hpp"
 #include "screen_stack.hpp"
 #include "transition.hpp"
 
-#include <kr/content/match_request.hpp>
 #include <kr/menu/menu.hpp>
 
 #include <filesystem>
@@ -14,14 +14,6 @@
 
 namespace kr::game {
 
-    // A match to build once the loading page was drawn.
-    struct PendingLaunch {
-        std::optional<content::MatchRequest> request{}; // else a save
-        std::filesystem::path save{};
-        MatchOrigin origin = MatchOrigin::Menu;
-        std::optional<menu::CampaignRef> campaign{};
-    };
-
     // What ScreenFlow needs from the run around the screens.
     class FlowActions {
     public:
@@ -30,7 +22,7 @@ namespace kr::game {
         [[nodiscard]] virtual bool canShowMenu() const = 0;
         // Builds the match and installs it, or keeps it waiting for the network start. False with the text
         // for the error page.
-        [[nodiscard]] virtual bool launch(const PendingLaunch& launch, std::string& pageText) = 0;
+        [[nodiscard]] virtual bool launch(MatchSource source, std::string& pageText) = 0;
         // Destroys the match, shown or waiting, and installs the menu if there is none yet. Leaves the
         // room's router alone.
         virtual void closeMatch() = 0;
@@ -70,7 +62,7 @@ namespace kr::game {
         [[nodiscard]] std::optional<int> apply(Transition transition, const std::optional<MatchExit>& match,
                                                const std::string& loadingTitle = {});
         // The next None launches it, so the frame between draws the loading page.
-        void queue(PendingLaunch launch);
+        void queue(MatchSource source);
         // A launch is queued.
         [[nodiscard]] bool launching() const noexcept { return m_pending.has_value(); }
         // Drops the queued launch.
@@ -82,7 +74,7 @@ namespace kr::game {
 
         ScreenStack& m_stack;
         FlowActions& m_actions;
-        std::optional<PendingLaunch> m_pending;
+        std::optional<MatchSource> m_pending; // built once the loading page was drawn
     };
 
 }

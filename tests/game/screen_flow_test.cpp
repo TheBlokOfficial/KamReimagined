@@ -57,9 +57,9 @@ namespace {
         void startMatch() { stack.push(std::make_unique<FakeScreen>("match", log)); }
 
         bool canShowMenu() const override { return menu; }
-        bool launch(const PendingLaunch& pending, std::string& pageText) override {
+        bool launch(MatchSource source, std::string& pageText) override {
             log.push_back("launch");
-            launched = pending;
+            launched.emplace(std::move(source));
             pageText = "broken";
             return launchWorks;
         }
@@ -90,7 +90,7 @@ namespace {
         FakeScreen* menuScreen = nullptr;
         ScreenStack stack;
         ScreenFlow flow{stack, *this};
-        std::optional<PendingLaunch> launched;
+        std::optional<MatchSource> launched;
         bool menu = true;
         bool launchWorks = true;
     };
@@ -130,9 +130,10 @@ TEST_CASE("Restart and Load inside an editor match keep it an editor match", "[g
         CHECK(run.flow.launching());
         CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
         REQUIRE(run.launched);
-        CHECK(run.launched->origin == MatchOrigin::Editor);
-        CHECK_FALSE(run.launched->request);
-        CHECK(run.launched->save == std::filesystem::path("a.krsave"));
+        const auto* save = std::get_if<FromSave>(&*run.launched);
+        REQUIRE(save);
+        CHECK(save->origin == MatchOrigin::Editor);
+        CHECK(save->path == std::filesystem::path("a.krsave"));
     }
 }
 
@@ -144,10 +145,11 @@ TEST_CASE("A lobby Restart releases the room before the close and keeps its orig
     CHECK(run.log == Log{"releaseRoom", "closeMatch", "menu loading"});
     CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
     REQUIRE(run.launched);
-    CHECK(run.launched->origin == MatchOrigin::Lobby);
-    CHECK(run.launched->request);
-    REQUIRE(run.launched->campaign);
-    CHECK(run.launched->campaign->id == "tsk");
+    const auto* map = std::get_if<FromMap>(&*run.launched);
+    REQUIRE(map);
+    CHECK(map->origin == MatchOrigin::Lobby);
+    REQUIRE(map->campaign);
+    CHECK(map->campaign->id == "tsk");
 }
 
 TEST_CASE("A Load closes the match before it leaves the lobby", "[game][screen-flow]") {
@@ -161,7 +163,7 @@ TEST_CASE("A Load closes the match before it leaves the lobby", "[game][screen-f
 TEST_CASE("A failed launch reports on the top screen and pops nothing", "[game][screen-flow]") {
     FakeRun run;
     run.launchWorks = false;
-    run.flow.queue({.request = kr::content::MatchRequest{}});
+    run.flow.queue(FromMap{.request = {}});
     CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
     CHECK(run.log == Log{"launch", "leaveLobby", "menu error broken"});
     CHECK(run.stack.size() == 1);
@@ -169,7 +171,7 @@ TEST_CASE("A failed launch reports on the top screen and pops nothing", "[game][
 
     // A save that cannot be loaded leaves the lobby alone.
     run.log.clear();
-    run.flow.queue({.save = "a.krsave"});
+    run.flow.queue(FromSave{.path = "a.krsave"});
     CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
     CHECK(run.log == Log{"launch", "menu error broken"});
 }
@@ -188,7 +190,7 @@ TEST_CASE("The editor opens over the menu and closing it uncovers the menu", "[g
 
 TEST_CASE("Cancel drops the queued launch", "[game][screen-flow]") {
     FakeRun run;
-    run.flow.queue({.request = kr::content::MatchRequest{}});
+    run.flow.queue(FromMap{.request = {}});
     run.flow.cancel();
     CHECK_FALSE(run.flow.apply(Transition::none(), std::nullopt));
     CHECK(run.log.empty());
