@@ -465,6 +465,15 @@ namespace kr::render {
         impl.refreshAppearance(view, {0, 0, view.width, view.height});
     }
 
+    void TerrainRenderer::setSavedLook(std::int32_t x, std::int32_t y, const data::TileLook& look) {
+        Impl& impl = *m_impl;
+        if (impl.saved.empty() || x < 0 || y < 0 || x >= impl.width || y >= impl.height) {
+            return;
+        }
+        impl.saved.looks[static_cast<std::size_t>(y) * static_cast<std::size_t>(impl.width) +
+                         static_cast<std::size_t>(x)] = look;
+    }
+
     void TerrainRenderer::setFieldGrounds(std::vector<FieldGround> grounds) {
         m_impl->fieldGrounds = std::move(grounds);
     }

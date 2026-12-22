@@ -536,18 +536,33 @@ namespace kr::game {
             uploadTeamColors(m_context.sprites, m_teamColors);
         }
         // A running stroke hands over an empty change on the frames that wrote nothing.
-        if (recoloured || change.rebuild || !change.terrain.empty() || !change.removed.empty() ||
-            !change.added.empty()) {
+        const bool entities = !change.removed.empty() || !change.added.empty();
+        if (recoloured || change.rebuild || !change.terrain.empty() || entities) {
             ++m_mapChanges;
         }
-        if (change.terrain.empty()) {
+        if (change.terrain.empty() && !entities) {
             return;
         }
-        const sim::TerrainView terrain = m_display->world().terrainView();
+        const sim::World& world = m_display->world();
+        const sim::TerrainView terrain = world.terrainView();
         if (std::int64_t{terrain.width} * terrain.height <= kLiveSettleTiles) {
             m_display->settle();
         }
-        m_context.terrain.update(m_display->world().terrainView(), change.terrain);
+        // The renderer holds its own copy of the saved look and of the fields' grounds.
+        const std::vector<data::TileLook>& looks = m_document->data().map.look.looks;
+        if (!looks.empty() && sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Deposit)) {
+            const sim::VertexRect& rect = change.terrain.rect;
+            for (std::int32_t y = rect.y0; y < std::min(rect.y1, terrain.height); ++y) {
+                for (std::int32_t x = rect.x0; x < std::min(rect.x1, terrain.width); ++x) {
+                    m_context.terrain.setSavedLook(x, y,
+                                                   looks[static_cast<std::size_t>(y * terrain.width + x)]);
+                }
+            }
+        }
+        if (change.rebuild || sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Field)) {
+            m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
+        }
+        m_context.terrain.update(world.terrainView(), change.terrain);
     }
 
     void EditorScreen::endStroke() {
