@@ -27,6 +27,10 @@ namespace kr::mapdoc {
                                                  const EditRules& rules);
 
         [[nodiscard]] const content::MapDocument& data() const noexcept { return m_data; }
+        // The players are numbered from 0 and there is one per location of the map.
+        [[nodiscard]] std::size_t playerCount() const noexcept { return m_data.meta.locations.size(); }
+        // Precondition: player < playerCount().
+        [[nodiscard]] PlayerSettings player(std::uint8_t player) const noexcept;
         // Precondition: no stroke is open. The reference lasts until endStroke() or cancelStroke().
         [[nodiscard]] Stroke& beginStroke();
         [[nodiscard]] bool strokeOpen() const noexcept { return m_stroke.has_value(); }
@@ -60,6 +64,8 @@ namespace kr::mapdoc {
 
         content::MapDocument m_data;
         EditRules m_rules;
+        TeamNumbers m_teams{};
+        std::shared_ptr<const Entities> m_entities; // shared with the history; null until a step needs it
         std::optional<Stroke> m_stroke;
         std::deque<Edit> m_undo;        // oldest first
         std::vector<Edit> m_redo;       // the next one to redo last

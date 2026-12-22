@@ -1,3 +1,5 @@
+#include "teams.hpp"
+
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/mine_sites.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -185,6 +187,12 @@ namespace kr::mapdoc {
     void Stroke::apply(const Edit& edit, bool redo) {
         const auto width = static_cast<std::uint32_t>(m_data->map.terrain.width());
         const auto vertexWidth = width + 1;
+        if (const auto& entities = redo ? edit.after : edit.before) {
+            writeEntities(*entities);
+            *m_snapshot = entities;
+            m_change.players = true;
+            m_change.rebuild = m_change.rebuild || edit.rebuild;
+        }
         // Vertices first: a kind write clears the base override and mine sites of the tiles around it.
         for (const VertexChange& change : edit.vertices) {
             writeVertex(static_cast<std::int32_t>(change.vertex % vertexWidth),
@@ -220,7 +228,57 @@ namespace kr::mapdoc {
                       [](const VertexChange& change) { return change.before == change.after; });
         m_tileIndex.clear();
         m_vertexIndex.clear();
+        if (m_edit.before) {
+            m_edit.after = std::make_shared<const Entities>(entities());
+            *m_snapshot = m_edit.after;
+        }
         return std::exchange(m_edit, {});
+    }
+
+    Entities Stroke::entities() const {
+        const content::OriginalMap& map = m_data->map;
+        return {.houses = map.houses,
+                .units = map.units,
+                .groups = map.groups,
+                .groupOrders = map.groupOrders,
+                .fields = map.fields,
+                .alliances = map.alliances,
+                .houseLocks = map.houseLocks,
+                .unlockRules = map.unlockRules,
+                .goals = map.goals,
+                .clearUps = map.clearUps,
+                .playerColors = map.playerColors,
+                .centerScreens = map.centerScreens,
+                .aiSetups = map.aiSetups,
+                .locations = m_data->meta.locations,
+                .defaultHuman = m_data->meta.defaultHuman,
+                .teams = *m_teams};
+    }
+
+    void Stroke::recordEntities() {
+        if (!m_edit.before) {
+            m_edit.before = *m_snapshot ? *m_snapshot : std::make_shared<const Entities>(entities());
+        }
+    }
+
+    void Stroke::writeEntities(const Entities& entities) {
+        content::OriginalMap& map = m_data->map;
+        map.houses = entities.houses;
+        map.units = entities.units;
+        map.groups = entities.groups;
+        map.groupOrders = entities.groupOrders;
+        map.fields = entities.fields;
+        map.alliances = entities.alliances;
+        map.houseLocks = entities.houseLocks;
+        map.unlockRules = entities.unlockRules;
+        map.goals = entities.goals;
+        map.clearUps = entities.clearUps;
+        map.playerColors = entities.playerColors;
+        map.centerScreens = entities.centerScreens;
+        map.aiSetups = entities.aiSetups;
+        m_data->meta.locations = entities.locations;
+        m_data->meta.defaultHuman = entities.defaultHuman;
+        *m_teams = entities.teams;
     }
 
     Change Stroke::takeChange() {
@@ -230,7 +288,7 @@ namespace kr::mapdoc {
     }
 
     EditorDocument::EditorDocument(content::MapDocument data, const EditRules& rules)
-        : m_data(std::move(data)), m_rules(rules) {
+        : m_data(std::move(data)), m_rules(rules), m_teams(teamsOfAlliances(m_data)) {
     }
 
     EditorDocument EditorDocument::flat(std::int32_t width, std::int32_t height, const EditRules& rules) {
@@ -252,7 +310,7 @@ namespace kr::mapdoc {
 
     Stroke& EditorDocument::beginStroke() {
         assert(!m_stroke && "EditorDocument: a stroke is already open");
-        m_stroke.emplace(Stroke(m_data, m_rules));
+        m_stroke.emplace(Stroke(m_data, m_rules, m_teams, m_entities));
         return *m_stroke;
     }
 
